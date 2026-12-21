@@ -18,12 +18,13 @@ flowchart LR
 ```
 
 ## 2. 避免重複部署
-**GitHub Actions 是唯一部署者。** Vercel Git integration 只用作 project 與 repo 的關聯。三層防護：
+**GitHub Actions 是唯一部署者。** Vercel Git integration 只用作 project 與 repo 的關聯。四層防護：
 1. `web/vercel.json`：`git.deploymentEnabled: false`（[官方設定](https://vercel.com/docs/project-configuration/git-configuration)）。
 2. Vercel Project 的 Ignore Command 為 `exit 0`；官方語意是 exit 0 時略過 build。
-3. Phase 0 沒有任何會執行 `vercel deploy` 的 workflow。
+3. Project 設定 `previewDeploymentsDisabled: true`。日後啟用 Preview 時須由 Owner 授權解除。
+4. Phase 0 沒有任何會執行 `vercel deploy` 的 workflow。
 
-日後 CI 使用 prebuilt 或直接上載 `web/public`，並以 Actions environment 人手批准。改動 1 或 2 需要 Owner 授權。
+日後 CI 使用 prebuilt 或直接上載 `web/public`，並以 Actions environment 人手批准。改動第 1–3 項需要 Owner 授權。
 
 ## 3. Workflow 設計
 
