@@ -1,0 +1,20 @@
+# Decisions
+
+## Owner confirmed
+| 日期 | 決定 | 來源 |
+|---|---|---|
+| 2026-12-22 | Phase 0 規劃授權 | Phase 0 指令 |
+| 2026-12-22 | 有限基礎設施授權：SSD 資料夾、private GitHub、Vercel link；不部署 | Amendment 001 §1 |
+| 2026-12-22 | 所有主要開發內容存於指定外置 SSD | Amendment 001 §2 |
+| 2026-12-22 | 原生 iPhone 與 Web 雙目標 | Amendment 001 §7 |
+
+## 待決定
+OD-01 至 OD-16，見 Master Plan 第 27 章。所有 ADR 均為 PROPOSED。
+
+## 執行時作出的可逆選擇
+| 選擇 | 原因 |
+|---|---|
+| Git commit email 使用 GitHub noreply，且只設在本 repo | 原本沒有全域 Git 身份；避免公開私人電郵 |
+| 不安裝 Git LFS、Vercel CLI | 未獲安裝授權；Vercel CLI 已存在於 npx cache |
+| 新增 REQ-WEB、REQ-STOR、REQ-GOV 類別 | 承載 Amendment 001 |
+| 新增 `docs/01A` | 角色內容較多，保留指定編號 |

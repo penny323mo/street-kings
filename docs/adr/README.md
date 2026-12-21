@@ -1,0 +1,15 @@
+# Architecture Decision Records
+
+狀態：`PROPOSED → ACCEPTED → SUPERSEDED / REJECTED`。只有 Owner 可接受。已接受的 ADR 不改寫決定；另開新編號取代。
+
+- ADR-001：引擎採用 Godot 4.7.2，P1 出口重評 4.8.x
+- ADR-002：只用 typed GDScript
+- ADR-003：原生 Mobile renderer，Web Compatibility
+- ADR-004：籃球採用自訂解析式 solver
+- ADR-005：AnimationTree 加 IK 及自製 warp，不用 Motion Matching
+- ADR-006：固定控制一名球員
+- ADR-007：Utility AI 加輕量團隊 tactician
+- ADR-008：Web 單線程，初期不做 PWA
+- ADR-009：暫不啟用 Git LFS
+- ADR-010：GitHub Actions 為日後唯一部署者
+- ADR-011：Simulation 與 Presentation 分離

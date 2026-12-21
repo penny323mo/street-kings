@@ -1,0 +1,54 @@
+# macOS
+.DS_Store
+._*
+.Spotlight-V100
+.Trashes
+
+# Godot — 注意：*.uid 與 *.import 必須提交，不可忽略
+.godot/
+.import/
+*.translation
+export_credentials.cfg
+
+# 產物（正式位置：../builds、../exports、../evidence）
+/builds/
+/exports/
+web/public/*
+!web/public/.gitkeep
+*.pck
+*.wasm
+*.ipa
+*.apk
+*.aab
+*.app
+*.dSYM/
+*.xcarchive
+*.xcodeproj/xcuserdata/
+DerivedData/
+
+# Vercel
+.vercel/
+
+# 秘密與簽署資料
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p8
+*.p12
+*.cer
+*.certSigningRequest
+*.mobileprovision
+*.provisionprofile
+*.jks
+*.keystore
+auth.json
+credentials*.json
+
+# 暫存與本機紀錄
+*.log
+*.tmp
+*.blend[0-9]*
+tmp/
+.claude/settings.local.json

@@ -1,0 +1,30 @@
+* text=auto eol=lf
+
+*.gd        text eol=lf
+*.tscn      text eol=lf
+*.tres      text eol=lf
+*.godot     text eol=lf
+*.gdshader  text eol=lf
+*.import    text eol=lf
+*.uid       text eol=lf
+*.md        text eol=lf
+*.json      text eol=lf
+
+# 以 binary 處理以免換行轉換；是否改用 Git LFS 見 docs/18-ASSET-STORAGE-POLICY.md
+# （Git LFS 尚未安裝、未獲批准，故此處刻意不設定 filter=lfs）
+*.blend binary
+*.fbx   binary
+*.glb   binary
+*.bin   binary
+*.bvh   binary
+*.psd   binary
+*.exr   binary
+*.png   binary
+*.jpg   binary
+*.webp  binary
+*.wav   binary
+*.ogg   binary
+*.ttf   binary
+*.otf   binary
+*.res   binary
+*.scn   binary

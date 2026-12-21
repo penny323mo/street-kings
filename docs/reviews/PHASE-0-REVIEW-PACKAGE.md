@@ -1,0 +1,51 @@
+# Phase 0 — Independent Review Package
+
+狀態：PENDING。作者不可填寫 verdict。
+
+## 閱讀次序
+1. [Master Plan](../PROJECT_STREET_KINGS_MASTER_DEVELOPMENT_PLAN_v0.1.md) 第 01、27 章、表 K 及 Critical Review。
+2. [07](../07-PHYSICS-SPEC.md)、[06](../06-ANIMATION-SPEC.md)、[08](../08-AI-SPEC.md)、[13](../13-MASTER-IMPLEMENTATION-PLAN.md)。
+3. [02](../02-MASTER-REQUIREMENTS.md)、[15](../15-TRACEABILITY-MATRIX.md)、[14](../14-RISK-REGISTER.md)。
+4. [10](../10-ASSET-REGISTRY.md) 及基礎設施 [16](../16-STORAGE-ARCHITECTURE.md)–[22](../22-CROSS-PLATFORM-COMPATIBILITY.md)。
+5. [Infrastructure evidence](../evidence/PHASE-0-INFRASTRUCTURE.md)。
+
+## Checklist
+
+| # | 審查 | 結果 | Finding |
+|---:|---|---|---|
+| 1 | 兩份指令每章都有交付，沒有靜默縮範圍 | PENDING | |
+| 2 | 設計、估算、已核實事實沒有混淆 | PENDING | |
+| 3 | 抽查至少 8 個來源 URL 及日期 | PENDING | |
+| 4 | 自行重算三個距離的初速及 Euler 偏差 | PENDING | |
+| 5 | 自行模擬至少兩格 σ → 命中率 | PENDING | |
+| 6 | 球狀態、阻攻、buzzer、goaltending 沒有矛盾 | PENDING | |
+| 7 | 動畫 metadata 能否支援同步，缺甚麼資料 | PENDING | |
+| 8 | 三個 AI 場景的座標、時序及分支合理 | PENDING | |
+| 9 | 架構無循環依賴、雙 authority 或過度工程 | PENDING | |
+| 10 | 97 項 AC 可測，P0 數量合理 | PENDING | |
+| 11 | P1 tasks 可直接執行，沒有隱藏依賴 | PENDING | |
+| 12 | 成本、時間及素材數量沒有過分樂觀 | PENDING | |
+| 13 | 素材條款、Web 提取及 AI 訓練風險 | PENDING | |
+| 14 | iPhone 與 Web 目標沒有冒充實測 | PENDING | |
+| 15 | GitHub private、HEAD 一致、無秘密／大型檔 | PENDING | |
+| 16 | Vercel 正確 repo／root、部署數仍為 0 | PENDING | |
+| 17 | 沒有 `project.godot`、遊戲程式或正式素材 | PENDING | |
+| 18 | G1 失敗條件足以及早停止 | PENDING | |
+
+## 已知研究限制
+- CMU 原頁、Adobe Mixamo 官方 FAQ、AN-03 Gumroad 條款及 FIBA 2026 完整規則未能直接讀到。
+- 沒有下載或試用任何動作包；clip 質量和 retarget 難度是判斷。
+- 沒有安裝 Godot、Blender、Xcode；沒有任何 iPhone、Safari、renderer 或效能實測。
+- 沒有可靠市場收入數據、角色委託報價、商標檢索或法律意見。
+- 物理驗算只覆蓋框、板的簡化模型，並未在 Godot 執行。
+- 同一作者在一個 session 內完成規劃及自審；自審不算獨立審核。
+
+## Verdict（Reviewer 填寫）
+- Reviewer／模型／日期／審核 commit：
+- Blocking：
+- Important：
+- Suggestions：
+- 建議：PASS / PASS WITH CONDITIONS / REWORK
+
+## Owner 決定
+- 日期／版本／決定／條件：
