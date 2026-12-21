@@ -43,12 +43,12 @@
 | Protection | Vercel Authentication：`all_except_custom_domains`（Standard）；Git fork protection 開啟；Password protection 不適用於 Hobby |
 | Deploy hooks | 0 |
 | 連結後 deployment 數 | **0** |
-| 連結後首次 push 的 deployment 數 | 見下 |
+| 連結後首次 push 的 deployment 數 | **0**（見 D） |
 
 執行紀錄：先建立空 project，再關閉部署並讀回，最後才連接 Git。設定過程曾短暫把 protection 設為較弱的 `legacy-standard`，讀回時發現並改回 Standard；當時沒有連接 repo，也沒有任何 deployment。
 
 ## D. 連結後 push 測試
-PENDING — 由下一個 commit 記錄。
+連結後推送 commit `cbe4ef1f3453ce49e156a10aa3a932e9c35f1dee`，於約 36 秒內三次讀取 Vercel deployments API，均為 0；GitHub deployments、commit statuses、check runs 亦為 0。這證明該次 push 沒有觸發部署；日後每次改動 Vercel 設定後都要重測。
 
 ## E. 範圍核對
 - 沒有 `project.godot`、GDScript、scene、shader 或正式素材。
