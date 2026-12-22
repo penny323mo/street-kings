@@ -28,7 +28,7 @@ func fresh() -> void:
 	if main: main.queue_free(); paused = false; await frames()
 	SaveGame.path = "user://test_defects.json"; _wipe(); SaveGame.load_all(); main = Main.new(); root.add_child(main); await frames(); log.n = 0
 func _go() -> void:
-	await _touch(); await _saves(); await _hide(); await _streak(); await _store(); _backups(); _versions(); await _coach(); await _call(); await _copy(); await _back()
+	await _touch(); await _saves(); await _hide(); await _streak(); await _store(); _backups(); _versions(); _cut_codes(); await _coach(); await _call(); await _copy(); await _back()
 	OS.remove_logger(log); print("app_defects: %d passed, %d failed" % [passed, fails]); quit(1 if fails else 0)
 
 # ---------------------------------------------------------------- 1 touch
@@ -148,6 +148,19 @@ func _versions() -> void:
 	ok(SaveGame.VERSION == 2 and SaveGame.migrate({"settings": {"music": 1.0}}, 1).settings == {"music": 1.0, "lang": "zh"} and SaveGame.migrate({"settings": {"lang": "en"}}, 2).settings.lang == "en" and SaveGame.migrate({"settings": 5}, 1).settings == 5, "one step per version, only where it applies")
 	for v: Variant in [0, -3]: ok(not SaveGame.decode(JSON.stringify({"v": v, "sum": o.sum, "body": o.body})).ok, "version %s does not exist" % v)
 	clean("versions")
+
+# A code cut short, or with other last characters, once froze the game for good. If that returns, this test never ends.
+func _cut_codes() -> void:
+	_wipe(); SaveGame.load_all(); var let_in := 0; var tried := 0
+	for g in 6:                                          # several contents, so that codes end with no, one and two "="
+		SaveGame.data.totals.games = [7, 70, 700, 7000, 70000, 5][g]; var c := SaveGame.to_code(); var raw := Marshalls.base64_to_raw(c.substr(4)); SaveGame.data.totals.games = 41; var l: Array[String] = []
+		for n in range(1, raw.size(), 1 if g == 0 else 9): l.append("SK1." + Marshalls.raw_to_base64(raw.slice(0, n)))
+		for n in range(1, 13): l.append("SK1." + Marshalls.raw_to_base64(raw.slice(0, raw.size() - n))); for a: String in "ABDwz9+/=": l.append(c.left(c.length() - n) + a + c.substr(c.length() - n + 1))
+		for x in l:
+			tried += 1
+			if x != c and SaveGame.from_code(x) == "" and SaveGame.data.totals.games != [7, 70, 700, 7000, 70000, 5][g]: let_in += 1
+			SaveGame.data.totals.games = 41
+	ok(tried > 1000 and let_in == 0, "a code cut anywhere, or with a wrong end, gets an answer", str(tried, " ", let_in)); clean("cut codes")
 
 # ---------------------------------------------------------------- 6 after the tutorial
 func _coach() -> void:

@@ -3,7 +3,7 @@ class_name SaveGame
 const VERSION := 2                         # 1: up to 1.0.0-rc.1. 2: two languages
 const COPIES := ["", ".bak", ".bak2"]      # newest first
 const DEFAULTS := {
-	"settings": {"music": 0.7, "sfx": 0.9, "shake": 1.0, "timing": true, "offset_ms": 0.0, "ball": "classic", "touch_size": 1.0, "touch_alpha": 0.55, "flip": false, "quality": 1, "fps": false, "text": 1.0, "level": 1, "binds": {}, "assist": false, "fx": true, "lang": "zh"},
+	"settings": {"music": 0.7, "sfx": 0.9, "shake": 1.0, "timing": true, "offset_ms": 0.0, "ball": "classic", "touch_size": 1.0, "touch_alpha": 0.55, "flip": false, "quality": 1, "auto_quality": true, "fps": false, "text": 1.0, "level": 1, "binds": {}, "assist": false, "fx": true, "lang": "zh"},
 	"last": {"mode": 3, "me": "lok", "mates": [], "court": "macau", "time": 180, "target": 11, "off": 0, "def": 0, "std": false},
 	"flags": {"tutorial": false},
 	"totals": {"games": 0, "wins": 0, "pts": 0, "fgm": 0, "fga": 0, "tpm": 0, "tpa": 0, "reb": 0, "ast": 0, "stl": 0, "blk": 0, "tov": 0, "dunk": 0, "perfect": 0, "best_pts": 0, "streak": 0, "best_streak": 0},
@@ -92,7 +92,9 @@ static func from_code(c: String) -> String:               # "" when loaded, else
 	if not c.begins_with("SK1.") or c.length() > 200000: return Tx.s("code.not")
 	var raw := Marshalls.base64_to_raw(c.substr(4)) if c.length() % 4 == 0 and c.length() > 40 else PackedByteArray()
 	if raw.size() < 20 or raw[0] != 0x1f or raw[1] != 0x8b: return Tx.s("code.broken")
-	var r := decode(raw.decompress_dynamic(1 << 20, FileAccess.COMPRESSION_GZIP).get_string_from_utf8())
+	var size := raw.decode_u32(raw.size() - 4)               # gzip ends with the length of its content. decompress_dynamic() never returns when the data stops early, so the length is given
+	if size < 1 or size > 1 << 20: return Tx.s("code.broken")
+	var r := decode(raw.decompress(size, FileAccess.COMPRESSION_GZIP).get_string_from_utf8())
 	if not r.ok: return Tx.s("code.newer") if r.why == "FUTURE" else Tx.s("code.broken")
 	var was := data; var st := status; data = r.data; status = "OK"
 	if st == "FUTURE" and FileAccess.file_exists(path): DirAccess.copy_absolute(ProjectSettings.globalize_path(path), ProjectSettings.globalize_path(path + ".newer"))
