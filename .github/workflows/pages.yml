@@ -1,0 +1,26 @@
+# Publishes the web build of one GitHub release to GitHub Pages. Started by hand only; builds nothing and holds no secret.
+name: pages
+on:
+  workflow_dispatch:
+    inputs:
+      tag: { description: Release to publish, required: true, type: string }
+permissions: { contents: read, pages: write, id-token: write }
+concurrency: { group: pages, cancel-in-progress: false }
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: { name: github-pages, url: '${{ steps.out.outputs.page_url }}' }
+    steps:
+      - name: Fetch the released files and compare them with their checksums
+        env: { GH_TOKEN: '${{ github.token }}', TAG: '${{ inputs.tag }}' }
+        run: |
+          set -eu
+          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" -p StreetKings-web.zip -p SHA256SUMS.txt
+          grep ' StreetKings-web.zip$' SHA256SUMS.txt | sha256sum -c -
+          mkdir site && unzip -q StreetKings-web.zip -d site
+          test -f site/index.html && test -f site/version.json && cat site/version.json
+      - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
+        with: { path: site }
+      - id: out
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
