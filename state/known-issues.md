@@ -12,7 +12,7 @@
 | KI-16 | 低 | 多次彈框的球約 0.1% 在不同計算頻率下結果不同（float32 及混沌） | PHYS-003 未達；遊戲固定 240 Hz，不影響對局及重播 | 改用 double 精度才可能消除 |
 | KI-17 | 低 | 入樽及換手動作由作者手寫關鍵姿勢，不是動捕；換手腿部仍共用片段；骨架沒有手指 | 近鏡仍有生硬之處；入樽時骨盆移動仍高於 REQ-ANIM-005 的 50 mm／tick | 見 `docs/06` |
 | KI-18 | 低 | 手掣已接駁但沒有以實物測試 | 可能有個別按鍵對應問題 | 有手掣時試 |
-| KI-19 | 高 | Owner 要求網上試玩連結後，首次部署（`4f38b20`）的正式網域 `street-kings-blond.vercel.app` 毋須登入即可開啟 | 與「不發布不受限制的正式網址」不符；另外兩個網址有登入保護 | 移除網域須真人批准（Vercel CLI 規定），已請 Owner 決定保留或移除。之後用 `--skip-domain` 或 preview |
+| KI-19 | 低 | 首次部署時 Vercel 自動配發的公開網域 `street-kings-blond.vercel.app` 毋須登入即可開啟 | 2026-12-22 約 16:30 起短暫公開；Owner 批准後已移除，讀回 404 | 其餘兩個網址未登入回 302。之後 production 用 `--skip-domain`，平時只用 preview |
 | KI-20 | 高 | `v1.0.0-rc.1` 審查發現 12 項缺陷 | 見 `docs/evidence/release/RESULTS.md` 更正一節 | 介面、存檔、Web 八項已修；模擬及輸入四項修正中；於 rc.2 發行 |
 | KI-21 | 高 | `v1.0.0-rc.1` 貼上有錯字的存檔碼會令遊戲卡死（Godot `decompress_dynamic`） | 要重開遊戲；進度不受影響 | 已修（`3722a7f`），於 rc.2 發行 |
 | KI-22 | 中 | Repo 已由 Owner 改為 PUBLIC，而 PR #1–#8 的合併 commit 帶有帳戶電郵 | 電郵可被公開查閱 | 之後合併指定 noreply；已有的要改寫 `main` 歷史才可移除，需 Owner 決定 |
