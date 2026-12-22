@@ -15,7 +15,7 @@ func fly(from: Vector3, v: Vector3, hz: int, limit := 4.0) -> BallSolver:
 
 func _init() -> void:
 	_identity()
-	_solver(); _shooting(); _determinism(); _rules(); _late_catch(); _moves(); _replay(); _fonts()
+	_solver(); _shooting(); _determinism(); _rules(); _rhythm(); _late_catch(); _moves(); _replay(); _fonts()
 	print("unit: %d passed, %d failed" % [passed, fails])
 	quit(1 if fails else 0)
 
@@ -160,6 +160,30 @@ func _moves() -> void:
 	for i in 40: m.step(its)
 	ok(faked and m.bstate == MatchSim.B.HELD and p_at(m).distance_to(z) < 0.3, "no second dribble after dribble and fake", "faked %s moved %.2f m" % [faked, p_at(m).distance_to(z)])
 func p_at(m: MatchSim) -> Vector2: return m.players[0].pos
+
+## Rhythm (CR-022): little time between two plays. docs/01 section 2: 1.2 s from the check to live.
+func _rhythm() -> void:
+	var check := []; var gap := []; var left := 0; var timeouts := 0
+	for g in 8:
+		var r := match_of(70 + g); var m: MatchSim = r[0]; var ai: AIDirector = r[1]; var its: Array = r[2]
+		var c0 := -1; var d0 := -1; var ph := m.phase
+		while m.phase != MatchSim.Phase.OVER and m.tick < 14000:
+			ai.think(m, its); m.step(its)
+			if m.phase == MatchSim.Phase.DEAD and ph != m.phase: d0 = m.tick
+			ph = m.phase
+			for e in m.events:
+				match e.type:
+					"CHECK": c0 = m.tick
+					"CHECK_TIMEOUT": timeouts += 1
+					"LIVE":
+						if c0 > 0 and d0 > 0: check.append(m.tick - c0); gap.append(m.tick - d0)
+						for p in m.players: left += int(p.pos.distance_to(m.check_spot(p)) > (1.3 if p.id == m.owner else (1.9 if p.id == m.matchup(m.players[m.owner]).id else 2.5)))
+			m.events.clear()
+	check.sort(); gap.sort(); var p90 := func(x: Array) -> float: return x[int(x.size() * 0.9)] / 60.0
+	# the document names no share; the slowest are those whose ball handler was under the basket: eight metres take a runner about 1.4 s
+	ok(check.size() > 40 and check[check.size() / 2] <= 72 and p90.call(check) <= 1.5, "check to live: 1.2 s in the middle, 1.5 s for nine in ten", "median %.2f p90 %.2f s of %d" % [check[check.size() / 2] / 60.0, p90.call(check), check.size()])
+	ok(gap[gap.size() / 2] <= 120 and p90.call(gap) <= 2.5, "from the whistle to the next play: 2.0 s in the middle, 2.5 s for nine in ten", "median %.2f p90 %.2f s" % [gap[gap.size() / 2] / 60.0, p90.call(gap)])
+	ok(left == 0 and timeouts == 0, "when the ball goes live the handler is at the top, his guard within 1.9 m, the others within 2.5 m", "%d out of place, %d timeouts" % [left, timeouts])
 
 func _late_catch() -> void:                             # a pass may reach a player who is still coming down from a lay-up
 	for act: int in [PlayerSim.Act.LAYUP, PlayerSim.Act.DUNK, PlayerSim.Act.SHOT, PlayerSim.Act.BLOCK]:

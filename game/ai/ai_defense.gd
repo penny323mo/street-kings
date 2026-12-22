@@ -81,6 +81,9 @@ static func _cost(p: PlayerSim, a: PlayerSim, h: PlayerSim) -> float:
 	var c := p.pos.distance_to(spot) * (1.35 if a == h else 1.0)
 	return c + absf(p.data.height - a.data.height) * 1.6 + (0.5 if p.slow > 0 or p.act == Act.STUMBLE else 0.0)
 
+## A close-out is a sprint over the first six tenths of the way, then short steps with a hand up (docs/08 section 5): who runs all the way is passed.
+static func _closing(q: AIDirector.Mind, left: float) -> bool: return left > 0.4 * float(q.plan.get("co", 0.0))
+
 static func _on_ball(ai: AIDirector, m: MatchSim, q: AIDirector.Mind, p: PlayerSim, h: PlayerSim, it: Intent) -> void:
 	var lag := int(q.react * 0.4)
 	var hp := ai.seen_pos(h.id, lag); var hv := ai.seen_vel(h.id, lag)
@@ -104,8 +107,9 @@ static func _on_ball(ai: AIDirector, m: MatchSim, q: AIDirector.Mind, p: PlayerS
 	if beaten: spot = guess * 0.62
 	var c: Dictionary = ai.cover[p.team]
 	if not c.is_empty() and c.g == p.id and m.tick >= c.at and c.k != "DONE": spot = _around(c, p, ai.seen_pos(c.s, lag), spot)
-	ai.steer(p, it, spot, far > 1.1 or beaten, 0.10)
-	it.guard = not (far > 1.6 or beaten)
+	var short: bool = not beaten and m.tick - int(q.plan.get("co_at", -999)) < 90 and far < 2.4 and not _closing(q, far)          # the last steps of a close-out
+	ai.steer(p, it, spot, (far > 1.1 or beaten) and not short, 0.10)
+	it.guard = short or not (far > 1.6 or beaten)
 	var near := p.pos.distance_to(h.pos)
 	# contest or jump
 	if act in [Act.SHOT, Act.LAYUP, Act.DUNK] or act == Act.PUMP and ai.rng.randf() < 0.02:
@@ -173,8 +177,9 @@ static func _pass_in_air(ai: AIDirector, m: MatchSim, q: AIDirector.Mind, p: Pla
 		it.pass_ball = false; it.shoot = false; return
 	if age >= q.react * 0.8: it.alert = true
 	if q.man == to.id:                                 # close out
-		var spot := aim - aim.normalized() * 1.0
-		ai.steer(p, it, spot, true, 0.12)
+		var spot := aim - aim.normalized() * 1.0; var left := p.pos.distance_to(spot)
+		if q.plan.get("co_at", -1) != m.passing.tick: q.plan["co_at"] = m.passing.tick; q.plan["co"] = left
+		ai.steer(p, it, spot, _closing(q, left), 0.12); it.guard = not it.sprint
 	else:
 		var a := m.players[q.man]
 		ai.steer(p, it, a.pos - a.pos.normalized() * 1.3, p.pos.distance_to(a.pos) > 2.5, 0.2)

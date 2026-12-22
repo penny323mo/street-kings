@@ -1,12 +1,13 @@
 class_name AIDirector
 extends RefCounted
 ## Produces an Intent for every player that is not human. Level changes perception, reaction, choice and timing only (docs/08 §6).
+## worth: points he expects from a possession with a full clock, so what a shot must promise to be taken early; move: how readily he gives the ball on instead of keeping it (CR-022)
 const LEVELS := [
-	{"react": [600, 860], "think": 24, "pos_err": 1.30, "land_err": 1.50, "temp": 1.00, "time_ms": 100.0, "craft": 0.05, "help": 0.05, "bite": 0.95, "lapse": 0.79, "dawdle": 0.76},
-	{"react": [490, 700], "think": 20, "pos_err": 1.07, "land_err": 1.23, "temp": 0.71, "time_ms": 82.0, "craft": 0.15, "help": 0.16, "bite": 0.84, "lapse": 0.69, "dawdle": 0.53},
-	{"react": [310, 460], "think": 10, "pos_err": 0.48, "land_err": 0.62, "temp": 0.24, "time_ms": 58.0, "craft": 0.30, "help": 0.60, "bite": 0.48, "lapse": 0.32, "dawdle": 0.05},
-	{"react": [222, 292], "think": 6, "pos_err": 0.17, "land_err": 0.26, "temp": 0.065, "time_ms": 34.0, "craft": 0.40, "help": 0.96, "bite": 0.22, "lapse": 0.04, "dawdle": 0.00},
-	{"react": [200, 215], "think": 4, "pos_err": 0.05, "land_err": 0.10, "temp": 0.03, "time_ms": 19.0, "craft": 0.95, "help": 1.0, "bite": 0.10, "lapse": 0.00, "dawdle": 0.00}]
+	{"react": [600, 860], "think": 24, "pos_err": 1.30, "land_err": 1.50, "temp": 1.00, "time_ms": 100.0, "craft": 0.05, "help": 0.05, "bite": 0.95, "lapse": 0.79, "dawdle": 0.76, "worth": 1.25, "move": 0.90},
+	{"react": [490, 700], "think": 20, "pos_err": 1.07, "land_err": 1.23, "temp": 0.71, "time_ms": 82.0, "craft": 0.15, "help": 0.16, "bite": 0.84, "lapse": 0.69, "dawdle": 0.53, "worth": 1.25, "move": 0.90},
+	{"react": [310, 460], "think": 10, "pos_err": 0.48, "land_err": 0.62, "temp": 0.24, "time_ms": 58.0, "craft": 0.30, "help": 0.60, "bite": 0.48, "lapse": 0.32, "dawdle": 0.05, "worth": 1.25, "move": 0.90},
+	{"react": [222, 292], "think": 6, "pos_err": 0.17, "land_err": 0.26, "temp": 0.065, "time_ms": 34.0, "craft": 0.40, "help": 0.96, "bite": 0.22, "lapse": 0.04, "dawdle": 0.00, "worth": 1.40, "move": 0.92},
+	{"react": [200, 215], "think": 4, "pos_err": 0.05, "land_err": 0.10, "temp": 0.03, "time_ms": 19.0, "craft": 0.95, "help": 1.0, "bite": 0.10, "lapse": 0.00, "dawdle": 0.00, "worth": 1.65, "move": 0.95}]
 const HIST := 56
 const B = MatchSim.B
 const Act = PlayerSim.Act
@@ -44,6 +45,7 @@ var cover := [{}, {}]                   # per team: how its two defenders play t
 const TRUST := [0.0, 0.1, 0.3, 0.5]     # weight of the expectation by chemistry level
 const PLACES := 8                       # 0-6: he passes to that anchor of AIOffense.SPOTS, 7: he shoots
 var habits: Array = []                  # the last 60 as [situation, place]
+var holder := -1; var since := 0        # who has the ball, and the tick he got it
 var touch := -1                         # situation in which his present touch began, -1 = he does not have the ball
 
 func setup(m: MatchSim, levels: Array, seed_: int) -> void:
@@ -92,9 +94,10 @@ func think(m: MatchSim, intents: Array, skip := []) -> void:
 	if hist.size() > HIST: hist.pop_front()
 	if m.phase != MatchSim.Phase.LIVE:
 		for q in minds: q.plan = {"k": "idle"}; q.sees.clear(); if not q.id in skip: intents[q.id].clear()
-		play = [{}, {}]; cover = [{}, {}]; touch = -1
+		play = [{}, {}]; cover = [{}, {}]; touch = -1; holder = -1
 		return
 	_watch_rebound(m); _watch_human(m)
+	if m.owner >= 0 and m.owner != holder: holder = m.owner; since = m.tick
 	for q in minds:
 		var p := m.players[q.id]
 		_watch(m, q)
@@ -208,18 +211,23 @@ func pass_safety(m: MatchSim, from: PlayerSim, to: PlayerSim, kind := 0) -> floa
 		else: ok *= 1.0 - _sig(w[4] + w[5] * gap + w[6] * u * l + w[7] * (1.0 - u) * l)
 	return ok
 
-## How well a jump shot from there will be guarded when it leaves the hand t seconds from now: the defenders do not stand still in the meantime.
-const SHOT_T := 0.55
-static func guarded_in(m: MatchSim, p: PlayerSim, at: Vector2, t: float) -> float:
-	var hd := -at.normalized(); var c := 0.0
+## Share of a bell curve with spread s that lies within a on both sides: his releases are drawn from one (AIOffense._start_shot).
+static func within(a: float, s: float) -> float: return sqrt(1.0 - exp(-2.0 / PI * a * a / (s * s)))
+
+## How well a jump shot from there will be guarded when it leaves the hand: the defenders do not stand still in the meantime. Fitted to 11 000 shots of simulated
+## matches (docs/08 section 3.1), once for the man with the ball, once for one who has yet to catch it; wait: seconds until he has it.
+## [metres he comes nearer, the same per second of wait, per m/s of speed towards the shooter, nearest he gets, height of the curve, its width, angle]
+const GUARDS := [[0.43, 0.0, 0.09, 0.42, 1.72, 2.04, -1.11], [-1.13, 5.84, 0.84, 0.28, 0.68, 5.98, 0.04]]
+static func guarded_in(m: MatchSim, p: PlayerSim, at: Vector2, wait := 0.0) -> float:
+	var w: Array = GUARDS[1 if wait > 0.0 else 0]; var hd := -at.normalized(); var c := 0.0
 	for o in m.opp_team(p.team):
-		var d := o.pos - at; var l := d.length(); var x := maxf(l - 5.2 * maxf(0.0, t - 0.35), minf(l, 0.72))
+		var d := o.pos - at; var l := maxf(d.length(), 0.01); var x := maxf(l + w[2] * o.vel.dot(d / l) - w[0] - w[1] * wait, minf(l, w[3]))
 		for s in m.mates(p):                                # a team-mate's body is in his way: he has to go round it
-			var r := s.pos - at; var along := r.dot(d) / maxf(l * l, 0.01)
+			var r := s.pos - at; var along := r.dot(d) / (l * l)
 			if along > 0.1 and along < 1.0 and (r - d * along).length() < 0.55: x = maxf(x, minf(l, x + 0.9))
-		var front := lerpf(0.30, 1.0, clampf((hd.dot(d / maxf(l, 0.01)) + 0.35) / 1.1, 0.0, 1.0))
-		c = maxf(c, pow(clampf(1.0 - (x - 0.62) / 1.6, 0.0, 1.0), 1.15) * front * 0.75 * lerpf(0.74, 1.18, (o.data.defense - 40) / 55.0))
-	return minf(c, 1.0)
+		var front := lerpf(0.30, 1.0, clampf((hd.dot(d / l) + w[6] + 0.35) / 1.1, 0.0, 1.0))
+		c = maxf(c, pow(clampf(1.0 - (x - 0.62) / w[5], 0.0, 1.0), 1.15) * front * w[4] * lerpf(0.74, 1.18, (o.data.defense - 40) / 55.0))
+	return clampf(c, 0.0, 1.0)
 
 ## The computer times a long shot a little worse than a short one, so the open twelve-footer has its use.
 static func far_nerves(d: float) -> float: return lerpf(0.72, 1.14, clampf((d - 3.0) / 4.0, 0.0, 1.0))
@@ -247,8 +255,8 @@ func shot_value(m: MatchSim, q: Mind, p: PlayerSim, at: Vector2, c: float, catch
 	var three := Court.is_three(at)
 	var r: float = p.data.three if three else p.data.mid
 	var s: float = q.L.time_ms * far_nerves(d)
-	var pp := 1.0 - exp(-pow(25.0 / s, 1.6) * 0.70)
-	var pg := 1.0 - exp(-pow(66.0 / s, 1.6) * 0.70)
+	var pp := within(25.0, s)
+	var pg := within(66.0, s)
 	var mk := 0.0
 	for k in 3:
 		var w: float = [pp, pg - pp, 1.0 - pg][k]

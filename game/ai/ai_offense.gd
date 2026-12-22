@@ -8,9 +8,9 @@ static func run(ai: AIDirector, m: MatchSim, q: AIDirector.Mind, p: PlayerSim, i
 	if m.owner == p.id: _handler(ai, m, q, p, it)
 	else: _off_ball(ai, m, q, p, it)
 
-static func clock_value(m: MatchSim) -> float:               # what continuing the possession is worth
+static func clock_value(m: MatchSim, q: AIDirector.Mind) -> float:               # what continuing the possession is worth
 	if not m.use_shot_clock: return 0.95
-	return lerpf(0.42, 1.0, clampf((m.shot_clock - 1.0) / 8.0, 0.0, 1.0))
+	return lerpf(0.42, q.L.worth, pow(clampf((m.shot_clock - 1.0) / 9.0, 0.0, 1.0), 0.6))
 
 static func _on_ball(m: MatchSim, p: PlayerSim) -> PlayerSim:
 	var best: PlayerSim = null
@@ -143,6 +143,17 @@ static func _lane(ai: AIDirector, m: MatchSim, p: PlayerSim, side: float) -> Dic
 			help = maxf(help, clampf(1.0 - (t_help - t_me * 0.55) / 0.45, 0.0, 1.0) * clampf(o.reach / 2.5, 0.8, 1.15))
 	return {"beat": beat, "help": help, "d": d}
 
+## What going to the basket on that side is worth, for the man with the ball or for one who is about to get it.
+static func _drive_value(ai: AIDirector, m: MatchSim, q: AIDirector.Mind, p: PlayerSim, side: float, cv: float, holder := true) -> float:
+	var l := _lane(ai, m, p, side)
+	var rim := 2.0 * clampf(0.92 - lerpf(0.62, 0.36, q.L.craft) * l.help - 0.0025 * (80 - p.data.layup) + (0.05 if Moves.can_dunk(p) else 0.0), 0.1, 0.96) + 0.10
+	var kick := 0.0
+	if holder: for t in m.mates(p): kick = maxf(kick, ai.shot_value(m, ai.minds[t.id], t, t.pos, 0.10, true) * 0.80)
+	var good := lerpf(rim, maxf(rim, kick), 0.6 * l.help)
+	if p.ult > 0 and Ult.kind(p) in ["bull", "sky", "quake", "phantom"]: good = maxf(good, 1.7); l.beat = maxf(l.beat, 0.85)
+	if m.n == 1: l.beat = pow(l.beat, 2.2)            # nobody to pass to: set the defender up first
+	return l.beat * good + (1.0 - l.beat) * cv * 0.62 - 0.012 * maxf(0.0, p.pos.length() - 6.5)
+
 static func _decide(ai: AIDirector, m: MatchSim, q: AIDirector.Mind, p: PlayerSim) -> void:
 	var opts: Array = []
 	var pers: Dictionary = p.data.ai
@@ -150,23 +161,15 @@ static func _decide(ai: AIDirector, m: MatchSim, q: AIDirector.Mind, p: PlayerSi
 	var c := BallPlay.contest(m, p)
 	var on := _on_ball(m, p)
 	var gap := on.pos.distance_to(p.pos) if on != null else 9.0
-	c = AIDirector.guarded_in(m, p, p.pos + p.vel * 0.15, AIDirector.SHOT_T)          # as it will be at the release, not as it is now
-	var cv := clock_value(m)
-	var fresh: bool = m.tick - q.plan.get("got", m.tick - 100) < 20
+	c = AIDirector.guarded_in(m, p, p.pos)          # as it will be at the release, not as it is now
+	var cv := clock_value(m, q)
+	var held := (m.tick - ai.since) / 60.0 if m.n > 1 else 0.0          # how long he has had the ball
 	var sv := ai.shot_value(m, q, p, p.pos, c)
 	if Ult.on(p, "rain") or p.mark > 0: sv = maxf(sv, (3.0 if Court.is_three(p.pos) else 2.0) * lerpf(0.9, 0.6, c))
 	if d < 8.4 or m.shot_clock < 2.5: opts.append({"k": "shoot", "u": sv + 0.10 * pers.shoot - (0.0 if d < 7.6 else 0.12) + (0.12 * clampf((p.data.mid - 50) / 30.0, 0.0, 1.0) if d > AIDirector.FINISH and d < 6.4 else 0.0)})
 	var can_drive: bool = not (m.bstate == B.HELD and m.dribble_used)
 	if can_drive and d > 2.1:                                 # closer in a drive and a shot are the same lay-up
-		for side: float in [-1.0, 1.0]:
-			var l := _lane(ai, m, p, side)
-			var rim := 2.0 * clampf(0.92 - lerpf(0.62, 0.36, q.L.craft) * l.help - 0.0025 * (80 - p.data.layup) + (0.05 if Moves.can_dunk(p) else 0.0), 0.1, 0.96) + 0.10
-			var kick := 0.0
-			for t in m.mates(p): kick = maxf(kick, ai.shot_value(m, ai.minds[t.id], t, t.pos, 0.10, true) * 0.80)
-			var good := lerpf(rim, maxf(rim, kick), 0.6 * l.help)
-			if p.ult > 0 and Ult.kind(p) in ["bull", "sky", "quake", "phantom"]: good = maxf(good, 1.7); l.beat = maxf(l.beat, 0.85)
-			if m.n == 1: l.beat = pow(l.beat, 2.2)            # nobody to pass to: set the defender up first
-			opts.append({"k": "drive", "side": side, "u": l.beat * good + (1.0 - l.beat) * cv * 0.62 + 0.05 * pers.risk - 0.012 * maxf(0.0, d - 6.5)})
+		for side: float in [-1.0, 1.0]: opts.append({"k": "drive", "side": side, "u": _drive_value(ai, m, q, p, side, cv) + 0.05 * pers.risk})
 	for t in m.mates(p):
 		var safe := ai.pass_safety(m, p, t); var kind := 0
 		var lob := ai.pass_safety(m, p, t, 1) - 0.05
@@ -174,13 +177,14 @@ static func _decide(ai: AIDirector, m: MatchSim, q: AIDirector.Mind, p: PlayerSi
 		var open := ai.open_dist(m, t)
 		var at := AIDirector.catch_point(p, t, kind)      # where the ball will meet him, and who will be there by the time he shoots (docs/08 §3)
 		var wait := AIDirector.WINDUP + AIDirector.flight(p.pos.distance_to(at), kind)
-		var tv := ai.shot_value(m, ai.minds[t.id], t, at, AIDirector.guarded_in(m, t, at, wait + AIDirector.SHOT_T), true, wait)
+		var tv := ai.shot_value(m, ai.minds[t.id], t, at, AIDirector.guarded_in(m, t, at, wait), true, wait)
 		if at.length() < 3.0 and open < 1.2: tv -= 0.15
-		tv = maxf(tv, cv * 0.93)
+		if at.length() > 2.6: for side: float in [-1.0, 1.0]: tv = maxf(tv, _drive_value(ai, m, ai.minds[t.id], t, side, cv, false) * 0.85)      # he may attack the man who runs at him
+		tv = maxf(tv, cv * float(q.L.move))
 		if t.calling > 0: tv += 0.10
 		if t.id == m.human_id: tv += 0.07
-		opts.append({"k": "pass", "to": t.id, "kind": kind, "u": safe * tv - (1.0 - safe) * 1.0 + 0.07 * pers.pass - (0.05 if not fresh else 0.0)})
-	opts.append({"k": "hold", "u": cv * (0.97 if can_drive else 0.70)})
+		opts.append({"k": "pass", "to": t.id, "kind": kind, "u": safe * tv - (1.0 - safe) * 1.0 + 0.07 * pers.pass})
+	opts.append({"k": "hold", "u": cv * ((0.97 if can_drive else 0.70) - 0.07 * clampf(held - 1.2, 0.0, 3.0))})      # a ball that does not move lets the defence set itself
 	var tac: int = ai.tactic[p.team][0]
 	if tac > 0:
 		for o in opts: if o.k == "drive": o.u += 0.14 if tac == 2 else -0.10
