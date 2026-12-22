@@ -192,6 +192,7 @@ const TABLE := {
 	"set.music": ["音樂", "Music"],
 	"set.sfx": ["音效", "Sound"],
 	"set.quality": ["畫質", "Graphics"],
+	"set.auto_quality": ["自動調整畫質", "Auto quality"],
 	"quality.0": ["省電", "Low power"],
 	"quality.1": ["標準", "Standard"],
 	"quality.2": ["精細", "Fine"],

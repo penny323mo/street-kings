@@ -190,6 +190,7 @@ func _s_settings() -> void:
 	pick(Tx.s("set.fx"), x2, y + 310, yn, int(S.fx), func(i: int) -> void: put.call("fx", i == 1), 480, LW); pick(Tx.s("set.assist"), x, y + 372, [Tx.s("off"), Tx.s("set.assist_on")], int(S.assist), func(i: int) -> void: put.call("assist", i == 1), 480, LW)
 	var lg := pick(Tx.s("set.lang"), x2, y + 372, Tx.LANGS.map(func(l: String) -> String: return Tx.TABLE["lang.name"][Tx.LANGS.find(l)]), Tx.col, func(i: int) -> void: put.call("lang", Tx.LANGS[i]); go("settings", "lang"), 480, LW)      # each language under its own name
 	if str(ctx) == "lang": first = lg
+	pick(Tx.s("set.auto_quality"), x, y + 434, yn, int(S.auto_quality), func(i: int) -> void: put.call("auto_quality", i == 1), 480, LW)
 	lab(build_text(), Vector2(x, a.end.y - 30), 16, Kit.GREY); btn(Tx.s("set.wipe"), Vector2(x2, y + 434), func() -> void: go("wipe"), Vector2(300, 50), "", Kit.RED).fsize = 20
 	btn(Tx.s("set.keys"), Vector2(x2 + 320, y + 434), func() -> void: go("keys"), Vector2(160, 50)).fsize = 20
 func build_text() -> String:

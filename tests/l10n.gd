@@ -144,11 +144,19 @@ func find(l: String, n: Node = main.screens) -> SlantButton:
 	if n is SlantButton and n.label.begins_with(l) and not n.is_queued_for_deletion(): return n
 	for c in n.get_children(): var r := find(l, c); if r: return r
 	return null
+func beside(name: String) -> SlantButton:                # the chooser right of a label
+	for l in main.screens.box.get_children(): if l is Label and l.text == name:
+		for b in main.screens.box.get_children(): if b is SlantButton and absf(b.position.y + 10 - l.position.y) < 2.0 and b.position.x > l.position.x and b.position.x - l.position.x < 200.0: return b
+	return null
 func _switch() -> void:
 	ok(Tx.lang == "zh", "starts in Chinese"); main.screens.go("settings"); await frames(); ok("設定" in words(), "settings in Chinese"); find("繁體中文").pressed.emit(); await frames()
 	ok(Tx.lang == "en" and "Settings" in words() and not words().any(func(t: String) -> bool: return cjk(t) != "" and not "Language" in t), "one press and the screen is in English", str(words())); ok(main.screens.get_viewport().gui_get_focus_owner() == find("English"), "the choice keeps the focus")
 	SaveGame.load_all(); ok(SaveGame.data.settings.lang == "en", "the language is saved")
 	main.screens.quick(); await frames(); ok(main.hud.names == ["Us", "Them"], "match in English", str(main.hud.names)); main.hud.pop("x"); main.pause(); main.screens.go("settings"); await frames(); find("English").pressed.emit(); await frames(); ok(main.hud.names == ["我方", "對手"] and main.hud.pops.is_empty(), "switching in a pause reaches the match", str(main.hud.names)); main.screens.back(); await frames(); ok(find("繼續") != null, "and the pause menu"); main.to_menu()
+	for on: bool in [false, true]:                        # automatic quality: on at first, and the choice survives a restart
+		main.screens.go("settings"); await frames(); beside(Tx.s("set.auto_quality")).pressed.emit(); await frames(); ok(SaveGame.data.settings.auto_quality == on, "the auto quality switch works", str(on)); SaveGame.data = SaveGame.DEFAULTS.duplicate(true); SaveGame.load_all(); ok(SaveGame.data.settings.auto_quality == on, "auto quality survives a restart", str(on))
+		main.screens.go("settings"); await frames(); ok(beside(Tx.s("set.auto_quality")).label.begins_with(Tx.s("on") if on else Tx.s("off")), "and the settings show it", str(on))
+	var wrong := SaveGame.DEFAULTS.duplicate(true); wrong.settings.auto_quality = "x"; ok(SaveGame.decode(SaveGame.encode(wrong)).data.settings.auto_quality == true, "anything but on or off means on")
 	for v: Variant in ["fr", 5, null, ""]: Tx.set_lang("en"); Tx.set_lang(v); ok(Tx.lang == "zh", "an odd language means the default", str(v))
 	var old := SaveGame.DEFAULTS.duplicate(true); old.settings.erase("lang"); old.totals.games = 7; var got := SaveGame.decode(SaveGame.encode(old)); ok(got.ok and got.data.settings.lang == "zh" and got.data.totals.games == 7, "a save from before the languages still loads"); old.settings.lang = "xx"; ok(SaveGame.decode(SaveGame.encode(old)).data.settings.lang == "zh", "an unknown language in a save means the default")
 
