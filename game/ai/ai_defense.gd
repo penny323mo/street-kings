@@ -7,6 +7,7 @@ static func run(ai: AIDirector, m: MatchSim, q: AIDirector.Mind, p: PlayerSim, i
 	if m.owner < 0:                                     # a pass is in the air
 		_pass_in_air(ai, m, q, p, it); return
 	var h := m.players[m.owner]
+	_read_screen(ai, m, q, p, h)
 	_assign(ai, m, q, p, h)
 	if q.man == h.id: _on_ball(ai, m, q, p, h, it)
 	else: _off_ball(ai, m, q, p, h, it)
@@ -14,6 +15,52 @@ static func run(ai: AIDirector, m: MatchSim, q: AIDirector.Mind, p: PlayerSim, i
 static func _man_of(ai: AIDirector, m: MatchSim, id: int) -> PlayerSim:
 	for q in ai.minds: if q.man == id and m.players[q.id].team != m.players[id].team: return m.players[q.id]
 	return null
+
+# ---------------------------------------------------------------- pick and roll
+## The screener's defender sees the screen coming (after his reaction time), picks a coverage by what the attackers can do and calls it out.
+## His partner hears it 100-350 ms later. Beginners call nothing and get in each other's way.
+static func _read_screen(ai: AIDirector, m: MatchSim, q: AIDirector.Mind, p: PlayerSim, h: PlayerSim) -> void:
+	var c: Dictionary = ai.cover[p.team]
+	if not c.is_empty():
+		if m.tick > c.end or c.h != h.id: ai.cover[p.team] = {}
+		elif c.k == "SWITCH" and p.id == c.big and m.tick >= c.at and ai.seen_vel(h.id, q.react).length() > 1.5 and h.pos.distance_to(m.players[c.s].pos) < 1.7:      # he is using it
+			ai.minds[c.big].man = c.h; ai.minds[c.g].man = c.s; _settle(m, c); m.emit("SWITCH", p.id, {"with": c.g})
+		return
+	if q.level < 1 or q.man == h.id or not m.cleared: return
+	var g := _man_of(ai, m, h.id)
+	if g == null or g == p or g.id == m.human_id: return
+	var s := ai.seen_pos(q.man, q.react); var to_g := ai.seen_pos(g.id, q.react) - s; var v := ai.seen_vel(q.man, q.react)
+	if to_g.length() > 1.8 or s.length() < 3.8 or v.length() > 1.5 and v.normalized().dot(to_g.normalized()) < 0.7 or s.distance_to(ai.seen_pos(h.id, q.react)) > 3.0: return
+	var at := m.tick + ai.rng.randi_range(6, 21)
+	ai.cover[p.team] = {"k": cover_for(ai, q.level, g.data, p.data, h), "h": h.id, "s": q.man, "g": g.id, "big": p.id, "t0": m.tick, "at": at, "end": m.tick + 110}
+
+static func _settle(m: MatchSim, c: Dictionary) -> void: c.k = "DONE"; c.end = m.tick + 60          # this screen is dealt with; do not call it again
+
+static func cover_for(ai: AIDirector, level: int, guard: Dictionary, big: Dictionary, h: PlayerSim) -> String:
+	var slow_big: bool = big.speed < 62
+	if level == 1: return "DROP"
+	if level == 2: return "DROP" if slow_big else "OVER"
+	var three: float = h.data.three
+	var seen: Array = ai.shots.get(h.id, [0.0, 0.0, 0.0]); var n: float = seen[0] + seen[1] + seen[2]
+	if level >= 4 and n >= 1.9: three += 20.0 * (seen[0] / n - 0.45)                    # the best also go by what he has been doing
+	if three < 65: return "UNDER"                                                        # no shooter: meet him on the other side
+	if absf(guard.height - big.height) < 0.13 and absi(guard.speed - big.speed) <= 14: return "SWITCH"      # the same kind of player: nothing is lost
+	return "DROP" if slow_big else "OVER"
+
+## Where the ball handler's defender goes while the screener's body is in his way.
+static func _around(c: Dictionary, p: PlayerSim, s: Vector2, spot: Vector2) -> Vector2:
+	var way := spot - p.pos; var l := way.length()
+	if l < 0.2 or p.pos.distance_to(s) > 1.6: return spot
+	var k := clampf((s - p.pos).dot(way) / (l * l), 0.0, 1.0)
+	if k <= 0.02 or (p.pos + way * k).distance_to(s) > 0.72: return spot
+	return s + s.normalized() * (-0.85 if c.k == "UNDER" else 0.80)
+
+## Where the screener's defender stands until his partner is back in front of the ball.
+static func _big_spot(c: Dictionary, s: Vector2, hp: Vector2) -> Vector2:
+	match c.k:
+		"DROP": return (hp.normalized() * clampf(hp.length() - 2.0, 1.4, 3.3)).lerp(s, 0.18)
+		"UNDER": return s - s.normalized() * 1.65
+	return s - s.normalized() * 0.75 + (hp - s).limit_length(0.45)
 
 ## Switch when a screen or a beaten defender makes the swap cheaper for both.
 static func _assign(ai: AIDirector, m: MatchSim, q: AIDirector.Mind, p: PlayerSim, h: PlayerSim) -> void:
@@ -24,6 +71,7 @@ static func _assign(ai: AIDirector, m: MatchSim, q: AIDirector.Mind, p: PlayerSi
 		if p2.team != p.team or p2 == p or p2.id == m.human_id: continue
 		var his := m.players[q2.man]
 		if his == mine: q2.man = m.matchup(p2).id; continue
+		if not ai.cover[p.team].is_empty() and p.id in [ai.cover[p.team].g, ai.cover[p.team].big] and p2.id in [ai.cover[p.team].g, ai.cover[p.team].big]: continue      # these two have agreed what to do
 		var now := _cost(p, mine, h) + _cost(p2, his, h)
 		var swap := _cost(p, his, h) + _cost(p2, mine, h)
 		if swap < now - 1.7: q.man = his.id; q2.man = mine.id; m.emit("SWITCH", p.id, {"with": p2.id}); return
@@ -54,6 +102,8 @@ static func _on_ball(ai: AIDirector, m: MatchSim, q: AIDirector.Mind, p: PlayerS
 	var far := p.pos.distance_to(spot)
 	var beaten := p.pos.length() > d - 0.15 and d < 6.0
 	if beaten: spot = guess * 0.62
+	var c: Dictionary = ai.cover[p.team]
+	if not c.is_empty() and c.g == p.id and m.tick >= c.at and c.k != "DONE": spot = _around(c, p, ai.seen_pos(c.s, lag), spot)
 	ai.steer(p, it, spot, far > 1.1 or beaten, 0.10)
 	it.guard = not (far > 1.6 or beaten)
 	var near := p.pos.distance_to(h.pos)
@@ -84,7 +134,9 @@ static func _off_ball(ai: AIDirector, m: MatchSim, q: AIDirector.Mind, p: Player
 	var guard := _man_of(ai, m, h.id)
 	var hd := hp.length()
 	var beaten: bool = guard != null and guard.pos.length() > hd - 0.1 and guard.pos.distance_to(h.pos) > 0.5 or guard != null and guard.act == Act.STUMBLE
-	var driving := hv.dot(-hp.normalized()) > 1.6 or hd < 3.0
+	if hv.dot(-hp.normalized()) > 1.6: q.plan["drive_t"] = m.tick
+	var stopped: bool = m.tick - q.plan.get("drive_t", -999) > 24 + q.react          # the drive is over: back to your own man
+	var driving := hd < 6.4 and not stopped
 	var helping := false
 	if beaten and driving and hd < 6.4 and m.cleared:
 		var stop := hp * clampf(1.0 - 1.5 / maxf(hd, 0.1), 0.25, 0.7)
@@ -94,6 +146,10 @@ static func _off_ball(ai: AIDirector, m: MatchSim, q: AIDirector.Mind, p: Player
 		if not closer and q.plan.get("help_poss", -1) != m.possession:
 			q.plan["help_poss"] = m.possession; q.plan["help"] = ai.rng.randf() < q.L.help * [1.0, 0.6, 1.25][ai.tactic[p.team][1]]
 		if not closer and q.plan.get("help", false): spot = stop; helping = true
+	var c: Dictionary = ai.cover[p.team]
+	if not helping and not c.is_empty() and c.big == p.id and not c.k in ["SWITCH", "DONE"]:
+		if guard != null and m.tick > c.t0 + 30 and guard.pos.length() < hd - 0.4 and guard.pos.distance_to(hp) < 1.6 and h.pos.distance_to(a.pos) > 1.6: _settle(m, c)
+		else: spot = _big_spot(c, ap, hp)
 	var far := p.pos.distance_to(spot)
 	ai.steer(p, it, spot, far > 1.2 or helping, 0.15)
 	if not helping: ai.avoid(m, p, it)
@@ -104,11 +160,17 @@ static func _off_ball(ai: AIDirector, m: MatchSim, q: AIDirector.Mind, p: Player
 			q.plan["jumped"] = m.possession
 			if ai.rng.randf() < -0.05 + p.data.block * 0.0065: it.shoot = true
 
+const WINDUP := 7                       # ticks from the start of the passing motion to the throw; he may read it from the first of them
 static func _pass_in_air(ai: AIDirector, m: MatchSim, q: AIDirector.Mind, p: PlayerSim, it: Intent) -> void:
 	var to := m.players[m.passing.to] if m.passing.has("to") else null
 	if to == null: return
 	var aim: Vector2 = m.passing.aim
 	var age: int = m.tick - m.passing.tick
+	if age + WINDUP < q.react:                         # he has yet to see where it goes: he plays on as if the passer still had it
+		var h := m.players[m.passing.by]
+		if q.man == h.id: _on_ball(ai, m, q, p, h, it)
+		else: _off_ball(ai, m, q, p, h, it)
+		it.pass_ball = false; it.shoot = false; return
 	if age >= q.react * 0.8: it.alert = true
 	if q.man == to.id:                                 # close out
 		var spot := aim - aim.normalized() * 1.0
@@ -129,6 +191,7 @@ static func scramble(ai: AIDirector, m: MatchSim, q: AIDirector.Mind, p: PlayerS
 	var limit := 1 if m.bstate != B.LOOSE and p.team != m.offense else 0          # the offence sends one, the others get back
 	if p.data.ai.hustle > 0.5: limit += 1
 	if m.n == 1: limit = 1
+	elif p.team != m.offense: limit = mini(limit, maxi(1, m.n - 2))          # one defender always stays out: three in the air leave everybody else free after an offensive rebound
 	var go := rank <= limit
 	if go:
 		var spot := land

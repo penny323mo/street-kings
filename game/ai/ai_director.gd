@@ -38,6 +38,14 @@ const FADE := 0.8
 var tactic := [[0, 0], [0, 0]]          # per team: offence 0 balanced 1 outside 2 inside; defence 0 normal 1 press 2 pack
 var play := [{}, {}]                    # per team: current team action (screen etc.)
 
+var cover := [{}, {}]                   # per team: how its two defenders play the current screen
+
+# What the human's team-mates have learned about where his touches end (docs/01 §10). Nothing here changes a rating or a reaction time.
+const TRUST := [0.0, 0.1, 0.3, 0.5]     # weight of the expectation by chemistry level
+const PLACES := 8                       # 0-6: he passes to that anchor of AIOffense.SPOTS, 7: he shoots
+var habits: Array = []                  # the last 60 as [situation, place]
+var touch := -1                         # situation in which his present touch began, -1 = he does not have the ball
+
 func setup(m: MatchSim, levels: Array, seed_: int) -> void:
 	rng.seed = seed_
 	minds.clear()
@@ -84,9 +92,9 @@ func think(m: MatchSim, intents: Array, skip := []) -> void:
 	if hist.size() > HIST: hist.pop_front()
 	if m.phase != MatchSim.Phase.LIVE:
 		for q in minds: q.plan = {"k": "idle"}; q.sees.clear(); if not q.id in skip: intents[q.id].clear()
-		play = [{}, {}]
+		play = [{}, {}]; cover = [{}, {}]; touch = -1
 		return
-	_watch_rebound(m)
+	_watch_rebound(m); _watch_human(m)
 	for q in minds:
 		var p := m.players[q.id]
 		_watch(m, q)
@@ -100,6 +108,29 @@ func think(m: MatchSim, intents: Array, skip := []) -> void:
 		if loose: AIDefense.scramble(self, m, q, p, it)
 		elif p.team == m.offense: AIOffense.run(self, m, q, p, it)
 		else: AIDefense.run(self, m, q, p, it)
+
+## Six situations: left, middle or right of the floor, free or guarded.
+func situation(m: MatchSim, p: PlayerSim) -> int: return (0 if p.pos.x < -2.0 else (2 if p.pos.x > 2.0 else 1)) + (3 if open_dist(m, p) < 1.6 else 0)
+func remember(sit: int, place: int) -> void: habits.append([sit, place]); if habits.size() > 60: habits.pop_front()
+func expects(sit: int, place: int) -> float:                 # every choice starts with a count of two, so a few samples prove little
+	var n := 0; var k := 0
+	for h: Array in habits: if h[0] == sit: n += 1; k += int(h[1] == place)
+	return (2.0 + k) / (2.0 * PLACES + n)
+func _watch_human(m: MatchSim) -> void:
+	if m.human_id < 0 or m.n < 2: return
+	var p := m.players[m.human_id]
+	if m.owner == p.id:
+		if touch >= 0 or not m.cleared: return
+		touch = situation(m, p); var sure := 0.0
+		for i in PLACES - 1: sure = maxf(sure, expects(touch, i))
+		if sure > 0.35: for q in minds: if q.chem > 0 and q.id != p.id and m.players[q.id].team == p.team: q.next = mini(q.next, m.tick + q.react)      # they know what comes next and need not wait to see it
+	elif touch >= 0:
+		if m.bstate == B.PASS and m.passing.get("by", -1) == p.id:
+			var best := 0
+			for i in PLACES - 1: if AIOffense.SPOTS[i].distance_to(m.passing.aim) < AIOffense.SPOTS[best].distance_to(m.passing.aim): best = i
+			remember(touch, best)
+		elif m.bstate == B.SHOT and m.shot.get("by", -1) == p.id: remember(touch, PLACES - 1)
+		touch = -1
 
 ## Opponent actions enter awareness only after the reaction time.
 func _watch(m: MatchSim, q: Mind) -> void:
@@ -155,36 +186,63 @@ func open_dist(m: MatchSim, p: PlayerSim) -> float:
 	for o in m.opp_team(p.team): r = minf(r, o.pos.distance_to(p.pos))
 	return r
 
-## Chance that a pass arrives: worst defender along the lane.
+## Chance that a pass arrives. Fitted to about 37 000 passes of simulated matches, forced ones and the computer's own, and checked on 9 000 others (docs/08 section 3.1).
+## Per kind (chest, lob): what the man who guards the passer does [bias, gap, metres of flight to him, passing], what anybody else does [bias, gap,
+## metres to him, metres behind him], and the pass itself [bias, metres, speed of the receiver].
+const SAFE := [[-2.84, -3.65, 1.68, -1.38, -0.71, -3.88, 0.33, 0.11, 7.57, -0.43, -0.75], [-2.57, -2.65, 1.71, -1.08, -0.97, -2.61, -0.19, 0.14, 4.52, 0.21, -0.72]]
+const WINDUP := 0.117
+static func _sig(z: float) -> float: return 1.0 / (1.0 + exp(-z))
+static func flight(l: float, kind: int) -> float: return 0.62 + 0.045 * l if kind == 1 else maxf(0.18, l / 11.5)
+## Where the receiver will have the ball if it is thrown now (BallPlay.release_pass does the same).
+static func catch_point(from: PlayerSim, to: PlayerSim, kind := 0) -> Vector2:
+	var b := to.pos
+	for _i in 3: b = Court.clamp_in(to.pos + to.vel * (WINDUP + minf(flight(from.pos.distance_to(b), kind), 0.7) * 0.85), 0.35)
+	return b
 func pass_safety(m: MatchSim, from: PlayerSim, to: PlayerSim, kind := 0) -> float:
-	var a := from.pos; var b := to.pos + to.vel * 0.3
-	var l := a.distance_to(b)
-	if l < 1.2: return 0.6
-	var speed := 11.5 if kind == 0 else l / (0.62 + 0.045 * l)
-	var worst := 0.98
+	var a := from.pos + from.vel * 0.1; var b := catch_point(from, to, kind); var l := maxf(a.distance_to(b), 0.1); var tt := flight(l, kind); var w: Array = SAFE[kind]
+	var ok := _sig(w[8] + w[9] * l + w[10] * to.vel.length())
 	for o in m.opp_team(from.team):
-		var u := clampf((o.pos - a).dot(b - a) / (l * l), 0.0, 1.0)
-		var gap := (a + (b - a) * u).distance_to(o.pos + o.vel * 0.12)
-		if kind == 1:                                      # a lob goes over him only where it is really higher than his hands
-			var tt := l / speed; var top := minf(to.reach - 0.15, 2.3); var ts := tt * u; var y0: float = from.data.height * 0.68
-			var y: float = y0 + ((top - y0) / tt + 0.5 * Court.G * tt) * ts - 0.5 * Court.G * ts * ts
-			if y > o.reach + 0.10 and u < 0.85: continue
-			if a.distance_to(o.pos) < BallPlay.CLOSE and u * l + 0.40 > speed / 60.0 * BallPlay.slip_pass(from) and gap < 0.70: worst = minf(worst, 0.25); continue
-		if a.distance_to(o.pos) < BallPlay.CLOSE:                     # my own man: do I get it round him?
-			var past := u * l + 0.40 > speed / 60.0 * BallPlay.slip_pass(from)
-			if past and gap < 0.60 and kind == 0: worst = minf(worst, 0.25)
-			continue
-		var dt := maxf(gap - 0.50, 0.0) / 4.6 + 0.16 - (u * l / speed) * 0.62
-		worst = minf(worst, 1.0 / (1.0 + exp(-(dt - 0.05) / 0.05)))
-	return worst * (0.97 if l < 7.5 else 0.90)
+		var u := clampf((o.pos - a).dot(b - a) / (l * l), 0.0, 1.0); var on := o.pos + o.vel * minf(WINDUP + u * tt, 0.35)
+		u = clampf((on - a).dot(b - a) / (l * l), 0.0, 1.0); var gap := (a + (b - a) * u).distance_to(on)
+		if from.pos.distance_to(o.pos) < BallPlay.CLOSE: ok *= 1.0 - _sig(w[0] + w[1] * gap + w[2] * u * l + w[3] * (from.data.passing - 70) / 20.0)
+		else: ok *= 1.0 - _sig(w[4] + w[5] * gap + w[6] * u * l + w[7] * (1.0 - u) * l)
+	return ok
+
+## How well a jump shot from there will be guarded when it leaves the hand t seconds from now: the defenders do not stand still in the meantime.
+const SHOT_T := 0.55
+static func guarded_in(m: MatchSim, p: PlayerSim, at: Vector2, t: float) -> float:
+	var hd := -at.normalized(); var c := 0.0
+	for o in m.opp_team(p.team):
+		var d := o.pos - at; var l := d.length(); var x := maxf(l - 5.2 * maxf(0.0, t - 0.35), minf(l, 0.72))
+		for s in m.mates(p):                                # a team-mate's body is in his way: he has to go round it
+			var r := s.pos - at; var along := r.dot(d) / maxf(l * l, 0.01)
+			if along > 0.1 and along < 1.0 and (r - d * along).length() < 0.55: x = maxf(x, minf(l, x + 0.9))
+		var front := lerpf(0.30, 1.0, clampf((hd.dot(d / maxf(l, 0.01)) + 0.35) / 1.1, 0.0, 1.0))
+		c = maxf(c, pow(clampf(1.0 - (x - 0.62) / 1.6, 0.0, 1.0), 1.15) * front * 0.75 * lerpf(0.74, 1.18, (o.data.defense - 40) / 55.0))
+	return minf(c, 1.0)
 
 ## The computer times a long shot a little worse than a short one, so the open twelve-footer has its use.
 static func far_nerves(d: float) -> float: return lerpf(0.72, 1.14, clampf((d - 3.0) / 4.0, 0.0, 1.0))
-func shot_value(m: MatchSim, q: Mind, p: PlayerSim, at: Vector2, c: float) -> float:
+const FINISH := 3.3                     # from here a shot is a lay-up or a dunk (Moves._choose_finish), never a jumper
+## 1 when a defender stands between that spot and the basket, 0 when the way is free. What decides a lay-up is who is in front, not who is near.
+## t: seconds until he can go up; a defender who is beside or in front of him now may be back between him and the basket by then.
+func in_the_way(m: MatchSim, p: PlayerSim, at: Vector2, more := 0.0, t := 0.0) -> float:
+	var u := -at.normalized(); var r := 0.0; var wide := 0.95 + more - 0.1 * clampf(p.vel.dot(u), 0.0, 4.0)      # a runner gets past a man he would not get past from a standstill
+	var run := 4.0 * maxf(0.0, t - 0.35)
+	for o in m.opp_team(p.team):
+		var d := o.pos - at; var along := d.dot(u); var off := absf(d.x * u.y - d.y * u.x)
+		if along <= 0.1 or along >= at.length() + 0.4:
+			if run <= 0.0: continue
+			off = (d - u * 0.6).length()
+		r = maxf(r, clampf((wide - maxf(0.0, off - run)) / 0.5, 0.0, 1.0))
+	return r
+
+## catch: he has yet to receive the ball; he stands when he shoots, and the defence moves while it is in the air.
+func shot_value(m: MatchSim, q: Mind, p: PlayerSim, at: Vector2, c: float, catch := false, t := 0.0) -> float:
 	var d := at.length(); var fed := p.fed(m.tick + 30)
 	if m.owner >= 0 and m.owner != p.id and m.players[m.owner].team == p.team: fed = clampf((m.players[m.owner].data.passing - 70) / 25.0, 0.0, 1.0)          # the shot he would get from this passer
-	if d < 2.1:
-		var mk := clampf(0.96 - 0.75 * c - 0.0025 * (80 - p.data.layup) + 0.06 * fed, 0.1, 0.97)
+	if d < FINISH:
+		var mk := clampf(0.95 - 0.78 * in_the_way(m, p, at, 0.45 if catch else 0.0, t) - 0.12 * c - 0.0025 * (80 - p.data.layup) + 0.06 * fed * (1.0 - in_the_way(m, p, at, 0.0, t)), 0.1, 0.97)
 		return mk * 2.0 + (1.0 - mk) * 0.28 * 0.9
 	var three := Court.is_three(at)
 	var r: float = p.data.three if three else p.data.mid
@@ -194,8 +252,10 @@ func shot_value(m: MatchSim, q: Mind, p: PlayerSim, at: Vector2, c: float) -> fl
 	var mk := 0.0
 	for k in 3:
 		var w: float = [pp, pg - pp, 1.0 - pg][k]
-		mk += w * (Shooting.make_bad(d, c) if k == 2 else 1.0) * Shooting.make_prob(0.0 if k == 2 else minf(Shooting.sigma(d, k, c) * Shooting.under(r, c) * (1.0 - BallPlay.FEED * fed) * (1.0 + 0.07 * p.vel.length()), 1.0))
-	return mk * (3.0 if three else 2.0) + (1.0 - mk) * 0.22 * 0.9
+		mk += w * (Shooting.make_bad(d, c) if k == 2 else 1.0) * Shooting.make_prob(0.0 if k == 2 else minf(Shooting.sigma(d, k, c) * Shooting.under(r, c) * BallPlay.steady(fed, c) * (1.0 + 0.07 * (0.0 if catch else 0.36 * p.vel.length())), 1.0))
+	var v := mk * (3.0 if three else 2.0) + (1.0 - mk) * 0.22 * 0.9
+	if catch and d < FINISH + 1.2 and in_the_way(m, p, at, 0.45, t) == 0.0: v = maxf(v, 2.0 * clampf(0.80 - 0.0025 * (80 - p.data.layup), 0.1, 0.97))      # one step and he is at the rim
+	return v
 
 func pick(options: Array, temp: float) -> Dictionary:        # softmax over the best three
 	options.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.u > b.u)

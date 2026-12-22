@@ -146,6 +146,20 @@ func _moves() -> void:
 	a.shoot = false
 	for i in 30: m.step(its)
 	ok("PUMP" in types(m) and not "SHOT" in types(m), "a tap is a pump fake", str(types(m)))
+	# docs/01 section 3: a drive may follow the fake as long as he has not dribbled yet; after a dribble only a pass or a shot is left
+	z = p_at(m); a.move = Vector2(0.9, 0.3); a.sprint = true
+	for i in 40: m.step(its)
+	ok(m.bstate == MatchSim.B.DRIBBLE and p_at(m).distance_to(z) > 1.2, "catch, fake, drive", "moved %.2f m, dribble used %s" % [p_at(m).distance_to(z), m.dribble_used])
+	m = solo(); a.clear(); a.move = Vector2(1, 0)
+	for i in 40: m.step(its)
+	a.clear(); a.shoot = true
+	for i in 4: m.step(its)
+	a.shoot = false
+	for i in 50: m.step(its)
+	z = p_at(m); var faked := "PUMP" in types(m); a.move = Vector2(-1, 0)
+	for i in 40: m.step(its)
+	ok(faked and m.bstate == MatchSim.B.HELD and p_at(m).distance_to(z) < 0.3, "no second dribble after dribble and fake", "faked %s moved %.2f m" % [faked, p_at(m).distance_to(z)])
+func p_at(m: MatchSim) -> Vector2: return m.players[0].pos
 
 func _late_catch() -> void:                             # a pass may reach a player who is still coming down from a lay-up
 	for act: int in [PlayerSim.Act.LAYUP, PlayerSim.Act.DUNK, PlayerSim.Act.SHOT, PlayerSim.Act.BLOCK]:

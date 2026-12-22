@@ -179,7 +179,7 @@ static func _ready(m: MatchSim, p: PlayerSim) -> void:
 	if p.act == Act.SHOT:
 		p.info["feet"] = p.pos
 		_choose_finish(m, p)
-		if p.act == Act.SHOT: m.bstate = B.HELD; m.dribble_used = true; m.hold_blend = _gather(m, p)
+		if p.act == Act.SHOT: p.info["fresh"] = m.bstate == B.HELD and not m.dribble_used; m.bstate = B.HELD; m.dribble_used = true; m.hold_blend = _gather(m, p)
 	elif p.act == Act.PASS: m.bstate = B.HELD; m.dribble_used = true; m.hold_blend = 6
 	elif p.act in PlayerSim.DRIBBLES: _launch_move(m, p)
 
@@ -295,7 +295,7 @@ static func _shot(m: MatchSim, p: PlayerSim) -> void:
 	var to := Court.yaw(-p.pos)
 	if not p.info.has("rel") and not p.intent.shoot:
 		if p.t < 9:                                   # quick tap: pump fake
-			var keep := p.info; p.start(Act.PUMP); p.info["assist"] = keep.get("assist", -1); m.emit("PUMP", p.id); return
+			var keep := p.info; p.start(Act.PUMP); p.info["assist"] = keep.get("assist", -1); m.dribble_used = not keep.get("fresh", false); m.emit("PUMP", p.id); return      # caught, not dribbled yet: he may still drive (docs/01 section 3)
 		p.info["rel"] = maxi(p.t, 15); p.info["ms"] = (p.t - id) * 1000.0 / 60.0 + p.intent.sub_ms
 	if p.t == JUMP_T:
 		var away := p.intent.move.dot(-p.pos.normalized())
