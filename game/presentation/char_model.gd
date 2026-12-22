@@ -1,0 +1,62 @@
+class_name CharModel
+extends Node3D
+## Loads a .skm character (tools/pipeline/build_chars.py) into a Skeleton3D whose rest pose is an identity T-pose.
+static var cache := {}
+var skel := Skeleton3D.new()
+var mesh := MeshInstance3D.new()
+var head: Dictionary
+var body_mat: ShaderMaterial
+var face_mat: ShaderMaterial
+var hip := 0.95
+var ankle := 0.1
+var height := 1.8
+
+static func _load(id: String) -> Dictionary:
+	if cache.has(id): return cache[id]
+	var b := FileAccess.get_file_as_bytes("res://assets/chars/%s.skm" % id)
+	assert(b.slice(0, 4).get_string_from_ascii() == "SKM1")
+	var n := b.decode_u32(4)
+	var hd: Dictionary = JSON.parse_string(b.slice(8, 8 + n).get_string_from_utf8())
+	var am := ArrayMesh.new()
+	for s: Dictionary in hd.surfaces:
+		var nv := int(s.nv); var ni := int(s.ni); var o := 8 + n
+		var a := []; a.resize(Mesh.ARRAY_MAX)
+		a[Mesh.ARRAY_VERTEX] = b.slice(o + int(s.v), o + int(s.v) + nv * 12).to_vector3_array()
+		a[Mesh.ARRAY_NORMAL] = b.slice(o + int(s.n), o + int(s.n) + nv * 12).to_vector3_array()
+		a[Mesh.ARRAY_TEX_UV] = b.slice(o + int(s.uv), o + int(s.uv) + nv * 8).to_vector2_array()
+		a[Mesh.ARRAY_BONES] = b.slice(o + int(s.b), o + int(s.b) + nv * 16).to_int32_array()
+		a[Mesh.ARRAY_WEIGHTS] = b.slice(o + int(s.w), o + int(s.w) + nv * 16).to_float32_array()
+		a[Mesh.ARRAY_INDEX] = b.slice(o + int(s.i), o + int(s.i) + ni * 4).to_int32_array()
+		am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
+	var sk := Skin.new()
+	for i in hd.bones.size():
+		var q: Array = hd.bind[i]
+		var t := Transform3D(Basis(Vector3(q[0], q[1], q[2]), Vector3(q[3], q[4], q[5]), Vector3(q[6], q[7], q[8])), Vector3(q[9], q[10], q[11]))
+		sk.add_bind(i, t.affine_inverse())
+	cache[id] = {"hd": hd, "mesh": am, "skin": sk}
+	return cache[id]
+
+func build(id: String, outline := true) -> CharModel:
+	var c := _load(id); head = c.hd
+	hip = head.hip; ankle = head.ankle; height = head.height
+	for i in head.bones.size():
+		skel.add_bone(head.bones[i])
+		if head.parents[i] >= 0: skel.set_bone_parent(i, int(head.parents[i]))
+		var r: Array = head.rest[i]
+		skel.set_bone_rest(i, Transform3D(Basis.IDENTITY, Vector3(r[0], r[1], r[2])))
+	skel.reset_bone_poses()
+	add_child(skel)
+	mesh.mesh = c.mesh; mesh.skin = c.skin; skel.add_child(mesh); mesh.skeleton = NodePath("..")
+	mesh.custom_aabb = AABB(Vector3(-1.4, -0.4, -1.4), Vector3(2.8, 3.6, 2.8))
+	body_mat = _mat("res://assets/chars/%s.png" % id, outline); face_mat = _mat("res://assets/chars/%s_face.png" % id, false)
+	mesh.set_surface_override_material(0, body_mat); mesh.set_surface_override_material(1, face_mat)
+	return self
+
+func _mat(tex: String, outline: bool) -> ShaderMaterial:
+	var m := ShaderMaterial.new(); m.shader = preload("res://shaders/toon.gdshader")
+	m.set_shader_parameter("atlas", load(tex))
+	if outline:
+		var o := ShaderMaterial.new(); o.shader = preload("res://shaders/outline.gdshader"); m.next_pass = o
+	return m
+
+func expression(i: int) -> void: face_mat.set_shader_parameter("cell", Vector2(0.5 * (i % 2), 0.5 * (i / 2)))
