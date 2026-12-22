@@ -14,7 +14,7 @@ func _initialize() -> void:
 func _clean() -> void:
 	for x: String in ["", ".bak", ".bak2", ".tmp"]: if FileAccess.file_exists(SaveGame.path + x): DirAccess.remove_absolute(ProjectSettings.globalize_path(SaveGame.path + x))
 func _go() -> void:
-	_shots(); _roll(); await _net(); await _warmed(); _hands(); _carry(); await _quality()
+	_shots(); _roll(); await _net(); await _warmed(); _runners(); _hands(); _carry(); await _quality()
 	_clean(); print("feel: %d checks, %d failed" % [done, fails]); quit(1 if fails else 0)
 
 ## Plays until the player dribbles outside, then presses. c: sprint, skill, tick of the press, ticks held, swipe down. Returns [first outcome, ticks from press to it].
@@ -77,6 +77,27 @@ func _warmed() -> void:
 	for c in v.fx.get_children(): if c is CPUParticles3D: used.spark = ((c as CPUParticles3D).mesh as QuadMesh).material
 	ok(used.size() == 2 and used.get("ring") == Fx._keep.get("ring") and used.get("spark") == Fx._keep.get("spark") and v.fx.trail.material_override == Fx._keep.get("line"), "effects are drawn once before play and their materials are kept", str(used.keys()))
 	ok(v.close.render_target_update_mode == SubViewport.UPDATE_ALWAYS, "the close-up is drawn once before play"); v.queue_free(); run.queue_free(); await process_frame
+## A pass to a free man on the run is caught: he slows down for the spot where it comes down instead of running through it.
+func _runners() -> void:
+	for kind in 3:
+		var n := 0; var got := 0; var worst := ""
+		for sd in 2500:
+			var r := RandomNumberGenerator.new(); r.seed = 900 + sd; var m := MatchSim.new(); m.setup(Roster.LIST.slice(0, 3), Roster.LIST.slice(3, 6), 50 + sd, {"first": 0, "target": 0, "time": 600.0, "practice": true}); m.phase = MatchSim.Phase.LIVE; m.tick = 1000; m.cleared = true; m.use_shot_clock = false
+			var its := []; for i in 6: its.append(Intent.new())
+			var a := m.players[0]; var b := m.players[1]; a.pos = Vector2(r.randf_range(-5, 5), 6.5); b.pos = Vector2(r.randf_range(-5, 5), r.randf_range(1, 7)); m.players[2].pos = Vector2(6.5, 7.0 if b.pos.x < 0.0 else 0.6)
+			for i in 3: m.players[3 + i].pos = Vector2(-6.8 + i, 9.0)
+			if b.pos.distance_to(a.pos) < 2.5: continue
+			var way := Vector2.from_angle(r.randf() * TAU); BallPlay.give(m, a)
+			for i in 45:                                     # up to full speed
+				its[1].clear(); its[1].move = way; its[1].sprint = true; m.step(its); m.events.clear()
+			if not Court.in_bounds(b.pos + b.vel * 0.6, 0.5) or (b.pos + b.vel * 0.6).length() < 1.6 or b.vel.length() < 4.5 or m.owner != 0 or b.pos.distance_to(a.pos) < 5.0: continue
+			n += 1; a.info = {"to": 1, "kind": kind}; m.ball.pos = Vector3(a.pos.x, 1.5, a.pos.y); BallPlay.release_pass(m, a); its[1].clear()
+			for i in 110:
+				m.step(its); m.events.clear()
+				if m.owner >= 0 or m.bstate != MatchSim.B.PASS: break
+			got += int(m.owner == 1)
+			if m.owner != 1: worst = "seed %d, %.2f m from it" % [sd, b.pos.distance_to(Court.flat(m.ball.pos))]
+		ok(n >= 150 and got >= n * 0.95, "a free man on the run catches a %s" % ["straight pass", "lob", "bounce pass"][kind], "%d of %d %s" % [got, n, worst])
 func _hands() -> void:
 	var tot := 0; var back := 0; var twist := 0; var head := 0; var held := 0
 	for sd in 3:

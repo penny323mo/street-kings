@@ -1,28 +1,44 @@
 #!/usr/bin/env python3
-"""Draws the app icon: a street basketball that wears a crown. Original artwork, made of plain shapes. Output: game/assets/icon.png (512, engine and web), ../source-assets/derived/icon_1024.png (stores)."""
-import math, os
-from PIL import Image, ImageDraw, ImageFilter
-R = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))); S = 4; N = 1024 * S
-INK, MIST, ORANGE, TEAL, GOLD, RED = '#141a2a', '#f2efe6', '#f27a1a', '#1fb5a8', '#f4c542', '#e0483e'
-def P(l): return [(x * S, y * S) for x, y in l]
-im = Image.new('RGB', (N, N), INK); d = ImageDraw.Draw(im)
-d.polygon(P([(0, 1024), (0, 640), (1024, 250), (1024, 1024)]), fill=TEAL)                 # slanted floor, like the menus
-d.polygon(P([(0, 640), (0, 600), (1024, 210), (1024, 250)]), fill=MIST)
-cx, cy, r, w = 512, 630, 300, 30
-def disc(x, y, q, c): d.ellipse([(x - q) * S, (y - q) * S, (x + q) * S, (y + q) * S], fill=c)
-disc(cx, cy, r + w, INK); disc(cx, cy, r, ORANGE)
-shade = Image.new('L', (N, N), 0); q = ImageDraw.Draw(shade); q.ellipse([(cx - r) * S, (cy - r) * S, (cx + r) * S, (cy + r) * S], fill=255); q.ellipse([(cx - r - 70) * S, (cy - r - 80) * S, (cx + r - 70) * S, (cy + r - 80) * S], fill=0)
-im.paste(Image.new('RGB', (N, N), '#c9560c'), mask=shade)
-seams = Image.new('RGBA', (N, N), (0, 0, 0, 0)); q = ImageDraw.Draw(seams); t = math.radians(-18); W = 24
-def curve(f): q.line([((cx + x * math.cos(t) - y * math.sin(t)) * S, (cy + x * math.sin(t) + y * math.cos(t)) * S) for x, y in f], fill=INK, width=W * S, joint='curve')
-curve([(-r + i * 6, 0) for i in range(int(r / 3) + 1)]); curve([(0, -r + i * 6) for i in range(int(r / 3) + 1)])
-for s in (-1, 1): curve([(s * (375 - 235 * math.cos(math.radians(a))), 235 * 1.15 * math.sin(math.radians(a))) for a in range(-80, 81, 2)])
-ball = Image.new('L', (N, N), 0); ImageDraw.Draw(ball).ellipse([(cx - r) * S, (cy - r) * S, (cx + r) * S, (cy + r) * S], fill=255)
-im.paste(seams, mask=Image.composite(seams.split()[3], Image.new('L', (N, N), 0), ball))
-def rot(l, a=math.radians(-9), ox=512, oy=400): return [(ox + (x - ox) * math.cos(a) - (y - oy) * math.sin(a), oy + (x - ox) * math.sin(a) + (y - oy) * math.cos(a)) for x, y in l]
-crown = [(300, 420), (262, 190), (396, 285), (512, 120), (628, 285), (762, 190), (724, 420)]
-d.line(P(rot(crown + crown[:2])), fill=INK, width=2 * w * S, joint='curve'); d.polygon(P(rot(crown)), fill=GOLD)
-d.polygon(P(rot([(300, 420), (290, 360), (734, 360), (724, 420)])), fill='#d99f1e')
-for x, y in ((262, 190), (512, 120), (762, 190)): (a, b), = rot([(x, y)]); disc(a, b, 34 + w * .8, INK); disc(a, b, 34, RED)
-im = im.resize((1024, 1024), Image.LANCZOS); im.save(R + '/../source-assets/derived/icon_1024.png'); im.resize((512, 512), Image.LANCZOS).save(R + '/game/assets/icon.png', optimize=True)
-im.resize((64, 64), Image.LANCZOS).save('/tmp/claude-501/sp/ic64.png') if os.path.isdir('/tmp/claude-501/sp') else None
+"""Draws the app icon: a sticker of Lok with the ball on a sprayed wall behind a chain-link fence; the sprayed crown sits on his head.
+Own artwork: the figure is the game's own character (tools/pipeline/icon_figure.gd), the rest plain shapes.
+Output: game/assets/icon.png (512, engine and web), ../source-assets/derived/icon_1024.png (stores)."""
+import math, os, random, subprocess, tempfile
+from PIL import Image, ImageDraw, ImageFilter, ImageChops
+N = 1024; S = 2; M = N * S; INK = (20, 26, 42)
+def grow(mask, r):                                            # round outline of r px
+    m = mask.convert('L')
+    while r > 0: k = min(r, 6); m = m.filter(ImageFilter.MaxFilter(2 * k + 1)).filter(ImageFilter.GaussianBlur(1.5)).point(lambda v: 255 if v > 127 else 0); r -= k
+    return m
+def spray(d, rnd, x, y, r, n, c):                             # soft dot cloud of a spray can
+    for _ in range(n): a = rnd.random() * math.tau; q = r * rnd.random() ** .45 * (1 + .35 * rnd.random()); s = rnd.choice((2, 2, 3, 4, 6, 9)); X, Y = x + q * math.cos(a), y + q * math.sin(a); d.ellipse([X - s, Y - s, X + s, Y + s], fill=c)
+def back(wall, paint, paint2, seed=4, at=(1190, 660), z=.57, tilt=7):
+    rnd = random.Random(seed); im = Image.new('RGB', (M, M), wall); d = ImageDraw.Draw(im)
+    bh = 150; dark = tuple(int(v * .84) for v in wall)      # bricks, barely there
+    for r in range(M // bh + 1):
+        y = r * bh; d.line([(0, y), (M, y)], fill=dark, width=9)
+        for x in range(-1, 8): X = x * 330 + (165 if r % 2 else 0); d.line([(X, y), (X, y + bh)], fill=dark, width=9)
+    layer = Image.new('L', (M, M), 0); q = ImageDraw.Draw(layer)                         # one big sprayed crown, as on a wall, with drips
+    t = math.radians(tilt); put = lambda x, y: (at[0] + z * ((x - 1024) * math.cos(t) - (y - 1020) * math.sin(t)), at[1] + z * ((x - 1024) * math.sin(t) + (y - 1020) * math.cos(t)))
+    pts = [put(*p) for p in [(250, 1020), (130, 260), (640, 610), (1024, 60), (1410, 610), (1920, 260), (1800, 1020)]]
+    for a, b in zip(pts, pts[1:] + pts[:1]): q.line([a, b], fill=255, width=150)
+    for x, y in pts: q.ellipse([x - 75, y - 75, x + 75, y + 75], fill=255)
+    q.polygon(pts, fill=255); dr = [(-.86, 470, 32), (-.70, 250, 22), (.74, 330, 26), (.90, 560, 34)]
+    for u, l, w in dr: x, y = put(1024 + u * 860, 1000); q.line([(x, y), (x, y + l)], fill=255, width=w); q.ellipse([x - w * .8, y + l - w * .8, x + w * .8, y + l + w * .8], fill=255)
+    mist = layer.filter(ImageFilter.GaussianBlur(60)).point(lambda v: int(v * .75)); im.paste(paint2, mask=mist); im.paste(paint, mask=layer.filter(ImageFilter.GaussianBlur(5))); d = ImageDraw.Draw(im)
+    for x, y in pts: spray(d, rnd, x, y, 170, 90, paint)
+    return im
+def fence(im, c, step=342, w=20):
+    f = Image.new('L', (M, M), 0); q = ImageDraw.Draw(f)
+    for k in range(-M, 2 * M, step): q.line([(k, 0), (k + M, M)], fill=255, width=w); q.line([(k, M), (k + M, 0)], fill=255, width=w)
+    sh = f.transform((M, M), Image.AFFINE, (1, 0, -12, 0, 1, -16)); im.paste(tuple(int(v * .5) for v in INK), mask=sh.point(lambda v: int(v * .45))); im.paste(c, mask=f); return im
+def make(hero, wall, paint, paint2, wire):
+    h = Image.open(hero).convert('RGBA').resize((M, M), Image.LANCZOS); a = h.split()[3].point(lambda v: 255 if v > 100 else 0)
+    im = fence(back(wall, paint, paint2), wire); edge = grow(a, 26); rim = grow(edge, 16)
+    im.paste((10, 14, 26), mask=rim.transform((M, M), Image.AFFINE, (1, 0, -22, 0, 1, -26)).filter(ImageFilter.GaussianBlur(9)).point(lambda v: int(v * .55)))
+    im.paste(INK, mask=rim); im.paste((250, 247, 238), mask=edge); im.paste(h.convert('RGB'), mask=h.split()[3]); return im.resize((N, N), Image.LANCZOS)
+if __name__ == '__main__':
+    R = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))); G = os.environ.get('GODOT', R + '/../tools/godot/Godot.app/Contents/MacOS/Godot')
+    with tempfile.TemporaryDirectory() as t:
+        subprocess.run([G, '--path', R + '/game', '-s', R + '/tools/pipeline/icon_figure.gd', '--', t + '/figure.png'], check=True, timeout=60, stdout=subprocess.DEVNULL)
+        im = make(t + '/figure.png', (92, 60, 160), (255, 203, 61), (240, 80, 130), (124, 92, 196))
+    im.save(R + '/../source-assets/derived/icon_1024.png'); im.resize((512, 512), Image.LANCZOS).save(R + '/game/assets/icon.png', optimize=True)

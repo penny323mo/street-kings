@@ -205,6 +205,12 @@ func _rare() -> void:
 			watch(m, its)
 			if m.phase == P.CHECK: break
 	fly.call(Vector3(6, 1.5, 4), Vector3(9, 0, 0), 9.0, B.SHOT); fly.call(Vector3(0, 2.3, 4), Vector3(0, 2, 1), 0.1, B.SHOT); var sw := _course("swish", 2); fly.call(sw[0], sw[1], 9.0, B.LOOSE); fly.call(Vector3(6, 1.5, 4), Vector3(9, 0, 0), 9.0, B.REBOUND)
+	if true:                                                # a real pass to a man by the line who slips: nobody touches it and it leaves the court
+		var m := live([R(0), R(1)], [R(4), R(5)]); var its := ints(m); m.players[0].pos = Vector2(2.0, 5.0); m.players[1].pos = Vector2(7.0, 5.0); m.players[2].pos = Vector2(-6, 8); m.players[3].pos = Vector2(-6, 6); BallPlay.give(m, m.players[0]); m.players[0].info = {"to": 1, "kind": 0}; m.ball.pos = Vector3(2.2, 1.6, 5.0)
+		BallPlay.release_pass(m, m.players[0]); m.players[1].pos = Vector2(6.2, 7.6); m.players[1].start(Act.STUMBLE); m.players[1].act_len = 90
+		for i in 90:
+			watch(m, its)
+			if m.phase != P.LIVE: break
 	for sc: float in [0.1, 9.0]:                            # a block after the shot clock, and one before it
 		var m := live([R(0)], [R(5)]); var its := ints(m); m.players[0].pos = Vector2(0, 5); _free(m, 0, Vector3(0, 2.4, 4.6), Vector3(0, 6, -3), 2); m.shot_clock = 0.01 if sc < 1.0 else sc; for i in 5: watch(m, its)
 		hand_at(m, 1, ahead(m)); for i in 4: watch(m, its)

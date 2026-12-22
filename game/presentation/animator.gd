@@ -166,7 +166,7 @@ func _action(p: PlayerSim, t: float) -> String:
 		Act.SPIN: var c := "spin_l" if q.get("side", 1.0) < 0.0 else "spin_r"; _mix([[c, _warp(t, [[0, 0.03], [12, 0.40], [18, 0.60], [23, 0.71], [30, 0.90]]), 1.0]]); return c       # the recorded pivot step is quicker than its neighbours; even it out
 		Act.PUMP: var m: Dictionary = ClipLib.clips.fake.marks; _mix([["fake", _warp(t, [[0, 0.05], [9, m.up], [20, m.down], [26, 0.95]]), 1.0]]); return "fake"
 		Act.HOP: _mix([["jab", clampf(t / 7.0, 0.0, 1.0) * 0.40, 1.0]]) if t < 7.0 else _mix([["burst", clampf((t - 7.0) / 40.0, 0.0, 1.0) * 0.8, 1.0]]); return "jab" if t < 7.0 else "burst"
-		Act.HESI: _mix([["jab", clampf(t / float(p.act_len), 0.0, 1.0) * 0.75, 1.0]]); return "jab"
+		Act.HESI: _mix([["jab", clampf(t / float(p.act_len), 0.0, 1.0) * 0.62, 1.0]]); return "jab"
 		Act.STUMBLE: _mix([["stumble", clampf(t / 60.0 / 1.33 * 1.35, 0.0, 1.0), 1.0]]); return "stumble"
 		Act.CELEBRATE:
 			_mix([["wave", 0.5 - 0.5 * cos(minf(t, 1e5) / 60.0 * 1.1), 0.75], ["idle", t / 160.0, 0.25]]); return "wave"
