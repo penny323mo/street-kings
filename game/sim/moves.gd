@@ -434,6 +434,7 @@ static func _dribble_move(m: MatchSim, p: PlayerSim) -> void:
 	p.acc = keep
 	if p.act == Act.SPIN and active: p.face = wrapf(look, -PI, PI)
 
+const READABLE := [Act.CROSS, Act.BEHIND, Act.SPIN, Act.LEGS, Act.INOUT, Act.HESI, Act.HOP, Act.SIDE]          # not the shoulder, the back and the step back: standing does not answer those
 ## A dribble move only hurts a defender whose weight is on the wrong side (docs/01 §4).
 static func _punish(m: MatchSim, p: PlayerSim, fw: Vector2, side: Vector2) -> void:
 	var hist: Array = p.last_moves.get(p.act, [-9999, 0])
@@ -454,6 +455,8 @@ static func _punish(m: MatchSim, p: PlayerSim, fw: Vector2, side: Vector2) -> vo
 		if p.act in [Act.HESI, Act.HOP]: wrong = absf(o.vel.dot(fw)) * 0.28 + 0.1
 		elif p.act in [Act.BULL, Act.POST]: wrong = 0.0
 		elif p.act == Act.STEPBACK: wrong = clampf(-weight.dot(p.pos.normalized()) + 0.25, 0.0, 1.0)
+		# he stood his ground: feet set, weight in the middle, close enough. His first slide is as quick as the move itself (CR-022)
+		if p.act in READABLE and absf(wrong) < 0.15 and o.stance and o.vel.length() < 3.0 and o.balance > 0.6 and d.length() < 1.6: o.ready = PlayerSim.READY_T; o.slow = 0; continue
 		var pen := 0.0
 		if wrong > 0.35: pen = lerpf(8.0, 14.0, edge)
 		elif wrong > -0.15: pen = lerpf(2.0, 6.0, edge)

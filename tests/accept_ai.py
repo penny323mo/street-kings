@@ -2,7 +2,7 @@
 """accept_ai.gd with its independent parts at the same time and the same criteria. usage: tests/accept_ai.py [matches=280] [tries=240] [jobs=9]; exit 1 on failure."""
 import json, os, re, subprocess, sys
 from concurrent.futures import ThreadPoolExecutor
-R = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); G = R + '/../tools/godot/Godot.app/Contents/MacOS/Godot'
+R = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); G = os.environ.get('GODOT') or R + '/../tools/godot/Godot.app/Contents/MacOS/Godot'
 opt = lambda k, d: next((int(a.split('=')[1]) for a in sys.argv if a.startswith(k + '=')), d)
 matches, tries, jobs = opt('matches', 280), opt('tries', 240), opt('jobs', 9); CHUNK = 20
 bad = 0

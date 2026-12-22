@@ -15,7 +15,7 @@ func fly(from: Vector3, v: Vector3, hz: int, limit := 4.0) -> BallSolver:
 
 func _init() -> void:
 	_identity()
-	_solver(); _shooting(); _determinism(); _rules(); _rhythm(); _late_catch(); _moves(); _replay(); _fonts()
+	_solver(); _shooting(); _determinism(); _rules(); _rhythm(); _late_catch(); _moves(); _stand(); _replay(); _fonts()
 	print("unit: %d passed, %d failed" % [passed, fails])
 	quit(1 if fails else 0)
 
@@ -160,6 +160,27 @@ func _moves() -> void:
 	for i in 40: m.step(its)
 	ok(faked and m.bstate == MatchSim.B.HELD and p_at(m).distance_to(z) < 0.3, "no second dribble after dribble and fake", "faked %s moved %.2f m" % [faked, p_at(m).distance_to(z)])
 func p_at(m: MatchSim) -> Vector2: return m.players[0].pos
+
+## docs/01 section 4: whoever stands his ground against a crossover, spin or behind-the-back stays in front; whoever goes to the side the ball shows first is beaten.
+func _stand() -> void:
+	var who := func(id: String) -> Dictionary: return Roster.LIST.filter(func(r: Dictionary) -> bool: return r.id == id)[0]
+	for mv: Array in [["crossover", Intent.Skill.CROSS], ["behind the back", Intent.Skill.BEHIND], ["spin", Intent.Skill.SPIN]]:
+		var off := {}; var quick := {}
+		for bite: bool in [false, true]:
+			var m := MatchSim.new(); m.setup([who.call("lok")], [who.call("rocco")], 9, {"first": 0, "human": 0}); var a := Intent.new(); var b := Intent.new(); var its := [a, b]
+			while m.phase != MatchSim.Phase.LIVE: m.step(its)
+			var p := m.players[0]; var d := m.players[1]; a.move = -p.pos.normalized() * 0.3
+			for i in 12: m.step(its)
+			d.pos = p.pos - p.pos.normalized(); d.vel = Vector2.ZERO; d.lean = 0.0; d.balance = 1.0; b.guard = true
+			for i in 6: b.move = ((p.pos - p.pos.normalized()) - d.pos).limit_length(1.0); m.step(its)
+			a.sprint = true; a.skill = mv[1]; quick[bite] = false
+			for i in 60:
+				a.move = -p.pos.normalized(); var home := p.pos - p.pos.normalized() * 0.9
+				b.move = (home - d.pos).limit_length(1.0) if home.distance_to(d.pos) > 0.1 else Vector2.ZERO
+				if bite and p.act in PlayerSim.DRIBBLES: b.move = -Vector2(p.pos.normalized().y, -p.pos.normalized().x) * float(p.info.get("side", 1.0))
+				b.guard = i <= 30; b.sprint = i > 30; m.step(its); a.skill = 0; quick[bite] = quick[bite] or d.ready > 0          # once the move is over he runs with him
+			off[bite] = (d.pos - p.pos).dot(-p.pos.normalized())
+		ok(off[false] > 0.15 and off[true] < -0.3 and quick[false] and not quick[true], "standing your ground answers the %s, biting does not" % mv[0], "ahead %.2f m, after biting %.2f m; quick first slide %s and %s" % [off[false], off[true], quick[false], quick[true]])
 
 ## Rhythm (CR-022): little time between two plays. docs/01 section 2: 1.2 s from the check to live.
 func _rhythm() -> void:
