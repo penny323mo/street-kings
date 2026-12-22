@@ -37,12 +37,14 @@ func _ready() -> void:
 	get_tree().root.size_changed.connect(apply_settings); apply_settings(); _demo(); screens.go("title")
 	if OS.has_feature("web"):
 		hide_cb = JavaScriptBridge.create_callback(_page_hidden); var page := JavaScriptBridge.get_interface("window"); if page: page.__onhide = hide_cb      # called by web_shell.html
-	if SaveGame.status == "BACKUP": screens.toast("存檔有損壞，已由備份還原")
-	elif SaveGame.status == "RESET": screens.toast("存檔無法讀取，已重新開始；原檔已保留")
-	elif SaveGame.status == "FUTURE": screens.toast("存檔來自較新版本，今次不會儲存")
+	if SaveGame.status == "BACKUP": screens.toast(Tx.s("save.backup"))
+	elif SaveGame.status == "RESET": screens.toast(Tx.s("save.reset"))
+	elif SaveGame.status == "FUTURE": screens.toast(Tx.s("save.future"))
 
 func apply_settings() -> void:
 	var s: Dictionary = SaveGame.data.settings
+	if Tx.set_lang(s.lang): hud.pops.clear(); hud.tags.clear(); screens.toast("")       # words already on the screen would stay in the other language
+	hud.names = team_names(cfg)
 	Sound.level("Music", s.music); Sound.level("SFX", s.sfx)
 	touch.size_k = s.touch_size; touch.alpha = s.touch_alpha; touch.flip = s.flip; input.offset_ms = s.offset_ms; PlayerInput.load_binds(s.binds); input.assist = s.assist
 	hud.show_timing = s.timing; hud.fps_on = s.fps; hud.big_text = s.text
@@ -67,16 +69,16 @@ func _build(home: Array, away: Array, levels: Array, seed_: int, opts: Dictionar
 func _demo() -> void:
 	demo = true; cfg = {}
 	var ids: Array = Roster.LIST.map(func(d: Dictionary) -> String: return d.id); ids.shuffle()
-	ids = ids.map(Roster.by_id); _build(ids.slice(0, 3), ids.slice(3, 6), [3, 3, 3, 3, 3, 3], randi(), {"time": 600.0, "target": 0}, SaveGame.data.last.court)
+	ids = ids.map(Roster.by_id); _build(ids.slice(0, 3), ids.slice(3, 6), [3, 3, 3, 3, 3, 3], randi(), RuleSet.opts(RuleSet.make("demo")), SaveGame.data.last.court)
 	hud.visible = false; touch.visible = false; sound.play_music("menu"); sound.ambience(false)
 
-## cfg: kind, home[ids] with the player first, away[ids], level, mate_level, time, target, court
+## cfg: kind, home[ids] with the player first, away[ids], level, mate_level, rules (see RuleSet), court
 func start_match(c: Dictionary) -> void:
 	cfg = c; demo = false; resume()
 	var levels := []
 	for i in c.home.size(): levels.append(c.get("mate_level", c.level))
 	for i in c.away.size(): levels.append(c.level)
-	var opts := {"time": float(c.get("time", 180)), "target": c.get("target", 11), "human": 0, "practice": c.kind in ["practice", "tutorial"]}
+	var opts := RuleSet.opts(RuleSet.of(c)); opts.human = 0
 	if c.has("first"): opts.first = c.first
 	var L: Dictionary = SaveGame.data.last; opts.tactic = [int(L.off), int(L.def)]; opts.chem = Career.team_chem(c.home)
 	var cards: Array = c.get("run", {}).get("cards", []); var add: int = c.get("boost", 0)
@@ -85,10 +87,16 @@ func start_match(c: Dictionary) -> void:
 	_build(home, away, levels, int(c.get("seed", randi())), opts, c.get("court", "macau"))
 	tape = Tape.new(); run.happened.connect(func(e: Dictionary) -> void: tape.note(e, run.sim)); input.me = run.sim.players[0]; input.latch = 0
 	sound.bind(run); sound.play_music("game"); sound.ambience(true)
-	hud.bind(run, view); hud.visible = true; hud.training = c.kind in ["practice", "tutorial"]; hud.names = c.get("names", ["我方", "對手"])
+	hud.bind(run, view); hud.visible = true; hud.training = c.kind in ["practice", "tutorial"]; hud.names = team_names(c)
 	touch.visible = DisplayServer.is_touchscreen_available() or OS.has_feature("mobile")
 	if c.kind == "tutorial": coach = Coach.new(); coach.setup(self); world.add_child(coach)
 	screens.go("none")
+
+static func team_names(c: Dictionary) -> Array:
+	match c.get("kind", ""):
+		"career": return [Tx.s("hud.us"), Tx.s("stage." + str(c.stage))]
+		"htc": return [Tx.s("hold.champ"), Tx.s("hold.team", [c.run.streak + 1])]
+	return [Tx.s("hud.us"), Tx.s("hud.them")]
 
 func _on(e: Dictionary) -> void:
 	match e.type:
@@ -102,7 +110,7 @@ func _physics_process(_d: float) -> void:
 	touch.mode = "ball" if s.owner == 0 else ("loose" if s.owner < 0 and s.passing.is_empty() else ("mate" if s.owner >= 0 and s.players[s.owner].team == 0 or s.owner < 0 and s.offense == 0 else "def"))
 
 func _process(dt: float) -> void:
-	if SaveGame.failed: SaveGame.failed = false; screens.toast("未能儲存！關閉遊戲會失去最近的進度。", 7.0, Kit.RED)
+	if SaveGame.failed: SaveGame.failed = false; screens.toast(Tx.s("save.failed"), 7.0, Kit.RED)
 	if show_rec: _show_tick(); return
 	if demo and run and run.sim.phase == MatchSim.Phase.OVER: _demo()
 	if not demo and input.device == "touch" and not touch.visible: touch.visible = true
@@ -147,7 +155,7 @@ func _next_clip() -> void:
 	show_i += 1
 	if show_i >= show_list.size(): end_highlights(); return
 	var m: Dictionary = show_list[show_i]; demo = true; hud.visible = false; touch.visible = false
-	_build(show_rec.setup.home, show_rec.setup.away, [], 0, {"from": maxi(0, m.tick - 135), "to": m.tick + 62}, cfg.court); view.cine = m; sound.bind(run); screens.go("clip", {"i": show_i, "n": show_list.size(), "t": m.t, "name": show_rec.setup.home[m.who].name if m.who < show_rec.setup.home.size() else show_rec.setup.away[m.who - show_rec.setup.home.size()].name})
+	_build(show_rec.setup.home, show_rec.setup.away, [], 0, {"from": maxi(0, m.tick - 135), "to": m.tick + 62}, cfg.court); view.cine = m; sound.bind(run); screens.go("clip", {"i": show_i, "n": show_list.size(), "t": Replay.title(m), "name": Roster.title((show_rec.setup.home + show_rec.setup.away)[m.who].id)})
 func _show_tick() -> void:
 	var m: Dictionary = show_list[show_i]; Engine.time_scale = 0.4 if absi(run.sim.tick - m.tick + 6) < 13 else 1.0
 	if not run.running: _next_clip()

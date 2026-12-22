@@ -2,7 +2,7 @@ class_name SaveGame
 ## One JSON save with a version, a checksum and a backup copy. A damaged file falls back to the backup, then to defaults.
 const VERSION := 1
 const DEFAULTS := {
-	"settings": {"music": 0.7, "sfx": 0.9, "shake": 1.0, "timing": true, "offset_ms": 0.0, "ball": "classic", "touch_size": 1.0, "touch_alpha": 0.55, "flip": false, "quality": 1, "fps": false, "text": 1.0, "level": 1, "binds": {}, "assist": false, "fx": true},
+	"settings": {"music": 0.7, "sfx": 0.9, "shake": 1.0, "timing": true, "offset_ms": 0.0, "ball": "classic", "touch_size": 1.0, "touch_alpha": 0.55, "flip": false, "quality": 1, "fps": false, "text": 1.0, "level": 1, "binds": {}, "assist": false, "fx": true, "lang": "zh"},
 	"last": {"mode": 3, "me": "lok", "mates": [], "court": "macau", "time": 180, "target": 11, "off": 0, "def": 0, "std": false},
 	"flags": {"tutorial": false},
 	"totals": {"games": 0, "wins": 0, "pts": 0, "fgm": 0, "fga": 0, "tpm": 0, "tpa": 0, "reb": 0, "ast": 0, "stl": 0, "blk": 0, "tov": 0, "dunk": 0, "perfect": 0, "best_pts": 0, "streak": 0, "best_streak": 0},
@@ -44,6 +44,7 @@ static func legal(d: Dictionary) -> Dictionary:
 	var z := DEFAULTS; var ids: Array = Roster.LIST.map(func(c: Dictionary) -> String: return c.id); var ways := {"music": [0, 1], "sfx": [0, 1], "shake": [0, 1], "offset_ms": [-200, 200], "touch_size": [0.8, 1.3], "touch_alpha": [0.1, 1], "quality": [0, 2], "text": [1, 1.5], "level": [0, 4]}
 	for k: String in ways: if not _in(d.settings[k], ways[k][0], ways[k][1]): d.settings[k] = z.settings[k]
 	if not Career.BALLS.any(func(b: Dictionary) -> bool: return b.id == d.settings.ball): d.settings.ball = z.settings.ball
+	if not d.settings.lang in Tx.LANGS: d.settings.lang = z.settings.lang
 	for k: Variant in d.settings.binds.keys(): if not PlayerInput.KEYS.has(k) or not _in(d.settings.binds[k], 1, 1 << 30): d.settings.binds.erase(k)
 	var kinds := {"made": [TYPE_BOOL], "body": [TYPE_STRING], "traits": [TYPE_ARRAY], "style": [TYPE_FLOAT, TYPE_INT], "kit": [TYPE_FLOAT, TYPE_INT], "name": [TYPE_FLOAT, TYPE_INT]}      # values are checked by MyPlayer.saved
 	for k: Variant in d.mine.keys(): if not kinds.has(k) or not typeof(d.mine[k]) in kinds[k]: d.mine.erase(k)
@@ -63,7 +64,7 @@ static func legal(d: Dictionary) -> Dictionary:
 	for k: Variant in d.chars.keys():
 		var c: Variant = d.chars[k]
 		if not k in ids or not c is Dictionary: d.chars.erase(k); continue
-		var up := _known(c.get("up") if c.get("up") is Dictionary else {}, func(x: String) -> bool: return Career.GROW.any(func(g: Array) -> bool: return g[0] == x), 1, Career.GROW_MAX); var used := 0
+		var up := _known(c.get("up") if c.get("up") is Dictionary else {}, func(x: String) -> bool: return x in Career.GROW, 1, Career.GROW_MAX); var used := 0
 		for x: String in up: used += up[x]
 		if used > Career.GROW_TOTAL: up = {}; used = 0
 		var pts: int = int(c.points) if _in(c.get("points"), 0, Career.GROW_TOTAL - used) else 0; var got: int = int(c.earned) if _in(c.get("earned"), used, Career.GROW_TOTAL) else used + pts
@@ -79,15 +80,15 @@ static func _known(d: Dictionary, good: Callable, lo: int, hi: int) -> Dictionar
 static func to_code() -> String: return "SK1." + Marshalls.raw_to_base64(encode(data).to_utf8_buffer().compress(FileAccess.COMPRESSION_GZIP))
 static func from_code(c: String) -> String:               # "" when loaded, else the reason
 	c = c.strip_edges().replace(" ", "").replace("\n", "")
-	if not c.begins_with("SK1.") or c.length() > 200000: return "這不是存檔碼"
+	if not c.begins_with("SK1.") or c.length() > 200000: return Tx.s("code.not")
 	var raw := Marshalls.base64_to_raw(c.substr(4)) if c.length() % 4 == 0 and c.length() > 40 else PackedByteArray()
-	if raw.size() < 20 or raw[0] != 0x1f or raw[1] != 0x8b: return "存檔碼不完整"
+	if raw.size() < 20 or raw[0] != 0x1f or raw[1] != 0x8b: return Tx.s("code.broken")
 	var r := decode(raw.decompress_dynamic(1 << 20, FileAccess.COMPRESSION_GZIP).get_string_from_utf8())
-	if not r.ok: return "存檔碼來自較新的版本" if r.why == "FUTURE" else "存檔碼不完整"
+	if not r.ok: return Tx.s("code.newer") if r.why == "FUTURE" else Tx.s("code.broken")
 	var was := data; var st := status; data = r.data; status = "OK"
 	if st == "FUTURE" and FileAccess.file_exists(path): DirAccess.copy_absolute(ProjectSettings.globalize_path(path), ProjectSettings.globalize_path(path + ".newer"))
 	if store(): return ""
-	data = was; status = st; failed = false; return "未能寫入這部裝置，進度沒有載入"
+	data = was; status = st; failed = false; return Tx.s("code.unwritten")
 
 static func load_all() -> void:
 	data = DEFAULTS.duplicate(true); status = "NEW"
