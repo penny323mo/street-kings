@@ -5,10 +5,10 @@
 ## 需要 Owner
 1. **試玩及最終驗收**：macOS 或本機 Web，見 `README.md`。
 2. **iPhone 真機**：安裝 Xcode，開啟 `../builds/ios/StreetKings.xcodeproj`，選擇自己的 Team，接上手機執行。
-3. **網上試玩網址（KI-19）**：是否准許一次 Production target 部署。未批准前不可使用 `--prod`。
+3. **網上試玩網址（KI-19）**：已部署；決定公開網域保留或移除。
 
 ## 收到回覆後
-- 准許部署：先修改 `tools/preview.py` 的零部署檢查，部署後立即核對未登入不能讀取，再寫入 `docs/20`。
+- 移除公開網域：Owner 批准後才執行 `vercel alias rm street-kings-blond.vercel.app`，再核對未登入不能讀取。
 - 真機結果：更新 `docs/23-VERIFICATION-STATUS.md` 的 13 項待真機。
 
 歷史紀錄（全部已由 Amendment 002 §6 決議，不再阻擋）：
