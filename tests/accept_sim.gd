@@ -448,7 +448,7 @@ func _phys010() -> void:
 			if m.phase != P.LIVE or m.owner != 0: break
 			if t % 23 == 0: its[0].move = Vector2.from_angle(r.randf() * TAU) * [0.0, 0.5, 1.0][r.randi() % 3]; its[0].sprint = r.randf() < 0.4
 			if (p.pos - Vector2(0, 5)).length() > 3.0: its[0].move = (Vector2(0, 5) - p.pos).normalized()
-			its[0].skill = 0; if aim == 0 and p.act == Act.NONE and t % 9 == 0: p.stamina = 100.0; its[0].skill = [K.CROSS, K.CROSS, K.BEHIND, K.SPIN][r.randi() % 4]
+			its[0].skill = 0; if aim == 0 and p.act == Act.NONE and t % 9 == 0: p.stamina = 100.0; p.chain = 0; its[0].skill = [K.CROSS, K.CROSS, K.BEHIND, K.SPIN][r.randi() % 4]
 			if thief: its[1].move = (p.pos + Vector2(0, -0.8) - m.players[1].pos).limit_length(1.0); its[1].pass_ball = t % 50 == 30
 			var was := m.ball.pos; var hnd: int = m.db.get("hand", 0); h0 = m.db.get("h0", 0.0); m.step(its); step = maxf(step, m.ball.pos.distance_to(was)); var catch_ := false; var lost := ""
 			for e in m.events:
@@ -478,8 +478,8 @@ func _input004() -> void:
 		["let go before that: withdrawn", {6: [S], 11: []}, {}, [["QUEUED", S, 6], ["CANCELLED", S, 11]]],
 		["shot, then pass: the last press wins", {6: [S], 8: [S, W]}, {}, [["QUEUED", S, 6], ["REPLACED", S, 8], ["QUEUED", W, 8], ["STARTED", W, "G"]]],
 		["shot and pass together: the shot, and the pass is refused", {6: [S, W]}, {}, [["REJECTED", "SAME_TICK", 6], ["QUEUED", S, 6], ["STARTED", S, "G"]]],
-		["stolen: nothing happens later", {6: [S]}, {14: "knock"}, [["QUEUED", S, 6], ["CLEARED_LOST_BALL", S, 14]]],
-		["stolen in the tick of the press", {8: [W]}, {8: "steal"}, [["REJECTED", "NO_BALL", 8]]],
+		["stolen: nothing happens later", {6: [S]}, {10: "knock"}, [["QUEUED", S, 6], ["CLEARED_LOST_BALL", S, 10]]],
+		["stolen in the tick of the press", {12: [W]}, {12: "steal"}, [["REJECTED", "NO_BALL", 12]]],
 		["cut and stop while waiting: the feet at once", {6: [S]}, {7: "cut", 13: "stop"}, [["QUEUED", S, 6], ["STARTED", S, "G"]]],
 		["late ball: waits for the real one", {6: [S]}, {7: "late"}, [["QUEUED", S, 6], ["STARTED", S, "G"]]],
 		["before the ball leaves the hand: at once", {-1: [W]}, {}, [["STARTED", W, -1]]],
@@ -517,7 +517,7 @@ func _input004() -> void:
 				if log_.size() and log_[-1][0] == "STARTED": break
 			if log_ == ["not stolen"]: info = "never stolen"; continue
 			var want := []; for w: Array in c[3]: want.append([w[0], w[1], {"C": C, "G": G}[w[2]] if w[2] is String else w[2]])
-			fine = str(log_) == str(want) and (not c[2].values().has("cut") or feet == "cut stop") and (not (c[2].has(14) or c[2].has(8)) or p.act in [Act.NONE, Act.CATCH]); info = "%s, wanted %s, feet '%s'" % [log_, want, feet]
+			fine = str(log_) == str(want) and (not c[2].values().has("cut") or feet == "cut stop") and (not (c[2].has(10) or c[2].has(12)) or p.act in [Act.NONE, Act.CATCH]); info = "%s, wanted %s, feet '%s'" % [log_, want, feet]
 			break
 		good += int(fine); if not fine: bad.append("%s: %s" % [c[0], info])
 	# the 8-tick body window: pressed at most 8 ticks before he is free it happens, sooner it expires, and every press has one end

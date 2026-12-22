@@ -412,7 +412,7 @@ static func _dribble_move(m: MatchSim, p: PlayerSim) -> void:
 		if p.act in [Act.CROSS, Act.INOUT, Act.BEHIND]: push = 30.0
 		match p.act:
 			Act.INOUT: want = fw * (2.2 + 2.6 * lift) + rt * side * (-1.6 if p.t <= tm[0] + 2 else 6.4)          # sells the crossover, then goes on with the same hand
-			Act.HOP: push = 26.0; want = fw * p.vmax * 1.04
+			Act.HOP: push = 46.0 if p.info.get("sig", false) else 26.0; want = fw * p.vmax * 1.04
 			Act.SIDE: push = 34.0; want = rt * side * 7.0 + fw * (0.6 + 1.6 * lift); look = Court.yaw(-p.pos)
 			Act.BULL: push = 24.0; want = fw * p.vmax * 0.90; if p.t == tm[0] + 4: _bump(m, p, fw, 1.0)
 			Act.POST:                                  # turns his back, two hard steps toward the basket, the ball far from the defender
@@ -424,7 +424,7 @@ static func _dribble_move(m: MatchSim, p: PlayerSim) -> void:
 			Act.SPIN:
 				want = fw * 3.6 + rt * side * 3.2
 				look = f0 - side * TAU * float(p.t - tm[0]) / tm[1]
-			Act.STEPBACK: want = p.pos.normalized() * (6.3 if p.info.get("sig", false) else 5.4); look = Court.yaw(-p.pos)
+			Act.STEPBACK: push = 32.0 if p.info.get("sig", false) else 18.0; want = p.pos.normalized() * (6.3 if p.info.get("sig", false) else 5.4); look = Court.yaw(-p.pos)
 	elif p.t <= tm[0]: want = p.vel * (0.80 if p.act == Act.HOP else 0.93)
 	else: look = Court.yaw(want) if want.length() > 1.6 and p.act != Act.STEPBACK else Court.yaw(-p.pos)
 	if p.act in [Act.HESI, Act.HOP] and p.t == tm[0] + tm[1]: p.boost = 36 if p.info.get("sig", false) and p.act == Act.HOP else 26
@@ -466,7 +466,7 @@ static func _bump(m: MatchSim, p: PlayerSim, fw: Vector2, much: float) -> void:
 		var d := o.pos - p.pos
 		if d.length() > 1.25 or d.normalized().dot(fw) < 0.35 or o.air or o.busy(): continue
 		var k := clampf((p.data.strength - o.data.strength + 45) / 80.0, 0.0, 1.0) * much
-		o.vel = fw * 3.4 * k + o.vel * 0.3; o.balance = maxf(0.0, o.balance - 0.40 * k); o.slow = maxi(o.slow, int(14.0 * k)); p.vel *= 0.72 + 0.28 * k; m.emit("BUMP", p.id, {"on": o.id, "k": k})
+		o.vel = fw * 3.4 * k + o.vel * 0.3; o.balance = maxf(0.0, o.balance - 0.40 * k); o.slow = maxi(o.slow, int(14.0 * k)); p.vel *= 0.72 + 0.28 * k; m.emit("SHOVE", p.id, {"on": o.id, "k": k})
 
 static func _break(m: MatchSim, p: PlayerSim, o: PlayerSim) -> void:
 	if o.busy() or o.air or m.tick - o.broke < 90: return

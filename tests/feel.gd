@@ -14,7 +14,7 @@ func _initialize() -> void:
 func _clean() -> void:
 	for x: String in ["", ".bak", ".bak2", ".tmp"]: if FileAccess.file_exists(SaveGame.path + x): DirAccess.remove_absolute(ProjectSettings.globalize_path(SaveGame.path + x))
 func _go() -> void:
-	_shots(); _roll(); await _net(); await _warmed(); _runners(); _hands(); _raised(); _carry(); await _quality()
+	_shots(); _roll(); await _net(); await _warmed(); _runners(); _hands(); _raised(); _dribble(); _carry(); await _quality()
 	_clean(); print("feel: %d checks, %d failed" % [done, fails]); quit(1 if fails else 0)
 
 ## Plays until the player dribbles outside, then presses. c: sprint, skill, tick of the press, ticks held, swipe down. Returns [first outcome, ticks from press to it].
@@ -139,6 +139,22 @@ func _raised() -> void:
 				run.free(); v.free()
 		ok(n > 1500 and behind < 0.02 and low > 0.35, "an arm that %s is up and not behind the shoulder" % what, "%.0f cm behind (%s), %.0f cm up" % [behind * 100, who[0], low * 100])
 		ok(bent < 40.0, "the wrist stays straight when it " + what, "%.0f degrees (%s)" % [bent, who[1]]); ok(twist < 95.0, "nor is it wrung", "%.0f degrees (%s)" % [twist, who[2]])
+## The hand works with the ball (KI-29): it pushes it down, follows through and comes up again to meet it.
+func _dribble() -> void:
+	for who: String in ["lok", "imani", "bao"]:
+		for v: Vector2 in [Vector2.ZERO, Vector2(0, -0.6)]:
+			var run := MatchRunner.new(); root.add_child(run); run.set_physics_process(false); run.start([Roster.by_id(who)], [], [0], 5, {"human": 0, "first": 0, "practice": true}); run.fixed_alpha = 1.0
+			var view := MatchView.new(); root.add_child(view); view.setup(run); view.set_process(false); var m := run.sim; var p := m.players[0]; var an: Animator = view.anims[0]
+			run.human_input = func(it: Intent) -> void: it.clear(); it.move = v if m.dribble_used else Vector2(0, 0.6)
+			var lo := 9.0; var hi := 0.0; var hand := []; var touch := 0; var n := 0; var worst := 0.0
+			for i in 420:
+				if i % 60 == 0: p.pos = Vector2(0, 8.0)
+				run.tick(); view._process(1.0 / 60.0); if i < 240 or i % 60 < 12: continue
+				var k: int = Animator.R_ARM + 3 if m.db.get("hand", 1) == 1 else Animator.L_ARM + 3; var y := an.gp[k].y; lo = minf(lo, y); hi = maxf(hi, y); hand.append(y); n += 1
+				var gap := absf((an.gp[k] + an.g[k] * Vector3(0.085 if k == Animator.L_ARM + 3 else -0.085, 0, 0) * an.model.height / 1.85).distance_to(view.ball.position) - Court.R)
+				if not m.db.air: touch += 1; worst = maxf(worst, gap)
+			var still := 0; for i in range(1, hand.size()): still += int(absf(hand[i] - hand[i - 1]) < 0.002)
+			ok(hi - lo > (0.26 if v == Vector2.ZERO else 0.20) and touch > n * 0.25 and touch < n * 0.5 and still < n * 0.15 and worst < 0.05, "%s dribbles with the hand, %s" % [who, "standing" if v == Vector2.ZERO else "moving"], "hand travels %.0f cm, on the ball %d %% of the time, still %d %%, at most %.0f mm off it" % [(hi - lo) * 100, touch * 100 / maxi(n, 1), still * 100 / maxi(n, 1), worst * 1000]); run.free(); view.free()
 ## A ball won while running must reach the chest on the same path, seen from the body, as when standing still.
 func _carry() -> void:
 	var off := 0.0

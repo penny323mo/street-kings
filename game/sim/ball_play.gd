@@ -71,7 +71,7 @@ static func gain(m: MatchSim, p: PlayerSim, how: String) -> void:
 	if p.act == Act.NONE and not p.air: p.start(Act.CATCH)
 
 static func dribble_height(m: MatchSim, p: PlayerSim) -> float:
-	var h: float = p.data.height * 0.47
+	var h: float = p.data.height * (0.47 + 0.010 * minf(p.vel.length(), 6.0))          # higher and further ahead on the run
 	if p.act in PlayerSim.DRIBBLES: h = {Act.CROSS: 0.52, Act.LEGS: 0.46, Act.INOUT: 0.54, Act.HOP: 0.58, Act.HESI: 0.60, Act.STEPBACK: 0.56, Act.BEHIND: 0.62, Act.SPIN: 0.70, Act.SIDE: 0.56, Act.BULL: 0.52, Act.POST: 0.62}[p.act] - (0.06 if p.info.get("place", false) else 0.0)          # low and quick
 	else:
 		for o in m.opp_team(p.team): if o.pos.distance_to(p.pos) < 1.7: h *= 0.84; break
@@ -79,7 +79,7 @@ static func dribble_height(m: MatchSim, p: PlayerSim) -> float:
 
 static func hand_local(p: PlayerSim, hand: int) -> Vector2:          # right, forward
 	var sp := p.vel.length()
-	return Vector2(0.36 * hand, 0.27 + 0.07 * minf(sp, 6.0))
+	return Vector2(0.35 * hand, 0.27 + 0.038 * minf(sp, 6.0))
 
 static func start_dribble(m: MatchSim, p: PlayerSim) -> void:
 	m.bstate = B.DRIBBLE; m.dribble_used = true
@@ -96,7 +96,7 @@ static func _plan_release(m: MatchSim) -> void:                      # down spee
 	var vc := V_CATCH
 	var vup := sqrt(vc * vc + 2.0 * Court.G * maxf(d.h0 - Court.R, 0.05))
 	var vimp := vup / Court.E_FLOOR
-	d["hr"] = maxf(d.h0 - (PUSH * p.data.height / 1.85 if p.act not in PlayerSim.DRIBBLES else 0.10), 0.36)
+	d["hr"] = maxf(d.h0 - (PUSH * p.data.height / 1.85 * (1.0 - 0.07 * minf(p.vel.length(), 6.0)) if p.act not in PlayerSim.DRIBBLES else 0.10), 0.36)
 	d["down"] = sqrt(maxf(vimp * vimp - 2.0 * Court.G * (d.hr - Court.R), 0.01))
 	d["td"] = (vimp - d.down) / Court.G
 	d["vup"] = vup
