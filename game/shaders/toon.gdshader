@@ -7,8 +7,16 @@ uniform vec3 ambient : source_color = vec3(0.16, 0.15, 0.21);
 uniform vec3 rim_col : source_color = vec3(1.0, 0.78, 0.55);
 uniform float rim_amount = 0.35;
 uniform vec4 flash : source_color = vec4(1.0, 1.0, 1.0, 0.0);
+uniform vec3 kit = vec3(0.0, 1.0, 1.0);          // hue turn, saturation, value: printed cloth only (upper 3/4 of the atlas)
+vec3 dye(vec3 c) {
+	float hi = max(c.r, max(c.g, c.b)), d = hi - min(c.r, min(c.g, c.b)), h = 0.0;
+	if (d > 0.0001) h = hi == c.r ? (c.g - c.b) / d : (hi == c.g ? 2.0 + (c.b - c.r) / d : 4.0 + (c.r - c.g) / d);
+	vec3 k = clamp(abs(mod(h + kit.x * 6.0 + vec3(0.0, 4.0, 2.0), 6.0) - 3.0) - 1.0, 0.0, 1.0);
+	return hi * kit.z * mix(vec3(1.0), k, (hi > 0.0 ? d / hi : 0.0) * kit.y);
+}
 void fragment() {
 	vec3 c = texture(atlas, UV + cell).rgb;
+	if (kit != vec3(0.0, 1.0, 1.0) && UV.y < 0.75) c = dye(c);
 	ALBEDO = mix(c, flash.rgb, flash.a);
 	if (!FRONT_FACING) NORMAL = -NORMAL;
 	ROUGHNESS = 1.0; SPECULAR = 0.0;

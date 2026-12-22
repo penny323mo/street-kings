@@ -41,6 +41,17 @@ func best(k := 3) -> Array:
 		if out.size() >= k: break
 		if out.all(func(o: Dictionary) -> bool: return absi(o.tick - m.tick) > 200): out.append(m)
 	out.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.tick < b.tick); return out
+## Everything needed to run the match again on another computer: set-up, AI levels, all intents and the final state hash.
+func save(path: String, s: MatchSim) -> bool:
+	var f := FileAccess.open(path, FileAccess.WRITE); if f == null: return false
+	var info: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://build_info.json")) if FileAccess.file_exists("res://build_info.json") else {}
+	return f.store_buffer(var_to_bytes({"v": 1, "setup": setup, "log": log, "ticks": ticks, "marks": marks, "hash": s.state_hash(), "at": s.tick, "build": info}).compress(FileAccess.COMPRESSION_GZIP))
+static func read(path: String) -> Dictionary:             # {} when the file is not a bundle
+	var raw := FileAccess.get_file_as_bytes(path); if raw.size() < 20 or raw[0] != 0x1f or raw[1] != 0x8b: return {}
+	var b := raw.decompress_dynamic(1 << 27, FileAccess.COMPRESSION_GZIP); if b.size() < 8: return {}
+	var d: Variant = bytes_to_var(b); return d if d is Dictionary and d.get("v", 0) == 1 else {}
+static func from_bundle(d: Dictionary) -> Replay:
+	var r := Replay.new(); r.setup = d.setup; r.log = d.log; r.ticks = d.ticks; r.marks = d.marks; r.n = r.setup.home.size() + r.setup.away.size(); return r
 ## A fresh simulation advanced to just before tick t.
 func sim_at(t: int) -> MatchSim:
 	var m := MatchSim.new(); m.setup(setup.home, setup.away, setup.seed, setup.opts); var its := []

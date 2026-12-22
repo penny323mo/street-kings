@@ -18,6 +18,8 @@ var over_t := -1.0
 var paused := false
 var show_list: Array = []                 # highlights still to play
 var show_i := 0
+var show_ret := "results"
+var tape: Tape
 var show_rec: Replay
 var show_back: Variant
 static var inst: Main
@@ -29,7 +31,8 @@ func _ready() -> void:
 	add_child(sound); add_child(input); add_child(layer)
 	hud = Hud.new(); hud.process_mode = PROCESS_MODE_PAUSABLE; layer.add_child(hud); hud.pause_pressed.connect(pause)
 	touch = TouchControls.new(); touch.process_mode = PROCESS_MODE_PAUSABLE; layer.add_child(touch); touch.owner_input = input; input.touch = touch
-	screens = MoreScreens.new(); screens.main = self; layer.add_child(screens)
+	screens = ExtraScreens.new(); screens.main = self; layer.add_child(screens)
+	if OS.is_debug_build(): var ov := AIOverlay.new(); ov.main = self; layer.add_child(ov)
 	get_tree().root.size_changed.connect(apply_settings); apply_settings(); _demo(); screens.go("title")
 	if SaveGame.status == "BACKUP": screens.toast("存檔有損壞，已由備份還原")
 	elif SaveGame.status == "RESET": screens.toast("存檔無法讀取，已重新開始；原檔已保留")
@@ -38,9 +41,9 @@ func _ready() -> void:
 func apply_settings() -> void:
 	var s: Dictionary = SaveGame.data.settings
 	Sound.level("Music", s.music); Sound.level("SFX", s.sfx)
-	touch.size_k = s.touch_size; touch.alpha = s.touch_alpha; touch.flip = s.flip; input.offset_ms = s.offset_ms
+	touch.size_k = s.touch_size; touch.alpha = s.touch_alpha; touch.flip = s.flip; input.offset_ms = s.offset_ms; PlayerInput.load_binds(s.binds); input.assist = s.assist
 	hud.show_timing = s.timing; hud.fps_on = s.fps; hud.big_text = s.text
-	if view: view.shake_scale = s.shake
+	if view: view.shake_scale = s.shake; view.fx.on = s.fx
 	var q: int = s.quality; var vp := get_viewport()
 	var lines: float = [560.0, 800.0 if OS.has_feature("web") else 1080.0, 4000.0][q]; vp.scaling_3d_scale = clampf(lines / maxf(DisplayServer.window_get_size().y, 1.0), 0.35, 1.0); vp.msaa_3d = [Viewport.MSAA_DISABLED, Viewport.MSAA_2X, Viewport.MSAA_4X][q]
 	RenderingServer.directional_shadow_atlas_set_size([1024, 2048, 4096][q], true)
@@ -55,7 +58,7 @@ func _build(home: Array, away: Array, levels: Array, seed_: int, opts: Dictionar
 	run = MatchRunner.new(); world.add_child(run)
 	if show_rec: run.start_replay(show_rec, opts.from, opts.to)
 	else: run.start(home, away, levels, seed_, opts)
-	stage = Stage.new().build(court); world.add_child(stage); view = MatchView.new(); world.add_child(view); view.setup(run); view.ball_skin(SaveGame.data.settings.ball); view.shake_scale = SaveGame.data.settings.shake
+	stage = Stage.new().build(court); world.add_child(stage); view = MatchView.new(); world.add_child(view); view.setup(run); view.ball_skin(SaveGame.data.settings.ball); view.shake_scale = SaveGame.data.settings.shake; view.fx.on = SaveGame.data.settings.fx
 	run.human_input = input.fill; run.happened.connect(_on)
 
 func _demo() -> void:
@@ -74,9 +77,10 @@ func start_match(c: Dictionary) -> void:
 	if c.has("first"): opts.first = c.first
 	var L: Dictionary = SaveGame.data.last; opts.tactic = [int(L.off), int(L.def)]; opts.chem = Career.team_chem(c.home)
 	var cards: Array = c.get("run", {}).get("cards", []); var add: int = c.get("boost", 0)
-	var home: Array = c.home.map(func(i: String) -> Dictionary: return Career.rated(i, cards)); var away: Array = c.away.map(Roster.by_id)
+	var home: Array = c.home.map(func(i: String) -> Dictionary: return Roster.by_id(i) if c.kind == "quick" and L.std else Career.rated(i, cards)); var away: Array = c.away.map(Roster.by_id)
 	if add > 0: away = away.map(Career.boosted.bind(add))
 	_build(home, away, levels, int(c.get("seed", randi())), opts, c.get("court", "macau"))
+	tape = Tape.new(); run.happened.connect(func(e: Dictionary) -> void: tape.note(e, run.sim)); input.me = run.sim.players[0]; input.latch = 0
 	sound.bind(run); sound.play_music("game"); sound.ambience(true)
 	hud.bind(run, view); hud.visible = true; hud.training = c.kind in ["practice", "tutorial"]; hud.names = c.get("names", ["我方", "對手"])
 	touch.visible = DisplayServer.is_touchscreen_available() or OS.has_feature("mobile")
@@ -101,7 +105,7 @@ func _process(dt: float) -> void:
 	elif not demo and input.device != "touch" and touch.visible and not DisplayServer.is_touchscreen_available(): touch.visible = false
 	if over_t >= 0.0 and not paused:
 		over_t += dt
-		if over_t > 3.2: over_t = -1.0; hud.visible = false; touch.visible = false; screens.go("results", Records.finish(cfg, run.sim, run.rec))
+		if over_t > 3.2: over_t = -1.0; hud.visible = false; touch.visible = false; var res := Records.finish(cfg, run.sim, run.rec); res["tape"] = tape.findings(); screens.go("results", res)
 
 func _unhandled_input(e: InputEvent) -> void:
 	if e.is_action_pressed("ui_cancel") or e is InputEventJoypadButton and e.pressed and e.button_index == JOY_BUTTON_START:
@@ -120,11 +124,11 @@ func resume() -> void:
 	paused = false; get_tree().paused = false; input.skill_q = 0; input.shoot_was = false; touch.held.clear(); touch.stick_id = -1; touch.stick_v = Vector2.ZERO
 	if screens.current != "none": screens.go("none")
 func set_tactic() -> void:
-	if run and not demo and not show_rec: var L: Dictionary = SaveGame.data.last; run.ai.tactic[0] = [int(L.off), int(L.def)]
+	if run and not demo and not show_rec: var L: Dictionary = SaveGame.data.last; run.set_tactic([int(L.off), int(L.def)])
 
 # ---------------------------------------------------------------- highlights
-func play_highlights(rec: Replay, back_to: Variant, court: String) -> void:
-	show_list = rec.best(); show_i = -1; show_back = back_to; show_rec = rec; cfg = {"court": court}
+func play_highlights(rec: Replay, back_to: Variant, court: String, list := [], ret := "results") -> void:
+	show_ret = ret; show_list = rec.best() if list.is_empty() else list; show_i = -1; show_back = back_to; show_rec = rec; cfg = {"court": court}
 	if show_list.is_empty(): show_rec = null; return
 	sound.play_music("game"); _next_clip()
 func _next_clip() -> void:
@@ -136,6 +140,6 @@ func _show_tick() -> void:
 	var m: Dictionary = show_list[show_i]; Engine.time_scale = 0.4 if absi(run.sim.tick - m.tick + 6) < 13 else 1.0
 	if not run.running: _next_clip()
 func end_highlights() -> void:
-	Engine.time_scale = 1.0; show_rec = null; _demo(); screens.go("results", show_back)
+	Engine.time_scale = 1.0; show_rec = null; _demo(); screens.go(show_ret, show_back)
 func to_menu() -> void:
 	paused = false; get_tree().paused = false; _demo(); screens.go("menu")

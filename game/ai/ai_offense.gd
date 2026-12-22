@@ -150,7 +150,7 @@ static func _decide(ai: AIDirector, m: MatchSim, q: AIDirector.Mind, p: PlayerSi
 	if tac > 0:
 		for o in opts: if o.k == "drive": o.u += 0.14 if tac == 2 else -0.10
 		if tac == 1 and Court.is_three(p.pos): opts[0].u += 0.12
-	var ch := ai.pick(opts, q.L.temp)
+	q.why = opts; var ch := ai.pick(opts, q.L.temp)
 	if ch.k in ["drive", "pass"] and q.plan.k != "drive" and m.shot_clock > 4.0 and ai.rng.randf() < q.L.dawdle: ch = {"k": "hold"}   # beginners miss the moment
 	var old: String = q.plan.k
 	if old == "drive" and ch.k == "hold": return

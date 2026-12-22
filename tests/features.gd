@@ -1,0 +1,71 @@
+extends SceneTree
+## godot --headless --path game -s ../tests/features.gd   My player, save codes, shooting help, the after-match breakdown, bundles. Exit 1 on failure.
+var fails := 0
+var done := 0
+func ok(c: bool, n: String, info := "") -> void:
+	done += 1
+	if not c: fails += 1; print("FAIL ", n, " ", info)
+func _initialize() -> void: SaveGame.path = "user://test_features.json"; SaveGame.data = SaveGame.DEFAULTS.duplicate(true); _go.call_deferred()
+func _go() -> void: _mine(); _code(); _assist(); _tape(); _bundle(); print("features: %d checks, %d failed" % [done, fails]); quit(1 if fails else 0)
+
+func _mine() -> void:                                   # every legal character has the same budget and sane ratings
+	var sets := [[]]
+	for t in MyPlayer.TRAITS: for s: Array in sets.duplicate(): if s.size() < 4: sets.append(s + [t.id])
+	var n := 0; var bad := ""; var lo := 999; var hi := 0
+	for b in Roster.LIST: for st in MyPlayer.STYLES.size(): for s: Array in sets:
+		var d := MyPlayer.data({"body": b.id, "style": st, "traits": s, "kit": 0, "name": 0}); n += 1
+		if MyPlayer.total(d) != MyPlayer.BUDGET: bad = "%s %d %s = %d" % [b.id, st, s, MyPlayer.total(d)]
+		for k: String in Roster.KEYS: lo = mini(lo, d[k]); hi = maxi(hi, d[k])
+		if d.height != b.height or d.id != "me": bad = "body"
+	ok(sets.size() == 386 and n == 11580 and bad == "", "every legal character is on budget", bad); ok(lo >= 25 and hi <= 99, "ratings in range", "%d..%d" % [lo, hi])
+	SaveGame.data.mine = {"made": true, "body": "nobody", "style": 99, "traits": ["deep", "gone", "deep", 5, "mid", "rim", "glue", "eyes"], "kit": "x", "name": -4}; var m := MyPlayer.saved()
+	ok(m.body == "lok" and m.style == MyPlayer.STYLES.size() - 1 and m.traits == ["deep", "mid", "rim", "glue"] and m.kit == 1 and m.name == 0, "odd or old saves become a legal character", str(m))
+	SaveGame.data.mine = {"made": "yes", "traits": 7}; ok(not MyPlayer.made() and MyPlayer.saved().traits == [], "wrong types are ignored")
+	SaveGame.data.mine = {"made": true, "body": "bao", "style": 1, "traits": ["eyes"], "kit": 3, "name": 2}; var base := Roster.by_id("me"); SaveGame.data.chars["me"] = {"points": 1, "earned": 1, "up": {}}
+	ok(base.name == MyPlayer.NAMES[2] and Career.train("me", "three") and Career.rated("me").three == base.three + 1 and Roster.by_id("me").three == base.three, "my player grows, the standard form does not")
+	var a := MyPlayer.data(); SaveGame.data.mine.kit = 5; SaveGame.data.mine.name = 7; var b2 := MyPlayer.data(); ok(Roster.KEYS.all(func(k: String) -> bool: return a[k] == b2[k]), "colours and names change nothing in play")
+
+func _code() -> void:                                   # a code carries the whole save; damage of any kind is refused and changes nothing
+	SaveGame.data.totals.games = 41; SaveGame.data.career["0"] = 3; var c := SaveGame.to_code(); var was := JSON.stringify(SaveGame.data, "", true)
+	SaveGame.data = SaveGame.DEFAULTS.duplicate(true); ok(SaveGame.from_code("  " + c.left(30) + "\n" + c.substr(30) + " ") == "" and SaveGame.data.totals.games == 41 and int(SaveGame.data.career["0"]) == 3 and SaveGame.data.mine.body == "bao", "a cleared save comes back from its code")
+	ok(JSON.stringify(JSON.parse_string(JSON.stringify(SaveGame.data)), "", true) == JSON.stringify(JSON.parse_string(was), "", true), "nothing is lost"); SaveGame.load_all(); ok(SaveGame.data.totals.games == 41, "and it is stored")
+	var r := RandomNumberGenerator.new(); r.seed = 4; var let_in := 0
+	for i in 400:
+		var k := 4 + r.randi() % (c.length() - 4); var x := c.left(k) + "ABCDwxyz0189+/"[r.randi() % 14] + c.substr(k + 1)
+		if x != c and SaveGame.from_code(x) == "" and SaveGame.data.totals.games != 41: let_in += 1
+	for x: String in ["", "hello", "SK1.", "SK1.AAAA", c.left(c.length() / 2), "SK2." + c.substr(4), "SK1." + "A".repeat(100)]: if SaveGame.from_code(x) == "": let_in += 1
+	ok(let_in == 0 and SaveGame.data.totals.games == 41, "damaged codes never change the save", str(let_in, " ", SaveGame.data.totals.games)); ok(c.length() < 4000, "a code is short enough to paste", str(c.length()))
+
+func key(k: Key, on: bool) -> void: var e := InputEventKey.new(); e.physical_keycode = k; e.pressed = on; Input.parse_input_event(e); Input.flush_buffered_events()
+func _assist() -> void:                                 # one tap of the key: a real shot with fair timing, not a fake and never perfect
+	for id in ["lok", "mika", "bao"]:
+		var m := MatchSim.new(); m.setup([Roster.by_id(id)], [Roster.LIST[2]], 9, {"first": 0, "human": 0}); var its := [Intent.new(), Intent.new()]; var pi := PlayerInput.new(); pi.assist = true; pi.me = m.players[0]
+		while m.phase != MatchSim.Phase.LIVE: m.step(its)
+		m.events.clear(); key(PlayerInput.binds.shoot[0], true)
+		for i in 70:
+			if i == 3: key(PlayerInput.binds.shoot[0], false)
+			its[0].clear(); pi.fill(its[0]); m.step(its)
+		var s := m.events.filter(func(e: Dictionary) -> bool: return e.type == "SHOT"); ok(s.size() == 1 and s[0].tc == 1, "a tap shoots with good, not perfect timing: " + id, str(m.events.map(func(e: Dictionary) -> String: return e.type))); pi.free()
+
+func _tape() -> void:                                   # each finding points at something that really happened at that tick
+	var seen := 0; var bad := ""; var kinds := {}
+	for sd in 8:
+		var run := MatchRunner.new(); var tp := Tape.new(); run.happened.connect(func(e: Dictionary) -> void: tp.note(e, run.sim)); run.start(Roster.LIST.slice(0, 3), Roster.LIST.slice(3, 6), [0, 2, 2, 3, 3, 3], 500 + sd, {"target": 15})
+		while run.sim.phase != MatchSim.Phase.OVER and run.sim.tick < 40000: run.tick()
+		var f := tp.findings(); if f.size() > 3: bad = "more than three"
+		for x: Dictionary in f:
+			seen += 1; kinds[x.t.left(4)] = 1; var m := run.rec.sim_at(x.tick - 1); var its := []; for i in run.rec.n: its.append(Intent.new())
+			run.rec.intents(x.tick - 1, its); m.step(its); if not m.events.any(func(e: Dictionary) -> bool: return e.type in ["SHOT", "STEAL", "BASKET"]): bad = "%s: nothing at tick %d" % [x.t, x.tick]
+		run.free()
+	ok(seen >= 8 and bad == "" and kinds.size() >= 3, "findings are backed by the match", "%d %s %s" % [seen, bad, kinds.keys()]); ok(Tape.new().findings().is_empty(), "nothing to say about an empty match")
+
+func _bundle() -> void:                                 # a saved bundle runs again with the same AI decisions, tactics and a human's input
+	var run := MatchRunner.new(); var r := RandomNumberGenerator.new(); r.seed = 8
+	run.start(Roster.LIST.slice(0, 3), Roster.LIST.slice(3, 6), [2, 2, 2, 3, 3, 3], 77, {"target": 7, "human": 0, "tactic": [1, 0], "chem": 2})
+	run.human_input = func(it: Intent) -> void: it.move = Vector2.from_angle(run.sim.tick / 50.0); it.shoot = run.sim.tick % 140 < 27; it.pass_ball = run.sim.tick % 190 < 3; it.call_screen = run.sim.tick % 333 == 5
+	while run.sim.phase != MatchSim.Phase.OVER and run.sim.tick < 6000: run.tick(); if run.sim.tick == 900: run.set_tactic([2, 1])
+	ok(run.rec.save("user://t.skb", run.sim), "bundle written"); var d := Replay.read("user://t.skb"); ok(not d.is_empty(), "bundle read"); var b := MatchRunner.new(); b.start_bundle(Replay.from_bundle(d)); var its := []; var diff := -1
+	for p in b.sim.players: its.append(Intent.new())
+	while b.sim.tick < d.at: var t := b.sim.tick; b.tick(); b.rec.intents(t, its); run.rec.intents(t, its); for i in its.size(): if diff < 0 and not its[i].same(b.intents[i]): diff = t
+	ok(diff < 0 and b.sim.state_hash() == d.hash, "the bundle is the same match, decision for decision", str(diff)); ok(AIOverlay.lines(b, 4).size() >= 2, "decisions can be read"); run.free(); b.free()
+	var f := FileAccess.open("user://t.skb", FileAccess.WRITE); f.store_string("junk that is long enough to pass"); f.close(); ok(Replay.read("user://t.skb").is_empty(), "junk is refused")

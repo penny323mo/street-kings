@@ -16,5 +16,6 @@ const LIST: Array[Dictionary] = [
 		"ai": {"pass": 0.0, "shoot": -0.3, "gamble": -0.6, "hustle": 0.2, "risk": -0.4}, "color": Color("7a5bd0"), "tag": "護框、低位、設擋"}]
 
 static func by_id(id: String) -> Dictionary:
+	if id == MyPlayer.ID: return MyPlayer.data()
 	for d in LIST: if d.id == id: return d
 	return LIST[0]

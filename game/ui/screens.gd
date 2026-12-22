@@ -36,6 +36,7 @@ func back() -> void:
 		"results", "tutorial_done": main.to_menu()
 		"settings": go("pause" if main.paused else "menu")
 		"menu": go("title")
+		"keys": go("settings")
 		"pause": main.resume()
 		_: go("menu")
 
@@ -75,8 +76,10 @@ func _input(e: InputEvent) -> void:
 
 # ---------------------------------------------------------------- screens
 func _s_title() -> void: title_t = 0.0
+func people() -> Array: return Roster.LIST + ([MyPlayer.data()] if MyPlayer.made() else [])      # everyone the player can control
 func mates_for(me: String, n: int) -> Dictionary:           # balanced default line-ups by size
-	var small := ["lok", "mika"]; var wing := ["rocco", "imani"]; var big := ["chiu", "bao"]; var home := [me]; var away := []
+	var who_ := me; if me == MyPlayer.ID: me = MyPlayer.look()
+	var small := ["lok", "mika"]; var wing := ["rocco", "imani"]; var big := ["chiu", "bao"]; var home := [who_]; var away := []
 	for g: Array in [small, wing, big]:
 		var other: Array = g.duplicate()
 		if me in g: other.erase(me); away.append(other[0])
@@ -90,8 +93,9 @@ func _s_setup() -> void:
 	var L: Dictionary = SaveGame.data.last; var a := area(); head("快速比賽"); var d := Roster.by_id(L.me)
 	char_view = CharView.new(Vector2(360, 560)); add(char_view, Vector2(a.position.x + 6, size.y - 580)); char_view.size = Vector2(360, 560); char_view.show_char(L.me)
 	var x := a.position.x + 370
-	for i in Roster.LIST.size():
-		var c := Roster.LIST[i]; var b := btn(c.name, Vector2(x + (i % 3) * 172, a.position.y + 74 + (i / 3) * 66), func() -> void: L.me = c.id; go("setup"), Vector2(166, 58), "%s　%.2f 米" % [c.pos, c.height]); b.fsize = 21; b.on = c.id == L.me; if b.on: first = b
+	var ppl := people(); var cols := 3 if ppl.size() < 7 else 4; var cw := 516.0 / cols
+	for i in ppl.size():
+		var c: Dictionary = ppl[i]; var b := btn(c.name, Vector2(x + (i % cols) * cw, a.position.y + 74 + (i / cols) * 66), func() -> void: L.me = c.id; go("setup"), Vector2(cw - 6, 58), "%s　%.2f 米" % [c.pos, c.height]); b.fsize = 21; b.on = c.id == L.me; if b.on: first = b
 	var y := a.position.y + 220; lab(d.name + "　#%d" % d.num, Vector2(x, y), 30, Kit.GOLD, Kit.bold); lab(d.tag, Vector2(x, y + 42), 19)
 	var rt := [["速度", d.speed], ["運球", d.handle], ["傳球", d.passing], ["中投", d.mid], ["三分", d.three], ["上籃", d.layup], ["入樽", d.dunk], ["防守", d.defense], ["封阻", d.block], ["籃板", d.rebound]]
 	var bars := Control.new(); bars.mouse_filter = MOUSE_FILTER_IGNORE; add(bars, Vector2(x, y + 82)); bars.draw.connect(func() -> void:
@@ -101,7 +105,8 @@ func _s_setup() -> void:
 	for m: Array in MODES: var b := btn(m[1], Vector2(rx, ry), func() -> void: L.mode = m[0]; go("setup"), Vector2(290, 58), m[2]); b.on = L.mode == m[0]; b.fsize = 22; ry += 66
 	ry += 8; pick("難度", rx, ry, LEVELS, SaveGame.data.settings.level, func(i: int) -> void: SaveGame.data.settings.level = i); ry += 60
 	ry -= 6; var tm := [120, 180, 300]; pick("時間", rx, ry, ["2 分鐘", "3 分鐘", "5 分鐘"], maxi(tm.find(int(L.time)), 0), func(i: int) -> void: L.time = tm[i]); ry += 60
-	var tg := [7, 11, 15, 21]; pick("分數", rx, ry, ["先到 7", "先到 11", "先到 15", "先到 21"], maxi(tg.find(int(L.target)), 0), func(i: int) -> void: L.target = tg[i])
+	var tg := [7, 11, 15, 21]; pick("分數", rx, ry, ["先到 7", "先到 11", "先到 15", "先到 21"], maxi(tg.find(int(L.target)), 0), func(i: int) -> void: L.target = tg[i]); ry += 60
+	pick("能力", rx, ry, ["計成長", "標準"], int(L.std), func(i: int) -> void: L.std = i == 1)
 	var fy := a.position.y + 474; var open: Array = Stage.COURTS.keys().filter(Career.court_open); var cn := open.map(func(c: String) -> String: return Stage.COURTS[c].name)
 	pick("球場", x, fy, cn, maxi(open.find(L.court), 0), func(k: int) -> void: L.court = open[k], 260); pick("進攻", x + 270, fy, ["均衡", "外線", "內線"], int(L.off), func(k: int) -> void: L.off = k, 250)
 	if L.mode > 1:
@@ -178,7 +183,9 @@ func _s_settings() -> void:
 	pick("出手提示", x2, y, yn, int(S.timing), func(i: int) -> void: put.call("timing", i == 1), 480); var of := [-50, -25, 0, 25, 50, 75, 100]; pick("延遲校準", x2, y + 62, of.map(func(v: int) -> String: return "%d 毫秒" % v), maxi(of.find(int(S.offset_ms)), 0), func(i: int) -> void: put.call("offset_ms", float(of[i])), 480)
 	var sz := [0.8, 0.9, 1.0, 1.15, 1.3]; pick("按鍵大小", x2, y + 124, sz.map(func(v: float) -> String: return "%d%%" % roundi(v * 100)), maxi(sz.find(S.touch_size), 0), func(i: int) -> void: put.call("touch_size", sz[i]), 480)
 	var al := [0.3, 0.55, 0.8]; pick("按鍵濃度", x2, y + 186, ["淡", "中", "濃"], maxi(al.find(S.touch_alpha), 0), func(i: int) -> void: put.call("touch_alpha", al[i]), 480); pick("左右反轉", x2, y + 248, yn, int(S.flip), func(i: int) -> void: put.call("flip", i == 1), 480)
-	lab(build_text(), Vector2(x, a.end.y - 30), 16, Kit.GREY); btn("清除所有紀錄", Vector2(x2, y + 324), func() -> void: go("wipe"), Vector2(300, 50), "", Kit.RED).fsize = 20
+	pick("閃光特效", x2, y + 310, yn, int(S.fx), func(i: int) -> void: put.call("fx", i == 1), 480); pick("出手輔助", x, y + 372, ["關", "一按即射"], int(S.assist), func(i: int) -> void: put.call("assist", i == 1), 480)
+	lab(build_text(), Vector2(x, a.end.y - 30), 16, Kit.GREY); btn("清除所有紀錄", Vector2(x2, y + 434), func() -> void: go("wipe"), Vector2(300, 50), "", Kit.RED).fsize = 20
+	btn("鍵盤設定", Vector2(x2 + 320, y + 434), func() -> void: go("keys"), Vector2(160, 50)).fsize = 20
 func build_text() -> String:
 	var t := FileAccess.get_file_as_string("res://build_info.json") if FileAccess.file_exists("res://build_info.json") else ""; var i: Variant = JSON.parse_string(t) if t != "" else null; var dg := ""
 	if OS.has_feature("web"): dg = str(JavaScriptBridge.eval("window.__digest || ''")).left(12)

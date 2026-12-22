@@ -151,7 +151,7 @@ static func _ready(m: MatchSim, p: PlayerSim) -> void:
 		p.info["feet"] = p.pos
 		_choose_finish(m, p)
 		if p.act == Act.SHOT: m.bstate = B.HELD; m.dribble_used = true; m.hold_blend = 6
-	elif p.act == Act.PASS: m.bstate = B.HELD; m.dribble_used = true; m.hold_blend = 4
+	elif p.act == Act.PASS: m.bstate = B.HELD; m.dribble_used = true; m.hold_blend = 6
 	elif p.act in [Act.CROSS, Act.BEHIND, Act.HESI, Act.SPIN, Act.STEPBACK]: _launch_move(m, p)
 
 # ---------------------------------------------------------------- finishing

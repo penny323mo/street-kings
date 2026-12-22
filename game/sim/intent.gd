@@ -18,6 +18,7 @@ func copy_from(o: Intent) -> void:
 	move = o.move; sprint = o.sprint; shoot = o.shoot; pass_ball = o.pass_ball; pass_kind = o.pass_kind
 	pass_to = o.pass_to; skill = o.skill; guard = o.guard; call_screen = o.call_screen; alert = o.alert; sub_ms = o.sub_ms
 
+func same(o: Intent) -> bool: return move == o.move and sprint == o.sprint and shoot == o.shoot and pass_ball == o.pass_ball and pass_kind == o.pass_kind and pass_to == o.pass_to and skill == o.skill and guard == o.guard and call_screen == o.call_screen and alert == o.alert and sub_ms == o.sub_ms
 func clear() -> void:
 	move = Vector2.ZERO; sprint = false; shoot = false; pass_ball = false; pass_kind = 0; pass_to = -1
 	skill = Skill.NONE; guard = false; call_screen = false; alert = false; sub_ms = 0.0
