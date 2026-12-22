@@ -182,7 +182,7 @@ func pass_safety(m: MatchSim, from: PlayerSim, to: PlayerSim, kind := 0) -> floa
 static func far_nerves(d: float) -> float: return lerpf(0.72, 1.14, clampf((d - 3.0) / 4.0, 0.0, 1.0))
 func shot_value(m: MatchSim, q: Mind, p: PlayerSim, at: Vector2, c: float) -> float:
 	var d := at.length(); var fed := p.fed(m.tick + 30)
-	if m.owner >= 0 and m.owner != p.id and m.players[m.owner].team == p.team: fed = clampf((m.players[m.owner].data.passing - 60) / 35.0, 0.0, 1.0)          # the shot he would get from this passer
+	if m.owner >= 0 and m.owner != p.id and m.players[m.owner].team == p.team: fed = clampf((m.players[m.owner].data.passing - 70) / 25.0, 0.0, 1.0)          # the shot he would get from this passer
 	if d < 2.1:
 		var mk := clampf(0.96 - 0.75 * c - 0.0025 * (80 - p.data.layup) + 0.06 * fed, 0.1, 0.97)
 		return mk * 2.0 + (1.0 - mk) * 0.28 * 0.9

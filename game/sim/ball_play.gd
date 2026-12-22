@@ -11,8 +11,8 @@ static func hold_point(p: PlayerSim) -> Vector3:
 	var o := Vector3(0.10, h * 0.60, 0.36)                 # right, up, forward
 	match p.act:
 		Act.SHOT:
-			var u := clampf((p.t - 3) / 15.0, 0.0, 1.0); u = u * u * (3.0 - 2.0 * u)
-			o = Vector3(0.10, lerpf(h * 0.60, p.reach - 0.16, u), lerpf(0.36, 0.20, u))
+			var last := Moves.ideal(p); var u := smoothstep(1.0, last - 9.0, p.t); var push := smoothstep(last - 8.0, last + 0.0, p.t)          # to the forehead with a bent elbow, then the arm sends it off
+			o = Vector3(0.10, lerpf(lerpf(h * 0.60, h * 1.03, u), p.reach - 0.13, push), lerpf(0.36, 0.23, u) + 0.05 * sin(PI * minf(u, 1.0)))
 		Act.PUMP:
 			var w := clampf(p.t / float(p.act_len), 0.0, 1.0); var u := smoothstep(0.0, 0.45, w) * smoothstep(1.0, 0.50, w)
 			o = Vector3(0.10, lerpf(h * 0.60, h * 0.92, u), 0.36 + 0.08 * sin(u * PI))         # up to the forehead in a small arc away from the shoulder
@@ -89,7 +89,7 @@ static func start_dribble(m: MatchSim, p: PlayerSim) -> void:
 	_plan_release(m)
 
 ## A dribble is a push, not a drop (KI-29): the hand takes the rising ball at h0, rides up a little with it, pushes it down PUSH metres and lets go at hr.
-const FEED := 0.24                 # how much steadier the shot is after the best pass there is
+const FEED := 0.34                 # how much steadier the shot is after the best pass there is
 const FEED_T := 100                # ticks in which it has to leave the hand
 const PUSH := 0.25
 const V_CATCH := 1.3
@@ -98,7 +98,7 @@ static func _plan_release(m: MatchSim) -> void:                      # down spee
 	var vc := V_CATCH
 	var vup := sqrt(vc * vc + 2.0 * Court.G * maxf(d.h0 - Court.R, 0.05))
 	var vimp := vup / Court.E_FLOOR
-	d["hr"] = maxf(d.h0 - (PUSH * p.data.height / 1.85 * (1.0 - 0.07 * minf(p.vel.length(), 6.0)) if p.act not in PlayerSim.DRIBBLES else 0.10), 0.36)
+	d["hr"] = maxf(d.h0 - (PUSH * p.data.height / 1.85 * (1.0 - 0.14 * minf(p.vel.length(), 6.0)) if p.act not in PlayerSim.DRIBBLES else 0.10), 0.36)
 	d["down"] = sqrt(maxf(vimp * vimp - 2.0 * Court.G * (d.hr - Court.R), 0.01))
 	d["td"] = (vimp - d.down) / Court.G
 	d["vup"] = vup
@@ -422,7 +422,7 @@ static func _pass_flight(m: MatchSim, start: Vector3) -> void:
 		var assist: int = q.by
 		give(m, to)
 		if to.act == Act.NONE: to.start(Act.CATCH)          # a player still landing keeps the data of that action
-		to.info["assist"] = assist; to.feed = clampf((m.players[assist].data.passing - 60) / 35.0, 0.0, 1.0); to.feed_to = m.tick + FEED_T
+		to.info["assist"] = assist; to.feed = clampf((m.players[assist].data.passing - 70) / 25.0, 0.0, 1.0); to.feed_to = m.tick + FEED_T
 		if q.get("sure", false): to.mark = 180; m.emit("MARKED", to.id, {"by": assist})
 		m.passing = {"last": assist, "to_": to.id, "at": m.tick}
 		m.emit("CATCH", to.id, {"from": assist, "feed": to.feed})

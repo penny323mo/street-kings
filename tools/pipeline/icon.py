@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Draws the app icon: a sticker of Lok with the ball on a sprayed wall behind a chain-link fence; the sprayed crown sits on his head.
+"""Draws the app icon: a sticker of Lok dunking, on a sprayed wall with a crown behind a chain-link fence.
 Own artwork: the figure is the game's own character (tools/pipeline/icon_figure.gd), the rest plain shapes.
 Output: game/assets/icon.png (512, engine and web), ../source-assets/derived/icon_1024.png (stores)."""
 import math, os, random, subprocess, tempfile

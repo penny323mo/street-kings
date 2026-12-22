@@ -81,6 +81,8 @@
 | Block jump | 7 | 14 | 26 | 無 | 12 | 食假動作即讓出空位 |
 | Contest 舉手 | 3 | 維持 | 6 | 可接滑步 | 2/s | 干擾較 block 低但安全 |
 
+四連招（CR-021）：不推桿連按花式，第一、二下是 Crossover 和 Through-legs，第三、四下是該角色專屬動作。新增橫移大步 Side（5／12／6）、肩撞 Bull（5／14／6）、背身單打 Post（5／16／6），見 [CR-021](change-requests/CR-021-IDENTITY.md)。
+
 花式的次序、方向、連招加成、入樽／上籃判定及大招見 [CR-020](change-requests/CR-020-PLAY-DEPTH.md)；上表 Crossover、Behind-back、Step-back 的 startup／active／recovery 已由 CR-020 縮短（原 6/10/8、8/12/8、7/12/10）。
 
 Startup／Active／Recovery 是**身體**時間，不代表球已回手；球的 release、離手及 catch 由 `07` §6 時間線決定。

@@ -2,7 +2,7 @@ class_name Roster
 ## Original characters (docs/01A §6). Ratings 25-99, 60 = decent street player. Names and descriptions are in text.gd (title, tag).
 const KEYS := ["speed", "accel", "agility", "strength", "vertical", "handle", "passing", "control", "mid", "three", "layup", "dunk", "defense", "steal", "block", "rebound"]
 const LIST: Array[Dictionary] = [
-	{"id": "lok", "ult": "phantom", "en": "LOK", "pos": "PG", "num": 7, "height": 1.78, "mass": 73, "wingspan": 1.82, "speed": 93, "accel": 95, "agility": 88, "strength": 40, "vertical": 68, "handle": 96, "passing": 95, "control": 84, "mid": 80, "three": 76, "layup": 86, "dunk": 30, "defense": 81, "steal": 85, "block": 30, "rebound": 46,
+	{"id": "lok", "ult": "phantom", "en": "LOK", "pos": "PG", "num": 7, "height": 1.78, "mass": 73, "wingspan": 1.82, "speed": 93, "accel": 95, "agility": 88, "strength": 40, "vertical": 68, "handle": 96, "passing": 95, "control": 85, "mid": 80, "three": 78, "layup": 87, "dunk": 30, "defense": 82, "steal": 86, "block": 30, "rebound": 46,
 		"ai": {"pass": 0.6, "shoot": 0.0, "gamble": 0.4, "hustle": 0.2, "risk": 0.2}, "color": Color("1fb5a8")},
 	{"id": "mika", "ult": "rain", "en": "MIKA", "pos": "SG", "num": 23, "height": 1.80, "mass": 70, "wingspan": 1.83, "speed": 80, "accel": 84, "agility": 91, "strength": 44, "vertical": 60, "handle": 83, "passing": 70, "control": 86, "mid": 93, "three": 97, "layup": 74, "dunk": 28, "defense": 79, "steal": 72, "block": 34, "rebound": 44,
 		"ai": {"pass": 0.0, "shoot": 0.6, "gamble": -0.2, "hustle": 0.0, "risk": 0.0}, "color": Color("f2c14e")},
@@ -10,9 +10,9 @@ const LIST: Array[Dictionary] = [
 		"ai": {"pass": -0.2, "shoot": 0.2, "gamble": 0.2, "hustle": 0.6, "risk": 0.3}, "color": Color("d8483e")},
 	{"id": "imani", "ult": "sky", "en": "IMANI", "pos": "SF", "num": 11, "height": 1.90, "mass": 82, "wingspan": 2.02, "speed": 88, "accel": 84, "agility": 78, "strength": 60, "vertical": 97, "handle": 64, "passing": 56, "control": 70, "mid": 54, "three": 46, "layup": 90, "dunk": 94, "defense": 66, "steal": 58, "block": 76, "rebound": 80,
 		"ai": {"pass": 0.2, "shoot": -0.1, "gamble": 0.0, "hustle": 0.8, "risk": 0.0}, "color": Color("f27a1a")},
-	{"id": "chiu", "ult": "gift", "en": "CHIU", "pos": "PF", "num": 30, "height": 2.03, "mass": 108, "wingspan": 2.10, "speed": 52, "accel": 54, "agility": 56, "strength": 78, "vertical": 52, "handle": 62, "passing": 88, "control": 86, "mid": 87, "three": 62, "layup": 78, "dunk": 54, "defense": 66, "steal": 46, "block": 60, "rebound": 76,
+	{"id": "chiu", "ult": "gift", "en": "CHIU", "pos": "PF", "num": 30, "height": 2.03, "mass": 108, "wingspan": 2.10, "speed": 52, "accel": 54, "agility": 56, "strength": 78, "vertical": 52, "handle": 62, "passing": 88, "control": 86, "mid": 86, "three": 60, "layup": 77, "dunk": 54, "defense": 65, "steal": 46, "block": 60, "rebound": 74,
 		"ai": {"pass": 0.4, "shoot": -0.1, "gamble": -0.4, "hustle": 0.3, "risk": -0.5}, "color": Color("3f7fd1")},
-	{"id": "bao", "ult": "quake", "en": "BAO", "pos": "C", "num": 55, "height": 2.11, "mass": 119, "wingspan": 2.24, "speed": 46, "accel": 48, "agility": 44, "strength": 97, "vertical": 58, "handle": 38, "passing": 58, "control": 72, "mid": 44, "three": 28, "layup": 76, "dunk": 90, "defense": 78, "steal": 36, "block": 95, "rebound": 95,
+	{"id": "bao", "ult": "quake", "en": "BAO", "pos": "C", "num": 55, "height": 2.11, "mass": 119, "wingspan": 2.24, "speed": 46, "accel": 48, "agility": 44, "strength": 97, "vertical": 58, "handle": 38, "passing": 58, "control": 72, "mid": 44, "three": 28, "layup": 76, "dunk": 90, "defense": 76, "steal": 36, "block": 95, "rebound": 94,
 		"ai": {"pass": 0.0, "shoot": -0.3, "gamble": -0.6, "hustle": 0.2, "risk": -0.4}, "color": Color("7a5bd0")}]
 
 static func by_id(id: String) -> Dictionary:
