@@ -1,13 +1,13 @@
 {
  "anim/clips.bin": {
-  "size": 154208,
-  "sha256": "dbe0be6511a41ad1cb2e0e9f57ad7efc1d715081726f5bb642d42ed9d6eec32d",
+  "size": 217408,
+  "sha256": "720552f967d281aad4e901555c0b4d758381a5ee29ae19ffda4d377af73c966e",
   "source": "CMU Graphics Lab Motion Capture Database, retargeted by tools/pipeline/bake_anim.py",
   "licence": "CMU mocap terms: free use, no resale of the data itself; credit shown in the game"
  },
  "anim/clips.json": {
-  "size": 2414,
-  "sha256": "2f906ae55efda5531725c9beebb820bb16ab4c53f1092ba56db733b6bdb136db",
+  "size": 3606,
+  "sha256": "b269b8623fde1fd2ec34f7975804fb07761b6c2a69cb543d1e2e2576adb66791",
   "source": "CMU Graphics Lab Motion Capture Database, retargeted by tools/pipeline/bake_anim.py",
   "licence": "CMU mocap terms: free use, no resale of the data itself; credit shown in the game"
  },
