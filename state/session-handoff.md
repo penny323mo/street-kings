@@ -3,7 +3,7 @@
 更新：2026-12-22｜框架：Amendment 002（自主連續執行）｜分支：`main`｜版本 `1.0.0-rc.5`
 
 ## 下一個可執行動作：審查並合併 `swarm/ai`
-CR-020（操控深度，Owner 第二次試玩回報 KI-25）已於 rc.5 完成。rc.4 是內部版本，沒有公開。
+CR-020（操控深度，Owner 第二次試玩回報 KI-25）已於 rc.5 完成。rc.4 是內部版本，沒有公開。rc.5 由 `095bad1` 建置（digest `5541c2a6a0ecc0d7`），已核對兩條公開連結都是這一份。發行前修正了每次入波停約 0.1 秒（shader 反覆編譯，見 CR-020 §5）。
 1. 在 `../wt-ai` 執行 `git rebase --onto main 2a58f82 swarm/ai`；**未 rebase 不可推送**（舊歷史含電郵）。rc.5 大改了 `ai_offense.gd` 及 `ai_director.gd`（`craft`、`far_nerves`、連招、大招），預計有衝突。
 2. 審查 `tests/accept_ai.gd`：該 agent 看過結果後放寬了自己訂的 AI-005、AI-006 量度方法，要用原來標準再量。
 3. REQ-AI-006 未達：L4 令對手無人看管的時間多於 L3。AI-013 只在默契 2–3 達標。

@@ -1,8 +1,8 @@
 {
- "updated": "2026-12-22 18:47 UTC+8",
+ "updated": "2026-12-22 19:46 UTC+8",
  "phase": 7,
  "first_commit": "2026-12-22T07:13:01+08:00",
- "commit": "7e78be2",
+ "commit": "095bad1",
  "requirements": {
   "待真人": 11,
   "模擬達標": 6,
@@ -18,10 +18,10 @@
  "built_awaiting_people_or_device": 23,
  "partly_met": 25,
  "open": 1,
- "task": "P7：CR-020 操控深度（rc.5）",
- "next": "發行 rc.5，然後審查及合併 swarm/ai",
+ "task": "P7：rc.5 已發行",
+ "next": "審查及合併 swarm/ai；KI-26",
  "blockers": "iPhone 真機；Xcode；真人測試",
- "reported": "2026-12-22 18:25",
- "next_report": "2026-12-22 19:00",
- "build": "v1.0.0-rc.3（公開）；rc.5 準備中"
+ "reported": "2026-12-22 19:50",
+ "next_report": "2026-12-22 20:20",
+ "build": "v1.0.0-rc.5（公開）"
 }
