@@ -12,6 +12,7 @@
 | `features.gd` | 自創球員、存檔碼、投籃輔助、賽後拆解、可重跑檔案、AI 讀習慣 |
 | `leak.gd` | 連續 60 場開關，物件及記憶體不可持續增加 |
 | `webkit_match.cjs` | 桌面 WebKit 以觸控事件打完一場（人手執行，要看截圖；不是 iPhone） |
+| `quality.gd` | 自動畫質：以模擬幀時間測試升降（不是真機量度） |
 | `flow.gd` | 真實 UI：所有畫面、所有角色進入所有模式、整場比賽 |
 | `anim_contact.gd` | 1,500 秒比賽的腳滑、觸球、關節跳動 |
 | `sim_stats.py`、`ai_ladder.py`、`balance.py` | AI 對 AI：完場率、難度階梯、分隊及戰術平衡（SIMULATED） |
