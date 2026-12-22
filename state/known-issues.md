@@ -13,5 +13,6 @@
 | KI-17 | 低 | 入樽、換手沒有專屬動捕；沒有逐指動作 | 近鏡較生硬 | 見 `docs/06` |
 | KI-18 | 低 | 手掣已接駁但沒有以實物測試 | 可能有個別按鍵對應問題 | 有手掣時試 |
 | KI-19 | 中 | Vercel 規定 project 的第一次部署必為 Production，之後才可建立 preview | 未有網上試玩網址；部署數仍為 0 | 需要 Owner 授權一次 Production target 部署（按現有設定應受 Vercel 登入保護，部署後即核對），或改用其他途徑。`tools/preview.py` 已備妥 |
+| KI-20 | 高 | `v1.0.0-rc.1` 審查發現 12 項缺陷 | 見 `docs/evidence/release/RESULTS.md` 更正一節 | 修正中，於 rc.2 發行；Web 啟動核對已修 |
 
 已關閉：KI-04（見 `decisions.md` Preview 決定）、KI-07（45 格已在引擎內驗收）、KI-08（以事件時間判級）、KI-10、KI-12。KI-13 併入 KI-02。KI-06、KI-11 不再適用。
