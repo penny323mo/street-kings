@@ -91,7 +91,7 @@ func _flick(v: Vector2) -> void:
 func _tap_skill() -> void:
 	var m := Vector2(float(down("right")) - float(down("left")), float(down("down")) - float(down("up"))); var j := Vector2(Input.get_joy_axis(0, JOY_AXIS_LEFT_X), Input.get_joy_axis(0, JOY_AXIS_LEFT_Y))
 	if j.length() > 0.3: m = j
-	if touch != null and touch.visible and touch.stick_id >= 0: m = touch.stick_v
+	if touch != null and touch.visible and touch.steering(): m = touch.stick_v
 	_flick(m)
 
 func fill(it: Intent) -> void:

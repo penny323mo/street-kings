@@ -2,7 +2,8 @@ class_name TouchControls
 extends Control
 ## Floating stick on the left 27.5 %, action buttons on the right 27.5 %; the middle is never captured (docs/09 §1).
 const NAMES := ["shoot", "pass", "skill", "sprint", "call", "ult"]
-var stick_id := -1
+const NONE := -(1 << 40)                   # no finger. Not -1: Safari on an iPhone numbers fingers with any 32-bit value, negative ones too
+var stick_id := NONE
 var stick_o := Vector2.ZERO
 var stick_v := Vector2.ZERO
 var held := {}                             # finger -> {"b": name, "o": start, "ball": pressed with the ball and not lost since}
@@ -37,7 +38,7 @@ func _input(e: InputEvent) -> void:
 		var p: Vector2 = e.position; var w := get_viewport_rect().size
 		if e.pressed:
 			var x := w.x - p.x if flip else p.x
-			if x < w.x * 0.32 and p.y > w.y * 0.28 and stick_id < 0: stick_id = e.index; stick_o = p; stick_v = Vector2.ZERO; return
+			if x < w.x * 0.32 and p.y > w.y * 0.28 and not steering(): stick_id = e.index; stick_o = p; stick_v = Vector2.ZERO; return
 			var best := ""; var bd := 1e9
 			var s := spots()
 			for k: String in s:
@@ -47,7 +48,7 @@ func _input(e: InputEvent) -> void:
 				held[e.index] = {"b": best, "o": p, "used": false, "ball": mode == "ball", "age": 0}; flash[best] = 1.0; fresh[best] = true
 				if best == "pass": pass_pulse = 0
 		else:
-			if e.index == stick_id: stick_id = -1; stick_v = Vector2.ZERO
+			if e.index == stick_id: stick_id = NONE; stick_v = Vector2.ZERO
 			if held.has(e.index):
 				var h: Dictionary = held[e.index]; var d: Vector2 = p - h.o
 				if h.b == "pass" and h.ball: pass_kind = 1 if d.y < -5.0 * unit() else (2 if d.y > 5.0 * unit() else 0); pass_pulse = 2
@@ -69,13 +70,14 @@ func _input(e: InputEvent) -> void:
 				if held[e.index].b == k: flash[k] = 1.0; fresh[k] = true; break
 var owner_input: PlayerInput
 
+func steering() -> bool: return stick_id != NONE
 func on(b: String) -> bool:
 	for k in held: if held[k].b == b: return true
 	return false
 
 func fill(it: Intent, m: Vector2, inp: PlayerInput) -> Vector2:
 	owner_input = inp
-	if stick_id >= 0 and stick_v.length() > 0.10: m = stick_v * minf(1.0, stick_v.length() / 0.80) / stick_v.length()
+	if steering() and stick_v.length() > 0.10: m = stick_v * minf(1.0, stick_v.length() / 0.80) / stick_v.length()
 	it.shoot = it.shoot or on("shoot") or fresh.has("shoot"); it.sprint = it.sprint or on("sprint"); it.call_screen = it.call_screen or on("call")
 	if mode != "ball": it.guard = it.guard or on("skill")
 	it.ult = it.ult or on("ult") or fresh.has("ult")
@@ -90,7 +92,7 @@ func fill(it: Intent, m: Vector2, inp: PlayerInput) -> Vector2:
 
 func _notification(w: int) -> void:
 	if w in [NOTIFICATION_APPLICATION_FOCUS_OUT, NOTIFICATION_WM_WINDOW_FOCUS_OUT, NOTIFICATION_VISIBILITY_CHANGED]: let_go()
-func let_go() -> void: held.clear(); fresh.clear(); stick_id = -1; stick_v = Vector2.ZERO; pass_pulse = 0
+func let_go() -> void: held.clear(); fresh.clear(); stick_id = NONE; stick_v = Vector2.ZERO; pass_pulse = 0
 func _process(dt: float) -> void:
 	for k in flash: flash[k] = maxf(0.0, flash[k] - dt * 4.0)
 	queue_redraw()
@@ -105,8 +107,8 @@ const LABEL := {"ball": ["shoot", "pass", "skill", "sprint", "screen", "ult"], "
 func _draw() -> void:
 	if quiet: return
 	var u := unit(); var s := spots(); var w := get_viewport_rect().size
-	var o := stick_o if stick_id >= 0 else Vector2((w.x - 20 * u) if flip else Kit.safe(self).position.x + 17 * u, w.y - 22 * u)
-	var a := alpha * (1.0 if stick_id >= 0 else 0.6)
+	var o := stick_o if steering() else Vector2((w.x - 20 * u) if flip else Kit.safe(self).position.x + 17 * u, w.y - 22 * u)
+	var a := alpha * (1.0 if steering() else 0.6)
 	draw_circle(o, 9.5 * u, Color(Kit.INK, a * 0.5)); draw_arc(o, 9.5 * u, 0, TAU, 40, Color(Kit.MIST, a), 0.4 * u, true)
 	draw_circle(o + stick_v.limit_length(1.0) * 6.0 * u, 4.6 * u, Color(Kit.MIST, a * 1.1))
 	var i := 0
