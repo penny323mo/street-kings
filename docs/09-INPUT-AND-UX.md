@@ -52,10 +52,13 @@ Gesture 判定：起點後 24 pt 或 90 ms 決定方向；方向扇區 70°，�
 | `QUEUED` | 動作需要球，而自己的運球在空中 | 至該次 catch（連接球窗最多 +2 ticks）；綁定 `possession_id` | 外圈按 catch 倒數填滿＋light haptic；catch 時角色立即做動作 |
 | `REJECTED` | 此球權狀態下不可能成立 | 0 | 灰閃＋不同 haptic，並記原因 |
 
-例：第 5 tick 按住 SHOOT → 即時 `QUEUED`，第 27 tick 接球同 tick 進入射球 startup。投籃時機由 startup 起計，不計排隊時間。
+例：第 6 tick 按住 SHOOT → 即時 `QUEUED`，球彈回膝高、手拿得到的同一 tick 進入射球 startup（約第 18 tick；2026-12-22 前要等到第 27 tick）。離手後首 4 ticks 內按下則即時 `STARTED`。花式仍等到 catch。投籃時機由 startup 起計，不計排隊時間。
 
 - **單一位置：** 只存一個 queued intent，後按取代先按（`REPLACED`）。同一 tick 多鍵：SHOOT > PASS > SKILL；其餘即時 `REJECTED`。SPRINT 是修飾，不佔位置。
-- **放手：** 接球前已放開 SHOOT 視為收回，`CANCELLED_BY_RELEASE`，不可到 catch 才突然射出。
+- **動作期間的按鍵（KI-24，2026-12-22 按 Owner 試玩修訂）：** 運球動作、接球及假動作期間按下 SHOOT、PASS、SKILL，由輸入層保留最後一次，到身體可以接受時才送出；失球、暫停即清空。動作 active 段完結後，SHOOT 及 PASS 可直接接上，毋須等 recovery。
+- **觸控輕按：** 輕按 SHOOT＝射球，遊戲在尚可而非 perfect 的時機代為放手；按住再放手由玩家決定時機；在鍵上向下掃＝假動作。拇指可由 SPRINT 直接滑到其他鍵。
+- **收球：** 為射球或傳球收球時，手會迎向剛離手或已彈到膝高的球，不必等球彈回腰間。輕按到出手 typical 約 0.48 秒（原為 0.89 秒，SIMULATED）。
+- **放手（鍵盤及手掣）：** 接球前已放開 SHOOT 視為收回，`CANCELLED_BY_RELEASE`，不可到 catch 才突然射出。
 - **射球、上籃、入樽：** 同一 SHOOT 意圖，在 catch 時按位置及推桿決定。
 - **急停、變向：** 腳步輸入從不排隊，即時生效；queued intent 保留。令手到不了 catch 位置時按漏接處理。
 - **被抄、被撞失球：** 優先於同 tick 一切輸入；queue 立即清空（`CLEARED_LOST_BALL`）。仍按住的按鍵不會變成防守動作，須重新按下。

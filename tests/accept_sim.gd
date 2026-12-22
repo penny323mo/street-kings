@@ -115,7 +115,7 @@ func _core008() -> void:
 	for c: Array in [["crossover", K.CROSS, 6.0], ["hesitation", K.HESI, 4.0], ["behind the back", K.BEHIND, 7.0], ["spin", K.SPIN, 10.0], ["step-back", K.STEPBACK, 10.0], ["pump fake", -1, 3.0], ["steal", -2, 8.0], ["block", -3, 12.0], ["cancelled shot", -4, 0.0]]:
 		m = live([R(0)], [R(5)], {"time": 999.0, "shot_clock": false}); its = ints(m); var k: int = c[1]; var who := 1 if k in [-2, -3] else 0; p = m.players[who]; m.players[1].pos = Vector2(6, 0)
 		if k == -4 or k > 0: dribbling(m, m.players[0], Vector2(0, 7), Vector2.ZERO)
-		if k == -4: while not m.db.air: m.step(its)
+		if k == -4: while not m.db.air or m.db.t < 5: m.step(its)
 		p.stamina = 60.0; var paid := 0.0
 		for i in 60:
 			its[who].skill = k if k > 0 and i == 1 else 0; its[who].shoot = k in [-1, -3, -4] and i >= 1 and i < 5; its[who].pass_ball = k == -2 and i == 1
@@ -464,21 +464,22 @@ func _input004() -> void:
 	var S := "shoot"; var W := "pass"; var good := 0; var bad := []
 	# name, {tick: buttons down}, {tick: extra}, expected outcomes with their ticks (C = the tick after the catch, which is the first with the ball in the hand)
 	var L := [
-		["held shot starts at the catch", {1: [S]}, {}, [["QUEUED", S, 1], ["STARTED", S, "C"]]],
-		["let go before the catch: withdrawn", {1: [S], 11: []}, {}, [["QUEUED", S, 1], ["CANCELLED", S, 11]]],
-		["shot, then pass: the last press wins", {1: [S], 8: [S, W]}, {}, [["QUEUED", S, 1], ["REPLACED", S, 8], ["QUEUED", W, 8], ["STARTED", W, "C"]]],
-		["shot and pass together: the shot, and the pass is refused", {5: [S, W]}, {}, [["REJECTED", "SAME_TICK", 5], ["QUEUED", S, 5], ["STARTED", S, "C"]]],
-		["stolen: nothing happens later", {1: [S]}, {14: "knock"}, [["QUEUED", S, 1], ["CLEARED_LOST_BALL", S, 14]]],
-		["stolen in the tick of the press", {27: [W]}, {27: "steal"}, [["REJECTED", "NO_BALL", 27]]],
-		["cut and stop while waiting: the feet at once", {1: [S]}, {4: "cut", 16: "stop"}, [["QUEUED", S, 1], ["STARTED", S, "C"]]],
-		["late catch: waits for the real one", {1: [S]}, {5: "late"}, [["QUEUED", S, 1], ["STARTED", S, "C"]]],
+		["held shot starts when the hands reach the ball", {6: [S]}, {}, [["QUEUED", S, 6], ["STARTED", S, "G"]]],
+		["let go before that: withdrawn", {6: [S], 11: []}, {}, [["QUEUED", S, 6], ["CANCELLED", S, 11]]],
+		["shot, then pass: the last press wins", {6: [S], 8: [S, W]}, {}, [["QUEUED", S, 6], ["REPLACED", S, 8], ["QUEUED", W, 8], ["STARTED", W, "G"]]],
+		["shot and pass together: the shot, and the pass is refused", {6: [S, W]}, {}, [["REJECTED", "SAME_TICK", 6], ["QUEUED", S, 6], ["STARTED", S, "G"]]],
+		["stolen: nothing happens later", {6: [S]}, {14: "knock"}, [["QUEUED", S, 6], ["CLEARED_LOST_BALL", S, 14]]],
+		["stolen in the tick of the press", {8: [W]}, {8: "steal"}, [["REJECTED", "NO_BALL", 8]]],
+		["cut and stop while waiting: the feet at once", {6: [S]}, {7: "cut", 13: "stop"}, [["QUEUED", S, 6], ["STARTED", S, "G"]]],
+		["late ball: waits for the real one", {6: [S]}, {7: "late"}, [["QUEUED", S, 6], ["STARTED", S, "G"]]],
 		["before the ball leaves the hand: at once", {-1: [W]}, {}, [["STARTED", W, -1]]],
-		["on the catch: at once", {"C": [S]}, {}, [["STARTED", S, "C"]]]]
+		["on the catch: at once", {"C": [S]}, {}, [["STARTED", S, "C"]]],
+		["just after the push the hand is still there: at once (KI-24)", {2: [S]}, {}, [["STARTED", S, 2]]]]
 	var catches := []
 	for c: Array in L:
 		var fine := false; var info := ""
 		for sd in (60 if c[2].values().has("steal") else 1):
-			var m := live([R(0), R(1)], [with(0, {"steal": 99}), R(4)], {"time": 999.0, "shot_clock": false}, sd + 3); var its := ints(m); var p := m.players[0]; m.players[1].pos = Vector2(5, 4); m.players[2].pos = Vector2(-7, 0); m.players[3].pos = Vector2(-7, 2); dribbling(m, p, Vector2(0, 7), Vector2.ZERO); var log_ := []; var t := -99; var C := 999; var feet := ""; var down: Array = []
+			var m := live([R(0), R(1)], [with(0, {"steal": 99}), R(4)], {"time": 999.0, "shot_clock": false}, sd + 3); var its := ints(m); var p := m.players[0]; m.players[1].pos = Vector2(5, 4); m.players[2].pos = Vector2(-7, 0); m.players[3].pos = Vector2(-7, 2); dribbling(m, p, Vector2(0, 7), Vector2.ZERO); var log_ := []; var t := -99; var G := 999; var C := 999; var feet := ""; var down: Array = []
 			while true:                                    # up to the second push; its last tick in the hand is tick 0
 				var left: int = m.db.T - m.db.t if m.bstate == B.DRIBBLE and not m.db.air else 99
 				if left <= 2 and m.tick > 30: t = 1 - left; break
@@ -499,13 +500,14 @@ func _input004() -> void:
 				for e in m.events:
 					if e.who == 0 and e.type in ["QUEUED", "STARTED", "CANCELLED", "REPLACED", "REJECTED", "CLEARED_LOST_BALL", "BUFFERED", "EXPIRED"]: log_.append([e.type, e.get("why", e.get("what", "")), t])
 					if e.type == "DRIBBLE_CATCH" and C == 999: C = t + 1
+				if G == 999 and t > 5 and m.bstate == B.DRIBBLE and BallPlay.in_reach(m, p): G = t + 1; catches.append(G)          # from the next tick on
 				var stolen := has_ev(m, "STEAL"); m.events.clear()
 				if x == "steal" and not stolen: log_ = ["not stolen"]; break
 				t += 1
 				if log_.size() and log_[-1][0] == "STARTED": break
 			if log_ == ["not stolen"]: info = "never stolen"; continue
-			var want := []; for w: Array in c[3]: want.append([w[0], w[1], C if w[2] is String else w[2]])
-			fine = str(log_) == str(want) and (not c[2].values().has("cut") or feet == "cut stop") and (not (c[2].has(14) or c[2].has(27)) or p.act in [Act.NONE, Act.CATCH]); info = "%s, wanted %s, feet '%s'" % [log_, want, feet]; if C < 999: catches.append(C)
+			var want := []; for w: Array in c[3]: want.append([w[0], w[1], {"C": C, "G": G}[w[2]] if w[2] is String else w[2]])
+			fine = str(log_) == str(want) and (not c[2].values().has("cut") or feet == "cut stop") and (not (c[2].has(14) or c[2].has(8)) or p.act in [Act.NONE, Act.CATCH]); info = "%s, wanted %s, feet '%s'" % [log_, want, feet]
 			break
 		good += int(fine); if not fine: bad.append("%s: %s" % [c[0], info])
 	# the 8-tick body window: pressed at most 8 ticks before he is free it happens, sooner it expires, and every press has one end
@@ -517,7 +519,7 @@ func _input004() -> void:
 		if ev == ["BUFFERED", "STARTED" if early <= 8 else "EXPIRED"]: win += 1
 		else: bad.append("pressed %d ticks early: %s" % [early, ev])
 	for b: String in bad: print("      ", b)
-	ok(good == 10 and win == 13, "REQ-INPUT-004 buffer and queue", "%d of 10 cases, catches at tick %s, body window %d of 13" % [good, catches, win])
+	ok(good == 11 and catches.min() > 8 and win == 13, "REQ-INPUT-004 buffer and queue", "%d of 11 cases, in reach at tick %s, body window %d of 13" % [good, catches, win])
 
 ## Start places written down before the run. Legal: 4 distances by 8 directions, driving at the hoop. Illegal: too far, standing, going away, not cleared, no ball.
 func _anim007() -> void:

@@ -30,7 +30,7 @@ static func hold_point(p: PlayerSim) -> Vector3:
 			o = Vector3(0.0, h * lerpf(0.68, 0.92, u if p.info.get("kind", 0) == 1 else 0.0), lerpf(0.30, 0.52, u))
 	var at := Vector3(p.pos.x, p.y + o.y, p.pos.y) + Vector3(r.x, 0, r.y) * o.x + Vector3(f.x, 0, f.y) * o.z
 	if p.act == Act.DUNK and p.t > p.info.slam - 6:       # the slam: down through the ring in the last tenth of a second
-		var c := Vector2(at.x, at.z).limit_length(0.05)
+		var c := Vector2(at.x, at.z).limit_length(0.045)
 		at = at.lerp(Vector3(c.x, Court.HOOP_Y + 0.13, c.y), smoothstep(-6.0, 0.0, p.t - p.info.slam) * smoothstep(0.44, 0.24, Vector2(at.x, at.z).length()))
 	if p.act == Act.LAYUP:                                # the hand cannot carry the ball into the board or the ring
 		var d := BallSolver.dist(at)
@@ -40,7 +40,7 @@ static func hold_point(p: PlayerSim) -> Vector3:
 ## A caught ball travels with the body and comes round the shoulder to the chest: never through the head, never left behind by a runner. t = share of the rest of the way.
 static func _bring_in(m: MatchSim, p: PlayerSim, to: Vector3, t: float) -> Vector3:
 	var o := Vector3(p.pos.x, p.y, p.pos.y); var c := m.ball.pos + Vector3(p.pos.x - p.was.x, p.vy * Court.TICK if p.air else 0.0, p.pos.y - p.was.y) - o; var g := to - o
-	var a0 := wrapf(atan2(c.x, c.z) - p.face, -PI, PI); var a1 := wrapf(atan2(g.x, g.z) - p.face, -PI, PI); var a := lerpf(a0, a1, minf(1.0, t * 1.8)); var side := smoothstep(0.5, 1.2, absf(a))
+	var a0 := wrapf(atan2(c.x, c.z) - p.face, -PI, PI); var a1 := wrapf(atan2(g.x, g.z) - p.face, -PI, PI); var a := lerpf(a0, a1, minf(1.0, t * 1.8)); var side := smoothstep(0.5, 1.2, absf(a) - absf(a1))
 	var r := maxf(lerpf(Vector2(c.x, c.z).length(), Vector2(g.x, g.z).length(), t), 0.34 * side if c.y < p.data.height + Court.R else 0.0)
 	return o + Vector3(sin(p.face + a) * r, lerpf(c.y, g.y, t * (1.0 - 0.7 * side)), cos(p.face + a) * r)
 
@@ -99,6 +99,12 @@ static func _plan_release(m: MatchSim) -> void:                      # down spee
 
 static func in_hand(m: MatchSim) -> bool:
 	return m.bstate == B.HELD or m.bstate == B.DRIBBLE and not m.db.air
+
+## For a shot or a pass the hands go to the ball instead of waiting for it to come all the way up: right after the push, or once it has bounced to knee height.
+static func in_reach(m: MatchSim, p: PlayerSim) -> bool:
+	if in_hand(m): return true
+	var d := m.db
+	return m.bstate == B.DRIBBLE and not d.get("behind", false) and (d.t <= 4 and d.to == d.hand or d.get("hit", false) and m.ball.pos.y - p.y > 0.42)
 
 static func dribble(m: MatchSim, p: PlayerSim) -> void:
 	var d := m.db

@@ -109,22 +109,24 @@ var has_ball := false                      # set by the match
 var later := {}                            # the last press made while a dribble move, a catch or a fake was still going on
 var btn_was := false
 var pass_was := false
+var skill_was := 0
 var mute := false                          # the button is still down from a press that has done its work
 var fake := false                          # a swipe down on SHOOT: let go at once, a pump fake
 ## Is the body busy for longer than the simulation remembers a press?
-func _occupied() -> bool: return me.act in KEEP and (me.info.get("wait", false) or me.act_len - me.t > Moves.BUFFER - 2)
+func _occupied() -> bool: return me.act in KEEP and not (Moves.move_done(me) and later.get("k", "shoot") != "skill") and (me.info.get("wait", false) or me.act_len - me.t > Moves.BUFFER - 2)
 func waits(b: String) -> bool: return later.get("k", "") == b or b == "shoot" and latch > 0
-func drop() -> void: later = {}; latch = 0; mute = false; fake = false; skill_q = 0; shoot_was = false; btn_was = false; pass_was = false
+func drop() -> void: later = {}; latch = 0; mute = false; fake = false; skill_q = 0; shoot_was = false; btn_was = false; pass_was = false; skill_was = 0
 func _keep(it: Intent) -> void:
-	var press := it.shoot and not btn_was; btn_was = it.shoot; var pass_press := it.pass_ball and not pass_was; pass_was = it.pass_ball
+	var press := it.shoot and not btn_was; btn_was = it.shoot; var pass_press := it.pass_ball and not pass_was; pass_was = it.pass_ball; var skill := it.skill if it.skill != skill_was else 0; skill_was = it.skill
 	if me == null or not has_ball: later = {}; return
 	if _occupied():
 		if press: later = {"k": "shoot"}
 		elif pass_press: later = {"k": "pass", "kind": it.pass_kind}
-		elif it.skill: later = {"k": "skill", "skill": it.skill}
+		elif skill: later = {"k": "skill", "skill": skill}
 		if later.is_empty(): return
 		if later.k == "shoot" and not it.shoot and not assist and device != "touch": later = {}      # with keys, letting go takes the shot back
 		it.shoot = false; it.pass_ball = false; it.skill = 0
+	elif press or pass_press or skill: later = {}                          # a new press beats the one that waited
 	elif not later.is_empty():
 		match later.k:
 			"shoot":

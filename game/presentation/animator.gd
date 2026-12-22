@@ -50,6 +50,8 @@ var twist := 0.0                            # turn of the chest towards a ball t
 var claim := 0.0                            # 0..1: a loose ball is about to be in reach
 var scoop := 0.0                            # 0 upright, 1 bent down to a ball on the floor
 var own_t := 9.0                            # seconds since this player got the ball
+var hold_t := 1.0                           # seconds since the dribble was picked up
+var drib := 1                              # the hand that dribbled last
 var hang_n := 0.0                           # ticks this dunk hangs on the rim
 var dunk_t := 0.0                           # dunk clock that keeps running while the simulation holds the player on the rim
 const HANG := Vector3(0.55, -0.85, -0.15)   # down and out, where a real elbow hangs
@@ -143,8 +145,10 @@ func _action(p: PlayerSim, t: float) -> String:
 			var c: String = ("dunk2" if q.get("two", false) else "dunk1") + ("_l" if q.side < 0.0 else "_r"); var m: Dictionary = ClipLib.clips[c].marks
 			if t < q.slam: hang_n = 0.0
 			if q.has("hang"): hang_n = maxf(hang_n, q.hang)
-			dunk_t = q.slam + hang_n - q.hang + al if q.has("hang") else (t + maxf(hang_n - 1.0, 0.0))
-			var off_: float = q.slam + maxf(hang_n, 6.0); var land: float = maxf(q.takeoff + _air(q.h) + maxf(hang_n - 1.0, 0.0), off_ + 5.0)
+			dunk_t = q.slam + 1.0 + hang_n - q.hang + al if q.has("hang") else t + hang_n          # the ball leaves one tick after the slam, then the hang begins
+			var off_: float = q.slam + (hang_n if hang_n > 0.0 else 13.0); var land: float = maxf(q.takeoff + _air(q.h) + hang_n, off_ + 5.0)
+			if p.air and q.get("lost", false):                # from the rim he falls from rest: the feet arrive when the body does
+				var vy := 0.0 if q.has("hang") else p.vy; land = maxf(dunk_t + float(q.get("hang", 0)) + (vy + sqrt(vy * vy + 2.0 * Court.G * maxf(p.y, 0.0))) / Court.G * 60.0, off_ + 5.0)
 			land_from = {"c": c, "ev": [[0, m.plant - (q.takeoff - 7) / 60.0 / ClipLib.clips[c].dur], [q.takeoff - 7, m.plant], [q.takeoff, m.takeoff], [q.slam - 12, m.cock], [q.slam, m.slam], [off_, m.drop], [land, m.land], [land + 14, 0.98]], "t": dunk_t}
 		Act.LAYUP:
 			var m: Dictionary = ClipLib.clips.layup.marks; var up: float = q.get("rel", 30); var land: float = q.takeoff + _air(q.h)
@@ -216,7 +220,7 @@ func _body(m: MatchSim, p: PlayerSim, pos: Vector3, face: float, ball: Vector3, 
 	var bd := ball - pos; var near := smoothstep(1.7, 0.8, Vector2(bd.x, bd.z).length()) * float((m.owner < 0 and m.bstate != MatchSim.B.PASS and m.phase == MatchSim.Phase.LIVE) or has and m.bstate != MatchSim.B.DRIBBLE)
 	scoop = lerpf(scoop, 0.0 if p.air else near * clampf((1.05 - bd.y) / 0.9, 0.0, 1.0), 1.0 - exp(-dt * 14.0))
 	var soon := smoothstep(2.6, 1.3, Vector2(bd.x, bd.z).length()) * float(m.owner < 0 and (m.phase == MatchSim.Phase.LIVE and not m.bstate in [MatchSim.B.PASS, MatchSim.B.SCORING] and (m.bstate != MatchSim.B.SHOT or m.ball.vel.y < 0.0) or m.phase == MatchSim.Phase.CHECK and m.handler(m.offense).id == p.id))
-	claim = soon * smoothstep(p.reach + 2.8, p.reach + 1.5, bd.y) * (0.0 if has or p.act in [Act.STUMBLE, Act.FALL, Act.CELEBRATE] else 1.0)
+	claim = soon * smoothstep(p.reach + 2.8, p.reach + 1.5, bd.y) * (0.0 if has or p.act in [Act.STUMBLE, Act.FALL, Act.CELEBRATE, Act.DUNK, Act.LAYUP] else 1.0)
 	var taking: bool = m.passing.get("to", -1) == p.id and m.bstate == MatchSim.B.PASS and ball.distance_to(pos) < 5.0 or has and own_t < 0.22
 	var to_ball := wrapf(atan2(bd.x, bd.z) - face, -PI, PI) if Vector2(bd.x, bd.z).length() > 0.12 else 0.0
 	twist = lerpf(twist, clampf(to_ball, -0.95, 0.95) * (1.0 if taking else claim), 1.0 - exp(-dt * 13.0))          # the chest turns to the ball, so the arms do not have to go behind it
@@ -300,6 +304,8 @@ func _arms(m: MatchSim, p: PlayerSim, pos: Vector3, face: float, ball: Vector3, 
 	var R := Court.R + 0.012
 	var hs := model.height / 1.85
 	var spun := Quaternion(Vector3.UP, wrapf(face - face_l, -PI, PI) if face_l < 1e6 else 0.0); face_l = face; low_s *= exp(-dt * 3.0)
+	if has and m.bstate == MatchSim.B.DRIBBLE: hold_t = 0.0; drib = m.db.hand
+	else: hold_t += dt
 	pole.fill(Vector3(0.90, -0.25, 0.20) if p.act == Act.DUNK and p.t > p.info.takeoff else HANG)
 	for k in 2:                                           # 0 left, 1 right
 		var sg := -1.0 if k == 0 else 1.0; var a := L_ARM + 1 if k == 0 else R_ARM + 1
@@ -362,7 +368,7 @@ func _arms(m: MatchSim, p: PlayerSim, pos: Vector3, face: float, ball: Vector3, 
 		ik_w[k] = move_toward(lerpf(ik_w[k], w, 1.0 - exp(-dt * (18.0 if has else (11.0 if w > 0.0 else 6.0)))), w, dt * 1.5)
 		if w > 0.0:
 			var go: Vector3 = (tgt - ik_t[k]) * (s if not has else lerpf(s, 1.0, smoothstep(0.0, 0.13, own_t) * smoothstep(0.5, 0.95, ik_w[k])))
-			ik_t[k] += go.limit_length(dt * 8.6) if has and m.bstate == MatchSim.B.DRIBBLE else (go if has and own_t > 0.13 else go.limit_length(dt * (13.0 if p.act != Act.CELEBRATE else 6.0)))          # hands do not move faster than a hard throw
+			ik_t[k] += go.limit_length(dt * 8.6) if has and m.bstate == MatchSim.B.DRIBBLE else (go if has and own_t > 0.13 and (hold_t > 0.2 or drib == int(sg)) else go.limit_length(dt * ((9.0 if has and hold_t <= 0.2 else 13.0) if p.act != Act.CELEBRATE else 6.0)))          # hands do not move faster than a hard throw
 		if w > 0.0: ik_n[k] = n; ik_f[k] = f
 		curl[k] = lerpf(curl[k], cr if w > 0.0 else 0.5, 1.0 - exp(-dt * 14.0))
 		if ik_w[k] > 0.01:
@@ -382,7 +388,9 @@ func _arms(m: MatchSim, p: PlayerSim, pos: Vector3, face: float, ball: Vector3, 
 					for i in NB: gp[i] += sh_
 			_ik(a, goal, ik_w[k], Vector3.UP)
 			var fd: Vector3 = ik_f[k]; var nd: Vector3 = ik_n[k]; var fore := (gp[a + 2] - gp[a + 1]).normalized(); var bent := fore.angle_to(fd); var most := 1.45 if p.act == Act.SHOT else 1.22
-			if bent > most and bent < PI - 0.02: fd = fore.slerp(fd, most / bent).normalized(); nd = (nd - fd * nd.dot(fd)).normalized()          # a wrist bends 70 degrees, a shooter's a little more
+			if bent > most and bent < PI - 0.02:              # a wrist bends 70 degrees, a shooter's a little more; the arm then moves so that the palm stays on the ball
+				fd = fore.slerp(fd, most / bent).normalized(); nd = (nd - fd * nd.dot(fd)).normalized()
+				if has: _ik(a, goal - (nd - (ik_n[k] as Vector3)) * R - (fd - (ik_f[k] as Vector3)) * 0.085 * hs, ik_w[k], Vector3.UP)
 			var x := fd * -sg; var y := -nd
 			var hq := Basis(x, y, x.cross(y)).orthonormalized().get_rotation_quaternion()
 			g[a + 2] = g[a + 2].slerp(hq, ik_w[k])

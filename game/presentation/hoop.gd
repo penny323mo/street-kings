@@ -65,9 +65,9 @@ func _cords(ball: Vector3, vel: Vector3) -> void:
 		var u := float(k / COLS) / (ROWS - 1); var v := (P[k] - Q[k]) * 0.968; Q[k] = P[k]
 		var p := P[k] + v + (rest[k] - P[k]) * lerpf(2600.0, 420.0, sqrt(u)) * STEP * STEP
 		var d := p - ball; var l := d.length()
-		if inside and absf(d.y) < 0.17: p.y += clampf(vel.y, -9.0, 5.0) * STEP * 0.20 * u * (1.0 - absf(d.y) / 0.17)
+		if inside and absf(d.y) < 0.17: p.y += clampf(vel.y, -9.0, 5.0) * STEP * 0.12 * u * (1.0 - absf(d.y) / 0.17)
 		if l < rr and l > 0.001: p = ball + d / l * rr
-		P[k] = rest[k] + (p - rest[k]).limit_length(0.05 + 0.17 * u)
+		P[k] = rest[k] + (p - rest[k]).limit_length(0.05 + 0.13 * u)
 func _draw_net() -> void:
 	nm.clear_surfaces(); nm.surface_begin(Mesh.PRIMITIVE_TRIANGLES)
 	for j in ROWS - 1:

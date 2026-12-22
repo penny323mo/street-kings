@@ -34,14 +34,18 @@ static func control(m: MatchSim, p: PlayerSim) -> void:
 	if not r.is_empty():
 		r["left"] = BUFFER
 		if has and p.info.get("wait", false): m.emit("REPLACED", p.id, {"what": p.info.k}); p.finish(); _begin(m, p, r)      # one queued action, the last press wins
-		elif p.busy() or p.air:
+		elif not _open(p, r):
 			if not p.buffer.is_empty(): m.emit("REPLACED", p.id, {"what": p.buffer.k})
 			p.buffer = r; m.emit("BUFFERED", p.id, {"what": r.k})
 		else: _begin(m, p, r)
 	elif not p.buffer.is_empty():
 		p.buffer.left -= 1
-		if not p.busy() and not p.air: var b := p.buffer; p.buffer = {}; _begin(m, p, b)
+		if _open(p, p.buffer): var b := p.buffer; p.buffer = {}; _begin(m, p, b)
 		elif p.buffer.left <= 0: m.emit("EXPIRED", p.id, {"what": p.buffer.k}); p.buffer = {}
+
+## Can this start now? The recovery of a dribble move flows straight into a shot or a pass.
+static func _open(p: PlayerSim, r: Dictionary) -> bool: return not p.air and (not p.busy() or r.k in ["shoot", "pass"] and move_done(p))
+static func move_done(p: PlayerSim) -> bool: return p.act in [Act.CROSS, Act.HESI, Act.BEHIND, Act.SPIN, Act.STEPBACK] and not p.info.get("wait", false) and p.t >= PlayerSim.TIMING[p.act][0] + PlayerSim.TIMING[p.act][1]
 
 static func _near_shooter(m: MatchSim, p: PlayerSim) -> bool:
 	if m.owner < 0: return false
@@ -106,7 +110,7 @@ static func update(m: MatchSim, p: PlayerSim) -> void:
 		if p.act == Act.SHOT and not p.intent.shoot and p.prev_shoot and p.pos.length() > 3.4:
 			m.emit("CANCELLED", p.id, {"what": p.info.k}); p.finish(); return
 		_locomotion(m, p, true)
-		if BallPlay.in_hand(m): p.info.wait = false; _ready(m, p)
+		if BallPlay.in_reach(m, p) if p.act in [Act.SHOT, Act.PASS] else BallPlay.in_hand(m): p.info.wait = false; _ready(m, p)
 		return
 	p.t += 1
 	match p.act:
@@ -157,13 +161,14 @@ static func _locomotion(m: MatchSim, p: PlayerSim, has: bool) -> void:
 			look = Court.yaw(focus - p.pos)
 	p.motor(want, look, 11.0 if has else 14.0)
 
+static func _gather(m: MatchSim, p: PlayerSim) -> int: return clampi(roundi((p.data.height * 0.60 - m.ball.pos.y + p.y) * 14.0), 6, 11)      # ticks to lift the ball to the chest
 static func _ready(m: MatchSim, p: PlayerSim) -> void:
 	p.t = 0; p.info.erase("new"); m.emit("STARTED", p.id, {"what": p.info.k})
 	if p.act != Act.SHOT: p.pay(p.act)
 	if p.act == Act.SHOT:
 		p.info["feet"] = p.pos
 		_choose_finish(m, p)
-		if p.act == Act.SHOT: m.bstate = B.HELD; m.dribble_used = true; m.hold_blend = 6
+		if p.act == Act.SHOT: m.bstate = B.HELD; m.dribble_used = true; m.hold_blend = _gather(m, p)
 	elif p.act == Act.PASS: m.bstate = B.HELD; m.dribble_used = true; m.hold_blend = 6
 	elif p.act in [Act.CROSS, Act.BEHIND, Act.HESI, Act.SPIN, Act.STEPBACK]: _launch_move(m, p)
 
@@ -185,7 +190,7 @@ static func _choose_finish(m: MatchSim, p: PlayerSim) -> void:
 	var side: float = float(m.db.get("hand", 1)) if m.db.has("hand") else 1.0
 	if can_dunk(p) and d < 3.7 and (drive > 2.0 or d < 1.7) and p.pos.y > -0.1 and lane > 0.72 - 0.0060 * (p.data.dunk - 40.0) and (p.intent.sprint or d < 1.7 or lane > 1.4): _start_dunk(m, p, side)
 	else: _start_layup(m, p, side)
-	m.bstate = B.HELD; m.dribble_used = true; m.hold_blend = 8
+	m.bstate = B.HELD; m.dribble_used = true; m.hold_blend = 8          # in the hands before the jump lifts them
 
 static func _start_layup(m: MatchSim, p: PlayerSim, side: float) -> void:
 	var a := p.pos.normalized() if p.pos.length() > 0.3 else Vector2(0, 1)
