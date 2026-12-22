@@ -1,0 +1,27 @@
+{
+ "updated": "2026-12-22 15:41 UTC+8",
+ "phase": 7,
+ "first_commit": "2026-12-22T07:13:01+08:00",
+ "commit": "2a58f82",
+ "requirements": {
+  "待真人": 11,
+  "模擬達標": 6,
+  "部分": 32,
+  "達標": 31,
+  "未達": 1,
+  "待真機": 13,
+  "未做": 1,
+  "範圍外": 2
+ },
+ "in_scope": 95,
+ "verified": 37,
+ "built_awaiting_people_or_device": 24,
+ "partly_met": 32,
+ "open": 2,
+ "task": "P7：五個 agent 並行（sim 驗收、AI 驗收、英文版、入樽動作、程式碼審查）",
+ "next": "逐個審查、合併，重跑平衡及難度",
+ "blockers": "KI-19 Vercel 首次部署需授權；iPhone 真機；Xcode",
+ "reported": "2026-12-22 15:39",
+ "next_report": "2026-12-22 16:09",
+ "build": "v1.0.0-rc.1（7a7b57f）"
+}
