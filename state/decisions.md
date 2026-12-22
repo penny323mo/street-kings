@@ -29,3 +29,12 @@ P1 阻擋集合：OD-01、OD-02、OD-08、OD-10、OD-11、OD-15、OD-16、OD-17
 
 ## Amendment 002（2026-12-22）
 Owner 授權 Phase 0–7 連續自主執行，技術決定已下放。OD-01 至 OD-21、CR-001 至 CR-020、ADR-001 至 011 的決議見 `docs/governance/AMENDMENT-002-AUTONOMOUS-EXECUTION.md` §6。上文「等待 Owner」為歷史。
+
+## 實作期決定（Amendment 002 授權）
+| 日期 | 決定 | 原因 |
+|---|---|---|
+| 2026-12-22 | ADR-012 至 016 | 統一 renderer、程式生成角色、重算式重播、載入前核對、屬性必須有用 |
+| 2026-12-22 | 投籃判級用瀏覽器事件時間 | 低 FPS 時仍公平（docs/09 §4） |
+| 2026-12-22 | AI 出手記錄逐次淡化 | 轉打法後五次內會被察覺 |
+| 2026-12-22 | PHYS-003 記為未達，不改標準 | 見 KI-16 |
+| 2026-12-22 | **Preview（OD-07）：** 只上載自有、CC0、OFL 及 CMU 素材到受 Vercel Authentication 保護的 preview；非商業、免費方案 | Amendment 002 授權 private preview；這些授權均無禁止再分發或 AI 訓練的條款。日後加入有此限制的素材前須停用 |

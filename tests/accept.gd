@@ -16,7 +16,7 @@ func _go() -> void:
 	for s in OS.get_cmdline_user_args(): a[s.get_slice("=", 0)] = s.get_slice("=", 1)
 	if a.part == "grid": _grid(int(a.n), int(a.seed))
 	elif a.part == "traj": _traj(int(a.n), int(a.seed))
-	else: _plane(); _rates(); _save(); _colours(); _passes(); await _touch()
+	else: _plane(); _traj(40000, 42); _rates(); _save(); _colours(); _passes(); await _touch()
 	print("accept %s: %d passed, %d not met and recorded, %d failed" % [a.part, n_ok, gaps, fails]); quit(1 if fails else 0)
 
 func fly(f: Vector3, v: Vector3, hz: float) -> BallSolver:

@@ -1,9 +1,11 @@
 # Next Actions
 
-1. P1-T00：安裝工具、`toolchain.lock`、storage check。
-2. 建立 `game/` Godot 工程及 simulation 核心，盡快有第一個可玩版本。
+1. 完成長測試，把結果寫入 `docs/evidence/release/RESULTS.md`。
+2. 合併 PR 至 `main`，由乾淨 commit 建置 Web 及 macOS，加 tag `v1.0.0-rc.1`，建立 private prerelease。
+3. 受保護的 Vercel preview。
+4. 繁體中文交付報告。
 
-歷史上的 P1 阻擋集合已由 Amendment 002 全部解決。
+需要 Owner：iPhone 試玩、安裝 Xcode 及 Apple 簽署（如要原生 App）、最終驗收。
 
 歷史紀錄（全部已由 Amendment 002 §6 決議，不再阻擋）：
 P1 阻擋集合：OD-01、OD-02、OD-08、OD-10、OD-11、OD-15、OD-16、OD-17
