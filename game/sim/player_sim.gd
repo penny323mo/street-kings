@@ -1,14 +1,17 @@
 class_name PlayerSim
 extends RefCounted
 ## State and motor of one player. No engine nodes; written only by MatchSim and the action helpers.
-enum Act { NONE, SHOT, LAYUP, DUNK, PASS, PUMP, CROSS, HESI, BEHIND, SPIN, STEPBACK, STEAL, BLOCK, REBOUND, CATCH, STUMBLE, LAND, FALL, CELEBRATE, LEGS, INOUT, HOP }
-const DRIBBLES := [Act.CROSS, Act.HESI, Act.BEHIND, Act.SPIN, Act.STEPBACK, Act.LEGS, Act.INOUT, Act.HOP]
+enum Act { NONE, SHOT, LAYUP, DUNK, PASS, PUMP, CROSS, HESI, BEHIND, SPIN, STEPBACK, STEAL, BLOCK, REBOUND, CATCH, STUMBLE, LAND, FALL, CELEBRATE, LEGS, INOUT, HOP, SIDE, BULL, POST }
+const DRIBBLES := [Act.CROSS, Act.HESI, Act.BEHIND, Act.SPIN, Act.STEPBACK, Act.LEGS, Act.INOUT, Act.HOP, Act.SIDE, Act.BULL, Act.POST]
+## A chain of four (CR-021): the first two moves are everybody's, the third and the fourth belong to the character.
+const SIGNATURE := {"lok": [Act.BEHIND, Act.HOP], "mika": [Act.INOUT, Act.STEPBACK], "rocco": [Act.INOUT, Act.BULL], "imani": [Act.BEHIND, Act.SIDE], "chiu": [Act.HESI, Act.SPIN], "bao": [Act.HESI, Act.POST]}
+func signature() -> Array: return SIGNATURE.get(data.get("look", data.id), SIGNATURE.lok)
 
 ## [startup, active, recovery, stamina]
 const TIMING := {
 	Act.SHOT: [14, 30, 6, 4.0], Act.LAYUP: [18, 26, 8, 6.0], Act.DUNK: [16, 30, 14, 10.0], Act.PASS: [7, 2, 9, 1.0],
 	Act.PUMP: [5, 8, 7, 3.0], Act.CROSS: [4, 9, 6, 6.0], Act.HESI: [5, 9, 5, 4.0], Act.BEHIND: [5, 10, 6, 7.0],
-	Act.SPIN: [6, 16, 8, 10.0], Act.STEPBACK: [5, 12, 7, 10.0], Act.LEGS: [4, 8, 5, 4.0], Act.INOUT: [4, 10, 5, 4.0], Act.HOP: [6, 10, 6, 8.0], Act.STEAL: [6, 4, 20, 8.0], Act.BLOCK: [7, 30, 12, 12.0],
+	Act.SPIN: [6, 16, 8, 10.0], Act.STEPBACK: [5, 12, 7, 10.0], Act.LEGS: [4, 8, 5, 4.0], Act.INOUT: [4, 10, 5, 4.0], Act.HOP: [6, 10, 6, 8.0], Act.SIDE: [5, 12, 6, 8.0], Act.BULL: [5, 14, 6, 9.0], Act.POST: [5, 16, 6, 8.0], Act.STEAL: [6, 4, 20, 8.0], Act.BLOCK: [7, 30, 12, 12.0],
 	Act.REBOUND: [6, 30, 8, 8.0], Act.CATCH: [0, 5, 3, 0.0], Act.STUMBLE: [0, 18, 6, 0.0], Act.LAND: [0, 0, 6, 0.0],
 	Act.FALL: [0, 40, 24, 0.0], Act.CELEBRATE: [0, 90, 0, 0.0]}
 

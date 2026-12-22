@@ -72,7 +72,7 @@ static func gain(m: MatchSim, p: PlayerSim, how: String) -> void:
 
 static func dribble_height(m: MatchSim, p: PlayerSim) -> float:
 	var h: float = p.data.height * 0.47
-	if p.act in PlayerSim.DRIBBLES: h = {Act.CROSS: 0.52, Act.LEGS: 0.46, Act.INOUT: 0.54, Act.HOP: 0.58, Act.HESI: 0.60, Act.STEPBACK: 0.56, Act.BEHIND: 0.62, Act.SPIN: 0.70}[p.act] - (0.06 if p.info.get("place", false) else 0.0)          # low and quick
+	if p.act in PlayerSim.DRIBBLES: h = {Act.CROSS: 0.52, Act.LEGS: 0.46, Act.INOUT: 0.54, Act.HOP: 0.58, Act.HESI: 0.60, Act.STEPBACK: 0.56, Act.BEHIND: 0.62, Act.SPIN: 0.70, Act.SIDE: 0.56, Act.BULL: 0.52, Act.POST: 0.62}[p.act] - (0.06 if p.info.get("place", false) else 0.0)          # low and quick
 	else:
 		for o in m.opp_team(p.team): if o.pos.distance_to(p.pos) < 1.7: h *= 0.84; break
 	return h
