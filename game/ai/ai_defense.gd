@@ -187,7 +187,7 @@ static func _pass_in_air(ai: AIDirector, m: MatchSim, q: AIDirector.Mind, p: Pla
 ## The defender of the man farthest out leaves the board to the others, or that man stands alone after an offensive rebound. Beginners forget it.
 static func _stays_out(ai: AIDirector, m: MatchSim, q: AIDirector.Mind, p: PlayerSim) -> bool:
 	if p.team == m.offense or m.n < 3 or not m.bstate in [B.SHOT, B.REBOUND]: return false
-	if q.plan_shot != m.shot.get("tick", 0): q.plan_shot = m.shot.get("tick", 0); q.stays = ai.rng.randf() < q.L.help
+	if q.plan_shot != m.shot.get("tick", 0): q.plan_shot = m.shot.get("tick", 0); q.stays = ai.rng.randf() < q.L.stay
 	var far := m.players[q.man].pos.length()
 	if not q.stays or far < 5.5: return false
 	for t in m.mates(p): if t != p and m.players[ai.minds[t.id].man].pos.length() > far: return false
