@@ -104,18 +104,31 @@ func _skill() -> void:
 	pi.me.intent.sprint = true; pi.me.vel = Vector2(0, -4); got = []
 	for v: Vector2 in [Vector2(-1, 0), Vector2(1, 0)]: pi._flick(v); got.append(pi.skill_q)
 	ok(got == [K.BEHIND, K.SPIN], "at full speed: behind the back and spin", str(got)); pi.free()
-	# on the spot: variety, rhythm, stays there
-	var acts := {}; var same := 0; var gaps := []; var far := 0.0; var chain := 0; var lost := 0
-	for sd in 12:
-		m = duel(sd % 6, 5, Vector2(0, 7.0), Vector2.ZERO, Vector2(-7, 10), 70 + sd); var its := [Intent.new(), Intent.new()]; var was := -1; var at := 0; var p := m.players[0]
-		for t in 150:
-			its[0].skill = K.COMBO if t % 2 == 0 else 0; m.step(its)
-			for e in m.events:
-				if e.type == "MOVE": acts[e.act] = acts.get(e.act, 0) + 1; same += int(e.act == was); was = e.act; chain = maxi(chain, e.chain); if at > 0: gaps.append(m.tick - at)
-				if e.type == "MOVE": at = m.tick
-			m.events.clear(); far = maxf(far, p.pos.distance_to(Vector2(0, 7.0)))
-		lost += int(m.owner != 0)
-	gaps.sort(); ok(acts.size() == 3 and same == 0, "on the spot: three hand changes, never the same twice", str(acts)); ok(gaps[gaps.size() / 2] <= 30 and chain == 4 and lost == 0, "they follow each other at once and count up to four", "typical %d ticks" % gaps[gaps.size() / 2]); ok(far < 0.9, "and he stays where he is", "%.2f m" % far)
+	# a chain of four (CR-021): two shared hand changes on the spot, then the character's own third and fourth move
+	var last := {}; var A := PlayerSim.Act; var gaps := []; var far := 0.0; var bad := []; var lost := 0; var name := func(x: int) -> String: return A.keys()[x]
+	for i in 6:
+		for sd in 6:
+			m = duel(i, 5, Vector2(0, 7.0), Vector2.ZERO, Vector2(-7, 10), 70 + sd); var its := [Intent.new(), Intent.new()]; var at := 0; var p := m.players[0]; var seq := []; var chains := []
+			for t in 260:
+				its[0].skill = K.COMBO if t % 2 == 0 else 0; m.step(its)
+				for e in m.events: if e.type == "MOVE" and seq.size() < 4: seq.append(e.act); chains.append(e.chain); if at > 0: gaps.append(m.tick - at)
+				for e in m.events: if e.type == "MOVE": at = m.tick
+				m.events.clear(); if seq.size() == 2 and p.act != seq[1] or seq.size() < 2: far = maxf(far, p.pos.distance_to(Vector2(0, 7.0)))
+				if seq.size() == 4: break
+			lost += int(m.owner != 0); var uniq := {}; for x: int in seq: uniq[x] = 1
+			if chains != [1, 2, 3, 4] or uniq.size() != 4 or seq.slice(2) != p.signature() or seq.slice(0, 2) != [A.CROSS, A.LEGS]: bad.append("%s %s %s" % [p.data.id, seq.map(name), chains])
+			last[p.signature()[1]] = 1
+	gaps.sort(); ok(bad.is_empty() and lost == 0, "a chain is four different moves, the last two are the character's own", str(bad.slice(0, 3))); ok(last.size() == 6, "all six finish it with another move", str(last.keys().map(name))); ok(gaps[gaps.size() / 2] <= 32, "they follow each other at once", "typical %d ticks" % gaps[gaps.size() / 2]); ok(far < 0.9, "the first two stay on the spot", "%.2f m" % far)
+	# what the fourth move is good for: metres won toward the hoop, sideways and away, and how far the man in front is moved
+	var F := {}
+	for i in 6:
+		var sum := [0.0, 0.0, 0.0]; var c := 0
+		for sd in 8:
+			m = duel(i, 2, Vector2(0, 7.0), Vector2.ZERO, Vector2(0, 5.9) if Roster.LIST[i].id in ["rocco", "bao"] else Vector2(-4, 5), 170 + sd); var its := [Intent.new(), Intent.new()]; var p := m.players[0]; var o := m.players[1]; p.chain = 3; p.chain_at = m.tick; p.chain_last = -1; its[0].skill = K.COMBO; m.step(its); its[0].skill = 0; var from := p.pos; var stood := o.pos; var n := 0
+			while n < 60 and not (p.act == p.signature()[1] and p.t > 20): m.step(its); n += 1
+			if m.owner == 0: sum[0] += from.y - p.pos.y; sum[1] += absf(p.pos.x - from.x); sum[2] += o.pos.distance_to(stood); c += 1
+		F[Roster.LIST[i].id] = sum.map(func(x: float) -> float: return snappedf(x / maxf(c, 1), 0.01))
+	ok(F.mika[0] < -0.7 and F.imani[1] > 0.9 and F.lok[0] > 0.6 and F.rocco[2] > 0.25 and F.bao[2] > 0.35, "each fourth move does another job (forward, sideways, man moved; m)", str(F))
 	# every move does what its name says
 	for c: Array in [["hop forward", K.HOP, Vector2(0, -1), 1.3, 0], ["step-back", K.STEPBACK, Vector2(0, 1), 0.9, 0], ["crossover", K.CROSS, Vector2.ZERO, 0.6, 1], ["in and out", K.INOUT, Vector2.ZERO, 0.35, 1]]:
 		m = duel(0, 5, Vector2(0, 6.8), Vector2.ZERO, Vector2(-7, 10)); var its := [Intent.new(), Intent.new()]; var p := m.players[0]

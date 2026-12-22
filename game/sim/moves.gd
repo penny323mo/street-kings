@@ -87,10 +87,10 @@ static func _begin(m: MatchSim, p: PlayerSim, r: Dictionary) -> void:
 			if not has or m.bstate == B.HELD and m.dribble_used: reject(m, p, "NO_DRIBBLE"); return
 			if m.bstate == B.HELD: BallPlay.start_dribble(m, p)
 			if p.stamina < 6.0: reject(m, p, "TIRED"); return
-			var a: int = r.act; var spot := a < 0
-			if spot:                                       # on the spot: never the same hand change twice in a row
-				var pool: Array = [Act.CROSS, Act.LEGS, Act.BEHIND].filter(func(x: int) -> bool: return x != p.chain_last); a = pool[m.rng.randi() % pool.size()]
-			p.start(a, {"wait": true, "k": r.k, "at": m.tick, "new": true, "stick": p.intent.move, "place": spot})
+			var a: int = r.act; var spot := a < 0; var n: int = p.chain if m.tick - p.chain_at <= CHAIN_GAP and p.chain < 4 else 0; var sig := n >= 2
+			if sig: a = p.signature()[n - 2]; spot = false       # third and fourth move of a chain: the character's own (CR-021)
+			elif spot: a = Act.LEGS if n == 1 and p.chain_last != Act.LEGS else Act.CROSS
+			p.start(a, {"wait": true, "k": r.k, "at": m.tick, "new": true, "stick": p.intent.move, "place": spot, "sig": sig})
 		"jump":
 			if has: reject(m, p, "HAS_BALL"); return
 			var loose: bool = m.owner < 0 and m.bstate in [B.REBOUND, B.LOOSE] or m.bstate == B.SHOT and m.free_age > 20
@@ -133,7 +133,7 @@ static func update(m: MatchSim, p: PlayerSim) -> void:
 			if p.t == 7:
 				if has: BallPlay.release_pass(m, p)
 		Act.PUMP: p.motor(Vector2.ZERO, Court.yaw(-p.pos))
-		Act.CROSS, Act.BEHIND, Act.HESI, Act.SPIN, Act.STEPBACK, Act.LEGS, Act.INOUT, Act.HOP: _dribble_move(m, p)
+		Act.CROSS, Act.BEHIND, Act.HESI, Act.SPIN, Act.STEPBACK, Act.LEGS, Act.INOUT, Act.HOP, Act.SIDE, Act.BULL, Act.POST: _dribble_move(m, p)
 		Act.STEAL: _steal(m, p)
 		Act.BLOCK, Act.REBOUND:
 			var look := Court.yaw(Court.flat(m.ball.pos) - p.pos)
@@ -380,19 +380,23 @@ static func _launch_move(m: MatchSim, p: PlayerSim) -> void:
 	if d.get("air", false): _take_low(m, p)
 	var hand: int = d.hand
 	var a: int = p.act; var fresh: bool = m.tick - p.chain_at > CHAIN_GAP
-	if fresh: p.chain = 1
-	elif a != p.chain_last: p.chain = mini(p.chain + 1, 4); Ult.gain(m, p, 3.0)
+	if fresh or p.chain >= 4: p.chain = 1
+	elif a != p.chain_last or p.info.get("sig", false): p.chain = mini(p.chain + 1, 4); Ult.gain(m, p, 3.0)
 	p.chain_last = a; p.chain_at = m.tick; p.info["chain"] = p.chain
 	p.info["f0"] = p.face; p.info["side"] = hand if a == Act.INOUT else -hand
-	if a == Act.HOP: var st: Vector2 = p.intent.move; p.info["f0"] = Court.yaw(st if st.length() > 0.4 else -p.pos)
+	if a == Act.POST: p.info["f0"] = Court.yaw(-p.pos)
+	if a == Act.SIDE:                                  # to the side the stick asks for, else away from the ball hand
+		var q := p.right().dot(p.intent.move); p.info["side"] = (1 if q > 0.0 else -1) if absf(q) > 0.3 else -hand
+	if a in [Act.HOP, Act.BULL]: var st: Vector2 = p.intent.move; p.info["f0"] = Court.yaw(st if st.length() > 0.4 else -p.pos)
 	var su: int = PlayerSim.TIMING[p.act][0]
 	d.hc = d.hc if d.t == 0 else m.ball.pos.y - p.y
 	d.t = 0; d.T = su + (2 if a == Act.BEHIND and d.has("rise") else 0); d.vc = d.get("rise", 0.0); d.erase("rise"); d["inout"] = p.act == Act.INOUT
 	if p.act in [Act.CROSS, Act.BEHIND, Act.LEGS]: d.to = -hand; d["behind"] = p.act == Act.BEHIND; d["legs"] = p.act == Act.LEGS
 	d["swap"] = p.act == Act.SPIN
+	if p.act == Act.SIDE: d.to = int(p.info.side)
 	if p.act == Act.SPIN: d.T = su + 14; d.to = -hand
 	d.h0 = BallPlay.dribble_height(m, p); BallPlay._plan_release(m)
-	m.emit("MOVE", p.id, {"act": p.act, "chain": p.chain, "place": p.info.get("place", false)})
+	m.emit("MOVE", p.id, {"act": p.act, "chain": p.chain, "place": p.info.get("place", false), "sig": p.info.get("sig", false)})
 
 static func _dribble_move(m: MatchSim, p: PlayerSim) -> void:
 	var tm: Array = PlayerSim.TIMING[p.act]
@@ -408,20 +412,25 @@ static func _dribble_move(m: MatchSim, p: PlayerSim) -> void:
 		if p.act in [Act.CROSS, Act.INOUT, Act.BEHIND]: push = 30.0
 		match p.act:
 			Act.INOUT: want = fw * (2.2 + 2.6 * lift) + rt * side * (-1.6 if p.t <= tm[0] + 2 else 6.4)          # sells the crossover, then goes on with the same hand
-			Act.HOP: push = 26.0; want = fw * p.vmax * 1.04
+			Act.HOP: push = 46.0 if p.info.get("sig", false) else 26.0; want = fw * p.vmax * 1.04
+			Act.SIDE: push = 34.0; want = rt * side * 7.0 + fw * (0.6 + 1.6 * lift); look = Court.yaw(-p.pos)
+			Act.BULL: push = 24.0; want = fw * p.vmax * 0.90; if p.t == tm[0] + 4: _bump(m, p, fw, 1.0)
+			Act.POST:                                  # turns his back, two hard steps toward the basket, the ball far from the defender
+				push = 20.0; want = fw * 2.9; look = f0 + side * 2.5
+				if p.t in [tm[0] + 4, tm[0] + 11]: _bump(m, p, fw, 0.8)
 			Act.CROSS: want = fw * (1.8 + 2.6 * lift) + rt * side * 6.4
 			Act.BEHIND: want = fw * (2.4 + 2.2 * lift) + rt * side * 3.6
 			Act.HESI: want = p.vel * 0.80; push = 11.0
 			Act.SPIN:
 				want = fw * 3.6 + rt * side * 3.2
 				look = f0 - side * TAU * float(p.t - tm[0]) / tm[1]
-			Act.STEPBACK: want = p.pos.normalized() * 5.4; look = Court.yaw(-p.pos)
+			Act.STEPBACK: push = 32.0 if p.info.get("sig", false) else 18.0; want = p.pos.normalized() * (6.3 if p.info.get("sig", false) else 5.4); look = Court.yaw(-p.pos)
 	elif p.t <= tm[0]: want = p.vel * (0.80 if p.act == Act.HOP else 0.93)
 	else: look = Court.yaw(want) if want.length() > 1.6 and p.act != Act.STEPBACK else Court.yaw(-p.pos)
-	if p.act in [Act.HESI, Act.HOP] and p.t == tm[0] + tm[1]: p.boost = 26
-	if p.act == Act.STEPBACK and p.t == tm[0] + 1: p.balance = maxf(0.0, p.balance - 0.2)
+	if p.act in [Act.HESI, Act.HOP] and p.t == tm[0] + tm[1]: p.boost = 36 if p.info.get("sig", false) and p.act == Act.HOP else 26
+	if p.act == Act.STEPBACK and p.t == tm[0] + 1 and not p.info.get("sig", false): p.balance = maxf(0.0, p.balance - 0.2)
 	var keep := p.acc; p.acc = push
-	p.motor(want, look, 40.0 if p.act == Act.SPIN else 10.0, maxf(push, 11.2))
+	p.motor(want, look, 40.0 if p.act == Act.SPIN else (15.0 if p.act == Act.POST else 10.0), maxf(push, 11.2))
 	p.acc = keep
 	if p.act == Act.SPIN and active: p.face = wrapf(look, -PI, PI)
 
@@ -436,19 +445,28 @@ static func _punish(m: MatchSim, p: PlayerSim, fw: Vector2, side: Vector2) -> vo
 		var d := o.pos - p.pos
 		if d.length() > 2.6 or d.normalized().dot(fw) < -0.1: continue
 		var weight := o.right() * o.lean + o.vel * 0.13
-		var edge := clampf((p.data.handle - o.data.defense + 45) / 90.0, 0.0, 1.0)
+		var edge := clampf((p.data.handle - o.data.defense + 36) / 72.0, 0.0, 1.0)
 		var wrong := -weight.dot(side)
 		if place:                                       # he has to sit and guess: a little later on his feet, a little less settled
 			o.balance = maxf(0.0, o.balance - (0.10 + 0.10 * edge) * link); o.slow = maxi(o.slow, int(lerpf(1.0, 4.0, edge) * link))
 			if Ult.on(p, "phantom"): _break(m, p, o)
 			continue
 		if p.act in [Act.HESI, Act.HOP]: wrong = absf(o.vel.dot(fw)) * 0.28 + 0.1
+		elif p.act in [Act.BULL, Act.POST]: wrong = 0.0
 		elif p.act == Act.STEPBACK: wrong = clampf(-weight.dot(p.pos.normalized()) + 0.25, 0.0, 1.0)
 		var pen := 0.0
 		if wrong > 0.35: pen = lerpf(8.0, 14.0, edge)
 		elif wrong > -0.15: pen = lerpf(2.0, 6.0, edge)
 		o.slow = maxi(o.slow, int(pen * fresh * link))
 		if Ult.on(p, "phantom") or o.stumbled != m.possession and (wrong > 0.35 and o.balance < 0.55 or p.chain >= 3 and edge + 0.12 * (p.chain - 3) + 0.4 * wrong > 0.62): _break(m, p, o)
+
+## Shoulder or back into the man in front: what he gives way depends on who is stronger.
+static func _bump(m: MatchSim, p: PlayerSim, fw: Vector2, much: float) -> void:
+	for o in m.opp_team(p.team):
+		var d := o.pos - p.pos
+		if d.length() > 1.25 or d.normalized().dot(fw) < 0.35 or o.air or o.busy(): continue
+		var k := clampf((p.data.strength - o.data.strength + 45) / 80.0, 0.0, 1.0) * much
+		o.vel = fw * 3.4 * k + o.vel * 0.3; o.balance = maxf(0.0, o.balance - 0.40 * k); o.slow = maxi(o.slow, int(14.0 * k)); p.vel *= 0.72 + 0.28 * k; m.emit("SHOVE", p.id, {"on": o.id, "k": k})
 
 static func _break(m: MatchSim, p: PlayerSim, o: PlayerSim) -> void:
 	if o.busy() or o.air or m.tick - o.broke < 90: return
@@ -465,7 +483,7 @@ static func _steal(m: MatchSim, p: PlayerSim) -> void:
 	if near > 0.62 + 0.12 * skill: return
 	p.info["tried"] = true
 	var chance := 0.10
-	if m.bstate == B.DRIBBLE: chance = 0.46 if m.db.air else 0.20
+	if m.bstate == B.DRIBBLE: chance = 0.49 if m.db.air else 0.20
 	chance += 0.22 * (p.data.steal - o.data.handle) / 40.0
 	var to_me := (p.pos - o.pos).normalized()
 	var behind := to_me.dot(o.fwd()) < -0.2

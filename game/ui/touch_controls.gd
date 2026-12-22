@@ -18,14 +18,19 @@ var mode := "off":                         # ball = attacking with the ball, mat
 var flash := {}
 var pass_kind := 0
 var pass_pulse := 0
+var solo := false                          # nobody to pass to or to call: those buttons are not there
+## The word on a button now, "" = the button is not there.
+func label(k: String) -> String:
+	if solo and (k == "call" or k == "pass" and mode in ["ball", "mate"]): return ""
+	return LABEL[mode if LABEL.has(mode) else "ball"][NAMES.find(k)]
 var fresh := {}                            # pressed since the last tick: a tap shorter than a frame still counts
 
 func _ready() -> void:
 	mouse_filter = MOUSE_FILTER_IGNORE; _fit(); get_viewport().size_changed.connect(_fit)
 func _fit() -> void: size = get_viewport_rect().size
 
-func unit() -> float:                      # canvas units per 1 % of the shorter side
-	return get_viewport_rect().size.y / 100.0 * size_k
+func unit() -> float:                      # canvas units per 1 % of the shorter side; on a squarer screen (folding phone, tablet) buttons keep the size a thumb needs instead of growing over the court
+	var v := get_viewport_rect().size; return minf(v.y, v.x * 0.46) / 100.0 * size_k
 func spots() -> Dictionary:
 	var s := Kit.safe(self); var u := unit(); var e := s.end
 	var d := {"shoot": [Vector2(e.x - 11.5 * u, e.y - 16 * u), 10.5 * u], "pass": [Vector2(e.x - 29.6 * u, e.y - 11 * u), 8.0 * u], "skill": [Vector2(e.x - 27 * u, e.y - 30 * u), 8.0 * u], "sprint": [Vector2(e.x - 9.5 * u, e.y - 37 * u), 7.6 * u], "call": [Vector2(e.x - 24 * u, e.y - 47 * u), 5.8 * u], "ult": [Vector2(e.x - 9.5 * u, e.y - 53 * u), 6.8 * u]}
@@ -42,6 +47,7 @@ func _input(e: InputEvent) -> void:
 			var best := ""; var bd := 1e9
 			var s := spots()
 			for k: String in s:
+				if solo and label(k) == "": continue
 				var d: float = p.distance_to(s[k][0]) / s[k][1]
 				if d < 1.35 and d < bd: bd = d; best = k
 			if best != "":
@@ -66,7 +72,7 @@ func _input(e: InputEvent) -> void:
 		elif held.has(e.index) and held[e.index].b == "sprint":              # the thumb rolls from SPRINT onto another button without leaving the glass
 			var s := spots()
 			for k: String in ["shoot", "pass", "skill"]:
-				if e.position.distance_to(s[k][0]) < s[k][1] * 0.9: held[e.index] = {"b": k, "o": e.position, "used": k == "skill", "ball": mode == "ball", "age": 0}; if k == "skill" and mode == "ball": owner_input._flick(stick_v)
+				if not (solo and label(k) == "") and e.position.distance_to(s[k][0]) < s[k][1] * 0.9: held[e.index] = {"b": k, "o": e.position, "used": k == "skill", "ball": mode == "ball", "age": 0}; if k == "skill" and mode == "ball": owner_input._flick(stick_v)
 				if held[e.index].b == k: flash[k] = 1.0; fresh[k] = true; break
 var owner_input: PlayerInput
 
@@ -111,9 +117,8 @@ func _draw() -> void:
 	var a := alpha * (1.0 if steering() else 0.6)
 	draw_circle(o, 9.5 * u, Color(Kit.INK, a * 0.5)); draw_arc(o, 9.5 * u, 0, TAU, 40, Color(Kit.MIST, a), 0.4 * u, true)
 	draw_circle(o + stick_v.limit_length(1.0) * 6.0 * u, 4.6 * u, Color(Kit.MIST, a * 1.1))
-	var i := 0
 	for k: String in NAMES:
-		var t: String = LABEL[mode if LABEL.has(mode) else "ball"][i]; i += 1
+		var t := label(k)
 		if t == "": continue
 		if t == "shoot": t = FINISH[finish]
 		elif t == "skill" and euro: t = "euro"

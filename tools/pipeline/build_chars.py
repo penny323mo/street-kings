@@ -9,6 +9,15 @@ D = '/Volumes/Ext/GameProjects/StreetKings/source-assets/derived/'; OUT = os.pat
 SW = 16                                          # swatch grid: 16 x 4 cells of 64 px in the lowest quarter of the atlas
 def swatch(i): return ((i % 16 + .5) / 16, .75 + (i // 16 + .5) / 16)
 
+def muscle(k, u, rad, m):
+    """How much a limb swells at u (0 = upper joint, 1 = lower joint); the scan is a thin mannequin, a player is not (CR-021)"""
+    g = lambda c, s: np.exp(-((u - c) / s) ** 2); n = rad / np.maximum(np.linalg.norm(rad, axis=1, keepdims=True), 1e-6); back = .5 - .5 * n[:, 2]
+    if k == 'shin': return 1 + m * (.12 * g(.45, .45) + g(.28, .22) * (.05 + .26 * back)) + .34 * g(1.0, .30)          # calf: high and to the back; an ankle that can carry him
+    if k == 'farm': return 1 + m * (.16 * g(.22, .22) - .03 * g(1.0, .2))
+    if k == 'uarm': return 1 + m * (.10 * g(.55, .22) - .07 * g(.0, .16))                          # biceps and triceps, no balloon on the shoulder
+    if k == 'thigh': return 1 + m * .06 * g(.55, .35)
+    return np.ones(len(u))
+
 def body(sp):
     z = np.load(D + sp['base'] + '_rig.npz'); v, f, w0, nm = z['v'], z['f'], z['w'], list(z['names']); J = dict(zip(list(z['jn']), z['joints'])); W = np.zeros((len(v), NB))
     for i, n in enumerate(nm): W[:, BI[n]] = w0[:, i]
@@ -28,7 +37,8 @@ def body(sp):
         if W[:, b].sum() == 0: continue
         side = n[-1] if n[-1] in 'LR' and n not in () else ''; k = n[:-1] if side else n; sg = np.array([-1., 1, 1]) if side == 'R' else np.ones(3); a, c = J[k] * sg, J[CH[k]] * sg; a2, c2 = N[k] * sg, N[CH[k]] * sg
         d = (c - a) / np.linalg.norm(c - a); r = np.linalg.norm(c2 - a2) / np.linalg.norm(c - a); t = p['th'].get(k, p['th']['*']); t = np.array(t if isinstance(t, (list, tuple)) else (t, t, t)); q = v - a; al = q @ d
-        out += W[:, [b]] * (a2 + (q - np.outer(al, d)) * t + np.outer(al * (r if k not in ('hand', 'foot', 'toe', 'head') else p.get(k, 1.0)), d))
+        rad = q - np.outer(al, d); mu = muscle(k, al / np.linalg.norm(c - a), rad, p.get('mus', 1.0))
+        out += W[:, [b]] * (a2 + rad * t * mu[:, None] + np.outer(al * (r if k not in ('hand', 'foot', 'toe', 'head') else p.get(k, 1.0)), d))
     N = {k: x + [0, SOLE, 0] for k, x in N.items()}; out[:, 1] += SOLE
     return Part(out, tri, W), N
 
@@ -45,10 +55,10 @@ def grow(p, off): p.v = p.v + p.normals() * (off if np.ndim(off) == 0 else np.as
 
 def shoe(N, sp, high):
     """sneaker around the left foot in world space"""
-    k = sp['prop']['foot'] * 1.10; a = N['foot']; L = .285 * k; back = -.085 * k; Zs = lambda s: back + s * L
+    k = sp['prop']['foot'] * 1.03; a = N['foot']; L = .285 * k; back = -.085 * k; Zs = lambda s: back + s * L
     a0 = np.arange(26) / 26 * 2 * np.pi; s = .5 - .5 * np.cos(a0); wid = np.interp(s, [0, .08, .3, .55, .72, .9, 1], [.0, .031, .036, .046, .050, .034, 0]) * k * 1.12
     x = np.where(np.sin(a0) >= 0, 1, -1) * wid; x += np.interp(s, [0, .5, 1], [0, .004, -.006]) * k; z = Zs(s); out = np.stack([x, 0 * x, z], 1); rows = []; sw = []
-    for y, g, c in ((0, .93, 0), (.006, 1.03, 0), (SOLE * .75, 1.06, 0), (SOLE + .004, 1.02, 0)): rows.append(out * [g, 1, 1] + [0, y + (max(0, 0)), 0]); sw.append(c)
+    for y, g, c in ((0, .93, 0), (.006, 1.0, 0), (SOLE * .75, 1.02, 0), (SOLE + .004, .99, 0)): rows.append(out * [g, 1, 1] + [0, y + (max(0, 0)), 0]); sw.append(c)
     toe = np.interp(s, [0, .30, .42, .60, .78, .93, 1], [.10, .125, .118, .088, .064, .050, .036]) * k + SOLE; cz = a[2] - .004; ank = (.108 if high else .062) * k + SOLE
     col = np.stack([.040 * k * np.sin(a0), np.full(26, ank), cz - .044 * k * np.cos(a0)], 1); rear = np.clip((.46 - s) / .12, 0, 1)[:, None]; topf = np.stack([x * .16, toe, np.minimum(z, Zs(.90))], 1); top = topf * (1 - rear) + col * rear
     for u in (.30, .55, .78, .93, 1.0): c, n = np.cos(u * np.pi / 2), np.sin(u * np.pi / 2); rows.append(np.stack([out[:, 0] * 1.0 * c + top[:, 0] * (1 - c), rows[3][:, 1] * (1 - n) + top[:, 1] * n, out[:, 2] * (1 - u ** 2) + top[:, 2] * u ** 2], 1)); sw.append(1 if u < .9 else 2)
@@ -78,7 +88,7 @@ def build(id_, sp):
     sk = b.copy().colour(C('skin')); waist = N['hips'][1] + .055; hem = N['shin'][1] + (N['thigh'][1] - N['shin'][1]) * sp['short_len']
     # skin: neck and shoulders, arms, lower legs; the covered trunk is dropped
     ARM = [BI[n] for n in ('uarmL', 'farmL', 'handL', 'uarmR', 'farmR', 'handR')]
-    cov = np.clip((N['uarm'][1] + .01 - y) / .05, 0, 1) * np.clip((sp['cover'] * N['uarm'][0] - np.abs(b.v[:, 0])) / .02, 0, 1) * (arms < .6); sk.v -= b.normals() * (.022 * cov)[:, None]
+    cov = np.clip((N['uarm'][1] + .01 - y) / .05, 0, 1) * np.clip((sp['cover'] * N['uarm'][0] - np.abs(b.v[:, 0])) / .02, 0, 1) * np.clip((.62 - arms) / .25, 0, 1); sk.v -= b.normals() * (.022 * cov)[:, None]
     s1 = sk.clip(ncut - sk.v[:, 1]); s1 = s1.clip(np.where(s1.w[:, ARM].sum(1) > .3, 1, s1.v[:, 1] - N['foot'][1] - .015)); ty = s1.v[s1.t][:, :, 1]
     P.append(s1.keep(~((ty.min(1) > hem + .07) & (ty.max(1) < N['chest'][1] - .02) & (s1.w[:, ARM].sum(1)[s1.t].max(1) < .4))))
     # shorts
@@ -89,7 +99,12 @@ def build(id_, sp):
     q = vol.copy(); arm_cut = sp['sleeve']; hem2 = N['hips'][1] - sp['shirt_len']; q = q.clip(N['neck'][1] - .006 - q.v[:, 1]); yy = q.v[:, 1]
     def shoulder(q, m): t1 = limb(q, A('uarm', 1), A('farm', 1)); t2 = limb(q, A('uarm', 0), A('farm', 0)); t = np.where(q.v[:, 0] > 0, t1, t2); return np.where(q.w[:, ARM].sum(1) > .30, m - t, .02 + m * 0)
     if arm_cut <= .1:                                # tank top: cut follows the shoulder
-        x = np.abs(q.v[:, 0]); w = N['uarm'][0]; yt = q.v[:, 1]; lim = np.interp(yt, [N['chest'][1] - .02, N['chest'][1] + .06, N['uarm'][1] - .06, N['uarm'][1] + .04], [w * 1.6, w * 1.02, w * .80, w * (.80 + arm_cut)]); q = q.keep(((x < lim + .10) & (q.w[:, [BI[n] for n in ('farmL', 'handL', 'farmR', 'handR')]].sum(1) < .1))[q.t].all(1)); x = np.abs(q.v[:, 0]); yt = q.v[:, 1]; lim = np.interp(yt, [N['chest'][1] - .02, N['chest'][1] + .06, N['uarm'][1] - .06, N['uarm'][1] + .04], [w * 1.6, w * 1.02, w * .80, w * (.80 + arm_cut)]); q = q.clip(lim - x)
+        x = np.abs(q.v[:, 0]); w = N['uarm'][0]; yt = q.v[:, 1]; lim = np.interp(yt, [N['chest'][1] - .02, N['chest'][1] + .06, N['uarm'][1] - .06, N['uarm'][1] + .04], [w * 1.6, w * 1.02, w * .80, w * (.80 + arm_cut)]); q = q.keep(((x < lim + .10) & (q.w[:, [BI[n] for n in ('farmL', 'handL', 'farmR', 'handR')]].sum(1) < .1))[q.t].all(1)); x = np.abs(q.v[:, 0]); yt = q.v[:, 1]; lim = np.interp(yt, [N['chest'][1] - .02, N['chest'][1] + .06, N['uarm'][1] - .06, N['uarm'][1] + .04], [w * 1.6, w * 1.02, w * .80, w * (.80 + arm_cut)]); q = q.clip(lim - x); wa = q.w[:, ARM].sum(1); tl = np.where(q.v[:, 0] > 0, limb(q, A('uarm', 1), A('farm', 1)), limb(q, A('uarm', 0), A('farm', 0))); fld = np.minimum(.10 + arm_cut - tl + 25 * np.clip(.12 - wa, 0, .12), (.42 - wa) * .30);
+        for _ in range(4):                           # a smooth line round the armhole: cloth that hangs on the arm would tear into teeth when it is raised
+            acc = np.zeros(len(fld)); cnt = np.zeros(len(fld))
+            for e0, e1 in ((0, 1), (1, 2), (2, 0)): np.add.at(acc, q.t[:, e0], fld[q.t[:, e1]]); np.add.at(cnt, q.t[:, e0], 1); np.add.at(acc, q.t[:, e1], fld[q.t[:, e0]]); np.add.at(cnt, q.t[:, e1], 1)
+            fld = .4 * fld + .6 * acc / np.maximum(cnt, 1)
+        q = q.clip(fld)          # no cloth down the arm
     else: q = q.keep((shoulder(q, arm_cut + .25) > 0)[q.t].all(1)); q = q.clip(shoulder(q, arm_cut))
     nx, ny, nz = q.v.T; neck_r = np.sqrt((nx / sp['collar'][0]) ** 2 + ((ny - N['neck'][1] - .02) / sp['collar'][1]) ** 2) - 1; q = q.clip(np.where(nz > N['neck'][2] - .02, neck_r, 1.0)); q = q.clip(q.v[:, 1] - hem2)
     yy = q.v[:, 1]; dn = np.clip((N['chest'][1] - yy) / (N['chest'][1] - hem2), 0, 1); a_ = shoulder(q, 0) < 0; q = grow(q, .010 + sp['shirt_loose'] * dn + np.where(a_, sp['sleeve_loose'], 0)); P += split_uv(q, None, 0, .72, N['neck'][1] + .06, hem2)

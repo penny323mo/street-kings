@@ -52,7 +52,7 @@ func build(id: String, outline := true) -> CharModel:
 	mesh.mesh = c.mesh; mesh.skin = c.skin; skel.add_child(mesh); mesh.skeleton = NodePath("..")
 	mesh.custom_aabb = AABB(Vector3(-1.4, -0.4, -1.4), Vector3(2.8, 3.6, 2.8))
 	body_mat = _mat("res://assets/chars/%s.png" % id, outline); face_mat = _mat("res://assets/chars/%s_face.png" % id, false)
-	body_mat.set_shader_parameter("kit", kit); mesh.set_surface_override_material(0, body_mat); mesh.set_surface_override_material(1, face_mat)
+	body_mat.set_shader_parameter("kit", kit); mesh.set_surface_override_material(0, body_mat); mesh.set_surface_override_material(1, face_mat); face_mat.set_shader_parameter("cast", 0.0)
 	return self
 
 func _mat(tex: String, outline: bool) -> ShaderMaterial:

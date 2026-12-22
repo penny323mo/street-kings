@@ -35,6 +35,9 @@ static func enable(on: bool) -> void: SaveGame.data.settings["auto_quality"] = o
 static func state() -> Dictionary: return {"on": enabled(), "rung": rung, "top": top, "lowered": rung < top, "given_up": given_up}
 static func reset(ceiling: int) -> void: top = ceiling; rung = ceiling; wait = WAIT; good = 0.0; trial = 0.0; first_p95 = 0.0; given_up = false
 static func lines(r: int) -> float: return WEB_LINES if r == 3 and OS.has_feature("web") else LINES[r]
+## A phone shows three pixels for every point; more than two samples of each, or a shadow map of 16 million texels, only heats it. The page also limits the canvas itself (MAX_PIXELS in web_shell.html).
+static func msaa(r: int) -> Viewport.MSAA: return Viewport.MSAA_2X if r == 4 and OS.has_feature("web") else MSAA[r]
+static func atlas(r: int) -> int: return 2048 if r == 4 and OS.has_feature("web") else ATLAS[r]
 static func scale_for(r: int, height: float) -> float: return clampf(lines(r) / maxf(height, 1.0), 0.35, 1.0)
 
 ## What the page measured before the game started: the browser's own limit of frames a second (0 = unknown or not a page) and the work in one frame in ms.
@@ -90,11 +93,11 @@ func _fine(secs: float) -> void:
 	if good >= wait: good = 0.0; rung += 1; trial = WINDOW * 3.0
 
 func _shown() -> bool:
-	var vp := get_viewport(); return is_equal_approx(vp.scaling_3d_scale, scale_for(rung, DisplayServer.window_get_size().y)) and vp.msaa_3d == MSAA[rung]
+	var vp := get_viewport(); return is_equal_approx(vp.scaling_3d_scale, scale_for(rung, DisplayServer.window_get_size().y)) and vp.msaa_3d == msaa(rung)
 
 func show_rung() -> void:
-	var vp := get_viewport(); vp.scaling_3d_scale = scale_for(rung, DisplayServer.window_get_size().y); vp.msaa_3d = MSAA[rung]
-	RenderingServer.directional_shadow_atlas_set_size(ATLAS[rung], true)
+	var vp := get_viewport(); vp.scaling_3d_scale = scale_for(rung, DisplayServer.window_get_size().y); vp.msaa_3d = msaa(rung)
+	RenderingServer.directional_shadow_atlas_set_size(atlas(rung), true)
 	extras()
 
 ## The two things below the player's lowest level: no outlines, then no sun shadow (the round shadow under each player stays).

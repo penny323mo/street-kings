@@ -222,8 +222,8 @@
   "licence": "CC0 1.0 (base); project-owned (the rest)"
  },
  "chars/bao.skm": {
-  "size": 534916,
-  "sha256": "50f16ed645efff2e83ab7a53d2d273e0a02eb9347d485e7a3ba56a198a716bac",
+  "size": 546636,
+  "sha256": "84afb9857e76b6638e36fdecab67c103a32c0a3bd4fab2b1e33a42ba0d8a22f5",
   "source": "Blender Studio Human Base Meshes v1.4.1 body topology, reshaped, dressed and painted by tools/pipeline/build_chars.py",
   "licence": "CC0 1.0 (base); project-owned (the rest)"
  },
@@ -240,8 +240,8 @@
   "licence": "CC0 1.0 (base); project-owned (the rest)"
  },
  "chars/chiu.skm": {
-  "size": 566728,
-  "sha256": "6badf514c65ebe2d058d3177c0aad10d8082c16ed25184cd816f12f003fa271f",
+  "size": 576952,
+  "sha256": "7b80465f366dbe80ec831962538b93cbc8d1393d1b3be02ea722309ba6ac7207",
   "source": "Blender Studio Human Base Meshes v1.4.1 body topology, reshaped, dressed and painted by tools/pipeline/build_chars.py",
   "licence": "CC0 1.0 (base); project-owned (the rest)"
  },
@@ -258,8 +258,8 @@
   "licence": "CC0 1.0 (base); project-owned (the rest)"
  },
  "chars/imani.skm": {
-  "size": 613892,
-  "sha256": "f7f13f47f54dad8e6b5a1a762fd50ec2feb83982acbb05b1662e568411de3e26",
+  "size": 606620,
+  "sha256": "5404a1e76f1d9bce66051efa7820f1e6e4dd58d6a44b30c960f3612c7a9f85d2",
   "source": "Blender Studio Human Base Meshes v1.4.1 body topology, reshaped, dressed and painted by tools/pipeline/build_chars.py",
   "licence": "CC0 1.0 (base); project-owned (the rest)"
  },
@@ -276,8 +276,8 @@
   "licence": "CC0 1.0 (base); project-owned (the rest)"
  },
  "chars/lok.skm": {
-  "size": 592200,
-  "sha256": "06f1e7c681816de6a1e75f4ee52f36fb3efe5051d5d22d38886acf1904b56aaa",
+  "size": 594728,
+  "sha256": "f3bc45e3028621b3bf13fc4abb1002a246454bb82ffbcf06bcd235814c05cac7",
   "source": "Blender Studio Human Base Meshes v1.4.1 body topology, reshaped, dressed and painted by tools/pipeline/build_chars.py",
   "licence": "CC0 1.0 (base); project-owned (the rest)"
  },
@@ -294,8 +294,8 @@
   "licence": "CC0 1.0 (base); project-owned (the rest)"
  },
  "chars/mika.skm": {
-  "size": 581328,
-  "sha256": "a32042f432ce7d53e60ac267d1c04105e56cd321a3416fe63b337321e3964f2b",
+  "size": 575780,
+  "sha256": "916389095829abe310793b7fe35726ea918f6b4a6e17e81db8fe861b23758c69",
   "source": "Blender Studio Human Base Meshes v1.4.1 body topology, reshaped, dressed and painted by tools/pipeline/build_chars.py",
   "licence": "CC0 1.0 (base); project-owned (the rest)"
  },
@@ -312,8 +312,8 @@
   "licence": "CC0 1.0 (base); project-owned (the rest)"
  },
  "chars/rocco.skm": {
-  "size": 514544,
-  "sha256": "8fb8f9bf9c1f791c0e23c946f6204b9fa4e3a90d43d13c21e9d9938cdf3e022a",
+  "size": 510252,
+  "sha256": "a848929bea995b703fc4ce143b6cc758b3ec043816c38b0f69dcdbc2a58c9996",
   "source": "Blender Studio Human Base Meshes v1.4.1 body topology, reshaped, dressed and painted by tools/pipeline/build_chars.py",
   "licence": "CC0 1.0 (base); project-owned (the rest)"
  },
@@ -397,25 +397,25 @@
  },
  "fonts/num.ttf": {
   "size": 29836,
-  "sha256": "25376fc7ff29f4a4a092544287b9c87b57e61d7adddce75cb34c4abd947e7446",
+  "sha256": "901271bc7c30cd78964dcf72a2d903a1644e034246ce8559ac256fe380deb9b6",
   "source": "Anton / Barlow Condensed (Google Fonts), subset",
   "licence": "SIL OFL 1.1"
  },
  "fonts/ui.ttf": {
-  "size": 186460,
-  "sha256": "06631441521bf01f99f5282f1e0f3f168aa146992572f8d6ac6a7b9c9e2c5af6",
+  "size": 189980,
+  "sha256": "194a5c5909597234ceb89d802e9e51c7ed25c18c547a8d745449c2542daba4c1",
   "source": "Noto Sans TC (Google Fonts), subset",
   "licence": "SIL OFL 1.1"
  },
  "fonts/ui_bold.ttf": {
-  "size": 186248,
-  "sha256": "219238db1a1800de995f324fd305f27ccc4bbc3bc656a0587a1949b6184a3465",
+  "size": 189764,
+  "sha256": "53589ad6312ee4fd986ccb4ffe690ac6f9256c990cdca162df517559b6bb4d1f",
   "source": "Noto Sans TC (Google Fonts), subset",
   "licence": "SIL OFL 1.1"
  },
  "icon.png": {
-  "size": 179302,
-  "sha256": "8d77a9eb3012692f7cd319193fcbc278560441b88ba10daad93cdb3b57460036",
+  "size": 210815,
+  "sha256": "bfe6bb0ad84991269803bb5278a4474b663b8cce640d3ca8e53dbfbae535deea",
   "source": "tools/pipeline/icon.py: own character, drawn wall and fence",
   "licence": "own work"
  },

@@ -11,8 +11,8 @@ static func hold_point(p: PlayerSim) -> Vector3:
 	var o := Vector3(0.10, h * 0.60, 0.36)                 # right, up, forward
 	match p.act:
 		Act.SHOT:
-			var u := clampf((p.t - 3) / 15.0, 0.0, 1.0); u = u * u * (3.0 - 2.0 * u)
-			o = Vector3(0.10, lerpf(h * 0.60, p.reach - 0.16, u), lerpf(0.36, 0.20, u))
+			var last := Moves.ideal(p); var u := smoothstep(1.0, last - 9.0, p.t); var push := smoothstep(last - 8.0, last + 0.0, p.t)          # to the forehead with a bent elbow, then the arm sends it off
+			o = Vector3(0.10, lerpf(lerpf(h * 0.60, h * 1.03, u), p.reach - 0.13, push), lerpf(0.36, 0.23, u) + 0.05 * sin(PI * minf(u, 1.0)))
 		Act.PUMP:
 			var w := clampf(p.t / float(p.act_len), 0.0, 1.0); var u := smoothstep(0.0, 0.45, w) * smoothstep(1.0, 0.50, w)
 			o = Vector3(0.10, lerpf(h * 0.60, h * 0.92, u), 0.36 + 0.08 * sin(u * PI))         # up to the forehead in a small arc away from the shoulder
@@ -49,7 +49,7 @@ static func _bring_in(m: MatchSim, p: PlayerSim, to: Vector3, t: float) -> Vecto
 
 static func give(m: MatchSim, p: PlayerSim) -> void:
 	var gained: bool = m.owner != p.id
-	m.owner = p.id; m.last_touch = p.id; m.from_shot = false; m.passing = {}; m.shot = {}
+	m.owner = p.id; p.feed_to = -1; m.last_touch = p.id; m.from_shot = false; m.passing = {}; m.shot = {}
 	m.bstate = B.HELD; m.dribble_used = false; m.db = {}
 	if gained: m.possession += 1
 	m.hold_blend = clampi(roundi(m.ball.pos.distance_to(hold_point(p)) * 9.0), 6, 15)      # a ball won far from the chest takes longer to bring in
@@ -71,15 +71,15 @@ static func gain(m: MatchSim, p: PlayerSim, how: String) -> void:
 	if p.act == Act.NONE and not p.air: p.start(Act.CATCH)
 
 static func dribble_height(m: MatchSim, p: PlayerSim) -> float:
-	var h: float = p.data.height * 0.5
-	if p.act in PlayerSim.DRIBBLES: h = {Act.CROSS: 0.52, Act.LEGS: 0.46, Act.INOUT: 0.54, Act.HOP: 0.58, Act.HESI: 0.60, Act.STEPBACK: 0.56, Act.BEHIND: 0.62, Act.SPIN: 0.70}[p.act] - (0.06 if p.info.get("place", false) else 0.0)          # low and quick
+	var h: float = p.data.height * (0.47 + 0.010 * minf(p.vel.length(), 6.0))          # higher and further ahead on the run
+	if p.act in PlayerSim.DRIBBLES: h = {Act.CROSS: 0.52, Act.LEGS: 0.46, Act.INOUT: 0.54, Act.HOP: 0.58, Act.HESI: 0.60, Act.STEPBACK: 0.56, Act.BEHIND: 0.62, Act.SPIN: 0.70, Act.SIDE: 0.56, Act.BULL: 0.52, Act.POST: 0.62}[p.act] - (0.06 if p.info.get("place", false) else 0.0)          # low and quick
 	else:
 		for o in m.opp_team(p.team): if o.pos.distance_to(p.pos) < 1.7: h *= 0.84; break
 	return h
 
 static func hand_local(p: PlayerSim, hand: int) -> Vector2:          # right, forward
 	var sp := p.vel.length()
-	return Vector2(0.34 * hand, 0.20 + 0.06 * minf(sp, 6.0))
+	return Vector2(0.35 * hand, 0.27 + 0.038 * minf(sp, 6.0))
 
 static func start_dribble(m: MatchSim, p: PlayerSim) -> void:
 	m.bstate = B.DRIBBLE; m.dribble_used = true
@@ -88,13 +88,18 @@ static func start_dribble(m: MatchSim, p: PlayerSim) -> void:
 	var at := Court.flat(m.ball.pos) - p.pos; m.db["start"] = Vector2(at.dot(p.right()), at.dot(p.fwd()))      # the ball leaves from where it was held
 	_plan_release(m)
 
+## A dribble is a push, not a drop (KI-29): the hand takes the rising ball at h0, rides up a little with it, pushes it down PUSH metres and lets go at hr.
+const FEED := 0.34                 # how much steadier the shot is after the best pass there is
+const FEED_T := 100                # ticks in which it has to leave the hand
+const PUSH := 0.25
+const V_CATCH := 1.3
 static func _plan_release(m: MatchSim) -> void:                      # down speed so the catch happens still rising at vc
-	var d := m.db
-	var vc := 0.8
-	var fall: float = maxf(d.h0 - Court.R, 0.05)
-	var vup := sqrt(vc * vc + 2.0 * Court.G * fall)
+	var d := m.db; var p := m.players[m.owner]
+	var vc := V_CATCH
+	var vup := sqrt(vc * vc + 2.0 * Court.G * maxf(d.h0 - Court.R, 0.05))
 	var vimp := vup / Court.E_FLOOR
-	d["down"] = sqrt(maxf(vimp * vimp - 2.0 * Court.G * fall, 0.01))
+	d["hr"] = maxf(d.h0 - (PUSH * p.data.height / 1.85 * (1.0 - 0.14 * minf(p.vel.length(), 6.0)) if p.act not in PlayerSim.DRIBBLES else 0.10), 0.36)
+	d["down"] = sqrt(maxf(vimp * vimp - 2.0 * Court.G * (d.hr - Court.R), 0.01))
 	d["td"] = (vimp - d.down) / Court.G
 	d["vup"] = vup
 	d["Tair"] = d.td + (vup - vc) / Court.G
@@ -117,7 +122,7 @@ static func dribble(m: MatchSim, p: PlayerSim) -> void:
 		# Hermite: catch height and speed into release height and speed
 		var h00 := 2 * u * u * u - 3 * u * u + 1; var h10 := u * u * u - 2 * u * u + u
 		var h01 := -2 * u * u * u + 3 * u * u; var h11 := u * u * u - u * u
-		yb = h00 * d.hc + h10 * tt * d.vc + h01 * d.h0 - h11 * tt * d.down
+		yb = h00 * d.hc + h10 * tt * d.vc + h01 * d.hr - h11 * tt * d.down
 		loc = hand_local(p, d.hand)
 		if d.has("start"): loc = (d.start as Vector2).lerp(loc, smoothstep(0.0, 1.0, u))
 		if d.t >= d.T:
@@ -125,7 +130,7 @@ static func dribble(m: MatchSim, p: PlayerSim) -> void:
 			d.air = true; d.t = 0; d["from"] = loc; m.emit("DRIBBLE_PUSH", p.id)
 	else:
 		var tt: float = d.t * Court.TICK
-		if tt < d.td: yb = d.h0 - d.down * tt - 0.5 * Court.G * tt * tt
+		if tt < d.td: yb = d.hr - d.down * tt - 0.5 * Court.G * tt * tt
 		else:
 			var q: float = tt - d.td
 			yb = Court.R + d.vup * q - 0.5 * Court.G * q * q
@@ -139,8 +144,8 @@ static func dribble(m: MatchSim, p: PlayerSim) -> void:
 			loc.y += arc * (-0.72 if d.get("behind", false) else (-0.34 if d.get("legs", false) else 0.16))
 			if d.get("swap", false): loc *= 1.0 - 0.5 * arc          # a spin keeps the ball close to the body
 		if tt >= d.Tair:
-			d.air = false; d.t = 0; d.hand = d.to; d["hit"] = false; d["behind"] = false; d["legs"] = false; d["inout"] = false; d.hc = yb; d.vc = 0.8
-			d.T = 7 if p.vel.length() > 3.0 else 9
+			d.air = false; d.t = 0; d.hand = d.to; d["hit"] = false; d["behind"] = false; d["legs"] = false; d["inout"] = false; d.hc = yb; d.vc = V_CATCH
+			d.T = 10 if p.vel.length() > 3.0 else 12
 			d.h0 = dribble_height(m, p); _plan_release(m)
 			m.emit("DRIBBLE_CATCH", p.id)
 	var w := p.pos + p.right() * loc.x + p.fwd() * loc.y
@@ -196,12 +201,12 @@ static func release_shot(m: MatchSim, p: PlayerSim, ms: float) -> void:
 	var target := Vector3(0, Court.HOOP_Y, 0)
 	var v: Vector3; var sg: float
 	if kind == Act.LAYUP:
-		sg = 0.054 * Shooting.skill(p.data.layup) * [0.85, 1.0, 1.35][tc] * (1.0 + lerpf(4.4, 2.8, clampf((p.data.control - 60) / 25.0, 0.0, 1.0)) * c) * (1.0 + 0.35 * p.tired()) * (1.0 + 0.12 * maxf(0.0, d - 1.2)) * (1.12 if p.info.has("ct") else 1.0)
+		sg = 0.054 * Shooting.skill(p.data.layup) * [0.85, 1.0, 1.35][tc] * (1.0 + lerpf(4.4, 2.8, clampf((p.data.control - 60) / 25.0, 0.0, 1.0)) * c) * (1.0 + 0.35 * p.tired()) * (1.0 + 0.12 * maxf(0.0, d - 1.2)) * (1.12 if p.info.has("ct") else 1.0) * (1.0 - FEED * p.fed(m.tick))
 		target = Shooting.apply_error(from, target, sg * Shooting.trunc_gauss(m.rng), sg * 0.8 * Shooting.trunc_gauss(m.rng))
 		v = Shooting.launch(from, target, LAYUP_ARC)
 	else:
 		var r: float = p.data.three if three else p.data.mid
-		sg = Shooting.sigma(minf(d, 6.9) if Ult.on(p, "rain") else d, tc, c) * Shooting.skill(r)
+		sg = Shooting.sigma(minf(d, 6.9) if Ult.on(p, "rain") else d, tc, c) * Shooting.under(r, c) * (1.0 - FEED * p.fed(m.tick))
 		if tc == 0: sg *= (1.0 + 0.25 * (1.0 - p.balance)) * (1.0 + 0.35 * p.tired())          # good timing carries the body along
 		else: sg *= (1.0 + 0.5 * (1.0 - p.balance)) * minf(1.5, 1.0 + 0.07 * p.vel.length()) * (1.0 + 0.35 * p.tired())
 		sg = minf(sg, Shooting.sigma_cap(d))
@@ -393,14 +398,19 @@ static func _entry(a: Vector3, b: Vector3, c: Vector2, r: float, h: float) -> fl
 		u = clampf((-k - sqrt(maxf(k * k - dd * (p.length_squared() - r * r), 0.0))) / dd, 0.0, 1.0)
 	return maxf(u, (a.y - h) / maxf(a.y - b.y, 1e-6) if a.y > h else 0.0)
 
+## Ticks in which the ball is still being taken round the man who guards the passer: a good passer gets it past him, a poor one throws it into his hands (CR-021).
+const CLOSE := 1.4
+static func slip_pass(p: PlayerSim) -> int: return roundi(lerpf(3.0, 9.0, clampf((p.data.passing - 45) / 45.0, 0.0, 1.0)))
+
 static func _pass_flight(m: MatchSim, start: Vector3) -> void:
 	var q := m.passing; var bp := m.ball.pos; var f := Court.flat(bp)
 	var to := m.players[q.to]
 	var got := 9.0                    # when the receiver has it; a defender who is there first, or at the same moment, gets his hand in
 	if f.distance_to(to.pos) < 0.62 and bp.y < to.reach + to.y + 0.1 and m.free_age > 3: got = _entry(start, bp, to.pos, 0.62, to.reach + to.y + 0.1)
-	var team := m.players[q.by].team; var best: PlayerSim = null; var br := 0.0; var bu := got
+	var team := m.players[q.by].team; var slip := slip_pass(m.players[q.by]); var best: PlayerSim = null; var br := 0.0; var bu := got
 	for o in m.opp_team(team):
 		if q.get("sure", false): break
+		if m.free_age <= slip and o.act != Act.STEAL and o.pos.distance_to(m.players[q.by].pos) < CLOSE: continue
 		if m.fumble_lock.get(o.id, 0) > m.tick or o.air and o.act != Act.BLOCK or o.act in [Act.STUMBLE, Act.FALL]: continue
 		var alert: bool = o.intent.alert or o.act == Act.STEAL or m.free_age > 17
 		var rr: float = (0.50 + 0.22 * (o.data.steal - 40) / 50.0) if alert else 0.36
@@ -412,10 +422,10 @@ static func _pass_flight(m: MatchSim, start: Vector3) -> void:
 		var assist: int = q.by
 		give(m, to)
 		if to.act == Act.NONE: to.start(Act.CATCH)          # a player still landing keeps the data of that action
-		to.info["assist"] = assist
+		to.info["assist"] = assist; to.feed = clampf((m.players[assist].data.passing - 70) / 25.0, 0.0, 1.0); to.feed_to = m.tick + FEED_T
 		if q.get("sure", false): to.mark = 180; m.emit("MARKED", to.id, {"by": assist})
 		m.passing = {"last": assist, "to_": to.id, "at": m.tick}
-		m.emit("CATCH", to.id, {"from": assist})
+		m.emit("CATCH", to.id, {"from": assist, "feed": to.feed})
 		return
 	if best != null:
 		if f.distance_to(best.pos) < br * 0.62 or best.act == Act.STEAL:

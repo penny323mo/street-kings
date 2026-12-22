@@ -53,6 +53,7 @@ func _on(e: Dictionary) -> void:
 			play("cheer", 0.55 if e.pts >= 3 else 0.32, randf_range(0.95, 1.05))
 		"BLOCK": play("swat", 0.9); play("ooh", 0.5)
 		"STEAL", "DEFLECT": play("swat", 0.5, 1.3)
+		"SHOVE": play("boom", 0.22 + 0.2 * e.k, 1.7)
 		"ANKLES": play("ooh", 0.8)
 		"BUMP": if v > 3.0: play("step", clampf(v / 9.0, 0.1, 0.6), 0.7)
 		"MOVE": play("squeak%d" % (randi() % 4), 0.34, randf_range(0.9, 1.1)); if e.get("chain", 1) >= 2: play("tick", 0.30, 1.0 + 0.18 * e.chain)

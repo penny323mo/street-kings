@@ -136,8 +136,10 @@ func _camera(bp: Vector3, dt: float) -> void:
 		var ps := cam.get_viewport().get_visible_rect().size if cam.is_inside_tree() else Vector2(1280, 720); var asp := ps.x / maxf(ps.y, 1.0)
 		var back := 8.6 * clampf(1.9 / asp, 0.92, 1.9)
 		var want := Vector3(fx_ * 0.70, 4.6, fz * 0.80 + back + 0.95); var lk := Vector3(fx_ * 0.84, 1.40, fz * 0.62 - 0.4)
-		if run.human >= 0:                                     # the player's shoes never leave the bottom of the picture
-			var low := atan((want.y - lk.y) / maxf(want.z - lk.z, 1.0)) + deg_to_rad(FOV * 0.5); var need := me.z + 0.75 + want.y / tan(minf(low, 1.4))
+		if run.human >= 0:                                     # neither my shoes nor the man with the ball leave the picture
+			var seen: Array[Vector3] = [me]; if sim.owner >= 0 or not sim.passing.is_empty(): seen.append(Vector3(bp.x, 0, minf(bp.z, 11.0)))
+			for q in seen: want.z = maxf(want.z, q.z + absf(q.x - want.x) / (tan(deg_to_rad(FOV * 0.5)) * asp * 0.74))
+			var low := atan((want.y - lk.y) / maxf(want.z - lk.z, 1.0)) + deg_to_rad(FOV * 0.5); var need := maxf(me.z, seen[-1].z) + 0.75 + want.y / tan(minf(low, 1.4))
 			if want.z < need: lk.z += (need - want.z) * 0.55; want.z = need
 		cam_pos = cam_pos.lerp(want, 1.0 - exp(-dt * 3.4)); cam_look = cam_look.lerp(lk, 1.0 - exp(-dt * 4.2))
 	if focus >= 0 and cine.is_empty():                       # cut to the face, low and close; the match camera has not moved

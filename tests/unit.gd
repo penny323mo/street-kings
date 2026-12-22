@@ -14,10 +14,20 @@ func fly(from: Vector3, v: Vector3, hz: int, limit := 4.0) -> BallSolver:
 	return b
 
 func _init() -> void:
+	_identity()
 	_solver(); _shooting(); _determinism(); _rules(); _late_catch(); _moves(); _replay(); _fonts()
 	print("unit: %d passed, %d failed" % [passed, fails])
 	quit(1 if fails else 0)
 
+## docs/24: everybody has something outstanding and something others must make up for; nobody is good at nearly everything (CR-021).
+func _identity() -> void:
+	for c: Dictionary in Roster.LIST:
+		var v: Array = Roster.KEYS.map(func(k: String) -> int: return c[k]); var up := v.filter(func(x: int) -> bool: return x >= 85).size(); var low := v.filter(func(x: int) -> bool: return x <= 60).size(); var high := v.filter(func(x: int) -> bool: return x >= 86).size()
+		ok(up >= 3 and low >= 3 and high <= 7, c.id + " has peaks and gaps", "%d at 85 or more, %d at 60 or less" % [up, low])
+	for k: String in Roster.KEYS:
+		var top := 0; var low := 99
+		for c: Dictionary in Roster.LIST: top = maxi(top, c[k]); low = mini(low, c[k])
+		ok(top - low >= 15, k + " tells the players apart", "%d..%d" % [low, top])
 func _solver() -> void:
 	var hoop := Vector3(0, Court.HOOP_Y, 0)
 	for d: float in [1.5, 3.0, 4.6, 6.75, 8.5]:

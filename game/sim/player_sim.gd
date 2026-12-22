@@ -1,14 +1,17 @@
 class_name PlayerSim
 extends RefCounted
 ## State and motor of one player. No engine nodes; written only by MatchSim and the action helpers.
-enum Act { NONE, SHOT, LAYUP, DUNK, PASS, PUMP, CROSS, HESI, BEHIND, SPIN, STEPBACK, STEAL, BLOCK, REBOUND, CATCH, STUMBLE, LAND, FALL, CELEBRATE, LEGS, INOUT, HOP }
-const DRIBBLES := [Act.CROSS, Act.HESI, Act.BEHIND, Act.SPIN, Act.STEPBACK, Act.LEGS, Act.INOUT, Act.HOP]
+enum Act { NONE, SHOT, LAYUP, DUNK, PASS, PUMP, CROSS, HESI, BEHIND, SPIN, STEPBACK, STEAL, BLOCK, REBOUND, CATCH, STUMBLE, LAND, FALL, CELEBRATE, LEGS, INOUT, HOP, SIDE, BULL, POST }
+const DRIBBLES := [Act.CROSS, Act.HESI, Act.BEHIND, Act.SPIN, Act.STEPBACK, Act.LEGS, Act.INOUT, Act.HOP, Act.SIDE, Act.BULL, Act.POST]
+## A chain of four (CR-021): the first two moves are everybody's, the third and the fourth belong to the character.
+const SIGNATURE := {"lok": [Act.BEHIND, Act.HOP], "mika": [Act.INOUT, Act.STEPBACK], "rocco": [Act.INOUT, Act.BULL], "imani": [Act.BEHIND, Act.SIDE], "chiu": [Act.HESI, Act.SPIN], "bao": [Act.HESI, Act.POST]}
+func signature() -> Array: return SIGNATURE.get(data.get("look", data.id), SIGNATURE.lok)
 
 ## [startup, active, recovery, stamina]
 const TIMING := {
 	Act.SHOT: [14, 30, 6, 4.0], Act.LAYUP: [18, 26, 8, 6.0], Act.DUNK: [16, 30, 14, 10.0], Act.PASS: [7, 2, 9, 1.0],
 	Act.PUMP: [5, 8, 7, 3.0], Act.CROSS: [4, 9, 6, 6.0], Act.HESI: [5, 9, 5, 4.0], Act.BEHIND: [5, 10, 6, 7.0],
-	Act.SPIN: [6, 16, 8, 10.0], Act.STEPBACK: [5, 12, 7, 10.0], Act.LEGS: [4, 8, 5, 4.0], Act.INOUT: [4, 10, 5, 4.0], Act.HOP: [6, 10, 6, 8.0], Act.STEAL: [6, 4, 20, 8.0], Act.BLOCK: [7, 30, 12, 12.0],
+	Act.SPIN: [6, 16, 8, 10.0], Act.STEPBACK: [5, 12, 7, 10.0], Act.LEGS: [4, 8, 5, 4.0], Act.INOUT: [4, 10, 5, 4.0], Act.HOP: [6, 10, 6, 8.0], Act.SIDE: [5, 12, 6, 8.0], Act.BULL: [5, 14, 6, 9.0], Act.POST: [5, 16, 6, 8.0], Act.STEAL: [6, 4, 20, 8.0], Act.BLOCK: [7, 30, 12, 12.0],
 	Act.REBOUND: [6, 30, 8, 8.0], Act.CATCH: [0, 5, 3, 0.0], Act.STUMBLE: [0, 18, 6, 0.0], Act.LAND: [0, 0, 6, 0.0],
 	Act.FALL: [0, 40, 24, 0.0], Act.CELEBRATE: [0, 90, 0, 0.0]}
 
@@ -67,12 +70,14 @@ var chain_last := -1
 var energy := 0.0                  # 0..100, fills the signature move (Ult)
 var ult := 0                       # ticks left of it
 var mark := 0                      # ticks left of a shot made easier by a master pass
+var feed := 0.0                    # 0..1 how well the last pass set him up; worth something until feed_to
+var feed_to := -1
 var broke := -9999                 # tick of the last time he was shaken off
 var stumbled := -9999              # possession id of the last stumble suffered
 
 func setup(i: int, team_: int, d: Dictionary) -> void:
 	id = i; team = team_; data = d
-	vmax = lerpf(5.6, 7.0, (d.speed - 25) / 74.0)
+	vmax = lerpf(5.5, 7.1, (d.speed - 25) / 74.0)
 	acc = lerpf(8.4, 10.6, (d.accel - 25) / 74.0)
 	reach = d.height * 0.88 + d.wingspan * 0.46
 	grab = lerpf(reach, 2.62, 0.5)
@@ -83,6 +88,8 @@ func setup(i: int, team_: int, d: Dictionary) -> void:
 
 func fwd() -> Vector2: return Court.dir(face)
 func right() -> Vector2: var f := fwd(); return Vector2(-f.y, f.x)      # right hand side in (x, z) seen from above
+## A pass from a real playmaker comes on time and into the shooting pocket: the shot after it is steadier (CR-021).
+func fed(tick: int) -> float: return feed if tick <= feed_to else 0.0
 func tired() -> float: return clampf((30.0 - stamina) / 30.0, 0.0, 1.0)
 func busy() -> bool: return act != Act.NONE
 func total(a: int) -> int: var q: Array = TIMING[a]; return q[0] + q[1] + q[2]

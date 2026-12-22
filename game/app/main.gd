@@ -51,8 +51,8 @@ func apply_settings() -> void:
 	hud.show_timing = s.timing; hud.fps_on = s.fps; hud.big_text = s.text
 	if view: view.shake_scale = s.shake; view.fx.on = s.fx
 	var q: int = s.quality; var vp := get_viewport()
-	var lines: float = [560.0, 800.0 if OS.has_feature("web") else 1080.0, 4000.0][q]; vp.scaling_3d_scale = clampf(lines / maxf(DisplayServer.window_get_size().y, 1.0), 0.35, 1.0); vp.msaa_3d = [Viewport.MSAA_DISABLED, Viewport.MSAA_2X, Viewport.MSAA_4X][q]
-	RenderingServer.directional_shadow_atlas_set_size([1024, 2048, 4096][q], true)
+	vp.scaling_3d_scale = AutoQuality.scale_for(q + 2, DisplayServer.window_get_size().y); vp.msaa_3d = AutoQuality.msaa(q + 2)
+	RenderingServer.directional_shadow_atlas_set_size(AutoQuality.atlas(q + 2), true)
 
 func _clear() -> void:
 	if world: world.queue_free(); world = null
@@ -90,7 +90,7 @@ func start_match(c: Dictionary) -> void:
 	tape = Tape.new(); run.happened.connect(func(e: Dictionary) -> void: tape.note(e, run.sim)); input.me = run.sim.players[0]; input.drop(); input.reset_clock()
 	sound.bind(run); sound.play_music("game"); sound.ambience(true)
 	hud.bind(run, view); hud.visible = true; hud.training = c.kind in ["practice", "tutorial"]; hud.names = team_names(c)
-	touch.visible = DisplayServer.is_touchscreen_available() or OS.has_feature("mobile")
+	touch.visible = DisplayServer.is_touchscreen_available() or OS.has_feature("mobile"); touch.solo = run.sim.n < 2
 	if c.kind == "tutorial": coach = Coach.new(); coach.setup(self); world.add_child(coach)
 	screens.go("none")
 

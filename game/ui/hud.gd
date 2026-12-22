@@ -29,7 +29,7 @@ func pop(text: String, sub := "", col := Kit.MIST, big := false, dur := 1.5) -> 
 	while pops.size() > 2: pops.pop_front()
 
 func _name(i: int) -> String: return Roster.title(run.sim.players[i].data.id)
-func _tag(id: int, text: String, col: Color) -> void: tags.append({"t": 0.0, "id": id, "text": text, "col": col})
+func _tag(id: int, text: String, col: Color) -> void: tags = tags.filter(func(t: Dictionary) -> bool: return t.id != id); tags.append({"t": 0.0, "id": id, "text": text, "col": col})
 
 func _on(e: Dictionary) -> void:
 	var s := run.sim; var me := run.human
@@ -44,10 +44,11 @@ func _on(e: Dictionary) -> void:
 			else: pop(Tx.s("pop.swish") if e.swish else Tx.s("pop.basket"), sub, Kit.TEAM[e.team])
 		"SHOT": if e.who == me: timing = {"t": 0.0, "tc": e.tc, "ms": e.ms, "c": e.c, "far": run.sim.shot.get("d", 0.0) > 7.4}
 		"BLOCK": pop(Tx.s("pop.block"), _name(e.who), Kit.TEAM[s.players[e.who].team], true, 1.1)
-		"MOVE": if e.who == me and e.get("chain", 1) >= 2: _tag(me, Tx.s("tag_.combo", [e.chain]), Kit.GOLD)
+		"MOVE": if e.who == me and e.get("chain", 1) >= 2: _tag(me, (Tx.s("tag_.combo", [e.chain]) if not e.get("sig", false) else Tx.s("move." + PlayerSim.Act.keys()[e.act]) + "  " + Tx.s("tag_.combo", [e.chain])), Kit.GOLD)
 		"ULT": cut = {"t": 0.0, "d": 0.95 if e.who == me else 0.70, "text": Tx.s("ult." + e.kind), "sub": _name(e.who), "col": Fx.ULT_COL[e.kind]}; pops.clear()
 		"ENERGY_FULL": if e.who == me: _tag(me, Tx.s("tag_.full"), Kit.GOLD)
 		"MARKED": _tag(e.who, Tx.s("tag_.marked"), Fx.ULT_COL.gift)
+		"CATCH": if e.who == me and e.get("feed", 0.0) > 0.55 and s.players[me].pos.length() < 8.2 and s.cleared: _tag(me, Tx.s("tag_.fed"), Kit.TEAL)
 		"STEAL": _tag(e.who, Tx.s("tag_.steal"), Kit.GOLD)
 		"ANKLES": pop(Tx.s("pop.ankles"), _name(e.who), Kit.GOLD, true, 1.1)
 		"AND_ONE": pop(Tx.s("pop.and_one"), Tx.s("plus", [1]), Kit.GOLD, true)
