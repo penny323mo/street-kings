@@ -89,7 +89,7 @@ func _loco(p: PlayerSim, v2: Vector2, dt: float, has: bool) -> String:
 	var low := 0.3 if p.hands_up else 1.0 if p.stance or p.screening else (0.55 if has and sp < 2.5 else 0.0)
 	crouch = lerpf(crouch, low, 1.0 - exp(-dt * 9.0))
 	var mv := smoothstep(0.15, 0.9, sp)
-	var list := []
+	var list := []; tall = 0.0
 	if mv < 1.0:
 		list.append(["low", idle_t / 1.7 + p.id * 0.17, (1.0 - mv) * crouch])
 		list.append([sty.idle, idle_t / 2.6 + p.id * 0.31, (1.0 - mv) * (1.0 - crouch)])
@@ -97,7 +97,7 @@ func _loco(p: PlayerSim, v2: Vector2, dt: float, has: bool) -> String:
 		var side := absf(r) / maxf(sp, 0.01); var back := clampf(-f / maxf(sp, 0.01), 0.0, 1.0); var fw := clampf(f / maxf(sp, 0.01), 0.0, 1.0)
 		var sw := side * side; var rest_ := maxf(1.0 - sw, 0.0)
 		var sn := "r" if r > 0.0 else "l"
-		var fast := smoothstep(1.6, 2.8, sp)
+		var fast := smoothstep(1.6, 2.8, sp); tall = mv * rest_
 		var lat := sw * mv
 		list.append(["slide_" + sn, phase, lat * maxf(fast, crouch)]); list.append(["walk_" + sn, phase, lat * (1.0 - maxf(fast, crouch))])
 		if f >= 0.0:
@@ -151,16 +151,16 @@ func _action(p: PlayerSim, t: float) -> String:
 			var off_: float = q.slam + (hang_n if hang_n > 0.0 else 13.0); var land: float = maxf(q.takeoff + _air(q.h) + hang_n, off_ + 5.0)
 			if p.air and q.get("lost", false):                # from the rim he falls from rest: the feet arrive when the body does
 				var vy := 0.0 if q.has("hang") else p.vy; land = maxf(dunk_t + float(q.get("hang", 0)) + (vy + sqrt(vy * vy + 2.0 * Court.G * maxf(p.y, 0.0))) / Court.G * 60.0, off_ + 5.0)
-			land_from = {"c": c, "ev": [[0, m.plant - (q.takeoff - 7) / 60.0 / ClipLib.clips[c].dur], [q.takeoff - 7, m.plant], [q.takeoff, m.takeoff], [q.slam - 12, m.cock], [q.slam, m.slam], [off_, m.drop], [land, m.land], [land + 14, 0.98]], "t": dunk_t}
+			land_from = {"c": c, "ev": [[0, m.plant - (q.takeoff - 7) / 60.0 / ClipLib.clips[c].dur], [q.takeoff - 7, m.plant], [q.takeoff, m.takeoff], [q.slam - 12, m.cock], [q.slam, m.slam], [off_, m.drop], [land, m.land], [land + 18, 0.98]], "t": dunk_t}
 		Act.LAYUP:
 			var m: Dictionary = ClipLib.clips.layup.marks; var up: float = q.get("rel", 30); var land: float = q.takeoff + _air(q.h)
-			var ev := [[0, m.plant - minf(0.07, (q.takeoff - 7) * 0.0105)], [q.takeoff - 7, m.plant], [q.takeoff, m.takeoff], [up, m.release], [maxf(land, up + 5), m.land], [maxf(land, up + 5) + 14, 0.95]]
+			var ev := [[0, m.plant - minf(0.07, (q.takeoff - 7) * 0.0105)], [q.takeoff - 7, m.plant], [q.takeoff, m.takeoff], [up, m.release], [maxf(land, up + 5), m.land], [maxf(land, up + 5) + 20, 0.95]]
 			if q.has("ct"):                                    # the arm folds, passes under the block and goes up again
-				var part := lerpf(m.takeoff, m.release, 0.30); ev = [[q.takeoff, m.takeoff], [q.ct, lerpf(m.takeoff, m.release, 0.8)], [lerpf(q.ct, up, 0.45), part], [up, m.release], [up + 6, lerpf(m.release, m.land, 0.6)], [maxf(land, up + 9), m.land], [maxf(land, up + 9) + 14, 0.95]]
+				var part := lerpf(m.takeoff, m.release, 0.30); ev = [[q.takeoff, m.takeoff], [q.ct, lerpf(m.takeoff, m.release, 0.8)], [lerpf(q.ct, up, 0.45), part], [up, m.release], [up + 6, lerpf(m.release, m.land, 0.6)], [maxf(land, up + 9), m.land], [maxf(land, up + 9) + 20, 0.95]]
 			land_from = {"c": "layup", "ev": ev, "t": t}
 		Act.BLOCK, Act.REBOUND:
 			var m: Dictionary = ClipLib.clips.jump.marks; var land := 5.0 + _air(p.jump_h)
-			land_from = {"c": "jump", "ev": [[0, 0.10], [3, m.set], [5, m.takeoff], [5 + (land - 5) * 0.5, m.top], [land, m.land], [land + 14, 0.98]], "t": t}
+			land_from = {"c": "jump", "ev": [[0, 0.10], [3, m.set], [5, m.takeoff], [5 + (land - 5) * 0.5, m.top], [land, m.land], [land + 18, 0.98]], "t": t}
 		Act.LAND:
 			if land_from.is_empty(): return ""
 			var ev: Array = land_from.ev
@@ -252,6 +252,8 @@ func _fk(pos: Vector3, face: float) -> void:
 var foot := Footwork.new()
 var face_now := 0.0
 var was_move := false
+var tall := 0.0                             # how much of the gait is an upright one
+var ride := -1.0                             # height of the hips over the floor as it follows the pose; below zero: start from what is seen
 var hip_seen := 0.9                          # height of the hips over the floor in the last frame
 func _feet(p: PlayerSim, pos: Vector3, dt: float) -> void:
 	var lo := minf(gp[15].y, gp[18].y) - pos.y - model.ankle
@@ -260,8 +262,9 @@ func _feet(p: PlayerSim, pos: Vector3, dt: float) -> void:
 	else: floor_s *= exp(-dt * 9.0); s = maxf(floor_s, -lo)      # what held the soles down is let go over the first part of the jump, not in one frame
 	if s != 0.0:
 		for i in NB: gp[i].y += s
-	if p.air: foot_pin = [Vector3.INF, Vector3.INF]; foot_off = [Vector3.ZERO, Vector3.ZERO]; foot_last = [gp[15], gp[18]]; return
-	var sq: float = (sty.low * (1.0 - clampf(vel_s.length() / 3.0, 0.0, 1.0)) if key == "loco" else 0.0) + scoop * model.hip * 0.34 + (mv_w * model.hip * 0.07 if key == "loco" else 0.0) + low_s
+	if p.air: ride = -1.0; foot_pin = [Vector3.INF, Vector3.INF]; foot_off = [Vector3.ZERO, Vector3.ZERO]; foot_last = [gp[15], gp[18]]; return
+	# forward and backward steps are recorded upright: in a guard they stay as low as the slide beside them
+	var sq: float = (crouch * tall * model.hip * 0.18 if key == "loco" else 0.0) + (sty.low * (1.0 - clampf(vel_s.length() / 3.0, 0.0, 1.0)) if key == "loco" else 0.0) + scoop * model.hip * 0.34 + (mv_w * model.hip * 0.07 if key == "loco" else 0.0) + low_s
 	var sole := [gp[15], gp[18]]
 	if sq > 0.002: for i in NB: gp[i].y -= sq
 	var fw := Vector3(sin(face_now), 0, cos(face_now)); var rt := Vector3(-fw.z, 0, fw.x)
@@ -279,12 +282,22 @@ func _feet(p: PlayerSim, pos: Vector3, dt: float) -> void:
 		for k in 2:
 			_ik(L_LEG if k == 0 else R_LEG, to[k], 1.0, Vector3.DOWN)
 			foot_last[k] = to[k]; foot_pin[k] = Vector3.INF; foot_off[k] = Vector3.ZERO; foot_cool[k] = 0.0
-		was_move = true; return
+		was_move = true; ride = -1.0; return
 	if was_move:                                           # back to the clips: each foot stays where it is and steps from there
 		was_move = false
 		for k in 2: foot_pin[k] = foot_last[k]; foot_off[k] = foot_last[k] - sole[k]; foot_off[k].y = 0.0
 	if foot.w > 0.0 and foot.hip > 0.0:
 		var ease_ := (gp[0].y - pos.y - foot.hip) * smoothstep(0.0, 1.0, foot.w); sq += ease_; for i in NB: gp[i].y -= ease_
+	# the body has weight: its height follows the pose, it never jumps to it. A push-off or a landing may be quicker than walking about.
+	var hd := gp[0].y - pos.y; if ride < 0.0: ride = hip_seen
+	var spring: bool = p.act in [Act.SHOT, Act.LAYUP, Act.DUNK, Act.BLOCK, Act.REBOUND, Act.LAND, Act.PASS]
+	ride += clampf((hd - ride) * (1.0 - exp(-dt * (30.0 if spring else 15.0))), -dt * (3.2 if spring else 1.4), dt * (3.2 if spring else 1.4))
+	var leg_ := (rest[14].length() + rest[15].length()) * 0.99
+	for k in 2:                                           # not higher than a planted leg is long
+		var j: int = 13 if k == 0 else 16; var ft: Vector3 = sole[k]
+		if ft.y - pos.y - model.ankle < 0.02: ride = minf(ride, ft.y - pos.y + sqrt(maxf(leg_ * leg_ - Vector2(ft.x - gp[j].x, ft.z - gp[j].z).length_squared(), 0.09)) + gp[0].y - gp[j].y)
+	var give := hd - ride; sq += give; floor_s -= sq
+	if absf(give) > 0.0005: for i in NB: gp[i].y -= give
 	for k in 2:                                           # hold a planted foot still; when it must move it takes a small step instead of snapping
 		var f: int = 15 if k == 0 else 18; var y: float = sole[k].y - pos.y - model.ankle; var o: Vector3 = foot_off[k]; foot_cool[k] = maxf(foot_cool[k] - dt, 0.0)
 		if y < 0.035 and foot_cool[k] <= 0.0 and not (p.act in [Act.LAYUP, Act.DUNK] and p.t < p.info.takeoff - 7):          # the last running steps are not held back
@@ -296,7 +309,7 @@ func _feet(p: PlayerSim, pos: Vector3, dt: float) -> void:
 		var at: Vector3 = sole[k] + o; var slip := Vector2(at.x - foot_last[k].x, at.z - foot_last[k].z).length() if foot_last[k] != Vector3.INF else 0.0
 		var hop := minf(slip * 1.6, 0.07) if slip > 0.008 else 0.0; foot_lift[k] = lerpf(foot_lift[k], hop, 0.85 if hop > foot_lift[k] else 1.0 - exp(-dt * 24.0)); foot_last[k] = at       # a foot that travels is off the floor
 		at.y += maxf(foot_lift[k] - y, 0.0)
-		if o.length() > 0.003 or sq > 0.002 or foot_lift[k] > 0.003: _ik(L_LEG if k == 0 else R_LEG, at, 1.0, Vector3.DOWN)
+		if o.length() > 0.003 or absf(sq) > 0.002 or foot_lift[k] > 0.003: _ik(L_LEG if k == 0 else R_LEG, at, 1.0, Vector3.DOWN)
 
 ## Two-bone reach for bones a, a+1 with the end at a+2; keeps the bend plane of the motion.
 func _ik(a: int, target: Vector3, w: float, axis: Vector3) -> void:
@@ -407,7 +420,8 @@ func _arms(m: MatchSim, p: PlayerSim, pos: Vector3, face: float, ball: Vector3, 
 		tgt -= pos; ik_t[k] = spun * (ik_t[k] as Vector3)      # the hands turn with the body; only what they do on top of that is limited
 		var s := 1.0 - exp(-dt * fast)
 		if ik_w[k] < 0.05: ik_t[k] = gp[a + 2] - pos if w > 0.0 else tgt
-		ik_w[k] = move_toward(lerpf(ik_w[k], w, 1.0 - exp(-dt * (18.0 if has else (11.0 if w > 0.0 else 6.0)))), w, dt * 1.5)
+		# just landed: the arms are still coming down, so they go up for the next ball more slowly
+		ik_w[k] = move_toward(lerpf(ik_w[k], w, 1.0 - exp(-dt * (18.0 if has else ((4.5 if p.act == Act.LAND else 11.0) if w > 0.0 else 6.0)))), w, dt * 1.5)
 		if w > 0.0:
 			var go: Vector3 = (tgt - ik_t[k]) * (s if not has else lerpf(s, 1.0, smoothstep(0.0, 0.13, own_t) * smoothstep(0.5, 0.95, ik_w[k])))
 			ik_t[k] += go.limit_length(dt * (5.0 if m.db.get("behind", false) else (7.2 if foot.on else 8.6))) if has and m.bstate == MatchSim.B.DRIBBLE else (go if has and own_t > 0.13 and (hold_t > 0.2 or drib == int(sg)) else go.limit_length(dt * ((7.0 if has and hold_t <= 0.2 and p.act == Act.DUNK else 7.6 if p.act == Act.LAYUP else 8.5 if has and hold_t <= 0.2 else 13.0) if p.act != Act.CELEBRATE else 6.0)))          # hands do not move faster than a hard throw

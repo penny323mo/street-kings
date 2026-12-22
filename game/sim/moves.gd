@@ -179,7 +179,7 @@ static func _ready(m: MatchSim, p: PlayerSim) -> void:
 	if p.act == Act.SHOT:
 		p.info["feet"] = p.pos
 		_choose_finish(m, p)
-		if p.act == Act.SHOT: m.bstate = B.HELD; m.dribble_used = true; m.hold_blend = _gather(m, p)
+		if p.act == Act.SHOT: p.info["fresh"] = m.bstate == B.HELD and not m.dribble_used; m.bstate = B.HELD; m.dribble_used = true; m.hold_blend = _gather(m, p)
 	elif p.act == Act.PASS: m.bstate = B.HELD; m.dribble_used = true; m.hold_blend = 6
 	elif p.act in PlayerSim.DRIBBLES: _launch_move(m, p)
 
@@ -295,7 +295,7 @@ static func _shot(m: MatchSim, p: PlayerSim) -> void:
 	var to := Court.yaw(-p.pos)
 	if not p.info.has("rel") and not p.intent.shoot:
 		if p.t < 9:                                   # quick tap: pump fake
-			var keep := p.info; p.start(Act.PUMP); p.info["assist"] = keep.get("assist", -1); m.emit("PUMP", p.id); return
+			var keep := p.info; p.start(Act.PUMP); p.info["assist"] = keep.get("assist", -1); m.dribble_used = not keep.get("fresh", false); m.emit("PUMP", p.id); return      # caught, not dribbled yet: he may still drive (docs/01 section 3)
 		p.info["rel"] = maxi(p.t, 15); p.info["ms"] = (p.t - id) * 1000.0 / 60.0 + p.intent.sub_ms
 	if p.t == JUMP_T:
 		var away := p.intent.move.dot(-p.pos.normalized())
@@ -434,6 +434,7 @@ static func _dribble_move(m: MatchSim, p: PlayerSim) -> void:
 	p.acc = keep
 	if p.act == Act.SPIN and active: p.face = wrapf(look, -PI, PI)
 
+const READABLE := [Act.CROSS, Act.BEHIND, Act.SPIN, Act.LEGS, Act.INOUT, Act.HESI, Act.HOP, Act.SIDE]          # not the shoulder, the back and the step back: standing does not answer those
 ## A dribble move only hurts a defender whose weight is on the wrong side (docs/01 §4).
 static func _punish(m: MatchSim, p: PlayerSim, fw: Vector2, side: Vector2) -> void:
 	var hist: Array = p.last_moves.get(p.act, [-9999, 0])
@@ -454,6 +455,8 @@ static func _punish(m: MatchSim, p: PlayerSim, fw: Vector2, side: Vector2) -> vo
 		if p.act in [Act.HESI, Act.HOP]: wrong = absf(o.vel.dot(fw)) * 0.28 + 0.1
 		elif p.act in [Act.BULL, Act.POST]: wrong = 0.0
 		elif p.act == Act.STEPBACK: wrong = clampf(-weight.dot(p.pos.normalized()) + 0.25, 0.0, 1.0)
+		# he stood his ground: feet set, weight in the middle, close enough. His first slide is as quick as the move itself (CR-022)
+		if p.act in READABLE and absf(wrong) < 0.15 and o.stance and o.vel.length() < 3.0 and o.balance > 0.6 and d.length() < 1.6: o.ready = PlayerSim.READY_T; o.slow = 0; continue
 		var pen := 0.0
 		if wrong > 0.35: pen = lerpf(8.0, 14.0, edge)
 		elif wrong > -0.15: pen = lerpf(2.0, 6.0, edge)

@@ -90,6 +90,8 @@ static func start_dribble(m: MatchSim, p: PlayerSim) -> void:
 
 ## A dribble is a push, not a drop (KI-29): the hand takes the rising ball at h0, rides up a little with it, pushes it down PUSH metres and lets go at hr.
 const FEED := 0.34                 # how much steadier the shot is after the best pass there is
+## A good pass helps the man it finds open. With a hand in his face there is little left of it, or closing out would be useless.
+static func steady(fed: float, c: float) -> float: return 1.0 - FEED * fed * (1.0 - 0.85 * clampf(c / 0.7, 0.0, 1.0))
 const FEED_T := 100                # ticks in which it has to leave the hand
 const PUSH := 0.25
 const V_CATCH := 1.3
@@ -201,12 +203,12 @@ static func release_shot(m: MatchSim, p: PlayerSim, ms: float) -> void:
 	var target := Vector3(0, Court.HOOP_Y, 0)
 	var v: Vector3; var sg: float
 	if kind == Act.LAYUP:
-		sg = 0.054 * Shooting.skill(p.data.layup) * [0.85, 1.0, 1.35][tc] * (1.0 + lerpf(4.4, 2.8, clampf((p.data.control - 60) / 25.0, 0.0, 1.0)) * c) * (1.0 + 0.35 * p.tired()) * (1.0 + 0.12 * maxf(0.0, d - 1.2)) * (1.12 if p.info.has("ct") else 1.0) * (1.0 - FEED * p.fed(m.tick))
+		sg = 0.054 * Shooting.skill(p.data.layup) * [0.85, 1.0, 1.35][tc] * (1.0 + lerpf(4.4, 2.8, clampf((p.data.control - 60) / 25.0, 0.0, 1.0)) * c) * (1.0 + 0.35 * p.tired()) * (1.0 + 0.12 * maxf(0.0, d - 1.2)) * (1.12 if p.info.has("ct") else 1.0) * steady(p.fed(m.tick), c)
 		target = Shooting.apply_error(from, target, sg * Shooting.trunc_gauss(m.rng), sg * 0.8 * Shooting.trunc_gauss(m.rng))
 		v = Shooting.launch(from, target, LAYUP_ARC)
 	else:
 		var r: float = p.data.three if three else p.data.mid
-		sg = Shooting.sigma(minf(d, 6.9) if Ult.on(p, "rain") else d, tc, c) * Shooting.under(r, c) * (1.0 - FEED * p.fed(m.tick))
+		sg = Shooting.sigma(minf(d, 6.9) if Ult.on(p, "rain") else d, tc, c) * Shooting.under(r, c) * steady(p.fed(m.tick), c)
 		if tc == 0: sg *= (1.0 + 0.25 * (1.0 - p.balance)) * (1.0 + 0.35 * p.tired())          # good timing carries the body along
 		else: sg *= (1.0 + 0.5 * (1.0 - p.balance)) * minf(1.5, 1.0 + 0.07 * p.vel.length()) * (1.0 + 0.35 * p.tired())
 		sg = minf(sg, Shooting.sigma_cap(d))

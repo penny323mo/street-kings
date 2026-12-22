@@ -15,6 +15,6 @@ only = next((a[5:].split(',') for a in sys.argv if a.startswith('only=')), None)
 bad = 0
 with ThreadPoolExecutor(5) as ex:
     for lo, hi, w, stuck, err in ex.map(lambda p: pair(*p), PAIRS):
-        need = .60 if hi - lo == 1 else (.70 if hi - lo == 2 else .85); ok = w >= need and not stuck and not err; bad += not ok
-        print(f"L{hi} beats L{lo}: {w:.1%} ±{196 * (w * (1 - w) / n) ** .5:.1f} of {n} (need {need:.0%}) {'PASS' if ok else 'FAIL'}", *err)
+        need = .60 if hi - lo == 1 else (.70 if hi - lo == 2 else .85); top = .75 if hi - lo == 1 else 1.0; ok = need <= w <= top and not stuck and not err; bad += not ok
+        print(f"L{hi} beats L{lo}: {w:.1%} ±{196 * (w * (1 - w) / n) ** .5:.1f} of {n} (need {need:.0%} to {top:.0%}) {'PASS' if ok else 'FAIL'}", *err)
 sys.exit(1 if bad else 0)

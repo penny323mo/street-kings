@@ -15,7 +15,7 @@ func fly(from: Vector3, v: Vector3, hz: int, limit := 4.0) -> BallSolver:
 
 func _init() -> void:
 	_identity()
-	_solver(); _shooting(); _determinism(); _rules(); _late_catch(); _moves(); _replay(); _fonts()
+	_solver(); _shooting(); _determinism(); _rules(); _rhythm(); _late_catch(); _moves(); _stand(); _replay(); _fonts()
 	print("unit: %d passed, %d failed" % [passed, fails])
 	quit(1 if fails else 0)
 
@@ -146,6 +146,65 @@ func _moves() -> void:
 	a.shoot = false
 	for i in 30: m.step(its)
 	ok("PUMP" in types(m) and not "SHOT" in types(m), "a tap is a pump fake", str(types(m)))
+	# docs/01 section 3: a drive may follow the fake as long as he has not dribbled yet; after a dribble only a pass or a shot is left
+	z = p_at(m); a.move = Vector2(0.9, 0.3); a.sprint = true
+	for i in 40: m.step(its)
+	ok(m.bstate == MatchSim.B.DRIBBLE and p_at(m).distance_to(z) > 1.2, "catch, fake, drive", "moved %.2f m, dribble used %s" % [p_at(m).distance_to(z), m.dribble_used])
+	m = solo(); a.clear(); a.move = Vector2(1, 0)
+	for i in 40: m.step(its)
+	a.clear(); a.shoot = true
+	for i in 4: m.step(its)
+	a.shoot = false
+	for i in 50: m.step(its)
+	z = p_at(m); var faked := "PUMP" in types(m); a.move = Vector2(-1, 0)
+	for i in 40: m.step(its)
+	ok(faked and m.bstate == MatchSim.B.HELD and p_at(m).distance_to(z) < 0.3, "no second dribble after dribble and fake", "faked %s moved %.2f m" % [faked, p_at(m).distance_to(z)])
+func p_at(m: MatchSim) -> Vector2: return m.players[0].pos
+
+## docs/01 section 4: whoever stands his ground against a crossover, spin or behind-the-back stays in front; whoever goes to the side the ball shows first is beaten.
+func _stand() -> void:
+	var who := func(id: String) -> Dictionary: return Roster.LIST.filter(func(r: Dictionary) -> bool: return r.id == id)[0]
+	for mv: Array in [["crossover", Intent.Skill.CROSS], ["behind the back", Intent.Skill.BEHIND], ["spin", Intent.Skill.SPIN]]:
+		var off := {}; var quick := {}
+		for bite: bool in [false, true]:
+			var m := MatchSim.new(); m.setup([who.call("lok")], [who.call("rocco")], 9, {"first": 0, "human": 0}); var a := Intent.new(); var b := Intent.new(); var its := [a, b]
+			while m.phase != MatchSim.Phase.LIVE: m.step(its)
+			var p := m.players[0]; var d := m.players[1]; a.move = -p.pos.normalized() * 0.3
+			for i in 12: m.step(its)
+			d.pos = p.pos - p.pos.normalized(); d.vel = Vector2.ZERO; d.lean = 0.0; d.balance = 1.0; b.guard = true
+			for i in 6: b.move = ((p.pos - p.pos.normalized()) - d.pos).limit_length(1.0); m.step(its)
+			a.sprint = true; a.skill = mv[1]; quick[bite] = false
+			for i in 60:
+				a.move = -p.pos.normalized(); var home := p.pos - p.pos.normalized() * 0.9
+				b.move = (home - d.pos).limit_length(1.0) if home.distance_to(d.pos) > 0.1 else Vector2.ZERO
+				if bite and p.act in PlayerSim.DRIBBLES: b.move = -Vector2(p.pos.normalized().y, -p.pos.normalized().x) * float(p.info.get("side", 1.0))
+				b.guard = i <= 30; b.sprint = i > 30; m.step(its); a.skill = 0; quick[bite] = quick[bite] or d.ready > 0          # once the move is over he runs with him
+			off[bite] = (d.pos - p.pos).dot(-p.pos.normalized())
+		ok(off[false] > 0.15 and off[true] < -0.3 and quick[false] and not quick[true], "standing your ground answers the %s, biting does not" % mv[0], "ahead %.2f m, after biting %.2f m; quick first slide %s and %s" % [off[false], off[true], quick[false], quick[true]])
+
+## Rhythm (CR-022): little time between two plays. docs/01 section 2: 1.2 s from the check to live.
+func _rhythm() -> void:
+	var check := []; var gap := []; var left := 0; var timeouts := 0
+	for g in 8:
+		var r := match_of(70 + g); var m: MatchSim = r[0]; var ai: AIDirector = r[1]; var its: Array = r[2]
+		var c0 := -1; var d0 := -1; var ph := m.phase
+		while m.phase != MatchSim.Phase.OVER and m.tick < 14000:
+			ai.think(m, its); m.step(its)
+			if m.phase == MatchSim.Phase.DEAD and ph != m.phase: d0 = m.tick
+			ph = m.phase
+			for e in m.events:
+				match e.type:
+					"CHECK": c0 = m.tick
+					"CHECK_TIMEOUT": timeouts += 1
+					"LIVE":
+						if c0 > 0 and d0 > 0: check.append(m.tick - c0); gap.append(m.tick - d0)
+						for p in m.players: left += int(p.pos.distance_to(m.check_spot(p)) > (1.3 if p.id == m.owner else (1.9 if p.id == m.matchup(m.players[m.owner]).id else 2.5)))
+			m.events.clear()
+	check.sort(); gap.sort(); var p90 := func(x: Array) -> float: return x[int(x.size() * 0.9)] / 60.0
+	# the document names no share; the slowest are those whose ball handler was under the basket: eight metres take a runner about 1.4 s
+	ok(check.size() > 40 and check[check.size() / 2] <= 72 and p90.call(check) <= 1.5, "check to live: 1.2 s in the middle, 1.5 s for nine in ten", "median %.2f p90 %.2f s of %d" % [check[check.size() / 2] / 60.0, p90.call(check), check.size()])
+	ok(gap[gap.size() / 2] <= 120 and p90.call(gap) <= 2.5, "from the whistle to the next play: 2.0 s in the middle, 2.5 s for nine in ten", "median %.2f p90 %.2f s" % [gap[gap.size() / 2] / 60.0, p90.call(gap)])
+	ok(left == 0 and timeouts == 0, "when the ball goes live the handler is at the top, his guard within 1.9 m, the others within 2.5 m", "%d out of place, %d timeouts" % [left, timeouts])
 
 func _late_catch() -> void:                             # a pass may reach a player who is still coming down from a lay-up
 	for act: int in [PlayerSim.Act.LAYUP, PlayerSim.Act.DUNK, PlayerSim.Act.SHOT, PlayerSim.Act.BLOCK]:

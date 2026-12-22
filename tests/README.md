@@ -20,6 +20,7 @@
 | `quality.gd` | 自動畫質：以模擬幀時間測試升降（不是真機量度） |
 | `flow.gd` | 真實 UI：所有畫面、所有角色進入所有模式、整場比賽 |
 | `anim_contact.gd` | 1,500 秒比賽的腳滑、觸球、關節跳動 |
+| `accept_ai.py`、`accept_ai.gd` | 電腦判斷、擋拆、協防、性格、默契及花式攻防的驗收（SIMULATED）；各部分並行，`matches=` 設定 006 場數 |
 | `sim_stats.py`、`ai_ladder.py`、`balance.py` | AI 對 AI：完場率、難度階梯、分隊及戰術平衡（SIMULATED） |
 | `mutants.py` | 在副本植入缺陷，確認測試會捉到 |
 | `assets.py`、`docs.py`、`web.mjs` | 素材授權及雜湊、文件追蹤、Web 載入器 |

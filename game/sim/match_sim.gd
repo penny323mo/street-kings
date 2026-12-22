@@ -3,7 +3,8 @@ extends RefCounted
 ## Whole match on a fixed 60 Hz tick. Owns score, clocks, phase and possession; ball play lives in BallPlay, moves in Moves.
 enum Phase { CHECK, LIVE, DEAD, OVER }
 enum B { DEAD, HELD, DRIBBLE, PASS, SHOT, BLOCKED, REBOUND, LOOSE, SCORING, OUT }
-const DEAD_TICKS := 80
+const DEAD_TICKS := 52                  # after a basket or a whistle: time to see the net and hear the call, no more (CR-022)
+const TOSS := 28                        # the check ball in the air
 const CHECK_MAX := 170
 const PUSH := 0.8                       # m/s, the most a body in the way is shoved along (docs/07 §8)
 
@@ -92,12 +93,17 @@ func handler(team: int) -> PlayerSim:
 		if p.team == team and (best == null or p.data.handle > best.data.handle): best = p
 	return best
 
+var wings_swapped := false               # the two wings take the side they are nearer to, so nobody has to cross the floor (CR-022)
+func _pick_wings() -> void:
+	var cost := [0.0, 0.0]
+	for k in 2: wings_swapped = k == 1; for p in players: cost[k] = maxf(cost[k], p.pos.distance_to(check_spot(p)))
+	wings_swapped = cost[1] < cost[0]
 func check_spot(p: PlayerSim) -> Vector2:
 	var h := handler(next_offense)
 	var off: Array[Vector2] = [Vector2(0, 7.7), Vector2(-5.3, 4.7), Vector2(4.4, 4.9)]
 	var order: Array[PlayerSim] = [h]
 	for q in players: if q.team == next_offense and q != h: order.append(q)
-	if order.size() == 3 and order[1].data.three < order[2].data.three - 25: pass
+	if wings_swapped and order.size() == 3: order = [h, order[2], order[1]]
 	if p.team == next_offense: return off[order.find(p)]
 	var d := matchup(p, order)
 	var o := off[order.find(d)]
@@ -186,7 +192,7 @@ func dead(_why: String) -> void:
 	phase = Phase.DEAD; phase_t = 0; shot_pending = false
 	if _drop(): pass
 	elif bstate != B.SCORING: bstate = B.DEAD
-	owner = -1; passing = {}
+	owner = -1; passing = {}; _pick_wings()
 
 ## The holder lets the ball fall when play stops.
 func _drop() -> bool:
@@ -228,7 +234,7 @@ func _dead() -> void:
 		if p.act == PlayerSim.Act.CELEBRATE: p.motor(Vector2.ZERO, p.face); p.t += 1; continue
 		if p.busy() or p.air: Moves.update(self, p); continue
 		var want := Vector2.ZERO
-		if phase == Phase.DEAD and phase_t > 30: want = _walk_to(p, check_spot(p), 3.0)
+		if phase == Phase.DEAD and phase_t > 6: want = _walk_to(p, check_spot(p), p.vmax * 0.9)
 		p.motor(want, Court.yaw(want) if want.length() > 0.5 else p.face, 8.0)
 	_separate()
 	_loose_physics()
@@ -245,8 +251,13 @@ func _loose_physics() -> void:
 	BallPlay.fence(self)
 
 func _walk_to(p: PlayerSim, to: Vector2, speed: float) -> Vector2:
-	var d := to - p.pos
-	return Vector2.ZERO if d.length() < 0.12 else d.normalized() * minf(speed, d.length() * 3.5)
+	var d := to - p.pos; var l := d.length()
+	if l < 0.12: return Vector2.ZERO
+	var u := d / l
+	for o in players:                      # round whoever stands in the way, not into him
+		var r := o.pos - p.pos; var along := r.dot(u); var side := u.x * r.y - u.y * r.x
+		if o != p and along > 0.0 and along < minf(1.6, l) and absf(side) < 0.8: u = (u + Vector2(u.y, -u.x) * (1.0 if side >= 0.0 else -1.0) * 0.9 * (1.0 - along / 2.2)).normalized(); break
+	return u * minf(speed, l * 3.5)
 
 func _begin_check() -> void:
 	phase = Phase.CHECK; phase_t = 0
@@ -255,19 +266,19 @@ func _begin_check() -> void:
 		Moves.lost_ball(self, p); p.slow = 0; p.stamina = minf(100.0, p.stamina + 15.0)
 	var h := handler(offense)
 	shot = {}; passing = {}; bstate = B.DEAD; owner = -1; clock_pending = false; shot_pending = false
-	info_toss = {"from": ball.pos, "t": 0, "T": 40}
+	info_toss = {"from": ball.pos, "t": 0, "T": TOSS}
 	emit("CHECK", h.id)
 
 func _check() -> void:
 	var h := handler(offense)
-	var ready := phase_t > 50
+	var ready := phase_t > 32
 	for p in players:
 		var to := check_spot(p)
 		if p.busy() or p.air: Moves.update(self, p); ready = false; continue
-		var want := _walk_to(p, to, p.vmax * 0.9)
+		var want := _walk_to(p, to, p.vmax)
 		var look := Court.yaw(want) if want.length() > 1.5 else Court.yaw((Court.HOOP if p.team == offense else h.pos) - p.pos)
 		p.motor(want, look, 10.0)
-		if p.pos.distance_to(to) > 0.45: ready = false
+		if p.pos.distance_to(to) > ((1.2 if Court.beyond_arc(p.pos) > 0.2 else 0.3) if p == h else (1.8 if matchup(p) == h else 2.4)): ready = false      # the handler is behind the line; the others come from the basket side and may still be on their last steps
 	_separate()
 	# the ball is tossed to the handler and held
 	var hold := BallPlay.hold_point(h)

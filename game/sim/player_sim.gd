@@ -62,6 +62,8 @@ var prev_ult := false
 var buffer := {}                   # {kind, left, ...} body-window buffer or queued intent
 var last_moves := {}               # habituation: act -> [tick, count]
 var boost := 0                     # ticks of extra push after a hesitation
+const READY_T := 20; const READY_PUSH := 2.4          # a defender who read the dribble move: 26 m/s2 against the 30 of the move, 0.33 s
+var ready := 0
 var seen_pass := -1
 var ran_at := -9999                # tick of the last sprint input: a thumb that rolls from SPRINT to SHOOT still means "at full speed"
 var chain := 0                     # dribble moves linked without a pause, 1..4
@@ -132,7 +134,8 @@ func motor(want: Vector2, look: float, turn := 14.0, brake := 11.2) -> void:
 		var dv := want - vel
 		var braking := want.length_squared() < vel.length_squared() * 0.8 and dv.dot(vel) < 0.0
 		if boost > 0: boost -= 1
-		var a := (brake * cut if braking else acc) * (1.35 if boost > 0 else 1.0) * (0.35 if slow > 0 else 1.0) * (1.0 - 0.15 * tired())
+		if ready > 0: ready -= 1
+		var a := (brake * cut if braking else acc) * (READY_PUSH if ready > 0 else 1.35 if boost > 0 else 1.0) * (0.35 if slow > 0 else 1.0) * (1.0 - 0.15 * tired())
 		var step := dv.limit_length(a * dt)
 		vel += step
 		pos += vel * dt
