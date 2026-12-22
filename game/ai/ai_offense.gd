@@ -116,6 +116,13 @@ static func _in_finish(ai: AIDirector, m: MatchSim, q: AIDirector.Mind, p: Playe
 		for o in m.opp_team(p.team):
 			if o.act == Act.BLOCK and o.t > 6 and o.pos.distance_to(p.pos) < 1.5: q.plan["ct"] = true; if ai.rng.randf() < wit: it.skill = Intent.Skill.COMBO
 
+## A team-mate stands set on that side of the defender.
+static func _picked(m: MatchSim, p: PlayerSim, on: PlayerSim, side: Vector2) -> bool:
+	for t in m.mates(p):
+		var d := t.pos - on.pos
+		if t.screening and d.length() < 1.1 and d.dot(side) > 0.2: return true
+	return false
+
 static func _lane(ai: AIDirector, m: MatchSim, p: PlayerSim, side: float) -> Dictionary:
 	var to := -p.pos; var d := to.length(); var u := to / maxf(d, 0.01)
 	var on := _on_ball(m, p)
@@ -127,10 +134,10 @@ static func _lane(ai: AIDirector, m: MatchSim, p: PlayerSim, side: float) -> Dic
 		if o == on and rel.length() < 3.2:
 			if along < 0.15: beat = 1.0
 			else:
-				var free := -lat                          # defender leaning to the other side
+				var free := -lat + (0.55 if _picked(m, p, o, perp) else 0.0)      # defender leaning to the other side, or held up by a screen
 				beat = clampf(0.34 + 0.55 * free + 0.045 * o.slow + 0.26 * (p.vmax * p.carry - o.vmax * (0.62 + 0.45 * o.shuffle)) + (0.35 if o.act in [Act.STUMBLE, Act.STEAL, Act.BLOCK] else 0.0) + 0.12 * maxf(0.0, rel.length() - 1.6), 0.05, 0.97)
 		elif along > 0.3:
-			var near_lane := absf(rel.x * u.y - rel.y * u.x)
+			var near_lane := absf(lat - 0.6 * sin(PI * clampf(along / maxf(d, 0.1), 0.0, 1.0)))          # the path bends to the chosen side, so help on that side is nearer
 			var t_help := maxf(0.0, near_lane - 0.6) / 4.5
 			var t_me := maxf(0.05, along / 5.0)
 			help = maxf(help, clampf(1.0 - (t_help - t_me * 0.55) / 0.45, 0.0, 1.0) * clampf(o.reach / 2.5, 0.8, 1.15))
@@ -143,20 +150,20 @@ static func _decide(ai: AIDirector, m: MatchSim, q: AIDirector.Mind, p: PlayerSi
 	var c := BallPlay.contest(m, p)
 	var on := _on_ball(m, p)
 	var gap := on.pos.distance_to(p.pos) if on != null else 9.0
-	# contest expected at the release, about 0.4 s later
-	if on != null: c = clampf(c + clampf((2.7 - gap) / 2.2, 0.0, 0.42), 0.0, 1.0)
+	# contest expected at the release, about 0.4 s later; a man who trails the play has further to come than one in front
+	if on != null: c = clampf(c + clampf((2.7 - gap) / 2.2, 0.0, 0.42) * lerpf(0.4, 1.0, clampf(((on.pos - p.pos).normalized().dot(-p.pos.normalized()) + 0.35) / 1.1, 0.0, 1.0)), 0.0, 1.0)
 	var cv := clock_value(m)
 	var fresh: bool = m.tick - q.plan.get("got", m.tick - 100) < 20
 	var sv := ai.shot_value(m, q, p, p.pos, c)
 	if Ult.on(p, "rain") or p.mark > 0: sv = maxf(sv, (3.0 if Court.is_three(p.pos) else 2.0) * lerpf(0.9, 0.6, c))
-	if d < 8.4 or m.shot_clock < 2.5: opts.append({"k": "shoot", "u": sv + 0.10 * pers.shoot - (0.0 if d < 7.6 else 0.12) + (0.30 * clampf((p.data.mid - 50) / 30.0, 0.0, 1.0) if d > 2.4 and d < 6.4 else 0.0)})
+	if d < 8.4 or m.shot_clock < 2.5: opts.append({"k": "shoot", "u": sv + 0.10 * pers.shoot - (0.0 if d < 7.6 else 0.12) + (0.30 * clampf((p.data.mid - 50) / 30.0, 0.0, 1.0) if d > AIDirector.FINISH and d < 6.4 else 0.0)})
 	var can_drive: bool = not (m.bstate == B.HELD and m.dribble_used)
-	if can_drive and d > 1.4:
+	if can_drive and d > 2.1:                                 # closer in a drive and a shot are the same lay-up
 		for side: float in [-1.0, 1.0]:
 			var l := _lane(ai, m, p, side)
 			var rim := 2.0 * clampf(0.92 - lerpf(0.62, 0.36, q.L.craft) * l.help - 0.0025 * (80 - p.data.layup) + (0.05 if Moves.can_dunk(p) else 0.0), 0.1, 0.96) + 0.10
 			var kick := 0.0
-			for t in m.mates(p): kick = maxf(kick, ai.shot_value(m, ai.minds[t.id], t, t.pos, 0.10) * 0.80)
+			for t in m.mates(p): kick = maxf(kick, ai.shot_value(m, ai.minds[t.id], t, t.pos, 0.10, true) * 0.80)
 			var good := lerpf(rim, maxf(rim, kick), 0.6 * l.help)
 			if p.ult > 0 and Ult.kind(p) in ["bull", "sky", "quake", "phantom"]: good = maxf(good, 1.7); l.beat = maxf(l.beat, 0.85)
 			if m.n == 1: l.beat = pow(l.beat, 2.2)            # nobody to pass to: set the defender up first
@@ -167,14 +174,14 @@ static func _decide(ai: AIDirector, m: MatchSim, q: AIDirector.Mind, p: PlayerSi
 		if lob > safe + 0.08: safe = lob; kind = 1
 		var open := ai.open_dist(m, t)
 		var tc := clampf((2.3 - open) / 1.7, 0.0, 0.9)
-		var at := t.pos
+		var at := Court.clamp_in(t.pos + t.vel * minf(t.pos.distance_to(p.pos) / 11.5, 0.7) * 0.85)      # where the ball will meet him (docs/08 §3)
 		if ai.minds[t.id].plan.k == "cut" or t.vel.dot(-t.pos.normalized()) > 3.0:    # running at the rim: judge where he will be
 			at = t.pos + t.vel * 0.45
 			var ahead := 3.0
 			for o in m.opp_team(p.team): if o.pos.length() < t.pos.length(): ahead = minf(ahead, o.pos.distance_to(at))
 			tc = clampf((2.0 - ahead) / 1.7, 0.0, 0.9)
-		var tv := ai.shot_value(m, ai.minds[t.id], t, at, tc)
-		if t.pos.length() < 3.0 and open < 1.2: tv -= 0.15
+		var tv := ai.shot_value(m, ai.minds[t.id], t, at, tc, true)
+		if at.length() < 3.0 and open < 1.2: tv -= 0.15
 		tv = maxf(tv, cv * 0.93)
 		if t.calling > 0: tv += 0.10
 		if t.id == m.human_id: tv += 0.07
@@ -214,9 +221,9 @@ static func _dribble_move(ai: AIDirector, m: MatchSim, q: AIDirector.Mind, p: Pl
 	if p.data.mid > 68 or p.data.three > 68: s.append(Intent.Skill.STEPBACK)
 	q.plan = {"k": "move", "skill": s[ai.rng.randi() % s.size()], "dir": (-p.pos).normalized() * 0.9, "t0": m.tick + 1, "left": 1 + ai.rng.randi() % 2 if ai.rng.randf() < (0.10 + 0.005 * p.data.handle) * (1.0 - float(q.L.lapse)) else 0}
 
-static func _maybe_screen(ai: AIDirector, m: MatchSim, p: PlayerSim) -> void:
+static func _maybe_screen(ai: AIDirector, m: MatchSim, p: PlayerSim) -> void:          # discipline: how much he plays for the team action
 	var pl: Dictionary = ai.play[p.team]
-	if not pl.is_empty() or m.n < 2 or m.shot_clock < 5.0 or ai.rng.randf() > 0.16: return
+	if not pl.is_empty() or m.n < 2 or m.shot_clock < 5.0 or ai.rng.randf() > 0.16 * (1.0 + 0.6 * p.data.ai.get("discipline", 0.0)): return
 	call_screen(ai, m, p)
 
 ## The best screener comes to the ball handler's defender. Also used when the human asks for a screen.
@@ -278,6 +285,8 @@ static func _space(ai: AIDirector, m: MatchSim, q: AIDirector.Mind, p: PlayerSim
 		for o in m.opp_team(p.team): od = minf(od, o.pos.distance_to(s))
 		u += minf(od, 3.0) * 0.10 + ai.rng.randf() * 0.18
 		if s.distance_to(q.goal) < 0.4: u += 0.14
+		var place := SPOTS.find(s)
+		if q.chem > 0 and h.id == m.human_id and ai.touch >= 0 and place < AIDirector.PLACES - 1: u += 3.0 * AIDirector.TRUST[q.chem] * (ai.expects(ai.touch, place) - 1.0 / AIDirector.PLACES)      # where he usually finds somebody
 		if u > bs: bs = u; best = s
 	q.goal = best
 	if ai.open_dist(m, p) > 2.4 and p.pos.length() < 7.8: p.calling = maxi(p.calling, 20)
