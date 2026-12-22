@@ -1,0 +1,132 @@
+extends SceneTree
+## godot --headless --path game -s ../tests/unit.gd   exit 1 on any failure
+var fails := 0
+var passed := 0
+func ok(c: bool, name: String, info := "") -> void:
+	if c: passed += 1
+	else: fails += 1; print("FAIL ", name, " ", info)
+
+func fly(from: Vector3, v: Vector3, hz: int, limit := 4.0) -> BallSolver:
+	var b := BallSolver.new(); b.pos = from; b.vel = v; b.gate.reset(from)
+	for _i in int(limit * hz):
+		b.step(1.0 / hz)
+		if b.gate.scored or b.hit_floor: break
+	return b
+
+func _init() -> void:
+	_solver(); _shooting(); _determinism(); _rules(); _moves()
+	print("unit: %d passed, %d failed" % [passed, fails])
+	quit(1 if fails else 0)
+
+func _solver() -> void:
+	var hoop := Vector3(0, Court.HOOP_Y, 0)
+	for d: float in [1.5, 3.0, 4.6, 6.75, 8.5]:
+		for a: float in [0.0, 0.7, -1.2]:
+			var f := Vector3(sin(a) * d, 2.3, cos(a) * d)
+			ok(fly(f, Shooting.launch(f, hoop, 4.0), 240).gate.scored, "zero error shot scores", str(d, " ", a))
+	# same outcome whatever the step rate
+	var r := RandomNumberGenerator.new(); r.seed = 5; var diff := 0; var made := 0
+	for i in 300:
+		var f := Vector3(r.randf_range(-3, 3), 2.3, r.randf_range(3, 7))
+		var v := Shooting.launch(f, hoop + Vector3(r.randfn(0, .12), 0, r.randfn(0, .12)), 4.0)
+		var a := fly(f, v, 240).gate.scored; var b := fly(f, v, 60).gate.scored
+		if a != b: diff += 1
+		if a: made += 1
+	ok(diff <= 6, "60 Hz and 240 Hz agree", str(diff, "/300")); ok(made > 60 and made < 260, "spread of results", str(made))
+	var up := BallSolver.new(); up.pos = Vector3(0, 2.2, 0); up.vel = Vector3(0, 7, 0); up.gate.reset(up.pos)
+	for _i in 60: up.step(1.0 / 240)
+	ok(not up.gate.scored, "ball from below does not score")
+	var fast := BallSolver.new(); fast.pos = Vector3(0, 3.6, 4); fast.vel = Vector3(0, 0, -30)
+	for _i in 240: fast.step(1.0 / 60)
+	ok(fast.pos.z > -1.0 or fast.hit_board or fast.hit_rim, "no tunnelling through the board"); ok(fast.pos.y >= Court.R - 1e-3, "stays above the floor", str(fast.pos))
+	var drop := BallSolver.new(); drop.pos = Vector3(3, 1.8 + Court.R, 5); var top := 0.0; var hit := false
+	for _i in 480:
+		drop.step(1.0 / 240)
+		if drop.hit_floor: hit = true
+		if hit: top = maxf(top, drop.pos.y - Court.R)
+	ok(absf(top - 1.8 * Court.E_FLOOR * Court.E_FLOOR) < 0.02, "bounce height", str(top))
+
+func _shooting() -> void:
+	var c := [0, 0, 0]; var n := 3000; var r := RandomNumberGenerator.new(); r.seed = 3
+	for k in 3:
+		for i in n:
+			var f := Vector3(0, 2.4, 6.9); var sg := Shooting.sigma(6.9, k, 0.0)
+			var tg := Shooting.apply_error(f, Vector3(0, Court.HOOP_Y, 0), sg * Shooting.trunc_gauss(r), 0.6 * sg * Shooting.trunc_gauss(r))
+			if i < 700 and fly(f, Shooting.launch(f, tg, 4.0), 120).gate.scored: c[k] += 1
+	ok(c[0] > c[1] and c[1] > c[2], "better timing scores more", str(c))
+	ok(Shooting.timing_class(0) == 0 and Shooting.timing_class(-24) == 0 and Shooting.timing_class(50) == 1 and Shooting.timing_class(-90) == 2, "timing windows")
+
+func match_of(seed_: int, n := 3) -> Array:
+	var m := MatchSim.new(); var ai := AIDirector.new(); var h := []; var a := []
+	for i in n: h.append(Roster.LIST[i]); a.append(Roster.LIST[i + 3])
+	m.setup(h, a, seed_); ai.setup(m, [2, 2, 2, 2, 2, 2], seed_)
+	var its := []; for p in m.players: its.append(Intent.new())
+	return [m, ai, its]
+
+func _determinism() -> void:
+	var out := []
+	for k in 2:
+		var x := match_of(77); var h := 0
+		for i in 4000:
+			x[1].think(x[0], x[2]); x[0].step(x[2]); x[0].events.clear()
+			if i % 20 == 0: h = hash([h, x[0].state_hash()])
+		out.append(h)
+	ok(out[0] == out[1], "same seed, same match", str(out))
+	# replay from recorded intents alone, without the AI
+	var x := match_of(78); var rec := []
+	for i in 3000:
+		x[1].think(x[0], x[2]); var row := []
+		for q: Intent in x[2]: var c := Intent.new(); c.copy_from(q); row.append(c)
+		rec.append(row); x[0].step(x[2])
+	var y := match_of(78)
+	for row in rec: y[0].step(row)
+	ok(x[0].state_hash() == y[0].state_hash(), "intent replay reproduces the match")
+
+func _rules() -> void:
+	for sd in 12:
+		var x := match_of(200 + sd); var m: MatchSim = x[0]; var last := [0, 0]; var bad := ""
+		while m.phase != MatchSim.Phase.OVER and m.tick < 40000 and bad == "":
+			x[1].think(m, x[2]); m.step(x[2])
+			var held := m.bstate == MatchSim.B.HELD or m.bstate == MatchSim.B.DRIBBLE
+			if m.phase == MatchSim.Phase.LIVE and held != (m.owner >= 0): bad = "owner and ball state disagree"
+			for k in 2: if m.score[k] < last[k] or m.score[k] - last[k] > 4: bad = "score jump"
+			last = m.score.duplicate()
+			if m.shot_clock < 0 or m.shot_clock > 12.0 or m.clock < 0: bad = "clock range"
+			for p in m.players:
+				if not p.pos.is_finite() or p.y < -0.001 or p.y > 1.6: bad = "player state"
+				if p.act != 0 and p.t > 260 and p.act != PlayerSim.Act.CELEBRATE: bad = str("stuck action ", p.act)
+			for e in m.events: if str(e.type).begins_with("ERR"): bad = e.type
+			m.events.clear()
+		var sum := 0; for i in 3: sum += m.stats[i].pts
+		ok(bad == "" and m.phase == MatchSim.Phase.OVER, "match invariants", str(200 + sd, " ", bad, " t", m.tick))
+		ok(sum == m.score[0], "player points add up to the score", str(sum, " ", m.score))
+
+func solo() -> MatchSim:
+	var m := MatchSim.new(); m.setup([Roster.LIST[0]], [Roster.LIST[5]], 9, {"first": 0, "human": 0})
+	var its := [Intent.new(), Intent.new()]
+	while m.phase != MatchSim.Phase.LIVE: m.step(its)
+	m.events.clear(); return m
+
+func types(m: MatchSim) -> Array: return m.events.map(func(e: Dictionary) -> String: return e.type)
+
+func _moves() -> void:
+	var m := solo(); var a := Intent.new(); var its := [a, Intent.new()]
+	var p := m.players[0]; var z := p.pos
+	a.move = Vector2(1, 0); m.step(its); ok(p.vel.length() > 0.05, "movement answers within one tick", str(p.vel))
+	for i in 60: m.step(its)
+	ok(p.pos.x - z.x > 2.0 and m.bstate == MatchSim.B.DRIBBLE, "moving starts the dribble", str(p.pos))
+	a.move = Vector2.ZERO
+	for i in 40: m.step(its)
+	var hand: int = m.db.hand; a.skill = Intent.Skill.CROSS; m.step(its); a.skill = 0
+	for i in 60: m.step(its)
+	ok(m.db.get("hand", 0) == -hand, "crossover changes the hand", str(m.db.get("hand", 0)))
+	m = solo(); a.clear(); a.shoot = true
+	for i in 26: m.step(its)
+	a.shoot = false
+	for i in 4: m.step(its)
+	ok("SHOT" in types(m), "holding and letting go shoots", str(types(m)))
+	m = solo(); a.clear(); a.shoot = true
+	for i in 4: m.step(its)
+	a.shoot = false
+	for i in 30: m.step(its)
+	ok("PUMP" in types(m) and not "SHOT" in types(m), "a tap is a pump fake", str(types(m)))
