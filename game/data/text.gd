@@ -33,7 +33,7 @@ const TABLE := {
 	"menu.chars": ["角色", "Players"],
 	"menu.chars_sub": ["能力訓練、默契", "Training and chemistry"],
 	"menu.tutorial": ["教學", "Tutorial"],
-	"menu.tutorial_sub": ["六個動作，約兩分鐘", "Six moves, about two minutes"],
+	"menu.tutorial_sub": ["八個步驟，約兩分鐘", "Eight steps, about two minutes"],
 	"menu.challenges": ["挑戰", "Challenges"],
 	"menu.practice": ["練習", "Practice"],
 	"menu.records": ["紀錄", "Records"],

@@ -18,6 +18,11 @@ var mode := "off":                         # ball = attacking with the ball, mat
 var flash := {}
 var pass_kind := 0
 var pass_pulse := 0
+var solo := false                          # nobody to pass to or to call: those buttons are not there
+## The word on a button now, "" = the button is not there.
+func label(k: String) -> String:
+	if solo and (k == "call" or k == "pass" and mode in ["ball", "mate"]): return ""
+	return LABEL[mode if LABEL.has(mode) else "ball"][NAMES.find(k)]
 var fresh := {}                            # pressed since the last tick: a tap shorter than a frame still counts
 
 func _ready() -> void:
@@ -42,6 +47,7 @@ func _input(e: InputEvent) -> void:
 			var best := ""; var bd := 1e9
 			var s := spots()
 			for k: String in s:
+				if solo and label(k) == "": continue
 				var d: float = p.distance_to(s[k][0]) / s[k][1]
 				if d < 1.35 and d < bd: bd = d; best = k
 			if best != "":
@@ -66,7 +72,7 @@ func _input(e: InputEvent) -> void:
 		elif held.has(e.index) and held[e.index].b == "sprint":              # the thumb rolls from SPRINT onto another button without leaving the glass
 			var s := spots()
 			for k: String in ["shoot", "pass", "skill"]:
-				if e.position.distance_to(s[k][0]) < s[k][1] * 0.9: held[e.index] = {"b": k, "o": e.position, "used": k == "skill", "ball": mode == "ball", "age": 0}; if k == "skill" and mode == "ball": owner_input._flick(stick_v)
+				if not (solo and label(k) == "") and e.position.distance_to(s[k][0]) < s[k][1] * 0.9: held[e.index] = {"b": k, "o": e.position, "used": k == "skill", "ball": mode == "ball", "age": 0}; if k == "skill" and mode == "ball": owner_input._flick(stick_v)
 				if held[e.index].b == k: flash[k] = 1.0; fresh[k] = true; break
 var owner_input: PlayerInput
 
@@ -111,9 +117,8 @@ func _draw() -> void:
 	var a := alpha * (1.0 if steering() else 0.6)
 	draw_circle(o, 9.5 * u, Color(Kit.INK, a * 0.5)); draw_arc(o, 9.5 * u, 0, TAU, 40, Color(Kit.MIST, a), 0.4 * u, true)
 	draw_circle(o + stick_v.limit_length(1.0) * 6.0 * u, 4.6 * u, Color(Kit.MIST, a * 1.1))
-	var i := 0
 	for k: String in NAMES:
-		var t: String = LABEL[mode if LABEL.has(mode) else "ball"][i]; i += 1
+		var t := label(k)
 		if t == "": continue
 		if t == "shoot": t = FINISH[finish]
 		elif t == "skill" and euro: t = "euro"
