@@ -374,7 +374,7 @@ func _arms(m: MatchSim, p: PlayerSim, pos: Vector3, face: float, ball: Vector3, 
 		ik_w[k] = move_toward(lerpf(ik_w[k], w, 1.0 - exp(-dt * (18.0 if has else (11.0 if w > 0.0 else 6.0)))), w, dt * 1.5)
 		if w > 0.0:
 			var go: Vector3 = (tgt - ik_t[k]) * (s if not has else lerpf(s, 1.0, smoothstep(0.0, 0.13, own_t) * smoothstep(0.5, 0.95, ik_w[k])))
-			ik_t[k] += go.limit_length(dt * 8.6) if has and m.bstate == MatchSim.B.DRIBBLE else (go if has and own_t > 0.13 and (hold_t > 0.2 or drib == int(sg)) else go.limit_length(dt * ((9.0 if has and hold_t <= 0.2 or p.act == Act.LAYUP else 13.0) if p.act != Act.CELEBRATE else 6.0)))          # hands do not move faster than a hard throw
+			ik_t[k] += go.limit_length(dt * (5.0 if m.db.get("behind", false) else 8.6)) if has and m.bstate == MatchSim.B.DRIBBLE else (go if has and own_t > 0.13 and (hold_t > 0.2 or drib == int(sg)) else go.limit_length(dt * ((9.0 if has and hold_t <= 0.2 or p.act == Act.LAYUP else 13.0) if p.act != Act.CELEBRATE else 6.0)))          # hands do not move faster than a hard throw
 		if w > 0.0: ik_n[k] = n; ik_f[k] = f
 		curl[k] = lerpf(curl[k], cr if w > 0.0 else 0.5, 1.0 - exp(-dt * 14.0))
 		if ik_w[k] > 0.01:

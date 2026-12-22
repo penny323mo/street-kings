@@ -27,6 +27,7 @@ M = [  # name, file, original, broken, suite
  ('arms reach behind the back', 'presentation/animator.gd', 'c = _front(Vector3(ball.x, minf(ball.y, pos.y + p.reach + 0.05), ball.z), pos, face)', 'c = ball', 'feel'),
  ('the graphics choice is overruled', 'ui/screens.gd', 'S.auto_quality = false; ', '', 'feel'),
  ('SPRINT + SHOOT is only a lay-up', 'sim/moves.gd', 'if not run or at.y < -0.1', 'if true or at.y < -0.1', 'play_depth 1'),
+ ('far out, SPRINT + SHOOT is a jump shot', 'sim/moves.gd', 'if d > 4.4 and _driving(m, p):', 'if false:', 'play_depth 1'),
  ('every drive is a dunk', 'sim/moves.gd', 'if not run or at.y < -0.1', 'if at.y < -0.1', 'play_depth 1'),
  ('the switch in the air does not help', 'sim/ball_play.gd', 'return 0.42 if ctk >= 0', 'return 1.0 if ctk >= 0', 'play_depth 2'),
  ('SKILL repeats itself', 'sim/moves.gd', 'return x != p.chain_last)', 'return x == Act.LEGS)', 'play_depth 3'),

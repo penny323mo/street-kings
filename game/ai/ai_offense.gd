@@ -102,19 +102,19 @@ static func _ult(ai: AIDirector, m: MatchSim, p: PlayerSim) -> bool:
 	return false
 ## On the way up: round the man who stands in the way, down and up again past the one who jumps.
 static func _in_finish(ai: AIDirector, m: MatchSim, q: AIDirector.Mind, p: PlayerSim, it: Intent) -> void:
-	var wit: float = clampf(1.0 - float(q.L.lapse), 0.0, 1.0)
+	var wit: float = q.L.craft                             # how often he finds the way round a blocker
 	if not p.air:
 		if not q.plan.has("euro") and p.t == 2:
 			q.plan["euro"] = 0.0; var u := (-p.pos).normalized()
 			for o in m.opp_team(p.team):
 				var r := o.pos - p.pos
-				if r.dot(u) > 0.4 and r.dot(u) < 2.0 and absf(r.dot(Vector2(-u.y, u.x))) < 0.55 and ai.rng.randf() < 0.35 * wit: q.plan["euro"] = -signf(r.dot(Vector2(-u.y, u.x)) + 0.001)
+				if r.dot(u) > 0.4 and r.dot(u) < 2.0 and absf(r.dot(Vector2(-u.y, u.x))) < 0.55 and ai.rng.randf() < 0.65 * wit: q.plan["euro"] = -signf(r.dot(Vector2(-u.y, u.x)) + 0.001)
 		if q.plan.get("euro", 0.0) != 0.0:
 			var u := (-p.pos).normalized(); it.move = Vector2(-u.y, u.x) * q.plan.euro
 			if p.t == 3: it.skill = Intent.Skill.COMBO
 	elif not q.plan.has("ct"):
 		for o in m.opp_team(p.team):
-			if o.act == Act.BLOCK and o.t > 6 and o.pos.distance_to(p.pos) < 1.5: q.plan["ct"] = true; if ai.rng.randf() < 0.55 * wit: it.skill = Intent.Skill.COMBO
+			if o.act == Act.BLOCK and o.t > 6 and o.pos.distance_to(p.pos) < 1.5: q.plan["ct"] = true; if ai.rng.randf() < wit: it.skill = Intent.Skill.COMBO
 
 static func _lane(ai: AIDirector, m: MatchSim, p: PlayerSim, side: float) -> Dictionary:
 	var to := -p.pos; var d := to.length(); var u := to / maxf(d, 0.01)

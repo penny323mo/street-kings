@@ -551,7 +551,7 @@ func _layup(who: Dictionary, at: Vector2, way: float, hand: int, how: String) ->
 		was = m.ball.pos; pw = p.pos
 	out.baskets = types(m).count("BASKET"); out.pts = m.score[0]; return out
 
-## 30 legal, 10 illegal and 6 blocked dunks, places written down before the run. CR-020 lets a weak dunker up at full speed on a free road, so his three illegal cases have a man near it.
+## 30 legal, 10 illegal and 6 blocked dunks, places written down before the run. CR-020 lets a weak dunker up at full speed on a free road, so his three illegal cases have a man near it; and SPRINT + SHOOT from 5 m now runs in first, so that case is pressed without SPRINT and the run-in is checked for starting its jump inside 4.4 m.
 func _anim008() -> void:
 	var made := 0; var off := 0.0; var bad := []; var fix := 0.0; var turn := 0.0; var over := 9.0; var n := 0
 	for a: float in [-70.0, -50.0, -30.0, -15.0, 0.0, 15.0, 30.0, 50.0, 70.0, 5.0]:
@@ -560,8 +560,10 @@ func _anim008() -> void:
 			made += int(good); if r.dunk: off = maxf(off, r.off); fix = maxf(fix, r.fix); turn = maxf(turn, r.turn); over = minf(over, r.over)
 			if not good: bad.append("%s %d deg %.1f m: %s" % [R(who).id, int(a), d, r])
 	var refused := 0
-	for c: Array in [["LOK, a man near the way", 0, Vector2(0, 3.8), {"lane": true}], ["MIKA, a man near the way", 1, Vector2(2, 3), {"lane": true}], ["dunk rating 59, a man near the way", 3, Vector2(0, 3.8), {"rating": 59, "lane": true}], ["no strength left", 3, Vector2(0, 3.8), {"stamina": 8.0}], ["from 5 m", 3, Vector2(0, 5.4), {"press": 5.2}], ["from behind the board", 3, Vector2(1.6, -1.2), {}], ["standing at 3 m", 4, Vector2(0, 3.0), {"way": 0.0}], ["going away", 3, Vector2(0, 2.6), {"way": -1.0}], ["not cleared", 3, Vector2(0, 3.8), {"uncleared": true}], ["a man in the lane", 3, Vector2(0, 3.8), {"lane": true}]]:
+	for c: Array in [["LOK, a man near the way", 0, Vector2(0, 3.8), {"lane": true}], ["MIKA, a man near the way", 1, Vector2(2, 3), {"lane": true}], ["dunk rating 59, a man near the way", 3, Vector2(0, 3.8), {"rating": 59, "lane": true}], ["no strength left", 3, Vector2(0, 3.8), {"stamina": 8.0}], ["from 5 m without SPRINT", 3, Vector2(0, 5.4), {"press": 5.2, "walk": true}], ["from behind the board", 3, Vector2(1.6, -1.2), {}], ["standing at 3 m", 4, Vector2(0, 3.0), {"way": 0.0}], ["going away", 3, Vector2(0, 2.6), {"way": -1.0}], ["not cleared", 3, Vector2(0, 3.8), {"uncleared": true}], ["a man in the lane", 3, Vector2(0, 3.8), {"lane": true}]]:
 		var r := _dunk(R(c[1]), c[2], c[3]); refused += int(not r.dunk and not r.started); if r.dunk or r.started: bad.append("%s became a dunk: %s" % [c[0], r])
+	var far := 0.0; for who in 6: var r := _dunk(R(who), Vector2(0.3, 6.2), {"press": 6.1}); far = maxf(far, r.get("from", 9.0) if r.dunk else 9.0)
+	ok(far <= 4.4, "CR-020 a run-in from 6 m starts its jump inside 4.4 m", "%.2f m" % far)
 	var stopped := 0; var hits := []
 	for c: Array in [[2, 0.0], [2, 30.0], [2, -30.0], [3, 0.0], [3, 25.0], [4, -20.0]]:       # a real jump by BAO from under the ring; the script looks for the moment that meets the ball
 		var hit := {}
@@ -580,13 +582,13 @@ func _dunk(who: Dictionary, at: Vector2, o: Dictionary, sd := 5) -> Dictionary:
 	dribbling(m, p, at, -at.normalized() * way * 3.0); if o.has("stamina"): p.stamina = o.stamina
 	var out := {"dunk": false, "started": false, "pts": 0, "baskets": 0, "off": 0.0, "fix": 0.0, "turn": 0.0, "over": 9.0, "blocked": false, "loose": false}; var plan := Vector2.ZERO; var dir := 0.0; var t0 := -1; m.events.clear()
 	for t in 220:
-		its[0].move = to_hoop(p) * way if t0 < 0 or t - t0 < 40 else Vector2.ZERO; its[0].sprint = way > 0.0; its[0].shoot = p.pos.length() < o.get("press", 3.0) and t < 70
+		its[0].move = to_hoop(p) * way if t0 < 0 or t - t0 < 40 else Vector2.ZERO; its[0].sprint = way > 0.0 and not o.has("walk"); its[0].shoot = p.pos.length() < o.get("press", 3.0) and t < 70
 		if o.has("lane"): b.pos = Vector2(0, 1.1); b.vel = Vector2.ZERO
 		if o.has("block") and t0 >= 0 and not out.blocked:
 			if t == t0 + 1: b.pos = -at.normalized() * 0.25; b.vel = Vector2.ZERO; b.face = Court.yaw(at)
 			its[1].shoot = t - t0 == 2 + o.block
 		var ball := m.ball.pos; var act := p.act; m.step(its)
-		if p.act == Act.DUNK and act != Act.DUNK: out.started = true; t0 = t
+		if p.act == Act.DUNK and act != Act.DUNK: out.started = true; out["from"] = p.pos.length(); t0 = t
 		if has_ev(m, "TAKEOFF") and act == Act.DUNK and plan == Vector2.ZERO: plan = p.pos + p.vel * ((p.info.slam - p.info.takeoff) / 60.0); dir = Court.yaw(p.vel) if p.vel.length() > 0.3 else p.face
 		if has_ev(m, "DUNK") and not out.dunk: out.dunk = true; out.off = Court.flat(ball).length(); out.over = ball.y; out.fix = plan.distance_to(p.pos); out.turn = absf(rad_to_deg(wrapf(p.face - dir, -PI, PI))) if at.length() > 0.0 else 0.0
 		if has_ev(m, "BLOCK"): out.blocked = true

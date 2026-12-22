@@ -109,6 +109,7 @@ func _camera(bp: Vector3, dt: float) -> void:
 	var sim := run.sim
 	shake *= exp(-dt * 6.0); if run.hold <= 0: punch_t += dt
 	if run.hold <= 0: focus = -1
+	for i in chars.size(): chars[i].visible = focus < 0 or i == focus or not cine.is_empty()          # nobody stands in front of the face
 	var lean := punch * smoothstep(-0.02, 0.10, punch_t) * (1.0 - smoothstep(0.62, 1.05, punch_t)) * clampf(shake_scale, 0.0, 1.0) if cine.is_empty() and orbit < 0.0 else 0.0
 	cam.fov = lerpf(cam.fov, FOV - 18.0 * lean, 1.0 - exp(-dt * 30.0))
 	if not cine.is_empty():                                  # low replay camera that swings around the play

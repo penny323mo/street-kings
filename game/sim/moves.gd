@@ -120,6 +120,7 @@ static func update(m: MatchSim, p: PlayerSim) -> void:
 		if p.act == Act.SHOT and not p.intent.shoot and p.prev_shoot and p.pos.length() > 3.4 and p.info.get("fin", "shot") == "shot":
 			m.emit("CANCELLED", p.id, {"what": p.info.k}); p.finish(); return
 		_locomotion(m, p, true)
+		if p.act == Act.SHOT and p.info.get("fin", "shot") != "shot" and p.pos.length() > 4.3 and m.tick - p.info.at < 45 and _driving(m, p): return          # keeps dribbling in until he is near enough to jump
 		if BallPlay.in_reach(m, p): p.info.wait = false; _ready(m, p)
 		return
 	p.t += 1
@@ -198,12 +199,17 @@ static func finish_kind(m: MatchSim, p: PlayerSim, ahead := 0.0) -> String:
 	var sky := Ult.on(p, "sky") or Ult.on(p, "quake") and d < 3.2
 	if sky and d < 6.4 and at.y > -0.1 and (pushing or drive > 1.0 or d < 2.0): return "dunk"
 	var run := sprinting(m, p)
+	if d > 4.4 and _driving(m, p): return "dunk" if _lane(m, p, at) > (0.6 if can_dunk(p) else 1.05) else "layup"
 	if d > (4.8 if run else 4.3) or d > 1.5 and drive < 1.6 and not pushing: return "shot"
 	if d > 3.4 and drive < 2.2: return "shot"
 	if not run or at.y < -0.1 or p.stamina <= 12.0 or d > 4.4: return "layup"
 	var lane := _lane(m, p, at)
 	if can_dunk(p): return "dunk" if (drive > 1.8 or d < 1.7) and lane > 0.64 - 0.0070 * (p.data.dunk - 40.0) else "layup"
 	return "dunk" if drive > 3.6 and d > 1.3 and lane > 1.05 else "layup"
+
+## Holding SPRINT and pushing at the rim inside the arc: SHOOT means "take it in", also from too far to jump. To pull up, let go of SPRINT.
+static func _driving(m: MatchSim, p: PlayerSim) -> bool:
+	return p.intent.sprint and p.pos.length() < 6.3 and p.pos.y > 0.3 and p.intent.move.length() > 0.5 and p.intent.move.normalized().dot(-p.pos.normalized()) > 0.75 and p.stamina > 12.0 and (not m.use_shot_clock or m.shot_clock > 0.9)
 
 ## Distance of the nearest opponent to the straight way to the rim.
 static func _lane(m: MatchSim, p: PlayerSim, at: Vector2) -> float:

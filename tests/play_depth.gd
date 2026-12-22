@@ -47,6 +47,14 @@ func _finishes() -> void:
 				for side: float in [-3.0, 0.0, 3.0]:
 					var r := drive(who, sprint, dist, side); n += 1; made += int(r.in); if r.act != (Act.DUNK if sprint else Act.LAYUP): bad.append([Roster.LIST[who].id, dist, side, r.act])
 		ok(bad.size() == 0, "SPRINT + SHOOT with a free road dunks, everybody, from 2.4 to 4.1 m" if sprint else "SHOOT without SPRINT is a lay-up, everybody", "%d wrong of %d %s" % [bad.size(), n, bad.slice(0, 6)]); ok(made >= n * 0.93, "and it goes in", "%d of %d" % [made, n])
+	var far := []
+	for who in 6:
+		for dist: float in [4.8, 5.4, 6.0]:
+			var r := drive(who, true, dist, 0.5); if r.act != Act.DUNK or not r.in: far.append([Roster.LIST[who].id, dist, r.act, r.in])
+	ok(far.is_empty(), "SPRINT + SHOOT from further out runs in first and then dunks", str(far))
+	var pull := 0; var wide := 0
+	for who in 6: pull += int(drive(who, false, 5.6).act == Act.SHOT); wide += int(drive(who, true, 6.9).act == Act.SHOT)
+	ok(pull == 6 and wide == 6, "without SPRINT, or from behind the arc, it is a jump shot", "%d %d" % [pull, wide])
 	var rolled := 0
 	for who in 6: rolled += int(drive(who, true, 3.0, 1.0, Vector2(-7, 9), 1).act == Act.DUNK)
 	ok(rolled == 6, "letting go of SPRINT just before SHOOT still dunks: one thumb does both buttons", str(rolled))

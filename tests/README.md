@@ -1,6 +1,6 @@
 # 測試
 
-一個指令跑全部：`tests/all.sh`（約 45 秒）。發行前：`tests/all.sh --long`（約 15 分鐘）。任何失敗都以非 0 結束；紀錄在 `../builds/test-logs/`。
+一個指令跑全部：`tests/all.sh`（約 80 秒）。發行前：`tests/all.sh --long`（約 40 分鐘）。任何失敗都以非 0 結束；紀錄在 `../builds/test-logs/`。
 
 | 檔案 | 內容 |
 |---|---|

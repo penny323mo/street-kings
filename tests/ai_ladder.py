@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Every AI level must beat the one below it 60-75% of the time (REQ-AI-009), without any rating change. usage: tests/ai_ladder.py [matches=240]; exit 1 on failure."""
+"""Every AI level must beat the one below it 60-75% of the time (REQ-AI-009), without any rating change. usage: tests/ai_ladder.py [matches=240] [near] [only=34,24]; exit 1 on failure."""
 import sys, sim_stats
 from concurrent.futures import ThreadPoolExecutor
 n = next((int(a[8:]) for a in sys.argv if a.startswith('matches=')), 240)
@@ -11,6 +11,7 @@ def pair(lo, hi):                                      # both sides of the draw,
         won += a['wins'][1] + b['wins'][0]; played += a['matches'] + b['matches']; stuck += a['bad'] + b['bad']; err += a['errors'] + b['errors']
     return lo, hi, won / max(played, 1), stuck, err + ([] if played >= n * .95 else [f'only {played} of {n} matches'])
 PAIRS = [(0, 1), (1, 2), (2, 3), (3, 4)] + ([] if 'near' in sys.argv else [(0, 2), (1, 3), (2, 4), (0, 4)])
+only = next((a[5:].split(',') for a in sys.argv if a.startswith('only=')), None); PAIRS = [p for p in PAIRS if not only or f'{p[0]}{p[1]}' in only]
 bad = 0
 with ThreadPoolExecutor(5) as ex:
     for lo, hi, w, stuck, err in ex.map(lambda p: pair(*p), PAIRS):

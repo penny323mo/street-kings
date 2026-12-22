@@ -485,7 +485,7 @@ const TABLE := {
 	"shot.late": ["太遲", "Too late"],
 	"shot.bit_early": ["略早", "a bit early"],
 	"shot.bit_late": ["略遲", "a bit late"],
-	"shot.far": ["太遠", "too far"],
+	"shot.far": ["距離遠", "long range"],
 	"shot.contest": ["受干擾", "contested"],
 	# touch buttons
 	"touch.shoot": ["投籃", "SHOOT"],
