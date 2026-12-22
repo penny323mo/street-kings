@@ -184,6 +184,15 @@ static func _pass_in_air(ai: AIDirector, m: MatchSim, q: AIDirector.Mind, p: Pla
 		var a := m.players[q.man]
 		ai.steer(p, it, a.pos - a.pos.normalized() * 1.3, p.pos.distance_to(a.pos) > 2.5, 0.2)
 
+## The defender of the man farthest out leaves the board to the others, or that man stands alone after an offensive rebound. Beginners forget it.
+static func _stays_out(ai: AIDirector, m: MatchSim, q: AIDirector.Mind, p: PlayerSim) -> bool:
+	if p.team == m.offense or m.n < 3 or not m.bstate in [B.SHOT, B.REBOUND]: return false
+	if q.plan_shot != m.shot.get("tick", 0): q.plan_shot = m.shot.get("tick", 0); q.stays = ai.rng.randf() < q.L.help
+	var far := m.players[q.man].pos.length()
+	if not q.stays or far < 5.5: return false
+	for t in m.mates(p): if t != p and m.players[ai.minds[t.id].man].pos.length() > far: return false
+	return true
+
 ## Shot in the air, rebound or loose ball: box out first, then one or two players go (docs/08 §5).
 static func scramble(ai: AIDirector, m: MatchSim, q: AIDirector.Mind, p: PlayerSim, it: Intent) -> void:
 	q.plan = {"k": "idle"}
@@ -192,12 +201,13 @@ static func scramble(ai: AIDirector, m: MatchSim, q: AIDirector.Mind, p: PlayerS
 	if m.bstate in [B.LOOSE, B.BLOCKED] and m.ball.pos.y < 1.6: land = ball2 + Court.flat(m.ball.vel) * 0.22
 	var mine := p.pos.distance_to(land) / p.vmax
 	var rank := 0
-	for t in m.mates(p): if t.pos.distance_to(land) / t.vmax < mine - 0.02: rank += 1
+	var stays := _stays_out(ai, m, q, p)
+	for t in m.mates(p): if t.pos.distance_to(land) / t.vmax < mine - 0.02 and not _stays_out(ai, m, ai.minds[t.id], t): rank += 1
 	var limit := 1 if m.bstate != B.LOOSE and p.team != m.offense else 0          # the offence sends one, the others get back
 	if p.data.ai.hustle > 0.5: limit += 1
 	if m.n == 1: limit = 1
 	elif p.team != m.offense: limit = mini(limit, maxi(1, m.n - 2))          # one defender always stays out: three in the air leave everybody else free after an offensive rebound
-	var go := rank <= limit
+	var go := rank <= limit and not stays
 	if go:
 		var spot := land
 		var foe: PlayerSim = null
