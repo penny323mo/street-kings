@@ -57,6 +57,10 @@ func _finishes() -> void:
 	ok(pull == 6 and wide == 6, "without SPRINT, or from behind the arc, it is a jump shot", "%d %d" % [pull, wide])
 	var rolled := 0
 	for who in 6: rolled += int(drive(who, true, 3.0, 1.0, Vector2(-7, 9), 1).act == Act.DUNK)
+	var thumb := []
+	for who in 6:
+		for dist: float in [4.6, 5.2, 5.8]: var r := drive(who, true, dist, 0.5, Vector2(-7, 9), 1); if r.act != Act.DUNK: thumb.append([Roster.LIST[who].id, dist, r.act])
+	ok(thumb.is_empty(), "one thumb from SPRINT to SHOOT further out still runs in and dunks", str(thumb))
 	ok(rolled == 6, "letting go of SPRINT just before SHOOT still dunks: one thumb does both buttons", str(rolled))
 	var wall := {}
 	for who in 6: wall[Roster.LIST[who].id] = drive(who, true, 3.0, 0.0, Vector2(0.1, 1.5)).act
