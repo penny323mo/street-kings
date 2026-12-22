@@ -37,8 +37,18 @@ static func reset(ceiling: int) -> void: top = ceiling; rung = ceiling; wait = W
 static func lines(r: int) -> float: return WEB_LINES if r == 3 and OS.has_feature("web") else LINES[r]
 static func scale_for(r: int, height: float) -> float: return clampf(lines(r) / maxf(height, 1.0), 0.35, 1.0)
 
+## What the page measured before the game started: the browser's own limit of frames a second (0 = unknown or not a page) and the work in one frame in ms.
+static var page_hz := -1.0
+static func cap() -> float:
+	if page_hz < 0.0: page_hz = _page("__hz") if OS.has_feature("web") else 0.0
+	return page_hz
+static func capped() -> bool: return cap() > 10.0 and cap() < 45.0
+static func busy() -> float: return _page("__busy") if OS.has_feature("web") else Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0
+static func _page(n: String) -> float: var v: Variant = JavaScriptBridge.eval("Number(window.%s || 0)" % n); return float(v) if v is float or v is int else 0.0
+
 func _ready() -> void:
 	var hz := DisplayServer.screen_get_refresh_rate(); budget = maxf(1.0 / 60.0, 1.0 / hz if hz > 1.0 else 0.0)
+	if capped(): budget = maxf(budget, 1.0 / cap())            # the device's own limit is not the picture's fault
 	if Engine.max_fps > 0: budget = maxf(budget, 1.0 / Engine.max_fps)
 
 ## Tools that pose single frames run without a main scene; only the real application is adjusted.
