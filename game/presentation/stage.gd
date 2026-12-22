@@ -1,0 +1,50 @@
+class_name Stage
+extends Node3D
+## Court surface, light and the baked surroundings of one court (tools/pipeline/env.py).
+const COURTS := {
+	"macau": {"name": "舊城街場", "sub": "黃昏騎樓", "sun": Color("ffe2bd"), "energy": 1.0, "top": Color("4a6aa8"), "mid": Color("ee9a78"), "low": Color("ffd08a"), "cloud": Color("ffc9a8"), "lit": Color("fff0d8"), "shade": Color("7d749c"), "stars": 0.0, "ground": "paving"},
+	"harbor": {"name": "海旁碼頭", "sub": "夜燈貨櫃", "sun": Color("e8f0ff"), "energy": 0.95, "top": Color("0e1738"), "mid": Color("24346b"), "low": Color("5a4a86"), "cloud": Color("36467e"), "lit": Color("e2ecff"), "shade": Color("5a6aa0"), "stars": 0.8, "ground": "deck"},
+	"rooftop": {"name": "天台球場", "sub": "清晨高樓", "sun": Color("fff6e4"), "energy": 1.05, "top": Color("3f8fd0"), "mid": Color("9fd4ea"), "low": Color("fff0cf"), "cloud": Color("ffffff"), "lit": Color("fffaf0"), "shade": Color("8f9cc0"), "stars": 0.0, "ground": "tiles"}}
+var crowd_mat: ShaderMaterial
+var beat := 0.0
+
+static func _mesh(path: String) -> Dictionary:
+	var b := FileAccess.get_file_as_bytes(path); assert(b.slice(0, 4).get_string_from_ascii() == "STG1")
+	var n := b.decode_u32(4); var hd: Dictionary = JSON.parse_string(b.slice(8, 8 + n).get_string_from_utf8()); var o := 8 + n; var out := {}
+	for k: String in hd.surfaces:
+		var s: Dictionary = hd.surfaces[k]; var nv := int(s.nv); var a := []; a.resize(Mesh.ARRAY_MAX)
+		a[Mesh.ARRAY_VERTEX] = b.slice(o + int(s.v), o + int(s.v) + nv * 12).to_vector3_array(); a[Mesh.ARRAY_NORMAL] = b.slice(o + int(s.n), o + int(s.n) + nv * 12).to_vector3_array(); a[Mesh.ARRAY_TEX_UV] = b.slice(o + int(s.uv), o + int(s.uv) + nv * 8).to_vector2_array()
+		var c := PackedColorArray(); c.resize(nv); var q := o + int(s.c)
+		for i in nv: c[i] = Color8(b[q + i * 4], b[q + i * 4 + 1], b[q + i * 4 + 2])
+		a[Mesh.ARRAY_COLOR] = c; a[Mesh.ARRAY_INDEX] = b.slice(o + int(s.i), o + int(s.i) + int(s.ni) * 4).to_int32_array()
+		var m := ArrayMesh.new(); m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a); out[k] = m
+	return out
+static func _sm(path: String, p := {}) -> ShaderMaterial:
+	var m := ShaderMaterial.new(); m.shader = load("res://shaders/%s.gdshader" % path)
+	for k: String in p: m.set_shader_parameter(k, p[k])
+	return m
+func _inst(m: Mesh, mat: Material) -> MeshInstance3D:
+	var i := MeshInstance3D.new(); i.mesh = m; i.material_override = mat; i.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(i); return i
+static func chain() -> ImageTexture:                          # chain-link pattern, drawn once
+	var im := Image.create(64, 64, true, Image.FORMAT_RGBA8)
+	for y in 64: for x in 64:
+		var d := minf(absf(fposmod(x + y, 64.0) - 32.0), absf(fposmod(x - y, 64.0) - 32.0)); im.set_pixel(x, y, Color(1, 1, 1, clampf(4.2 - d, 0.0, 1.0)))
+	im.generate_mipmaps(); return ImageTexture.create_from_image(im)
+
+func build(id := "macau") -> Stage:
+	if not COURTS.has(id): id = "macau"
+	var C: Dictionary = COURTS[id]
+	var e := WorldEnvironment.new(); var env := Environment.new(); env.background_mode = Environment.BG_COLOR; env.background_color = C.mid
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR; env.ambient_light_color = Color("7f86b5"); env.ambient_light_energy = 0.75; e.environment = env; add_child(e)
+	var sun := DirectionalLight3D.new(); sun.rotation_degrees = Vector3(-38, 48, 0); sun.light_color = C.sun; sun.light_energy = 0.9 * C.energy; sun.shadow_enabled = true; sun.directional_shadow_max_distance = 34; sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL; add_child(sun)
+	var pl := PlaneMesh.new(); pl.size = Vector2(18, 14.4); var g := {"lit": C.lit, "shade": C.shade}
+	var f := _inst(pl, _sm("ground", g.merged({"tex": load("res://assets/env/court_%s.jpg" % id)}))); f.position = Vector3(0, 0, 4.2)
+	var s := SphereMesh.new(); s.radius = 110; s.height = 220; s.radial_segments = 32; s.rings = 16; var sky := _inst(s, _sm("sky", {"top": C.top, "mid": C.mid, "low": C.low, "cloud": C.cloud, "stars": C.stars})); sky.position.y = -4.0; (sky.material_override as Material).render_priority = -10
+	var m := _mesh("res://assets/env/%s.stg" % id)
+	_inst(m.solid, _sm("env")); crowd_mat = _sm("env", {"bob": 1.0}); if m.has("crowd"): _inst(m.crowd, crowd_mat)
+	_inst(m.paving, _sm("ground", g.merged({"tex": load("res://assets/env/%s.jpg" % C.ground)})))
+	var sg := StandardMaterial3D.new(); sg.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; sg.albedo_texture = load("res://assets/env/%s_signs.png" % id); sg.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR; _inst(m.signs, sg)
+	if m.has("fence"): var fe := StandardMaterial3D.new(); fe.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; fe.albedo_texture = chain(); fe.vertex_color_use_as_albedo = true; fe.vertex_color_is_srgb = true; fe.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; fe.cull_mode = BaseMaterial3D.CULL_DISABLED; _inst(m.fence, fe)
+	return self
+func cheer(v: float) -> void: beat = maxf(beat, v)
+func _process(dt: float) -> void: beat *= exp(-dt * 0.9); if crowd_mat: crowd_mat.set_shader_parameter("beat", beat)

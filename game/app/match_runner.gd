@@ -1,0 +1,81 @@
+class_name MatchRunner
+extends Node
+## Owns one match: steps the simulation on physics ticks, feeds intents and hands events to the listeners.
+signal happened(e: Dictionary)
+var sim := MatchSim.new()
+var ai := AIDirector.new()
+var intents: Array = []
+var human := -1
+var human_input: Callable                   # fills the human player's Intent every tick
+var running := false
+var rec := Replay.new()
+var play_until := -1                       # >= 0: this runner plays back rec up to this tick
+var before: Array = []
+var ball_before := Vector3.ZERO
+var ball_now := Vector3.ZERO
+var time_scale_ticks := 0.0
+
+func start(home: Array, away: Array, levels: Array, seed_: int, opts := {}) -> void:
+	human = opts.get("human", -1)
+	sim = MatchSim.new(); ai = AIDirector.new()
+	sim.setup(home, away, seed_, opts); ai.setup(sim, levels, seed_ + 1)
+	intents.clear()
+	for p in sim.players: intents.append(Intent.new())
+	for q in ai.minds: if human >= 0 and sim.players[q.id].team == sim.players[human].team: q.chem = opts.get("chem", 0)
+	if opts.has("tactic"): ai.tactic[0] = opts.tactic.duplicate()
+	rec.begin(home, away, seed_, opts); rec.setup["levels"] = levels.duplicate(); rec.setup["tactics"] = []
+	_snap(); _snap(); running = true
+func start_replay(r: Replay, from: int, to: int) -> void:
+	rec = r; human = -1; sim = r.sim_at(from); play_until = mini(to, r.ticks); intents.clear()
+	for p in sim.players: intents.append(Intent.new())
+	_snap(); _snap(); running = true
+
+## The match of a bundle with its AI thinking again: the same decisions, open to inspection.
+func start_bundle(r: Replay) -> void:
+	var o: Dictionary = r.setup.opts; start(r.setup.home, r.setup.away, r.setup.levels, r.setup.seed, o); var src: Array = []; var ch: Array = r.setup.tactics
+	for p in sim.players: src.append(Intent.new())
+	human_input = func(it: Intent) -> void: r.intents(sim.tick, src); it.copy_from(src[human])
+	before_tick = func() -> void: for c: Array in ch: if c[0] == sim.tick: ai.tactic[0] = c[1].duplicate()
+var before_tick: Callable
+func set_tactic(t: Array) -> void: ai.tactic[0] = t; rec.setup.tactics.append([sim.tick, t.duplicate()])
+
+func _snap() -> void:
+	before.clear()
+	for p in sim.players: before.append([p.pos, p.y, p.face])
+	ball_before = sim.ball.pos
+
+func _physics_process(_d: float) -> void:
+	if running: tick()
+
+func tick() -> void:
+	_snap()
+	if play_until >= 0:
+		if sim.tick >= play_until: running = false; return
+		rec.intents(sim.tick, intents); _step(); return
+	if before_tick.is_valid(): before_tick.call()
+	var skip := []
+	if human >= 0: skip = [human]
+	ai.think(sim, intents, skip)
+	if human >= 0:
+		var it: Intent = intents[human]
+		it.clear()
+		if human_input.is_valid(): human_input.call(it)
+		if it.call_screen and sim.owner == human and sim.n > 1 and ai.play[sim.players[human].team].is_empty(): AIOffense.call_screen(ai, sim, sim.players[human])
+	rec.record(intents); _step()
+
+func _step() -> void:
+	sim.step(intents)
+	ball_now = sim.ball.pos
+	var ev := sim.events.duplicate(); sim.events.clear()
+	for e in ev:
+		if play_until < 0: rec.note(e, sim)
+		happened.emit(e)
+
+var fixed_alpha := -1.0                     # tests: the same picture on every run
+func alpha() -> float: return fixed_alpha if fixed_alpha >= 0.0 else clampf(Engine.get_physics_interpolation_fraction(), 0.0, 1.0)
+func pos_of(i: int, a: float) -> Vector3:
+	var b: Array = before[i]; var p := sim.players[i]
+	if b[0].distance_to(p.pos) > 1.0: return Vector3(p.pos.x, p.y, p.pos.y)
+	var q: Vector2 = b[0].lerp(p.pos, a); return Vector3(q.x, lerpf(b[1], p.y, a), q.y)
+func face_of(i: int, a: float) -> float: return lerp_angle(before[i][2], sim.players[i].face, a)
+func ball_at(a: float) -> Vector3: return sim.ball.pos if ball_before.distance_to(sim.ball.pos) > 1.2 else ball_before.lerp(sim.ball.pos, a)
