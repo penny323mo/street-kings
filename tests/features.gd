@@ -6,7 +6,7 @@ func ok(c: bool, n: String, info := "") -> void:
 	done += 1
 	if not c: fails += 1; print("FAIL ", n, " ", info)
 func _initialize() -> void: SaveGame.path = "user://test_features.json"; SaveGame.data = SaveGame.DEFAULTS.duplicate(true); _go.call_deferred()
-func _go() -> void: _mine(); _checks(); _code(); _assist(); _clock(); _tape(); _bundle(); print("features: %d checks, %d failed" % [done, fails]); quit(1 if fails else 0)
+func _go() -> void: _mine(); _habit(); _checks(); _code(); _assist(); _clock(); _tape(); _bundle(); print("features: %d checks, %d failed" % [done, fails]); quit(1 if fails else 0)
 
 func _mine() -> void:                                   # every legal character has the same budget and sane ratings
 	var sets := [[]]
@@ -25,6 +25,10 @@ func _mine() -> void:                                   # every legal character 
 	ok(base.name == MyPlayer.NAMES[2] and Career.train("me", "three") and Career.rated("me").three == base.three + 1 and Roster.by_id("me").three == base.three, "my player grows, the standard form does not")
 	var a := MyPlayer.data(); SaveGame.data.mine.kit = 5; SaveGame.data.mine.name = 7; var b2 := MyPlayer.data(); ok(Roster.KEYS.all(func(k: String) -> bool: return a[k] == b2[k]), "colours and names change nothing in play")
 
+func _habit() -> void:                                  # REQ-AI-012: the defender reads what the attacker keeps doing, and notices a change within five attempts
+	var m := MatchSim.new(); m.setup([Roster.LIST[0]], [Roster.LIST[1]], 3, {}); var ai := AIDirector.new(); ai.setup(m, [3, 3], 3); var g := []
+	for kind: int in [0, 0, 0, 0, 0, 0, 0, 0, 2, 2, 2, 2, 2, 0, 0, 0, 0, 0]: ai.learn(0, kind); g.append(ai.shade(m, 0, 1, 3))
+	ok(g[7] < -0.05 and g[12] > 0.05 and g[17] < -0.05, "the defence follows a change of habit in five", str(g)); ok(ai.shade(m, 0, 1, 1) == 0.0, "beginners do not read habits")
 func _checks() -> void:                                 # content that was changed by hand is noticed, and a recording keeps every field of the input
 	var j: Dictionary = JSON.parse_string(SaveGame.encode(SaveGame.data)); j.body = String(j.body).replace("\"games\":", "\"games\":9"); var r := SaveGame.decode(JSON.stringify(j)); ok(not r.ok and r.why == "CHECKSUM", "an edited save is refused", str(r.get("why", "accepted")))
 	var rec := Replay.new(); rec.begin([{}], [{}], 1, {}); var rows := []; var g := RandomNumberGenerator.new(); g.seed = 2; var bad := 0
@@ -82,7 +86,7 @@ func _clock() -> void:                                  # the same release is ju
 
 func _tape() -> void:                                   # each finding points at something that really happened at that tick
 	var seen := 0; var bad := ""; var kinds := {}
-	for sd in 8:
+	for sd in 24:
 		var run := MatchRunner.new(); var tp := Tape.new(); run.happened.connect(func(e: Dictionary) -> void: tp.note(e, run.sim)); run.start(Roster.LIST.slice(0, 3), Roster.LIST.slice(3, 6), [0, 2, 2, 3, 3, 3], 500 + sd, {"target": 15})
 		while run.sim.phase != MatchSim.Phase.OVER and run.sim.tick < 40000: run.tick()
 		var f := tp.findings(); if f.size() > 3: bad = "more than three"
@@ -90,7 +94,7 @@ func _tape() -> void:                                   # each finding points at
 			seen += 1; kinds[x.t.left(4)] = 1; var m := run.rec.sim_at(x.tick - 1); var its := []; for i in run.rec.n: its.append(Intent.new())
 			run.rec.intents(x.tick - 1, its); m.step(its); if not m.events.any(func(e: Dictionary) -> bool: return e.type in ["SHOT", "STEAL", "BASKET"]): bad = "%s: nothing at tick %d" % [x.t, x.tick]
 		run.free()
-	ok(seen >= 8 and bad == "" and kinds.size() >= 3, "findings are backed by the match", "%d %s %s" % [seen, bad, kinds.keys()]); ok(Tape.new().findings().is_empty(), "nothing to say about an empty match")
+	ok(seen >= 24 and bad == "" and kinds.size() >= 3, "findings are backed by the match", "%d %s %s" % [seen, bad, kinds.keys()]); ok(Tape.new().findings().is_empty(), "nothing to say about an empty match")
 
 func _bundle() -> void:                                 # a saved bundle runs again with the same AI decisions, tactics and a human's input
 	var run := MatchRunner.new(); var r := RandomNumberGenerator.new(); r.seed = 8

@@ -22,7 +22,7 @@ func unit() -> float:                      # canvas units per 1 % of the shorter
 	return get_viewport_rect().size.y / 100.0 * size_k
 func spots() -> Dictionary:
 	var s := Kit.safe(self); var u := unit(); var e := s.end
-	var d := {"shoot": [Vector2(e.x - 11.5 * u, e.y - 16 * u), 10.5 * u], "pass": [Vector2(e.x - 29 * u, e.y - 11 * u), 8.0 * u], "skill": [Vector2(e.x - 27 * u, e.y - 30 * u), 8.0 * u], "sprint": [Vector2(e.x - 9.5 * u, e.y - 37 * u), 7.6 * u], "call": [Vector2(e.x - 24 * u, e.y - 47 * u), 5.8 * u]}
+	var d := {"shoot": [Vector2(e.x - 11.5 * u, e.y - 16 * u), 10.5 * u], "pass": [Vector2(e.x - 29.6 * u, e.y - 11 * u), 8.0 * u], "skill": [Vector2(e.x - 27 * u, e.y - 30 * u), 8.0 * u], "sprint": [Vector2(e.x - 9.5 * u, e.y - 37 * u), 7.6 * u], "call": [Vector2(e.x - 24 * u, e.y - 47 * u), 5.8 * u]}
 	if flip: for k in d: d[k][0].x = get_viewport_rect().size.x - d[k][0].x
 	return d
 

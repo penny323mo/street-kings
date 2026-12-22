@@ -8,7 +8,7 @@ func put(k: String, v: float) -> void:
 	if not S.has(k): S[k] = PackedFloat32Array()
 	S[k].append(v)
 func _initialize() -> void:
-	var a := OS.get_cmdline_user_args(); var secs := int(a[0].get_slice("=", 1)) if a.size() else 400
+	var a := OS.get_cmdline_user_args(); var secs := int(a[0].get_slice("=", 1)) if a.size() else 1500
 	_run.call_deferred(secs)
 func _run(secs: int) -> void:
 	var left := secs * 60; var sd := 5; var nan := 0

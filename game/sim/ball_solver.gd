@@ -55,18 +55,20 @@ func step(dt: float) -> void:
 		var tf := (vel.y + sqrt(disc)) / Court.G
 		if tf < t: t = maxf(tf, 0.0); kind = 2
 		if near:
-			var s := 0.0
+			var s := 0.0; var done := false
 			for _k in 48:
 				var q := pos + vel * s; q.y -= 0.5 * Court.G * s * s
 				var d := dist(q)
 				if d < 2e-5:
 					var w := vel; w.y -= Court.G * s
-					if w.dot(_contact(q)[0]) < 0.0:
-						t = s; kind = 1
+					var close: float = -w.dot(_contact(q)[0])
+					if close > 0.0:
+						t = minf(s + maxf(d, 0.0) / maxf(close, 0.05), t); kind = 1; done = true
 						break
 					d = 4e-5
 				s += maxf(d, 2e-5) / maxf(sp, 1e-6)
-				if s >= t: break
+				if s >= t: done = true; break
+			if not done: t = s; kind = 0        # grazing: go on from here, never skip the rest of the step
 		gate.seg(pos, vel, Court.G, t)
 		pos += vel * t; pos.y -= 0.5 * Court.G * t * t; vel.y -= Court.G * t; left -= t
 		if kind == 1:
