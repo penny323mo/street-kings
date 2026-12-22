@@ -35,13 +35,16 @@ var on := false                               # a move is running: the feet are 
 var hip := 0.0                                # smoothed hip height, 0 = not started
 var u := 0.0
 var t0 := 0
+var span := 20.0                              # ticks of the running move
 
 ## Call once a frame before the pose is built. sole: where the ankles are now.
 func follow(p: PlayerSim, alpha: float, dt: float) -> void:
-	on = M.has(p.act) and not p.info.get("wait", false) and not p.air
-	if on:
+	var next: bool = on and act >= 0 and M.has(p.act) and p.info.get("wait", false) and not p.air          # the next move is asked for but has not begun: this one goes on to its end
+	on = next or M.has(p.act) and not p.info.get("wait", false) and not p.air
+	if next: u = minf(1.0, u + dt * 60.0 / span)
+	elif on:
 		if act != p.act or p.t < t0: act = p.act; swing = [{}, {}]; side = signf(p.info.get("side", 1.0)); if side == 0.0: side = 1.0
-		t0 = p.t; u = clampf((p.t + alpha) / float(p.act_len), 0.0, 1.0)
+		t0 = p.t; span = float(p.act_len); u = clampf((p.t + alpha) / span, 0.0, 1.0)
 	w = move_toward(w, 1.0 if on else 0.0, dt * (11.0 if on else 7.0))
 	if not on: at = [Vector3.INF, Vector3.INF]
 	if w <= 0.0: act = -1; t0 = 0; hip = 0.0; return

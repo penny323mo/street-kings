@@ -121,7 +121,8 @@ func _hand_change(p: PlayerSim, dt: float, has: bool) -> void:
 	else: mv_t += dt * 60.0
 	if mv_c == "": return
 	var c: ClipLib.Clip = ClipLib.clips[mv_c]; var u := mv_t / (c.dur * 60.0)
-	mv_w = move_toward(mv_w, 1.0 if has and u < c.marks.catch and (p.act == Act.NONE or SWAP.has(p.act)) else 0.0, dt * (9.0 if u < 0.5 else 5.0))
+	var stay: bool = has and u < c.marks.catch and (p.act == Act.NONE or SWAP.has(p.act) or p.info.get("wait", false))          # the arm finishes its way round while the next move waits
+	mv_w = move_toward(mv_w, 1.0 if stay else 0.0, dt * (9.0 if stay else 5.0))
 	if mv_w <= 0.0: return
 	ClipLib.add(ov, Vector3.ZERO, c, u, 1.0, true); var w := smoothstep(0.0, 1.0, mv_w)
 	for i in range(1, L_LEG): pose[i] = pose[i].slerp(ov[i].normalized(), w)
@@ -136,6 +137,7 @@ static func _air(h: float) -> float: return 2.0 * sqrt(2.0 * h / Court.G) * 60.0
 
 func _action(p: PlayerSim, t: float) -> String:
 	var q := p.info
+	if q.get("wait", false) and foot.on and Footwork.M.has(p.act): _mix([["low", idle_t / 1.7, 1.0]]); return "move"          # between two moves of a chain he stays low
 	if q.get("wait", false): return ""
 	match p.act:
 		Act.SHOT:
