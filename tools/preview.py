@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """The one deployment path (docs/20): packs ../builds/site as a prebuilt Vercel output and, only with --deploy, uploads it as a protected preview. Nothing runs by itself and no token is stored here.
-usage: tools/preview.py [--deploy]"""
+usage: tools/preview.py [--deploy] [--first]   --first: only while the project has no deployment, use the Production target that Vercel insists on (Owner's request of 2026-12-22, KI-19)"""
 import json, os, re, shutil, subprocess, sys, urllib.error, urllib.request
 R = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); B = os.path.abspath(R + '/../builds'); S = B + '/site'; D = B + '/deploy'; SCOPE = 'penny323s-projects'; PROJECT = 'street-kings'
 V = os.environ.get('VERCEL') or shutil.which('vercel') or os.path.expanduser('~/.npm/_npx/69f9afb961c37556/node_modules/.bin/vercel')
@@ -16,14 +16,19 @@ print('packed', v['version'], v['sha'][:7], v['artifact_digest'][:16], sum(os.pa
 if '--deploy' not in sys.argv: sys.exit()
 api = json.loads(vc('api', f'/v9/projects/{PROJECT}?slug={SCOPE}').stdout)
 if not api.get('ssoProtection') or api['ssoProtection']['deploymentType'] not in ('all', 'all_except_custom_domains', 'prod_deployment_urls_and_all_previews', 'preview'): sys.exit('preview: Vercel Authentication is off; not uploading')
-if not json.loads(vc('api', f"/v6/deployments?projectId={api['id']}&slug={SCOPE}&limit=1").stdout).get('deployments'): sys.exit('preview: Vercel makes the first deployment of a project a Production one, which the Owner has not authorised (KI-19); nothing uploaded')
+none = not json.loads(vc('api', f"/v6/deployments?projectId={api['id']}&slug={SCOPE}&limit=1").stdout)['deployments']; first = '--first' in sys.argv
+if none != first: sys.exit('preview: ' + ('Vercel makes the first deployment a Production one; see --first' if none else '--first is only for a project without deployments') + '; nothing uploaded')
+if first and api['ssoProtection']['deploymentType'] not in ('all', 'all_except_custom_domains'): sys.exit('preview: Production would not be protected; not uploading')
 json.dump({'projectId': api['id'], 'orgId': api['accountId']}, open(D + '/.vercel/project.json', 'w'))
-r = vc('deploy', '--prebuilt', '--yes', '--environment', 'preview'); m = re.search(r'https://[\w.-]+\.vercel\.app', r.stdout)
+r = vc('deploy', '--prebuilt', '--yes', *(['--prod', '--skip-domain'] if first else ['--environment', 'preview'])); m = re.search(r'https://[\w.-]+\.vercel\.app', r.stdout)
 if r.returncode or not m: sys.exit('preview: failed\n' + (r.stdout + r.stderr)[-900:])
 class Stay(urllib.request.HTTPRedirectHandler):
     def redirect_request(self, *a): return None
 def code(u):
     try: return urllib.request.build_opener(Stay).open(u, timeout=20).status
     except urllib.error.HTTPError as e: return e.code
-c = [code(m[0] + p) for p in ('/', '/version.json', v['path'] + 'index.pck')]; print('url', m[0], '| without signing in:', c)
-if 200 in c: print('WARNING: reachable without signing in; removing it'); print(vc('remove', m[0], '--yes').stderr[-300:]); sys.exit(1)
+info = json.loads(vc('api', f"/v13/deployments/{m[0][8:]}?slug={SCOPE}").stdout); urls = sorted({m[0]} | {'https://' + a for a in info.get('alias') or []})
+c = []
+for u in urls: k = [code(u + p) for p in ('/', '/version.json', v['path'] + 'index.pck')]; c += k; print('url', u, '| without signing in:', k)
+if 200 in c:      # removing a deployment or an address needs a person's approval, so say what is open instead of claiming it is gone
+    sys.exit('WARNING: reachable without signing in. Still online until a person approves: vercel remove ' + m[0] + '   (or detach only the open address with: vercel alias rm <address>)')
