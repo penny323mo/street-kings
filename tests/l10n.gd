@@ -95,6 +95,7 @@ func _source() -> void:
 			else: used[k] = 1
 	ok(odd.is_empty(), "every key in the code is a literal or a known prefix", str(odd)); ok(known.keys().all(func(p: String) -> bool: return seen_prefix.has(p)), "every listed prefix is in use", str(known.keys().filter(func(p: String) -> bool: return not seen_prefix.has(p))))
 	var miss := used.keys().filter(func(k: String) -> bool: return not Tx.TABLE.has(k)); ok(miss.is_empty(), "no key is missing", str(miss)); var idle := Tx.TABLE.keys().filter(func(k: String) -> bool: return not used.has(k)); ok(idle.is_empty(), "no key is unused", str(idle))
+	var marks := RegEx.create_from_string("%[0-9.]*[dsf]"); var raw := Tx.TABLE.keys().filter(func(k: String) -> bool: return Tx.TABLE[k].any(func(x: String) -> bool: return marks.search(x) != null)); ok(raw.is_empty(), "the table is filled with {0}, never %d", str(raw))
 	ok(han.is_empty(), "no Chinese outside the table", str(han)); ok(english.is_empty(), "no loose English either", str(english)); print("      Chinese in other folders: ", outside)
 
 # ---------------------------------------------------------------- REQ-CORE-003

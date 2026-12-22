@@ -52,6 +52,12 @@ func _go() -> void:
 	fresh(q, 1); feed(q, 12, func(r: int, _i: int) -> float: return 0.030 + 0.004 * r); ok(AutoQuality.rung < 3, "lowered"); log = feed(q, 400, func(_r: int, _i: int) -> float: return 1.0 / 60.0); ok(AutoQuality.rung == 3 and rungs(log).max() == 3, "returns to the player's level and stops there", str(log))
 	# lowering the picture does not help: put it back and stop trying
 	fresh(q, 2); log = feed(q, 600, func(_r: int, _i: int) -> float: return 1.0 / 30.0); ok(AutoQuality.rung == 4 and AutoQuality.state().given_up and log.size() <= 5, "a capped or processor-bound device keeps its picture", str(log))
+	# the page says the browser itself allows only 30 (Low Power Mode): 30 is then on time, 20 is not
+	AutoQuality.page_hz = 30.0; var cq := AutoQuality.new(); cq.set_process(false); root.add_child(cq); ok(AutoQuality.capped() and is_equal_approx(cq.budget, 1.0 / 30.0), "the device's limit is the budget", str(cq.budget))
+	fresh(cq, 2); ok(feed(cq, 600, func(_r: int, _i: int) -> float: return 1.0 / 30.0).is_empty(), "a page held at 30 is not a slow picture")
+	fresh(cq, 2); ok(rungs(feed(cq, 60, func(r: int, _i: int) -> float: return 0.045 + 0.006 * r)).slice(0, 2) == [3, 2], "too slow for 30 still steps down"); cq.queue_free()
+	for hz: float in [0.0, 60.0, 120.0]: AutoQuality.page_hz = hz; ok(not AutoQuality.capped(), "%d is no low limit" % hz)
+	AutoQuality.page_hz = 0.0
 	# a resized window or another setting must not undo the step; a new choice starts over
 	fresh(q, 2); feed(q, 20, func(r: int, _i: int) -> float: return 0.030 + 0.004 * r); var low := AutoQuality.rung; main.apply_settings(); q.tick(1.0 / 60.0); ok(low < 4 and vp.msaa_3d == AutoQuality.MSAA[low] and is_equal_approx(vp.scaling_3d_scale, AutoQuality.scale_for(low, DisplayServer.window_get_size().y)), "the lowered picture survives apply_settings")
 	SaveGame.data.settings.quality = 1; q.tick(1.0 / 60.0); ok(AutoQuality.rung == 3, "a new choice by the player starts there")

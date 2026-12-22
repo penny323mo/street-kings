@@ -23,6 +23,7 @@ var tape: Tape
 var show_rec: Replay
 var show_back: Variant
 static var inst: Main
+var cap_told := false                      # the tip about the device's frame limit is shown once
 var hide_cb: JavaScriptObject               # must stay referenced, or the page calls into nothing
 
 func _ready() -> void:
@@ -85,6 +86,7 @@ func start_match(c: Dictionary) -> void:
 	var home: Array = c.home.map(func(i: String) -> Dictionary: return Roster.by_id(i) if c.kind == "quick" and L.std else Career.rated(i, cards)); var away: Array = c.away.map(Roster.by_id)
 	if add > 0: away = away.map(Career.boosted.bind(add))
 	_build(home, away, levels, int(c.get("seed", randi())), opts, c.get("court", "macau"))
+	if AutoQuality.capped() and not cap_told: cap_told = true; screens.toast(Tx.s("fps.tip", [roundi(AutoQuality.cap())]), 6.0)
 	tape = Tape.new(); run.happened.connect(func(e: Dictionary) -> void: tape.note(e, run.sim)); input.me = run.sim.players[0]; input.latch = 0
 	sound.bind(run); sound.play_music("game"); sound.ambience(true)
 	hud.bind(run, view); hud.visible = true; hud.training = c.kind in ["practice", "tutorial"]; hud.names = team_names(c)

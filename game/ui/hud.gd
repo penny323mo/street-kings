@@ -13,6 +13,8 @@ var show_timing := true
 var training := false
 var hint := ""
 var hint_done := 0.0
+var perf := ""                             # second line of the FPS display, renewed once a second
+var perf_at := 0
 var fps_on := false
 var big_text := 1.0
 
@@ -83,7 +85,11 @@ func _draw() -> void:
 	if hint != "":
 		var w := clampf(Kit.width(hint, 22) + 60.0, 640.0, s.size.x); var b := Rect2(size.x / 2 - w / 2, s.position.y + 78, w, 62); Kit.panel(self, b, Color(Kit.INK, 0.86), 0.18); Kit.panel(self, Rect2(b.position, Vector2(16, b.size.y)), Kit.GOLD if hint_done <= 0.0 else Kit.TEAL, 0.18)
 		Kit.text(self, hint, b.get_center() + Vector2(6, 0), 22, Kit.MIST, null, 1, 0, Kit.INK, w - 50.0)
-	if fps_on: Kit.text(self, "%d FPS" % Engine.get_frames_per_second(), Vector2(s.position.x + 64, s.position.y + 22), 18, Kit.MIST, Kit.num, 0, 4)
+	if fps_on:
+		if Time.get_ticks_msec() > perf_at: perf_at = Time.get_ticks_msec() + 1000; perf = Tx.s("fps.line", ["%.1f" % AutoQuality.busy(), AutoQuality.rung + 1])
+		Kit.text(self, "%d FPS" % Engine.get_frames_per_second(), Vector2(s.position.x + 64, s.position.y + 22), 18, Kit.MIST, Kit.num, 0, 4)
+		Kit.text(self, perf, Vector2(s.position.x + 64, s.position.y + 44), 15, Kit.MIST, null, 0, 4)
+		if AutoQuality.capped(): Kit.text(self, Tx.s("fps.cap", [roundi(AutoQuality.cap())]), Vector2(s.position.x + 64, s.position.y + 64), 15, Kit.GOLD, null, 0, 4)
 
 func _score() -> void:
 	var m := run.sim; var c := size.x / 2; var y := Kit.safe(self).position.y
