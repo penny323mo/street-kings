@@ -13,7 +13,7 @@
 - Phase 完成後自動進入下一個 Phase。只有 Amendment 002 §5 的情況才找 Owner。
 
 ## 永遠不可
-- Force push、改寫 `main` 歷史、將 repo 改為 Public、公開發行、付費、提交秘密或簽署資料。
+- Force push、改寫 `main` 歷史、更改 repo 可見度（2026-12-22 起由 Owner 設為 PUBLIC，所有推送即時公開）、公開發行、付費、提交秘密或簽署資料。
 - 刪測試、放寬驗收標準來換取 PASS；捏造測試、截圖、真人、真機或獨立審核證據。
 - 把 TARGET／ESTIMATE／SIMULATED 寫成真機或真人結果；把作者自檢寫成獨立審核。
 - 觸及 `/Volumes/Ext` 內其他 Project，或作不必要的系統全域更改；建立 daemon、cron、LaunchAgent。
