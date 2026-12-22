@@ -5,11 +5,15 @@ const NAMES := ["shoot", "pass", "skill", "sprint", "call"]
 var stick_id := -1
 var stick_o := Vector2.ZERO
 var stick_v := Vector2.ZERO
-var held := {}                             # finger -> {"b": name, "o": start}
+var held := {}                             # finger -> {"b": name, "o": start, "ball": pressed with the ball and not lost since}
 var size_k := 1.0
 var alpha := 0.55
 var flip := false
-var mode := "off"                          # off = attacking with ball, mate, def, loose: decides the labels
+var mode := "off":                         # ball = attacking with the ball, mate, def, loose: decides the labels
+	set(v):
+		if v == mode: return
+		mode = v; pass_pulse = 0                  # a button means something else now: what was pressed before belongs to the old meaning
+		for f in held: held[f].ball = false
 var flash := {}
 var pass_kind := 0
 var pass_pulse := 0
@@ -39,22 +43,22 @@ func _input(e: InputEvent) -> void:
 				var d: float = p.distance_to(s[k][0]) / s[k][1]
 				if d < 1.35 and d < bd: bd = d; best = k
 			if best != "":
-				held[e.index] = {"b": best, "o": p, "used": false}; flash[best] = 1.0
+				held[e.index] = {"b": best, "o": p, "used": false, "ball": mode == "ball"}; flash[best] = 1.0
 				if best == "pass": pass_pulse = 0
 		else:
 			if e.index == stick_id: stick_id = -1; stick_v = Vector2.ZERO
 			if held.has(e.index):
 				var h: Dictionary = held[e.index]; var d: Vector2 = p - h.o
-				if h.b == "pass": pass_kind = 1 if d.y < -5.0 * unit() else (2 if d.y > 5.0 * unit() else 0); pass_pulse = 2
+				if h.b == "pass" and h.ball: pass_kind = 1 if d.y < -5.0 * unit() else (2 if d.y > 5.0 * unit() else 0); pass_pulse = 2
 				if h.b == "shoot": owner_input.shoot_up_us = owner_input.event_us()
-				if h.b == "skill" and not h.used and mode == "ball": owner_input._flick(Vector2(-owner_input.side_hint, 0))
+				if h.b == "skill" and not h.used and h.ball: owner_input._flick(Vector2(-owner_input.side_hint, 0))
 				held.erase(e.index)
 	elif e is InputEventScreenDrag:
 		if e.index == stick_id:
 			var r := 9.0 * unit(); var d: Vector2 = e.position - stick_o
 			if d.length() > r * 1.25: stick_o += d - d.normalized() * r * 1.25; d = e.position - stick_o      # the base follows the thumb
 			stick_v = d / r
-		elif held.has(e.index) and held[e.index].b == "skill" and not held[e.index].used and mode == "ball":
+		elif held.has(e.index) and held[e.index].b == "skill" and not held[e.index].used and held[e.index].ball:
 			var d: Vector2 = e.position - held[e.index].o
 			if d.length() > 4.2 * unit(): held[e.index].used = true; owner_input._flick(d)
 var owner_input: PlayerInput
@@ -74,12 +78,13 @@ func fill(it: Intent, m: Vector2, inp: PlayerInput) -> Vector2:
 	return m
 
 func _notification(w: int) -> void:
-	if w == NOTIFICATION_APPLICATION_FOCUS_OUT or w == NOTIFICATION_VISIBILITY_CHANGED: held.clear(); stick_id = -1; stick_v = Vector2.ZERO
+	if w in [NOTIFICATION_APPLICATION_FOCUS_OUT, NOTIFICATION_WM_WINDOW_FOCUS_OUT, NOTIFICATION_VISIBILITY_CHANGED]: let_go()
+func let_go() -> void: held.clear(); stick_id = -1; stick_v = Vector2.ZERO; pass_pulse = 0
 func _process(dt: float) -> void:
 	for k in flash: flash[k] = maxf(0.0, flash[k] - dt * 4.0)
 	queue_redraw()
 
-const LABEL := {"ball": ["投籃", "傳球", "花式", "衝刺", "掩護"], "mate": ["—", "要球", "設擋", "衝刺", "—"], "def": ["封阻", "抄截", "防守", "衝刺", "—"], "loose": ["搶板", "撥球", "卡位", "衝刺", "—"]}
+const LABEL := {"ball": ["shoot", "pass", "skill", "sprint", "screen"], "mate": ["", "call", "set", "sprint", ""], "def": ["block", "steal", "guard", "sprint", ""], "loose": ["board", "tip", "box", "sprint", ""]}      # touch.* in text.gd
 func _draw() -> void:
 	var u := unit(); var s := spots(); var w := get_viewport_rect().size
 	var o := stick_o if stick_id >= 0 else Vector2((w.x - 20 * u) if flip else Kit.safe(self).position.x + 17 * u, w.y - 22 * u)
@@ -89,9 +94,9 @@ func _draw() -> void:
 	var i := 0
 	for k: String in NAMES:
 		var t: String = LABEL[mode if LABEL.has(mode) else "ball"][i]; i += 1
-		if t == "—": continue
+		if t == "": continue
 		var c: Vector2 = s[k][0]; var r: float = s[k][1]; var p := on(k); var col := Kit.ORANGE if k == "shoot" else (Kit.TEAL if k == "pass" else Kit.INK)
 		if p: r *= 0.93
 		draw_circle(c, r, Color(col, alpha * (1.25 if p else 0.85))); draw_arc(c, r, 0, TAU, 40, Color(Kit.GOLD if p else Kit.MIST, minf(1.0, alpha * 1.3)), 0.35 * u, true)
 		if flash.get(k, 0.0) > 0.0: draw_arc(c, r + (1.0 - flash[k]) * 4.0 * u, 0, TAU, 40, Color(Kit.GOLD, flash[k]), 0.5 * u, true)
-		Kit.text(self, t, c, int(r * 0.52), Color(Kit.MIST, 0.95))
+		Kit.text(self, Tx.s("touch." + t), c, int(r * 0.52), Color(Kit.MIST, 0.95), null, 1, 0, Kit.INK, r * 1.7)

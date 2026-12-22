@@ -76,7 +76,7 @@ func _rates() -> void:                                   # REQ-PHYS-003: one bas
 
 func _save() -> void:                                    # REQ-SAVE-001: the program may stop at any byte of a save
 	var keep_p := SaveGame.path; var keep := SaveGame.data; var keep_s := SaveGame.status; SaveGame.path = "user://accept_save.json"; var P := SaveGame.path; var r := RandomNumberGenerator.new(); r.seed = 8; var lost := 0; var stages := [0, 0, 0, 0, 0]
-	for p: String in [P, P + ".bak", P + ".tmp", P + ".damaged"]: if FileAccess.file_exists(p): DirAccess.remove_absolute(ProjectSettings.globalize_path(p))
+	for p: String in [P, P + ".bak", P + ".bak2", P + ".tmp", P + ".damaged"]: if FileAccess.file_exists(p): DirAccess.remove_absolute(ProjectSettings.globalize_path(p))
 	SaveGame.data = SaveGame.DEFAULTS.duplicate(true); SaveGame.status = "OK"; SaveGame.data.totals.games = 1; SaveGame.store(); SaveGame.data.totals.games = 2; SaveGame.store(); var last := 2
 	for i in 1000:
 		SaveGame.data.totals.games = last + 1; var s := SaveGame.encode(SaveGame.data); var k := r.randi() % 5; stages[k] += 1; var d := DirAccess.open("user://")

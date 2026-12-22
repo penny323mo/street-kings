@@ -24,5 +24,7 @@ func _draw() -> void:
 	Kit.panel(self, Rect2(r.position + Vector2(5, 5), r.size), Color(0, 0, 0, 0.28)); Kit.panel(self, r, Color(c.lerp(Kit.ORANGE, 1.0 if hot else 0.0), 0.94 if not disabled else 0.45))
 	if hot: Kit.frame(self, r, Kit.MIST, 3.0)
 	var col := Color(Kit.MIST, 1.0 if not disabled else 0.45); var x := r.size.y * 0.22 + 18 + 8 * k if left else r.size.x / 2; var y := r.size.y / 2 - (fsize * 0.38 if sub != "" else 0.0)
-	Kit.text(self, label, Vector2(x, y), fsize, col, null, 0 if left else 1)
-	if sub != "": Kit.text(self, sub, Vector2(x, y + fsize * 0.98), maxi(16, int(fsize * 0.64)), Color(col, 0.85), Kit.body, 0 if left else 1)
+	var w := room(); Kit.text(self, label, Vector2(x, y), fsize, col, null, 0 if left else 1, 0, Kit.INK, w)
+	if sub != "": Kit.text(self, sub, Vector2(x, y + fsize * 0.98), maxi(16, int(fsize * 0.64)), Color(col, 0.85), Kit.body, 0 if left else 1, 0, Kit.INK, w)
+## Width inside the slanted sides, for text that is not at mid height as well.
+func room() -> float: return size.x - size.y * 0.22 - (30.0 if left else size.y * 0.066 + 12.0)

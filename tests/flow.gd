@@ -8,7 +8,7 @@ func ok(c: bool, n: String, info := "") -> void:
 	if not c: fails += 1; print("FAIL ", n, " ", info)
 func _initialize() -> void:
 	SaveGame.path = "user://test_flow.json"
-	for x: String in ["", ".bak", ".tmp", ".damaged"]: if FileAccess.file_exists(SaveGame.path + x): DirAccess.remove_absolute(ProjectSettings.globalize_path(SaveGame.path + x))
+	for x: String in ["", ".bak", ".bak2", ".tmp", ".damaged"]: if FileAccess.file_exists(SaveGame.path + x): DirAccess.remove_absolute(ProjectSettings.globalize_path(SaveGame.path + x))
 	_go.call_deferred()
 func _find(n: Node, l: String) -> SlantButton:
 	if n is SlantButton and n.label.begins_with(l) and not n.is_queued_for_deletion(): return n
@@ -90,7 +90,9 @@ func _go() -> void:
 	var t: Dictionary = SaveGame.data.duplicate(true); ok(SaveGame.store(), "store"); SaveGame.load_all(); ok(norm(SaveGame.data) == norm(t), "save round trip"); ok(SaveGame.status == "OK", "status", SaveGame.status)
 	SaveGame.store(); var f := FileAccess.open(SaveGame.path, FileAccess.WRITE); f.store_string("{broken"); f.close(); SaveGame.load_all(); ok(SaveGame.status == "BACKUP" and SaveGame.data.totals.games == t.totals.games, "a damaged save falls back to the backup", SaveGame.status)
 	for x: String in ["", ".bak"]: f = FileAccess.open(SaveGame.path + x, FileAccess.WRITE); f.store_string("zz not json"); f.close()
-	SaveGame.load_all(); ok(SaveGame.status == "RESET" and SaveGame.data.totals.games == 0 and FileAccess.file_exists(SaveGame.path + ".damaged"), "both damaged: defaults, damaged file kept", SaveGame.status)
+	SaveGame.load_all(); ok(SaveGame.status == "BACKUP" and SaveGame.data.totals.games == t.totals.games, "two damaged: the second backup keeps the progress", SaveGame.status)
+	for x: String in ["", ".bak", ".bak2"]: f = FileAccess.open(SaveGame.path + x, FileAccess.WRITE); f.store_string("zz not json"); f.close()
+	SaveGame.load_all(); ok(SaveGame.status == "RESET" and SaveGame.data.totals.games == 0 and FileAccess.file_exists(SaveGame.path + ".damaged"), "all three damaged: defaults, damaged file kept", SaveGame.status)
 	f = FileAccess.open(SaveGame.path, FileAccess.WRITE); f.store_string(JSON.stringify({"v": 99, "sum": "x", "body": "{}"})); f.close(); SaveGame.load_all(); ok(SaveGame.status == "FUTURE" and not SaveGame.store(), "a newer save is never overwritten", SaveGame.status)
 	var odd := SaveGame.merge(SaveGame.DEFAULTS, {"settings": {"music": "loud", "sfx": 1}, "extra": 5, "totals": 3}); ok(odd.settings.music == 0.7 and odd.settings.sfx == 1.0 and not odd.has("extra") and odd.totals is Dictionary, "wrong types are ignored")
 	print("flow: %d checks, %d failed" % [done, fails]); quit(1 if fails else 0)

@@ -1,8 +1,9 @@
 class_name SaveGame
-## One JSON save with a version, a checksum and a backup copy. A damaged file falls back to the backup, then to defaults.
-const VERSION := 1
+## One JSON save with a version, a checksum and two older copies. A damaged file falls back to the newer copy, then to the older one, then to defaults.
+const VERSION := 2                         # 1: up to 1.0.0-rc.1. 2: two languages
+const COPIES := ["", ".bak", ".bak2"]      # newest first
 const DEFAULTS := {
-	"settings": {"music": 0.7, "sfx": 0.9, "shake": 1.0, "timing": true, "offset_ms": 0.0, "ball": "classic", "touch_size": 1.0, "touch_alpha": 0.55, "flip": false, "quality": 1, "fps": false, "text": 1.0, "level": 1, "binds": {}, "assist": false, "fx": true},
+	"settings": {"music": 0.7, "sfx": 0.9, "shake": 1.0, "timing": true, "offset_ms": 0.0, "ball": "classic", "touch_size": 1.0, "touch_alpha": 0.55, "flip": false, "quality": 1, "auto_quality": true, "fps": false, "text": 1.0, "level": 1, "binds": {}, "assist": false, "fx": true, "lang": "zh"},
 	"last": {"mode": 3, "me": "lok", "mates": [], "court": "macau", "time": 180, "target": 11, "off": 0, "def": 0, "std": false},
 	"flags": {"tutorial": false},
 	"totals": {"games": 0, "wins": 0, "pts": 0, "fgm": 0, "fga": 0, "tpm": 0, "tpa": 0, "reb": 0, "ast": 0, "stl": 0, "blk": 0, "tov": 0, "dunk": 0, "perfect": 0, "best_pts": 0, "streak": 0, "best_streak": 0},
@@ -10,6 +11,7 @@ const DEFAULTS := {
 static var path := "user://save.json"
 static var data: Dictionary = DEFAULTS.duplicate(true)
 static var status := "NEW"                 # NEW, OK, BACKUP, RESET, FUTURE
+static var failed := false                 # a write did not reach the disk; the application warns and clears it
 
 ## Keeps only known keys of the right type, so an old or hand-edited save can never crash the game.
 static func merge(base: Dictionary, got: Dictionary) -> Dictionary:
@@ -32,27 +34,77 @@ static func decode(s: String) -> Dictionary:
 	if j.parse(s) != OK or not j.data is Dictionary: return {"ok": false, "why": "PARSE"}
 	var o: Dictionary = j.data
 	if not (o.get("body") is String and o.get("sum") is String and o.get("v") is float): return {"ok": false, "why": "SHAPE"}
+	if int(o.v) < 1: return {"ok": false, "why": "SHAPE"}
 	if int(o.v) > VERSION: return {"ok": false, "why": "FUTURE"}
 	if String(o.body).sha256_text() != o.sum: return {"ok": false, "why": "CHECKSUM"}
 	var b := JSON.new()
 	if b.parse(o.body) != OK or not b.data is Dictionary: return {"ok": false, "why": "PARSE"}
-	return {"ok": true, "data": merge(DEFAULTS, b.data)}
+	return {"ok": true, "data": legal(merge(DEFAULTS, migrate(b.data, int(o.v))))}
+
+## Brings the content of an older save up to date, one version at a time. A new version adds one step here and never changes the earlier ones.
+static func migrate(d: Dictionary, from: int) -> Dictionary:
+	for v in range(from, VERSION):
+		match v:
+			1: if d.get("settings") is Dictionary and not d.settings.has("lang"): d.settings["lang"] = "zh"       # version 1 spoke Chinese only, so its player keeps Chinese whatever the default becomes
+	return d
+
+## Every value inside its range and every name known, whatever a file or a code says. A bad field becomes its default; the fields around it are kept.
+static func legal(d: Dictionary) -> Dictionary:
+	var z := DEFAULTS; var ids: Array = Roster.LIST.map(func(c: Dictionary) -> String: return c.id); var ways := {"music": [0, 1], "sfx": [0, 1], "shake": [0, 1], "offset_ms": [-200, 200], "touch_size": [0.8, 1.3], "touch_alpha": [0.1, 1], "quality": [0, 2], "text": [1, 1.5], "level": [0, 4]}
+	for k: String in ways: if not _in(d.settings[k], ways[k][0], ways[k][1]): d.settings[k] = z.settings[k]
+	if not Career.BALLS.any(func(b: Dictionary) -> bool: return b.id == d.settings.ball): d.settings.ball = z.settings.ball
+	if not d.settings.lang in Tx.LANGS: d.settings.lang = z.settings.lang
+	for k: Variant in d.settings.binds.keys(): if not PlayerInput.KEYS.has(k) or not _in(d.settings.binds[k], 1, 1 << 30): d.settings.binds.erase(k)
+	var kinds := {"made": [TYPE_BOOL], "body": [TYPE_STRING], "traits": [TYPE_ARRAY], "style": [TYPE_FLOAT, TYPE_INT], "kit": [TYPE_FLOAT, TYPE_INT], "name": [TYPE_FLOAT, TYPE_INT]}      # values are checked by MyPlayer.saved
+	for k: Variant in d.mine.keys(): if not kinds.has(k) or not typeof(d.mine[k]) in kinds[k]: d.mine.erase(k)
+	ids.append(MyPlayer.ID)
+	var l: Dictionary = d.last; var span := {"mode": [1, 3], "time": [30, 1200], "target": [1, 99], "off": [0, 2], "def": [0, 2]}
+	for k: String in span: if not _in(l[k], span[k][0], span[k][1]): l[k] = z.last[k]
+	if not l.me in ids or l.me == MyPlayer.ID and not d.mine.get("made", false): l.me = z.last.me
+	if not Career.COURT_NEED.has(l.court): l.court = z.last.court
+	var seen := [l.me]
+	for m: Variant in l.mates: if m is String and m in ids and m != MyPlayer.ID and not m in seen: seen.append(m)
+	if seen.size() != l.mates.size() + 1 or seen.size() > 3: l.mates = []
+	for k: String in d.totals: if not _in(d.totals[k], 0, 1e9): d.totals[k] = 0
+	if not _in(d.htc.best, 0, 1e6): d.htc.best = 0
+	d.career = _known(d.career, func(k: String) -> bool: return k.is_valid_int() and str(int(k)) == k and int(k) >= 0 and int(k) < Career.STAGES.size(), 0, 3)
+	d.challenges = _known(d.challenges, func(k: String) -> bool: return Career.CHALLENGES.any(func(c: Dictionary) -> bool: return c.id == k), 1, 1)
+	d.chem = _known(d.chem, func(k: String) -> bool: var p := k.split("+"); return p.size() == 2 and p[0] in ids and p[1] in ids and p[0] < p[1], 0, 99)
+	for k: Variant in d.chars.keys():
+		var c: Variant = d.chars[k]
+		if not k in ids or not c is Dictionary: d.chars.erase(k); continue
+		var up := _known(c.get("up") if c.get("up") is Dictionary else {}, func(x: String) -> bool: return x in Career.GROW, 1, Career.GROW_MAX); var used := 0
+		for x: String in up: used += up[x]
+		if used > Career.GROW_TOTAL: up = {}; used = 0
+		var pts: int = int(c.points) if _in(c.get("points"), 0, Career.GROW_TOTAL - used) else 0; var got: int = int(c.earned) if _in(c.get("earned"), used, Career.GROW_TOTAL) else used + pts
+		d.chars[k] = {"points": got - used, "earned": got, "up": up}      # every point earned is either spent or free, so unreadable training is given back
+	return d
+static func _in(v: Variant, lo: float, hi: float) -> bool: return (v is float or v is int) and v >= lo and v <= hi
+static func _known(d: Dictionary, good: Callable, lo: int, hi: int) -> Dictionary:
+	var r := {}
+	for k: Variant in d: if k is String and good.call(k) and _in(d[k], lo, hi): r[k] = int(d[k])
+	return r
 
 ## A save as one line of text, to move it to another address or device. Same checks as the file.
 static func to_code() -> String: return "SK1." + Marshalls.raw_to_base64(encode(data).to_utf8_buffer().compress(FileAccess.COMPRESSION_GZIP))
 static func from_code(c: String) -> String:               # "" when loaded, else the reason
 	c = c.strip_edges().replace(" ", "").replace("\n", "")
-	if not c.begins_with("SK1.") or c.length() > 200000: return "這不是存檔碼"
+	if not c.begins_with("SK1.") or c.length() > 200000: return Tx.s("code.not")
 	var raw := Marshalls.base64_to_raw(c.substr(4)) if c.length() % 4 == 0 and c.length() > 40 else PackedByteArray()
-	if raw.size() < 20 or raw[0] != 0x1f or raw[1] != 0x8b: return "存檔碼不完整"
-	var r := decode(raw.decompress_dynamic(1 << 20, FileAccess.COMPRESSION_GZIP).get_string_from_utf8())
-	if not r.ok: return "存檔碼來自較新的版本" if r.why == "FUTURE" else "存檔碼不完整"
-	data = r.data; status = "OK"; store(); return ""
+	if raw.size() < 20 or raw[0] != 0x1f or raw[1] != 0x8b: return Tx.s("code.broken")
+	var size := raw.decode_u32(raw.size() - 4)               # gzip ends with the length of its content. decompress_dynamic() never returns when the data stops early, so the length is given
+	if size < 1 or size > 1 << 20: return Tx.s("code.broken")
+	var r := decode(raw.decompress(size, FileAccess.COMPRESSION_GZIP).get_string_from_utf8())
+	if not r.ok: return Tx.s("code.newer") if r.why == "FUTURE" else Tx.s("code.broken")
+	var was := data; var st := status; data = r.data; status = "OK"
+	if st == "FUTURE" and FileAccess.file_exists(path): DirAccess.copy_absolute(ProjectSettings.globalize_path(path), ProjectSettings.globalize_path(path + ".newer"))
+	if store(): return ""
+	data = was; status = st; failed = false; return Tx.s("code.unwritten")
 
 static func load_all() -> void:
 	data = DEFAULTS.duplicate(true); status = "NEW"
 	var seen := false
-	for p: String in [path, path + ".bak"]:
+	for p: String in COPIES.map(func(x: String) -> String: return path + x):
 		if not FileAccess.file_exists(p): continue
 		seen = true
 		var r := decode(FileAccess.get_file_as_string(p))
@@ -62,12 +114,18 @@ static func load_all() -> void:
 		status = "RESET"                    # keep the damaged file for diagnosis instead of overwriting it
 		DirAccess.rename_absolute(ProjectSettings.globalize_path(path), ProjectSettings.globalize_path(path + ".damaged"))
 
+## False when nothing was written. Real failures also raise the flag "failed", so no caller can lose progress in silence.
 static func store() -> bool:
 	if status == "FUTURE": return false     # written by a newer version: never overwrite
+	var done := _write(); failed = not done; return done
+static func _good(p: String) -> bool: return FileAccess.file_exists(p) and decode(FileAccess.get_file_as_string(p)).ok
+static func _write() -> bool:
 	var f := FileAccess.open(path + ".tmp", FileAccess.WRITE)
 	if f == null: return false
 	f.store_string(encode(data)); f.close()
 	if not decode(FileAccess.get_file_as_string(path + ".tmp")).ok: return false
 	var d := DirAccess.open(path.get_base_dir())
-	if FileAccess.file_exists(path) and decode(FileAccess.get_file_as_string(path)).ok: d.rename(path, path + ".bak")
+	if _good(path):                         # only readable files move down, so a damaged one never pushes out a good copy
+		if _good(path + ".bak"): d.rename(path + ".bak", path + ".bak2")
+		d.rename(path, path + ".bak")
 	return d.rename(path + ".tmp", path) == OK

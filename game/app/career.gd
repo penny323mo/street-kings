@@ -1,33 +1,41 @@
 class_name Career
-## Structured play: the street road (12 stages), hold the court, challenges, character growth, chemistry and unlocks.
+## Structured play: the street road (12 stages), hold the court, challenges, character growth, chemistry and unlocks. Names and descriptions are in game/data/text.gd.
 const STAGES := [
-	{"t": "街口熱身", "n": 1, "lv": 0, "court": "macau", "away": ["mika"], "target": 7, "goal": ["pts", 7, "自己取 7 分"]},
-	{"t": "兄弟搭檔", "n": 2, "lv": 0, "court": "macau", "away": ["mika", "rocco"], "target": 9, "goal": ["ast", 2, "2 次助攻"]},
-	{"t": "騎樓三人賽", "n": 3, "lv": 1, "court": "macau", "away": ["mika", "imani", "chiu"], "target": 11, "goal": ["reb", 3, "3 個籃板"]},
-	{"t": "舊城之戰", "n": 3, "lv": 1, "court": "macau", "away": ["rocco", "imani", "bao"], "target": 11, "goal": ["stl", 1, "1 次抄截"], "boss": true},
-	{"t": "碼頭夜場", "n": 3, "lv": 1, "court": "harbor", "away": ["mika", "rocco", "bao"], "target": 11, "goal": ["tpm", 1, "投入 1 個三分"]},
-	{"t": "貨櫃單挑", "n": 1, "lv": 2, "court": "harbor", "away": ["rocco"], "target": 9, "goal": ["perfect", 2, "2 次完美出手"]},
-	{"t": "潮汐快攻", "n": 3, "lv": 2, "court": "harbor", "away": ["lok", "imani", "chiu"], "target": 0, "time": 120, "goal": ["pts", 6, "兩分鐘內取 6 分"]},
-	{"t": "碼頭之王", "n": 3, "lv": 2, "court": "harbor", "away": ["rocco", "chiu", "bao"], "target": 15, "goal": ["ast", 3, "3 次助攻"], "boss": true},
-	{"t": "晨光天台", "n": 2, "lv": 3, "court": "rooftop", "away": ["imani", "bao"], "target": 11, "goal": ["blk", 1, "1 次封阻"]},
-	{"t": "高樓三分戰", "n": 3, "lv": 3, "court": "rooftop", "away": ["lok", "mika", "chiu"], "target": 15, "goal": ["tpm", 2, "投入 2 個三分"]},
-	{"t": "宿敵單挑", "n": 1, "lv": 4, "court": "rooftop", "away": ["imani"], "target": 11, "goal": ["tov", -1, "失誤不多於 1 次"]},
-	{"t": "街頭王者", "n": 3, "lv": 4, "court": "rooftop", "away": ["rocco", "imani", "bao"], "target": 21, "goal": ["pts", 8, "自己取 8 分"], "boss": true}]
+	{"n": 1, "lv": 0, "court": "macau", "away": ["mika"], "target": 7, "goal": ["pts", 7]},
+	{"n": 2, "lv": 0, "court": "macau", "away": ["mika", "rocco"], "target": 9, "goal": ["ast", 2]},
+	{"n": 3, "lv": 1, "court": "macau", "away": ["mika", "imani", "chiu"], "target": 11, "goal": ["reb", 3]},
+	{"n": 3, "lv": 1, "court": "macau", "away": ["rocco", "imani", "bao"], "target": 11, "goal": ["stl", 1], "boss": true},
+	{"n": 3, "lv": 1, "court": "harbor", "away": ["mika", "rocco", "bao"], "target": 11, "goal": ["tpm", 1]},
+	{"n": 1, "lv": 2, "court": "harbor", "away": ["rocco"], "target": 9, "goal": ["perfect", 2]},
+	{"n": 3, "lv": 2, "court": "harbor", "away": ["lok", "imani", "chiu"], "target": 0, "time": 120, "goal": ["pts", 6]},
+	{"n": 3, "lv": 2, "court": "harbor", "away": ["rocco", "chiu", "bao"], "target": 15, "goal": ["ast", 3], "boss": true},
+	{"n": 2, "lv": 3, "court": "rooftop", "away": ["imani", "bao"], "target": 11, "goal": ["blk", 1]},
+	{"n": 3, "lv": 3, "court": "rooftop", "away": ["lok", "mika", "chiu"], "target": 15, "goal": ["tpm", 2]},
+	{"n": 1, "lv": 4, "court": "rooftop", "away": ["imani"], "target": 11, "goal": ["tov", -1]},
+	{"n": 3, "lv": 4, "court": "rooftop", "away": ["rocco", "imani", "bao"], "target": 21, "goal": ["pts", 8], "boss": true}]
 const CHALLENGES := [
-	{"id": "tri3", "t": "神射手", "d": "單場投入 3 個三分", "k": "tpm", "n": 3}, {"id": "ast5", "t": "穿針引線", "d": "單場 5 次助攻", "k": "ast", "n": 5}, {"id": "reb6", "t": "籃下霸主", "d": "單場 6 個籃板", "k": "reb", "n": 6},
-	{"id": "blk3", "t": "禁區鐵門", "d": "單場 3 次封阻", "k": "blk", "n": 3}, {"id": "stl3", "t": "快手", "d": "單場 3 次抄截", "k": "stl", "n": 3}, {"id": "perf5", "t": "節拍大師", "d": "單場 5 次完美出手", "k": "perfect", "n": 5},
-	{"id": "dunk2", "t": "起飛", "d": "單場 2 次入樽", "k": "dunk", "n": 2}, {"id": "pts11", "t": "一人球隊", "d": "單場取 11 分", "k": "pts", "n": 11}, {"id": "clean", "t": "滴水不漏", "d": "三對三零失誤勝出", "k": "clean", "n": 1},
-	{"id": "lead8", "t": "大比數", "d": "贏對手 8 分以上", "k": "lead", "n": 8}, {"id": "l4", "t": "擊敗球王", "d": "在球王難度勝出", "k": "level", "n": 4}, {"id": "htc5", "t": "守擂五關", "d": "守擂連勝 5 場", "k": "streak", "n": 5}]
-const BALLS := [{"id": "classic", "t": "經典橙", "need": 0, "a": "db4d12", "b": "1a0d0d"}, {"id": "teal", "t": "海水藍", "need": 4, "a": "1fa39a", "b": "0c2430"}, {"id": "gold", "t": "鍍金", "need": 12, "a": "e8b42e", "b": "4a2c08"}, {"id": "night", "t": "夜光紫", "need": 20, "a": "5a35b8", "b": "7ff5ea"}, {"id": "king", "t": "王者紅", "need": 30, "a": "c02a2a", "b": "f4d27a"}]
+	{"id": "tri3", "k": "tpm", "n": 3}, {"id": "ast5", "k": "ast", "n": 5}, {"id": "reb6", "k": "reb", "n": 6},
+	{"id": "blk3", "k": "blk", "n": 3}, {"id": "stl3", "k": "stl", "n": 3}, {"id": "perf5", "k": "perfect", "n": 5},
+	{"id": "dunk2", "k": "dunk", "n": 2}, {"id": "pts11", "k": "pts", "n": 11}, {"id": "clean", "k": "clean", "n": 1},
+	{"id": "lead8", "k": "lead", "n": 8}, {"id": "l4", "k": "level", "n": 4}, {"id": "htc5", "k": "streak", "n": 5}]
+const BALLS := [{"id": "classic", "need": 0, "a": "db4d12", "b": "1a0d0d"}, {"id": "teal", "need": 4, "a": "1fa39a", "b": "0c2430"}, {"id": "gold", "need": 12, "a": "e8b42e", "b": "4a2c08"}, {"id": "night", "need": 20, "a": "5a35b8", "b": "7ff5ea"}, {"id": "king", "need": 30, "a": "c02a2a", "b": "f4d27a"}]
+const CLEAR_WIN := 4                       # points ahead for the third star of a stage
 const COURT_NEED := {"macau": 0, "harbor": 4, "rooftop": 12}
 const GROW_MAX := 8                        # largest gain of one rating
 const GROW_TOTAL := 30                     # points one character can spend, reached after about 15 matches
-const GROW := [["speed", "速度"], ["handle", "運球"], ["passing", "傳球"], ["mid", "中投"], ["three", "三分"], ["layup", "上籃"], ["dunk", "入樽"], ["defense", "防守"], ["steal", "抄截"], ["block", "封阻"], ["rebound", "籃板"], ["vertical", "彈跳"]]
+const GROW := ["speed", "handle", "passing", "mid", "three", "layup", "dunk", "defense", "steal", "block", "rebound", "vertical"]
 const CARDS := [
-	{"id": "legs", "t": "輕功鞋", "d": "全隊速度、加速 +5", "k": {"speed": 5, "accel": 5}}, {"id": "range", "t": "準星", "d": "全隊三分、中投 +6", "k": {"three": 6, "mid": 6}}, {"id": "wall", "t": "鐵閘", "d": "全隊防守、封阻 +7", "k": {"defense": 7, "block": 7}},
-	{"id": "glass", "t": "籃板手套", "d": "全隊籃板、彈跳 +7", "k": {"rebound": 7, "vertical": 7}}, {"id": "silk", "t": "絲滑", "d": "全隊運球、傳球 +7", "k": {"handle": 7, "passing": 7}}, {"id": "rim", "t": "破框", "d": "全隊上籃、入樽 +7", "k": {"layup": 7, "dunk": 7}}, {"id": "thief", "t": "三隻手", "d": "全隊抄截 +10", "k": {"steal": 10}}]
+	{"id": "legs", "k": {"speed": 5, "accel": 5}}, {"id": "range", "k": {"three": 6, "mid": 6}}, {"id": "wall", "k": {"defense": 7, "block": 7}},
+	{"id": "glass", "k": {"rebound": 7, "vertical": 7}}, {"id": "silk", "k": {"handle": 7, "passing": 7}}, {"id": "rim", "k": {"layup": 7, "dunk": 7}}, {"id": "thief", "k": {"steal": 10}}]
 
 static func d() -> Dictionary: return SaveGame.data
+static func goal_text(i: int) -> String:
+	var s: Dictionary = STAGES[i]; var g: Array = s.goal; return Tx.s("goal.pts_timed", [g[1], int(s.time / 60.0)]) if g[0] == "pts" and s.has("time") else Tx.s("goal." + g[0], [absi(g[1])])
+static func challenge_title(c: Dictionary) -> String: return Tx.s("chal_t." + c.id)
+static func challenge_text(c: Dictionary) -> String: return Tx.s("chal_d." + c.id, [c.n])
+static func card_title(id: String) -> String: return Tx.s("card_t." + id)
+static func card_text(c: Dictionary) -> String: return Tx.s("card_d." + c.id, [c.k.values()[0]])
+static func names(ids: Array) -> String: return Tx.s("list").join(ids.map(Roster.title))
 static func stars() -> int:
 	var n := 0
 	for k in d().career: n += int(d().career[k])
@@ -78,20 +86,20 @@ static func _met(k: String, n: int, st: Dictionary, s: MatchSim, cfg: Dictionary
 static func settle(cfg: Dictionary, s: MatchSim) -> Array:           # lines shown on the results screen
 	var out := []; var st: Dictionary = s.stats[0]; var won := s.winner == 0; var before := stars()
 	var id: String = cfg.home[0]; var c := sheet(id); var gain: int = mini(GROW_TOTAL - c.earned, 2 if won else 1)
-	if gain > 0: c.points += gain; c.earned += gain; put(id, c); out.append(["訓練點 +%d" % gain, "%s　可在「角色」提升能力" % Roster.by_id(id).name])
+	if gain > 0: c.points += gain; c.earned += gain; put(id, c); out.append([Tx.s("line.points", [gain]), Tx.s("line.points_d", [Roster.title(id)])])
 	for i in range(1, cfg.home.size()):
 		var a := chem(id, cfg.home[i]); var p := pair(id, cfg.home[i]); d().chem[p] = mini(int(d().chem.get(p, 0)) + 1, 99)
-		if chem(id, cfg.home[i]) > a: out.append(["默契提升", "%s 與 %s 去到 %d 級" % [Roster.by_id(id).name, Roster.by_id(cfg.home[i]).name, a + 1]])
+		if chem(id, cfg.home[i]) > a: out.append([Tx.s("line.chem"), Tx.s("line.chem_d", [Roster.title(id), Roster.title(cfg.home[i]), a + 1])])
 	if cfg.kind == "career":
 		var g: Array = STAGES[cfg.stage].goal; var hit := _met(g[0], g[1], st, s, cfg); var n := 0
-		if won: n = 1 + int(hit) + int(s.score[0] - s.score[1] >= 4)
+		if won: n = 1 + int(hit) + int(s.score[0] - s.score[1] >= CLEAR_WIN)
 		var old := int(d().career.get(str(cfg.stage), 0)); d().career[str(cfg.stage)] = maxi(old, n)
-		out.append(["★".repeat(n) + "☆".repeat(3 - n), "勝出　%s（%s）　贏 4 分以上" % [g[2], "達成" if hit else "未達成"]])
+		out.append(["★".repeat(n) + "☆".repeat(3 - n), Tx.s("line.stage", [goal_text(cfg.stage), Tx.s("line.met") if hit else Tx.s("line.unmet"), CLEAR_WIN])])
 	for x in CHALLENGES:
-		if not d().challenges.has(x.id) and _met(x.k, x.n, st, s, cfg): d().challenges[x.id] = 1; out.append(["挑戰完成", "%s：%s" % [x.t, x.d]])
+		if not d().challenges.has(x.id) and _met(x.k, x.n, st, s, cfg): d().challenges[x.id] = 1; out.append([Tx.s("line.challenge"), Tx.s("line.challenge_d", [challenge_title(x), challenge_text(x)])])
 	var now := stars()
-	for k: String in COURT_NEED: if before < COURT_NEED[k] and now >= COURT_NEED[k]: out.append(["解鎖球場", Stage.COURTS[k].name])
-	for b in BALLS: if before < b.need and now >= b.need: out.append(["解鎖籃球", b.t])
+	for k: String in COURT_NEED: if before < COURT_NEED[k] and now >= COURT_NEED[k]: out.append([Tx.s("line.court"), Tx.s("court." + k)])
+	for b in BALLS: if before < b.need and now >= b.need: out.append([Tx.s("line.ball"), Tx.s("ball." + b.id)])
 	return out
 
 # ---------------------------------------------------------------- hold the court
@@ -103,8 +111,25 @@ static func run_match(r: Dictionary) -> Dictionary:
 	if away.size() > home.size() and r.me == MyPlayer.ID: away.erase(MyPlayer.look())          # not against a twin
 	while away.size() > home.size(): away.remove_at(rng.randi() % away.size())
 	var lv := mini(4, int(r.streak) / 2 + (1 if r.streak > 0 else 0)); var open: Array = COURT_NEED.keys().filter(court_open)
-	return {"kind": "htc", "run": r, "home": home, "away": away, "level": lv, "mate_level": 3, "boost": maxi(0, int(r.streak) - 7), "time": 120, "target": 7, "court": open[rng.randi() % open.size()], "names": ["擂主", "第 %d 隊" % (int(r.streak) + 1)]}
+	return {"kind": "htc", "run": r, "home": home, "away": away, "level": lv, "mate_level": 3, "boost": maxi(0, int(r.streak) - 7), "rules": RuleSet.make("hold"), "court": open[rng.randi() % open.size()]}
+## Up to three cards, each with its title t and description d.
 static func offer(r: Dictionary) -> Array:
 	var rng := RandomNumberGenerator.new(); rng.seed = int(r.seed) + int(r.streak) * 31; var l := CARDS.filter(func(c: Dictionary) -> bool: return not c.id in r.cards); var o := []
-	while o.size() < 3 and not l.is_empty(): o.append(l.pop_at(rng.randi() % l.size()))
+	while o.size() < 3 and not l.is_empty(): var c: Dictionary = l.pop_at(rng.randi() % l.size()).duplicate(); c.t = card_title(c.id); c.d = card_text(c); o.append(c)
 	return o
+## What to expect from the next opponents of a run (REQ-CORE-012): one player, the rating that stands out most, and an answer to it. Read from the same line-up and the same
+## ratings the match will use. A different opponent, with a different kind of strength, is the topic of each match, so the advice changes during a run.
+const SKILL_KIND := {"three": "outside", "mid": "outside", "speed": "drive", "handle": "drive", "layup": "drive", "dunk": "drive", "block": "block", "steal": "hands", "defense": "lock", "rebound": "glass", "passing": "pass"}
+static func scout(r: Dictionary) -> Dictionary:           # {away, level, id, key, value, average, kind}
+	var m := run_match(r); var all := []
+	for id: String in m.away:
+		var c := boosted(Roster.by_id(id), m.boost)
+		for k: String in SKILL_KIND: all.append({"id": id, "key": k, "value": c[k], "average": Roster.average(k), "kind": SKILL_KIND[k], "z": (Roster.by_id(id)[k] - Roster.average(k)) / _spread(k)})
+	all.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.z > b.z or a.z == b.z and a.id + a.key < b.id + b.key)
+	var picks := []                         # strongest first: one per opponent, no kind twice
+	for x: Dictionary in all: if picks.all(func(p: Dictionary) -> bool: return p.id != x.id and p.kind != x.kind): picks.append(x)
+	var out: Dictionary = picks[int(r.streak) % picks.size()].duplicate(); out.away = m.away; out.level = m.level; return out
+static func _spread(k: String) -> float:                  # standard deviation of a rating among the characters
+	var a := Roster.average(k); var v := 0.0
+	for d_ in Roster.LIST: v += pow(d_[k] - a, 2.0)
+	return maxf(sqrt(v / Roster.LIST.size()), 1.0)
