@@ -87,6 +87,7 @@ func event(e: Dictionary, sim: MatchSim) -> void:
 		"TAKEOFF": burst(at, Color(0.85, 0.80, 0.74, 0.55), 7, 1.5, 0.14, 0.1, 0.4)
 		"MOVE": if e.get("chain", 1) >= 2: ring(at, [Kit.MIST, Kit.TEAL, Kit.GOLD][clampi(e.chain - 2, 0, 2)], 0.45 + 0.15 * e.chain); burst(at, Color(0.85, 0.80, 0.74, 0.5), 5, 1.6, 0.11, 0.1, 0.35)
 		"ANKLES": var o: PlayerSim = sim.players[e.on]; var q := Vector3(o.pos.x, 0.06, o.pos.y); burst(q, Color(0.88, 0.84, 0.78, 0.7), 14, 2.6, 0.17, 0.2, 0.5); rays(q + Vector3(0, 1.0, 0), 12, 0.45, 0.22, 3.0, 0.022, [Kit.GOLD], 0.3)
+		"SHOVE": var o2: PlayerSim = sim.players[e.on]; burst(Vector3((o2.pos.x + sim.players[e.who].pos.x) * 0.5, 1.15, (o2.pos.y + sim.players[e.who].pos.y) * 0.5), Color(1.0, 0.93, 0.80, 0.7), 9, 2.4, 0.09, 0.3, 0.3)
 		"CLUTCH": rays(b, 10, 0.16, 0.16, 2.4, 0.016, [Kit.TEAL, Color.WHITE], 0.24)
 		"EURO": burst(at, Color(0.85, 0.80, 0.74, 0.55), 9, 2.2, 0.14, 0.1, 0.4)
 		"ULT": ult_fx(at, e.kind)

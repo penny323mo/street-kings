@@ -165,8 +165,15 @@ func pass_safety(m: MatchSim, from: PlayerSim, to: PlayerSim, kind := 0) -> floa
 	for o in m.opp_team(from.team):
 		var u := clampf((o.pos - a).dot(b - a) / (l * l), 0.0, 1.0)
 		var gap := (a + (b - a) * u).distance_to(o.pos + o.vel * 0.12)
-		if kind == 1 and u < 0.78 and u > 0.12: gap += 1.1         # lob goes over
-		if u < 0.06: gap += 0.45
+		if kind == 1:                                      # a lob goes over him only where it is really higher than his hands
+			var tt := l / speed; var top := minf(to.reach - 0.15, 2.3); var ts := tt * u; var y0: float = from.data.height * 0.68
+			var y: float = y0 + ((top - y0) / tt + 0.5 * Court.G * tt) * ts - 0.5 * Court.G * ts * ts
+			if y > o.reach + 0.10 and u < 0.85: continue
+			if a.distance_to(o.pos) < BallPlay.CLOSE and u * l + 0.40 > speed / 60.0 * BallPlay.slip_pass(from) and gap < 0.70: worst = minf(worst, 0.25); continue
+		if a.distance_to(o.pos) < BallPlay.CLOSE:                     # my own man: do I get it round him?
+			var past := u * l + 0.40 > speed / 60.0 * BallPlay.slip_pass(from)
+			if past and gap < 0.60 and kind == 0: worst = minf(worst, 0.25)
+			continue
 		var dt := maxf(gap - 0.50, 0.0) / 4.6 + 0.16 - (u * l / speed) * 0.62
 		worst = minf(worst, 1.0 / (1.0 + exp(-(dt - 0.05) / 0.05)))
 	return worst * (0.97 if l < 7.5 else 0.90)
@@ -174,9 +181,10 @@ func pass_safety(m: MatchSim, from: PlayerSim, to: PlayerSim, kind := 0) -> floa
 ## The computer times a long shot a little worse than a short one, so the open twelve-footer has its use.
 static func far_nerves(d: float) -> float: return lerpf(0.72, 1.14, clampf((d - 3.0) / 4.0, 0.0, 1.0))
 func shot_value(m: MatchSim, q: Mind, p: PlayerSim, at: Vector2, c: float) -> float:
-	var d := at.length()
+	var d := at.length(); var fed := p.fed(m.tick + 30)
+	if m.owner >= 0 and m.owner != p.id and m.players[m.owner].team == p.team: fed = clampf((m.players[m.owner].data.passing - 60) / 35.0, 0.0, 1.0)          # the shot he would get from this passer
 	if d < 2.1:
-		var mk := clampf(0.96 - 0.75 * c - 0.0025 * (80 - p.data.layup), 0.1, 0.97)
+		var mk := clampf(0.96 - 0.75 * c - 0.0025 * (80 - p.data.layup) + 0.06 * fed, 0.1, 0.97)
 		return mk * 2.0 + (1.0 - mk) * 0.28 * 0.9
 	var three := Court.is_three(at)
 	var r: float = p.data.three if three else p.data.mid
@@ -186,7 +194,7 @@ func shot_value(m: MatchSim, q: Mind, p: PlayerSim, at: Vector2, c: float) -> fl
 	var mk := 0.0
 	for k in 3:
 		var w: float = [pp, pg - pp, 1.0 - pg][k]
-		mk += w * (Shooting.make_bad(d, c) if k == 2 else 1.0) * Shooting.make_prob(0.0 if k == 2 else minf(Shooting.sigma(d, k, c) * Shooting.skill(r) * (1.0 + 0.07 * p.vel.length()), 1.0))
+		mk += w * (Shooting.make_bad(d, c) if k == 2 else 1.0) * Shooting.make_prob(0.0 if k == 2 else minf(Shooting.sigma(d, k, c) * Shooting.under(r, c) * (1.0 - BallPlay.FEED * fed) * (1.0 + 0.07 * p.vel.length()), 1.0))
 	return mk * (3.0 if three else 2.0) + (1.0 - mk) * 0.22 * 0.9
 
 func pick(options: Array, temp: float) -> Dictionary:        # softmax over the best three

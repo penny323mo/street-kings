@@ -396,7 +396,7 @@ static func _launch_move(m: MatchSim, p: PlayerSim) -> void:
 	if p.act == Act.SIDE: d.to = int(p.info.side)
 	if p.act == Act.SPIN: d.T = su + 14; d.to = -hand
 	d.h0 = BallPlay.dribble_height(m, p); BallPlay._plan_release(m)
-	m.emit("MOVE", p.id, {"act": p.act, "chain": p.chain, "place": p.info.get("place", false)})
+	m.emit("MOVE", p.id, {"act": p.act, "chain": p.chain, "place": p.info.get("place", false), "sig": p.info.get("sig", false)})
 
 static func _dribble_move(m: MatchSim, p: PlayerSim) -> void:
 	var tm: Array = PlayerSim.TIMING[p.act]
@@ -445,7 +445,7 @@ static func _punish(m: MatchSim, p: PlayerSim, fw: Vector2, side: Vector2) -> vo
 		var d := o.pos - p.pos
 		if d.length() > 2.6 or d.normalized().dot(fw) < -0.1: continue
 		var weight := o.right() * o.lean + o.vel * 0.13
-		var edge := clampf((p.data.handle - o.data.defense + 45) / 90.0, 0.0, 1.0)
+		var edge := clampf((p.data.handle - o.data.defense + 36) / 72.0, 0.0, 1.0)
 		var wrong := -weight.dot(side)
 		if place:                                       # he has to sit and guess: a little later on his feet, a little less settled
 			o.balance = maxf(0.0, o.balance - (0.10 + 0.10 * edge) * link); o.slow = maxi(o.slow, int(lerpf(1.0, 4.0, edge) * link))

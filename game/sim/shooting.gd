@@ -28,6 +28,9 @@ static func sigma(d: float, tc: int, c: float) -> float: return maxf(0.02, _cell
 
 static func skill(r: float) -> float: return (1.45 - 0.0065 * r) / 0.995
 
+## A great shooter needs a little room: with a hand in his face most of what sets him apart is gone, so somebody has to make him that room (CR-021).
+static func under(r: float, c: float) -> float: var k := skill(r); return k if k >= 1.0 else lerpf(k, 1.0, 0.8 * clampf(c / 0.7, 0.0, 1.0))
+
 static func sigma_cap(d: float) -> float: return minf(1.0, maxf(0.12, (d - 0.3) / 2.5))
 
 static func trunc_gauss(rng: RandomNumberGenerator) -> float: return clampf(rng.randfn(), -2.5, 2.5)

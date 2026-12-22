@@ -222,8 +222,8 @@
   "licence": "CC0 1.0 (base); project-owned (the rest)"
  },
  "chars/bao.skm": {
-  "size": 534916,
-  "sha256": "50f16ed645efff2e83ab7a53d2d273e0a02eb9347d485e7a3ba56a198a716bac",
+  "size": 547260,
+  "sha256": "a31670d0ae197a2a8b5646b079627ae173531d1c20dcb7f14a95a22c912f8f1e",
   "source": "Blender Studio Human Base Meshes v1.4.1 body topology, reshaped, dressed and painted by tools/pipeline/build_chars.py",
   "licence": "CC0 1.0 (base); project-owned (the rest)"
  },
@@ -240,8 +240,8 @@
   "licence": "CC0 1.0 (base); project-owned (the rest)"
  },
  "chars/chiu.skm": {
-  "size": 566728,
-  "sha256": "6badf514c65ebe2d058d3177c0aad10d8082c16ed25184cd816f12f003fa271f",
+  "size": 576772,
+  "sha256": "54c9ee85cdd4fcc02d1967338c2057e92e6253c9d30d4a5b85192e9edfcd71b1",
   "source": "Blender Studio Human Base Meshes v1.4.1 body topology, reshaped, dressed and painted by tools/pipeline/build_chars.py",
   "licence": "CC0 1.0 (base); project-owned (the rest)"
  },
@@ -258,8 +258,8 @@
   "licence": "CC0 1.0 (base); project-owned (the rest)"
  },
  "chars/imani.skm": {
-  "size": 613892,
-  "sha256": "f7f13f47f54dad8e6b5a1a762fd50ec2feb83982acbb05b1662e568411de3e26",
+  "size": 606396,
+  "sha256": "07a8817fc4435d859e24a2f4e9a23ff108f439fe55767a6c330b4d72f9564021",
   "source": "Blender Studio Human Base Meshes v1.4.1 body topology, reshaped, dressed and painted by tools/pipeline/build_chars.py",
   "licence": "CC0 1.0 (base); project-owned (the rest)"
  },
@@ -276,8 +276,8 @@
   "licence": "CC0 1.0 (base); project-owned (the rest)"
  },
  "chars/lok.skm": {
-  "size": 592200,
-  "sha256": "06f1e7c681816de6a1e75f4ee52f36fb3efe5051d5d22d38886acf1904b56aaa",
+  "size": 594728,
+  "sha256": "62d3625210410921c8963e79780f60f3f3b5c123bd6b1b0f4a6b66f25563b807",
   "source": "Blender Studio Human Base Meshes v1.4.1 body topology, reshaped, dressed and painted by tools/pipeline/build_chars.py",
   "licence": "CC0 1.0 (base); project-owned (the rest)"
  },
@@ -294,8 +294,8 @@
   "licence": "CC0 1.0 (base); project-owned (the rest)"
  },
  "chars/mika.skm": {
-  "size": 581328,
-  "sha256": "a32042f432ce7d53e60ac267d1c04105e56cd321a3416fe63b337321e3964f2b",
+  "size": 575268,
+  "sha256": "aaf7a73b6a775462618876f9a6d5bb089ca2660ee3c9480d74e7426b1b72b696",
   "source": "Blender Studio Human Base Meshes v1.4.1 body topology, reshaped, dressed and painted by tools/pipeline/build_chars.py",
   "licence": "CC0 1.0 (base); project-owned (the rest)"
  },
@@ -312,8 +312,8 @@
   "licence": "CC0 1.0 (base); project-owned (the rest)"
  },
  "chars/rocco.skm": {
-  "size": 514544,
-  "sha256": "8fb8f9bf9c1f791c0e23c946f6204b9fa4e3a90d43d13c21e9d9938cdf3e022a",
+  "size": 511444,
+  "sha256": "3655b014f3e02d38a6531deeb2224a47c9d789d5ec06333ae706832eb1485612",
   "source": "Blender Studio Human Base Meshes v1.4.1 body topology, reshaped, dressed and painted by tools/pipeline/build_chars.py",
   "licence": "CC0 1.0 (base); project-owned (the rest)"
  },
@@ -397,19 +397,19 @@
  },
  "fonts/num.ttf": {
   "size": 29836,
-  "sha256": "25376fc7ff29f4a4a092544287b9c87b57e61d7adddce75cb34c4abd947e7446",
+  "sha256": "0fc05b4c40f2a946400f28644a09bd9ca69dadfd11a5e806fb48d7d4d1709e80",
   "source": "Anton / Barlow Condensed (Google Fonts), subset",
   "licence": "SIL OFL 1.1"
  },
  "fonts/ui.ttf": {
-  "size": 186460,
-  "sha256": "06631441521bf01f99f5282f1e0f3f168aa146992572f8d6ac6a7b9c9e2c5af6",
+  "size": 189484,
+  "sha256": "831f022eb7fa25ac5ecdd690b8820a6ae65115cd3fee158ee78615a8d42c25b9",
   "source": "Noto Sans TC (Google Fonts), subset",
   "licence": "SIL OFL 1.1"
  },
  "fonts/ui_bold.ttf": {
-  "size": 186248,
-  "sha256": "219238db1a1800de995f324fd305f27ccc4bbc3bc656a0587a1949b6184a3465",
+  "size": 189268,
+  "sha256": "d76970059f29a8450cbb009520792d7dcfd7f7cddf8091bf2f64dfb2d3a56669",
   "source": "Noto Sans TC (Google Fonts), subset",
   "licence": "SIL OFL 1.1"
  },

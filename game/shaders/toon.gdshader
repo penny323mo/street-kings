@@ -7,6 +7,7 @@ uniform vec3 ambient : source_color = vec3(0.16, 0.15, 0.21);
 uniform vec3 rim_col : source_color = vec3(1.0, 0.78, 0.55);
 uniform float rim_amount = 0.35;
 uniform vec4 flash : source_color = vec4(1.0, 1.0, 1.0, 0.0);
+uniform float cast = 1.0;                         // 0 on the face: hair would throw a ragged stain on the forehead
 uniform vec3 kit = vec3(0.0, 1.0, 1.0);          // hue turn, saturation, value: printed cloth only (upper 3/4 of the atlas)
 vec3 dye(vec3 c) {
 	float hi = max(c.r, max(c.g, c.b)), d = hi - min(c.r, min(c.g, c.b)), h = 0.0;
@@ -25,7 +26,7 @@ void fragment() {
 }
 void light() {
 	float d = dot(NORMAL, LIGHT);
-	float k = smoothstep(-0.02, 0.06, d) * mix(1.0, smoothstep(0.35, 0.65, ATTENUATION), LIGHT_IS_DIRECTIONAL ? 1.0 : 0.0);
+	float k = smoothstep(-0.02, 0.06, d) * mix(1.0, smoothstep(0.35, 0.65, ATTENUATION), LIGHT_IS_DIRECTIONAL ? cast : 0.0);
 	if (LIGHT_IS_DIRECTIONAL) DIFFUSE_LIGHT += mix(shade_tint, vec3(1.0), k) * LIGHT_COLOR / PI;
 	else DIFFUSE_LIGHT += smoothstep(0.0, 0.5, d) * ATTENUATION * LIGHT_COLOR / PI;
 }

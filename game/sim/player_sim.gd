@@ -70,12 +70,14 @@ var chain_last := -1
 var energy := 0.0                  # 0..100, fills the signature move (Ult)
 var ult := 0                       # ticks left of it
 var mark := 0                      # ticks left of a shot made easier by a master pass
+var feed := 0.0                    # 0..1 how well the last pass set him up; worth something until feed_to
+var feed_to := -1
 var broke := -9999                 # tick of the last time he was shaken off
 var stumbled := -9999              # possession id of the last stumble suffered
 
 func setup(i: int, team_: int, d: Dictionary) -> void:
 	id = i; team = team_; data = d
-	vmax = lerpf(5.6, 7.0, (d.speed - 25) / 74.0)
+	vmax = lerpf(5.5, 7.1, (d.speed - 25) / 74.0)
 	acc = lerpf(8.4, 10.6, (d.accel - 25) / 74.0)
 	reach = d.height * 0.88 + d.wingspan * 0.46
 	grab = lerpf(reach, 2.62, 0.5)
@@ -86,6 +88,8 @@ func setup(i: int, team_: int, d: Dictionary) -> void:
 
 func fwd() -> Vector2: return Court.dir(face)
 func right() -> Vector2: var f := fwd(); return Vector2(-f.y, f.x)      # right hand side in (x, z) seen from above
+## A pass from a real playmaker comes on time and into the shooting pocket: the shot after it is steadier (CR-021).
+func fed(tick: int) -> float: return feed if tick <= feed_to else 0.0
 func tired() -> float: return clampf((30.0 - stamina) / 30.0, 0.0, 1.0)
 func busy() -> bool: return act != Act.NONE
 func total(a: int) -> int: var q: Array = TIMING[a]; return q[0] + q[1] + q[2]
