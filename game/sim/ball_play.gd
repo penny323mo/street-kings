@@ -37,6 +37,13 @@ static func hold_point(p: PlayerSim) -> Vector3:
 		if d < 0.0: at -= (BallSolver._contact(at)[0] as Vector3) * d
 	return at
 
+## A caught ball travels with the body and comes round the shoulder to the chest: never through the head, never left behind by a runner. t = share of the rest of the way.
+static func _bring_in(m: MatchSim, p: PlayerSim, to: Vector3, t: float) -> Vector3:
+	var o := Vector3(p.pos.x, p.y, p.pos.y); var c := m.ball.pos + Vector3(p.pos.x - p.was.x, p.vy * Court.TICK if p.air else 0.0, p.pos.y - p.was.y) - o; var g := to - o
+	var a0 := wrapf(atan2(c.x, c.z) - p.face, -PI, PI); var a1 := wrapf(atan2(g.x, g.z) - p.face, -PI, PI); var a := lerpf(a0, a1, minf(1.0, t * 1.8)); var side := smoothstep(0.5, 1.2, absf(a))
+	var r := maxf(lerpf(Vector2(c.x, c.z).length(), Vector2(g.x, g.z).length(), t), 0.34 * side if c.y < p.data.height + Court.R else 0.0)
+	return o + Vector3(sin(p.face + a) * r, lerpf(c.y, g.y, t * (1.0 - 0.7 * side)), cos(p.face + a) * r)
+
 static func give(m: MatchSim, p: PlayerSim) -> void:
 	var gained: bool = m.owner != p.id
 	m.owner = p.id; m.last_touch = p.id; m.from_shot = false; m.passing = {}; m.shot = {}
@@ -240,7 +247,7 @@ static func update(m: MatchSim) -> void:
 			var h := hold_point(p)
 			if m.hold_blend > 0:
 				m.hold_blend -= 1
-				h = m.ball.pos.lerp(h, 1.0 / (m.hold_blend + 1.0))
+				h = _bring_in(m, p, h, 1.0 / (m.hold_blend + 1.0))
 			m.ball.vel = (h - m.ball.pos) / Court.TICK; m.ball.pos = h
 		if not m.cleared and Court.beyond_arc(p.pos) > 0.2 and Court.beyond_arc(Court.flat(m.ball.pos)) > 0.0:
 			m.cleared = true; m.emit("CLEARED", p.id)

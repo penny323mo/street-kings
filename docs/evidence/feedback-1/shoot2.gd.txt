@@ -1,0 +1,28 @@
+extends SceneTree
+# what one press of SHOOT leads to, with the match as the player has it. hold = ticks the button stays down
+var F := {}
+func _initialize() -> void:
+	for c: Array in [["plain", false, 0, 3], ["sprinting", true, 0, 3], ["let go of sprint, then shoot", true, 0, 6], ["cross then shoot after 0.15 s", false, Intent.Skill.CROSS, 9], ["cross then shoot after 0.3 s", false, Intent.Skill.CROSS, 18], ["spin then shoot after 0.2 s", false, Intent.Skill.SPIN, 12]]:
+		for hold: int in [5, 28]:
+			var out := {}; var lat := []
+			for i in 60:
+				var run := MatchRunner.new(); root.add_child(run); run.set_physics_process(false); run.start(Roster.LIST.slice(0, 3), Roster.LIST.slice(3, 6), [3, 1, 1, 1, 1, 1], 100 + i, {"human": 0})
+				var pi := PlayerInput.new(); pi.device = "touch"; var clk := {"n": 0}; pi.clock = func() -> int: clk.n += 1; return clk.n * 16667
+				run.human_input = func(it: Intent) -> void: it.move = F.mv; it.sprint = F.sp; it.skill = F.sk; it.shoot = F.sh; it.call_screen = false; pi.has_ball = run.sim.owner == 0; pi._keep(it); pi._auto(it, pi._tick_us())
+				pi.me = run.sim.players[0]; var m := run.sim; var ev := []; run.happened.connect(func(e: Dictionary) -> void: if e.get("who", -1) == 0: ev.append([m.tick, e.type, e.get("why", "")]))
+				F = {"mv": Vector2(0.4, 0.5), "sp": false, "sk": 0, "sh": false}; var t0 := -1
+				for k in 2400:
+					run.tick(); var p := m.players[0]; F.mv = Vector2(-p.pos.x, 5.8 - p.pos.y).limit_length(1.0)
+					if m.owner == 0 and m.cleared and m.phase == MatchSim.Phase.LIVE and m.bstate == MatchSim.B.DRIBBLE and p.act == 0 and p.pos.length() > 5.0 and k % 7 == i % 7: t0 = m.tick; break
+				var res := "no ball"
+				if t0 >= 0:
+					ev.clear(); res = "nothing"
+					for j in 90:
+						F = {"mv": Vector2(0.7, -0.1) if j < c[3] else Vector2.ZERO, "sp": c[1] and j < (3 if c[0].begins_with("let") else 99), "sk": c[2] if j < 2 else 0, "sh": j >= c[3] and j < c[3] + hold}
+						run.tick()
+						for e: Array in ev:
+							if res == "nothing" and e[0] - t0 > c[3] and e[1] in ["SHOT", "EXPIRED", "CANCELLED", "PUMP", "REJECTED", "DRIVE", "STEAL"]: res = e[1] + str(e[2]); if e[1] == "SHOT": lat.append(e[0] - t0 - c[3])
+						if res != "nothing": break
+				out[res] = out.get(res, 0) + 1; run.free(); pi.free()
+			lat.sort(); print("%-30s button down %3d ms -> %s   press to release %s ms" % [c[0], hold * 1000 / 60, out, str(int(lat[lat.size() / 2] * 16.7)) if lat.size() else "-"])
+	quit()

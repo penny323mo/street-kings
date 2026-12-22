@@ -42,20 +42,32 @@ func _ready() -> void:
 	P = rest.duplicate(); Q = rest.duplicate()
 	net.mesh = nm; var m := mat(Color("f6f2e8")); m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; m.cull_mode = BaseMaterial3D.CULL_DISABLED; net.material_override = m; add_child(net); _draw_net()
 
-func hit(v: float) -> void: shake = maxf(shake, clampf(v * 0.012, 0.0, 0.07)); awake = 1.5
-func pull(force: float) -> void: shake = 0.07 * force; awake = 1.5
+func hit(v: float) -> void: shake = maxf(shake, clampf(v * 0.012, 0.0, 0.07)); awake = 2.0; _kick(Vector3(0, -0.25 * clampf(v, 0.0, 3.0), 0.12 * clampf(v, 0.0, 3.0)))
+func pull(force: float) -> void: shake = 0.07 * force; awake = 2.5; _kick(Vector3(0, -3.2, 1.4) * force)
+## Gives the free part of the net a speed, more the lower it hangs.
+func _kick(v: Vector3) -> void: for k in range(COLS, P.size()): Q[k] -= v * STEP * (float(k / COLS) / (ROWS - 1))
+const STEP := 1.0 / 120.0                                 # cords move in fixed small steps, so the net looks the same at 30 and at 60 frames a second
+var spare := 0.0
+var ball_l := Vector3.INF
 func step(ball: Vector3, vel: Vector3, dt: float) -> void:
 	shake *= exp(-dt * 7.0); rim_node.rotation.x = sin(Time.get_ticks_msec() * 0.045) * shake
-	if ball.distance_to(Vector3(0, 2.85, 0)) < 0.7: awake = 1.4
+	if ball_l == Vector3.INF or ball.distance_to(ball_l) > 2.0: ball_l = ball
+	var from := ball_l; ball_l = ball
+	if minf(ball.distance_to(Vector3(0, 2.85, 0)), from.distance_to(Vector3(0, 2.85, 0))) < 0.7: awake = 2.0
 	if awake <= 0.0: return
-	awake -= dt
-	var h := minf(dt, 0.02)
-	for k in range(COLS, P.size()):
-		var v := (P[k] - Q[k]) * 0.93; Q[k] = P[k]; var p := P[k] + v + (rest[k] - P[k]) * minf(38.0 * h, 0.5) + Vector3(0, -3.0 * h * h, 0)
-		var d := p - ball; var l := d.length(); var rr := Court.R + 0.008
-		if l < rr and l > 0.001: p = ball + d / l * rr; p.y += clampf(vel.y, -9.0, 9.0) * h * 0.30
-		P[k] = p
+	awake -= dt; spare = minf(spare + dt, 0.1); var n := int(spare / STEP); spare -= n * STEP
+	for i in n: _cords(from.lerp(ball, (i + 1.0) / n), vel)
 	_draw_net()
+## One small step: soft springs towards the hanging shape (stiff at the ring, loose at the bottom) and the ball, which spreads the cords and drags them down with it.
+func _cords(ball: Vector3, vel: Vector3) -> void:
+	var inside := ball.y < Court.HOOP_Y + 0.05 and ball.y > Court.HOOP_Y - LEN - 0.16 and Vector2(ball.x, ball.z).length() < Court.RIM_C; var rr := Court.R + 0.022
+	for k in range(COLS, P.size()):
+		var u := float(k / COLS) / (ROWS - 1); var v := (P[k] - Q[k]) * 0.968; Q[k] = P[k]
+		var p := P[k] + v + (rest[k] - P[k]) * lerpf(2600.0, 420.0, sqrt(u)) * STEP * STEP
+		var d := p - ball; var l := d.length()
+		if inside and absf(d.y) < 0.17: p.y += clampf(vel.y, -9.0, 5.0) * STEP * 0.20 * u * (1.0 - absf(d.y) / 0.17)
+		if l < rr and l > 0.001: p = ball + d / l * rr
+		P[k] = rest[k] + (p - rest[k]).limit_length(0.05 + 0.17 * u)
 func _draw_net() -> void:
 	nm.clear_surfaces(); nm.surface_begin(Mesh.PRIMITIVE_TRIANGLES)
 	for j in ROWS - 1:

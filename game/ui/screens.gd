@@ -182,7 +182,8 @@ func _s_settings() -> void:
 	head(Tx.s("menu.settings")); var S: Dictionary = SaveGame.data.settings; var a := area(); var x := a.position.x + 20; var x2 := maxf(size.x / 2 + 20, x + 560); var y := a.position.y + 82; var vol := [Tx.s("off"), "20%", "40%", "60%", "80%", "100%"]; var yn := [Tx.s("off"), Tx.s("on")]; const LW := 160.0
 	var put := func(k: String, v: Variant) -> void: S[k] = v; main.apply_settings(); SaveGame.store()
 	first = pick(Tx.s("set.music"), x, y, vol, roundi(S.music * 5), func(i: int) -> void: put.call("music", i / 5.0), 480, LW); pick(Tx.s("set.sfx"), x, y + 62, vol, roundi(S.sfx * 5), func(i: int) -> void: put.call("sfx", i / 5.0), 480, LW)
-	pick(Tx.s("set.quality"), x, y + 124, Tx.row("quality.", range(3)), S.quality, func(i: int) -> void: put.call("quality", i), 480, LW); pick(Tx.s("set.shake"), x, y + 186, [Tx.s("off"), Tx.s("shake.1"), Tx.s("shake.2")], roundi(S.shake * 2), func(i: int) -> void: put.call("shake", i / 2.0), 480, LW)
+	var ql := func(q: int) -> String: return Tx.s("set.quality_n", [Tx.s("quality." + str(q)), roundi(DisplayServer.window_get_size().y * AutoQuality.scale_for(q + 2, DisplayServer.window_get_size().y))])
+	var qb := pick(Tx.s("set.quality"), x, y + 124, range(3).map(ql), S.quality, func(i: int) -> void: S.auto_quality = false; put.call("quality", i); go("settings", "quality"), 480, LW); pick(Tx.s("set.shake"), x, y + 186, [Tx.s("off"), Tx.s("shake.1"), Tx.s("shake.2")], roundi(S.shake * 2), func(i: int) -> void: put.call("shake", i / 2.0), 480, LW)
 	pick(Tx.s("set.text"), x, y + 248, Tx.row("size.", range(3)), roundi((S.text - 1.0) / 0.2), func(i: int) -> void: put.call("text", 1.0 + i * 0.2), 480, LW); pick(Tx.s("set.fps"), x, y + 310, yn, int(S.fps), func(i: int) -> void: put.call("fps", i == 1), 480, LW)
 	pick(Tx.s("set.timing"), x2, y, yn, int(S.timing), func(i: int) -> void: put.call("timing", i == 1), 480, LW); var of := [-50, -25, 0, 25, 50, 75, 100]; pick(Tx.s("set.offset"), x2, y + 62, of.map(func(v: int) -> String: return Tx.s("set.ms", [v])), maxi(of.find(int(S.offset_ms)), 0), func(i: int) -> void: put.call("offset_ms", float(of[i])), 480, LW)
 	var sz := [0.8, 0.9, 1.0, 1.15, 1.3]; pick(Tx.s("set.touch_size"), x2, y + 124, sz.map(func(v: float) -> String: return "%d%%" % roundi(v * 100)), maxi(sz.find(S.touch_size), 0), func(i: int) -> void: put.call("touch_size", sz[i]), 480, LW)
@@ -192,7 +193,8 @@ func _s_settings() -> void:
 	if str(ctx) == "lang": first = lg
 	pick(Tx.s("set.auto_quality"), x, y + 434, yn, int(S.auto_quality), func(i: int) -> void: put.call("auto_quality", i == 1), 480, LW)
 	lab(build_text(), Vector2(x, a.end.y - 30), 16, Kit.GREY); btn(Tx.s("set.wipe"), Vector2(x2, y + 434), func() -> void: go("wipe"), Vector2(300, 50), "", Kit.RED).fsize = 20
-	btn(Tx.s("set.keys"), Vector2(x2 + 320, y + 434), func() -> void: go("keys"), Vector2(160, 50)).fsize = 20
+	if str(ctx) == "quality": first = qb
+	if main.input.device != "touch": btn(Tx.s("set.keys"), Vector2(x2 + 320, y + 434), func() -> void: go("keys"), Vector2(160, 50)).fsize = 20
 func build_text() -> String:
 	var t := FileAccess.get_file_as_string("res://build_info.json") if FileAccess.file_exists("res://build_info.json") else ""; var i: Variant = JSON.parse_string(t) if t != "" else null; var dg := ""
 	if OS.has_feature("web"): dg = str(JavaScriptBridge.eval("window.__digest || ''")).left(12)

@@ -46,6 +46,7 @@ var elbow_u := [Vector3.ZERO, Vector3.ZERO]  # shoulder to hand when elbow was s
 var fdt := 0.016
 var foot_last := [Vector3.INF, Vector3.INF]
 var foot_lift := [0.0, 0.0]
+var twist := 0.0                            # turn of the chest towards a ball that is coming, in rad
 var claim := 0.0                            # 0..1: a loose ball is about to be in reach
 var scoop := 0.0                            # 0 upright, 1 bent down to a ball on the floor
 var own_t := 9.0                            # seconds since this player got the ball
@@ -216,7 +217,10 @@ func _body(m: MatchSim, p: PlayerSim, pos: Vector3, face: float, ball: Vector3, 
 	scoop = lerpf(scoop, 0.0 if p.air else near * clampf((1.05 - bd.y) / 0.9, 0.0, 1.0), 1.0 - exp(-dt * 14.0))
 	var soon := smoothstep(2.6, 1.3, Vector2(bd.x, bd.z).length()) * float(m.owner < 0 and (m.phase == MatchSim.Phase.LIVE and not m.bstate in [MatchSim.B.PASS, MatchSim.B.SCORING] and (m.bstate != MatchSim.B.SHOT or m.ball.vel.y < 0.0) or m.phase == MatchSim.Phase.CHECK and m.handler(m.offense).id == p.id))
 	claim = soon * smoothstep(p.reach + 2.8, p.reach + 1.5, bd.y) * (0.0 if has or p.act in [Act.STUMBLE, Act.FALL, Act.CELEBRATE] else 1.0)
-	pose[1] = Quaternion(Vector3(1, 0, 0), scoop * 0.75) * tilt * pose[1]
+	var taking: bool = m.passing.get("to", -1) == p.id and m.bstate == MatchSim.B.PASS and ball.distance_to(pos) < 5.0 or has and own_t < 0.22
+	var to_ball := wrapf(atan2(bd.x, bd.z) - face, -PI, PI) if Vector2(bd.x, bd.z).length() > 0.12 else 0.0
+	twist = lerpf(twist, clampf(to_ball, -0.95, 0.95) * (1.0 if taking else claim), 1.0 - exp(-dt * 13.0))          # the chest turns to the ball, so the arms do not have to go behind it
+	pose[1] = Quaternion(Vector3.UP, twist) * Quaternion(Vector3(1, 0, 0), scoop * 0.75) * tilt * pose[1]
 	if key == "loco" and has: hips.y -= 0.035 * crouch
 	var target := ball
 	if has: target = Vector3(0, 2.6, 0) if p.act in [Act.SHOT, Act.LAYUP, Act.DUNK, Act.PUMP] else Vector3(0, 1.6, 2.0)
@@ -286,6 +290,11 @@ func _ik(a: int, target: Vector3, w: float, axis: Vector3) -> void:
 	gp[a + 1] = ne; gp[a + 2] = nh; g[a + 2] = hq
 	if axis != Vector3.DOWN: elbow_v[0 if a < R_ARM else 1] = g[0].inverse() * (ne - s).normalized()
 
+## A reaching hand stays beside or in front of the body: a point behind it is brought round to the side.
+func _front(c: Vector3, pos: Vector3, face: float) -> Vector3:
+	var d := c - pos; var a := wrapf(atan2(d.x, d.z) - face, -PI, PI); var b := clampf(a, -1.45, 1.45); if a == b: return c
+	var l := Vector2(d.x, d.z).length(); return pos + Vector3(sin(face + b) * l, d.y, cos(face + b) * l)
+
 func _arms(m: MatchSim, p: PlayerSim, pos: Vector3, face: float, ball: Vector3, dt: float, has: bool) -> void:
 	var fw := Vector3(sin(face), 0, cos(face)); var rt := Vector3(-fw.z, 0, fw.x)       # right hand side
 	var R := Court.R + 0.012
@@ -331,13 +340,13 @@ func _arms(m: MatchSim, p: PlayerSim, pos: Vector3, face: float, ball: Vector3, 
 		elif p.act == Act.REBOUND and p.t > 2: w = 1.0; c = pos + fw * 0.26 + rt * 0.14 * sg + Vector3.UP * (p.reach - 0.02); n = (fw * 0.4 - rt * sg).normalized(); f = Vector3.UP
 		elif p.act == Act.STEAL: w = 1.0 if k == 1 else 0.0; c = pos + fw * 0.62 + rt * 0.05 + Vector3.UP * clampf(ball.y, 0.55, 1.2); n = (Vector3.DOWN * 0.6 - rt).normalized(); f = fw
 		elif claim > 0.1 and ball.y - pos.y > 0.9:            # both hands go up to a rebound
-			w = claim; c = Vector3(ball.x, minf(ball.y, pos.y + p.reach + 0.05), ball.z); n = (-rt * sg + fw * 0.25).normalized(); f = Vector3.UP; fast = 22.0
+			w = claim; c = _front(Vector3(ball.x, minf(ball.y, pos.y + p.reach + 0.05), ball.z), pos, face); n = (-rt * sg + fw * 0.25).normalized(); f = Vector3.UP; fast = 22.0
 		elif p.hands_up: w = 0.9; c = pos + fw * 0.30 + rt * 0.24 * sg + Vector3.UP * (p.reach - 0.12); n = fw; f = Vector3.UP; fast = 14.0
 		elif p.screening: w = 0.9; c = pos + fw * 0.17 + rt * 0.07 * sg + Vector3.UP * p.data.height * 0.56; n = -fw; f = -rt * sg
 		elif p.stance: w = 0.65; c = pos + fw * 0.34 + rt * 0.52 * sg + Vector3.UP * p.data.height * (0.62 if k == 0 else 0.50); n = (fw - rt * sg * 0.2).normalized(); f = (rt * sg * 0.7 + Vector3.UP * 0.7).normalized(); fast = 10.0
 		elif m.passing.get("to", -1) == p.id and m.bstate == MatchSim.B.PASS:
 			var meet := smoothstep(3.6, 1.7, ball.distance_to(pos + Vector3.UP * p.data.height * 0.7))          # the hands go to meet the ball
-			w = 0.9 + 0.1 * meet; c = (pos + fw * 0.42 + rt * 0.13 * sg + Vector3.UP * p.data.height * 0.72).lerp(ball, meet); n = (fw * (1.0 - meet) - rt * sg * (0.4 + meet)).normalized(); f = (Vector3.UP + fw * meet).normalized(); fast = 12.0 + 22.0 * meet
+			w = 0.9 + 0.1 * meet; c = (pos + fw * 0.42 + rt * 0.13 * sg + Vector3.UP * p.data.height * 0.72).lerp(_front(ball, pos, face), meet); n = (fw * (1.0 - meet) - rt * sg * (0.4 + meet)).normalized(); f = (Vector3.UP + fw * meet).normalized(); fast = 12.0 + 22.0 * meet
 		elif scoop > 0.25 and not has: w = scoop; c = ball if ball.distance_to(gp[a]) < 1.3 else pos + fw * 0.6 + rt * 0.15 * sg + Vector3.UP * 0.35; n = (-rt * sg + Vector3.DOWN * 0.3).normalized(); f = (fw + Vector3.DOWN * 0.5).normalized(); fast = 14.0
 		elif p.calling > 0 and m.offense == p.team and k == 1: w = 0.9; c = pos + rt * 0.22 + fw * 0.1 + Vector3.UP * (p.reach - 0.22); n = fw; f = Vector3.UP; fast = 9.0
 		elif p.act == Act.CELEBRATE and sty.cele > 0:
@@ -372,7 +381,9 @@ func _arms(m: MatchSim, p: PlayerSim, pos: Vector3, face: float, ball: Vector3, 
 					var sh_ := gap.normalized() * over; stretch += sh_
 					for i in NB: gp[i] += sh_
 			_ik(a, goal, ik_w[k], Vector3.UP)
-			var x := ik_f[k] as Vector3 * -sg; var y: Vector3 = -(ik_n[k] as Vector3)
+			var fd: Vector3 = ik_f[k]; var nd: Vector3 = ik_n[k]; var fore := (gp[a + 2] - gp[a + 1]).normalized(); var bent := fore.angle_to(fd); var most := 1.45 if p.act == Act.SHOT else 1.22
+			if bent > most and bent < PI - 0.02: fd = fore.slerp(fd, most / bent).normalized(); nd = (nd - fd * nd.dot(fd)).normalized()          # a wrist bends 70 degrees, a shooter's a little more
+			var x := fd * -sg; var y := -nd
 			var hq := Basis(x, y, x.cross(y)).orthonormalized().get_rotation_quaternion()
 			g[a + 2] = g[a + 2].slerp(hq, ik_w[k])
 		else:                                                 # remember where the clip holds the elbow, so that taking over the arm starts from there

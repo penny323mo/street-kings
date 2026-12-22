@@ -87,7 +87,7 @@ func start_match(c: Dictionary) -> void:
 	if add > 0: away = away.map(Career.boosted.bind(add))
 	_build(home, away, levels, int(c.get("seed", randi())), opts, c.get("court", "macau"))
 	if AutoQuality.capped() and not cap_told: cap_told = true; screens.toast(Tx.s("fps.tip", [roundi(AutoQuality.cap())]), 6.0)
-	tape = Tape.new(); run.happened.connect(func(e: Dictionary) -> void: tape.note(e, run.sim)); input.me = run.sim.players[0]; input.latch = 0
+	tape = Tape.new(); run.happened.connect(func(e: Dictionary) -> void: tape.note(e, run.sim)); input.me = run.sim.players[0]; input.drop(); input.reset_clock()
 	sound.bind(run); sound.play_music("game"); sound.ambience(true)
 	hud.bind(run, view); hud.visible = true; hud.training = c.kind in ["practice", "tutorial"]; hud.names = team_names(c)
 	touch.visible = DisplayServer.is_touchscreen_available() or OS.has_feature("mobile")
@@ -108,7 +108,7 @@ func _on(e: Dictionary) -> void:
 
 func _physics_process(_d: float) -> void:
 	if run == null or demo: return
-	var s := run.sim; var rx := s.players[0].right().x; input.side_hint = float(s.db.get("hand", 1)) * (1.0 if rx >= 0.0 else -1.0)
+	var s := run.sim; var rx := s.players[0].right().x; input.has_ball = s.owner == 0; input.side_hint = float(s.db.get("hand", 1)) * (1.0 if rx >= 0.0 else -1.0)
 	touch.mode = "ball" if s.owner == 0 else ("loose" if s.owner < 0 and s.passing.is_empty() else ("mate" if s.owner >= 0 and s.players[s.owner].team == 0 or s.owner < 0 and s.offense == 0 else "def"))
 
 func _process(dt: float) -> void:
@@ -137,7 +137,7 @@ func pause() -> void:
 	if demo or over_t >= 0.0 or paused: return
 	paused = true; get_tree().paused = true; screens.go("pause")
 func resume() -> void:
-	paused = false; get_tree().paused = false; input.skill_q = 0; input.shoot_was = false; touch.let_go()
+	paused = false; get_tree().paused = false; input.drop(); input.reset_clock(); touch.let_go()
 	if screens.current != "none": screens.go("none")
 ## From the pause menu. A hold-the-court run does not survive either way out.
 func restart() -> void:

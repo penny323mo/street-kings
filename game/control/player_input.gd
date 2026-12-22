@@ -100,14 +100,57 @@ func fill(it: Intent) -> void:
 	if touch != null and touch.visible: m = touch.fill(it, m, self)
 	it.move = m.limit_length(1.0)
 	if skill_q: it.skill = skill_q; skill_q = 0
-	if assist and me != null:
-		if it.shoot and not raw_was: latch = 1
-		raw_was = it.shoot
+	_keep(it)
+	_auto(it, here)
+
+# ---------------------------------------------------------------- presses that would otherwise be lost
+const KEEP := [PlayerSim.Act.CROSS, PlayerSim.Act.HESI, PlayerSim.Act.BEHIND, PlayerSim.Act.SPIN, PlayerSim.Act.STEPBACK, PlayerSim.Act.CATCH, PlayerSim.Act.PUMP]
+var has_ball := false                      # set by the match
+var later := {}                            # the last press made while a dribble move, a catch or a fake was still going on
+var btn_was := false
+var pass_was := false
+var mute := false                          # the button is still down from a press that has done its work
+var fake := false                          # a swipe down on SHOOT: let go at once, a pump fake
+## Is the body busy for longer than the simulation remembers a press?
+func _occupied() -> bool: return me.act in KEEP and (me.info.get("wait", false) or me.act_len - me.t > Moves.BUFFER - 2)
+func waits(b: String) -> bool: return later.get("k", "") == b or b == "shoot" and latch > 0
+func drop() -> void: later = {}; latch = 0; mute = false; fake = false; skill_q = 0; shoot_was = false; btn_was = false; pass_was = false
+func _keep(it: Intent) -> void:
+	var press := it.shoot and not btn_was; btn_was = it.shoot; var pass_press := it.pass_ball and not pass_was; pass_was = it.pass_ball
+	if me == null or not has_ball: later = {}; return
+	if _occupied():
+		if press: later = {"k": "shoot"}
+		elif pass_press: later = {"k": "pass", "kind": it.pass_kind}
+		elif it.skill: later = {"k": "skill", "skill": it.skill}
+		if later.is_empty(): return
+		if later.k == "shoot" and not it.shoot and not assist and device != "touch": later = {}      # with keys, letting go takes the shot back
+		it.shoot = false; it.pass_ball = false; it.skill = 0
+	elif not later.is_empty():
+		match later.k:
+			"shoot":
+				if not it.shoot: latch = 1
+				it.shoot = true; raw_was = true
+				if assist: latch = 1
+			"pass": it.pass_ball = true; it.pass_kind = later.kind
+			"skill": it.skill = later.skill
+		later = {}
+## The shot has been asked for but could still be taken back or turn into a fake.
+func _winding() -> bool: return me.act == PlayerSim.Act.SHOT and (me.info.get("wait", false) or me.t < 9) or me.buffer.get("k", "") == "shoot"
+## Shot assist, and a short tap on the screen: the button is held for the player and let go at a decent moment, never the perfect one.
+func _auto(it: Intent, here: float) -> void:
+	var raw := it.shoot; var done := false
+	if mute:
+		if raw: it.shoot = false
+		else: mute = false
+	elif me != null and (assist or device == "touch"):
+		if assist and raw and not raw_was: latch = 1
+		elif not assist and latch == 0 and has_ball and shoot_was and not raw and _winding(): latch = 1
+		raw_was = raw
 		if latch > 0:
 			latch += 1; it.shoot = true; var waiting: bool = me.info.get("wait", false)
 			if me.act == PlayerSim.Act.SHOT and not waiting:
-				if me.t + 1 >= Moves.ideal(me) + 3: latch = 0; it.shoot = false; shoot_was = false; it.sub_ms = 0.0
-			elif latch > (45 if waiting else 14): latch = 0; it.shoot = raw_was
-	elif shoot_was and not it.shoot and shoot_up_us > 0:
-		it.sub_ms = clampf((shoot_up_us - here) / 1000.0, -70.0, 20.0) - offset_ms
+				if fake and me.t >= 1 or me.t + 1 >= Moves.ideal(me) + 3: latch = 0; it.shoot = false; done = true; mute = raw; it.sub_ms = 0.0
+			elif latch > (45 if waiting else 14): latch = 0; it.shoot = raw
+	if latch == 0: fake = false
+	if not done and not assist and latch == 0 and shoot_was and not it.shoot and shoot_up_us > 0: it.sub_ms = clampf((shoot_up_us - here) / 1000.0, -70.0, 20.0) - offset_ms
 	shoot_was = it.shoot

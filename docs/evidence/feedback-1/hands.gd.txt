@@ -1,0 +1,33 @@
+extends SceneTree
+# where the hands are, seen from the body, while a pass or loose ball comes in and is caught
+func _initialize() -> void: _go.call_deferred()
+func _go() -> void:
+	var tot := {}; var back := {}; var worst := {}; var twist := {}; var ex := []
+	for sd in 6:
+		var run := MatchRunner.new(); root.add_child(run); run.set_physics_process(false); run.start(Roster.LIST.slice(0, 3), Roster.LIST.slice(3, 6), [3, 3, 3, 3, 3, 3], 300 + sd); run.fixed_alpha = 1.0
+		var v := MatchView.new(); root.add_child(v); v.setup(run); v.set_process(false); var m := run.sim; var got := {}
+		for i in 4500:
+			run.tick(); v._process(1.0 / 60.0)
+			for p in m.players:
+				var an: Animator = v.anims[p.id]; var st := ""
+				if m.owner == p.id and got.get(p.id, -1) < 0: got[p.id] = m.tick
+				if m.owner != p.id: got[p.id] = -1
+				if m.bstate == MatchSim.B.PASS and m.passing.get("to", -1) == p.id: st = "pass coming"
+				elif m.owner == p.id and m.tick - got[p.id] < 12: st = "just caught"
+				elif an.claim > 0.1 and m.owner < 0: st = "loose or rebound"
+				elif m.owner == p.id and m.bstate == MatchSim.B.HELD: st = "holding"
+				elif m.owner == p.id: st = "dribbling"
+				else: continue
+				for k in 2:
+					if an.ik_w[k] < 0.5: continue
+					var a: int = Animator.L_ARM + 1 if k == 0 else Animator.R_ARM + 1; var f := p.face; var fw := Vector3(sin(f), 0, cos(f)); var rt := Vector3(-fw.z, 0, fw.x)
+					var h: Vector3 = an.gp[a + 2] - an.gp[a]; var fore: Vector3 = (an.gp[a + 2] - an.gp[a + 1]).normalized(); var up: Vector3 = (an.gp[a + 1] - an.gp[a]).normalized(); var hand_dir: Vector3 = an.g[a + 2] * Vector3(1, 0, 0) * (-1.0 if k == 1 else 1.0)
+					var ahead := h.dot(fw); var bend := rad_to_deg(fore.angle_to(hand_dir)); tot[st] = tot.get(st, 0) + 1
+					if ahead < -0.10: back[st] = back.get(st, 0) + 1
+					if bend > 100: twist[st] = twist.get(st, 0) + 1
+					if ahead < worst.get(st, 9.0): worst[st] = ahead
+					if ahead < -0.25 and st in ["pass coming", "just caught"] and ex.size() < 12 and (ex.is_empty() or ex[-1][1] != p.id or i - ex[-1][3] > 40): ex.append([300 + sd, p.id, st, i, "ahead %.2f" % ahead, "ball angle from face %d" % rad_to_deg(wrapf(Court.yaw(Court.flat(m.ball.pos) - p.pos) - f, -PI, PI)), "speed %.1f" % p.vel.length()])
+		run.free(); v.free()
+	for st: String in tot: print("%-18s hand behind the shoulder %5.1f %%  furthest %.2f m   wrist bent over 100 deg %5.1f %%   of %d" % [st, 100.0 * back.get(st, 0) / tot[st], worst[st], 100.0 * twist.get(st, 0) / tot[st], tot[st]])
+	for e in ex: print(e)
+	quit()

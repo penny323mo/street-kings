@@ -49,14 +49,16 @@ func _on(e: Dictionary) -> void:
 		"AND_ONE": pop(Tx.s("pop.and_one"), Tx.s("plus", [1]), Kit.GOLD, true)
 		"FOUL": pop(Tx.s("pop.foul"), Tx.s("pop.foul_n", [_name(e.who), e.count]), Kit.MIST)
 		"BONUS": pop(Tx.s("pop.bonus"), Tx.s("pop.bonus_d"), Kit.GOLD)
-		"VIOLATION": pop(Tx.s("pop.violation"), Tx.s("pop.violation_d"), Kit.RED)
+		"VIOLATION": pop(Tx.s("pop.clear") if e.get("why", "") == "CLEAR" else Tx.s("pop.violation"), Tx.s("pop.violation_d"), Kit.RED)
 		"OUT": pop(Tx.s("pop.out"), "", Kit.MIST, false, 0.9)
 		"HORN": pop(Tx.s("pop.horn"), "", Kit.GOLD)
+		"GOALTEND": pop(Tx.s("pop.goaltend"), Tx.s("pop.goaltend_d"), Kit.RED)
+		"LAST_PLAY": pop(Tx.s("pop.last_play"), "", Kit.GOLD)
 		"OVERTIME": pop(Tx.s("pop.overtime"), Tx.s("pop.overtime_d"), Kit.GOLD, true, 2.0)
 		"CLEARED": if e.who == me: _tag(me, Tx.s("tag_.cleared"), Kit.TEAL)
 		"GAIN": if e.change and s.players[e.who].team == 0 and not s.cleared: _tag(e.who, Tx.s("tag_.clear"), Kit.GOLD)
 		"REJECTED":
-			if e.who == me: _tag(me, Tx.s("no." + (e.why if e.why in ["CLEAR", "NO_DRIBBLE", "TIRED", "NO_TARGET"] else "other")), Kit.GREY)
+			if e.who == me and not e.why in ["SAME_TICK", "NO_BALL", "HAS_BALL"]: _tag(me, Tx.s("no." + (e.why if e.why in ["CLEAR", "NO_DRIBBLE", "TIRED", "NO_TARGET"] else "other")), Kit.GREY)
 		"CALL": if e.who != me: _tag(e.who, Tx.s("tag_.call"), Kit.MIST)
 		"SCREEN_CALL": _tag(e.who, Tx.s("tag_.screen"), Kit.MIST)
 

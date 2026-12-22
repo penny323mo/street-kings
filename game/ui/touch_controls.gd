@@ -17,6 +17,7 @@ var mode := "off":                         # ball = attacking with the ball, mat
 var flash := {}
 var pass_kind := 0
 var pass_pulse := 0
+var fresh := {}                            # pressed since the last tick: a tap shorter than a frame still counts
 
 func _ready() -> void:
 	mouse_filter = MOUSE_FILTER_IGNORE; _fit(); get_viewport().size_changed.connect(_fit)
@@ -43,14 +44,14 @@ func _input(e: InputEvent) -> void:
 				var d: float = p.distance_to(s[k][0]) / s[k][1]
 				if d < 1.35 and d < bd: bd = d; best = k
 			if best != "":
-				held[e.index] = {"b": best, "o": p, "used": false, "ball": mode == "ball"}; flash[best] = 1.0
+				held[e.index] = {"b": best, "o": p, "used": false, "ball": mode == "ball"}; flash[best] = 1.0; fresh[best] = true
 				if best == "pass": pass_pulse = 0
 		else:
 			if e.index == stick_id: stick_id = -1; stick_v = Vector2.ZERO
 			if held.has(e.index):
 				var h: Dictionary = held[e.index]; var d: Vector2 = p - h.o
 				if h.b == "pass" and h.ball: pass_kind = 1 if d.y < -5.0 * unit() else (2 if d.y > 5.0 * unit() else 0); pass_pulse = 2
-				if h.b == "shoot": owner_input.shoot_up_us = owner_input.event_us()
+				if h.b == "shoot": owner_input.shoot_up_us = owner_input.event_us(); owner_input.fake = h.ball and d.y > 5.0 * unit()
 				if h.b == "skill" and not h.used and h.ball: owner_input._flick(Vector2(-owner_input.side_hint, 0))
 				held.erase(e.index)
 	elif e is InputEventScreenDrag:
@@ -61,6 +62,10 @@ func _input(e: InputEvent) -> void:
 		elif held.has(e.index) and held[e.index].b == "skill" and not held[e.index].used and held[e.index].ball:
 			var d: Vector2 = e.position - held[e.index].o
 			if d.length() > 4.2 * unit(): held[e.index].used = true; owner_input._flick(d)
+		elif held.has(e.index) and held[e.index].b == "sprint":              # the thumb rolls from SPRINT onto another button without leaving the glass
+			var s := spots()
+			for k: String in ["shoot", "pass", "skill"]:
+				if e.position.distance_to(s[k][0]) < s[k][1] * 0.9: held[e.index] = {"b": k, "o": e.position, "used": false, "ball": mode == "ball"}; flash[k] = 1.0; fresh[k] = true; break
 var owner_input: PlayerInput
 
 func on(b: String) -> bool:
@@ -70,16 +75,17 @@ func on(b: String) -> bool:
 func fill(it: Intent, m: Vector2, inp: PlayerInput) -> Vector2:
 	owner_input = inp
 	if stick_id >= 0 and stick_v.length() > 0.10: m = stick_v * minf(1.0, stick_v.length() / 0.80) / stick_v.length()
-	it.shoot = it.shoot or on("shoot"); it.sprint = it.sprint or on("sprint"); it.call_screen = it.call_screen or on("call")
+	it.shoot = it.shoot or on("shoot") or fresh.has("shoot"); it.sprint = it.sprint or on("sprint"); it.call_screen = it.call_screen or on("call")
 	if mode != "ball": it.guard = it.guard or on("skill")
 	if mode == "ball":
 		if pass_pulse > 0: it.pass_ball = true; it.pass_kind = pass_kind; pass_pulse -= 1
-	elif on("pass"): it.pass_ball = true
+	elif on("pass") or fresh.has("pass"): it.pass_ball = true
+	fresh.clear()
 	return m
 
 func _notification(w: int) -> void:
 	if w in [NOTIFICATION_APPLICATION_FOCUS_OUT, NOTIFICATION_WM_WINDOW_FOCUS_OUT, NOTIFICATION_VISIBILITY_CHANGED]: let_go()
-func let_go() -> void: held.clear(); stick_id = -1; stick_v = Vector2.ZERO; pass_pulse = 0
+func let_go() -> void: held.clear(); fresh.clear(); stick_id = -1; stick_v = Vector2.ZERO; pass_pulse = 0
 func _process(dt: float) -> void:
 	for k in flash: flash[k] = maxf(0.0, flash[k] - dt * 4.0)
 	queue_redraw()
@@ -95,7 +101,7 @@ func _draw() -> void:
 	for k: String in NAMES:
 		var t: String = LABEL[mode if LABEL.has(mode) else "ball"][i]; i += 1
 		if t == "": continue
-		var c: Vector2 = s[k][0]; var r: float = s[k][1]; var p := on(k); var col := Kit.ORANGE if k == "shoot" else (Kit.TEAL if k == "pass" else Kit.INK)
+		var c: Vector2 = s[k][0]; var r: float = s[k][1]; var p := on(k) or owner_input != null and owner_input.waits(k); var col := Kit.ORANGE if k == "shoot" else (Kit.TEAL if k == "pass" else Kit.INK)
 		if p: r *= 0.93
 		draw_circle(c, r, Color(col, alpha * (1.25 if p else 0.85))); draw_arc(c, r, 0, TAU, 40, Color(Kit.GOLD if p else Kit.MIST, minf(1.0, alpha * 1.3)), 0.35 * u, true)
 		if flash.get(k, 0.0) > 0.0: draw_arc(c, r + (1.0 - flash[k]) * 4.0 * u, 0, TAU, 40, Color(Kit.GOLD, flash[k]), 0.5 * u, true)
