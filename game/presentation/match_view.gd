@@ -19,6 +19,7 @@ var orbit := -1.0                        # >= 0 shows the winner
 var ball_rot := Basis.IDENTITY
 var cine := {}                           # highlight being replayed: {tick, who}
 var cine_t := 0.0
+var auto := AutoQuality.new()            # lowers the picture when frames stay late
 
 static func blob(r: float, a := 0.42) -> MeshInstance3D:
 	var q := PlaneMesh.new(); q.size = Vector2(r * 2, r * 2); var m := StandardMaterial3D.new(); m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
@@ -35,6 +36,7 @@ func setup(r: MatchRunner) -> void:
 	var m := ShaderMaterial.new(); m.shader = preload("res://shaders/ball.gdshader"); ball.material_override = m; add_child(ball)
 	ball_shadow = blob(0.20, 0.55); add_child(ball_shadow)
 	cam.fov = 42; cam.near = 0.1; cam.far = 160; add_child(cam); cam.current = true
+	auto.chars = chars; add_child(auto); auto.extras.call_deferred()
 	run.happened.connect(_event)
 
 func ball_skin(id: String) -> void:
