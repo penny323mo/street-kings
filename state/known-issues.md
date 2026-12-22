@@ -12,7 +12,7 @@
 | KI-16 | 低 | 多次彈框的球約 0.1% 在不同計算頻率下結果不同（float32 及混沌） | PHYS-003 未達；遊戲固定 240 Hz，不影響對局及重播 | 改用 double 精度才可能消除 |
 | KI-17 | 低 | 入樽及換手動作由作者手寫關鍵姿勢，不是動捕；換手腿部仍共用片段；骨架沒有手指 | 近鏡仍有生硬之處；入樽時骨盆移動仍高於 REQ-ANIM-005 的 50 mm／tick | 見 `docs/06` |
 | KI-18 | 低 | 手掣已接駁但沒有以實物測試 | 可能有個別按鍵對應問題 | 有手掣時試 |
-| KI-19 | 低 | 首次部署時 Vercel 自動配發的公開網域 `street-kings-blond.vercel.app` 毋須登入即可開啟 | 2026-12-22 約 16:30 起短暫公開；Owner 批准後已移除，讀回 404 | 其餘兩個網址未登入回 302。之後 production 用 `--skip-domain`，平時只用 preview |
+| KI-19 | 低 | Vercel 網址公開，毋須登入 | Owner 於 2026-12-22 指示取消登入；目前內容為 commit `4f38b20`（改寫歷史前的 id），標示 rc.1 但已含 rc.2 的修正 | 恢復登入：`vercel project protection enable street-kings --vercel-authentication` |
 | KI-20 | 高 | `v1.0.0-rc.1` 審查發現 12 項缺陷 | 見 `docs/evidence/release/RESULTS.md` 更正一節 | 介面、存檔、Web 八項已修；模擬及輸入四項修正中；於 rc.2 發行 |
 | KI-21 | 高 | `v1.0.0-rc.1` 貼上有錯字的存檔碼會令遊戲卡死（Godot `decompress_dynamic`） | 要重開遊戲；進度不受影響 | `v1.0.0-rc.2` 已修正 |
 | KI-22 | 中 | PR #1–#8 的合併 commit 曾帶有帳戶電郵 | 2026-12-22 按 Owner 批准改寫歷史，所有分支及 tag 已清除；但 GitHub 的 PR 頁及舊 commit id 仍可讀到舊版本 | 要由 Owner 向 GitHub Support 申請清除快取及 PR 參照；之後合併一律在本機以 noreply 身分進行 |

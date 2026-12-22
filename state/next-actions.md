@@ -5,7 +5,7 @@
 ## 需要 Owner
 1. **試玩及最終驗收**：macOS 或本機 Web，見 `README.md`。
 2. **iPhone 真機**：安裝 Xcode，開啟 `../builds/ios/StreetKings.xcodeproj`，選擇自己的 Team，接上手機執行。
-3. **網上試玩**：<https://street-kings-penny323s-projects.vercel.app>（須登入 Owner 的 Vercel 帳戶），等 Owner 真機意見。
+3. **網上試玩**（兩者均毋須登入）：<https://penny323mo.github.io/street-kings/>（rc.2）、<https://street-kings-penny323s-projects.vercel.app>。等 Owner 真機意見。
 
 ## 收到回覆後
 - 真機結果：更新 `docs/23-VERIFICATION-STATUS.md` 的 13 項待真機。
