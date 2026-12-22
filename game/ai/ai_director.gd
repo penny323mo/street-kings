@@ -1,0 +1,176 @@
+class_name AIDirector
+extends RefCounted
+## Produces an Intent for every player that is not human. Level changes perception, reaction, choice and timing only (docs/08 §6).
+const LEVELS := [
+	{"react": [384, 576], "think": 12, "pos_err": 0.60, "land_err": 0.90, "temp": 0.35, "time_ms": 75.0, "help": 0.45, "bite": 0.75},
+	{"react": [304, 456], "think": 10, "pos_err": 0.42, "land_err": 0.65, "temp": 0.24, "time_ms": 58.0, "help": 0.65, "bite": 0.60},
+	{"react": [240, 360], "think": 8, "pos_err": 0.28, "land_err": 0.45, "temp": 0.15, "time_ms": 44.0, "help": 0.82, "bite": 0.45},
+	{"react": [200, 288], "think": 6, "pos_err": 0.18, "land_err": 0.30, "temp": 0.09, "time_ms": 34.0, "help": 0.93, "bite": 0.30},
+	{"react": [200, 240], "think": 6, "pos_err": 0.12, "land_err": 0.20, "temp": 0.05, "time_ms": 27.0, "help": 1.0, "bite": 0.18}]
+const HIST := 40
+const B = MatchSim.B
+const Act = PlayerSim.Act
+
+class Mind:
+	var id := 0
+	var level := 2
+	var L: Dictionary
+	var next := 0                       # next decision tick
+	var plan := {"k": "idle"}           # current commitment
+	var goal := Vector2.ZERO
+	var sprint := false
+	var react := 18                     # ticks
+	var err := Vector2.ZERO
+	var err_t := 0
+	var sees := {}                      # opponent id -> [act, tick first seen]
+	var man := -1
+	var habit := {}                     # prior on the human player's choices, from public events only
+
+var rng := RandomNumberGenerator.new()
+var minds: Array[Mind] = []
+var hist: Array = []                    # ring of [positions, velocities, ball position]
+var shot_seen := -1
+var land := Vector2(0, 2)               # shared public estimate of the rebound spot
+var land_t := 0
+var play := [{}, {}]                    # per team: current team action (screen etc.)
+
+func setup(m: MatchSim, levels: Array, seed_: int) -> void:
+	rng.seed = seed_
+	minds.clear()
+	for p in m.players:
+		var q := Mind.new()
+		q.id = p.id; q.level = levels[p.id]; q.L = LEVELS[q.level]
+		q.next = p.id * 2
+		_new_react(q)
+		q.man = m.matchup(p).id
+		minds.append(q)
+
+func _new_react(q: Mind) -> void: q.react = int(rng.randf_range(q.L.react[0], q.L.react[1]) * 0.06)
+
+func seen_pos(id: int, delay: int) -> Vector2:
+	var h: Array = hist[maxi(0, hist.size() - 1 - delay)]
+	return h[0][id]
+func seen_vel(id: int, delay: int) -> Vector2:
+	var h: Array = hist[maxi(0, hist.size() - 1 - delay)]
+	return h[1][id]
+func seen_ball(delay: int) -> Vector3: return hist[maxi(0, hist.size() - 1 - delay)][2]
+
+## intents[i] is filled for every i not in skip.
+func think(m: MatchSim, intents: Array, skip := []) -> void:
+	var ps: Array[Vector2] = []; var vs: Array[Vector2] = []
+	for p in m.players: ps.append(p.pos); vs.append(p.vel)
+	hist.append([ps, vs, m.ball.pos])
+	if hist.size() > HIST: hist.pop_front()
+	if m.phase != MatchSim.Phase.LIVE:
+		for q in minds: q.plan = {"k": "idle"}; q.sees.clear(); if not q.id in skip: intents[q.id].clear()
+		play = [{}, {}]
+		return
+	_watch_rebound(m)
+	for q in minds:
+		var p := m.players[q.id]
+		_watch(m, q)
+		if q.id in skip: continue
+		var it: Intent = intents[q.id]
+		it.clear()
+		if m.tick >= q.err_t:
+			q.err_t = m.tick + 24
+			q.err = Vector2(rng.randfn(), rng.randfn()).limit_length(2.2) * q.L.pos_err
+		var loose: bool = m.owner < 0 and m.bstate in [B.REBOUND, B.LOOSE, B.BLOCKED] or m.bstate == B.SHOT
+		if loose: AIDefense.scramble(self, m, q, p, it)
+		elif p.team == m.offense: AIOffense.run(self, m, q, p, it)
+		else: AIDefense.run(self, m, q, p, it)
+
+## Opponent actions enter awareness only after the reaction time.
+func _watch(m: MatchSim, q: Mind) -> void:
+	for o in m.players:
+		if o.team == m.players[q.id].team: continue
+		var s: Array = q.sees.get(o.id, [Act.NONE, m.tick])
+		if s[0] != o.act: q.sees[o.id] = [o.act, m.tick]; if o.act != Act.NONE: _new_react(q)
+func knows(m: MatchSim, q: Mind, id: int) -> int:
+	var s: Array = q.sees.get(id, [Act.NONE, 0])
+	return s[0] if m.tick - s[1] >= q.react else Act.NONE
+
+## Before rim contact only the public prior is used; afterwards a delayed, noisy prediction.
+func _watch_rebound(m: MatchSim) -> void:
+	if m.bstate == B.SHOT and not m.shot.is_empty() and shot_seen != m.shot.tick:
+		shot_seen = m.shot.tick; land_t = 0
+		var from: Vector2 = m.players[m.shot.by].pos
+		var d := from.length()
+		var away := -from.normalized()
+		var deep := lerpf(0.9, 1.9, clampf(d / 7.0, 0.0, 1.0))
+		land = Vector2(away.x * deep, maxf(0.35, away.y * deep * 0.6 + 1.1))
+	elif m.bstate in [B.REBOUND, B.LOOSE, B.BLOCKED] and m.tick >= land_t:
+		land_t = m.tick + 10
+		var v := m.ball.predict(2.35 if m.bstate == B.REBOUND else 0.9, 2.0)
+		land = Court.clamp_in(Vector2(v.x, v.z), -0.2)
+
+func steer(p: PlayerSim, it: Intent, to: Vector2, sprint := false, slack := 0.18) -> void:
+	var d := to - p.pos
+	var l := d.length()
+	if l < slack: it.move = Vector2.ZERO; return
+	var stop := p.vel.length_squared() / (2.0 * 9.5)
+	var k := 1.0 if l > stop + 0.35 else clampf(l / (stop + 0.35), 0.15, 1.0)
+	it.move = d / l * k
+	it.sprint = sprint and l > 1.2 and p.stamina > 12.0
+
+## Bend a path around bodies that stand in the way.
+func avoid(m: MatchSim, p: PlayerSim, it: Intent, ignore := -1) -> void:
+	if it.move.length() < 0.2: return
+	var dir := it.move.normalized()
+	for o in m.players:
+		if o == p or o.id == ignore: continue
+		var d := o.pos - p.pos
+		var along := d.dot(dir)
+		if along <= 0.0 or along > 1.5: continue
+		var side := dir.x * d.y - dir.y * d.x
+		if absf(side) > 0.72: continue
+		var turn := Vector2(dir.y, -dir.x) * signf(side if side != 0.0 else 1.0)
+		it.move = (it.move + turn * 0.75 * (1.0 - along / 1.5)).limit_length(1.0)
+
+func open_dist(m: MatchSim, p: PlayerSim) -> float:
+	var r := 9.0
+	for o in m.opp_team(p.team): r = minf(r, o.pos.distance_to(p.pos))
+	return r
+
+## Chance that a pass arrives: worst defender along the lane.
+func pass_safety(m: MatchSim, from: PlayerSim, to: PlayerSim, kind := 0) -> float:
+	var a := from.pos; var b := to.pos + to.vel * 0.3
+	var l := a.distance_to(b)
+	if l < 1.2: return 0.6
+	var speed := 11.5 if kind == 0 else l / (0.62 + 0.045 * l)
+	var worst := 0.98
+	for o in m.opp_team(from.team):
+		var u := clampf((o.pos - a).dot(b - a) / (l * l), 0.0, 1.0)
+		var gap := (a + (b - a) * u).distance_to(o.pos + o.vel * 0.12)
+		if kind == 1 and u < 0.78 and u > 0.12: gap += 1.1         # lob goes over
+		if u < 0.06: gap += 0.45
+		var dt := maxf(gap - 0.50, 0.0) / 4.6 + 0.16 - (u * l / speed) * 0.62
+		worst = minf(worst, 1.0 / (1.0 + exp(-(dt - 0.05) / 0.05)))
+	return worst * (0.97 if l < 7.5 else 0.90)
+
+func shot_value(m: MatchSim, q: Mind, p: PlayerSim, at: Vector2, c: float) -> float:
+	var d := at.length()
+	if d < 2.1:
+		var mk := clampf(0.93 - 0.52 * c - 0.0025 * (80 - p.data.layup), 0.1, 0.97)
+		return mk * 2.0 + (1.0 - mk) * 0.28 * 0.9
+	var three := Court.is_three(at)
+	var r: float = p.data.three if three else p.data.mid
+	var s: float = q.L.time_ms
+	var pp := 1.0 - exp(-pow(25.0 / s, 1.6) * 0.70)
+	var pg := 1.0 - exp(-pow(66.0 / s, 1.6) * 0.70)
+	var mk := 0.0
+	for k in 3:
+		var w: float = [pp, pg - pp, 1.0 - pg][k]
+		mk += w * Shooting.make_prob(minf(Shooting.sigma(d, k, c) * Shooting.skill(r) * (1.0 + 0.07 * p.vel.length()), 1.0))
+	return mk * (3.0 if three else 2.0) + (1.0 - mk) * 0.22 * 0.9
+
+func pick(options: Array, temp: float) -> Dictionary:        # softmax over the best three
+	options.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.u > b.u)
+	var top := options.slice(0, 3)
+	var tot := 0.0
+	for o in top: o["w"] = exp((o.u - top[0].u) / maxf(temp, 0.02)); tot += o.w
+	var x := rng.randf() * tot
+	for o in top:
+		x -= o.w
+		if x <= 0.0: return o
+	return top[0]
