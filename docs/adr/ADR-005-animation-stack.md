@@ -16,3 +16,5 @@ Clip metadata 及清理工作多。
 
 ## 驗證或重評
 P1-T08 至 T13
+
+> 2026-12-22：由 [ADR-013](ADR-013-code-built-characters-and-animator.md) 部分取代。

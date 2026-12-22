@@ -1,0 +1,60 @@
+class_name Replay
+extends RefCounted
+## A match is reproduced from its set-up and the intents of every tick; highlights are windows into it.
+const W := 7                               # numbers per player and tick
+var setup := {}                            # home, away, seed, opts
+var log := PackedFloat64Array()
+var n := 0
+var ticks := 0
+var marks: Array = []                      # {tick, score, title, who}
+
+func begin(home: Array, away: Array, seed_: int, opts: Dictionary) -> void:
+	setup = {"home": home.duplicate(true), "away": away.duplicate(true), "seed": seed_, "opts": opts.duplicate()}; n = home.size() + away.size(); log.clear(); marks.clear(); ticks = 0
+func record(its: Array) -> void:
+	for it: Intent in its:
+		var b := int(it.sprint) | int(it.shoot) << 1 | int(it.pass_ball) << 2 | int(it.guard) << 3 | int(it.call_screen) << 4 | int(it.alert) << 5
+		log.append_array([it.move.x, it.move.y, b, it.pass_kind, it.pass_to, it.skill, it.sub_ms])
+	ticks += 1
+func intents(t: int, its: Array) -> void:                       # t counts from 0
+	for i in n:
+		var o := (t * n + i) * W; var it: Intent = its[i]; var b := int(log[o + 2]); it.move = Vector2(log[o], log[o + 1]); it.sprint = b & 1; it.shoot = b & 2; it.pass_ball = b & 4; it.guard = b & 8; it.call_screen = b & 16; it.alert = b & 32
+		it.pass_kind = int(log[o + 3]); it.pass_to = int(log[o + 4]); it.skill = int(log[o + 5]); it.sub_ms = log[o + 6]
+func note(e: Dictionary, s: MatchSim) -> void:
+	var v := 0.0; var t := ""
+	match e.type:
+		"BASKET":
+			if e.has("loose") or e.who < 0: return
+			if e.get("kind", 0) == PlayerSim.Act.DUNK: v = 5.0; t = "入樽"
+			elif e.pts >= 3: v = 3.0; t = "三分"
+			elif e.get("assist", -1) >= 0: v = 1.6; t = "妙傳入球"
+			else: v = 1.0; t = "入球"
+			if s.phase == MatchSim.Phase.OVER: v += 4.0; t = "致勝" + t
+		"BLOCK": v = 3.0; t = "封阻"
+		"ANKLES": v = 3.6; t = "晃倒"
+		"AND_ONE": v = 3.5; t = "入球兼犯規"
+		_: return
+	if e.who == 0: v += 1.5
+	marks.append({"tick": s.tick, "v": v, "t": t, "who": e.who})
+func best(k := 3) -> Array:
+	var l := marks.duplicate(); l.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.v > b.v); var out: Array = []
+	for m in l:
+		if out.size() >= k: break
+		if out.all(func(o: Dictionary) -> bool: return absi(o.tick - m.tick) > 200): out.append(m)
+	out.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.tick < b.tick); return out
+## Everything needed to run the match again on another computer: set-up, AI levels, all intents and the final state hash.
+func save(path: String, s: MatchSim) -> bool:
+	var f := FileAccess.open(path, FileAccess.WRITE); if f == null: return false
+	var info: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://build_info.json")) if FileAccess.file_exists("res://build_info.json") else {}
+	return f.store_buffer(var_to_bytes({"v": 1, "setup": setup, "log": log, "ticks": ticks, "marks": marks, "hash": s.state_hash(), "at": s.tick, "build": info}).compress(FileAccess.COMPRESSION_GZIP))
+static func read(path: String) -> Dictionary:             # {} when the file is not a bundle
+	var raw := FileAccess.get_file_as_bytes(path); if raw.size() < 20 or raw[0] != 0x1f or raw[1] != 0x8b: return {}
+	var b := raw.decompress_dynamic(1 << 27, FileAccess.COMPRESSION_GZIP); if b.size() < 8: return {}
+	var d: Variant = bytes_to_var(b); return d if d is Dictionary and d.get("v", 0) == 1 else {}
+static func from_bundle(d: Dictionary) -> Replay:
+	var r := Replay.new(); r.setup = d.setup; r.log = d.log; r.ticks = d.ticks; r.marks = d.marks; r.n = r.setup.home.size() + r.setup.away.size(); return r
+## A fresh simulation advanced to just before tick t.
+func sim_at(t: int) -> MatchSim:
+	var m := MatchSim.new(); m.setup(setup.home, setup.away, setup.seed, setup.opts); var its := []
+	for i in n: its.append(Intent.new())
+	for k in mini(t, ticks): intents(k, its); m.step(its); m.events.clear()
+	return m

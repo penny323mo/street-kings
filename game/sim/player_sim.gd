@@ -1,0 +1,126 @@
+class_name PlayerSim
+extends RefCounted
+## State and motor of one player. No engine nodes; written only by MatchSim and the action helpers.
+enum Act { NONE, SHOT, LAYUP, DUNK, PASS, PUMP, CROSS, HESI, BEHIND, SPIN, STEPBACK, STEAL, BLOCK, REBOUND, CATCH, STUMBLE, LAND, FALL, CELEBRATE }
+
+## [startup, active, recovery, stamina]
+const TIMING := {
+	Act.SHOT: [14, 30, 6, 4.0], Act.LAYUP: [18, 26, 8, 6.0], Act.DUNK: [16, 30, 14, 10.0], Act.PASS: [7, 2, 9, 1.0],
+	Act.PUMP: [5, 8, 7, 3.0], Act.CROSS: [5, 10, 8, 6.0], Act.HESI: [5, 9, 5, 4.0], Act.BEHIND: [7, 12, 8, 7.0],
+	Act.SPIN: [6, 16, 8, 10.0], Act.STEPBACK: [6, 12, 8, 10.0], Act.STEAL: [6, 4, 20, 8.0], Act.BLOCK: [7, 30, 12, 12.0],
+	Act.REBOUND: [6, 30, 8, 8.0], Act.CATCH: [0, 5, 3, 0.0], Act.STUMBLE: [0, 18, 6, 0.0], Act.LAND: [0, 0, 6, 0.0],
+	Act.FALL: [0, 40, 24, 0.0], Act.CELEBRATE: [0, 90, 0, 0.0]}
+
+var id := 0
+var team := 0
+var data: Dictionary
+# derived from data
+var vmax := 6.3
+var acc := 9.3
+var reach := 2.5
+var jump_h := 0.6
+var radius := 0.28
+var mass := 85.0
+var grab := 2.6                    # height at which a loose ball can be taken: half body, half timing
+var slip := 1.0                    # how easily a blocker finds the ball in this finisher's hands (agility)
+var carry := 0.94                  # share of the top speed left while dribbling (handle)
+var shuffle := 0.70                # share of the top speed in a defensive stance (agility)
+var cut := 1.0                     # braking and change of direction (agility)
+# motion
+var pos := Vector2.ZERO
+var vel := Vector2.ZERO
+var face := 0.0
+var y := 0.0
+var vy := 0.0
+var air := false
+var lean := 0.0                    # -1..1 lateral weight relative to facing
+var balance := 1.0
+var stamina := 100.0
+var slow := 0                      # ticks of reaction penalty
+# action
+var act: int = Act.NONE
+var t := 0
+var act_len := 0
+var info := {}                     # action parameters
+var hands_up := false              # contest stance
+var stance := false
+var screening := false
+var screen_set := 0
+var calling := 0                   # ticks left of a visible call for the ball
+# input state
+var intent := Intent.new()
+var prev_shoot := false
+var prev_pass := false
+var prev_skill := 0
+var buffer := {}                   # {kind, left, ...} body-window buffer or queued intent
+var last_moves := {}               # habituation: act -> [tick, count]
+var boost := 0                     # ticks of extra push after a hesitation
+var seen_pass := -1
+var stumbled := -9999              # possession id of the last stumble suffered
+
+func setup(i: int, team_: int, d: Dictionary) -> void:
+	id = i; team = team_; data = d
+	vmax = lerpf(5.6, 7.0, (d.speed - 25) / 74.0)
+	acc = lerpf(8.4, 10.6, (d.accel - 25) / 74.0)
+	reach = d.height * 0.88 + d.wingspan * 0.46
+	grab = lerpf(reach, 2.62, 0.5)
+	jump_h = lerpf(0.42, 0.82, (d.vertical - 25) / 74.0)
+	mass = d.mass
+	carry = lerpf(0.88, 1.0, clampf((d.handle - 40) / 50.0, 0.0, 1.0)); shuffle = lerpf(0.60, 0.80, clampf((d.agility - 40) / 50.0, 0.0, 1.0)); slip = lerpf(1.12, 0.62, clampf((d.agility - 45) / 45.0, 0.0, 1.0)); cut = lerpf(0.86, 1.14, clampf((d.agility - 40) / 50.0, 0.0, 1.0))
+	radius = clampf(0.24 + 0.0018 * (mass - 70.0), 0.24, 0.34)
+
+func fwd() -> Vector2: return Court.dir(face)
+func right() -> Vector2: var f := fwd(); return Vector2(-f.y, f.x)      # right hand side in (x, z) seen from above
+func tired() -> float: return clampf((30.0 - stamina) / 30.0, 0.0, 1.0)
+func busy() -> bool: return act != Act.NONE
+func total(a: int) -> int: var q: Array = TIMING[a]; return q[0] + q[1] + q[2]
+
+func start(a: int, i := {}) -> void:
+	act = a; t = 0; info = i; act_len = i.get("len", total(a))
+	stamina = maxf(0.0, stamina - TIMING[a][3])
+	hands_up = false; screening = false; screen_set = 0
+
+func finish() -> void:
+	act = Act.NONE; t = 0; info = {}
+
+func jump(h: float) -> void:
+	h *= 1.0 - 0.15 * tired()
+	vy = sqrt(2.0 * Court.G * h); air = true
+
+## Head-high hand position used for contests, blocks and rebounds.
+func hand(up := true) -> Vector3:
+	var p := pos + fwd() * (0.28 if up else 0.42)
+	return Vector3(p.x, y + (reach if up else data.height * 0.62), p.y)
+
+func top_speed(has_ball: bool) -> float:
+	var v := vmax * (carry if has_ball else 1.0) * (1.0 - 0.06 * tired())
+	if not intent.sprint or stamina <= 1.0: v *= 0.72
+	if stance: v = minf(v, vmax * shuffle)
+	if slow > 0: v *= 0.45
+	return v
+
+## Ground motion. want: desired velocity. Acceleration and braking are capped as a vector.
+func motor(want: Vector2, look: float, turn := 14.0, brake := 11.2) -> void:
+	var dt := Court.TICK
+	if air:
+		y += vy * dt - 0.5 * Court.G * dt * dt; vy -= Court.G * dt
+		pos += vel * dt
+		if y <= 0.0: y = 0.0; vy = 0.0; air = false
+	else:
+		var dv := want - vel
+		var braking := want.length_squared() < vel.length_squared() * 0.8 and dv.dot(vel) < 0.0
+		if boost > 0: boost -= 1
+		var a := (brake * cut if braking else acc) * (1.35 if boost > 0 else 1.0) * (0.35 if slow > 0 else 1.0) * (1.0 - 0.15 * tired())
+		var step := dv.limit_length(a * dt)
+		vel += step
+		pos += vel * dt
+		var lat := step.dot(right()) / (a * dt)
+		lean = lerpf(lean, lat if dv.length() > 0.4 else 0.0, 0.16)
+		if absf(lat) > 0.7 and vel.length() > 2.0: balance = maxf(0.0, balance - 0.011)
+		else: balance = minf(1.0, balance + 0.014)
+	var da := wrapf(look - face, -PI, PI)
+	face = wrapf(face + clampf(da, -turn * dt, turn * dt), -PI, PI)
+	if slow > 0: slow -= 1
+	var s := vel.length()
+	if intent.sprint and s > vmax * 0.6: stamina = maxf(0.0, stamina - 8.0 * dt)
+	else: stamina = minf(100.0, stamina + (10.0 if s < 0.5 else 6.0) * dt)

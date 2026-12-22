@@ -1,0 +1,104 @@
+class_name MatchView
+extends Node3D
+## Draws the running match: characters, ball, hoop, contact shadows and the camera.
+var run: MatchRunner
+var chars: Array[CharModel] = []
+var anims: Array[Animator] = []
+var rings: Array[MeshInstance3D] = []
+var ball := MeshInstance3D.new()
+var ball_shadow: MeshInstance3D
+var hoop := Hoop.new()
+var fx := Fx.new()
+var cam := Camera3D.new()
+var cam_pos := Vector3(0, 5.2, 15.0)
+var cam_look := Vector3(0, 1.2, 2.0)
+var shake := 0.0
+var shake_scale := 1.0
+var freeze := 0.0
+var orbit := -1.0                        # >= 0 shows the winner
+var ball_rot := Basis.IDENTITY
+var cine := {}                           # highlight being replayed: {tick, who}
+var cine_t := 0.0
+
+static func blob(r: float, a := 0.42) -> MeshInstance3D:
+	var q := PlaneMesh.new(); q.size = Vector2(r * 2, r * 2); var m := StandardMaterial3D.new(); m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	var g := GradientTexture2D.new(); g.width = 64; g.height = 64; g.fill = GradientTexture2D.FILL_RADIAL; g.fill_from = Vector2(0.5, 0.5); g.fill_to = Vector2(1.0, 0.5); var gr := Gradient.new(); gr.set_color(0, Color(0.05, 0.04, 0.10, a)); gr.set_color(1, Color(0.05, 0.04, 0.10, 0)); g.gradient = gr
+	m.albedo_texture = g; var i := MeshInstance3D.new(); i.mesh = q; i.material_override = m; i.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; return i
+
+func setup(r: MatchRunner) -> void:
+	run = r
+	add_child(hoop); add_child(fx)
+	for p in r.sim.players:
+		var c := CharModel.new().build(p.data.id); add_child(c); chars.append(c); anims.append(Animator.new(c))
+		var b := blob(0.42); add_child(b); rings.append(b)
+	var s := SphereMesh.new(); s.radius = Court.R; s.height = Court.R * 2; s.radial_segments = 24; s.rings = 12; ball.mesh = s
+	var m := ShaderMaterial.new(); m.shader = preload("res://shaders/ball.gdshader"); ball.material_override = m; add_child(ball)
+	ball_shadow = blob(0.20, 0.55); add_child(ball_shadow)
+	cam.fov = 42; cam.near = 0.1; cam.far = 160; add_child(cam); cam.current = true
+	run.happened.connect(_event)
+
+func ball_skin(id: String) -> void:
+	for b: Dictionary in Career.BALLS: if b.id == id: var m: ShaderMaterial = ball.material_override; m.set_shader_parameter("base", Color(b.a)); m.set_shader_parameter("line", Color(b.b))
+
+func _event(e: Dictionary) -> void:
+	fx.event(e, run.sim)
+	match e.type:
+		"RIM", "BOARD": hoop.hit(e.get("v", 1.0))
+		"DUNK": hoop.pull(1.0); shake = 0.16
+		"BLOCK": shake = maxf(shake, 0.07)
+		"BASKET":
+			var team: int = e.team
+			for i in chars.size():
+				chars[i].expression(1 if run.sim.players[i].team == team else 2)
+		"CHECK", "LIVE": for c in chars: c.expression(0)
+		"GAME_OVER": orbit = 0.0; for i in chars.size(): chars[i].expression(1 if run.sim.players[i].team == e.winner else 2)
+		"SHOT": chars[e.who].expression(1)
+
+func _process(dt: float) -> void:
+	if run == null or run.before.is_empty(): return
+	var a := run.alpha(); var sim := run.sim
+	var bp := run.ball_at(a)
+	for i in chars.size():
+		var p := sim.players[i]; var at := run.pos_of(i, a); var f := run.face_of(i, a)
+		chars[i].position = at; chars[i].rotation.y = f
+		anims[i].update(sim, p, at, f, bp, a, dt)
+		rings[i].position = Vector3(at.x, 0.012, at.z); rings[i].scale = Vector3.ONE * clampf(1.0 - at.y * 0.45, 0.4, 1.0)
+	ball.position = bp
+	var v := sim.ball.vel; var hv := Vector3(v.x, 0, v.z)
+	if sim.owner < 0:
+		var ax := Vector3(0, 0, 1).cross(hv.normalized()) if hv.length() > 0.2 else Vector3.RIGHT
+		ax = Vector3.UP.cross(hv.normalized()) if hv.length() > 0.2 else Vector3.RIGHT
+		ball_rot = (Basis(ax, -clampf(sim.ball.spin, -20.0, 20.0) * dt) * ball_rot).orthonormalized()
+	elif sim.bstate == MatchSim.B.DRIBBLE: ball_rot = (Basis(Vector3(cos(sim.players[sim.owner].face), 0, -sin(sim.players[sim.owner].face)), 6.0 * dt) * ball_rot).orthonormalized()
+	ball.basis = ball_rot
+	ball_shadow.position = Vector3(bp.x, 0.014, bp.z); ball_shadow.scale = Vector3.ONE * clampf(1.25 - bp.y * 0.22, 0.45, 1.2)
+	hoop.step(bp, v if sim.owner < 0 else Vector3.ZERO, dt)
+	_camera(bp, dt); fx.step(bp, cam, dt)
+
+func _camera(bp: Vector3, dt: float) -> void:
+	var sim := run.sim
+	shake *= exp(-dt * 6.0)
+	if not cine.is_empty():                                  # low replay camera that swings around the play
+		cine_t += dt; var w := chars[cine.who].position; var c := Vector3(lerpf(w.x, bp.x, 0.4), 0, lerpf(w.z, bp.z, 0.4)); var an: float = (0.95 if int(cine.tick) % 2 else -0.95) * (1.0 - 0.10 * cine_t)
+		var at := c + Vector3(sin(an) * 5.4, 1.35, cos(an) * 5.4); var lk := Vector3(c.x, lerpf(1.3, clampf(bp.y, 0.8, 3.2), 0.5), c.z); at.z = maxf(at.z, -1.0)
+		if cine_t <= dt * 1.5: cam_pos = at; cam_look = lk
+		cam_pos = cam_pos.lerp(at, 1.0 - exp(-dt * 4.0)); cam_look = cam_look.lerp(lk, 1.0 - exp(-dt * 7.0))
+	elif orbit >= 0.0:
+		orbit += dt
+		var c := Vector3.ZERO; var k := 0
+		for i in chars.size(): if sim.players[i].team == sim.winner: c += chars[i].position; k += 1
+		c /= maxf(k, 1); var an := 0.35 * sin(orbit * 0.25)
+		cam_pos = cam_pos.lerp(c + Vector3(sin(an) * 5.6, 1.7, cos(an) * 5.6), 1.0 - exp(-dt * 2.0)); cam_look = cam_look.lerp(c + Vector3(0, 1.25, 0), 1.0 - exp(-dt * 3.0))
+	else:
+		var me := Vector3(bp.x, 0, bp.z)
+		if run.human >= 0: me = chars[run.human].position
+		var fx_ := me.x * 0.60 + bp.x * 0.30; var fz := me.z * 0.45 + bp.z * 0.35
+		var ps := cam.get_viewport().get_visible_rect().size if cam.is_inside_tree() else Vector2(1280, 720); var asp := ps.x / maxf(ps.y, 1.0)
+		var back := 8.6 * clampf(1.9 / asp, 0.92, 1.9)
+		var want := Vector3(fx_ * 0.70, 4.6, fz * 0.80 + back + 0.95); var lk := Vector3(fx_ * 0.84, 1.40, fz * 0.62 - 0.4)
+		if run.human >= 0:                                     # the player's shoes never leave the bottom of the picture
+			var low := atan((want.y - lk.y) / maxf(want.z - lk.z, 1.0)) + deg_to_rad(cam.fov * 0.5); var need := me.z + 0.75 + want.y / tan(minf(low, 1.4))
+			if want.z < need: lk.z += (need - want.z) * 0.55; want.z = need
+		cam_pos = cam_pos.lerp(want, 1.0 - exp(-dt * 3.4)); cam_look = cam_look.lerp(lk, 1.0 - exp(-dt * 4.2))
+	var j := Vector3(randf_range(-1, 1), randf_range(-1, 1), 0) * shake * shake_scale * 0.35
+	cam.transform = Transform3D(Basis.IDENTITY, cam_pos + j).looking_at(cam_look + j)

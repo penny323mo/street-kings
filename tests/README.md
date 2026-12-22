@@ -1,1 +1,21 @@
-此目錄預留給自動化測試與模擬 harness。Phase 1 獲批後使用，策略見 `docs/11-TEST-STRATEGY.md`。
+# 測試
+
+一個指令跑全部：`tests/all.sh`（約 45 秒）。發行前：`tests/all.sh --long`（約 15 分鐘）。任何失敗都以非 0 結束；紀錄在 `../builds/test-logs/`。
+
+| 檔案 | 內容 |
+|---|---|
+| `tools/gdcheck.sh` | 編譯全部 GDScript |
+| `unit.gd` | 球物理、投籃、確定性、重播、規則、操作反應 |
+| `accept.gd` | `docs/02` 可自動量度的驗收標準；`GAP` 表示未達標而已登記在 known-issues，不算通過 |
+| `accept.py` | 45 格命中率（90 萬球）、100 萬球穿透測試 |
+| `rules.gd` | 獨立裁判：只看公開狀態，重新推算比分、時鐘、clear、反應時間、球的連續性 |
+| `features.gd` | 自創球員、存檔碼、投籃輔助、賽後拆解、可重跑檔案、AI 讀習慣 |
+| `leak.gd` | 連續 60 場開關，物件及記憶體不可持續增加 |
+| `flow.gd` | 真實 UI：所有畫面、所有角色進入所有模式、整場比賽 |
+| `anim_contact.gd` | 1,500 秒比賽的腳滑、觸球、關節跳動 |
+| `sim_stats.py`、`ai_ladder.py`、`balance.py` | AI 對 AI：完場率、難度階梯、分隊及戰術平衡（SIMULATED） |
+| `mutants.py` | 在副本植入缺陷，確認測試會捉到 |
+| `assets.py`、`docs.py`、`web.mjs` | 素材授權及雜湊、文件追蹤、Web 載入器 |
+| `repro.gd` | 重跑一個 `.skb` 匯出檔到指定 tick |
+
+`godot` = `../tools/godot/Godot.app/Contents/MacOS/Godot`；GDScript 測試用 `godot --headless --path game -s ../tests/<檔案>`。

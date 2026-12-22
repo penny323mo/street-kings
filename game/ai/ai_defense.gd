@@ -1,0 +1,148 @@
+class_name AIDefense
+## Man to man with help, rotation, switches, contests and rebounding (docs/08 §5).
+const B = MatchSim.B
+const Act = PlayerSim.Act
+
+static func run(ai: AIDirector, m: MatchSim, q: AIDirector.Mind, p: PlayerSim, it: Intent) -> void:
+	if m.owner < 0:                                     # a pass is in the air
+		_pass_in_air(ai, m, q, p, it); return
+	var h := m.players[m.owner]
+	_assign(ai, m, q, p, h)
+	if q.man == h.id: _on_ball(ai, m, q, p, h, it)
+	else: _off_ball(ai, m, q, p, h, it)
+
+static func _man_of(ai: AIDirector, m: MatchSim, id: int) -> PlayerSim:
+	for q in ai.minds: if q.man == id and m.players[q.id].team != m.players[id].team: return m.players[q.id]
+	return null
+
+## Switch when a screen or a beaten defender makes the swap cheaper for both.
+static func _assign(ai: AIDirector, m: MatchSim, q: AIDirector.Mind, p: PlayerSim, h: PlayerSim) -> void:
+	if (m.tick + p.id * 3) % 9 != 0: return
+	var mine := m.players[q.man]
+	for q2 in ai.minds:
+		var p2 := m.players[q2.id]
+		if p2.team != p.team or p2 == p or p2.id == m.human_id: continue
+		var his := m.players[q2.man]
+		if his == mine: q2.man = m.matchup(p2).id; continue
+		var now := _cost(p, mine, h) + _cost(p2, his, h)
+		var swap := _cost(p, his, h) + _cost(p2, mine, h)
+		if swap < now - 1.7: q.man = his.id; q2.man = mine.id; m.emit("SWITCH", p.id, {"with": p2.id}); return
+
+static func _cost(p: PlayerSim, a: PlayerSim, h: PlayerSim) -> float:
+	var spot := a.pos * (1.0 - 1.1 / maxf(a.pos.length(), 1.2))
+	var c := p.pos.distance_to(spot) * (1.35 if a == h else 1.0)
+	return c + absf(p.data.height - a.data.height) * 1.6 + (0.5 if p.slow > 0 or p.act == Act.STUMBLE else 0.0)
+
+static func _on_ball(ai: AIDirector, m: MatchSim, q: AIDirector.Mind, p: PlayerSim, h: PlayerSim, it: Intent) -> void:
+	var lag := int(q.react * 0.4)
+	var hp := ai.seen_pos(h.id, lag); var hv := ai.seen_vel(h.id, lag)
+	# a lapse of concentration: once per possession the first hard drive may catch the defender flat-footed
+	if h.vel.dot(-h.pos.normalized()) > 2.4 and q.plan.get("lapse_poss", -1) != m.possession:
+		q.plan["lapse_poss"] = m.possession; q.plan["lapse_to"] = m.tick + (int(q.react * 1.1) if ai.rng.randf() < q.L.lapse else 0)
+	if m.tick < q.plan.get("lapse_to", 0): it.move = Vector2.ZERO; it.guard = true; return
+	var guess := hp + hv * (lag / 60.0 + 0.16) + q.err * 0.35
+	var d := guess.length()
+	var act := ai.knows(m, q, h.id)
+	var u := guess / maxf(d, 0.1)
+	var gap := clampf(0.95 + (d - 6.0) * 0.18, 0.80, 2.4) if d > 5.0 else clampf(0.85 - (5.0 - d) * 0.04, 0.68, 0.9)
+	gap += 0.35 * clampf((h.data.speed - p.data.speed) / 40.0, -0.3, 1.0) - 0.25 * clampf((h.data.three - 65) / 30.0, -0.5, 1.0) * (1.0 if d > 5.5 else 0.0)
+	gap += ai.shade(m, h.id, p.team, q.level)
+	if not m.cleared: gap = 1.0
+	if h.act in [Act.SHOT] and act == Act.SHOT: gap = 0.72
+	var spot := guess - u * maxf(gap, 0.7)
+	if m.dribble_used and m.bstate == B.HELD: spot = guess - u * 0.75
+	var far := p.pos.distance_to(spot)
+	var beaten := p.pos.length() > d - 0.15 and d < 6.0
+	if beaten: spot = guess * 0.62
+	ai.steer(p, it, spot, far > 1.1 or beaten, 0.10)
+	it.guard = not (far > 1.6 or beaten)
+	var near := p.pos.distance_to(h.pos)
+	# contest or jump
+	if act in [Act.SHOT, Act.LAYUP, Act.DUNK] or act == Act.PUMP and ai.rng.randf() < 0.02:
+		it.guard = true
+		if p.act == Act.NONE and not p.intent.shoot and near < 1.75 and not q.plan.get("jumped", -1) == m.possession:
+			var bite: float = 1.0 if act != Act.PUMP else q.L.bite
+			var ready: bool = h.act == Act.SHOT and h.t > 8 or h.act in [Act.LAYUP, Act.DUNK] and h.t > h.info.takeoff - 5 or act == Act.PUMP
+			if ready and ai.rng.randf() < bite * clampf(-0.06 + p.data.block * 0.0060, 0.08, 0.55) * (0.5 if near > 1.3 else 1.0): it.shoot = true
+			if ready: q.plan["jumped"] = m.possession
+	elif m.tick % 6 == p.id and near < 1.25 and p.act == Act.NONE:
+		var chance: float = 0.012 + 0.018 * (p.data.steal - 50) / 40.0 + 0.012 * p.data.ai.gamble
+		if m.bstate == B.DRIBBLE and m.db.air: chance *= 2.4
+		if m.fouls[p.team] >= 4: chance *= 0.4
+		if ai.rng.randf() < chance: it.pass_ball = true
+
+static func _off_ball(ai: AIDirector, m: MatchSim, q: AIDirector.Mind, p: PlayerSim, h: PlayerSim, it: Intent) -> void:
+	var a := m.players[q.man]
+	var lag := q.react / 2
+	var ap := ai.seen_pos(a.id, lag) + ai.seen_vel(a.id, lag) * (lag / 60.0 + 0.1) + q.err * 0.4
+	var hp := ai.seen_pos(h.id, lag); var hv := ai.seen_vel(h.id, lag)
+	var ad := ap.length()
+	var to_ball := hp - ap
+	var sag := clampf((to_ball.length() - 2.5) / 6.0, 0.0, 0.55) * lerpf(1.15, 0.75, clampf((a.data.three - 45) / 40.0, 0.0, 1.0))
+	var spot := ap - ap.normalized() * minf(1.05, ad * 0.45) * (1.0 + sag) + to_ball.normalized() * sag * 1.3
+	# help: the ball handler has beaten his man and nobody closer can stop him
+	var guard := _man_of(ai, m, h.id)
+	var hd := hp.length()
+	var beaten: bool = guard != null and guard.pos.length() > hd - 0.1 and guard.pos.distance_to(h.pos) > 0.5 or guard != null and guard.act == Act.STUMBLE
+	var driving := hv.dot(-hp.normalized()) > 1.6 or hd < 3.0
+	var helping := false
+	if beaten and driving and hd < 6.4 and m.cleared:
+		var stop := hp * clampf(1.0 - 1.5 / maxf(hd, 0.1), 0.25, 0.7)
+		var closer := false
+		for t in m.mates(p):
+			if t != guard and t.pos.distance_to(stop) < p.pos.distance_to(stop) - 0.2: closer = true
+		if not closer and q.plan.get("help_poss", -1) != m.possession:
+			q.plan["help_poss"] = m.possession; q.plan["help"] = ai.rng.randf() < q.L.help * [1.0, 0.6, 1.25][ai.tactic[p.team][1]]
+		if not closer and q.plan.get("help", false): spot = stop; helping = true
+	var far := p.pos.distance_to(spot)
+	ai.steer(p, it, spot, far > 1.2 or helping, 0.15)
+	if not helping: ai.avoid(m, p, it)
+	it.guard = far < 1.4 and not helping
+	if helping and p.pos.distance_to(h.pos) < 1.7:
+		it.guard = true
+		if ai.knows(m, q, h.id) in [Act.LAYUP, Act.DUNK] and p.act == Act.NONE and q.plan.get("jumped", -1) != m.possession and h.t > h.info.get("takeoff", 0) - 4:
+			q.plan["jumped"] = m.possession
+			if ai.rng.randf() < -0.05 + p.data.block * 0.0065: it.shoot = true
+
+static func _pass_in_air(ai: AIDirector, m: MatchSim, q: AIDirector.Mind, p: PlayerSim, it: Intent) -> void:
+	var to := m.players[m.passing.to] if m.passing.has("to") else null
+	if to == null: return
+	var aim: Vector2 = m.passing.aim
+	var age: int = m.tick - m.passing.tick
+	if age >= q.react * 0.8: it.alert = true
+	if q.man == to.id:                                 # close out
+		var spot := aim - aim.normalized() * 1.0
+		ai.steer(p, it, spot, true, 0.12)
+	else:
+		var a := m.players[q.man]
+		ai.steer(p, it, a.pos - a.pos.normalized() * 1.3, p.pos.distance_to(a.pos) > 2.5, 0.2)
+
+## Shot in the air, rebound or loose ball: box out first, then one or two players go (docs/08 §5).
+static func scramble(ai: AIDirector, m: MatchSim, q: AIDirector.Mind, p: PlayerSim, it: Intent) -> void:
+	q.plan = {"k": "idle"}
+	var land: Vector2 = ai.land + Vector2(q.err.x, q.err.y) * (q.L.land_err / maxf(q.L.pos_err, 0.1)) * (0.6 if m.bstate == B.SHOT else 0.35)
+	var ball2 := Court.flat(m.ball.pos)
+	if m.bstate in [B.LOOSE, B.BLOCKED] and m.ball.pos.y < 1.6: land = ball2 + Court.flat(m.ball.vel) * 0.22
+	var mine := p.pos.distance_to(land) / p.vmax
+	var rank := 0
+	for t in m.mates(p): if t.pos.distance_to(land) / t.vmax < mine - 0.02: rank += 1
+	var limit := 1 if m.bstate != B.LOOSE and p.team != m.offense else 0          # the offence sends one, the others get back
+	if p.data.ai.hustle > 0.5: limit += 1
+	if m.n == 1: limit = 1
+	var go := rank <= limit
+	if go:
+		var spot := land
+		var foe: PlayerSim = null
+		for o in m.opp_team(p.team): if o.pos.distance_to(land) < 2.4 and (foe == null or o.pos.distance_to(p.pos) < foe.pos.distance_to(p.pos)): foe = o
+		if foe != null and m.bstate == B.SHOT: spot = land + (foe.pos - land).limit_length(0.55)     # seal the man
+		ai.steer(p, it, spot, p.pos.distance_to(spot) > 0.9, 0.10)
+		it.guard = m.bstate == B.SHOT
+		# jump when the ball can be met near the top
+		if m.bstate == B.REBOUND and m.ball.vel.y < 1.0 and p.act == Act.NONE and not p.air and ball2.distance_to(p.pos) < 0.95:
+			var th := sqrt(2.0 * p.jump_h / Court.G) * 0.8 + 0.07
+			var yb := m.ball.pos.y + m.ball.vel.y * th - 0.5 * Court.G * th * th
+			if yb < p.grab + p.jump_h * 0.95 and yb > p.grab - 0.25: it.shoot = not p.prev_shoot
+	elif p.team == m.offense: ai.steer(p, it, Vector2(p.pos.x * 0.6, 6.4), false, 0.5)          # get back
+	else:
+		var a := m.players[q.man]
+		ai.steer(p, it, a.pos - a.pos.normalized() * 0.8, false, 0.3); it.guard = true

@@ -1,0 +1,272 @@
+class_name AIOffense
+## Ball handler choices share one currency, expected points; off-ball players keep spacing, cut and screen (docs/08 §3-4).
+const B = MatchSim.B
+const Act = PlayerSim.Act
+const SPOTS: Array[Vector2] = [Vector2(0, 7.5), Vector2(-5.1, 5.1), Vector2(5.1, 5.1), Vector2(-6.95, 0.6), Vector2(6.95, 0.6), Vector2(-2.6, 0.9), Vector2(2.6, 0.9), Vector2(-2.3, 4.6), Vector2(2.3, 4.6)]
+
+static func run(ai: AIDirector, m: MatchSim, q: AIDirector.Mind, p: PlayerSim, it: Intent) -> void:
+	if m.owner == p.id: _handler(ai, m, q, p, it)
+	else: _off_ball(ai, m, q, p, it)
+
+static func clock_value(m: MatchSim) -> float:               # what continuing the possession is worth
+	if not m.use_shot_clock: return 0.95
+	return lerpf(0.42, 1.0, clampf((m.shot_clock - 1.0) / 8.0, 0.0, 1.0))
+
+static func _on_ball(m: MatchSim, p: PlayerSim) -> PlayerSim:
+	var best: PlayerSim = null
+	for o in m.opp_team(p.team): if best == null or o.pos.distance_to(p.pos) < best.pos.distance_to(p.pos): best = o
+	return best
+
+static func _handler(ai: AIDirector, m: MatchSim, q: AIDirector.Mind, p: PlayerSim, it: Intent) -> void:
+	if _finish_plan(ai, m, q, p, it): return
+	var d := p.pos.length()
+	if not m.cleared:
+		var out := p.pos.normalized() if d > 0.5 else Vector2(0, 1)
+		out = (out + Vector2(0, 0.55)).normalized()
+		var on := _on_ball(m, p)
+		if on != null and on.pos.distance_to(p.pos) < 2.5: out = (out + (p.pos - on.pos).normalized() * 0.5).normalized()
+		q.goal = Court.clamp_in(p.pos + out * 2.5, 0.6)
+		ai.steer(p, it, q.goal, true); ai.avoid(m, p, it)
+		if ai.open_dist(m, p) < 1.3 and m.tick >= q.next:
+			q.next = m.tick + 14
+			for t in m.mates(p):
+				if Court.beyond_arc(t.pos) > 0.0 and ai.pass_safety(m, p, t) > 0.85: q.plan = {"k": "pass", "to": t.id, "kind": 0, "t0": m.tick}; return
+		return
+	if m.tick >= q.next and not p.busy():
+		q.next = m.tick + int(q.L.think)
+		_decide(ai, m, q, p)
+		if _finish_plan(ai, m, q, p, it): return
+	match q.plan.k:
+		"drive":
+			var to := -p.pos
+			var side: float = q.plan.side
+			var aim: Vector2 = Vector2(-to.y, to.x).normalized() * side * clampf(d - 1.5, 0.0, 2.2) * 0.34
+			ai.steer(p, it, aim, true, 0.05)
+			if d > 1.6: ai.avoid(m, p, it)
+			it.move = it.move.normalized()
+			if d < 3.3 and p.vel.dot(to.normalized()) > 1.8 or d < 1.5: _start_shot(ai, m, q, p, it)
+			elif m.tick - q.plan.t0 > 80: q.plan = {"k": "hold"}
+		_:
+			ai.steer(p, it, q.goal, false, 0.3); ai.avoid(m, p, it)
+
+static func _start_shot(ai: AIDirector, m: MatchSim, q: AIDirector.Mind, _p: PlayerSim, it: Intent) -> void:
+	var e := clampf(ai.rng.randfn(), -2.6, 2.6) * float(q.L.time_ms)
+	q.plan = {"k": "shoot", "ms": e, "t0": m.tick}
+	it.shoot = true
+
+## Plans that must be carried out without second thoughts. True while one is running.
+static func _finish_plan(ai: AIDirector, m: MatchSim, q: AIDirector.Mind, p: PlayerSim, it: Intent) -> bool:
+	match q.plan.k:
+		"shoot":
+			if m.tick - q.plan.t0 > 6 and not p.act in [Act.SHOT, Act.LAYUP, Act.DUNK]: q.plan = {"k": "hold"}; return false
+			it.shoot = true
+			if p.pos.length() < 4.4: it.move = -p.pos.normalized(); it.sprint = true
+			if p.act == Act.SHOT and not p.info.get("wait", false):
+				it.move = Vector2.ZERO
+				var rel := Moves.ideal(p) + roundi(q.plan.ms * 0.06)
+				rel = maxi(rel, 15)
+				if p.t + 1 >= rel: it.shoot = false; it.sub_ms = q.plan.ms - (rel - Moves.ideal(p)) / 0.06
+			elif p.act == Act.LAYUP and p.t + 1 >= p.info.rel and absf(q.plan.ms) < 25.0: it.shoot = false
+			return true
+		"pass":
+			if m.tick - q.plan.t0 > 40: q.plan = {"k": "hold"}; return false
+			if p.act != Act.PASS:
+				it.pass_ball = not p.prev_pass; it.pass_to = q.plan.to; it.pass_kind = q.plan.kind
+			return true
+		"move":
+			it.skill = q.plan.skill if p.act == Act.NONE and m.tick == q.plan.t0 else 0
+			it.move = q.plan.dir; it.sprint = true
+			if m.tick - q.plan.t0 > 4 and not p.busy(): q.plan = {"k": "hold"}; q.next = m.tick; return false
+			return true
+		"pump":
+			it.shoot = m.tick - q.plan.t0 < 5
+			if m.tick - q.plan.t0 > 8 and not p.busy(): q.plan = {"k": "hold"}; q.next = m.tick; return false
+			return true
+	return false
+
+static func _lane(ai: AIDirector, m: MatchSim, p: PlayerSim, side: float) -> Dictionary:
+	var to := -p.pos; var d := to.length(); var u := to / maxf(d, 0.01)
+	var on := _on_ball(m, p)
+	var beat := 1.0; var help := 0.0
+	var perp := Vector2(-u.y, u.x) * side
+	for o in m.opp_team(p.team):
+		var rel := o.pos + o.vel * 0.15 - p.pos
+		var along := rel.dot(u); var lat := rel.dot(perp)
+		if o == on and rel.length() < 3.2:
+			if along < 0.15: beat = 1.0
+			else:
+				var free := -lat                          # defender leaning to the other side
+				beat = clampf(0.34 + 0.55 * free + 0.045 * o.slow + 0.26 * (p.vmax * p.carry - o.vmax * (0.62 + 0.45 * o.shuffle)) + (0.35 if o.act in [Act.STUMBLE, Act.STEAL, Act.BLOCK] else 0.0) + 0.12 * maxf(0.0, rel.length() - 1.6), 0.05, 0.97)
+		elif along > 0.3:
+			var near_lane := absf(rel.x * u.y - rel.y * u.x)
+			var t_help := maxf(0.0, near_lane - 0.6) / 4.5
+			var t_me := maxf(0.05, along / 5.0)
+			help = maxf(help, clampf(1.0 - (t_help - t_me * 0.55) / 0.45, 0.0, 1.0) * clampf(o.reach / 2.5, 0.8, 1.15))
+	return {"beat": beat, "help": help, "d": d}
+
+static func _decide(ai: AIDirector, m: MatchSim, q: AIDirector.Mind, p: PlayerSim) -> void:
+	var opts: Array = []
+	var pers: Dictionary = p.data.ai
+	var d := p.pos.length()
+	var c := BallPlay.contest(m, p)
+	var on := _on_ball(m, p)
+	var gap := on.pos.distance_to(p.pos) if on != null else 9.0
+	# contest expected at the release, about 0.4 s later
+	if on != null: c = clampf(c + clampf((2.7 - gap) / 2.2, 0.0, 0.42), 0.0, 1.0)
+	var cv := clock_value(m)
+	var fresh: bool = m.tick - q.plan.get("got", m.tick - 100) < 20
+	var sv := ai.shot_value(m, q, p, p.pos, c)
+	if d < 8.4 or m.shot_clock < 2.5: opts.append({"k": "shoot", "u": sv + 0.10 * pers.shoot - (0.0 if d < 7.6 else 0.12) + (0.30 * clampf((p.data.mid - 50) / 30.0, 0.0, 1.0) if d > 2.4 and d < 6.4 else 0.0)})
+	var can_drive: bool = not (m.bstate == B.HELD and m.dribble_used)
+	if can_drive and d > 1.4:
+		for side: float in [-1.0, 1.0]:
+			var l := _lane(ai, m, p, side)
+			var rim := 2.0 * clampf(0.92 - 0.55 * l.help - 0.0025 * (80 - p.data.layup) + (0.05 if Moves.can_dunk(p) else 0.0), 0.1, 0.96) + 0.10
+			var kick := 0.0
+			for t in m.mates(p): kick = maxf(kick, ai.shot_value(m, ai.minds[t.id], t, t.pos, 0.10) * 0.80)
+			var good := lerpf(rim, maxf(rim, kick), 0.6 * l.help)
+			if m.n == 1: l.beat = pow(l.beat, 2.2)            # nobody to pass to: set the defender up first
+			opts.append({"k": "drive", "side": side, "u": l.beat * good + (1.0 - l.beat) * cv * 0.62 + 0.05 * pers.risk - 0.012 * maxf(0.0, d - 6.5)})
+	for t in m.mates(p):
+		var safe := ai.pass_safety(m, p, t); var kind := 0
+		var lob := ai.pass_safety(m, p, t, 1) - 0.05
+		if lob > safe + 0.08: safe = lob; kind = 1
+		var open := ai.open_dist(m, t)
+		var tc := clampf((2.3 - open) / 1.7, 0.0, 0.9)
+		var at := t.pos
+		if ai.minds[t.id].plan.k == "cut" or t.vel.dot(-t.pos.normalized()) > 3.0:    # running at the rim: judge where he will be
+			at = t.pos + t.vel * 0.45
+			var ahead := 3.0
+			for o in m.opp_team(p.team): if o.pos.length() < t.pos.length(): ahead = minf(ahead, o.pos.distance_to(at))
+			tc = clampf((2.0 - ahead) / 1.7, 0.0, 0.9)
+		var tv := ai.shot_value(m, ai.minds[t.id], t, at, tc)
+		if t.pos.length() < 3.0 and open < 1.2: tv -= 0.15
+		tv = maxf(tv, cv * 0.93)
+		if t.calling > 0: tv += 0.10
+		if t.id == m.human_id: tv += 0.07
+		opts.append({"k": "pass", "to": t.id, "kind": kind, "u": safe * tv - (1.0 - safe) * 1.0 + 0.07 * pers.pass - (0.05 if not fresh else 0.0)})
+	opts.append({"k": "hold", "u": cv * (0.97 if can_drive else 0.70)})
+	var tac: int = ai.tactic[p.team][0]
+	if tac > 0:
+		for o in opts: if o.k == "drive": o.u += 0.14 if tac == 2 else -0.10
+		if tac == 1 and Court.is_three(p.pos): opts[0].u += 0.09
+	q.why = opts; var ch := ai.pick(opts, q.L.temp)
+	if ch.k in ["drive", "pass"] and q.plan.k != "drive" and m.shot_clock > 4.0 and ai.rng.randf() < q.L.dawdle: ch = {"k": "hold"}   # beginners miss the moment
+	var old: String = q.plan.k
+	if old == "drive" and ch.k == "hold": return
+	match ch.k:
+		"shoot":
+			if c > 0.55 and d > 2.0 and p.stamina > 20 and ai.rng.randf() < 0.30 and m.shot_clock > 3.0: q.plan = {"k": "pump", "t0": m.tick}
+			else: _shoot_plan(ai, m, q)
+		"pass": q.plan = {"k": "pass", "to": ch.to, "kind": ch.kind, "t0": m.tick}
+		"drive":
+			if old == "drive" and q.plan.side == ch.side: return
+			q.plan = {"k": "drive", "side": ch.side, "t0": m.tick}
+		_:
+			if can_drive and m.bstate == B.DRIBBLE and gap < 2.3 and p.stamina > 25 and ai.rng.randf() < 0.20 + p.data.handle * 0.0022:
+				_dribble_move(ai, m, q, p); return
+			if old != "hold" or p.pos.distance_to(q.goal) < 0.5:
+				var a := atan2(p.pos.x, p.pos.y) + ai.rng.randf_range(-0.55, 0.55)
+				q.goal = Court.dir(clampf(a, -1.0, 1.0)) * ai.rng.randf_range(6.6, 7.9)
+			q.plan = {"k": "hold"}
+			_maybe_screen(ai, m, p)
+
+static func _shoot_plan(ai: AIDirector, m: MatchSim, q: AIDirector.Mind) -> void:
+	q.plan = {"k": "shoot", "ms": clampf(ai.rng.randfn(), -2.6, 2.6) * float(q.L.time_ms), "t0": m.tick}
+
+static func _dribble_move(ai: AIDirector, m: MatchSim, q: AIDirector.Mind, p: PlayerSim) -> void:
+	var s: Array = [Intent.Skill.CROSS, Intent.Skill.CROSS, Intent.Skill.HESI]
+	if p.data.handle > 60: s.append_array([Intent.Skill.BEHIND, Intent.Skill.SPIN])
+	if p.data.mid > 68 or p.data.three > 68: s.append(Intent.Skill.STEPBACK)
+	q.plan = {"k": "move", "skill": s[ai.rng.randi() % s.size()], "dir": (-p.pos).normalized() * 0.9, "t0": m.tick + 1}
+
+static func _maybe_screen(ai: AIDirector, m: MatchSim, p: PlayerSim) -> void:
+	var pl: Dictionary = ai.play[p.team]
+	if not pl.is_empty() or m.n < 2 or m.shot_clock < 5.0 or ai.rng.randf() > 0.16: return
+	call_screen(ai, m, p)
+
+## The best screener comes to the ball handler's defender. Also used when the human asks for a screen.
+static func call_screen(ai: AIDirector, m: MatchSim, p: PlayerSim) -> void:
+	var best: PlayerSim = null
+	for t in m.mates(p):
+		if t.id != m.human_id and (best == null or t.data.strength - 9.0 * t.pos.distance_to(p.pos) > best.data.strength - 9.0 * best.pos.distance_to(p.pos)): best = t
+	if best == null: return
+	ai.play[p.team] = {"k": "screen", "by": best.id, "for": p.id, "side": 1.0 if best.pos.x >= p.pos.x else -1.0, "t0": m.tick, "stage": 0}
+	m.emit("SCREEN_CALL", best.id, {"for": p.id})
+
+static func _off_ball(ai: AIDirector, m: MatchSim, q: AIDirector.Mind, p: PlayerSim, it: Intent) -> void:
+	if q.plan.k in ["shoot", "move", "pump", "drive", "pass"]: q.plan = {"k": "space"}
+	var pl: Dictionary = ai.play[p.team]
+	if not pl.is_empty() and (m.tick - pl.t0 > 300 or m.owner != pl.for): ai.play[p.team] = {}; pl = {}
+	if not pl.is_empty() and pl.by == p.id and _screen(ai, m, q, p, it, pl): return
+	if m.owner < 0: ai.steer(p, it, q.goal, false); return
+	var h := m.players[m.owner]
+	if q.plan.k == "cut":
+		var u: Vector2 = q.plan.to
+		ai.steer(p, it, u, true); ai.avoid(m, p, it)
+		if p.pos.distance_to(u) < 0.5 or m.tick - q.plan.t0 > 90: q.plan = {"k": "space"}; q.next = m.tick + 20
+		elif p.pos.length() < 3.0: p.calling = maxi(p.calling, 2)
+		return
+	if m.tick >= q.next:
+		q.next = m.tick + int(q.L.think) * 3 + ai.rng.randi() % 10
+		_space(ai, m, q, p, h)
+	ai.steer(p, it, q.goal, p.pos.distance_to(q.goal) > 2.5, 0.25); ai.avoid(m, p, it)
+
+static func _space(ai: AIDirector, m: MatchSim, q: AIDirector.Mind, p: PlayerSim, h: PlayerSim) -> void:
+	# back cut when the defender has lost the man or overplays the pass
+	var g := m.players[q.man]
+	var guard := _on_ball(m, p)
+	if m.cleared and guard != null and p.pos.length() > 3.5 and ai.rng.randf() < 0.22 + 0.10 * p.data.ai.hustle:
+		var between := guard.pos.length() < p.pos.length() - 0.5
+		var blind := absf(wrapf(Court.yaw(p.pos - guard.pos) - guard.face, -PI, PI)) > 1.75
+		var crowded := h.pos.length() < 3.6
+		if (not between or blind) and not crowded:
+			q.plan = {"k": "cut", "to": Vector2(clampf(p.pos.x * 0.14, -0.9, 0.9), 1.0), "t0": m.tick}; return
+	var best := q.goal; var bs := -1e9
+	var driving := h.pos.length() < 5.0
+	for s in SPOTS:
+		var r: float = p.data.three if Court.is_three(s) else p.data.mid * 0.72
+		var big: bool = p.data.three < 62
+		if s.length() < 3.2: r = 78.0 if big and not driving else 38.0
+		var u := r * 0.012 - p.pos.distance_to(s) * 0.075
+		var dh := h.pos.distance_to(s)
+		if dh < 3.6: u -= (3.6 - dh) * 0.5
+		if dh > 8.5: u -= 0.4
+		for t in m.mates(p):
+			if t == h: continue
+			var other: Vector2 = ai.minds[t.id].goal if t.id != m.human_id else t.pos
+			var dt := other.distance_to(s)
+			if dt < 3.8: u -= (3.8 - dt) * 0.5
+		var lane := -h.pos
+		var k := clampf((s - h.pos).dot(lane) / maxf(lane.length_squared(), 0.1), 0.0, 1.0)
+		if (h.pos + lane * k).distance_to(s) < 1.5: u -= 0.5
+		var od := 9.0
+		for o in m.opp_team(p.team): od = minf(od, o.pos.distance_to(s))
+		u += minf(od, 3.0) * 0.10 + ai.rng.randf() * 0.18
+		if s.distance_to(q.goal) < 0.4: u += 0.14
+		if u > bs: bs = u; best = s
+	q.goal = best
+	if ai.open_dist(m, p) > 2.4 and p.pos.length() < 7.8: p.calling = maxi(p.calling, 20)
+	if g == null: return
+
+static func _screen(ai: AIDirector, m: MatchSim, q: AIDirector.Mind, p: PlayerSim, it: Intent, pl: Dictionary) -> bool:
+	var h := m.players[pl.for]
+	var on := _on_ball(m, h)
+	if on == null: return false
+	if pl.stage == 0:
+		var perp := (Court.HOOP - h.pos).normalized(); perp = Vector2(-perp.y, perp.x)
+		var side := signf(perp.x * pl.side) if perp.x != 0.0 else 1.0
+		var spot := on.pos + perp * side * (p.radius + on.radius + 0.10)
+		ai.steer(p, it, spot, true, 0.16); ai.avoid(m, p, it, on.id)
+		if p.pos.distance_to(spot) < 0.35 or m.tick - pl.t0 > 170: pl.stage = 1; pl["set"] = m.tick; pl["at"] = p.pos
+		return true
+	if pl.stage == 1:
+		it.guard = true
+		if m.tick - pl.set > 44 or h.pos.distance_to(p.pos) < 1.0 and m.tick - pl.set > 14: pl.stage = 2; pl["roll"] = m.tick
+		return true
+	var pop: bool = p.data.three > 68
+	var to := Vector2(clampf(p.pos.x, -1.2, 1.2), 1.1) if not pop else Court.dir(atan2(p.pos.x, p.pos.y) + 0.5 * pl.side) * 7.2
+	ai.steer(p, it, to, true); ai.avoid(m, p, it); p.calling = maxi(p.calling, 2)
+	q.goal = to
+	if p.pos.distance_to(to) < 0.5 or m.tick - pl.roll > 100: ai.play[p.team] = {}
+	return true

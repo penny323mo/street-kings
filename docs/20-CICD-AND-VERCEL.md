@@ -99,6 +99,9 @@ GitHub repo **永久 PRIVATE**，除非 Owner 日後明確另行決定。以下�
 
 替代方案：Pro 加 environment secrets，可減少 secret 外洩但仍沒有 required reviewers；GitHub Enterprise 的完整功能對本項目不成比例。任何升級都是付費決定，未批准。
 
+### 現行做法（Amendment 002，取代上面第 2–4 步）
+Owner 已授權 agent 部署非公開 preview。唯一途徑是 `tools/preview.py --deploy`：人手執行，只接受由已提交 commit 建置的產物，只用 `preview` target；上載前核對 Vercel Authentication 已開，上載後以未登入身分讀三個路徑，任何一個回 200 即移除該部署並失敗。Git 自動部署維持關閉（§2 第 1、2 項）；§2 第 3 項 `previewDeploymentsDisabled` 若阻擋上載，按此授權解除。Repo 內不存 token。Production 仍未授權。
+
 ## 9. P1 同網絡真機測試（只有設計）
 1. 使用系統已有 Python／OpenSSL，或屆時獲批工具；server 只綁定 Mac 的區域網絡 IP，根目錄只限 Web build，不可是 repo。
 2. 臨時憑證有效期 ≤ 7 日；iPhone 須由 Owner 親手信任，測完移除憑證描述檔。Private key 不入 Git。
