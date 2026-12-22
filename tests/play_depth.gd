@@ -152,7 +152,7 @@ func _timing() -> void:
 		ok(res[0.0][0] >= 95.0 and res[24.0][0] >= 95.0 and res[-24.0][0] >= 95.0, "open and perfect goes in, %.1f m" % d, str(res[0.0])); ok(res[90.0][0] <= 22.0 and res[110.0][0] <= 12.0 and res[90.0][1] <= 6.0, "too late hardly ever goes in and does not swish, %.1f m" % d, "%s" % [res])
 
 func _ults() -> void:
-	var m := duel(0, 5, Vector2(0, 7.0), Vector2.ZERO, Vector2(-7, 10)); var its := [Intent.new(), Intent.new()]; var p := m.players[0]; p.energy = 99.0; its[0].ult = true; m.step(its); ok(p.ult == 0 and "REJECTED" in types(m), "no signature move before the energy is full")
+	var m := duel(0, 5, Vector2(0, 7.0), Vector2.ZERO, Vector2(-7, 10)); var its := [Intent.new(), Intent.new()]; var p := m.players[0]; p.energy = 99.0; its[0].ult = true; m.step(its); ok(p.ult == 0 and m.events.any(func(e: Dictionary) -> bool: return e.type == "REJECTED" and e.values().has("ENERGY")), "no signature move before the energy is full, and the reason is the energy", str(m.events))
 	its[0].ult = false; m.step(its); Ult.gain(m, p, 5.0); m.events.clear(); its[0].ult = true; m.step(its); ok(p.ult > 0 and p.energy == 0.0 and "ULT" in types(m), "full energy fires it and uses it up"); Ult.gain(m, p, 50.0); ok(p.energy == 0.0, "nothing fills while it runs")
 	var kinds := {}; for c: Dictionary in Roster.LIST: kinds[c.ult] = 1
 	ok(kinds.size() == 6, "every character has his own", str(kinds.keys()))

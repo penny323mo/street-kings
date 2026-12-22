@@ -20,7 +20,7 @@ func lean_in(k: float) -> void: if punch_t > 0.5 or k > punch: punch = k; punch_
 const CLOSE := 2                         # render layer of ring, net, ball and sparks: all the close-up shows
 var close := SubViewport.new()           # the net close-up, drawn by the HUD for a second after a basket
 var close_t := 9.0
-const CLOSE_LEN := 1.25
+const CLOSE_LEN := 1.2
 var close_k := ""
 func _close_up() -> void:
 	close.size = Vector2i(560, 500); close.transparent_bg = true; close.msaa_3d = Viewport.MSAA_4X; close.render_target_update_mode = SubViewport.UPDATE_DISABLED; add_child(close)
@@ -64,7 +64,7 @@ func _event(e: Dictionary) -> void:
 	fx.event(e, run.sim)
 	match e.type:
 		"RIM", "BOARD": hoop.hit(e.get("v", 1.0))
-		"DUNK": hoop.pull(1.0); hoop.splash("dunk", Vector3(0, 0, 1)); shake = 0.24; lean_in(1.0); run.hold = maxi(run.hold, 5)
+		"DUNK": hoop.pull(1.0); hoop.splash("dunk", Vector3(0, 0, 1)); shake = 0.24; lean_in(1.0); run.hold = maxi(run.hold, 4)
 		"ULT": focus = e.who; run.hold = 40 if run.human == e.who else 26; shake = 0.20 if e.kind == "quake" else 0.05; chars[e.who].expression(1)
 		"ANKLES": shake = maxf(shake, 0.05)
 		"BLOCK": shake = maxf(shake, 0.07)

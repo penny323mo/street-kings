@@ -49,8 +49,8 @@
 
 | 類別 | P1 技術驗證 | MVP（P2–P5） | 後續 | 高階技巧（由輸入時機產生，不是獨立按鍵） |
 |---|---|---|---|---|
-| 運球 | 運球、左右換手、急停 | Crossover、Hesitation、Behind-the-back、Spin、Step-back | Through-legs、In-and-out、Snatch-back | 在對手重心錯邊的 10f 內接突破 |
-| 終結 | 跳投、上籃、入樽 | Pump fake、Fadeaway、Reverse layup | Hook、Floater、Alley-oop | 空中由上籃改傳球；延後出手避阻攻 |
+| 運球 | 運球、左右換手、急停 | Crossover、Hesitation、Behind-the-back、Spin、Step-back | Snatch-back（Through-legs、In-and-out、Hop 已於 CR-020 加入） | 在對手重心錯邊的 10f 內接突破 |
+| 終結 | 跳投、上籃、入樽 | Pump fake、Fadeaway、Reverse layup | Hook、Floater、Alley-oop | 空中由上籃改傳球；空中換手（翻球）避阻攻；歐洲步 |
 | 傳球 | 胸前傳球 | Chest、Bounce、Lob | No-look（只是假視線，不加速度） | 領前傳球 |
 | 戰術 | — | 要球、空切、呼叫掩護、Pick and Roll／Pop | Hand-off、Off-ball screen 呼叫 | 掩護方向誘導（slip） |
 | 防守 | — | 站姿、滑步、Contest、Steal、Block、Box-out、Rebound | Chase-down、Switch 呼叫、包夾呼叫 | 預先站位食 Charge、逼向弱手 |
@@ -68,15 +68,20 @@
 | 動作 | Startup | Active（換手／位移） | Recovery | 可取消窗口 | 體力 | 代價／反制 |
 |---|---:|---:|---:|---|---:|---|
 | 換手 | 4 | 8 | 4 | 全程可接移動；需要球的動作等 catch（27f） | 1 | 球離手約 23f，路徑上可抄 |
-| Crossover | 6 | 10 | 8 | Recovery 5f 後可 buffer，catch（27f）時執行 | 6 | 站定不跟重心即可守住；球離手約 21f，路徑上可抄 |
+| Crossover | 4 | 9 | 6 | Active 六成後可接射／傳／收尾，完結後可接下一招 | 6 | 站定不跟重心即可守住；球離手約 21f，路徑上可抄 |
 | Hesitation | 5 | 9 | 5 | Active 後半可接 Drive／射 | 4 | 不後退、貼住即可 |
-| Behind-back | 8 | 12 | 8 | 同上，catch 為 33f | 7 | 難抄，但前進量少 |
+| Behind-back | 5 | 10 | 6 | 同上 | 7 | 難抄，但前進量少 |
 | Spin | 8 | 16 | 10 | Active 後半可接 layup | 10 | 失去視線 14f；協防者可伏擊 |
-| Step-back | 7 | 12 | 10 | Recovery 可接射 | 10 | 射球 balance −0.25 |
+| Step-back | 5 | 12 | 7 | 同上 | 10 | 射球 balance −0.25 |
+| Through-legs（CR-020） | 4 | 8 | 5 | 同 Crossover | 4 | 位移少，單用難以擺脫 |
+| In-and-out（CR-020） | 4 | 10 | 5 | 同上 | 4 | 不換手；守住原位即可 |
+| 前跳步 Hop（CR-020） | 6 | 10 | 6 | 落地可接收尾 | 8 | 要有前方空間 |
 | Pump fake | 5 | 8 | 7 | Active 後可接 drive（用盡一次運球後只能傳射） | 3 | 對手不跳則浪費 shot clock |
 | Steal | 6 | 4 | 22 | 無 | 8 | 落空即被過；背後伸手＝犯規率上升 |
 | Block jump | 7 | 14 | 26 | 無 | 12 | 食假動作即讓出空位 |
 | Contest 舉手 | 3 | 維持 | 6 | 可接滑步 | 2/s | 干擾較 block 低但安全 |
+
+花式的次序、方向、連招加成、入樽／上籃判定及大招見 [CR-020](change-requests/CR-020-PLAY-DEPTH.md)；上表 Crossover、Behind-back、Step-back 的 startup／active／recovery 已由 CR-020 縮短（原 6/10/8、8/12/8、7/12/10）。
 
 Startup／Active／Recovery 是**身體**時間，不代表球已回手；球的 release、離手及 catch 由 `07` §6 時間線決定。
 

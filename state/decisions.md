@@ -45,3 +45,4 @@ Owner 授權 Phase 0–7 連續自主執行，技術決定已下放。OD-01 至 
 | 2026-12-22 | **Owner 指示取消 Vercel 登入** | 只關閉 `street-kings` 一個 project 的 Vercel Authentication；其他 project 沒有改動 |
 | 2026-12-22 | iOS 工程以佔位 Team ID 輸出 | 沒有 Xcode 仍可產生工程；簽署由 Owner 在 Xcode 選擇 |
 | 2026-12-22 | **Preview（OD-07）：** 只上載自有、CC0、OFL 及 CMU 素材到受 Vercel Authentication 保護的 preview；非商業、免費方案 | Amendment 002 授權 private preview；這些授權均無禁止再分發或 AI 訓練的條款。日後加入有此限制的素材前須停用 |
+| 2026-12-22 | **CR-020 操控深度**（Owner：「設計上面嘅你幫我決定」） | 改投籃目標：空位完美必入、時機錯為有方向的失準；花式鍵按方向出招及連招；入樽／上籃由衝刺決定；翻球、歐洲步；六個大招；籃網特寫。舊目標保留在 CR；時機窗口沒有放寬 |
