@@ -14,7 +14,7 @@ func _initialize() -> void:
 func _clean() -> void:
 	for x: String in ["", ".bak", ".bak2", ".tmp"]: if FileAccess.file_exists(SaveGame.path + x): DirAccess.remove_absolute(ProjectSettings.globalize_path(SaveGame.path + x))
 func _go() -> void:
-	_shots(); _roll(); await _net(); await _warmed(); _runners(); _hands(); _carry(); await _quality()
+	_shots(); _roll(); await _net(); await _warmed(); _runners(); _hands(); _raised(); _carry(); await _quality()
 	_clean(); print("feel: %d checks, %d failed" % [done, fails]); quit(1 if fails else 0)
 
 ## Plays until the player dribbles outside, then presses. c: sprint, skill, tick of the press, ticks held, swipe down. Returns [first outcome, ticks from press to it].
@@ -115,6 +115,30 @@ func _hands() -> void:
 					twist += int(rad_to_deg((an.gp[a + 2] - an.gp[a + 1]).normalized().angle_to(an.g[a + 2] * Vector3(1.0 if k == 0 else -1.0, 0, 0))) > 100.0)
 		run.free(); v.free()
 	ok(tot > 3000 and back < tot * 0.02, "hands that take a ball stay in front of the shoulders", "%d of %d behind" % [back, tot]); ok(twist < tot * 0.01, "no wrist bends over 100 degrees", "%d of %d" % [twist, tot]); ok(held > 500 and head < held * 0.01, "a held ball is not carried behind the body", "%d of %d" % [head, held])
+## An arm that calls for the ball or contests a shot goes up in front of the shoulder with a straight wrist, standing and on the run (KI-28).
+func _raised() -> void:
+	for what: String in ["calls for the ball", "contests a shot"]:
+		var n := 0; var behind := 0.0; var bent := 0.0; var twist := 0.0; var low := 9.0; var who := ["", "", ""]
+		for c in 6:
+			for mv: Vector2 in [Vector2.ZERO, Vector2(1, 0), Vector2(-1, 0), Vector2(0, 1), Vector2(0, -1)]:
+				var run := MatchRunner.new(); root.add_child(run); run.set_physics_process(false); var l := Roster.LIST; run.start([l[c]], [l[(c + 1) % 6]], [0, 0], 5, {"human": 0, "first": 0}); run.fixed_alpha = 1.0
+				var v := MatchView.new(); root.add_child(v); v.setup(run); v.set_process(false); var m := run.sim; var p := m.players[0]; var an: Animator = v.anims[0]; var call := what.begins_with("calls")
+				run.human_input = func(it: Intent) -> void: it.clear(); it.move = mv
+				while m.phase != MatchSim.Phase.LIVE: run.tick()
+				p.pos = Vector2(0, 7) - mv * 2.0; p.vel = Vector2.ZERO; m.owner = -1; m.bstate = MatchSim.B.LOOSE; m.players[1].pos = Vector2(6, 1)
+				for i in 75:
+					m.ball.pos = Vector3(-6.5, 0.2, 9.5); m.ball.vel = Vector3.ZERO; m.players[1].pos = Vector2(6, 1); run.tick(); m.offense = 0 if call else 1
+					if i >= 20: p.calling = 9 if call else 0; p.hands_up = not call; p.stance = not call
+					v._process(1.0 / 60.0); if i < 24: continue
+					var fw := Vector3(sin(p.face), 0, cos(p.face))
+					for k in ([1] if call else [0, 1]):
+						var a: int = Animator.L_ARM + 1 if k == 0 else Animator.R_ARM + 1; var x := Vector3(1.0 if k == 0 else -1.0, 0, 0); var arm := an.gp[a + 2] - an.gp[a]; var fore := (an.gp[a + 2] - an.gp[a + 1]).normalized()
+						var at := "%s %s tick %d" % [l[c].id, mv, i - 20]; n += 1; var b := rad_to_deg(fore.angle_to(an.g[a + 2] * x)); if b > bent: bent = b; who[1] = at
+						var q := an.g[a + 1].inverse() * an.g[a + 2]; var t := absf(rad_to_deg(wrapf(2.0 * atan2(q.x, q.w), -PI, PI))); if t > twist: twist = t; who[2] = at
+						if i >= 36: low = minf(low, arm.y); if -arm.dot(fw) > behind: behind = -arm.dot(fw); who[0] = at
+				run.free(); v.free()
+		ok(n > 1500 and behind < 0.02 and low > 0.35, "an arm that %s is up and not behind the shoulder" % what, "%.0f cm behind (%s), %.0f cm up" % [behind * 100, who[0], low * 100])
+		ok(bent < 40.0, "the wrist stays straight when it " + what, "%.0f degrees (%s)" % [bent, who[1]]); ok(twist < 95.0, "nor is it wrung", "%.0f degrees (%s)" % [twist, who[2]])
 ## A ball won while running must reach the chest on the same path, seen from the body, as when standing still.
 func _carry() -> void:
 	var off := 0.0

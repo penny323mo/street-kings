@@ -40,5 +40,5 @@ if __name__ == '__main__':
     R = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))); G = os.environ.get('GODOT', R + '/../tools/godot/Godot.app/Contents/MacOS/Godot')
     with tempfile.TemporaryDirectory() as t:
         subprocess.run([G, '--path', R + '/game', '-s', R + '/tools/pipeline/icon_figure.gd', '--', t + '/figure.png'], check=True, timeout=60, stdout=subprocess.DEVNULL)
-        im = make(t + '/figure.png', (92, 60, 160), (255, 203, 61), (240, 80, 130), (124, 92, 196))
+        im = make(t + '/figure.png', (232, 74, 48), (255, 210, 66), (246, 140, 40), (190, 48, 40))
     im.save(R + '/../source-assets/derived/icon_1024.png'); im.resize((512, 512), Image.LANCZOS).save(R + '/game/assets/icon.png', optimize=True)

@@ -414,8 +414,8 @@
   "licence": "SIL OFL 1.1"
  },
  "icon.png": {
-  "size": 193748,
-  "sha256": "d0225e1222dbbd7ab5fc15907869f84ed338ada7bfff7d0d7fb2be9dd2953ce5",
+  "size": 179302,
+  "sha256": "8d77a9eb3012692f7cd319193fcbc278560441b88ba10daad93cdb3b57460036",
   "source": "tools/pipeline/icon.py: own character, drawn wall and fence",
   "licence": "own work"
  },
