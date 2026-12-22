@@ -276,7 +276,8 @@ func _separate() -> void:
 				var a := players[i]; var b := players[j]
 				if absf(a.y - b.y) > 1.2: continue
 				var d := b.pos - a.pos
-				var need := a.radius + b.radius
+				var need := a.radius + b.radius + 0.05
+				if a.y > 0.25 or b.y > 0.25: need *= 0.62       # chest height contact only: a jumper slides past the hips
 				var l := d.length()
 				if l >= need: continue
 				var nrm := d / l if l > 1e-4 else Vector2.RIGHT

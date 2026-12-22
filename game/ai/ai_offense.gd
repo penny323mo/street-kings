@@ -121,7 +121,7 @@ static func _decide(ai: AIDirector, m: MatchSim, q: AIDirector.Mind, p: PlayerSi
 	if can_drive and d > 1.4:
 		for side: float in [-1.0, 1.0]:
 			var l := _lane(ai, m, p, side)
-			var rim := 2.0 * clampf(0.92 - 0.55 * l.help - 0.0025 * (80 - p.data.layup), 0.1, 0.95) + 0.10
+			var rim := 2.0 * clampf(0.92 - 0.55 * l.help - 0.0025 * (80 - p.data.layup) + (0.05 if Moves.can_dunk(p) else 0.0), 0.1, 0.96) + 0.10
 			var kick := 0.0
 			for t in m.mates(p): kick = maxf(kick, ai.shot_value(m, ai.minds[t.id], t, t.pos, 0.10) * 0.80)
 			var good := lerpf(rim, maxf(rim, kick), 0.6 * l.help)

@@ -14,6 +14,7 @@ func _initialize() -> void:
 	run.start(Roster.LIST.slice(0, n), Roster.LIST.slice(3, 3 + n), [2, 2, 2, 2, 2, 2], int(a[1]))
 	root.add_child(Stage.new().build()); view = MatchView.new(); root.add_child(view); view.setup(run); view.set_process(false)
 func _process(_d: float) -> bool:
+	view.set_process(false)
 	if wait > 0:
 		wait -= 1
 		if wait == 0:
