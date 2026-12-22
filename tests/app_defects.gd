@@ -15,7 +15,7 @@ func ok(c: bool, n: String, info := "") -> void:
 func clean(n: String) -> void: ok(log.n == 0, n + ": no script error", "%d, last %s" % [log.n, log.last]); log.n = 0
 func _initialize() -> void: OS.add_logger(log); SaveGame.path = "user://test_defects.json"; _wipe(); _go.call_deferred()
 func _wipe() -> void:
-	for x: String in ["", ".bak", ".tmp", ".damaged", ".newer"]: if FileAccess.file_exists(SaveGame.path + x): DirAccess.remove_absolute(ProjectSettings.globalize_path(SaveGame.path + x))
+	for x: String in ["", ".bak", ".bak2", ".tmp", ".damaged", ".newer"]: if FileAccess.file_exists(SaveGame.path + x): DirAccess.remove_absolute(ProjectSettings.globalize_path(SaveGame.path + x))
 func frames(n := 2) -> void: for i in n: await process_frame
 func _find(n: Node, l: String) -> SlantButton:
 	if n is SlantButton and n.label.begins_with(l) and not n.is_queued_for_deletion(): return n
@@ -28,7 +28,7 @@ func fresh() -> void:
 	if main: main.queue_free(); paused = false; await frames()
 	SaveGame.path = "user://test_defects.json"; _wipe(); SaveGame.load_all(); main = Main.new(); root.add_child(main); await frames(); log.n = 0
 func _go() -> void:
-	await _touch(); await _saves(); await _hide(); await _streak(); await _store(); await _coach(); await _call(); await _copy(); await _back()
+	await _touch(); await _saves(); await _hide(); await _streak(); await _store(); _backups(); _versions(); await _coach(); await _call(); await _copy(); await _back()
 	OS.remove_logger(log); print("app_defects: %d passed, %d failed" % [passed, fails]); quit(1 if fails else 0)
 
 # ---------------------------------------------------------------- 1 touch
@@ -122,6 +122,32 @@ func _store() -> void:
 	main.to_menu(); main.screens.go("wipe"); await frames(); await press("確定清除"); ok(main.screens.toast_l.s != "紀錄已清除" and main.screens.toast_l.s != "", "5 erasing does not claim success either", main.screens.toast_l.s)
 	SaveGame.path = "user://test_defects.json"; main.screens.toast(""); ok(SaveGame.store(), "a normal save works"); await frames(); ok(main.screens.toast_l.s == "", "and says nothing", main.screens.toast_l.s)
 	var f := FileAccess.open(SaveGame.path, FileAccess.WRITE); f.store_string(JSON.stringify({"v": 99, "sum": "x", "body": "{}"})); f.close(); SaveGame.load_all(); ok(SaveGame.from_code(c) == "" and FileAccess.file_exists(SaveGame.path + ".newer"), "5 a code loaded over a newer save keeps that file"); clean("5 store")
+
+# ---------------------------------------------------------------- two older copies, and saves of older versions (REQ-SAVE-001)
+func junk(x: String) -> void: var f := FileAccess.open(SaveGame.path + x, FileAccess.WRITE); f.store_string("zz not json"); f.close()
+func games() -> Array: SaveGame.load_all(); return [SaveGame.status, SaveGame.data.totals.games]
+func three() -> void:                                   # file 3, first copy 2, second copy 1
+	_wipe(); SaveGame.load_all()
+	for i in [1, 2, 3]: SaveGame.data.totals.games = i; SaveGame.store()
+func _backups() -> void:
+	three(); ok(games() == ["OK", 3], "the newest save is used"); junk(""); ok(games() == ["BACKUP", 2], "then the first copy", str(SaveGame.status, SaveGame.data.totals.games)); junk(".bak"); ok(games() == ["BACKUP", 1], "then the second copy", str(SaveGame.status, SaveGame.data.totals.games))
+	ok(SaveGame.store() and games() == ["OK", 1], "play goes on from the second copy"); junk(".bak2"); junk(".bak"); junk(""); ok(games() == ["RESET", 0], "all three gone: start again")
+	three(); junk(".bak"); SaveGame.load_all(); SaveGame.data.totals.games = 4; SaveGame.store(); junk(""); junk(".bak"); ok(games() == ["BACKUP", 1], "a damaged copy never replaces a good one", str(SaveGame.status, SaveGame.data.totals.games))
+	var d := DirAccess.open("user://"); var p := SaveGame.path; var good := SaveGame.encode(SaveGame.DEFAULTS)
+	for step in 4:                                       # the program stops after each rename of a save
+		three(); var f := FileAccess.open(p + ".tmp", FileAccess.WRITE); f.store_string(good.left(50) if step == 0 else good); f.close()
+		if step >= 2: d.rename(p + ".bak", p + ".bak2")
+		if step >= 3: d.rename(p, p + ".bak")
+		var g := games(); ok(g[1] == 3 and g[0] == ("BACKUP" if step == 3 else "OK"), "stopped at step %d nothing is lost" % step, str(g))
+	clean("backups")
+const V1 := "SK1.H4sIAAAAAAAAE01T7bKjIAx9F3537qi91mtfZd3pRAjKFMWF0Ps1vvsCiu0vT5LDOUnAX9Yb8c2u7LdjHCyi7dg14CJ8zqeOleFbrQHwEbTGeUAXCXvGuo2tzX0DCHZGEfB7ICxGzRQZZQj8sjFoDCZRfF03EZyyoNQw7ILkyVgFOkQStMNYHolvxR4dRYuY1JBw7N54G2HHJuDgOxaqAmXIFKeYo9T5n78xwMSzhnOTeJMRuA9sZD7iSGT7EBHYAaN+GachlTTKjyI2MakZ8xAOidSc5wDnVGowy/Rhi8mc61jjyb5Xs3DPLajl5YBc3Gv0FQKyPmKND9T7dieftK7F2/s2Q2jjNrmUibP886AVfe9sl2SKtzbiEe5plMQj/KJnoMJgw9OQjOfjDfQyQjpe10fSqZ9dZE05Cv3mDdC+z3httyU9iCN0ZBHuOaMzEn7OUA5woGlHA0zpMssqvjK0Enk2eepb7I+L1Ad6sSPzyGiBA2WPTzVHpWZd2Yk5P4VfpC2rknOo+aVt+rpBXlVSct5WbQ0F53UvoRUFv4AUl0JUPXycK9HAGZv+cm4Bg9AjNL3+B4Sqo7F0AwAA"      # made by 1.0.0-rc.1
+func _versions() -> void:
+	_wipe(); SaveGame.load_all(); ok(SaveGame.from_code(V1) == "", "a code of version 1 loads"); var d := SaveGame.data; ok(d.totals.games == 12 and d.career["0"] == 3 and d.htc.best == 4 and d.chars.lok.up.three == 3 and d.last.me == "rocco" and is_equal_approx(d.settings.music, 0.4) and d.settings.lang == "zh", "with all its progress", str(d.totals.games, d.career, d.chars))
+	var raw := Marshalls.base64_to_raw(V1.substr(4)).decompress_dynamic(1 << 20, FileAccess.COMPRESSION_GZIP).get_string_from_utf8(); var o: Dictionary = JSON.parse_string(raw); ok(o.v == 1.0 and not "lang" in o.body, "it really is version 1", str(o.v))
+	_wipe(); var f := FileAccess.open(SaveGame.path, FileAccess.WRITE); f.store_string(raw); f.close(); ok(games() == ["OK", 12], "a file of version 1 loads", str(SaveGame.status)); ok(SaveGame.store() and JSON.parse_string(FileAccess.get_file_as_string(SaveGame.path)).v == SaveGame.VERSION and games() == ["OK", 12], "and is written in the present version")
+	ok(SaveGame.VERSION == 2 and SaveGame.migrate({"settings": {"music": 1.0}}, 1).settings == {"music": 1.0, "lang": "zh"} and SaveGame.migrate({"settings": {"lang": "en"}}, 2).settings.lang == "en" and SaveGame.migrate({"settings": 5}, 1).settings == 5, "one step per version, only where it applies")
+	for v: Variant in [0, -3]: ok(not SaveGame.decode(JSON.stringify({"v": v, "sum": o.sum, "body": o.body})).ok, "version %s does not exist" % v)
+	clean("versions")
 
 # ---------------------------------------------------------------- 6 after the tutorial
 func _coach() -> void:

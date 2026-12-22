@@ -1,6 +1,7 @@
 class_name SaveGame
-## One JSON save with a version, a checksum and a backup copy. A damaged file falls back to the backup, then to defaults.
-const VERSION := 1
+## One JSON save with a version, a checksum and two older copies. A damaged file falls back to the newer copy, then to the older one, then to defaults.
+const VERSION := 2                         # 1: up to 1.0.0-rc.1. 2: two languages
+const COPIES := ["", ".bak", ".bak2"]      # newest first
 const DEFAULTS := {
 	"settings": {"music": 0.7, "sfx": 0.9, "shake": 1.0, "timing": true, "offset_ms": 0.0, "ball": "classic", "touch_size": 1.0, "touch_alpha": 0.55, "flip": false, "quality": 1, "fps": false, "text": 1.0, "level": 1, "binds": {}, "assist": false, "fx": true, "lang": "zh"},
 	"last": {"mode": 3, "me": "lok", "mates": [], "court": "macau", "time": 180, "target": 11, "off": 0, "def": 0, "std": false},
@@ -33,11 +34,19 @@ static func decode(s: String) -> Dictionary:
 	if j.parse(s) != OK or not j.data is Dictionary: return {"ok": false, "why": "PARSE"}
 	var o: Dictionary = j.data
 	if not (o.get("body") is String and o.get("sum") is String and o.get("v") is float): return {"ok": false, "why": "SHAPE"}
+	if int(o.v) < 1: return {"ok": false, "why": "SHAPE"}
 	if int(o.v) > VERSION: return {"ok": false, "why": "FUTURE"}
 	if String(o.body).sha256_text() != o.sum: return {"ok": false, "why": "CHECKSUM"}
 	var b := JSON.new()
 	if b.parse(o.body) != OK or not b.data is Dictionary: return {"ok": false, "why": "PARSE"}
-	return {"ok": true, "data": legal(merge(DEFAULTS, b.data))}
+	return {"ok": true, "data": legal(merge(DEFAULTS, migrate(b.data, int(o.v))))}
+
+## Brings the content of an older save up to date, one version at a time. A new version adds one step here and never changes the earlier ones.
+static func migrate(d: Dictionary, from: int) -> Dictionary:
+	for v in range(from, VERSION):
+		match v:
+			1: if d.get("settings") is Dictionary and not d.settings.has("lang"): d.settings["lang"] = "zh"       # version 1 spoke Chinese only, so its player keeps Chinese whatever the default becomes
+	return d
 
 ## Every value inside its range and every name known, whatever a file or a code says. A bad field becomes its default; the fields around it are kept.
 static func legal(d: Dictionary) -> Dictionary:
@@ -93,7 +102,7 @@ static func from_code(c: String) -> String:               # "" when loaded, else
 static func load_all() -> void:
 	data = DEFAULTS.duplicate(true); status = "NEW"
 	var seen := false
-	for p: String in [path, path + ".bak"]:
+	for p: String in COPIES.map(func(x: String) -> String: return path + x):
 		if not FileAccess.file_exists(p): continue
 		seen = true
 		var r := decode(FileAccess.get_file_as_string(p))
@@ -107,11 +116,14 @@ static func load_all() -> void:
 static func store() -> bool:
 	if status == "FUTURE": return false     # written by a newer version: never overwrite
 	var done := _write(); failed = not done; return done
+static func _good(p: String) -> bool: return FileAccess.file_exists(p) and decode(FileAccess.get_file_as_string(p)).ok
 static func _write() -> bool:
 	var f := FileAccess.open(path + ".tmp", FileAccess.WRITE)
 	if f == null: return false
 	f.store_string(encode(data)); f.close()
 	if not decode(FileAccess.get_file_as_string(path + ".tmp")).ok: return false
 	var d := DirAccess.open(path.get_base_dir())
-	if FileAccess.file_exists(path) and decode(FileAccess.get_file_as_string(path)).ok: d.rename(path, path + ".bak")
+	if _good(path):                         # only readable files move down, so a damaged one never pushes out a good copy
+		if _good(path + ".bak"): d.rename(path + ".bak", path + ".bak2")
+		d.rename(path, path + ".bak")
 	return d.rename(path + ".tmp", path) == OK
