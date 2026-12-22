@@ -35,7 +35,7 @@ static func hold_point(p: PlayerSim) -> Vector3:
 
 static func give(m: MatchSim, p: PlayerSim) -> void:
 	var gained: bool = m.owner != p.id
-	m.owner = p.id; m.last_touch = p.id; m.passing = {}; m.shot = {}
+	m.owner = p.id; m.last_touch = p.id; m.from_shot = false; m.passing = {}; m.shot = {}
 	m.bstate = B.HELD; m.dribble_used = false; m.db = {}
 	if gained: m.possession += 1
 	m.hold_blend = clampi(roundi(m.ball.pos.distance_to(hold_point(p)) * 9.0), 6, 15)      # a ball won far from the chest takes longer to bring in
@@ -51,6 +51,7 @@ static func gain(m: MatchSim, p: PlayerSim, how: String) -> void:
 		m.offense = p.team
 		m.cleared = Court.beyond_arc(p.pos) > 0.2
 	m.emit("GAIN", p.id, {"how": how, "change": change})
+	if m.last_play and change: m._end_period(); return
 	if m.clock_pending: return
 	if p.act == Act.NONE and not p.air: p.start(Act.CATCH)
 
@@ -129,6 +130,7 @@ static func dribble(m: MatchSim, p: PlayerSim) -> void:
 
 # ---------------------------------------------------------------- release
 static func set_free(m: MatchSim, st: int, v: Vector3) -> void:
+	m.from_shot = st == B.SHOT
 	m.bstate = st; m.owner = -1; m.ball.vel = v; m.db = {}; m.free_age = 0
 	m.ball.hit_rim = false; m.ball.hit_board = false; m.ball.hit_floor = false; m.ball.hit_speed = 0.0
 	m.ball.gate.reset(m.ball.pos)
@@ -248,10 +250,13 @@ static func update(m: MatchSim) -> void:
 		if m.ball.hit_rim and m.bstate == B.SHOT:
 			m.bstate = B.REBOUND; m.shot["rim"] = true; m.shot_pending = false
 	_sounds(m)
+	if m.phase != MatchSim.Phase.LIVE: return          # a whistle: nobody wins the ball after it
 	if m.ball.invalid:
 		m.ball.invalid = false; m.ball.pos = Vector3(0, 1.0, 5.0); m.emit("ERR_BALL_INVALID"); m.dead("ERR"); return
 	if m.bstate == B.SHOT and _blocks(m): return
-	if m.bstate == B.PASS: _pass_flight(m)
+	if m.bstate == B.PASS:
+		_pass_flight(m)
+		if m.phase != MatchSim.Phase.LIVE: return
 	if m.owner < 0 and m.bstate != B.SCORING: _claims(m)
 	if m.owner < 0: _bounds(m)
 	fence(m)
@@ -389,7 +394,7 @@ static func _out(m: MatchSim, last: int) -> void:
 	m.emit("OUT", last)
 	if resolve_foul(m): return
 	if m.shot_pending: m.violation("SHOT_CLOCK"); return
-	if last >= 0 and team == m.offense: m.stats[last].tov += 1
+	if last >= 0 and team == m.offense and not m.from_shot: m.stats[last].tov += 1          # a miss nobody touched is a miss
 	m.next_offense = 1 - team
 	m.bstate = B.OUT; m.dead("OUT"); m.bstate = B.OUT
 

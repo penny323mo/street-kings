@@ -32,6 +32,7 @@ var bstate: int = B.DEAD
 var owner := -1
 var possession := 0
 var last_touch := -1
+var from_shot := false                  # the free ball comes from a shot and nobody has touched it since
 var db := {}                            # dribble cycle
 var dribble_used := false
 var hold_blend := 0                     # ticks left to settle a caught ball into the hands
@@ -40,6 +41,9 @@ var passing := {}                       # current pass
 var free_age := 0
 var clock_pending := false
 var shot_pending := false
+var last_play := false                  # fouled on the last shot: one more possession, the game clock stays at 0
+var last_ticks := 0
+const LAST_MAX := 3600                  # live ticks of all such possessions together, so that a match always ends
 var fumble_lock := {}                   # id -> tick until which the player cannot take the ball
 var events: Array[Dictionary] = []
 var stats: Array[Dictionary] = []
@@ -133,14 +137,17 @@ func _live() -> void:
 
 func _clocks() -> void:
 	if practice: return
-	if not clock_pending:
+	if last_play:
+		last_ticks += 1
+		if last_ticks > LAST_MAX: emit("LAST_PLAY_LIMIT"); _end_period(); return
+	elif not clock_pending:
 		clock = maxf(0.0, clock - Court.TICK)
 		if clock == 0.0 and not overtime:
 			emit("HORN")
 			clock_pending = true
 	if clock_pending and not (bstate == B.SHOT or bstate == B.REBOUND and not shot.is_empty()):
 		_end_period(); return
-	if use_shot_clock and not shot_pending and shot_clock > 0.0 and not (bstate == B.REBOUND) and bstate != B.LOOSE:
+	if (use_shot_clock or last_play) and not shot_pending and shot_clock > 0.0 and not (bstate == B.REBOUND) and bstate != B.LOOSE:
 		shot_clock = maxf(0.0, shot_clock - Court.TICK)
 		if shot_clock == 0.0:
 			if bstate == B.SHOT: shot_pending = true
@@ -148,6 +155,7 @@ func _clocks() -> void:
 	if shot_pending and bstate != B.SHOT: violation("SHOT_CLOCK")
 
 func _end_period() -> void:
+	last_play = false
 	if score[0] == score[1]:
 		overtime = true; clock_pending = false; clock = 0.0
 		emit("OVERTIME"); next_offense = rng.randi() % 2; dead("OVERTIME")
@@ -168,6 +176,7 @@ func violation(why: String) -> void:
 	dead(why)
 
 func dead(_why: String) -> void:
+	if last_play and next_offense != offense: _end_period(); return
 	phase = Phase.DEAD; phase_t = 0; shot_pending = false
 	if _drop(): pass
 	elif bstate != B.SCORING: bstate = B.DEAD
@@ -192,13 +201,14 @@ func scored(pts: int, who: int, extra := {}) -> void:
 	if practice: dead("BASKET"); return
 	if overtime: finish("GOLDEN"); return
 	if target > 0 and score[team] >= target: finish("TARGET"); return
-	if clock_pending: _end_period(); return
+	if clock_pending or last_play: _end_period(); return
 	dead("BASKET")
 
 func foul(by: PlayerSim, on: PlayerSim, _shooting := false) -> void:
 	fouls[by.team] += 1
 	emit("FOUL", by.id, {"on": on.id, "count": fouls[by.team]})
 	next_offense = on.team
+	if clock_pending: clock_pending = false; last_play = true; emit("LAST_PLAY", on.id)          # the horn has gone, the foul still gives the ball
 	if fouls[by.team] >= 5:             # street bonus: one point and the ball
 		score[on.team] += 1; stats[on.id].pts += 1
 		emit("BONUS", on.id)

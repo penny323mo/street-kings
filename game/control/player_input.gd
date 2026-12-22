@@ -34,14 +34,19 @@ var tick_n := 0
 const TICK_US := 1000000.0 / 60.0
 func now_us() -> int: return clock.call() if clock.is_valid() else Time.get_ticks_usec()
 ## When the input really happened: browsers stamp every event, elsewhere it is the moment it reached the game.
-func event_us() -> int:
-	if not OS.has_feature("web"): return now_us()
-	var age: Variant = JavaScriptBridge.eval("performance.now() - (window.__rel || performance.now())"); return now_us() - int(clampf(float(age), 0.0, 80.0) * 1000.0)
+var release_age: Callable                  # milliseconds since the browser saw the last key or finger go up; only on the web, or set by a test
+func _init() -> void:
+	if OS.has_feature("web"): release_age = func() -> float: return float(JavaScriptBridge.eval("performance.now() - (window.__rel || performance.now())"))
+func event_us() -> int: return now_us() - int(clampf(release_age.call(), 0.0, 80.0) * 1000.0) if release_age.is_valid() else now_us()
 ## Wall time at which the current tick belongs. A slow screen runs several ticks at once, so the time of the call is not the time of the tick.
+## The engine catches up at most eight ticks (133 ms); after a longer gap the old times mean nothing.
+const GAP_US := 150000
+func reset_clock() -> void: offs.clear(); shoot_up_us = 0       # after a pause
 func _tick_us() -> float:
-	tick_n += 1; offs.append(now_us() - int(tick_n * TICK_US)); if offs.size() > 40: offs.remove_at(0)
-	var lo := offs[0]
+	tick_n += 1; var off := now_us() - int(tick_n * TICK_US); var lo := off
 	for x in offs: lo = mini(lo, x)
+	if off - lo > GAP_US: offs.clear(); lo = off
+	offs.append(off); if offs.size() > 40: offs.remove_at(0)
 	return lo + tick_n * TICK_US
 var skill_q := 0
 var offset_ms := 0.0                       # calibration from the settings screen
@@ -65,7 +70,7 @@ func _input(e: InputEvent) -> void:
 		elif e.physical_keycode in binds.shoot: shoot_up_us = event_us()
 	elif e is InputEventJoypadButton:
 		device = "pad"
-		if e.button_index == JOY_BUTTON_X and not e.pressed: shoot_up_us = event_us()
+		if e.button_index == JOY_BUTTON_X and not e.pressed: shoot_up_us = now_us()          # the browser stamps no gamepad events
 	elif e is InputEventJoypadMotion and absf(e.axis_value) > 0.4: device = "pad"
 	elif e is InputEventScreenTouch or e is InputEventScreenDrag: device = "touch"
 
