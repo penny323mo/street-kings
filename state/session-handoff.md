@@ -1,20 +1,17 @@
 # 工作交接
 
-更新：2026-12-22｜框架：Amendment 002（自主連續執行）｜分支：`feature/p1-playable`
+更新：2026-12-22｜框架：Amendment 002（自主連續執行）｜分支：`feature/p1-playable`｜版本 `1.0.0-rc.1`
 
-## 已可運行
-- `game/main.tscn`：標題 → 選單 → 選角 → 1／2／3 人比賽 → 賽果；教學、練習、設定、紀錄、暫停、存檔。
-- 三個球場：`macau`、`harbor`、`rooftop`。六名角色。鍵盤、手掣、觸控輸入。合成音效及音樂。
-- Web（單執行緒）及 macOS 匯出成功；Web 在 Chrome 啟動至選單，無 console error（AUTOMATED_VERIFIED，桌面 Chrome，非手機）。
+## 現況
+可由頭玩到尾的離線 3v3：六名角色加自創球員、三個球場、教學、練習、快速比賽（1／2／3 人）、街頭之路十二關、守擂、成長、默契、戰術、挑戰、紀錄、賽後拆解、重播。鍵盤、手掣、觸控。Web 及 macOS 可建置及執行。
 
-## 重建與檢查
-- 測試及工具：`tests/README.md`。GDScript 語法：`tools/gdcheck.sh`。
-- 素材由 `tools/pipeline/*.py` 產生；中間檔在 `../source-assets/derived/`（不入 git）。改 UI 文字後須重跑 `tools/pipeline/fonts.py`。
+## 指令
+- 測試 `tests/all.sh`（`--long` 為發行前）；建置 `python3 tools/build.py web macos`；本機試玩 Web：在 `../builds/site` 執行 `python3 -m http.server 8766`。
+- 改 UI 文字後：`tools/pipeline/fonts.py`，然後 `python3 tests/assets.py --write`。
+- 錄影 `tools/record.gd`；圖示 `tools/pipeline/icon.py`。
 
 ## 下一個可執行動作
-1. 比賽平衡：封阻約 19%（目標約 10%）、中距離出手偏少、入樽事件分類。
-2. 事業模式、Hold the Court、解鎖、挑戰、重播。
-3. 瀏覽器實際對局驗證、長時間模擬、效能紀錄；ADR、素材授權登記；PR 合併。
+見 `next-actions.md`。驗證狀態見 `docs/23-VERIFICATION-STATUS.md`，缺陷見 `known-issues.md`。
 
 ## 環境限制
-- 沒有 Xcode：iOS 只可在有 Xcode 後匯出。沒有實體 iPhone 測試。
+沒有 Xcode、簽署、實體 iPhone、真人測試者。這些項目一律 PENDING，不可用桌面結果代替。

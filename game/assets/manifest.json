@@ -373,21 +373,27 @@
  },
  "fonts/num.ttf": {
   "size": 29836,
-  "sha256": "2d21aa4a1b6061de82ef6d37ab6be6426827a4526e90a89ab9d763ea2930215a",
+  "sha256": "777024f333824ff261e4b8c04da7c2945c438dbff8f28ba288c0344ab7c2e69f",
   "source": "Anton / Barlow Condensed (Google Fonts), subset",
   "licence": "SIL OFL 1.1"
  },
  "fonts/ui.ttf": {
   "size": 167336,
-  "sha256": "e9e0271f2c799076959faeae7b196f0cdb5584cce374798aad89ac6f52652bf6",
+  "sha256": "9a9c852ed328dbd3cf5a0498e801645092a92e574bf2ba194111abdb1918b5e9",
   "source": "Noto Sans TC (Google Fonts), subset",
   "licence": "SIL OFL 1.1"
  },
  "fonts/ui_bold.ttf": {
   "size": 167148,
-  "sha256": "2075c5859b0bd687a058c6555eff745bce0553fee146116af5c8a8ca5115977b",
+  "sha256": "1e9062f64a6b8c2c91d7e6c5820e962914b9efa6c0b97905c29f9df4ae9620f9",
   "source": "Noto Sans TC (Google Fonts), subset",
   "licence": "SIL OFL 1.1"
+ },
+ "icon.png": {
+  "size": 54640,
+  "sha256": "c2e074e54ff811a2f1ddb083a4a1f81076c8a08976d09244ba279d2b22ec660e",
+  "source": "drawn by tools/pipeline/icon.py from plain shapes",
+  "licence": "own work"
  },
  "licences.txt": {
   "size": 5029,

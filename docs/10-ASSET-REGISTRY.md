@@ -101,4 +101,21 @@ Hair、face、sportswear、shoes：未找到同時符合風格、授權與手機
 | runtime_dependency | `true/false` |
 | backup_location / restore_procedure / last_restore_test | |
 
-目前登記正式素材：**0 項**。
+Phase 0 時登記正式素材為 0 項；現況見 §8。
+
+## 8. 已採用素材（1.0.0-rc.1）
+
+全部免費；沒有購買、沒有 AI 生成素材、沒有 Mixamo、Unity Asset Store、VRoid 或真人／球會肖像。每個 runtime 檔案的來源、授權及 SHA-256 在 `game/assets/manifest.json`，`tests/assets.py` 逐個核對；遊戲內「設定 → 製作資料」顯示授權文字。
+
+| ID | 素材 | 來源 | 授權 | 用途 | Web |
+|---|---|---|---|---|---|
+| AN-02 | CMU Graphics Lab Motion Capture Database | <https://huggingface.co/datasets/gbionics/cmu-fbx>（原庫 <http://mocap.cs.cmu.edu/>） | 可複製、修改、再分發及用於商業產品；不可轉售數據本身。條款由轉換頁引述，**CMU 原頁作者未能直接讀到** | 24 個動作片段，經 `bake_anim.py` retarget | 可 |
+| CH-06 | Blender Studio Human Base Meshes v1.4.1 | <https://download.blender.org/demo/asset-bundles/human-base-meshes/> | CC0 1.0 | 身體拓撲；外形、頭髮、衣服、面部、顏色由 `build_chars.py` 自製 | 可 |
+| FT-01 | Noto Sans TC | Google Fonts | SIL OFL 1.1 | 中文 UI（subset） | 可 |
+| FT-02 | Anton、Barlow Condensed | Google Fonts | SIL OFL 1.1 | 數字、英文 | 可 |
+| AU-05 | 全部音效、音樂、觀眾聲 | `tools/pipeline/audio.py` 合成 | 自有 | — | 可 |
+| EN-05 | 三個球場、貼圖、shader、圖示 | `env.py`、`env_themes.py`、`court_tex.py`、`icon.py` | 自有 | — | 可 |
+
+- CH-06 壓縮檔 SHA-256：`811f43accbb31a88266d932f8f5563b2d13586fca0ba2693aad1f5fe582b3515`。
+- 原始檔在 `../source-assets/`，不入 Git；全部可由上述網址重新取得，其餘可用程式重建。
+- §1–§6 是 Phase 0 的研究紀錄，其中「候選」項目均沒有採用。
