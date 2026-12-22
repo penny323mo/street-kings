@@ -36,7 +36,7 @@ func build(id := "macau") -> Stage:
 	var C: Dictionary = COURTS[id]
 	var e := WorldEnvironment.new(); var env := Environment.new(); env.background_mode = Environment.BG_COLOR; env.background_color = C.mid
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR; env.ambient_light_color = Color("7f86b5"); env.ambient_light_energy = 0.75; e.environment = env; add_child(e)
-	var sun := DirectionalLight3D.new(); sun.rotation_degrees = Vector3(-38, 48, 0); sun.light_color = C.sun; sun.light_energy = 0.9 * C.energy; sun.shadow_enabled = true; sun.directional_shadow_max_distance = 34; sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL; add_child(sun)
+	var sun := DirectionalLight3D.new(); sun.rotation_degrees = Vector3(-38, 48, 0); sun.light_color = C.sun; sun.light_energy = 0.9 * C.energy; sun.shadow_enabled = true; sun.directional_shadow_max_distance = 34; sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL; sun.add_to_group("sun"); add_child(sun)
 	var pl := PlaneMesh.new(); pl.size = Vector2(18, 14.4); var g := {"lit": C.lit, "shade": C.shade}
 	var f := _inst(pl, _sm("ground", g.merged({"tex": load("res://assets/env/court_%s.jpg" % id)}))); f.position = Vector3(0, 0, 4.2)
 	var s := SphereMesh.new(); s.radius = 110; s.height = 220; s.radial_segments = 32; s.rings = 16; var sky := _inst(s, _sm("sky", {"top": C.top, "mid": C.mid, "low": C.low, "cloud": C.cloud, "stars": C.stars})); sky.position.y = -4.0; (sky.material_override as Material).render_priority = -10
