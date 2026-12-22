@@ -81,9 +81,9 @@ func _camera(bp: Vector3, dt: float) -> void:
 		var me := Vector3(bp.x, 0, bp.z)
 		if run.human >= 0: me = chars[run.human].position
 		var fx := me.x * 0.45 + bp.x * 0.35; var fz := me.z * 0.45 + bp.z * 0.35
-		var ps := cam.get_viewport().get_visible_rect().size; var asp := ps.x / maxf(ps.y, 1.0)
+		var ps := cam.get_viewport().get_visible_rect().size if cam.is_inside_tree() else Vector2(1280, 720); var asp := ps.x / maxf(ps.y, 1.0)
 		var back := 8.6 * clampf(1.9 / asp, 0.92, 1.9)
 		var want := Vector3(fx * 0.62, 4.55, fz * 0.80 + back + 0.6); var lk := Vector3(fx * 0.80, 1.45, fz * 0.62 - 0.4)
 		cam_pos = cam_pos.lerp(want, 1.0 - exp(-dt * 3.4)); cam_look = cam_look.lerp(lk, 1.0 - exp(-dt * 4.2))
 	var j := Vector3(randf_range(-1, 1), randf_range(-1, 1), 0) * shake * shake_scale * 0.35
-	cam.look_at_from_position(cam_pos + j, cam_look + j)
+	cam.transform = Transform3D(Basis.IDENTITY, cam_pos + j).looking_at(cam_look + j)

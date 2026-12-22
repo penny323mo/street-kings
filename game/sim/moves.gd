@@ -170,7 +170,7 @@ static func _choose_finish(m: MatchSim, p: PlayerSim) -> void:
 		var u := clampf((o.pos - p.pos).dot(to) / to.length_squared(), 0.0, 1.0)
 		if u > 0.15: lane = minf(lane, (p.pos + to * u).distance_to(o.pos))
 	var side: float = float(m.db.get("hand", 1)) if m.db.has("hand") else 1.0
-	if can_dunk(p) and d < 3.7 and (drive > 2.0 or d < 1.7) and p.pos.y > -0.1 and lane > 0.55 and (p.intent.sprint or d < 1.7 or lane > 1.6): _start_dunk(m, p, side)
+	if can_dunk(p) and d < 3.7 and (drive > 2.0 or d < 1.7) and p.pos.y > -0.1 and lane > 0.72 - 0.0060 * (p.data.dunk - 40.0) and (p.intent.sprint or d < 1.7 or lane > 1.4): _start_dunk(m, p, side)
 	else: _start_layup(m, p, side)
 	m.bstate = B.HELD; m.dribble_used = true; m.hold_blend = 6
 
@@ -221,12 +221,19 @@ static func _shot(m: MatchSim, p: PlayerSim) -> void:
 		if p.info.has("rel") and p.t >= p.info.rel: BallPlay.release_shot(m, p, p.info.ms); p.info["done"] = true
 	if p.t > JUMP_T + 4 and not p.air: p.start(Act.LAND)
 
+## Body control: a bumped finisher bends the path back to the planned spot, within what a body can do.
+static func _air_steer(p: PlayerSim, spot: Vector2, at: int) -> void:
+	var want := ((spot - p.pos) / (maxf(at - p.t, 2) / 60.0)).limit_length(p.vmax * 0.9)
+	p.vel += (want - p.vel).limit_length(11.0 / 60.0)
+	p.motor(p.vel, Court.yaw(-p.pos), 9.0)
+
 static func _layup(m: MatchSim, p: PlayerSim) -> void:
 	var q := p.info
 	if p.t < q.takeoff: p.motor(q.v, Court.yaw(q.v), 10.0, 14.0)
 	elif p.t == q.takeoff:
 		p.vel = (q.spot - p.pos) / ((q.rel - q.takeoff) / 60.0)
 		p.vel = p.vel.limit_length(p.vmax); p.jump(q.h); m.emit("TAKEOFF", p.id)
+	elif p.t < q.rel: _air_steer(p, q.spot, q.rel)
 	else: p.motor(p.vel, Court.yaw(-p.pos), 9.0)
 	if not p.intent.shoot and p.prev_shoot: q["up"] = p.t * 1000.0 / 60.0 + p.intent.sub_ms
 	if m.owner == p.id and not q.get("lost", false):
@@ -242,8 +249,9 @@ static func _layup(m: MatchSim, p: PlayerSim) -> void:
 static func _dunk(m: MatchSim, p: PlayerSim) -> void:
 	var q := p.info
 	if p.t < q.takeoff: p.motor(q.v, Court.yaw(q.v), 10.0, 14.0)
+	elif p.t > q.takeoff and p.t < q.slam: _air_steer(p, q.spot, q.slam)
 	elif p.t == q.takeoff:
-		p.vel = (q.spot - p.pos) / ((q.slam - q.takeoff) / 60.0); p.jump(q.h); m.emit("TAKEOFF", p.id)
+		p.vel = ((q.spot - p.pos) / ((q.slam - q.takeoff) / 60.0)).limit_length(p.vmax); p.jump(q.h); m.emit("TAKEOFF", p.id)
 	elif q.has("hang"):
 		q.hang -= 1; p.vel = Vector2.ZERO; p.vy = 0.0
 		p.t = q.slam + 1

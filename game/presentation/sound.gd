@@ -1,0 +1,67 @@
+class_name Sound
+extends Node
+## Sound bank with a small voice pool. Buses: Music, SFX.
+const NAMES := ["bounce0", "bounce1", "bounce2", "rim0", "rim1", "board", "swish", "net", "dunk", "squeak0", "squeak1", "squeak2", "squeak3", "step", "swat", "whoosh", "catch", "fence", "buzzer", "whistle", "tick", "perfect", "ui", "ui_ok", "ui_back", "cheer", "ooh", "amb"]
+var bank := {}
+var voices: Array[AudioStreamPlayer] = []
+var music := AudioStreamPlayer.new()
+var amb := AudioStreamPlayer.new()
+var song := ""
+var run: MatchRunner
+var last_tick := 13
+var squeak_t := 0.0
+var vel_was := {}
+
+func _ready() -> void:
+	process_mode = PROCESS_MODE_ALWAYS
+	for b: String in ["Music", "SFX"]:
+		if AudioServer.get_bus_index(b) < 0: AudioServer.add_bus(); AudioServer.set_bus_name(AudioServer.bus_count - 1, b)
+	for n: String in NAMES: bank[n] = load("res://assets/audio/%s.wav" % n)
+	for i in 12: var v := AudioStreamPlayer.new(); v.bus = "SFX"; add_child(v); voices.append(v)
+	music.bus = "Music"; amb.bus = "SFX"; add_child(music); add_child(amb)
+static func level(bus: String, v: float) -> void: var i := AudioServer.get_bus_index(bus); AudioServer.set_bus_volume_db(i, linear_to_db(maxf(v, 0.0001))); AudioServer.set_bus_mute(i, v <= 0.001)
+
+func play(n: String, vol := 1.0, pitch := 1.0) -> void:
+	if vol < 0.02: return
+	for v in voices:
+		if not v.playing: v.stream = bank[n]; v.volume_db = linear_to_db(vol); v.pitch_scale = pitch; v.play(); return
+func play_music(n: String) -> void:
+	if song == n: return
+	song = n
+	if n == "": music.stop(); return
+	var s: AudioStreamOggVorbis = load("res://assets/audio/music_%s.ogg" % n); s.loop = true; music.stream = s; music.volume_db = -9.0 if n == "menu" else -15.0; music.play()
+func ambience(on: bool) -> void:
+	if on: var w: AudioStreamWAV = bank.amb; w.loop_mode = AudioStreamWAV.LOOP_FORWARD; w.loop_end = int(w.get_length() * w.mix_rate); amb.stream = w; amb.volume_db = -20.0; amb.play()
+	else: amb.stop()
+
+func bind(r: MatchRunner) -> void: run = r; last_tick = 13; vel_was = {}; r.happened.connect(_on)
+func _on(e: Dictionary) -> void:
+	var v: float = e.get("v", 1.0)
+	match e.type:
+		"BOUNCE": play("bounce%d" % (randi() % 3), clampf(v / 6.0, 0.05, 0.75), randf_range(0.95, 1.05))
+		"RIM": play("rim%d" % (randi() % 2), clampf(v / 5.0, 0.1, 0.8), randf_range(0.96, 1.04))
+		"BOARD": play("board", clampf(v / 6.0, 0.1, 0.8))
+		"FENCE": play("fence", 0.35)
+		"DRIBBLE_CATCH": play("catch", 0.10, 1.3)
+		"CATCH", "GAIN": play("catch", 0.5)
+		"PASS": play("whoosh", 0.35, 1.2)
+		"SHOT": play("whoosh", 0.22); if e.tc == 0 and e.who == run.human: play("perfect", 0.5)
+		"DUNK": play("dunk", 1.0); play("cheer", 0.7)
+		"BASKET":
+			if e.get("kind", 0) != PlayerSim.Act.DUNK: play("swish" if e.swish else "net", 0.9)
+			play("cheer", 0.55 if e.pts >= 3 else 0.32, randf_range(0.95, 1.05))
+		"BLOCK": play("swat", 0.9); play("ooh", 0.5)
+		"STEAL", "DEFLECT": play("swat", 0.5, 1.3)
+		"ANKLES": play("ooh", 0.8)
+		"BUMP": if v > 3.0: play("step", clampf(v / 9.0, 0.1, 0.6), 0.7)
+		"MOVE": play("squeak%d" % (randi() % 4), 0.30, randf_range(0.9, 1.1))
+		"FOUL", "OUT", "VIOLATION": play("whistle", 0.45)
+		"HORN", "GAME_OVER": play("buzzer", 0.5)
+func _process(dt: float) -> void:
+	if run == null or not is_instance_valid(run) or not run.running or get_tree().paused: return
+	var c := ceili(run.sim.shot_clock)
+	if run.sim.use_shot_clock and run.sim.phase == MatchSim.Phase.LIVE and c <= 4 and c > 0 and c != last_tick: play("tick", 0.35)
+	last_tick = c; squeak_t -= dt
+	for p in run.sim.players:                              # shoes bite on hard changes of direction
+		var w: Vector2 = vel_was.get(p.id, p.vel); vel_was[p.id] = w.lerp(p.vel, 0.25)
+		if squeak_t <= 0.0 and not p.air and (p.vel - w).length() > 1.5 and p.vel.length() > 1.0: play("squeak%d" % (randi() % 4), 0.16, randf_range(0.85, 1.2)); squeak_t = 0.14
