@@ -1,11 +1,11 @@
 {
- "updated": "2026-12-22 22:12 UTC+8",
+ "updated": "2026-12-23 04:00 UTC+8",
  "phase": 7,
  "first_commit": "2026-12-22T07:13:01+08:00",
  "requirements": {
-  "待真人": 11,
-  "模擬達標": 6,
-  "部分": 25,
+  "待真人": 12,
+  "模擬達標": 9,
+  "部分": 21,
   "達標": 39,
   "未達": 1,
   "待真機": 12,
@@ -13,14 +13,14 @@
   "範圍變更": 1
  },
  "in_scope": 94,
- "verified": 45,
- "built_awaiting_people_or_device": 23,
- "partly_met": 25,
+ "verified": 48,
+ "built_awaiting_people_or_device": 24,
+ "partly_met": 21,
  "open": 1,
- "task": "P7：rc.8 動作、四連招、角色個性、身形、品質計劃",
- "next": "Owner 試玩 rc.8；再自行試玩並選三項改善；feat/ai-coverages",
+ "task": "P7：rc.9 三人配合與節奏（CR-022）",
+ "next": "再自行試玩並選三項改善",
  "blockers": "iPhone 真機；Xcode；真人測試",
- "reported": "2026-12-22 22:15",
- "next_report": "2026-12-22 22:45",
- "build": "v1.0.0-rc.8"
+ "reported": "2026-12-23 04:00",
+ "next_report": "2026-12-23 04:30",
+ "build": "v1.0.0-rc.9"
 }
