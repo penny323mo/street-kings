@@ -14,7 +14,7 @@
 | KI-18 | 低 | 手掣已接駁但沒有以實物測試 | 可能有個別按鍵對應問題 | 有手掣時試 |
 | KI-19 | 低 | 首次部署時 Vercel 自動配發的公開網域 `street-kings-blond.vercel.app` 毋須登入即可開啟 | 2026-12-22 約 16:30 起短暫公開；Owner 批准後已移除，讀回 404 | 其餘兩個網址未登入回 302。之後 production 用 `--skip-domain`，平時只用 preview |
 | KI-20 | 高 | `v1.0.0-rc.1` 審查發現 12 項缺陷 | 見 `docs/evidence/release/RESULTS.md` 更正一節 | 介面、存檔、Web 八項已修；模擬及輸入四項修正中；於 rc.2 發行 |
-| KI-21 | 高 | `v1.0.0-rc.1` 貼上有錯字的存檔碼會令遊戲卡死（Godot `decompress_dynamic`） | 要重開遊戲；進度不受影響 | 已修（`3722a7f`），於 rc.2 發行 |
-| KI-22 | 中 | Repo 已由 Owner 改為 PUBLIC，而 PR #1–#8 的合併 commit 帶有帳戶電郵 | 電郵可被公開查閱 | 之後合併指定 noreply；已有的要改寫 `main` 歷史才可移除，需 Owner 決定 |
+| KI-21 | 高 | `v1.0.0-rc.1` 貼上有錯字的存檔碼會令遊戲卡死（Godot `decompress_dynamic`） | 要重開遊戲；進度不受影響 | `v1.0.0-rc.2` 已修正 |
+| KI-22 | 中 | PR #1–#8 的合併 commit 曾帶有帳戶電郵 | 2026-12-22 按 Owner 批准改寫歷史，所有分支及 tag 已清除；但 GitHub 的 PR 頁及舊 commit id 仍可讀到舊版本 | 要由 Owner 向 GitHub Support 申請清除快取及 PR 參照；之後合併一律在本機以 noreply 身分進行 |
 
 已關閉：KI-04（見 `decisions.md` Preview 決定）、KI-07（45 格已在引擎內驗收）、KI-08（以事件時間判級）、KI-10、KI-12。KI-13 併入 KI-02。KI-06、KI-11 不再適用。

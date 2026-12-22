@@ -1,6 +1,6 @@
 # Next Actions
 
-`v1.0.0-rc.1` 已建成 private prerelease（commit `7a7b57f`）。沒有 Owner 參與而仍可做的只餘低優先項目，見 `known-issues.md`。
+`v1.0.0-rc.1` 已建成 prerelease（commit `c53d9b2`）。沒有 Owner 參與而仍可做的只餘低優先項目，見 `known-issues.md`。
 
 ## 需要 Owner
 1. **試玩及最終驗收**：macOS 或本機 Web，見 `README.md`。
