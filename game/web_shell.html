@@ -23,6 +23,7 @@ $GODOT_HEAD_INCLUDE
 <div id="turn">請將手機打橫</div>
 <script>
 const CONFIG = $GODOT_CONFIG;
+const zh = /^zh/i.test(navigator.language || 'zh'), T = (c, e) => zh ? c : e;      // before the game runs its own language setting cannot be read
 const bar = document.querySelector('#bar i'), msg = document.getElementById('msg'), cover = document.getElementById('cover');
 const fail = t => { msg.textContent = t; bar.style.background = '#e0483e'; window.__failed = t; };
 const hex = b => [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join('');
@@ -46,14 +47,15 @@ document.addEventListener('contextmenu', e => e.preventDefault());
 for (const k of ['keyup', 'touchend', 'touchcancel']) window.addEventListener(k, e => { window.__rel = e.timeStamp; }, { capture: true, passive: true });   // the real moment of a release, for shot timing
  document.addEventListener('gesturestart', e => e.preventDefault());
 for (const [t, k] of [[document, 'visibilitychange'], [window, 'blur'], [window, 'pagehide']]) t.addEventListener(k, () => { if (k !== 'visibilitychange' || document.hidden) if (window.__onhide) window.__onhide(); });   // the game pauses when it cannot be seen
+document.getElementById('turn').textContent = T('請將手機打橫', 'Please turn your phone sideways'); msg.textContent = T('載入中…', 'Loading…'); document.documentElement.lang = zh ? 'zh-Hant' : 'en';
 (async () => {
-  try { await script(await verify()); } catch (e) { return fail('遊戲檔案不完整（' + e.message + '）。請重新載入；若仍出現，請稍後再試。'); }
+  try { await script(await verify()); } catch (e) { return fail(T('遊戲檔案不完整（' + e.message + '）。請重新載入；若仍出現，請稍後再試。', 'Some game files are incomplete (' + e.message + '). Please reload; if it happens again, try later.')); }
   const miss = Engine.getMissingFeatures({ threads: $GODOT_THREADS_ENABLED });
-  if (miss.length) return fail('這個瀏覽器缺少需要的功能：' + miss.join('、') + '。請用較新的 Safari 或 Chrome。');
+  if (miss.length) return fail(T('這個瀏覽器缺少需要的功能：' + miss.join('、') + '。請用較新的 Safari 或 Chrome。', 'This browser lacks: ' + miss.join(', ') + '. Please use a recent Safari or Chrome.'));
   if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
-  document.getElementById('canvas').addEventListener('webglcontextlost', () => { cover.style.display = 'flex'; fail('畫面資源被系統收回，請重新載入。進度已在上一場完結時儲存。'); });
-  new Engine(CONFIG).startGame({ onProgress: (c, t) => { if (t > 0) bar.style.width = (70 + 28 * c / t) + '%'; } }).then(() => { cover.style.display = 'none'; window.__started = true; }, e => fail('未能啟動：' + (e.message || e)));
-})().catch(e => fail('未能啟動：' + (e.message || e)));
+  document.getElementById('canvas').addEventListener('webglcontextlost', () => { cover.style.display = 'flex'; fail(T('畫面資源被系統收回，請重新載入。進度已在上一場完結時儲存。', 'The system took back the graphics memory. Please reload. Progress was saved after your last game.')); });
+  new Engine(CONFIG).startGame({ onProgress: (c, t) => { if (t > 0) bar.style.width = (70 + 28 * c / t) + '%'; } }).then(() => { cover.style.display = 'none'; window.__started = true; }, e => fail(T('未能啟動：', 'Could not start: ') + (e.message || e)));
+})().catch(e => fail(T('未能啟動：', 'Could not start: ') + (e.message || e)));
 </script>
 </body>
 </html>
