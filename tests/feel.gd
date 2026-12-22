@@ -9,12 +9,13 @@ func ok(c: bool, n: String, info := "") -> void:
 	if not c: fails += 1
 	print("PASS " if c else "FAIL ", n, "  ", info)
 func _initialize() -> void:
-	SaveGame.path = "user://test_feel.json"
-	for x: String in ["", ".bak", ".bak2", ".tmp"]: if FileAccess.file_exists(SaveGame.path + x): DirAccess.remove_absolute(ProjectSettings.globalize_path(SaveGame.path + x))
+	SaveGame.path = "user://test_feel_%d.json" % OS.get_process_id(); _clean()          # its own file: several copies of this test may run at once
 	_go.call_deferred()
+func _clean() -> void:
+	for x: String in ["", ".bak", ".bak2", ".tmp"]: if FileAccess.file_exists(SaveGame.path + x): DirAccess.remove_absolute(ProjectSettings.globalize_path(SaveGame.path + x))
 func _go() -> void:
-	_shots(); _roll(); await _net(); _hands(); await _quality()
-	print("feel: %d checks, %d failed" % [done, fails]); quit(1 if fails else 0)
+	_shots(); _roll(); await _net(); _hands(); _carry(); await _quality()
+	_clean(); print("feel: %d checks, %d failed" % [done, fails]); quit(1 if fails else 0)
 
 ## Plays until the player dribbles outside, then presses. c: sprint, skill, tick of the press, ticks held, swipe down. Returns [first outcome, ticks from press to it].
 func _press(sd: int, dev: String, sprint: bool, skill: int, at: int, held: int, fake := false) -> Array:
@@ -85,6 +86,19 @@ func _hands() -> void:
 					twist += int(rad_to_deg((an.gp[a + 2] - an.gp[a + 1]).normalized().angle_to(an.g[a + 2] * Vector3(1.0 if k == 0 else -1.0, 0, 0))) > 100.0)
 		run.free(); v.free()
 	ok(tot > 3000 and back < tot * 0.02, "hands that take a ball stay in front of the shoulders", "%d of %d behind" % [back, tot]); ok(twist < tot * 0.01, "no wrist bends over 100 degrees", "%d of %d" % [twist, tot]); ok(held > 500 and head < held * 0.01, "a held ball is not carried behind the body", "%d of %d" % [head, held])
+## A ball won while running must reach the chest on the same path, seen from the body, as when standing still.
+func _carry() -> void:
+	var off := 0.0
+	for ang: float in [0.0, 1.5, 2.6, -2.6]:
+		var path := [[], []]
+		for run in 2:
+			var m := MatchSim.new(); m.setup([Roster.LIST[0]], [Roster.LIST[5]], 5, {"first": 0}); var its := [Intent.new(), Intent.new()]; var v := Vector2(0, -6.0 * run)
+			while m.phase != MatchSim.Phase.LIVE: m.step(its)
+			var p := m.players[0]; m.players[1].pos = Vector2(-7, 9); p.pos = Vector2(0, 9); its[0].move = v.normalized(); its[0].sprint = run == 1; m.owner = -1; m.bstate = MatchSim.B.LOOSE; m.step(its); p.vel = v; p.face = PI
+			m.ball.pos = Vector3(p.pos.x + sin(PI + ang) * 0.6, 1.3, p.pos.y + cos(PI + ang) * 0.6); BallPlay.give(m, p)
+			for i in 5: m.step(its); path[run].append((m.ball.pos - Vector3(p.pos.x, p.y, p.pos.y)).dot(Vector3(sin(p.face), 0, cos(p.face))))
+		for i in 5: off = maxf(off, absf(path[0][i] - path[1][i]))
+	ok(off < 0.03, "a ball won on the run does not trail behind the body", "%.1f cm" % (off * 100))
 func _quality() -> void:
 	SaveGame.load_all(); SaveGame.data.settings.quality = 1; SaveGame.data.settings.auto_quality = true; var main := Main.new(); root.add_child(main); await process_frame; main.screens.go("settings"); await process_frame
 	var b: SlantButton = null

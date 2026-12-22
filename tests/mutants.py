@@ -19,7 +19,13 @@ M = [  # name, file, original, broken, suite
  ('the slam skips through the ring', 'sim/ball_play.gd', 'if p.act == Act.DUNK and p.t > p.info.slam - 6:', 'if false:', 'rules'),
  ('grazing balls skip the rest of the step', 'sim/ball_solver.gd', 'if not done: t = s; kind = 0', 'if false: t = s; kind = 0', 'accept'),
  ('the defence never learns', 'ai/ai_director.gd', 'h[kind] += 1.0', 'h[kind] += 0.0', 'features'),
- ('help shoots perfectly', 'control/player_input.gd', 'Moves.ideal(me) + 3', 'Moves.ideal(me)', 'features')]
+ ('help shoots perfectly', 'control/player_input.gd', 'Moves.ideal(me) + 3', 'Moves.ideal(me)', 'features'),
+ ('a tap does not shoot', 'control/player_input.gd', '(assist or device == "touch")', 'assist', 'feel'),
+ ('presses during a move are lost', 'control/player_input.gd', '	if _occupied():', '	if false:', 'feel'),
+ ('the net hangs still', 'presentation/hoop.gd', 'STEP * 0.12 * u', 'STEP * 0.0 * u', 'feel'),
+ ('caught balls stay behind the body', 'sim/ball_play.gd', 'Vector3(p.pos.x - p.was.x, p.vy * Court.TICK if p.air else 0.0, p.pos.y - p.was.y) - o', 'Vector3.ZERO - o', 'feel'),
+ ('arms reach behind the back', 'presentation/animator.gd', 'c = _front(Vector3(ball.x, minf(ball.y, pos.y + p.reach + 0.05), ball.z), pos, face)', 'c = ball', 'feel'),
+ ('the graphics choice is overruled', 'ui/screens.gd', 'S.auto_quality = false; ', '', 'feel')]
 def go(m):
     name, f, a, b, suite = m
     with tempfile.TemporaryDirectory() as t:

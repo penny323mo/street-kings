@@ -39,6 +39,7 @@ Owner 授權 Phase 0–7 連續自主執行，技術決定已下放。OD-01 至 
 | 2026-12-22 | PHYS-003 記為未達，不改標準 | 見 KI-16 |
 | 2026-12-22 | 階梯測試每組加至 1,600 場 | 400–600 場誤差約 ±4 個百分點，貼線時結果不穩；門檻不變 |
 | 2026-12-22 | **Repo 由 Owner 改為 PUBLIC**，取代 AMENDMENT-002 決議 18 及「永久 PRIVATE」 | Owner 自行更改；Agent 仍不可自行更改可見度。推送前加倍檢查秘密及個人資料；合併改在本機以 noreply 身分 `git merge --no-ff` 後推送（GitHub 網上合併會用帳戶電郵，且不接受 noreply 作者） |
+| 2026-12-22 | **輕按射波、保留按鍵、提早收球（KI-24）** | Owner 試玩指出按射波沒反應。原設計要求按住及準確放手，並要等球彈回手中；改為輕按即射（時機尚可、不是 perfect，按住仍可爭取 perfect），動作期間的按鍵保留至可執行時。`09 §2.1` 已更新 |
 | 2026-12-22 | **Owner 批准改寫 `main` 歷史一次**，只為移除電郵 | 49 個 commit 的內容、日期、作者名、訊息逐一核對不變；43 個 id 改變；Phase 0 tag 不變。改寫前完整備份在 `../backups/`（不在 repo）。此批准不延伸至其他 force push |
 | 2026-12-22 | **Owner 批准 GitHub Pages 公開試玩** | `pages.yml` 只可人手啟動，只發布已核對 checksum 的 release；不是 App Store 發行，亦不代表最終驗收 |
 | 2026-12-22 | **Owner 指示取消 Vercel 登入** | 只關閉 `street-kings` 一個 project 的 Vercel Authentication；其他 project 沒有改動 |
