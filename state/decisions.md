@@ -41,5 +41,6 @@ Owner 授權 Phase 0–7 連續自主執行，技術決定已下放。OD-01 至 
 | 2026-12-22 | **Repo 由 Owner 改為 PUBLIC**，取代 AMENDMENT-002 決議 18 及「永久 PRIVATE」 | Owner 自行更改；Agent 仍不可自行更改可見度。推送前加倍檢查秘密及個人資料；合併改在本機以 noreply 身分 `git merge --no-ff` 後推送（GitHub 網上合併會用帳戶電郵，且不接受 noreply 作者） |
 | 2026-12-22 | **Owner 批准改寫 `main` 歷史一次**，只為移除電郵 | 49 個 commit 的內容、日期、作者名、訊息逐一核對不變；43 個 id 改變；Phase 0 tag 不變。改寫前完整備份在 `../backups/`（不在 repo）。此批准不延伸至其他 force push |
 | 2026-12-22 | **Owner 批准 GitHub Pages 公開試玩** | `pages.yml` 只可人手啟動，只發布已核對 checksum 的 release；不是 App Store 發行，亦不代表最終驗收 |
+| 2026-12-22 | **Owner 指示取消 Vercel 登入** | 只關閉 `street-kings` 一個 project 的 Vercel Authentication；其他 project 沒有改動 |
 | 2026-12-22 | iOS 工程以佔位 Team ID 輸出 | 沒有 Xcode 仍可產生工程；簽署由 Owner 在 Xcode 選擇 |
 | 2026-12-22 | **Preview（OD-07）：** 只上載自有、CC0、OFL 及 CMU 素材到受 Vercel Authentication 保護的 preview；非商業、免費方案 | Amendment 002 授權 private preview；這些授權均無禁止再分發或 AI 訓練的條款。日後加入有此限制的素材前須停用 |
