@@ -14,7 +14,7 @@ func fly(from: Vector3, v: Vector3, hz: int, limit := 4.0) -> BallSolver:
 	return b
 
 func _init() -> void:
-	_solver(); _shooting(); _determinism(); _rules(); _moves(); _replay()
+	_solver(); _shooting(); _determinism(); _rules(); _late_catch(); _moves(); _replay()
 	print("unit: %d passed, %d failed" % [passed, fails])
 	quit(1 if fails else 0)
 
@@ -136,6 +136,17 @@ func _moves() -> void:
 	a.shoot = false
 	for i in 30: m.step(its)
 	ok("PUMP" in types(m) and not "SHOT" in types(m), "a tap is a pump fake", str(types(m)))
+
+func _late_catch() -> void:                             # a pass may reach a player who is still coming down from a lay-up
+	for act: int in [PlayerSim.Act.LAYUP, PlayerSim.Act.DUNK, PlayerSim.Act.SHOT, PlayerSim.Act.BLOCK]:
+		var m := match_of(3)[0] as MatchSim; var its := []; for i in 6: its.append(Intent.new())
+		while m.phase != MatchSim.Phase.LIVE or m.owner < 0: m.step(its)
+		var a := m.players[m.owner]; var b: PlayerSim = m.mates(a)[0]; b.pos = a.pos + Vector2(2.6, 0.4)
+		for i in 60: m.step(its)
+		b.start(act, {"takeoff": 4, "rel": 20, "slam": 20, "side": 1.0, "v": Vector2.ZERO, "h": 0.6, "spot": b.pos, "assist": -1, "feet": b.pos, "tap": true, "lost": true, "done": true}); b.act_len = 90; b.t = 21; b.y = 0.5; b.air = true
+		a.info = {"to": b.id, "kind": 0}; BallPlay.release_pass(m, a); var got := false
+		for i in 90: m.step(its); got = got or m.owner == b.id
+		ok(got and b.act == 0 and not b.air, "catch while landing", str(act, " ", b.act, " ", b.air))
 
 func _replay() -> void:                                 # intents alone must reproduce the match, bit for bit
 	for sd in 3:

@@ -15,5 +15,12 @@
 - ADR-009：暫不啟用 Git LFS
 - ADR-010：GitHub Actions 為日後唯一部署者
 - ADR-011：Simulation 與 Presentation 分離
+- ADR-012：所有平台統一 Compatibility renderer（取代 ADR-003）
+- ADR-013：程式建造角色、自製格式及 animator（部分取代 ADR-005）
+- ADR-014：重播以重新模擬實現
+- ADR-015：Web 載入器核對每個檔案
+- ADR-016：陣容平衡靠機制
 
-R1 修訂建議附於 ADR-002、004、008、010 文末；R2 建議附於 ADR-002、004。全部 ADR 仍為 PROPOSED。
+ADR-001、002、004、006–009、011 已按 Amendment 002 實作；ADR-010 改為本機單一部署指令（沒有啟用 CI 部署）。
+
+R1 修訂建議附於 ADR-002、004、008、010 文末；R2 建議附於 ADR-002、004。以上為 Phase 0 時的狀態。

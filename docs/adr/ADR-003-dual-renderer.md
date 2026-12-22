@@ -16,3 +16,5 @@ Web 只支援 Compatibility；原生 iOS 可用 Metal。
 
 ## 驗證或重評
 P1-T03、T15、T16
+
+> 2026-12-22：由 [ADR-012](ADR-012-compatibility-renderer-everywhere.md) 取代。

@@ -126,7 +126,7 @@ static func scramble(ai: AIDirector, m: MatchSim, q: AIDirector.Mind, p: PlayerS
 	var mine := p.pos.distance_to(land) / p.vmax
 	var rank := 0
 	for t in m.mates(p): if t.pos.distance_to(land) / t.vmax < mine - 0.02: rank += 1
-	var limit := 1 if m.bstate != B.LOOSE else 0
+	var limit := 1 if m.bstate != B.LOOSE and p.team != m.offense else 0          # the offence sends one, the others get back
 	if p.data.ai.hustle > 0.5: limit += 1
 	if m.n == 1: limit = 1
 	var go := rank <= limit
@@ -141,7 +141,7 @@ static func scramble(ai: AIDirector, m: MatchSim, q: AIDirector.Mind, p: PlayerS
 		if m.bstate == B.REBOUND and m.ball.vel.y < 1.0 and p.act == Act.NONE and not p.air and ball2.distance_to(p.pos) < 0.95:
 			var th := sqrt(2.0 * p.jump_h / Court.G) * 0.8 + 0.07
 			var yb := m.ball.pos.y + m.ball.vel.y * th - 0.5 * Court.G * th * th
-			if yb < p.reach + p.jump_h * 0.95 and yb > p.reach - 0.25: it.shoot = not p.prev_shoot
+			if yb < p.grab + p.jump_h * 0.95 and yb > p.grab - 0.25: it.shoot = not p.prev_shoot
 	elif p.team == m.offense: ai.steer(p, it, Vector2(p.pos.x * 0.6, 6.4), false, 0.5)          # get back
 	else:
 		var a := m.players[q.man]

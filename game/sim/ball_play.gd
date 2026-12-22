@@ -21,14 +21,17 @@ static func hold_point(p: PlayerSim) -> Vector3:
 			var s: float = p.info.side
 			o = Vector3(lerpf(0.22, 0.12, u) * s, lerpf(h * 0.55, p.reach - 0.06, u), lerpf(0.30, 0.34, u))
 		Act.DUNK:
-			var u := clampf((p.t - p.info.takeoff + 4) / float(p.info.slam - p.info.takeoff + 2), 0.0, 1.0)
+			var u := clampf((p.t - p.info.takeoff + 7) / float(p.info.slam - p.info.takeoff + 5), 0.0, 1.0)
 			var s: float = p.info.side
-			var rise := smoothstep(0.0, 0.72, u)
+			var rise := smoothstep(0.0, 0.80, u)
 			o = Vector3(lerpf(0.26, 0.0, rise) * s, lerpf(h * 0.55, p.reach + 0.04, rise), lerpf(0.26, 0.42, smoothstep(0.55, 1.0, u)))
 		Act.PASS:
 			var u := clampf(p.t / 7.0, 0.0, 1.0)
-			o = Vector3(0.0, h * lerpf(0.68, 1.02, smoothstep(0.0, 0.95, u) if p.info.get("kind", 0) == 1 else 0.0), lerpf(0.30, 0.52, u))
-	return Vector3(p.pos.x, p.y + o.y, p.pos.y) + Vector3(r.x, 0, r.y) * o.x + Vector3(f.x, 0, f.y) * o.z
+			o = Vector3(0.0, h * lerpf(0.68, 0.92, u if p.info.get("kind", 0) == 1 else 0.0), lerpf(0.30, 0.52, u))
+	var at := Vector3(p.pos.x, p.y + o.y, p.pos.y) + Vector3(r.x, 0, r.y) * o.x + Vector3(f.x, 0, f.y) * o.z
+	if p.act == Act.DUNK and p.t > p.info.slam - 6:       # the slam: down through the ring in the last tenth of a second
+		at = at.lerp(Vector3(clampf(at.x, -0.05, 0.05), Court.HOOP_Y + 0.13, clampf(at.z, -0.05, 0.05)), smoothstep(-6.0, 0.0, p.t - p.info.slam) * smoothstep(0.44, 0.24, Vector2(at.x, at.z).length()))
+	return at
 
 static func give(m: MatchSim, p: PlayerSim) -> void:
 	var gained: bool = m.owner != p.id
@@ -67,6 +70,7 @@ static func start_dribble(m: MatchSim, p: PlayerSim) -> void:
 	m.bstate = B.DRIBBLE; m.dribble_used = true
 	var hand: int = m.db.get("hand", 1)
 	m.db = {"hand": hand, "to": hand, "air": false, "t": 0, "T": 6, "hc": m.ball.pos.y, "vc": 0.0, "h0": dribble_height(m, p)}
+	var at := Court.flat(m.ball.pos) - p.pos; m.db["start"] = Vector2(at.dot(p.right()), at.dot(p.fwd()))      # the ball leaves from where it was held
 	_plan_release(m)
 
 static func _plan_release(m: MatchSim) -> void:                      # down speed so the catch happens still rising at vc
@@ -94,7 +98,9 @@ static func dribble(m: MatchSim, p: PlayerSim) -> void:
 		var h01 := -2 * u * u * u + 3 * u * u; var h11 := u * u * u - u * u
 		yb = h00 * d.hc + h10 * tt * d.vc + h01 * d.h0 - h11 * tt * d.down
 		loc = hand_local(p, d.hand)
+		if d.has("start"): loc = (d.start as Vector2).lerp(loc, smoothstep(0.0, 1.0, u))
 		if d.t >= d.T:
+			d.erase("start")
 			d.air = true; d.t = 0; d["from"] = loc; m.emit("DRIBBLE_PUSH", p.id)
 	else:
 		var tt: float = d.t * Court.TICK
@@ -109,6 +115,7 @@ static func dribble(m: MatchSim, p: PlayerSim) -> void:
 		if d.hand != d.to:
 			var arc := sin(u * PI)
 			loc.y += arc * (-0.72 if d.get("behind", false) else 0.16)
+			if d.get("swap", false): loc *= 1.0 - 0.5 * arc          # a spin keeps the ball close to the body
 		if tt >= d.Tair:
 			d.air = false; d.t = 0; d.hand = d.to; d["hit"] = false; d["behind"] = false; d.hc = yb; d.vc = 0.8
 			d.T = 7 if p.vel.length() > 3.0 else 9
@@ -148,7 +155,7 @@ static func contest(m: MatchSim, p: PlayerSim) -> float:
 		var front := lerpf(0.30, 1.0, clampf((hd.dot(d / maxf(l, 0.01)) + 0.35) / 1.1, 0.0, 1.0))
 		var up: bool = o.hands_up or o.act == Act.BLOCK and o.air
 		var gap: float = (o.y + o.reach) * (1.0 if up else 0.80) - rel_h
-		var c := pow(clampf(1.0 - (l - 0.62) / 1.6, 0.0, 1.0), 1.15) * front * clampf(0.92 + gap * 0.9, 0.2, 1.2) * lerpf(0.86, 1.12, (o.data.defense - 40) / 55.0)
+		var c := pow(clampf(1.0 - (l - 0.62) / 1.6, 0.0, 1.0), 1.15) * front * clampf(0.88 + gap * 0.38, 0.2, 1.2) * lerpf(0.74, 1.18, (o.data.defense - 40) / 55.0)
 		if c > best: second = best; best = c
 		else: second = maxf(second, c)
 	return clampf(best + 0.3 * second, 0.0, 1.1)
@@ -163,7 +170,7 @@ static func release_shot(m: MatchSim, p: PlayerSim, ms: float) -> void:
 	var target := Vector3(0, Court.HOOP_Y, 0)
 	var v: Vector3; var sg: float
 	if kind == Act.LAYUP:
-		sg = 0.054 * Shooting.skill(p.data.layup) * [0.85, 1.0, 1.35][tc] * (1.0 + 4.6 * c) * (1.0 + 0.35 * p.tired()) * (1.0 + 0.12 * maxf(0.0, d - 1.2))
+		sg = 0.054 * Shooting.skill(p.data.layup) * [0.85, 1.0, 1.35][tc] * (1.0 + lerpf(4.4, 2.8, clampf((p.data.control - 60) / 25.0, 0.0, 1.0)) * c) * (1.0 + 0.35 * p.tired()) * (1.0 + 0.12 * maxf(0.0, d - 1.2))
 		target = Shooting.apply_error(from, target, sg * Shooting.trunc_gauss(m.rng), sg * 0.8 * Shooting.trunc_gauss(m.rng))
 		v = Shooting.launch(from, target, LAYUP_ARC)
 	else:
@@ -290,7 +297,7 @@ static func _blocks(m: MatchSim) -> bool:
 	for o in m.opp_team(m.players[m.shot.by].team):
 		if not (o.act == Act.BLOCK and o.air or o.hands_up): continue
 		var h := o.hand()
-		var rr: float = 0.145 + 0.07 * (o.data.block - 40) / 50.0 if o.act == Act.BLOCK else 0.12
+		var rr: float = (0.135 + 0.07 * (o.data.block - 40) / 50.0 if o.act == Act.BLOCK else 0.12) * m.players[m.shot.by].slip
 		if h.distance_to(m.ball.pos) < rr:
 			_do_block(m, o, m.shot.by); return true
 	return false
@@ -310,7 +317,7 @@ static func _do_block(m: MatchSim, o: PlayerSim, on: int) -> void:
 static func strip_check(m: MatchSim, p: PlayerSim) -> bool:
 	for o in m.opp_team(p.team):
 		if o.act != Act.BLOCK or not o.air: continue
-		var rr: float = 0.135 + 0.07 * (o.data.block - 40) / 50.0
+		var rr: float = (0.115 + 0.07 * (o.data.block - 40) / 50.0) * p.slip
 		if o.hand().distance_to(m.ball.pos) < rr:
 			if p.act == Act.DUNK and m.rng.randf() < 0.30 + 0.006 * (p.data.strength + p.data.dunk - o.data.block - o.data.strength * 0.5): continue
 			m.fumble_lock[p.id] = m.tick + 30; p.info["lost"] = true
@@ -324,8 +331,8 @@ static func _pass_flight(m: MatchSim) -> void:
 	var to := m.players[q.to]
 	if f.distance_to(to.pos) < 0.62 and bp.y < to.reach + to.y + 0.1 and m.free_age > 3:
 		var assist: int = q.by
-		give(m, to); to.info = {}
-		if to.act == Act.NONE: to.start(Act.CATCH)
+		give(m, to)
+		if to.act == Act.NONE: to.start(Act.CATCH)          # a player still landing keeps the data of that action
 		to.info["assist"] = assist
 		m.passing = {"last": assist, "to_": to.id, "at": m.tick}
 		m.emit("CATCH", to.id, {"from": assist})
@@ -351,7 +358,7 @@ static func _pass_flight(m: MatchSim) -> void:
 static func can_reach(m: MatchSim, p: PlayerSim) -> bool:
 	if m.fumble_lock.get(p.id, 0) > m.tick or p.act in [Act.STUMBLE, Act.FALL, Act.CELEBRATE]: return false
 	var bp := m.ball.pos
-	if bp.y > p.reach + p.y + 0.06: return false
+	if bp.y > p.grab + p.y + 0.06: return false
 	return Court.flat(bp).distance_to(p.pos + p.fwd() * 0.15) < (0.62 if bp.y > 1.0 else 0.72)
 
 static func _claims(m: MatchSim) -> void:
@@ -362,7 +369,7 @@ static func _claims(m: MatchSim) -> void:
 	var best: PlayerSim = null; var bs := 1e9
 	for p in m.players:
 		if not can_reach(m, p): continue
-		var s: float = Court.flat(m.ball.pos).distance_to(p.pos) - 0.35 * (p.y + p.reach - 2.5) - 0.004 * (p.data.rebound if m.ball.pos.y > 1.6 else p.data.steal) + m.rng.randf() * 0.12
+		var s: float = Court.flat(m.ball.pos).distance_to(p.pos) - 0.12 * (p.y + p.reach - 2.5) - 0.0035 * (p.data.rebound if m.ball.pos.y > 1.6 else p.data.steal) + m.rng.randf() * 0.12
 		if s < bs: bs = s; best = p
 	if best == null: return
 	if resolve_foul(m): return

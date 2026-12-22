@@ -40,6 +40,7 @@ var foot_off := [Vector3.ZERO, Vector3.ZERO]
 var foot_cool := [0.0, 0.0]
 var stretch := Vector3.ZERO                 # extra body travel so the hand really gets to the ball or the rim
 var elbow := [Vector3.ZERO, Vector3.ZERO]
+var elbow_u := [Vector3.ZERO, Vector3.ZERO]  # shoulder to hand when elbow was stored
 var fdt := 0.016
 var foot_last := [Vector3.INF, Vector3.INF]
 var foot_lift := [0.0, 0.0]
@@ -113,7 +114,7 @@ func _action(p: PlayerSim, t: float) -> String:
 			land_from = {"c": "shot", "ev": [[0, 0.05], [6, m.set], [12, m.takeoff], [maxf(rel, 16), m.release], [land, m.land], [land + 14, 0.95]], "t": t}
 		Act.LAYUP, Act.DUNK:
 			var m: Dictionary = ClipLib.clips.layup.marks; var up: float = q.get("rel", q.get("slam", 30)); var land: float = q.takeoff + _air(q.h)
-			var ev := [[0, m.plant - 0.07], [q.takeoff - 5, m.plant], [q.takeoff, m.takeoff], [up, m.release], [maxf(land, up + 5), m.land], [maxf(land, up + 5) + 14, 0.95]]
+			var ev := [[0, m.plant - 0.07], [q.takeoff - 7, m.plant], [q.takeoff, m.takeoff], [up, m.release], [maxf(land, up + 5), m.land], [maxf(land, up + 5) + 14, 0.95]]
 			land_from = {"c": "layup", "ev": ev, "t": t}
 		Act.BLOCK, Act.REBOUND:
 			var m: Dictionary = ClipLib.clips.jump.marks; var land := 5.0 + _air(p.jump_h)
@@ -121,8 +122,8 @@ func _action(p: PlayerSim, t: float) -> String:
 		Act.LAND:
 			if land_from.is_empty(): return ""
 			var ev: Array = land_from.ev
-			_mix([[land_from.c, _warp(ev[-2][0] + t * 1.6, ev), 1.0]]); return land_from.c
-		Act.SPIN: var c := "spin_l" if q.get("side", 1.0) < 0.0 else "spin_r"; _mix([[c, _warp(t, [[0, 0.02], [12, 0.42], [18, 0.63], [23, 0.765], [30, 0.955]]), 1.0]]); return c       # the recorded pivot step is quicker than its neighbours; even it out
+			_mix([[land_from.c, _warp(ev[-2][0] + t * 0.9, ev), 1.0]]); return land_from.c
+		Act.SPIN: var c := "spin_l" if q.get("side", 1.0) < 0.0 else "spin_r"; _mix([[c, _warp(t, [[0, 0.03], [12, 0.40], [18, 0.60], [23, 0.71], [30, 0.90]]), 1.0]]); return c       # the recorded pivot step is quicker than its neighbours; even it out
 		Act.PUMP: var m: Dictionary = ClipLib.clips.fake.marks; _mix([["fake", _warp(t, [[0, 0.05], [9, m.up], [20, m.down], [26, 0.95]]), 1.0]]); return "fake"
 		Act.HESI: _mix([["jab", clampf(t / float(p.act_len), 0.0, 1.0) * 0.75, 1.0]]); return "jab"
 		Act.STUMBLE: _mix([["stumble", clampf(t / 60.0 / 1.33 * 1.35, 0.0, 1.0), 1.0]]); return "stumble"
@@ -233,12 +234,12 @@ func _ik(a: int, target: Vector3, w: float, axis: Vector3) -> void:
 	bend = (bend - u * bend.dot(u)).normalized()
 	if axis != Vector3.DOWN:                              # elbows swing round, they never flip
 		var e0: int = 0 if a < R_ARM else 1; var root := g[0]; var was: Vector3 = root * (elbow[e0] as Vector3)
-		var pole: Vector3 = root * Vector3(0.55 if e0 == 0 else -0.55, -0.85, -0.15); pole -= u * pole.dot(u); bend = (bend * 0.35 + pole).normalized()      # down and out, where a real elbow hangs
+		var pole: Vector3 = root * Vector3(0.55 if e0 == 0 else -0.55, -0.85, -0.15); pole -= u * pole.dot(u); bend = bend.lerp((bend * 0.35 + pole).normalized(), smoothstep(0.0, 0.8, w)).normalized()      # down and out, where a real elbow hangs
 		if was.length() > 0.5:
-			was -= u * was.dot(u)
+			was = Quaternion(root * (elbow_u[e0] as Vector3), u) * was; was -= u * was.dot(u)          # carried along with the arm: no flip when the hand passes over the head
 			if was.length() > 0.05:
 				was = was.normalized(); var turn := was.signed_angle_to(bend, u); bend = was.rotated(u, clampf(turn * (1.0 - exp(-fdt * 14.0)), -fdt * 8.0, fdt * 8.0))
-		elbow[e0] = root.inverse() * bend
+		elbow[e0] = root.inverse() * bend; elbow_u[e0] = root.inverse() * u
 	var ca := clampf((la * la + l * l - lb * lb) / (2.0 * la * l), -1.0, 1.0)
 	var ne := s + u * la * ca + bend * la * sqrt(maxf(0.0, 1.0 - ca * ca)); var nh := s + u * l
 	var hq := g[a + 2]
@@ -301,7 +302,7 @@ func _arms(m: MatchSim, p: PlayerSim, pos: Vector3, face: float, ball: Vector3, 
 		ik_w[k] = move_toward(lerpf(ik_w[k], w, 1.0 - exp(-dt * (18.0 if has else (11.0 if w > 0.0 else 6.0)))), w, dt * 1.5)
 		if w > 0.0:
 			var go: Vector3 = (tgt - ik_t[k]) * (s if not has else lerpf(s, 1.0, smoothstep(0.0, 0.13, own_t) * smoothstep(0.5, 0.95, ik_w[k])))
-			ik_t[k] += go.limit_length(dt * 9.5) if has and m.bstate == MatchSim.B.DRIBBLE else (go if has and own_t > 0.13 else go.limit_length(dt * 13.0))          # hands do not move faster than a hard throw
+			ik_t[k] += go.limit_length(dt * 8.6) if has and m.bstate == MatchSim.B.DRIBBLE else (go if has and own_t > 0.13 else go.limit_length(dt * (13.0 if p.act != Act.CELEBRATE else 6.0)))          # hands do not move faster than a hard throw
 		if w > 0.0: ik_n[k] = n; ik_f[k] = f
 		curl[k] = lerpf(curl[k], cr if w > 0.0 else 0.5, 1.0 - exp(-dt * 14.0))
 		if ik_w[k] > 0.01:
@@ -322,6 +323,9 @@ func _arms(m: MatchSim, p: PlayerSim, pos: Vector3, face: float, ball: Vector3, 
 			var x := ik_f[k] as Vector3 * -sg; var y: Vector3 = -(ik_n[k] as Vector3)
 			var hq := Basis(x, y, x.cross(y)).orthonormalized().get_rotation_quaternion()
 			g[a + 2] = g[a + 2].slerp(hq, ik_w[k])
+		else:                                                 # remember where the clip holds the elbow, so that taking over the arm starts from there
+			var arm := (gp[a + 2] - gp[a]).normalized(); var el := gp[a + 1] - gp[a]; el -= arm * el.dot(arm); var ri := g[0].inverse()
+			elbow[k] = ri * el.normalized() if el.length() > 0.004 else Vector3.ZERO; elbow_u[k] = ri * arm
 
 func _write(dt: float) -> void:
 	var sk := model.skel; var inv := model.global_transform.basis.get_rotation_quaternion().inverse()

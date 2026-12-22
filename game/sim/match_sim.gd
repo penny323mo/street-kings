@@ -121,8 +121,9 @@ func step(intents: Array) -> void:
 		if p.calling > 0: p.calling -= 1
 
 func _live() -> void:
-	for p in players: Moves.control(self, p)
-	for p in players:
+	var turn := players.duplicate(); if tick % 2: turn.reverse()          # nobody always goes first
+	for p in turn: Moves.control(self, p)
+	for p in turn:
 		Moves.update(self, p)
 		if phase != Phase.LIVE: break        # a whistle ends the play at once
 	_separate()

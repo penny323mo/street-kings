@@ -19,7 +19,9 @@ func _run(secs: int) -> void:
 		run.start(h, w, [3, 3, 3, 3, 3, 3], sd); run.fixed_alpha = 1.0; sd += 1
 		var view := MatchView.new(); root.add_child(view); view.setup(run); view.set_process(false); await process_frame
 		var pf := {}; var pj := {}; var own := {}
-		while run.sim.phase != MatchSim.Phase.OVER and left > 0:
+		var after := 120                                   # two seconds of celebration count too
+		while after > 0 and left > 0:
+			after -= int(run.sim.phase == MatchSim.Phase.OVER)
 			run.tick(); view._process(1.0 / 60.0); left -= 1
 			var m := run.sim
 			for p in m.players:
@@ -37,6 +39,7 @@ func _run(secs: int) -> void:
 					var top := 0.0
 					for b in rel.size(): top = maxf(top, rel[b].distance_to(pj[p.id][b]))
 					put("jump_mm " + act, top * 1000.0)
+					if act == "CELEBRATE" and p.t < 20: put("jump_mm CELE_IN", top * 1000.0)          # its first third of a second alone, so that the calm rest cannot hide it
 				pj[p.id] = rel
 				if m.owner == p.id and m.bstate != MatchSim.B.DRIBBLE:
 					var bp: Vector3 = view.ball.position; var hs := an.model.height / 1.85; var near := 9.0
