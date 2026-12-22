@@ -4,8 +4,8 @@ extends RefCounted
 const LEVELS := [
 	{"react": [600, 860], "think": 24, "pos_err": 1.30, "land_err": 1.50, "temp": 1.00, "time_ms": 100.0, "craft": 0.05, "help": 0.05, "bite": 0.95, "lapse": 0.79, "dawdle": 0.76},
 	{"react": [490, 700], "think": 20, "pos_err": 1.07, "land_err": 1.23, "temp": 0.71, "time_ms": 82.0, "craft": 0.15, "help": 0.16, "bite": 0.84, "lapse": 0.69, "dawdle": 0.53},
-	{"react": [310, 460], "think": 10, "pos_err": 0.48, "land_err": 0.62, "temp": 0.24, "time_ms": 55.0, "craft": 0.35, "help": 0.60, "bite": 0.48, "lapse": 0.32, "dawdle": 0.05},
-	{"react": [212, 272], "think": 6, "pos_err": 0.14, "land_err": 0.22, "temp": 0.055, "time_ms": 30.0, "craft": 0.50, "help": 0.96, "bite": 0.22, "lapse": 0.04, "dawdle": 0.00},
+	{"react": [310, 460], "think": 10, "pos_err": 0.48, "land_err": 0.62, "temp": 0.24, "time_ms": 58.0, "craft": 0.30, "help": 0.60, "bite": 0.48, "lapse": 0.32, "dawdle": 0.05},
+	{"react": [222, 292], "think": 6, "pos_err": 0.17, "land_err": 0.26, "temp": 0.065, "time_ms": 34.0, "craft": 0.40, "help": 0.96, "bite": 0.22, "lapse": 0.04, "dawdle": 0.00},
 	{"react": [200, 215], "think": 4, "pos_err": 0.05, "land_err": 0.10, "temp": 0.03, "time_ms": 19.0, "craft": 0.95, "help": 1.0, "bite": 0.10, "lapse": 0.00, "dawdle": 0.00}]
 const HIST := 56
 const B = MatchSim.B
