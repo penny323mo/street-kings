@@ -7,6 +7,7 @@ part() { n=$1; shift; ( "$@" >"$L/$n.log" 2>&1; echo $? >"$L/$n.rc" ) & }
 tools/gdcheck.sh || exit 1
 part unit "$G" --headless --path game -s ../tests/unit.gd
 part accept "$G" --headless --path game -s ../tests/accept.gd
+part leak "$G" --headless --path game -s ../tests/leak.gd
 part features "$G" --headless --path game -s ../tests/features.gd
 part rules "$G" --headless --path game -s ../tests/rules.gd
 part flow "$G" --headless --path game -s ../tests/flow.gd
@@ -22,5 +23,5 @@ if [ "$1" = "--long" ]; then
 fi
 bad=0; for f in "$L"/*.rc; do n=$(basename "$f" .rc); r=$(cat "$f"); s=PASS
   grep -qE 'SCRIPT ERROR|Parse Error' "$L/$n.log" && r=1            # a script error must never hide behind exit 0
-  [ "$r" = 0 ] || { s=FAIL; bad=1; }; printf '%-8s %s  %s\n' "$n" "$s" "$(grep -E '^(unit|accept|features|rules|balance|mutants|flow|anim|assets|docs|web|matches|L4 beats L0)|failed|PASS' "$L/$n.log" | tail -1 | cut -c1-110)"; done
+  [ "$r" = 0 ] || { s=FAIL; bad=1; }; printf '%-8s %s  %s\n' "$n" "$s" "$(grep -E '^(unit|accept|leak:|features|rules|balance|mutants|flow|anim|assets|docs|web|matches|L4 beats L0)|failed|PASS' "$L/$n.log" | tail -1 | cut -c1-110)"; done
 exit $bad
