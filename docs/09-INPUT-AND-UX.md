@@ -1,6 +1,6 @@
 # 09 — 操作、鏡頭、UX 與 Game Feel
 
-狀態：PROPOSED DESIGN｜版本 0.1｜2026-12-22
+狀態：PROPOSED DESIGN｜版本 0.2（R1 修訂，PROPOSED）｜2026-12-22
 
 ## 1. iPhone 橫屏佈局
 
@@ -57,6 +57,27 @@ Gesture 判定：起點後 24 pt 或 90 ms 決定方向；方向扇區 70°，�
 
 ## 4. 投籃介面
 按下 SHOOT 進入動作；角色腳邊及手旁有細小弧形提示，**不使用置中大型 meter**。放手偏早／遲以顏色、方向箭頭及文字顯示。高手可關閉。動作按時間而非按幀判定，並扣除估算的顯示及輸入延遲（校準畫面 −50 至 +100 ms），避免不同裝置不公平。
+
+### 輸入時間戳
+每個 press／release 記錄 `t_event`（系統事件時間）、`t_receive`（遊戲收到時間）、`t_uncertainty` 及來源。判級只用 `t_event`，不用 render frame 編號。
+
+Godot 4.7 的 `InputEvent` 文件沒有 timestamp 欄位；預設每個 process frame 才 flush 一次輸入，`agile_event_flushing` 可在每個 idle 及 physics frame 前 flush（[ProjectSettings](https://docs.godotengine.org/en/4.7/classes/class_projectsettings.html)），但低 FPS 時多個 physics tick 仍會連續補跑，不能恢復真正時間。離線計算（release 誤差在 ±100 ms 均勻分佈，perfect ±25、good ±66）：
+
+| 判級時間來源 | 30 FPS 判錯 | 60 FPS | 120 FPS | P95 時間誤差 |
+|---|---:|---:|---:|---|
+| 接收時刻 | 33.5% | 16.7% | 8.3% | 31.7／15.8／7.9 ms |
+| 接收時刻減半幀 | 17.0% | 8.5% | 4.2% | 15.8／7.9／4.0 ms |
+| 系統時間戳，±1 ms | 1.1% | 1.1% | 1.1% | 1.0 ms |
+
+因此接收時刻不足以支持 ±25 ms 窗口，30 FPS 尤其明顯。
+- **Web：** 以 `JavaScriptBridge` 讀 pointer event 的 `timeStamp`；REQUIRES PROTOTYPE。
+- **iOS：** 可能需要小型 native plugin 讀 `UITouch.timestamp`，這會是 ADR-002 的例外，須 OD-20 批准；P1-T14 先量度沒有 plugin 的實際誤差。
+- 取不到可靠時間戳時，結果標 `t_uncertainty`，相關 gate 為 PENDING；**不可暗中放寬 ±25 ms**。
+
+測試：
+1. 注入同一組帶時間戳 release（包括 ±24.9、±25.1、±65.9、±66.1 ms 邊界），以 30、60、120 render FPS 執行；判級必須 100% 相同。
+2. 真機以高速攝影對照 ≥ 60 次，`t_event` 誤差 P95 ≤ 4 ms。
+3. 120 FPS 只作輸入測試，不代表承諾 120 FPS 畫面。
 
 ## 5. 鏡頭比較
 

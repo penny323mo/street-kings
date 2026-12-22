@@ -3,17 +3,20 @@
 | 項目 | 值 |
 |---|---|
 | 更新 | 2026-12-22 |
-| Phase | 0 — PLANNING SUBMITTED |
-| 授權 | 只限 Phase 0 文件及 Amendment 001 基礎設施 |
-| Baseline | tag `phase0-submitted-v0.1`；實際 HEAD 以 `git ls-remote origin main` 為準 |
+| Phase | 0 — REVISION SUBMITTED（R1，SDD v0.2） |
+| 上次審核 | v0.1 commit `0e17d9d`：**REWORK**（B1–B4、I1–I5） |
+| 授權 | 只限 Phase 0 文件修訂、離線驗算、private GitHub 同步；**不可改 Vercel 設定、main 或原 tag** |
+| Baseline | `main` 及 tag `phase0-submitted-v0.1` 維持 v0.1；修訂在 `docs/phase0-r1` Draft PR，未 merge |
 | 工程 | 未建立 `project.godot`；沒有遊戲程式或正式素材 |
 | Vercel | 見 `docs/evidence/PHASE-0-INFRASTRUCTURE.md`；部署不獲授權 |
 | Owner approval | PENDING |
-| Independent review | PENDING |
+| Independent re-review | PENDING |
+| Phase 1 | NOT AUTHORIZED |
 
 ## 今次環境
-- 模型：Claude Opus 5.6（`claude-opus-5-6`），Claude Code。
-- Git 2.54.0；GitHub CLI 2.92.0；Vercel CLI 69.6.1（來自既有 npx cache，沒有安裝）。
+- 模型：Claude Opus 5.6（`claude-opus-5-6`），Claude Code；與 v0.1 session 相同。
+- Git 2.54.0；GitHub CLI 2.92.0；Vercel CLI 69.6.1（來自既有 npx cache，沒有安裝；R1 只作唯讀查詢）。
+- Python 3.9（系統 Command Line Tools），只用標準程式庫。
 - 未安裝：Git LFS、Godot、Blender、完整 Xcode。
 
 ## 下一個 agent

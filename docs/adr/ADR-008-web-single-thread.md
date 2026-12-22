@@ -16,3 +16,6 @@ Web CPU 預算更緊。
 
 ## 驗證或重評
 P1-T16
+
+## R1 修訂建議（PROPOSED，未批准）
+Cache 目錄由 commit SHA 改為 `artifact_digest`（`19` §5）；單線程及不做 PWA 的決定不變。

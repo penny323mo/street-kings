@@ -1,9 +1,11 @@
 # Phase 0 — Independent Review Package
 
-狀態：PENDING。作者不可填寫 verdict。
+狀態：v0.1（`0e17d9d`）verdict 為 **REWORK**；R1 覆審 PENDING。作者不可填寫 verdict。
+
+R1 覆審先讀 [Finding Resolution Matrix](PHASE-0-R1-FINDING-RESOLUTION.md)、[Change Requests](../change-requests/README.md) 及 [驗算結果](../evidence/phase0-r1/RESULTS.md)。
 
 ## 閱讀次序
-1. [Master Plan](../PROJECT_STREET_KINGS_MASTER_DEVELOPMENT_PLAN_v0.1.md) 第 01、27 章、表 K 及 Critical Review。
+1. [Master Plan](../PROJECT_STREET_KINGS_MASTER_DEVELOPMENT_PLAN_v0.2.md) 第 01、27 章、表 K 及 Critical Review。
 2. [07](../07-PHYSICS-SPEC.md)、[06](../06-ANIMATION-SPEC.md)、[08](../08-AI-SPEC.md)、[13](../13-MASTER-IMPLEMENTATION-PLAN.md)。
 3. [02](../02-MASTER-REQUIREMENTS.md)、[15](../15-TRACEABILITY-MATRIX.md)、[14](../14-RISK-REGISTER.md)。
 4. [10](../10-ASSET-REGISTRY.md) 及基礎設施 [16](../16-STORAGE-ARCHITECTURE.md)–[22](../22-CROSS-PLATFORM-COMPATIBILITY.md)。
@@ -33,12 +35,22 @@
 | 18 | G1 失敗條件足以及早停止 | PENDING | |
 
 ## 已知研究限制
-- CMU 原頁、Adobe Mixamo 官方 FAQ、AN-03 Gumroad 條款及 FIBA 2026 完整規則未能直接讀到。
+- CMU 原頁、Adobe Mixamo 官方 FAQ（HTTP 403）及 FIBA 2026 完整規則未能直接讀到。AN-03 原作者頁在 R1 已讀，包內條款未讀。
 - 沒有下載或試用任何動作包；clip 質量和 retarget 難度是判斷。
 - 沒有安裝 Godot、Blender、Xcode；沒有任何 iPhone、Safari、renderer 或效能實測。
 - 沒有可靠市場收入數據、角色委託報價、商標檢索或法律意見。
 - 物理驗算只覆蓋框、板的簡化模型，並未在 Godot 執行。
 - 同一作者在一個 session 內完成規劃及自審；自審不算獨立審核。
+
+## R1 覆審附加項
+
+| # | 審查 | 結果 | Finding |
+|---:|---|---|---|
+| 19 | B1–B4、I1–I5 逐項關閉或退回 | PENDING | |
+| 20 | 重跑 `cases.py`、`shots.py`、`check_docs.py` | PENDING | |
+| 21 | 目標矩陣是否合理，並確認不是由輸出倒推 | PENDING | |
+| 22 | CR-001 至 014 有沒有降低標準 | PENDING | |
+| 23 | `main` 及原 tag 不變；deployment 數為 0 | PENDING | |
 
 ## Verdict（Reviewer 填寫）
 - Reviewer／模型／日期／審核 commit：

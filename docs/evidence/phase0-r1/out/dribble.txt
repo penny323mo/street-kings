@@ -1,0 +1,18 @@
+COR 0.76 [('h=0.55', '23.11 ticks', 'push 2.58 m/s'), ('h=0.75', '28.53 ticks', 'push 3.09 m/s'), ('h=0.95', '33.15 ticks', 'push 3.52 m/s')]
+COR 0.78 [('h=0.55', '23.43 ticks', 'push 2.43 m/s'), ('h=0.75', '28.93 ticks', 'push 2.90 m/s'), ('h=0.95', '33.61 ticks', 'push 3.31 m/s')]
+v0.1 slot: 4+8+4=16 ticks; at 0.88 playback = 18.2 ticks
+  h=0.55 fits 16.0 ticks only if caught at 2.0 m/s upward, pushed at 3.5 m/s
+  h=0.55 fits 18.2 ticks only if caught at 1.5 m/s upward, pushed at 3.0 m/s
+  h=0.55 fits 20.0 ticks only if caught at 1.1 m/s upward, pushed at 2.7 m/s
+  h=0.75 fits 16.0 ticks only if caught at 3.3 m/s upward, pushed at 5.1 m/s
+  h=0.75 fits 18.2 ticks only if caught at 2.7 m/s upward, pushed at 4.5 m/s
+  h=0.75 fits 20.0 ticks only if caught at 2.2 m/s upward, pushed at 4.0 m/s
+  h=0.95 fits 16.0 ticks only if caught at 4.7 m/s upward, pushed at 6.8 m/s
+  h=0.95 fits 18.2 ticks only if caught at 3.9 m/s upward, pushed at 6.0 m/s
+  h=0.95 fits 20.0 ticks only if caught at 3.3 m/s upward, pushed at 5.4 m/s
+proposed crossover release/catch heights (COR .78, catch 1.0 m/s):
+  hand change  air 22.6 ticks push 2.83
+  crossover    air 20.6 ticks push 2.67
+  behind back  air 24.8 ticks push 3.00
+  high walk    air 30.7 ticks push 3.49
+sprint pelvis travel per tick at 7.0 m/s: 11.7 cm

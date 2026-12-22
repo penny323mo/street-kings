@@ -4,11 +4,11 @@
 
 | 項目 | 狀態 |
 |---|---|
-| Phase 0 規劃 | SUBMITTED，等待審核 |
+| Phase 0 規劃 | R1 修訂已提交，等待獨立覆審 |
 | 遊戲實作 | NOT AUTHORIZED |
 | 正式程式碼 | NOT STARTED |
 | 部署 | NOT AUTHORIZED |
 
-**由這裏開始：** [Master Development Plan](docs/PROJECT_STREET_KINGS_MASTER_DEVELOPMENT_PLAN_v0.1.md) → [獨立審核清單](docs/reviews/PHASE-0-REVIEW-PACKAGE.md) → [目前狀態](state/current.md)
+**由這裏開始：** [Master Development Plan](docs/PROJECT_STREET_KINGS_MASTER_DEVELOPMENT_PLAN_v0.2.md) → [Finding Resolution](docs/reviews/PHASE-0-R1-FINDING-RESOLUTION.md) → [獨立審核清單](docs/reviews/PHASE-0-REVIEW-PACKAGE.md) → [目前狀態](state/current.md)
 
 Agent 必讀：[AGENTS.md](AGENTS.md)

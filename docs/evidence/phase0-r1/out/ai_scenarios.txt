@@ -1,0 +1,30 @@
+v0.1 scenario 1: |UA| at 1.3 s = 7.666 m but d2 legs sum 6.7 m; A leg 0.9-1.3 s needs 11.1 m/s; (-6.3,0.3) is three? False
+v0.1 scenario 3 L4 +-20% floor 192 ms, L5 floor 160 ms
+--- S1 drive, help, corner
+PASS S1 all legs within speed/acceleration caps 
+1.6 s: |UA|=7.81 d2-U=1.24 d2-A=7.13
+PASS S1 triangle inequality 
+PASS S1 A is behind the arc 
+PASS S1 A set before the ball arrives pass 8.27 m at 11 m/s = 0.75 s, arrives 2.45
+PASS S1 lane open: d2 cannot reach the lane in time lane offset 1.00 m, ball passes after 0.06 s
+PASS S1 closeout late: gap at A release > 1.8 m (c=0) gap 3.47 m at 2.95 s
+EP layup 0.99 | pass A 1.36 | pass B 1.05
+PASS S1 best = pass to A 
+--- S2 ball screen, switch, post lob
+PASS S2 all legs within speed/acceleration caps 
+PASS S2 screen legal: 12 ticks set before contact 
+lob 4.53 m, T=0.90 s, apex 3.36 m, passes nearest d3 (0.28 m off) at height 2.89 m; v0.1 table allowed 0.6 s
+PASS S2 lob clears d3 standing reach 2.75 m 
+PASS S2 d2 cannot intercept at the catch needs 2.77 m, covers 2.50 m
+A left open, B->A kick-out 7.74 m = 0.70 s
+EP U iso 0.99 | B post via lob 1.01 | A corner now 0.39 (d2 still attached)
+--- S3 miss, rebound (landing from rebound.py: x=1.84 z=1.90 t=2.13 at 2.6 m)
+PASS S3 all legs within speed/acceleration caps 
+PASS S3 B within 0.95 m reach of ball 0.17 m
+PASS S3 d3 within 0.95 m reach of ball 0.19 m
+  d1 to loose ball 0.45 m -> earliest 0.51 s
+  U to loose ball 4.02 m -> earliest 1.22 s
+  d2 to loose ball 3.42 m -> earliest 1.14 s
+  A to loose ball 5.24 m -> earliest 1.37 s
+PASS S3 first information about the bounce is after rim contact 
+ALL PASS

@@ -1,6 +1,6 @@
 # 20 — CI/CD 與 Vercel
 
-版本 0.1｜2026-12-22。**只有設計。** 沒有 workflow、deploy hook 或部署。
+版本 0.2（R1 修訂，PROPOSED）｜2026-12-22。**只有設計。** 沒有 workflow、deploy hook 或部署。
 
 ## 1. 流程
 
@@ -11,20 +11,20 @@ flowchart LR
   CI --> EXP[Godot headless Web export]
   EXP --> VER[大小 / hash / browser smoke]
   VER --> ART[GitHub artifact]
-  ART -->|人手批准 environment| PREV[Vercel protected Preview]
+  ART -->|Owner 核對 digest 後親手發布| PREV[Vercel protected Preview]
   PREV --> OWN[Owner iPhone 測試]
   OWN --> REV[Independent review]
   REV -->|另一次 Owner 授權| REL[Release]
 ```
 
 ## 2. 避免重複部署
-**GitHub Actions 是唯一部署者。** Vercel Git integration 只用作 project 與 repo 的關聯。四層防護：
+**v0.1 設計為「GitHub Actions 是唯一部署者」；R1 建議改為「Actions 只建置及驗證，Owner 親手發布」（ADR-010 修訂建議，待批）。** Vercel Git integration 只用作 project 與 repo 的關聯。四層防護：
 1. `web/vercel.json`：`git.deploymentEnabled: false`（[官方設定](https://vercel.com/docs/project-configuration/git-configuration)）。
 2. Vercel Project 的 Ignore Command 為 `exit 0`；官方語意是 exit 0 時略過 build。
 3. Project 設定 `previewDeploymentsDisabled: true`。日後啟用 Preview 時須由 Owner 授權解除。
 4. Phase 0 沒有任何會執行 `vercel deploy` 的 workflow。
 
-日後 CI 使用 prebuilt 或直接上載 `web/public`，並以 Actions environment 人手批准。改動第 1–3 項需要 Owner 授權。
+v0.1 倚賴 Actions environment 人手批准；在 private repo 上不可用（§8）。改動第 1–3 項需要 Owner 授權。
 
 ## 3. Workflow 設計
 
@@ -34,7 +34,7 @@ flowchart LR
 | `simulate` | 人手或 release | 完整 simulation，matrix 分片 |
 | `web-build` | develop、人手 | import、export、壓縮、manifest、大小 |
 | `web-smoke` | web-build 後 | 真 Chromium 及 WebKit 開啟，console 無 error、載入至 READY、截圖 |
-| `preview` | 人手批准 | Vercel Preview；寫回 URL、SHA |
+| `preview` | **不在 Actions** | Owner 在本機按 §8 發布；紀錄 URL、SHA、digest |
 | `production` | **不存在** | 日後獨立授權 |
 
 Playwright WebKit 不等於 iPhone Safari，只能找一般錯誤。
@@ -59,9 +59,10 @@ GitHub Free 每月包含 US$12 Actions 運算額（[官方](https://docs.github.
 - Artifact 保留 7 日。
 
 ## 5. 固定測試入口
+- 任何 Preview 均須另獲 Owner 授權。
 - 每個 build 有獨立 Preview URL；另以 `playtest` alias 指向最近一個**已通過 smoke test** 的 build。
 - Preview 受 Vercel Authentication 保護。Password Protection 在 Hobby 不可用；Owner 在 iPhone 以 Vercel 帳戶登入。
-- 回滾：將 alias 指回上一個 SHA；檔案不可變，不需重建。
+- 回滾：將 alias 指回上一個 `artifact_digest`；檔案不可變，不需重建。
 
 ## 6. 方案與條款風險
 - Hobby 只限個人或**非商業**用途（[條款 §4](https://vercel.com/legal/terms)）。Owner 個人測試是否會因產品有商業目標而受影響，屬未定；公開商業試玩前應升級、改用其他 host 或取得確認。
@@ -70,5 +71,40 @@ GitHub Free 每月包含 US$12 Actions 運算額（[官方](https://docs.github.
 ## 7. 目前 Vercel 狀態
 見 `docs/evidence/PHASE-0-INFRASTRUCTURE.md`。
 
-## 8. 安全
-Vercel token 及任何 Apple 簽署資料只存於 GitHub Environment secrets，最小權限；PR from fork 不可取得 secrets。Log 不列印環境變數。
+## 8. Private repo 下的審批
+GitHub repo **永久 PRIVATE**，除非 Owner 日後明確另行決定。以下查閱 2026-12-22，來源：[Environments](https://docs.github.com/en/actions/reference/workflows-and-actions/deployments-and-environments)、[Protected branches](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-protected-branches/about-protected-branches)、[Rulesets](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/about-rulesets)。
+
+| Private repo 功能 | Free | Pro | Team |
+|---|---|---|---|
+| Environment secrets | 否 | 是 | 是 |
+| Environment **required reviewers**、wait timer | **否** | **否** | **否** |
+| Deployment branch 限制 | 否 | 是 | 是 |
+| Branch protection／rulesets | 否 | 是 | 是 |
+| PR required reviewers（經 branch protection） | 否 | 是 | 是 |
+
+本 repo 實測：branch protection 與 rulesets API 均為 403，environment 數為 0。因此 v0.1 的「Environment 人手批准」在 private repo **三個方案都不可行**；升級 Pro 只能解決 branch protection 及 secrets。
+
+**另一個限制：** Agent 目前使用的 GitHub CLI 與 Owner 是同一帳戶，`github.actor` 或 PR approval 不能分辨兩者。所以平台按鈕本身不能證明是 Owner 批准。
+
+### 建議流程（待 OD-18）
+1. Actions 或本機只建置、測試、產生 artifact＋manifest；**GitHub 不存任何部署 token**。
+2. Agent 提交請求：SHA、`artifact_digest`、測試結果、範圍、到期時間。
+3. Owner 核對後，在 `state/decisions.md` 記錄批准該 digest，一次有效。
+4. Owner 親手在自己終端發布已建好的產物；發布前重算 digest。Agent 不執行。
+5. 發布後讀回 URL、digest、保護狀態及 deployment 數，寫入 evidence。
+
+殘餘限制：本機現有 Vercel CLI 已登入，技術上 agent 仍可呼叫；目前靠 AGENTS 規則約束。若 Owner 要技術隔離，可登出該 CLI，或使用另一個只由 Owner 持有的帳戶。
+
+替代方案：Pro 加 environment secrets，可減少 secret 外洩但仍沒有 required reviewers；GitHub Enterprise 的完整功能對本項目不成比例。任何升級都是付費決定，未批准。
+
+## 9. P1 同網絡真機測試（只有設計）
+1. 使用系統已有 Python／OpenSSL，或屆時獲批工具；server 只綁定 Mac 的區域網絡 IP，根目錄只限 Web build，不可是 repo。
+2. 臨時憑證有效期 ≤ 7 日；iPhone 須由 Owner 親手信任，測完移除憑證描述檔。Private key 不入 Git。
+3. 路徑帶隨機字串；不開 router port、不用公開 tunnel。
+4. 每次測試前核對 digest；完結後停止 server、確認 port 已關、刪除臨時 key。
+5. 記錄開始、結束、裝置、iOS 版本、digest。
+
+iOS 對自簽憑證、audio 及 storage 的行為是否與正式網域相同，屬 REQUIRES PROTOTYPE。此方法只適用於 Owner 與 Mac 同一網絡；遠端試玩仍要等另一次授權。
+
+## 10. 安全
+部署 token 及 Apple 簽署資料不進 repo、Actions secrets 或 log；簽署資料留在 macOS Keychain。若日後 OD-18 選擇把 secret 放 GitHub，須先完成新的 threat review。PR from fork 不可取得 secrets。

@@ -1,6 +1,6 @@
 # 06 — 動畫規格
 
-狀態：PROPOSED DESIGN｜版本 0.1｜2026-12-22。**這是全項目最高風險項目（RISK-01、RISK-02）。**
+狀態：PROPOSED DESIGN｜版本 0.2（R1 修訂，PROPOSED）｜2026-12-22。**這是全項目最高風險項目（RISK-01、RISK-02）。**
 
 ## 1. 技術選擇
 
@@ -49,18 +49,25 @@ Cross-fade：移動 6–8f；動作入 3–5f；動作取消 4f；落地 5f。�
 
 | 問題 | 方法 | 驗收（P1） |
 |---|---|---|
-| 掌球接觸 | 球彈道對準 metadata 手位，手 IK 修正最後 ≤ 6 cm；手指用 3 個 grip pose 混合 | 接觸窗內掌面至球面距離 P95 ≤ 2 cm、最大 4 cm |
-| 左右交叉 | 出手與接手各用自己的接觸窗；中間為真彈道 | 換手 200 次無瞬移，球每 tick 位移連續 |
+| 掌球接觸 | 球彈道對準 metadata 手位，手 IK 修正最後 ≤ 6 cm；手指用 3 個 grip pose 混合 | 四項量度按 `07` §6 定義分開通過；`palm_surface_error` P95 ≤ 2 cm、最大 4 cm |
+| 左右交叉 | 出手與接手各用自己的接觸窗；中間為真彈道，可跨越 clip 邊界（`07` §6） | 左→右、右→左各 200 次；其中 ≥ 95% 由指定手成功接住，其餘必須是有記錄原因的 LOOSE；無瞬移 |
 | 腳底滑行 | 播放速率配合速度（0.85–1.2）＋腳鎖定 IK | 腳鎖定期間水平滑動 P95 ≤ 3 cm |
 | 急停轉向 | 專用 plant-and-cut clip；按入速分兩檔 | 由 5 m/s 停下 ≤ 0.45 s，無腳滑超標 |
 | 重心 | `weight_shift` 驅動骨盆側移及軀幹傾斜 additive | 盲測可分辨左／右壓重心 ≥ 80% |
 | 起跳落地 | 高度由 motor 拋物線決定，clip 只提供姿勢；手腳以 phase 對應 | 離地及觸地誤差 ≤ 1f |
-| 出手瞬間 | release metadata＋手 IK；釋放後手維持 follow-through | release gap ≤ 2 cm |
-| 入樽觸框 | 起跳時 warp root，使手在 rim_contact 到達框前緣上方；最大水平修正 0.35 m、角度 20° | 手掌至目標 ≤ 5 cm；不足修正範圍則起跳前改招 |
+| 出手瞬間 | release metadata＋手 IK；釋放後手維持 follow-through | `release_gap` P99 ≤ 2 cm，最大 4 cm |
+| 入樽觸框 | 起跳時 warp root，使手在 rim_contact 到達框前緣上方；最大水平修正 0.35 m、角度 20° | 手掌至目標 ≤ 5 cm；30 個合法起點全部完成入樽並各計一次 2 分，10 個非法起點不入樽，6 個受封案例轉 LOOSE 且不計分 |
+| 上籃 | 起步腳、左右手、板面或直接出手 | 40 個預先標註起點：32 個合法必須完成上籃，零誤差時全部計分；8 個非法必須拒絕或改招 |
 | 身高差異 | 骨架比例 0.92–1.10 縮放；接觸點用 IK；三組持球步態（低／中／高） | 1.80 m 及 2.08 m 角色通過相同接觸標準 |
 | 碰撞／阻攻 | 單人反應 clip＋additive；不做雙人同步 grapple | 穿透 P95 ≤ 3 cm |
-| 中斷 | 每個 action 定義 cancel window 及 exit pose 標籤 | 無 T-pose、無 > 25 cm 骨盆瞬移 |
+| 中斷 | 每個 action 定義 cancel window 及 exit pose 標籤 | 無 T-pose；`pelvis_residual` ≤ 5 cm／tick |
 | 不同 FPS | sim tick 固定、render 內插 | 30／60／120 render FPS 的 sim 事件時序完全相同 |
+
+**骨盆跳動的唯一標準：** `pelvis_residual = |骨盆實際位移 − simulation root 位移|`，單一 tick ≤ **5 cm**。原先 25 cm 的寫法作廢。必須扣除 root 位移，因為 7.0 m/s 衝刺本身每 tick 已移動 11.7 cm，直接量骨盆位移會把正常跑步判錯。
+
+**合法起點清單先凍結後實作：** 上籃 40 個、入樽 46 個案例連同預期結果，在 P1-T12／T13 寫程式前提交；事後不可把失敗的合法案例改標為非法。全部拒絕、全部不計分均為失敗。
+
+**禁止平滑掩蓋：** 動畫 blend 與 IK 只可改善外觀，不可改 simulation 的球位置、release／catch tick 或接觸判斷。數值驗收在關閉 presentation smoothing 的 build 進行。
 
 身高縮放會令同一 clip 的步幅、手高改變，因此**不可**只做 uniform scale；先 retarget，再以 leg／arm 比例調整 IK target。
 
@@ -117,7 +124,7 @@ Cross-fade：移動 6–8f；動作入 3–5f；動作取消 4f；落地 5f。�
 4. Blender 清理：足部固定、骨盆去抖、姿勢誇張、手指 pose、標記接觸時刻。
 5. 匯入時自動檢查：命名、長度、loop、腳滑、手位、metadata 完整。
 
-單一核心 clip 的清理成本估計 1.5–5 小時（ESTIMATE，包括人手檢視與返工）；這是整個項目的主要人力瓶頸。AI agent 可以寫 Blender 腳本、檢查數值、標記接觸點，但**不可**自行宣稱動作自然，必須由人看影片及真機判斷。
+單一核心 clip 的清理成本估計 1.5–5 小時（ESTIMATE，包括人手檢視與返工），故 P1 的 22 個 clips 合計約 **33–110 小時**；這是整個項目的主要人力瓶頸。首批六個 clip（持球走、換手、crossover、跳投、上籃、入樽）須逐個計時，其後以實測重估（`13` §8）。AI agent 可以寫 Blender 腳本、檢查數值、標記接觸點，但**不可**自行宣稱動作自然，必須由人看影片及真機判斷。
 
 ## 8. Stop／Pivot 條件
 P1 結束時，若掌球接觸、腳滑或入樽任何一項兩輪修正後仍不達標，或 Owner 對自然程度評分中位數 < 3/5：

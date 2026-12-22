@@ -1,0 +1,8 @@
+owner hands-on + review from task table: 30.5-44.5 h
+optimistic   ops/review 30 + owner share of cleanup 10 (of 33) + rework 6 = 46 h = 5.8 weeks at 8 h
+normal       ops/review 38 + owner share of cleanup 33 (of 66) + rework 21 = 92 h = 11.5 weeks at 8 h
+conservative ops/review 44 + owner share of cleanup 110 (of 110) + rework 77 = 232 h = 29.0 weeks at 8 h
+agent active output: 24 tasks x 30k-100k tokens x 7.25 s/1k = 1.4-4.8 h
+optimistic   MVP: new P1 + v0.1 P2-P5 = 236 h (30 wk); plus un-budgeted cleanup of the other MVP clips up to 22 h -> 258 h (32 wk)
+normal       MVP: new P1 + v0.1 P2-P5 = 427 h (53 wk); plus un-budgeted cleanup of the other MVP clips up to 90 h -> 517 h (65 wk)
+conservative MVP: new P1 + v0.1 P2-P5 = 822 h (103 wk); plus un-budgeted cleanup of the other MVP clips up to 365 h -> 1187 h (148 wk)

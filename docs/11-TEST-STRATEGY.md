@@ -1,6 +1,6 @@
 # 11 — 測試與驗收策略
 
-狀態：PROPOSED DESIGN｜版本 0.1｜2026-12-22
+狀態：PROPOSED DESIGN｜版本 0.2（R1 修訂，PROPOSED）｜2026-12-22
 
 ## 1. 層級
 
@@ -23,10 +23,13 @@
 
 | Suite | 規模 | 通過標準 |
 |---|---|---|
-| SIM-SHOT | 距離 × 干擾 × 時機共 45 格，每格 20,000 | 與批准矩陣差 ≤ 2 個百分點 |
-| SIM-RIM | 100 萬條隨機近框軌跡 | 無穿管、無 NaN、無重複計分 |
-| SIM-PASS | 50,000 次，移動接球、攔截 | 無雙 owner；release gap ≤ 2 cm |
-| SIM-RACE | 同 tick 的 block／score／catch／buzzer 全排列 | 結果符合規則表 |
+| SIM-SHOT | `07` §5 的 45 格，每格 20,000；P1 只驗收 c=0 的 15 格，其餘 30 格在 P2-T10 | 與**事前批准**矩陣差 ≤ 2 個百分點；不可由輸出倒推目標 |
+| SIM-SCORE+ | `07` §4 全部正例，加五個 mutation | 合法入球各計剛好一次且分值正確；五個 mutant 全被攔截 |
+| SIM-TIMING | 帶時間戳輸入 × 30／60／120 FPS | 判級 100% 相同，包括 ±25、±66 ms 邊界 |
+| SIM-PACING | 合成 frame 序列 11 組 | 與 `12` §3 預期相同 |
+| SIM-RIM | 100 萬條隨機近框軌跡，至 25 m/s，另有中心、擦框、板框同時、由底穿上 | 穿透 ≤ 0.1 mm、無非法穿越、無 NaN、無重複計分 |
+| SIM-PASS | 50,000 次；P1 以傳球台架的腳本接球者（固定、移動、伸手攔截）執行，P3 以真 AI 重做 | 無雙 owner；`release_gap` P99 ≤ 2 cm；固定空位接球成功 ≥ 97% |
+| SIM-RACE | 同 tick 的 block／score／catch／buzzer／goaltend 全排列；TOI 不同及相同各一組 | 結果符合 `07` §4 優先表 |
 | SIM-REB | 20,000 次六人爭球 | 單一取得者；仲裁無位置偏差 |
 | SIM-AI | 每對難度 400 場 | 勝率符合 `08` §10 |
 | SIM-SOAK | 連續 1,000 場 | 無死鎖、無無限 possession、記憶體穩定 |
@@ -60,6 +63,8 @@ Trace 檔放 `/Volumes/Ext/GameProjects/StreetKings/evidence/<phase>/<date>-<sha
 ## 4. 證據等級
 - **E1** 自動報告；**E2** 可重播 trace；**E3** 真機量度；**E4** 真人判斷；**E5** 獨立 reviewer 重做。
 - 每項需求在 `02` 指明最少等級。作者自述不算證據。
+- 要求 E3 的項目沒有真機證據時，狀態只可以是 PENDING；Mac、Simulator、桌面瀏覽器或作者說明都不能代替，亦不可用 conditional pass 繞過。
+- 每個自動 suite 必須同時有「應成功」及「應失敗」案例；只靠拒絕或不輸出而通過的 suite 無效。
 
 ## 5. 裝置矩陣
 候選，待 OD-02：最低 iPhone 12（A14）；基準 iPhone 14／15；最新一代一部；iPad 一部；Mac；Windows 一部。至少須有 **Owner 實際持有的一部**，才可以開始 P1 真機 gate。

@@ -16,3 +16,9 @@ Jolt RigidBody：少寫程式，但預測、薄框及積分控制較弱。命中
 
 ## 驗證或重評
 P1-T05、T06
+
+## R1 修訂建議（PROPOSED，未批准）
+- Torus 中心線改為 0.234 m；內半徑維持 0.225 m。
+- 離散最近點改為 signed distance＋conservative advancement 的 TOI；同一 TOI 多接觸逐一處理；持續接觸用貼面滑動。
+- 理由：離線案例中，離散檢查在 40 m/s、60 Hz 完全漏判撞框，在 12.6 m/s 穿入 29 mm；TOI 為 0。
+- 代價：迭代次數不固定，GDScript 成本須在 P1-T05／T15 量度；≤ 0.4 ms 目標不變。

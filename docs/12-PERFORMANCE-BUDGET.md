@@ -1,6 +1,6 @@
 # 12 — 效能預算
 
-狀態：所有數字均為 **TARGET**。尚未有任何實測；不得引用為 benchmark。版本 0.1｜2026-12-22
+狀態：所有數字均為 **TARGET**。尚未有任何實測；不得引用為 benchmark。版本 0.2（R1 修訂，PROPOSED）｜2026-12-22
 
 ## 1. 硬件基線（待 OD-02）
 建議最低 iPhone 12（A14）：Godot 系統需求文件以 A14／iPhone 12 作 3D 專案「建議」級例子，以 A12／iPhone XR 作 Mobile renderer 最低例子（[System requirements](https://docs.godotengine.org/en/stable/about/system_requirements.html)）。這是引擎跑簡單專案的參考，不等於我們能達標。
@@ -23,9 +23,12 @@ CPU 與 GPU 並行；兩者各留約 5–6 ms 給系統、溫度降頻及尖峰�
 
 | 指標 | iPhone 原生 | iPhone Safari Web |
 |---|---:|---:|
-| FPS | 60 | 目標 60、可接受穩定 30 |
-| P95／P99 frame time | ≤ 16.7／≤ 20 ms | ≤ 33.3／≤ 40 ms |
-| > 33 ms hitch | ≤ 1 次／分鐘 | ≤ 3 次／分鐘 |
+| FPS | **60**（不變） | 目標 60；穩定 30 為 **PENDING**（OD-12），未批准前不算通過 |
+| Presentation interval | P95、P99 均為 1 個 60 Hz 週期 | 60 模式同左；30 模式 P95、P99 均為 2 個週期 |
+| Late frame | ≤ 1 次／分鐘 | ≤ 3 次／分鐘 |
+| Hitch time ratio | ≤ 0.3 ms/s | 60 模式 ≤ 0.9；30 模式 ≤ 0.9 ms/s |
+| 停頓 > 250 ms（無 lifecycle 事件） | 0 | 0 |
+| CPU／GPU time P95 | 各 ≤ 16.7 ms；目標見 §2 | 記錄 CPU；GPU 視乎瀏覽器能否量度 |
 | Draw calls | ≤ 350 | ≤ 180 |
 | 同屏 triangles | ≤ 450k | ≤ 180k |
 | 骨（六人） | ≤ 6 × 75 | ≤ 6 × 45 |
@@ -36,6 +39,38 @@ CPU 與 GPU 並行；兩者各留約 5–6 ms 給系統、溫度降頻及尖峰�
 | 安裝／下載大小 | ≤ 350 MB | 傳輸 ≤ 40 MB |
 | 輸入至可見回應 | ≤ 80 ms P95 | ≤ 120 ms P95 |
 | 電量 | 30 分鐘 ≤ 12% | 只記錄 |
+
+### Frame pacing 定義
+v0.1 用「> 33 ms」作卡頓，完美 30 FPS 的 33.33 ms 每分鐘會被算作 1,800 次；而 60 Hz 顯示的正常 16.67 ms 加少許量度誤差亦會超過 16.7 ms。改用顯示週期計算：
+
+- `V`＝顯示刷新週期；`T`＝目標幀時間；`m = T ÷ V`（60 Hz 上 60 FPS 為 1、30 FPS 為 2；120 Hz 上 60 FPS 為 2）。
+- `Δ`＝相鄰兩幀實際**上屏**時間差；`k = max(1, round(Δ ÷ V))`。
+- **Late frame：** `k > m`。原生 60 Hz 時等同舊的「> 33 ms」，門檻仍是每分鐘 1 次，沒有放寬。
+- **Hitch time：** `(k − m) × V`；ratio＝總和 ÷ 前景活動秒數。概念與 Apple 的 [hitch rate（ms/s）](https://developer.apple.com/documentation/xcode/understanding-hitches-in-your-app) 相同；Apple 以 ≤ 10 ms/s 為 good，本作目標更嚴。
+- **背景：** 有 `suspend`／`resume` 事件的間隔排除並另外計數；恢復後首 500 ms 單獨報告。沒有事件的長間隔**一律算停頓**，不可事後剔除。
+
+| 量 | 意義 | 來源 |
+|---|---|---|
+| Presentation interval | 玩家看到的節奏；唯一用作 pacing gate | 原生 Instruments／Metal HUD；Web 以 `requestAnimationFrame` 時戳近似 |
+| CPU time | Simulation、AI、提交的工作量 | PerfMonitor、Instruments |
+| GPU time | Shader、fill rate | Metal HUD；引擎計時只作參考 |
+
+CPU 8 ms 不代表沒有掉幀，presentation 穩定亦不代表有餘量，所以三者分開記錄。量度精度：時戳誤差須 < V÷4（60 Hz 為 4.2 ms，120 Hz 為 2.1 ms）；達不到時結果無效。1 ms 解析度在 60 Hz 驗算中沒有誤判。
+
+| 合成序列（`pacing.py`） | 舊 > 33 ms／分 | Late／分 | Hitch ms/s | 判定 |
+|---|---:|---:|---:|---|
+| 穩定 60 | 0 | 0 | 0 | 通過 |
+| 穩定 30（±0.4 ms） | 1,648 | 0 | 0 | 30 模式通過 |
+| 60，每分鐘漏 1 幀 | 1.0 | 1.0 | 0.28 | 剛好通過 |
+| 60，每分鐘漏約 40 幀 | 39.6 | 39.6 | 10.99 | 失敗 |
+| 30，每分鐘遲 3 幀 | 1,647 | 3.0 | 0.83 | 30 模式剛好通過 |
+| 30，一次 400 ms 停頓 | 1,639 | 1.0 | 6.07 | 失敗 |
+| 30，20 秒背景，有事件 | 1,649 | 0 | 0 | 通過，另記 1 次背景 |
+| 30，20 秒空白，無事件 | 1,237 | 0.75 | 250 | 失敗 |
+| 16.7／50 ms 交替的「平均 30」 | 900 | 900 | 250 | 失敗 |
+| 120 Hz 屏上穩定 60 | 0 | 0 | 0 | 通過 |
+
+以上改動為 CR-005，待 Owner 批准。
 
 Web 記憶體目標保守，因 Godot 論壇有約 300 MB 以上被 iOS 重載的個人報告（UNVERIFIED，[例](https://forum.godotengine.org/t/game-crashes-randomly-on-ios-devices-html-export/114043)）。
 
@@ -74,8 +109,8 @@ Adaptive：以 5 秒 P95 判斷，逐級下降並最少停留 60 秒；iOS therm
 2. Xcode Instruments／Metal HUD 與遊戲內 PerfMonitor 對照。
 3. 固定 replay 三段：開放空間、六人擠籃底、入樽特效；另加實戰。
 4. 記錄首 5 分鐘及最後 5 分鐘。30 分鐘、60 分鐘 soak 各一次；記錄 thermal、P95／P99、記憶體、電量、崩潰。
-5. 60 分鐘後記憶體較第 5 分鐘上升 ≤ 5%；最後 5 分鐘 P95 仍須達標。
+5. 60 分鐘後記憶體較第 5 分鐘上升 ≤ 5%；最後 5 分鐘仍須符合 §3 pacing gate。
 6. Mac、Editor、Simulator 結果只可用於找 regression，不可作 iPhone 證據。
 
 ## 7. P1 早期試算
-先做「效能替身場景」：一名候選角色複製六份、完整骨架及 IK、outline、一盞陰影燈。它比等到 P4 更早回答 60 FPS 是否合理。未達標時按次序減：outline → 角色 triangle → shadow → 解像度 → spring／IK。
+先做「效能替身場景」（P1-T23，正式量度在 P1-T15）：一名候選角色複製六份、完整骨架及 IK、outline、一盞陰影燈。它比等到 P4 更早回答 60 FPS 是否合理。未達標時按次序減：outline → 角色 triangle → shadow → 解像度 → spring／IK。

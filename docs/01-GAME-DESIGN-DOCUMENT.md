@@ -1,6 +1,6 @@
 # 01 — Game Design Document
 
-狀態：PROPOSED DESIGN｜版本 0.1｜2026-12-22。所有時間、範圍、倍率為**首輪調校值**，存於 data resource，Phase 1–3 會改。幀數一律以 60 Hz simulation tick 計（1f = 16.67 ms）。
+狀態：PROPOSED DESIGN｜版本 0.2（R1 修訂，PROPOSED）｜2026-12-22。所有時間、範圍、倍率為**首輪調校值**，存於 data resource，Phase 1–3 會改。幀數一律以 60 Hz simulation tick 計（1f = 16.67 ms）。
 
 ## 1. 比賽規則
 
@@ -20,7 +20,9 @@
 | 犯規 | 罰球、團隊犯規累計 | 投籃犯規：自動判球仍計分或重置球權；第 5 次團隊犯規起，每次附送一次「罰球」時機測試 | 手機上頻繁罰球會破壞節奏，但完全沒有犯規會令亂按抄截變成最佳策略 |
 | 走步、二次運球 | 違例 | 由動作狀態機阻止，不吹罰 | 玩家不應因系統動畫而被罰；收球後只可傳、射、轉身 |
 | 爭球 | 守方球權 | 守方球權 | 無須跳球小遊戲 |
-| Goaltending | 違例 | 球過最高點後、位於框面以上觸球：計入球 | 必須有，否則高大中鋒無解 |
+| Goaltending | 違例 | 投籃球下降、高於框面、未觸框而仍可能入，或在框面圓柱上方觸球：計入球；上升中可合法封阻。完整次序見 `07` §4 | 必須有，否則高大中鋒無解 |
+| Buzzer | 出手在前則有效 | 相同；同一時刻視為未趕及 | 避免爭議 |
+| 分值判定 | 按起跳位置 | 起跳前最後著地雙腳；踏線算兩分 | 相同原則 |
 | 加時 | 先得 2 分勝 | 下一個入球勝（黃金入球），shot clock 仍生效 | 手機上清楚易明 |
 
 規則變體由 `RuleSetData` 提供：`QUICK`、`STANDARD`、`FIBA_LIKE`、`TRAINING`。**Rule Engine 不讀動畫或 UI，只讀 simulation event。**
@@ -65,16 +67,18 @@
 
 | 動作 | Startup | Active（換手／位移） | Recovery | 可取消窗口 | 體力 | 代價／反制 |
 |---|---:|---:|---:|---|---:|---|
-| 換手 | 4 | 8 | 4 | 全程可接移動 | 1 | 球離身，正面抄截窗 4f |
-| Crossover | 6 | 10 | 8 | Recovery 5f 後接任何運球動作 | 6 | 站定不跟重心即可守住；球在低位中間 6f 可抄 |
+| 換手 | 4 | 8 | 4 | 全程可接移動；需要球的動作等 catch（27f） | 1 | 球離手約 23f，路徑上可抄 |
+| Crossover | 6 | 10 | 8 | Recovery 5f 後可 buffer，catch（27f）時執行 | 6 | 站定不跟重心即可守住；球離手約 21f，路徑上可抄 |
 | Hesitation | 5 | 9 | 5 | Active 後半可接 Drive／射 | 4 | 不後退、貼住即可 |
-| Behind-back | 8 | 12 | 8 | 同上 | 7 | 難抄，但前進量少 |
+| Behind-back | 8 | 12 | 8 | 同上，catch 為 33f | 7 | 難抄，但前進量少 |
 | Spin | 8 | 16 | 10 | Active 後半可接 layup | 10 | 失去視線 14f；協防者可伏擊 |
 | Step-back | 7 | 12 | 10 | Recovery 可接射 | 10 | 射球 balance −0.25 |
 | Pump fake | 5 | 8 | 7 | Active 後可接 drive（用盡一次運球後只能傳射） | 3 | 對手不跳則浪費 shot clock |
 | Steal | 6 | 4 | 22 | 無 | 8 | 落空即被過；背後伸手＝犯規率上升 |
 | Block jump | 7 | 14 | 26 | 無 | 12 | 食假動作即讓出空位 |
 | Contest 舉手 | 3 | 維持 | 6 | 可接滑步 | 2/s | 干擾較 block 低但安全 |
+
+Startup／Active／Recovery 是**身體**時間，不代表球已回手；球的 release、離手及 catch 由 `07` §6 時間線決定。
 
 **輸入反應規格：** 移動由觸控到 simulation 開始改變速度 ≤ 1 tick；動作按鍵 ≤ 1 tick 進入 startup，或在 8f 內被 buffer 並有可見回饋。視覺延遲另計，見 `12-PERFORMANCE-BUDGET.md`。
 

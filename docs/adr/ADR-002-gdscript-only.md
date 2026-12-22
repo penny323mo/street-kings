@@ -16,3 +16,6 @@ CPU 熱點須早量度。
 
 ## 驗證或重評
 P1-T15 profile
+
+## R1 修訂建議（PROPOSED，未批准）
+若 P1-T14 量度證明 iOS 接收時刻誤差 P95 > 4 ms，容許一個只讀 `UITouch.timestamp` 的小型 iOS native plugin 作例外；不含 gameplay、不用於 Web。須 OD-20 批准。
