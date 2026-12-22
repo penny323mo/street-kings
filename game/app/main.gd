@@ -23,6 +23,7 @@ var tape: Tape
 var show_rec: Replay
 var show_back: Variant
 static var inst: Main
+var hide_cb: JavaScriptObject               # must stay referenced, or the page calls into nothing
 
 func _ready() -> void:
 	inst = self; process_mode = PROCESS_MODE_ALWAYS
@@ -34,6 +35,8 @@ func _ready() -> void:
 	screens = ExtraScreens.new(); screens.main = self; layer.add_child(screens)
 	if OS.is_debug_build(): var ov := AIOverlay.new(); ov.main = self; layer.add_child(ov)
 	get_tree().root.size_changed.connect(apply_settings); apply_settings(); _demo(); screens.go("title")
+	if OS.has_feature("web"):
+		hide_cb = JavaScriptBridge.create_callback(_page_hidden); var page := JavaScriptBridge.get_interface("window"); if page: page.__onhide = hide_cb      # called by web_shell.html
 	if SaveGame.status == "BACKUP": screens.toast("存檔有損壞，已由備份還原")
 	elif SaveGame.status == "RESET": screens.toast("存檔無法讀取，已重新開始；原檔已保留")
 	elif SaveGame.status == "FUTURE": screens.toast("存檔來自較新版本，今次不會儲存")
@@ -99,6 +102,7 @@ func _physics_process(_d: float) -> void:
 	touch.mode = "ball" if s.owner == 0 else ("loose" if s.owner < 0 and s.passing.is_empty() else ("mate" if s.owner >= 0 and s.players[s.owner].team == 0 or s.owner < 0 and s.offense == 0 else "def"))
 
 func _process(dt: float) -> void:
+	if SaveGame.failed: SaveGame.failed = false; screens.toast("未能儲存！關閉遊戲會失去最近的進度。", 7.0, Kit.RED)
 	if show_rec: _show_tick(); return
 	if demo and run and run.sim.phase == MatchSim.Phase.OVER: _demo()
 	if not demo and input.device == "touch" and not touch.visible: touch.visible = true
@@ -114,15 +118,23 @@ func _unhandled_input(e: InputEvent) -> void:
 		else: screens.back()
 		get_viewport().set_input_as_handled()
 func _notification(w: int) -> void:
-	if w == NOTIFICATION_APPLICATION_FOCUS_OUT or w == NOTIFICATION_APPLICATION_PAUSED or w == NOTIFICATION_WM_GO_BACK_REQUEST:
-		if inst == self and not demo and screens.current == "none" and not OS.has_feature("no_autopause"): pause()
+	if w in [NOTIFICATION_APPLICATION_FOCUS_OUT, NOTIFICATION_WM_WINDOW_FOCUS_OUT, NOTIFICATION_APPLICATION_PAUSED, NOTIFICATION_WM_GO_BACK_REQUEST]: _page_hidden([])
+## Phone calls, another window, another browser tab: the match waits. The argument is what a page callback passes.
+func _page_hidden(_a: Array) -> void:
+	if inst == self and screens and not demo and screens.current == "none" and not OS.has_feature("no_autopause"): pause()
 
 func pause() -> void:
 	if demo or over_t >= 0.0 or paused: return
 	paused = true; get_tree().paused = true; screens.go("pause")
 func resume() -> void:
-	paused = false; get_tree().paused = false; input.skill_q = 0; input.shoot_was = false; touch.held.clear(); touch.stick_id = -1; touch.stick_v = Vector2.ZERO
+	paused = false; get_tree().paused = false; input.skill_q = 0; input.shoot_was = false; touch.let_go()
 	if screens.current != "none": screens.go("none")
+## From the pause menu. A hold-the-court run does not survive either way out.
+func restart() -> void:
+	var c := cfg
+	if Records.forfeit(c): c = Career.run_match(Career.new_run(c.run.me, c.run.mates))
+	start_match(c)
+func leave() -> void: Records.forfeit(cfg); to_menu()
 func set_tactic() -> void:
 	if run and not demo and not show_rec: var L: Dictionary = SaveGame.data.last; run.set_tactic([int(L.off), int(L.def)])
 

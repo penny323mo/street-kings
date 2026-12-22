@@ -46,8 +46,13 @@ func _s_tape() -> void:
 
 func _s_records() -> void:
 	super(); var a := area(); var y := a.end.y - 64; lab("存檔碼：換瀏覽器、換網址或換裝置時用來搬進度。網頁版的存檔可能被瀏覽器清除。", Vector2(a.position.x + 20, y - 34), 18, Kit.GREY)
-	first = btn("複製存檔碼", Vector2(a.position.x + 20, y), func() -> void: DisplayServer.clipboard_set(SaveGame.to_code()); toast("已複製存檔碼"), Vector2(260, 56), "", Kit.TEAL)
+	first = btn("複製存檔碼", Vector2(a.position.x + 20, y), _copy_code, Vector2(260, 56), "", Kit.TEAL)
 	btn("貼上存檔碼", Vector2(a.position.x + 296, y), _load_code, Vector2(260, 56))
+## A browser may refuse the clipboard and never says so; only what can be read back is called copied.
+func _copy_code() -> void:
+	var c := SaveGame.to_code(); DisplayServer.clipboard_set(c)
+	if not OS.has_feature("web") and DisplayServer.clipboard_get() == c: toast("已複製存檔碼")
+	else: toast("已要求複製。請先貼到別處，確定有內容。", 6.0)
 func _load_code() -> void:
 	var c := str(JavaScriptBridge.eval("window.prompt('貼上存檔碼（會取代目前紀錄）') || ''")) if OS.has_feature("web") else DisplayServer.clipboard_get()
 	var why := SaveGame.from_code(c); if why == "": main.apply_settings(); go("records")
