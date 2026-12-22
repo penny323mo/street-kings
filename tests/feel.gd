@@ -14,7 +14,7 @@ func _initialize() -> void:
 func _clean() -> void:
 	for x: String in ["", ".bak", ".bak2", ".tmp"]: if FileAccess.file_exists(SaveGame.path + x): DirAccess.remove_absolute(ProjectSettings.globalize_path(SaveGame.path + x))
 func _go() -> void:
-	_shots(); _roll(); await _net(); _hands(); _carry(); await _quality()
+	_shots(); _roll(); await _net(); await _warmed(); _hands(); _carry(); await _quality()
 	_clean(); print("feel: %d checks, %d failed" % [done, fails]); quit(1 if fails else 0)
 
 ## Plays until the player dribbles outside, then presses. c: sprint, skill, tick of the press, ticks held, swipe down. Returns [first outcome, ticks from press to it].
@@ -69,6 +69,14 @@ func _net() -> void:
 				big = maxf(big, mv); seen += float(mv > 0.02) / fps; if i > fps * 3.5: late = maxf(late, mv)
 			peak.append(big); ok(big > 0.06 and big < 0.19 and seen > 0.4 and late < 0.01, "the net moves and comes to rest, %d frames a second, %.0f cm off centre" % [fps, off.x * 100], "%.1f cm for %.1f s" % [big * 100, seen]); h.free()
 	ok(absf(peak[0] - peak[2]) < 0.03, "the same at 30 and 60 frames a second", str(peak))
+## A browser stops for 0.1 s when a spark needs a shader that was thrown away: the materials that were drawn first must outlive their sparks.
+func _warmed() -> void:
+	Fx._keep.clear(); var run := MatchRunner.new(); root.add_child(run); run.set_physics_process(false); run.start([Roster.LIST[0]], [Roster.LIST[1]], [1, 1], 5)
+	var v := MatchView.new(); root.add_child(v); v.setup(run); var used := {}
+	for c in v.fx.get_children(): if c is MeshInstance3D and c != v.fx.trail: used.ring = c.material_override
+	for c in v.fx.get_children(): if c is CPUParticles3D: used.spark = ((c as CPUParticles3D).mesh as QuadMesh).material
+	ok(used.size() == 2 and used.get("ring") == Fx._keep.get("ring") and used.get("spark") == Fx._keep.get("spark") and v.fx.trail.material_override == Fx._keep.get("line"), "effects are drawn once before play and their materials are kept", str(used.keys()))
+	ok(v.close.render_target_update_mode == SubViewport.UPDATE_ALWAYS, "the close-up is drawn once before play"); v.queue_free(); run.queue_free(); await process_frame
 func _hands() -> void:
 	var tot := 0; var back := 0; var twist := 0; var head := 0; var held := 0
 	for sd in 3:
