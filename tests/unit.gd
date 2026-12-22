@@ -14,7 +14,7 @@ func fly(from: Vector3, v: Vector3, hz: int, limit := 4.0) -> BallSolver:
 	return b
 
 func _init() -> void:
-	_solver(); _shooting(); _determinism(); _rules(); _late_catch(); _moves(); _replay()
+	_solver(); _shooting(); _determinism(); _rules(); _late_catch(); _moves(); _replay(); _fonts()
 	print("unit: %d passed, %d failed" % [passed, fails])
 	quit(1 if fails else 0)
 
@@ -155,3 +155,14 @@ func _replay() -> void:                                 # intents alone must rep
 		while r.sim.phase != MatchSim.Phase.OVER and r.sim.tick < 30000: r.tick(); if r.sim.tick == 900: mid = r.sim.state_hash()
 		ok(r.rec.sim_at(r.rec.ticks).state_hash() == r.sim.state_hash() and r.rec.sim_at(900).state_hash() == mid, "replay reproduces the match", str(sd))
 		ok(not r.rec.best().is_empty(), "a match has highlights"); r.free()
+
+func _fonts() -> void:                                  # a browser has no system fonts to borrow from: every character must be in the shipped files
+	for f: FontFile in [Kit.body, Kit.bold, Kit.num]:
+		ok(not f.allow_system_fallback, "no borrowed glyphs", f.resource_path); var used := {}; var stack: Array = ["res://"]
+		while not stack.is_empty():
+			var d: String = stack.pop_back()
+			for x in DirAccess.get_directories_at(d): if not x.begins_with("."): stack.append(d.path_join(x))
+			for x in DirAccess.get_files_at(d): if x.ends_with(".gd"): for ch in FileAccess.get_file_as_string(d.path_join(x)): if ch.unicode_at(0) > 126: used[ch] = true
+		var lost := ""
+		for ch: String in used: if not f.has_char(ch.unicode_at(0)) and not f.fallbacks.any(func(b: Font) -> bool: return b.has_char(ch.unicode_at(0))): lost += ch
+		ok(used.size() > 300 and lost == "", "every character has a glyph: " + f.resource_path.get_file(), "%d used, missing %s" % [used.size(), lost.left(40)])
