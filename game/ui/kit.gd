@@ -10,7 +10,8 @@ const GREY := Color("8f97a8")
 const TEAM: Array[Color] = [TEAL, RED]
 static var bold: FontFile = preload("res://assets/fonts/ui_bold.ttf")
 static var body: FontFile = preload("res://assets/fonts/ui.ttf")
-static var num: FontFile = preload("res://assets/fonts/num.ttf")
+static var num: FontFile = _num(preload("res://assets/fonts/num.ttf"))
+static func _num(f: FontFile) -> FontFile: f.fallbacks = [bold]; return f     # the digits font has no Chinese; browsers have no system font to help out
 
 static func slant(r: Rect2, k := 0.22) -> PackedVector2Array:
 	var d := r.size.y * k
