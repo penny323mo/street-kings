@@ -52,3 +52,4 @@ credentials*.json
 *.blend[0-9]*
 tmp/
 .claude/settings.local.json
+game/build_info.json
