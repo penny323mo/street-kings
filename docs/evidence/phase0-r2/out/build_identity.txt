@@ -1,0 +1,9 @@
+PASS same SHA, clock embedded: payload really differs
+PASS   v0.1 path /b/<sha>/ would collide
+PASS   digest paths do not collide
+PASS same SHA, commit-epoch only: identical digest, safe to reuse
+PASS mixed build rejected
+PASS partial upload rejected
+PASS rollback = pointer change only, old files intact
+PASS edited manifest rejected
+ALL PASS

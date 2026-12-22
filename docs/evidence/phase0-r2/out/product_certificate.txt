@@ -1,0 +1,6 @@
+P d=1.5 perfect sigma=0.0855 make=89.083% > 88 by 11.0 s.e. -> established
+Q d=8.0 other   sigma=0.5750 make=7.905% > 8 by 1.6 s.e. -> NOT established
+X d=1.5 other   sigma=0.2260 make=41.365% < 43 by 10.5 s.e. -> established
+Y d=8.0 perfect sigma=0.2150 make=26.097% < 27 by 6.5 s.e. -> established
+sP*sQ=0.04916, sX*sY=0.04859
+RESULT: undecided

@@ -1,7 +1,7 @@
 # 10 — 素材研究與登記
 
 狀態：研究清單；**沒有下載、購買或核准任何素材**。查閱日期 2026-12-22。
-核實等級：**V** 直接讀到供應者頁面；**S** 只由搜尋摘要或第三方報道得知；**U** 未核實。授權解讀不是法律意見。
+核實等級：**V** 直接讀到供應者頁面；**S** 只由搜尋摘要或第三方報道得知；**R** Independent Reviewer 直接讀到而作者未能讀到；**U** 未核實。授權解讀不是法律意見。
 
 ## 1. 動作
 
@@ -10,7 +10,7 @@
 | AN-01 | [Quaternius Universal Animation Library](https://quaternius.com/packs/universalanimationlibrary.html) | 部分免費；itch.io 上 Pro US$9.99、Source US$14.99（S） | CC0，可商用、改、再分發，無須署名 | FBX、GLB、Blend；120+ clips；含 root motion 版 | 低 | 低 | V | **首選骨幹**；沒有籃球動作 |
 | AN-02 | [CMU Motion Capture](http://mocap.cs.cmu.edu/)；[FBX 轉換](https://huggingface.co/datasets/gbionics/cmu-fbx) | 免費 | 轉換頁引述 CMU 條款：可複製、修改、再分發，可包含於商業產品，但**不可轉售數據本身**；CMU 原頁未能讀取 | FBX、BVH；Subject 06 有前／後／側運球、crossover、胯下、運球接射 | 中高：舊資料、無手指、需清理 | 低 | S | **P1 運球研究素材** |
 | AN-03 | Anderson Rohr Free mocap pack 09: Basketball（[原作者 Gumroad 頁](https://andersonrohr.gumroad.com/l/mocap_pack9?layout=profile)） | 免費（可自願付款） | 原作者頁：個人及商業項目免費使用，無須署名；不可把 pack 當作獨立產品再分發、轉售或重新包裝。詳見 §1.1 | 23 個 FBX、合共 4 分鐘、60 FPS；Rokoko Default、iClone、Manny（UE5）骨架 | 中 | 低 | **V**（頁面）U（包內條款） | **最有價值的免費候選**；下載獲批後先核對包內文件 |
-| AN-04 | [Mixamo](https://www.mixamo.com/) | 免費（Adobe 帳戶） | [官方 FAQ](https://helpx.adobe.com/creative-cloud/faq/mixamo-faq.html)：R1 兩次直接讀取均為 HTTP 403。搜尋摘要稱官方頁容許個人、商業及非牟利項目免版稅使用，包括製作遊戲；Adobe 員工[論壇帖](https://community.adobe.com/questions-696/mixamo-faq-licensing-royalties-ownership-eula-and-tos-589400)稱不可分發 raw 檔、不可用於訓練 ML。**瀏覽器可提取的動畫是否等同分發，仍無明確答案** | FBX | 低中 | 低 | S | **不可用於 Web build**，直至取得明確答覆；因此預設避免 |
+| AN-04 | [Mixamo](https://www.mixamo.com/) | 免費（Adobe 帳戶） | [官方 FAQ](https://helpx.adobe.com/creative-cloud/faq/mixamo-faq.html)：**Independent Reviewer 已直接讀取**（頁面標示 Last updated Sep 14, 2021），確認角色及動畫可免版稅用於個人、商業、非牟利項目，包括製作遊戲。作者 R1 兩次讀取均為 HTTP 403，**作者沒有親自讀到**。原頁未直接解答可提取 Web 資料包及第三方 AI training 的權利；Adobe 員工[論壇帖](https://community.adobe.com/questions-696/mixamo-faq-licensing-royalties-ownership-eula-and-tos-589400)稱不可分發 raw 檔、不可用於訓練 ML。**瀏覽器可提取的動畫是否等同分發，仍無明確答案** | FBX | 低中 | 低 | R（遊戲使用）U（Web、AI） | **不可用於 Web build**，直至取得明確答覆；暫不採用的政策維持 |
 | AN-05 | [AA Basic Basketball Movement](https://marketplace.unity.com/packages/3d/animations/aa-basic-basketball-movement-animations-package-260347) | US$69.99 | Unity Asset Store EULA，Extension Asset（按席） | FBX；約 167 clips（S） | 中，未試 | 低 | V（價）S（數量） | 方案 B 首選候選，先看片及詢問 Godot／Web 使用 |
 | AN-06 | [Basketball Avatars Actions](https://assetstore.unity.com/packages/3d/animations/basketball-avatars-actions-233384) | US$69.99（S） | 同上 | 約 123 clips（S） | 中 | 低 | S | 方案 B 次選 |
 | AN-07 | [Studio33 Basketball 8](https://marketplace.unity.com/packages/3d/animations/studio33-interactive-basketball-8-231179) | US$1,200 | 同上；ArtStation 版另有 Standard US$1,200／Extended US$3,600（S） | 960 MB；1,200+ 動作（S） | 中 | 低 | V（價） | 方案 C 候選；一致性可能最好，但必須先試片 |

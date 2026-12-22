@@ -1,6 +1,6 @@
 # 15 — Requirements Traceability Matrix
 
-版本 0.2（R1 修訂，PROPOSED）｜2026-12-22｜97 項需求。與 `02-MASTER-REQUIREMENTS.md` 由同一份資料產生：`evidence/phase0-r1/gen/`。
+版本 0.2-R2（PROPOSED）｜2026-12-22｜97 項需求。與 `02-MASTER-REQUIREMENTS.md` 由同一份資料產生：`evidence/phase0-r2/gen/`。
 
 「Evidence」一欄目前表示**所需**證據等級；除 Phase 0 基礎設施外沒有任何證據存在。P2–P8 的細 task 會在該 Phase 前重新基線化。
 
@@ -63,7 +63,7 @@
 | REQ-INPUT-001 輸入抽象 | P0 | P1 | 09 §1–3 | InputAbstraction | P1-T04 | TC-INPUT-001 | E1 | PENDING | PENDING |
 | REQ-INPUT-002 iPhone 觸控佈局 | P0 | P1 | 09 §1–2 | InputAbstraction | P1-T19, P1-T14 | TC-INPUT-002 | E3、E4 | PENDING | PENDING |
 | REQ-INPUT-003 投籃 hold-and-release | P0 | P1 | 09 §4 | InputAbstraction,Shooting | P1-T11, P1-T14, P1-T21 | TC-INPUT-003 | E1、E3、E4 | PENDING | PENDING |
-| REQ-INPUT-004 動作 buffer | P1 | P2 | 01 §4 | ActionState | P2-T02 | TC-INPUT-004 | E1 | PENDING | PENDING |
+| REQ-INPUT-004 動作 buffer 及 queued intent | P1 | P1、P2 | 01 §4; 09 §2.1 | ActionState | P1-T10, P2-T02 | TC-INPUT-004 | E1 | PENDING | PENDING |
 | REQ-INPUT-005 Controller 與鍵鼠 | P1 | P2 | 09 §3 | InputAbstraction | P2-T01 | TC-INPUT-005 | E3、E4 | PENDING | PENDING |
 | REQ-INPUT-006 自訂及輔助操作 | P1 | P5 | 09 §1,8 | InputAbstraction | P5 WBS | TC-INPUT-006 | E3、E4 | PENDING | PENDING |
 | REQ-UI-001 比賽 HUD | P0 | P3 | 09 §1 | UI | P3-T13 | TC-UI-001 | E1、E4 | PENDING | PENDING |

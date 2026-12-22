@@ -1,0 +1,61 @@
+caps: speed {'U': 6.6, 'A': 6.4, 'B': 5.8, 'd1': 6.6, 'd2': 6.4, 'd3': 5.8} | speeding up 9.0, braking 9.0 m/s2, vector sum the same
+--- R1 failure fixtures
+PASS rejected: S1 A to the corner, set at 1.95 ['1.60-1.95 s needs 0.8544 m, at most 0.5512 m']
+PASS rejected: S2 B sprint to the screen, set at 1.6 ['0.20-1.60 s needs 4.8107 m, at most 4.3822 m']
+PASS rejected: S2 U from standstill around the screen ['1.70-2.30 s needs 2.1471 m, at most 1.6200 m']
+all impossible legs in the R1 tracks:
+   S1 A 0.70-1.10 s needs 1.1705 m, at most 0.7200 m
+   S1 A 0.70-1.60 s needs 3.7696 m, at most 3.4844 m
+   S1 A 0.70-1.95 s needs 4.6239 m, at most 3.5156 m
+   S1 A 1.10-1.95 s needs 3.4540 m, at most 3.1644 m
+   S1 A 1.60-1.95 s needs 0.8544 m, at most 0.5512 m
+   S2 U 1.70-2.30 s needs 2.1471 m, at most 1.6200 m
+   S2 B 0.20-0.60 s needs 0.8602 m, at most 0.7200 m
+   S2 B 0.20-1.60 s needs 4.8107 m, at most 4.3822 m
+   S2 B 0.60-1.60 s needs 3.9513 m, at most 3.9311 m
+   S2 B 1.25-1.60 s needs 0.8602 m, at most 0.5513 m
+PASS R1 scenarios 1 and 2 are rejected as a whole 
+--- S1 drive, help, corner
+PASS S1 U motion PASS speed/speed-up/brake/vector use ['0.71', '0.78', '0.77', '0.78']
+PASS S1 A motion PASS speed/speed-up/brake/vector use ['0.72', '0.96', '0.86', '0.96']
+PASS S1 B motion PASS speed/speed-up/brake/vector use ['0.26', '0.54', '0.52', '0.54']
+PASS S1 d1 motion PASS speed/speed-up/brake/vector use ['0.46', '0.77', '0.66', '0.78']
+PASS S1 d2 motion PASS speed/speed-up/brake/vector use ['0.78', '0.86', '0.85', '0.86']
+PASS S1 d3 motion PASS speed/speed-up/brake/vector use ['0.20', '0.40', '0.39', '0.40']
+PASS S1 bodies do not overlap (centres >= 0.48 m) closest 0.57 m U-d1 at 0.96 s
+at pass 1.80 s: U=(1.21,2.77) |UA|=8.48 d2-U=1.26 d2-A target=7.80 d1-U=1.13
+PASS S1 A is behind the arc 
+PASS S1 A is set before the ball arrives pass 8.48 m at 11 m/s = 0.77 s, arrives 2.57
+PASS S1 lane: ball passes d2 before a 300 ms reaction and an arm (0.95 m) does not already cover it offset 1.01 m, passes after 0.07 s
+PASS S1 closeout is late: gap at A release > 1.8 m (c=0) d2 covers at most 3.94 m by 3.07 s, gap 3.86 m
+EP layup 0.99 | pass A 1.36 | pass B 1.05
+PASS S1 best = pass to A 
+--- S2 ball screen, switch, post lob
+PASS S2 U motion PASS speed/speed-up/brake/vector use ['0.62', '0.93', '0.91', '0.93']
+PASS S2 B motion PASS speed/speed-up/brake/vector use ['0.90', '0.90', '0.86', '0.90']
+PASS S2 d1 motion PASS speed/speed-up/brake/vector use ['0.69', '0.84', '0.82', '0.84']
+PASS S2 d3 motion PASS speed/speed-up/brake/vector use ['0.70', '0.90', '0.88', '0.90']
+PASS S2 A motion PASS speed/speed-up/brake/vector use ['0.76', '0.76', '0.65', '0.76']
+PASS S2 d2 motion PASS speed/speed-up/brake/vector use ['0.38', '0.73', '0.69', '0.73']
+PASS S2 bodies do not overlap (centres >= 0.48 m) closest 0.51 m B-d1 at 1.84 s
+PASS S2 screen legal: 12 ticks set before U uses it set 2.10, legal 2.30, U within 0.75 m at 2.44
+PASS S2 lob clears d3 standing reach 2.75 m 4.53 m, T=0.90 s, apex 3.36 m, 0.28 m from d3 at height 2.89 m
+PASS S2 B is standing at the catch point in time 
+PASS S2 d2 cannot reach the catch point first needs 2.75 m, covers at most 1.62 m
+PASS S2 d1 is on the hoop side of B at the catch 0.72 m from B
+if d2 has doubled B, kick-out to A 7.74 m = 0.70 s; d2 gap at A release about 3.23 m
+EP U iso 0.99 | B post via lob 1.01 | A corner now 0.39 (d2 still attached)
+PASS S2 is reported as a near tie, below the 0.12 switching threshold 
+--- S3 miss, rebound (landing from rebound.py: x=1.84 z=1.90 t=2.13 at 2.6 m)
+PASS S3 U motion PASS speed/speed-up/brake/vector use ['0.19', '0.47', '0.45', '0.47']
+PASS S3 B motion PASS speed/speed-up/brake/vector use ['0.31', '0.93', '0.89', '0.93']
+PASS S3 d3 motion PASS speed/speed-up/brake/vector use ['0.20', '0.87', '0.83', '0.87']
+PASS S3 A motion PASS speed/speed-up/brake/vector use ['0.27', '0.60', '0.57', '0.60']
+PASS S3 d1 motion PASS speed/speed-up/brake/vector use ['0.40', '0.42', '0.22', '0.42']
+PASS S3 d2 motion PASS speed/speed-up/brake/vector use ['0.41', '0.59', '0.56', '0.59']
+PASS S3 bodies do not overlap (centres >= 0.48 m) closest 0.53 m B-d3 at 0.64 s
+PASS S3 B: standing until rim information (1.37 s), then in reach 0.42 m from landing at 2.00 s
+PASS S3 d3: standing until rim information (1.37 s), then in reach 0.17 m from landing at 2.00 s
+earliest at the loose ball (0.15 s + acceleration, 0.3 m reach): {'d1': 0.4, 'U': 1.08, 'd2': 0.99, 'A': 1.28}
+PASS S3 only d1 should chase: next team-mate is > 0.25 s later 
+ALL PASS

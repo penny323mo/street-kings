@@ -1,8 +1,8 @@
 # Phase 0 — Independent Review Package
 
-狀態：v0.1（`0e17d9d`）verdict 為 **REWORK**；R1 覆審 PENDING。作者不可填寫 verdict。
+狀態：v0.1（`0e17d9d`）verdict 為 **REWORK**；R1（`736e7ed`）verdict 為 **REWORK — targeted corrections only**；R2 覆審 PENDING。作者不可填寫 verdict。
 
-R1 覆審先讀 [Finding Resolution Matrix](PHASE-0-R1-FINDING-RESOLUTION.md)、[Change Requests](../change-requests/README.md) 及 [驗算結果](../evidence/phase0-r1/RESULTS.md)。
+R2 覆審先讀 [R2 Finding Resolution](PHASE-0-R2-FINDING-RESOLUTION.md) 及 [R2 驗算結果](../evidence/phase0-r2/RESULTS.md)。R1 歷史見 [Finding Resolution Matrix](PHASE-0-R1-FINDING-RESOLUTION.md)、[Change Requests](../change-requests/README.md) 及 [驗算結果](../evidence/phase0-r1/RESULTS.md)。
 
 ## 閱讀次序
 1. [Master Plan](../PROJECT_STREET_KINGS_MASTER_DEVELOPMENT_PLAN_v0.2.md) 第 01、27 章、表 K 及 Critical Review。
@@ -35,7 +35,7 @@ R1 覆審先讀 [Finding Resolution Matrix](PHASE-0-R1-FINDING-RESOLUTION.md)、
 | 18 | G1 失敗條件足以及早停止 | PENDING | |
 
 ## 已知研究限制
-- CMU 原頁、Adobe Mixamo 官方 FAQ（HTTP 403）及 FIBA 2026 完整規則未能直接讀到。AN-03 原作者頁在 R1 已讀，包內條款未讀。
+- CMU 原頁及 FIBA 2026 完整規則未能直接讀到；Adobe Mixamo 官方 FAQ 作者讀取為 HTTP 403，由 Independent Reviewer 直接核對。AN-03 原作者頁在 R1 已讀，包內條款未讀。
 - 沒有下載或試用任何動作包；clip 質量和 retarget 難度是判斷。
 - 沒有安裝 Godot、Blender、Xcode；沒有任何 iPhone、Safari、renderer 或效能實測。
 - 沒有可靠市場收入數據、角色委託報價、商標檢索或法律意見。
@@ -51,6 +51,16 @@ R1 覆審先讀 [Finding Resolution Matrix](PHASE-0-R1-FINDING-RESOLUTION.md)、
 | 21 | 目標矩陣是否合理，並確認不是由輸出倒推 | PENDING | |
 | 22 | CR-001 至 014 有沒有降低標準 | PENDING | |
 | 23 | `main` 及原 tag 不變；deployment 數為 0 | PENDING | |
+
+## R2 覆審附加項
+
+| # | 審查 | 結果 | Finding |
+|---:|---|---|---|
+| 24 | R2-B1–B4、R2-I1–I5 逐項關閉或退回 | PENDING | |
+| 25 | `python3 docs/evidence/phase0-r2/calc/run_all.py` 及 `check_docs.py`，兩者 exit 0 | PENDING | |
+| 26 | 自行植入一個缺陷，確認 exit 非 0 | PENDING | |
+| 27 | R1 證據目錄與 `736e7ed` 完全相同 | PENDING | |
+| 28 | CR-015 至 020 有沒有降低標準，特別是備份選項 | PENDING | |
 
 ## Verdict（Reviewer 填寫）
 - Reviewer／模型／日期／審核 commit：

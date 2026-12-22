@@ -1,0 +1,14 @@
+PASS no defect -> exit 0 
+PASS T21 row loses T12 -> exit 1 FAIL deps T21 {'T13', 'T14', 'T11'} ['T11', 'T12', 'T13', 'T14']
+PASS one copy of the P1 set loses OD-11 -> exit 1 FAIL P1 decision sets [['OD-01', 'OD-02', 'OD-08', 'OD-10', 'OD-11', 'OD-15', 'OD-16', 'OD-17'], ['OD-01', 'OD-02', 'OD-
+PASS T00 row no longer cites the P1 set -> exit 1 FAIL docs/13 T00 does not reference the canonical set
+PASS tasks.py T00 gate loses OD-17 -> exit 1 FAIL tasks.py T00 gate differs from the canonical set ('OD-01', 'OD-02', 'OD-08', 'OD-10', 'OD-11', 'OD-15', 'OD-16') ['
+PASS dependency matrix cell changed -> exit 1 FAIL dependency matrix in docs/13 differs from tasks.py
+PASS OD-19 missing in Master -> exit 1 FAIL gate OD missing in Master T11 ('OD-19',)
+PASS stale rule returns -> exit 1 FAIL stale v0.1 rule docs/07-PHYSICS-SPEC.md
+PASS unknown CR cited -> exit 1 FAIL unknown CR {'(planted CR id)'}
+PASS R1 evidence edited -> exit 1 FAIL R1 evidence changed
+PASS __pycache__ left behind -> exit 1 FAIL __pycache__ left in the repository
+PASS broken link -> exit 1 FAIL link README.md docs/reviews/PHASE-0-R9-FINDING-RESOLUTION.md
+PASS verifier without exit code -> exit 1 FAIL verifier without exit code docs/evidence/phase0-r2/calc/zz.py
+12 planted defects, 0 problems

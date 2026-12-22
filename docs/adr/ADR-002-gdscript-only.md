@@ -19,3 +19,6 @@ P1-T15 profile
 
 ## R1 修訂建議（PROPOSED，未批准）
 若 P1-T14 量度證明 iOS 接收時刻誤差 P95 > 4 ms，容許一個只讀 `UITouch.timestamp` 的小型 iOS native plugin 作例外；不含 gameplay、不用於 Web。須 OD-20 批准。
+
+## R2 補充（PROPOSED，未批准）
+4 ms 驗收分軟件段與物理段（`09` §4）。Plugin 只能改善軟件段；若超標來自觸控取樣率，plugin 沒有幫助，不應以此作批准理由。

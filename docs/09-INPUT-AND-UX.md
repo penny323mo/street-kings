@@ -1,6 +1,6 @@
 # 09 — 操作、鏡頭、UX 與 Game Feel
 
-狀態：PROPOSED DESIGN｜版本 0.2（R1 修訂，PROPOSED）｜2026-12-22
+狀態：PROPOSED DESIGN｜版本 0.2-R2（R2 修訂，PROPOSED）｜2026-12-22
 
 ## 1. iPhone 橫屏佈局
 
@@ -21,9 +21,10 @@
    ← safe area →                                          ← safe area →
 ```
 
-- Stick 在左 40% 寬、下 70% 高任何位置出現；死區 8%，外圈 85% 即全速。
+- Stick 的**落指區**是左邊 0–27.5% 寬（扣除 safe area）、下 70% 高；死區 8%，外圈 85% 即全速。落指後該手指已被 stick 捕捉，可拖入中央區而不失效。
 - 主鍵直徑 ≥ 72 pt，副鍵 ≥ 56 pt，間距 ≥ 10 pt。
-- 中央 45% 寬度及籃框投影區永不放可操作 UI。
+- 中央 45%（27.5–72.5% 寬）及籃框投影區永不放可操作 UI，亦不接受新的落指；右邊 72.5–100% 放按鍵。原先左 40% 落指區與中央區重疊 12.5%（844 pt 寬時約 106 pt），已取消。
+- 844×390 pt、safe area 47 pt 時，左右各有約 185 pt 可用；右邊兩欄按鍵需 56＋10＋72 = 138 pt。最窄支援機型須在 P1-T14 實測拇指可達範圍；按鍵放大至 130% 時需 176 pt，仍容得下，但只餘約 9 pt。
 - 所有 UI 尊重 safe area 及 home indicator；可搬動、縮放 80–130%、改透明度，並可整體左右反轉。
 
 ## 2. Context mapping
@@ -40,6 +41,27 @@
 **避免過多手勢：** 所有掃動均有單按替代；spin 圓弧可改為「下掃後左右」。P1 只開 SHOOT、PASS、SKILL、SPRINT 四鍵。CALL 是否應併入 PASS 長按，須在 P3 以錯誤率決定。
 
 Gesture 判定：起點後 24 pt 或 90 ms 決定方向；方向扇區 70°，留 20° 模糊帶；模糊則作輕按並記錄，供調校。
+
+### 2.1 Buffer、queued intent 與拒絕
+運球離手約 23 ticks，v0.2 R1 的單一 8-tick buffer 會令第 5 tick 按下的射球在球回手前過期。現分開四種結果，每次按鍵必定得到其中一種，並有一個最終結果：
+
+| 結果 | 何時 | 壽命 | 回饋（≤ 50 ms 開始） |
+|---|---|---|---|
+| `STARTED` | 現在合法 | — | 正常按鍵及動作 |
+| `BUFFERED` | 等**身體**窗口（recovery 未完） | 8 ticks，過期為 `EXPIRED` | 按鍵外圈短亮；過期變灰 |
+| `QUEUED` | 動作需要球，而自己的運球在空中 | 至該次 catch（連接球窗最多 +2 ticks）；綁定 `possession_id` | 外圈按 catch 倒數填滿＋light haptic；catch 時角色立即做動作 |
+| `REJECTED` | 此球權狀態下不可能成立 | 0 | 灰閃＋不同 haptic，並記原因 |
+
+例：第 5 tick 按住 SHOOT → 即時 `QUEUED`，第 27 tick 接球同 tick 進入射球 startup。投籃時機由 startup 起計，不計排隊時間。
+
+- **單一位置：** 只存一個 queued intent，後按取代先按（`REPLACED`）。同一 tick 多鍵：SHOOT > PASS > SKILL；其餘即時 `REJECTED`。SPRINT 是修飾，不佔位置。
+- **放手：** 接球前已放開 SHOOT 視為收回，`CANCELLED_BY_RELEASE`，不可到 catch 才突然射出。
+- **射球、上籃、入樽：** 同一 SHOOT 意圖，在 catch 時按位置及推桿決定。
+- **急停、變向：** 腳步輸入從不排隊，即時生效；queued intent 保留。令手到不了 catch 位置時按漏接處理。
+- **被抄、被撞失球：** 優先於同 tick 一切輸入；queue 立即清空（`CLEARED_LOST_BALL`）。仍按住的按鍵不會變成防守動作，須重新按下。
+- **暫停或背景：** 凍結；恢復時清空 queue 並釋放所有按鍵。
+
+參考模型：[`input_queue.py`](evidence/phase0-r2/calc/input_queue.py)，10 個案例及兩個 mutant。27 ticks 是否仍覺得慢，只能由 P1-T10、T21 真機判斷。
 
 ## 3. Desktop
 
@@ -61,7 +83,9 @@ Gesture 判定：起點後 24 pt 或 90 ms 決定方向；方向扇區 70°，�
 ### 輸入時間戳
 每個 press／release 記錄 `t_event`（系統事件時間）、`t_receive`（遊戲收到時間）、`t_uncertainty` 及來源。判級只用 `t_event`，不用 render frame 編號。
 
-Godot 4.7 的 `InputEvent` 文件沒有 timestamp 欄位；預設每個 process frame 才 flush 一次輸入，`agile_event_flushing` 可在每個 idle 及 physics frame 前 flush（[ProjectSettings](https://docs.godotengine.org/en/4.7/classes/class_projectsettings.html)），但低 FPS 時多個 physics tick 仍會連續補跑，不能恢復真正時間。離線計算（release 誤差在 ±100 ms 均勻分佈，perfect ±25、good ±66）：
+Godot 4.7 的 `InputEvent` 文件沒有 timestamp 欄位；預設每個 process frame 才 flush 一次輸入，`agile_event_flushing` 可在每個 idle 及 physics frame 前 flush（[ProjectSettings](https://docs.godotengine.org/en/4.7/classes/class_projectsettings.html)），但低 FPS 時多個 physics tick 仍會連續補跑，不能恢復真正時間。
+
+**以下是離線模型，不是真機實測。** 假設 release 誤差在 ±100 ms **均勻分佈**、輸入相對 frame 的相位均勻，perfect ±25、good ±66：
 
 | 判級時間來源 | 30 FPS 判錯 | 60 FPS | 120 FPS | P95 時間誤差 |
 |---|---:|---:|---:|---|
@@ -69,15 +93,28 @@ Godot 4.7 的 `InputEvent` 文件沒有 timestamp 欄位；預設每個 process 
 | 接收時刻減半幀 | 17.0% | 8.5% | 4.2% | 15.8／7.9／4.0 ms |
 | 系統時間戳，±1 ms | 1.1% | 1.1% | 1.1% | 1.0 ms |
 
-因此接收時刻不足以支持 ±25 ms 窗口，30 FPS 尤其明顯。
+若玩家誤差改為常態分佈（SD 27／44／75 ms），接收時刻的判錯率在 30 FPS 為 35.4／35.1／28.4%，60 FPS 為 17.5／18.0／14.2%。具體比例取決於假設，但在這些假設下，接收時刻都不足以支持 ±25 ms 窗口。
 - **Web：** 以 `JavaScriptBridge` 讀 pointer event 的 `timeStamp`；REQUIRES PROTOTYPE。
 - **iOS：** 可能需要小型 native plugin 讀 `UITouch.timestamp`，這會是 ADR-002 的例外，須 OD-20 批准；P1-T14 先量度沒有 plugin 的實際誤差。
 - 取不到可靠時間戳時，結果標 `t_uncertainty`，相關 gate 為 PENDING；**不可暗中放寬 ±25 ms**。
 
 測試：
 1. 注入同一組帶時間戳 release（包括 ±24.9、±25.1、±65.9、±66.1 ms 邊界），以 30、60、120 render FPS 執行；判級必須 100% 相同。
-2. 真機以高速攝影對照 ≥ 60 次，`t_event` 誤差 P95 ≤ 4 ms。
+2. 真機對照 ≥ 60 次，`t_event` 誤差 P95 ≤ 4 ms；方法及誤差預算見下。
 3. 120 FPS 只作輸入測試，不代表承諾 120 FPS 畫面。
+
+#### 4 ms 驗收的儀器及誤差預算
+分兩段量度，不可混為一個數字：
+
+| 段 | 量度 | 儀器 | 要求 |
+|---|---|---|---|
+| A 軟件管線 | 遊戲判級用的 `t_event` 對照系統 `UITouch.timestamp`（Web：pointer `timeStamp`） | 同一時鐘的軟件 log，≥ 1,000 次 | 差異 ≤ 0.1 ms；30／60／120 FPS 相同 |
+| B 物理 | 手指或導電觸頭真正離屏 對照 `t_event` | 觸頭電路加 LED，連同螢幕閃光同框；相機 ≥ 960 fps（每格 1.04 ms），≥ 60 次；先扣除並申報固定延遲 | 扣除固定值後 P95 ≤ 4 ms；儀器不確定度須 ≤ 1 ms |
+
+- iPhone 240 fps 慢鏡每格 4.17 ms，**不足以**驗收 4 ms，只可作初步觀察。
+- 觸控取樣本身亦會用掉預算。離線計算（均勻相位、已扣固定延遲）：取樣率 60 Hz 的 P95 為 7.9 ms，120 Hz 為 3.96 ms，240 Hz 為 1.98 ms；120 Hz 再加 1 ms 儀器誤差便是 4.6 ms。Owner 手機的實際取樣率未知，REQUIRES PROTOTYPE。
+- 因此 4 ms **可能受硬件限制而不能達到**。標準不變：未達即記未通過，保留數據，由 Owner 以 CR 決定；不可事後放寬或只報 A 段。
+- 960 fps 相機或觸頭裝置未有，亦未批准購買；沒有時 B 段為 PENDING。
 
 ## 5. 鏡頭比較
 

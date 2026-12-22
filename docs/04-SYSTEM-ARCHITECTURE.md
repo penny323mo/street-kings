@@ -1,6 +1,6 @@
 # 04 — 系統架構
 
-狀態：PROPOSED DESIGN｜版本 0.2（R1 修訂，PROPOSED）｜2026-12-22
+狀態：PROPOSED DESIGN｜版本 0.2-R2（R2 修訂，PROPOSED）｜2026-12-22
 
 ## 1. 高層架構
 核心決定：**Simulation 與 Presentation 分開**。Simulation 是普通資料與純邏輯，不 import 任何 Node；Presentation 讀 snapshot 來顯示。
@@ -179,7 +179,7 @@ stateDiagram-v2
 | BallSolver | 自由球位置與速度 | state、colliders | contacts | 無 | `ERR_BALL_INVALID` |
 | Shooting／Passing | 無持久狀態 | action、context | 初速、診斷 | Ball data | 無解則拒絕出手 |
 | Collision／Contact | 分離向量 | 六人 capsule | contact events | 無 | 迭代上限後接受殘差並 log |
-| Scoring | armed、score latch | solver crossing | `HOOP_CROSSING`、`HOOP_FROM_BELOW`；**不改分數** | BallSolver | latch 防重複；`ERR_RIM_PENETRATION` |
+| Scoring | armed、score latch（唯一寫入者） | solver crossing、`DUNK_RELEASE_LEGAL` 事件 | `HOOP_CROSSING`、`HOOP_FROM_BELOW`；**不改分數** | BallSolver | latch 防重複；`ERR_RIM_PENETRATION` |
 | AI Decision | 每人意圖、記憶 | perception | intent、解釋 | TeamTactic | 超時 → 沿用上次；> 0.5 s → 回防／落位 |
 | Team Tactic | 角色、play | blackboard | assignments | 無 | 退回 spread／man |
 | Animation／IK | 骨架姿勢 | snapshot、ClipData | sockets | 無 | 缺 clip → 指定 fallback，開發版顯示紅標 |

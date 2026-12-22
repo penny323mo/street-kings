@@ -14,4 +14,4 @@
 - ADR-010：GitHub Actions 為日後唯一部署者
 - ADR-011：Simulation 與 Presentation 分離
 
-R1 修訂建議附於 ADR-002、004、008、010 文末。全部 ADR 仍為 PROPOSED。
+R1 修訂建議附於 ADR-002、004、008、010 文末；R2 建議附於 ADR-002、004。全部 ADR 仍為 PROPOSED。

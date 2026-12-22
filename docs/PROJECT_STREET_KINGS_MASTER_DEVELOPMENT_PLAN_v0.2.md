@@ -1,12 +1,12 @@
-# Project Street Kings — Master Development Plan v0.2
+# Project Street Kings — Master Development Plan v0.2，Revision R2
 
 | | |
 |---|---|
 | 日期 | 2026-12-22 |
-| 階段 | Phase 0 R1；只限規劃修訂、離線驗算及 private GitHub 同步 |
-| 狀態 | REVISION SUBMITTED，等待獨立覆審；v0.1 的 verdict 為 REWORK |
+| 階段 | Phase 0 R2；只限規劃修訂、離線驗算及 private GitHub 同步 |
+| 狀態 | R2 SUBMITTED FOR REVIEW；v0.1 及 R1（`736e7ed`）的 verdict 均為 REWORK |
 | 取代 | [v0.1](PROJECT_STREET_KINGS_MASTER_DEVELOPMENT_PLAN_v0.1.md)（保留作歷史，不再使用） |
-| 修訂依據 | [Finding Resolution Matrix](reviews/PHASE-0-R1-FINDING-RESOLUTION.md)、[Change Requests](change-requests/README.md) |
+| 修訂依據 | [R2 Finding Resolution](reviews/PHASE-0-R2-FINDING-RESOLUTION.md)、[R1 Finding Resolution](reviews/PHASE-0-R1-FINDING-RESOLUTION.md)、[Change Requests](change-requests/README.md) |
 | 作者 | AI agent（Claude Opus 5.6），一個 session |
 | 審核 | Owner 批准及 Independent Re-review 均為 PENDING |
 
@@ -57,31 +57,31 @@
 [01A](01A-CHARACTERS-AND-PROGRESSION.md)。五個位置、六名原創角色、21 項屬性、受限制的成長。離線驗算中，6.9 m 空位時評分 50 的 perfect 為 90.6%，高於評分 85 的 good 77.4%；兩者絕對值均高於新設計目標，須在 P1-T11 重新校準。
 
 ## 08. Physics Architecture
-[07](07-PHYSICS-SPEC.md)。重要發現：若以拋物線公式求初速，但用 60 Hz 普通 Euler 積分，外線球會低約 9.6 cm。因此求解及積分必須使用同一模型。R1 把 torus 中心線改為 0.234 m，改用 time-of-impact 碰撞，並列出事件優先表、權責及必須成功的計分正例。
+[07](07-PHYSICS-SPEC.md)。重要發現：若以拋物線公式求初速，但用 60 Hz 普通 Euler 積分，外線球會低約 9.6 cm。因此求解及積分必須使用同一模型。R1 把 torus 中心線改為 0.234 m，改用 time-of-impact 碰撞，並列出事件優先表、權責及必須成功的計分正例。R2 以真正越過時刻判定 armed，計分不再受計算頻率影響，並加入 pending shot 規則。
 
 ## 09. Animation Architecture
 [06](06-ANIMATION-SPEC.md)。Clip metadata 主導接觸時刻，simulation 不等待 animation event。球離手時間可跨越 clip：換手約 23 ticks 才回手，身體動作可先完成。最小 P1 集為 22 clips。
 
 ## 10. AI Architecture
-[08](08-AI-SPEC.md)。五級難度只改感知、反應、選擇和溝通；反應下限 200 ms。三個完整回合已重算，並以腳本檢查速度、加速度、距離、傳球時間及攔截。
+[08](08-AI-SPEC.md)。五級難度只改感知、反應、選擇和溝通；反應下限 200 ms。三個完整回合在 R2 再次重算，以向量方式檢查起步、減速、停定、轉向、身體距離、傳球時間及攔截。
 
 ## 11. Art Direction
 [05](05-ART-BIBLE.md)。首個正式球場建議為澳門舊區街場。七個球場願景保留，但 P4 只做一個。
 
 ## 12. Asset Research & Licensing
-[10](10-ASSET-REGISTRY.md)。CC0 骨幹可用；免費籃球 mocap 有兩個有價值來源，AN-03 原作者頁已讀，容許個人及商業免費使用；包內條款、Web 分發及 AI training 未明。Mixamo 官方 FAQ 在本環境回應 403；它在 Web 的使用不明確，預設不採用。沒有下載任何素材。
+[10](10-ASSET-REGISTRY.md)。CC0 骨幹可用；免費籃球 mocap 有兩個有價值來源，AN-03 原作者頁已讀，容許個人及商業免費使用；包內條款、Web 分發及 AI training 未明。Mixamo 官方 FAQ 由 Independent Reviewer 直接讀取，確認可用於製作遊戲（作者自己仍是 HTTP 403）；可提取 Web 資料包及 AI training 未有答案，維持不採用。沒有下載任何素材。
 
 ## 13. Engine & Technology Selection
 [03](03-TECHNICAL-DESIGN.md) 及 [ADR](adr/README.md)。Unity 是唯一合理後備，條件是 G1 證明瓶頸在 Godot。
 
 ## 14. UI/UX & Mobile Controls
-[09](09-INPUT-AND-UX.md)。Floating stick＋四個主要按鍵；半場鏡頭保持方向，不因球權反轉。
+[09](09-INPUT-AND-UX.md)。Floating stick＋四個主要按鍵；球未回手時按鍵排入 queued intent；半場鏡頭保持方向，不因球權反轉。
 
 ## 15. Software Architecture
 [04](04-SYSTEM-ARCHITECTURE.md)。Simulation 與畫面分離；只有三個 autoload；不使用 ECS、外部 BT 或通用網絡框架。
 
 ## 16. Performance Engineering
-[12](12-PERFORMANCE-BUDGET.md)。全部為 TARGET。Pacing 以顯示週期計，30 與 60 FPS 分開；Safari 穩定 30 仍為 PENDING。P1 就用六角色替身測試，不等正式美術。
+[12](12-PERFORMANCE-BUDGET.md)。全部為 TARGET。Pacing 以顯示週期計，30 與 60 FPS 分開；Safari 穩定 30 仍為 PENDING。P95／P99 按 m＝T÷V 定義，涵蓋 60／120 Hz；可變刷新率須附原始時戳。P1 就用六角色替身測試，不等正式美術。
 
 ## 17. Multiplayer Extension Strategy
 
@@ -126,7 +126,7 @@
 [13 §1 及 §7](13-MASTER-IMPLEMENTATION-PLAN.md)。
 
 ## 22. Detailed Phase 1 Task Breakdown
-[13 §7 P1](13-MASTER-IMPLEMENTATION-PLAN.md)：24 個 tasks（T00–T23），附直接依賴、依賴矩陣、需求、完成檢查及 Owner 時間。P1-T18 部署另需授權，不屬 G1。
+[13 §7 P1](13-MASTER-IMPLEMENTATION-PLAN.md)：24 個 tasks（T00–T23）、46 條直接依賴，附依賴矩陣、需求、完成檢查及 Owner 時間。P1-T18 部署另需授權，不屬 G1。
 
 ## 23. Resource & Cost Estimation
 
@@ -167,7 +167,7 @@
 | OD-05 | 正式角色製作及預算 | 六個 clip 及 P1 工時出來後才定；先取報價 | P4 前 |
 | OD-06 | 商業模式 | Premium 或試玩＋一次解鎖；無抽卡 | P5 前 |
 | OD-07 | Vercel Hobby 的非商業及 AI 訓練條款 | 改用 Pro 或其他 host，或確認可接受及 opt-out；付費素材不可先上載 | 首次部署前 |
-| OD-08 | 獨立備份 | A 另一實體磁碟：P1 前決定，T00 完成並還原；B 加密異地：P4 前 | **P1 前** |
+| OD-08 | 獨立備份方案（`21` §3） | 不買硬件：P1 只用可重取素材＋加密異地副本，T00 完成還原測試；或另一實體 SSD（CR-009，待批准）；P4 前必須有加密異地 | **P1 前** |
 | OD-09 | Git LFS | 暫不啟用 | P1 結束 |
 | OD-10 | 安裝 Godot、templates、Blender、Xcode | P1 批准時一併列明；先查內置碟空間 | **P1 前** |
 | OD-11 | Apple 帳戶 | P1 用 Owner 的免費 Apple ID 簽署，7 日到期重裝；需要 TestFlight 時才付 US$99 | **P1 前**（免費帳戶）；P5 前（付費） |
@@ -176,10 +176,11 @@
 | OD-14 | 正式名稱及商標檢索 | P4 前提出三個候選 | P7 前 |
 | OD-15 | Owner 每週時間及測試者 | 以 P1 46／92／232 h 判斷是否接受；G2 起 5–8 人 | **P1 前** |
 | OD-16 | AI 生成素材政策 | 只作概念，不直接發行，直至政策獲批 | **P1 前** |
-| OD-17 | 接受、退回或修改 CR-001 至 CR-014 | 覆審完成後逐項決定 | **P1 前** |
+| OD-17 | 接受、退回或修改 CR-001 至 CR-020 | 覆審完成後逐項決定 | **P1 前** |
 | OD-18 | Private repo 審批流程（ADR-010 A1） | Owner 親手發布；GitHub 不存 token | 首次部署前 |
 | OD-19 | 45 格投籃目標矩陣 | 採用 `07` §5 草案，或修改後凍結 | P1-T11 前 |
-| OD-20 | iOS 觸控時間戳 plugin | 先量度；誤差 P95 > 4 ms 才批准 | P1-T14 結果後 |
+| OD-20 | iOS 觸控時間戳 plugin | 先分段量度；只有軟件段超標才有用 | P1-T14 結果後 |
+| OD-21 | 自動化後餘下的動作清理由誰做 | 等 CP-1 六個 clip 的實測；選 Owner、兼職動畫師（先報價），或減 clip／買動作包 | CP-1 結果後，其餘 16 個 clip 前 |
 
 P1 阻擋集合：OD-01、OD-02、OD-08、OD-10、OD-11、OD-15、OD-16、OD-17。
 
@@ -197,7 +198,7 @@ P1 阻擋集合：OD-01、OD-02、OD-08、OD-10、OD-11、OD-15、OD-16、OD-17�
 3D anime 風格 3v3；單場本身好玩；離線優先；iPhone 為主要原生平台；macOS、Windows、iPad 次要；iPhone Safari／桌面 Web 試玩；原創內容；Godot 首選；SDD；外置 SSD；private GitHub；Vercel 關聯但不部署；P1 必須另行批准。
 
 ## B. 建議但未批准
-全部 ADR-001 至 011 及其 R1 修訂建議、CR-001 至 014、規則變體、frame data、σ 公式、五級 AI、六名角色、所有預算、97 項 AC、Phase 工期及三項特色。
+全部 ADR-001 至 011 及其 R1 修訂建議、CR-001 至 020、規則變體、frame data、σ 公式、五級 AI、六名角色、所有預算、97 項 AC、Phase 工期及三項特色。
 
 ## C. 未解決技術問題
 
@@ -208,11 +209,12 @@ P1 阻擋集合：OD-01、OD-02、OD-08、OD-10、OD-11、OD-15、OD-16、OD-17�
 | TQ-03 | 10% 身高差下 IK 是否仍自然 | P1-T09 |
 | TQ-04 | Safari 聲音及記憶體能否穩定 15 分鐘 | P1-T16 |
 | TQ-05 | 一套 toon shader 能否維持兩個 renderer | P1-T03 |
-| TQ-06 | iOS／Web 觸控 timestamp 精度；接收時刻在 30 FPS 估計判錯 33.5% | P1-T14、OD-20 |
+| TQ-06 | iOS／Web 觸控 timestamp 精度及觸控取樣率；接收時刻在 30 FPS 判錯 33.5% 是均勻分佈離線模型，非實測 | P1-T14、OD-20 |
 | TQ-07 | Perfect 投籃在真防守下是否過強 | P2-T10 |
 | TQ-08 | Vercel 登入保護下 iPhone 使用是否順暢 | 獲批首次 preview |
 | TQ-09 | 約 27 ticks 的真實換手在觸控下是否夠快 | P1-T10、T21 |
 | TQ-10 | σ 校準表能否令全部 45 格 ≤ 2 個百分點 | P1-T11、P2-T10 |
+| TQ-12 | 六個核心 clip 的清理可自動化多少 | P1-T02（CP-1） |
 | TQ-11 | Godot 同一 commit 匯出能否逐 byte 相同 | P1-T16 |
 
 ## D. 必須由 Prototype 驗證
@@ -311,9 +313,9 @@ OD-07、OD-18 阻擋任何部署；OD-19 阻擋 P1-T11；OD-05 決定最終美�
 - **Required decisions：** 第 27 章 P1 阻擋集合；部署前另加 OD-07、OD-18。
 - **Recommendation：CONDITIONAL GO（只限 Phase 1）。** 條件為上述決定已完成、AN-03 等條款核實、G1 按原標準執行。這是專業建議，不是授權。
 
-PHASE 0 — REVISION SUBMITTED
-INDEPENDENT RE-REVIEW — PENDING
+PHASE 0 — R2 SUBMITTED FOR REVIEW
 OWNER APPROVAL — PENDING
+INDEPENDENT ACCEPTANCE — PENDING
 PHASE 1 — NOT AUTHORIZED
 IMPLEMENTATION — NOT AUTHORIZED
 DEPLOYMENT — NOT AUTHORIZED

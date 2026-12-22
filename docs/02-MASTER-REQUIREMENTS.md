@@ -1,10 +1,10 @@
 # 02 — Master Requirements
 
-版本 0.2（R1 修訂，PROPOSED）｜2026-12-22｜共 **97** 項：P0 69、P1 20、P2 6、P3 2。
+版本 0.2-R2（PROPOSED）｜2026-12-22｜共 **97** 項：P0 69、P1 20、P2 6、P3 2。
 
 需求基線狀態：**PROPOSED，尚未獲 Owner 批准。** 在批准前，任何門檻都可以在審核中修改；批准後按 `13` §3 Change Control。
 
-R1 改動見 `change-requests/README.md`；v0.1 原文保存在 tag `phase0-submitted-v0.1`。
+R1、R2 改動見 `change-requests/README.md`；v0.1 原文保存在 tag `phase0-submitted-v0.1`。
 
 ## 使用方法
 - 完整 ID 為 `REQ-<類別>-<編號>`。原指令的 12 類全部保留，另加 `WEB`、`STOR`、`GOV` 以承載 Amendment 001。
@@ -310,14 +310,14 @@ R1 改動見 `change-requests/README.md`；v0.1 原文保存在 tag `phase0-subm
 
 | 欄位 | 內容 |
 |---|---|
-| Description | 幾何計分及 latch。球心由上而下穿過框面，並經 armed 與 latch |
+| Description | 幾何計分及 latch。球心由上而下穿過框面，並經 armed 與 latch；armed 以真正越過時刻的高度判定；計時到時的在空球按 pending shot 處理 |
 | Purpose | 杜絕錯計及漏計 |
 | Priority／Phase | P0／P1 |
 | Dependencies | REQ-PHYS-002 |
-| Functional spec | 球心由上而下穿過框面，並經 armed 與 latch；詳見 `07 §4; 11 §2` |
-| Non-functional | 與命中率計算無關 |
-| Edge cases | 由底穿上；彈出再入；buzzer 前後；線上出手 |
-| Acceptance criteria | 07 §4 正例（兩分、三分、上籃、入樽、擦板、彈入）各計剛好一次且分值正確；全部反例計 0 次；五個 scoring mutant 全被攔截 |
+| Functional spec | 球心由上而下穿過框面，並經 armed 與 latch；armed 以真正越過時刻的高度判定；計時到時的在空球按 pending shot 處理；詳見 `07 §4; 11 §2` |
+| Non-functional | 與命中率計算及計算頻率無關 |
+| Edge cases | 由底穿上後出框再入；彈出再入；buzzer 與 shot clock 前後；空心、只擦板；線上出手 |
+| Acceptance criteria | 07 §4 正例（兩分、三分、上籃、入樽、擦板、彈入）各計剛好一次且分值正確；全部反例計 0 次；同一輸入在 60／120／240／480 Hz 結果相同；pending shot 案例全部符合；全部 scoring mutant 被攔截 |
 | Test case | TC-PHYS-003 |
 | Verification | 模擬 |
 | Evidence | E1 |
@@ -1005,24 +1005,24 @@ R1 改動見 `change-requests/README.md`；v0.1 原文保存在 tag `phase0-subm
 | Functional spec | 按住準備、放手決定時機並顯示原因；詳見 `09 §4` |
 | Non-functional | 窗口以 ms 計，perfect ±25、good ±66；判級用事件時間戳 |
 | Edge cases | 未放手；切背景；窗口邊界 ±0.1 ms；無時間戳 |
-| Acceptance criteria | 30／60／120 FPS 注入判級 100% 一致；真機時間戳誤差 P95 ≤ 4 ms；Owner 真機 50 球手感 ≥ 4/5 |
+| Acceptance criteria | 30／60／120 FPS 注入判級 100% 一致；真機時間戳誤差 P95 ≤ 4 ms，按 09 §4 儀器及誤差預算量度；Owner 真機 50 球手感 ≥ 4/5 |
 | Test case | TC-INPUT-003 |
 | Verification | 模擬＋真機 |
 | Evidence | E1、E3、E4 |
 | Status | PROPOSED — 未實作、未驗證 |
 
-### REQ-INPUT-004 — 動作 buffer
+### REQ-INPUT-004 — 動作 buffer 及 queued intent
 
 | 欄位 | 內容 |
 |---|---|
-| Description | 動作 buffer。合法 buffer 8 ticks |
+| Description | 動作 buffer 及 queued intent。身體窗口 buffer 8 ticks；球在空中時 queued intent 保留至 catch；不可能者即時拒絕 |
 | Purpose | 減少漏招 |
-| Priority／Phase | P1／P2 |
-| Dependencies | REQ-CORE-007 |
-| Functional spec | 合法 buffer 8 ticks；詳見 `01 §4` |
-| Non-functional | 可見回饋 |
-| Edge cases | 相反輸入；轉換球權 |
-| Acceptance criteria | 規格案例 100%；過期輸入不執行 |
+| Priority／Phase | P1／P1、P2 |
+| Dependencies | REQ-INPUT-001 |
+| Functional spec | 身體窗口 buffer 8 ticks；球在空中時 queued intent 保留至 catch；不可能者即時拒絕；詳見 `01 §4; 09 §2.1` |
+| Non-functional | 回饋 ≤ 50 ms 開始 |
+| Edge cases | 相反輸入；轉換球權；接球前放手；同 tick 多鍵；被抄 |
+| Acceptance criteria | 09 §2.1 十個案例 100%；過期、已取消或失去球權的輸入不執行；每次按鍵有一個最終結果 |
 | Test case | TC-INPUT-004 |
 | Verification | 單元測試 |
 | Evidence | E1 |
@@ -1230,7 +1230,7 @@ R1 改動見 `change-requests/README.md`；v0.1 原文保存在 tag `phase0-subm
 | Priority／Phase | P0／P1、P4 |
 | Dependencies | REQ-ART-003 |
 | Functional spec | 基線 iPhone release build；詳見 `12 §2–3` |
-| Non-functional | 12 §3 原生 pacing：P95、P99 為一個 60 Hz 週期，late frame ≤ 1 次／分鐘 |
+| Non-functional | 12 §3 原生 pacing：P95、P99 的 k = m（60 Hz 為 1、120 Hz 為 2），late frame ≤ 1 次／分鐘；可變刷新率須附原始時戳 |
 | Edge cases | 低電；發熱；特效 |
 | Acceptance criteria | 三段固定 replay 均達標；P1 用效能替身，P4 用正式素材；沒有真機證據即 PENDING |
 | Test case | TC-PERF-001 |
@@ -1380,14 +1380,14 @@ R1 改動見 `change-requests/README.md`；v0.1 原文保存在 tag `phase0-subm
 
 | 欄位 | 內容 |
 |---|---|
-| Description | 原始素材獨立備份。首個不可重取素材前，有另一實體磁碟副本；P4 正式素材前另加加密異地副本 |
+| Description | 原始素材獨立備份。首個不可重取素材前，按 OD-08 選定方案有獨立副本（另一實體磁碟或加密異地）；P4 正式素材前必須有加密異地副本 |
 | Purpose | 防止單碟失效 |
 | Priority／Phase | P0／P1 |
 | Dependencies | REQ-STOR-001 |
-| Functional spec | 首個不可重取素材前，有另一實體磁碟副本；P4 正式素材前另加加密異地副本；詳見 `21 §3–4` |
+| Functional spec | 首個不可重取素材前，按 OD-08 選定方案有獨立副本（另一實體磁碟或加密異地）；P4 正式素材前必須有加密異地副本；詳見 `21 §3–4` |
 | Non-functional | RPO 24 h |
 | Edge cases | 同一 SSD 假備份；備份碟離線 |
-| Acceptance criteria | P1-T00 以另一實體磁碟抽樣還原，checksum 100% 相符；AssetRecord interlock 拒絕沒有備份的不可重取素材；P4 前完成異地還原一次 |
+| Acceptance criteria | P1-T00 按選定方案還原測試素材集到新目錄，checksum 100% 相符，植入壞檔被發現；AssetRecord interlock 拒絕沒有備份的不可重取素材；P4 前完成異地還原一次 |
 | Test case | TC-SAVE-005 |
 | Verification | 還原演練 |
 | Evidence | E1、E5 |

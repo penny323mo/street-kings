@@ -1,6 +1,6 @@
 # 12 — 效能預算
 
-狀態：所有數字均為 **TARGET**。尚未有任何實測；不得引用為 benchmark。版本 0.2（R1 修訂，PROPOSED）｜2026-12-22
+狀態：所有數字均為 **TARGET**。尚未有任何實測；不得引用為 benchmark。版本 0.2-R2（R2 修訂，PROPOSED）｜2026-12-22
 
 ## 1. 硬件基線（待 OD-02）
 建議最低 iPhone 12（A14）：Godot 系統需求文件以 A14／iPhone 12 作 3D 專案「建議」級例子，以 A12／iPhone XR 作 Mobile renderer 最低例子（[System requirements](https://docs.godotengine.org/en/stable/about/system_requirements.html)）。這是引擎跑簡單專案的參考，不等於我們能達標。
@@ -24,7 +24,7 @@ CPU 與 GPU 並行；兩者各留約 5–6 ms 給系統、溫度降頻及尖峰�
 | 指標 | iPhone 原生 | iPhone Safari Web |
 |---|---:|---:|
 | FPS | **60**（不變） | 目標 60；穩定 30 為 **PENDING**（OD-12），未批准前不算通過 |
-| Presentation interval | P95、P99 均為 1 個 60 Hz 週期 | 60 模式同左；30 模式 P95、P99 均為 2 個週期 |
+| Presentation interval | 60 FPS 目標：P95、P99 的 `k` 均等於 `m`（下表） | 60 模式同左；30 模式同樣以 `k = m` 判斷，m 按 30 FPS 計 |
 | Late frame | ≤ 1 次／分鐘 | ≤ 3 次／分鐘 |
 | Hitch time ratio | ≤ 0.3 ms/s | 60 模式 ≤ 0.9；30 模式 ≤ 0.9 ms/s |
 | 停頓 > 250 ms（無 lifecycle 事件） | 0 | 0 |
@@ -43,10 +43,16 @@ CPU 與 GPU 並行；兩者各留約 5–6 ms 給系統、溫度降頻及尖峰�
 ### Frame pacing 定義
 v0.1 用「> 33 ms」作卡頓，完美 30 FPS 的 33.33 ms 每分鐘會被算作 1,800 次；而 60 Hz 顯示的正常 16.67 ms 加少許量度誤差亦會超過 16.7 ms。改用顯示週期計算：
 
-- `V`＝顯示刷新週期；`T`＝目標幀時間；`m = T ÷ V`（60 Hz 上 60 FPS 為 1、30 FPS 為 2；120 Hz 上 60 FPS 為 2）。
+- `V`＝顯示刷新週期（display refresh interval）；`T`＝目標幀時間（target frame interval）；`m = T ÷ V`，m 必須為整數。
+
+| 目標 | 60 Hz 顯示 | 120 Hz 顯示 | P95／P99 合格 |
+|---|---:|---:|---|
+| 60 FPS（T 16.67 ms） | m = 1 | m = 2 | k = 1；k = 2 |
+| 30 FPS（T 33.33 ms） | m = 2 | m = 4 | k = 2；k = 4 |
+
 - `Δ`＝相鄰兩幀實際**上屏**時間差；`k = max(1, round(Δ ÷ V))`。
-- **Late frame：** `k > m`。原生 60 Hz 時等同舊的「> 33 ms」，門檻仍是每分鐘 1 次，沒有放寬。
-- **Hitch time：** `(k − m) × V`；ratio＝總和 ÷ 前景活動秒數。概念與 Apple 的 [hitch rate（ms/s）](https://developer.apple.com/documentation/xcode/understanding-hitches-in-your-app) 相同；Apple 以 ≤ 10 ms/s 為 good，本作目標更嚴。
+- **Late refreshes：** `max(0, k − m)`；大於 0 即一次 late frame。原生 60 FPS 在 60 Hz 顯示時，門檻仍是每分鐘 1 次，沒有放寬；在 120 Hz 顯示時，遲一個 8.33 ms 週期亦計一次，比 60 Hz 更嚴。
+- **Hitch duration：** `max(0, k − m) × V`；ratio＝總和 ÷ 前景活動秒數。提早一幀的負數**不可抵銷**另一幀的延遲：16.7／50 ms 交替序列的平均正確，但每個遲幀都要計。概念與 Apple 的 [hitch rate（ms/s）](https://developer.apple.com/documentation/xcode/understanding-hitches-in-your-app) 相同；Apple 以 ≤ 10 ms/s 為 good，本作目標更嚴。
 - **背景：** 有 `suspend`／`resume` 事件的間隔排除並另外計數；恢復後首 500 ms 單獨報告。沒有事件的長間隔**一律算停頓**，不可事後剔除。
 
 | 量 | 意義 | 來源 |
@@ -57,7 +63,15 @@ v0.1 用「> 33 ms」作卡頓，完美 30 FPS 的 33.33 ms 每分鐘會被算�
 
 CPU 8 ms 不代表沒有掉幀，presentation 穩定亦不代表有餘量，所以三者分開記錄。量度精度：時戳誤差須 < V÷4（60 Hz 為 4.2 ms，120 Hz 為 2.1 ms）；達不到時結果無效。1 ms 解析度在 60 Hz 驗算中沒有誤判。
 
-| 合成序列（`pacing.py`） | 舊 > 33 ms／分 | Late／分 | Hitch ms/s | 判定 |
+**可變刷新率（VRR）的限制**
+- ProMotion iPhone 的刷新週期會變，系統可不按 app 要求的幀率執行；超過 60 Hz 需在 Info.plist 加入 `CADisableMinimumFrameDurationOnPhone`，低電量模式會限於 60 Hz（S 級來源：[Apple ProMotion 說明的第三方摘要](https://github.com/duraidabdul/FrameRateRequest)；Apple 原頁本輪未直接讀到）。
+- `V` 不固定時，`k` 的整數化沒有意義：在 120 Hz 格上，4.2 ms 的滑動會被進位成一次 8.33 ms late。因此必須同時保存每幀原始上屏時戳，並報告 `max(0, Δ − T)`（容差 1 ms）及實際 `V` 分佈。
+- 驗收時要求固定 60 FPS（min = max = preferred = 60）；若 log 顯示 `V` 仍在變，該次以原始 lateness 判定，不可用 `k` 判通過。
+- 每份報告須列明裝置、顯示模式、低電量模式、`V` 及量度工具。Web 的 `requestAnimationFrame` 時戳只是近似，不能證明真正上屏時刻。
+
+以下為合成序列，只驗證指標，不是裝置成績。R2 版 [`pacing.py`](evidence/phase0-r2/calc/pacing.py) 另以四種組合各測穩定、遲一格、40 次遲格、400 ms 停頓、有／無事件背景及早遲交替，共 27 組，全部符合預期。
+
+| 合成序列（R1 輸出，60 Hz） | 舊 > 33 ms／分 | Late／分 | Hitch ms/s | 判定 |
 |---|---:|---:|---:|---|
 | 穩定 60 | 0 | 0 | 0 | 通過 |
 | 穩定 30（±0.4 ms） | 1,648 | 0 | 0 | 30 模式通過 |
@@ -70,7 +84,7 @@ CPU 8 ms 不代表沒有掉幀，presentation 穩定亦不代表有餘量，所�
 | 16.7／50 ms 交替的「平均 30」 | 900 | 900 | 250 | 失敗 |
 | 120 Hz 屏上穩定 60 | 0 | 0 | 0 | 通過 |
 
-以上改動為 CR-005，待 Owner 批准。
+以上改動為 CR-005、CR-018，待 Owner 批准。
 
 Web 記憶體目標保守，因 Godot 論壇有約 300 MB 以上被 iOS 重載的個人報告（UNVERIFIED，[例](https://forum.godotengine.org/t/game-crashes-randomly-on-ios-devices-html-export/114043)）。
 
