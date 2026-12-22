@@ -13,5 +13,10 @@
 ## 下一個可執行動作
 見 `next-actions.md`。驗證狀態見 `docs/23-VERIFICATION-STATUS.md`，缺陷見 `known-issues.md`。
 
+## 並行工作（2026-12-22 15:45 起）
+工作副本在 `../wt-sim`、`../wt-ai`、`../wt-ui`、`../wt-anim`，分支 `swarm/*`，由 `main` 開出。各 agent 只改自己範圍；完成後逐個審查再合併。改過 sim 或 AI 必須重跑 `tests/balance.py matches=700` 及 `tests/ai_ladder.py matches=1600`。中斷後先看各分支有沒有未提交修改，不可直接刪除。合併後用 `git worktree remove` 清理。
+
+匯報規則見 `docs/governance/AMENDMENT-003-PROGRESS-REPORTING.md`；上次及下次時間在 `state/progress.json`。
+
 ## 環境限制
 沒有 Xcode、簽署、實體 iPhone、真人測試者。這些項目一律 PENDING，不可用桌面結果代替。
