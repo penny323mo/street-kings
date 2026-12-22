@@ -25,6 +25,9 @@ $GODOT_HEAD_INCLUDE
 const CONFIG = $GODOT_CONFIG;
 const zh = /^zh/i.test(navigator.language || 'zh'), T = (c, e) => zh ? c : e;      // before the game runs its own language setting cannot be read
 // How often does this browser draw when nothing is going on? Low Power Mode on an iPhone allows a page only 30 a second, however light the game is. Measured before the engine starts.
+// The canvas gets at most this many pixels. A folding iPhone has 5.7 million; drawn four times over that was 40 frames a second on its fastest chip.
+const MAX_PIXELS = 2.4e6, realDpr = window.devicePixelRatio || 1;
+Object.defineProperty(window, 'devicePixelRatio', { configurable: true, get: () => Math.max(1, Math.min(realDpr, Math.sqrt(MAX_PIXELS / Math.max(1, innerWidth * innerHeight)))) });
 const raf = window.requestAnimationFrame.bind(window);
 const idle = new Promise(done => { const a = []; let last = 0; setTimeout(done, 1500); raf(function f(t) { if (last) a.push(t - last); last = t; if (a.length < 24) return raf(f); a.sort((x, y) => x - y); window.__hz = 1000 / a[12]; done(); }); });
 window.requestAnimationFrame = f => raf(t => { const s = performance.now(); f(t); window.__busy = (window.__busy || 0) * .95 + (performance.now() - s) * .05; });      // milliseconds of work in a frame, for the FPS display

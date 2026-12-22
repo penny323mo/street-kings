@@ -24,8 +24,8 @@ func _ready() -> void:
 	mouse_filter = MOUSE_FILTER_IGNORE; _fit(); get_viewport().size_changed.connect(_fit)
 func _fit() -> void: size = get_viewport_rect().size
 
-func unit() -> float:                      # canvas units per 1 % of the shorter side
-	return get_viewport_rect().size.y / 100.0 * size_k
+func unit() -> float:                      # canvas units per 1 % of the shorter side; on a squarer screen (folding phone, tablet) buttons keep the size a thumb needs instead of growing over the court
+	var v := get_viewport_rect().size; return minf(v.y, v.x * 0.46) / 100.0 * size_k
 func spots() -> Dictionary:
 	var s := Kit.safe(self); var u := unit(); var e := s.end
 	var d := {"shoot": [Vector2(e.x - 11.5 * u, e.y - 16 * u), 10.5 * u], "pass": [Vector2(e.x - 29.6 * u, e.y - 11 * u), 8.0 * u], "skill": [Vector2(e.x - 27 * u, e.y - 30 * u), 8.0 * u], "sprint": [Vector2(e.x - 9.5 * u, e.y - 37 * u), 7.6 * u], "call": [Vector2(e.x - 24 * u, e.y - 47 * u), 5.8 * u], "ult": [Vector2(e.x - 9.5 * u, e.y - 53 * u), 6.8 * u]}

@@ -71,7 +71,7 @@ static func gain(m: MatchSim, p: PlayerSim, how: String) -> void:
 	if p.act == Act.NONE and not p.air: p.start(Act.CATCH)
 
 static func dribble_height(m: MatchSim, p: PlayerSim) -> float:
-	var h: float = p.data.height * 0.5
+	var h: float = p.data.height * 0.47
 	if p.act in PlayerSim.DRIBBLES: h = {Act.CROSS: 0.52, Act.LEGS: 0.46, Act.INOUT: 0.54, Act.HOP: 0.58, Act.HESI: 0.60, Act.STEPBACK: 0.56, Act.BEHIND: 0.62, Act.SPIN: 0.70}[p.act] - (0.06 if p.info.get("place", false) else 0.0)          # low and quick
 	else:
 		for o in m.opp_team(p.team): if o.pos.distance_to(p.pos) < 1.7: h *= 0.84; break
@@ -79,7 +79,7 @@ static func dribble_height(m: MatchSim, p: PlayerSim) -> float:
 
 static func hand_local(p: PlayerSim, hand: int) -> Vector2:          # right, forward
 	var sp := p.vel.length()
-	return Vector2(0.34 * hand, 0.20 + 0.06 * minf(sp, 6.0))
+	return Vector2(0.36 * hand, 0.27 + 0.07 * minf(sp, 6.0))
 
 static func start_dribble(m: MatchSim, p: PlayerSim) -> void:
 	m.bstate = B.DRIBBLE; m.dribble_used = true
@@ -88,13 +88,16 @@ static func start_dribble(m: MatchSim, p: PlayerSim) -> void:
 	var at := Court.flat(m.ball.pos) - p.pos; m.db["start"] = Vector2(at.dot(p.right()), at.dot(p.fwd()))      # the ball leaves from where it was held
 	_plan_release(m)
 
+## A dribble is a push, not a drop (KI-29): the hand takes the rising ball at h0, rides up a little with it, pushes it down PUSH metres and lets go at hr.
+const PUSH := 0.25
+const V_CATCH := 1.3
 static func _plan_release(m: MatchSim) -> void:                      # down speed so the catch happens still rising at vc
-	var d := m.db
-	var vc := 0.8
-	var fall: float = maxf(d.h0 - Court.R, 0.05)
-	var vup := sqrt(vc * vc + 2.0 * Court.G * fall)
+	var d := m.db; var p := m.players[m.owner]
+	var vc := V_CATCH
+	var vup := sqrt(vc * vc + 2.0 * Court.G * maxf(d.h0 - Court.R, 0.05))
 	var vimp := vup / Court.E_FLOOR
-	d["down"] = sqrt(maxf(vimp * vimp - 2.0 * Court.G * fall, 0.01))
+	d["hr"] = maxf(d.h0 - (PUSH * p.data.height / 1.85 if p.act not in PlayerSim.DRIBBLES else 0.10), 0.36)
+	d["down"] = sqrt(maxf(vimp * vimp - 2.0 * Court.G * (d.hr - Court.R), 0.01))
 	d["td"] = (vimp - d.down) / Court.G
 	d["vup"] = vup
 	d["Tair"] = d.td + (vup - vc) / Court.G
@@ -117,7 +120,7 @@ static func dribble(m: MatchSim, p: PlayerSim) -> void:
 		# Hermite: catch height and speed into release height and speed
 		var h00 := 2 * u * u * u - 3 * u * u + 1; var h10 := u * u * u - 2 * u * u + u
 		var h01 := -2 * u * u * u + 3 * u * u; var h11 := u * u * u - u * u
-		yb = h00 * d.hc + h10 * tt * d.vc + h01 * d.h0 - h11 * tt * d.down
+		yb = h00 * d.hc + h10 * tt * d.vc + h01 * d.hr - h11 * tt * d.down
 		loc = hand_local(p, d.hand)
 		if d.has("start"): loc = (d.start as Vector2).lerp(loc, smoothstep(0.0, 1.0, u))
 		if d.t >= d.T:
@@ -125,7 +128,7 @@ static func dribble(m: MatchSim, p: PlayerSim) -> void:
 			d.air = true; d.t = 0; d["from"] = loc; m.emit("DRIBBLE_PUSH", p.id)
 	else:
 		var tt: float = d.t * Court.TICK
-		if tt < d.td: yb = d.h0 - d.down * tt - 0.5 * Court.G * tt * tt
+		if tt < d.td: yb = d.hr - d.down * tt - 0.5 * Court.G * tt * tt
 		else:
 			var q: float = tt - d.td
 			yb = Court.R + d.vup * q - 0.5 * Court.G * q * q
@@ -139,8 +142,8 @@ static func dribble(m: MatchSim, p: PlayerSim) -> void:
 			loc.y += arc * (-0.72 if d.get("behind", false) else (-0.34 if d.get("legs", false) else 0.16))
 			if d.get("swap", false): loc *= 1.0 - 0.5 * arc          # a spin keeps the ball close to the body
 		if tt >= d.Tair:
-			d.air = false; d.t = 0; d.hand = d.to; d["hit"] = false; d["behind"] = false; d["legs"] = false; d["inout"] = false; d.hc = yb; d.vc = 0.8
-			d.T = 7 if p.vel.length() > 3.0 else 9
+			d.air = false; d.t = 0; d.hand = d.to; d["hit"] = false; d["behind"] = false; d["legs"] = false; d["inout"] = false; d.hc = yb; d.vc = V_CATCH
+			d.T = 10 if p.vel.length() > 3.0 else 12
 			d.h0 = dribble_height(m, p); _plan_release(m)
 			m.emit("DRIBBLE_CATCH", p.id)
 	var w := p.pos + p.right() * loc.x + p.fwd() * loc.y

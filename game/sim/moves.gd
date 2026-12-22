@@ -465,7 +465,7 @@ static func _steal(m: MatchSim, p: PlayerSim) -> void:
 	if near > 0.62 + 0.12 * skill: return
 	p.info["tried"] = true
 	var chance := 0.10
-	if m.bstate == B.DRIBBLE: chance = 0.46 if m.db.air else 0.20
+	if m.bstate == B.DRIBBLE: chance = 0.49 if m.db.air else 0.20
 	chance += 0.22 * (p.data.steal - o.data.handle) / 40.0
 	var to_me := (p.pos - o.pos).normalized()
 	var behind := to_me.dot(o.fwd()) < -0.2

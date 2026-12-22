@@ -331,8 +331,14 @@ func _arms(m: MatchSim, p: PlayerSim, pos: Vector3, face: float, ball: Vector3, 
 			elif swap:                                     # the pushing hand goes through after the ball
 				w = 1.0 - smoothstep(0.22, 0.42, u); fast = 40.0; c = Vector3(ball.x, m.db.h0 - 0.35 * minf(u, 0.4), ball.z); n = Vector3.DOWN - rt * sg * (0.5 + u); f = (fw * (0.9 if not m.db.get("behind", false) else 0.2) + Vector3.DOWN * 0.4 - rt * sg * 0.5).normalized()
 			elif on:
-				w = 1.0; n = Vector3.DOWN; f = (fw * 0.9 - rt * sg * 0.35).normalized(); cr = 0.3; fast = 40.0
-				if m.db.get("air", false): c.y = maxf(ball.y, m.db.h0 + (0.03 if ball.y < m.db.h0 else 0.0))
+				w = 1.0; fast = 40.0; cr = 0.22; var flex := 0.0             # wrist: + pushed down through the ball, - laid back under the hand
+				if m.db.get("air", false):                 # follows through after the push, then rises again and is moving with the ball when they meet
+					var u2 := clampf((m.db.t + al) / 60.0 / maxf(m.db.get("Tair", 0.4), 0.1), 0.0, 1.0); var hr: float = m.db.get("hr", m.db.h0); var u3 := u2 * u2 * u2; var uu := u2 * u2
+					var hand_y: float = (2 * u3 - 3 * uu + 1) * hr + (u3 - 2 * uu + u2) * -0.95 + (3 * uu - 2 * u3) * m.db.h0 + (u3 - uu) * BallPlay.V_CATCH * m.db.get("Tair", 0.4)
+					c.y = maxf(ball.y, hand_y); flex = 0.85 * (1.0 - smoothstep(0.25, 0.70, u2)) - 0.30 * smoothstep(0.55, 1.0, u2)
+				else:
+					var u2 := clampf((m.db.t + al) / maxf(m.db.T, 1.0), 0.0, 1.0); flex = lerpf(-0.30, 0.85, smoothstep(0.45, 1.0, u2))
+				var ahead := (fw * 0.93 - rt * sg * 0.30).normalized(); n = Vector3.DOWN * cos(flex) - ahead * sin(flex); f = ahead * cos(flex) + Vector3.DOWN * sin(flex)
 			else: w = 0.0
 		elif has:
 			w = 1.0; fast = 40.0
