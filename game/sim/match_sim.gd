@@ -5,6 +5,7 @@ enum Phase { CHECK, LIVE, DEAD, OVER }
 enum B { DEAD, HELD, DRIBBLE, PASS, SHOT, BLOCKED, REBOUND, LOOSE, SCORING, OUT }
 const DEAD_TICKS := 80
 const CHECK_MAX := 170
+const PUSH := 0.8                       # m/s, the most a body in the way is shoved along (docs/07 §8)
 
 var rng := RandomNumberGenerator.new()
 var tick := 0
@@ -114,7 +115,7 @@ func matchup(p: PlayerSim, _order := []) -> PlayerSim:
 # ---------------------------------------------------------------- tick
 func step(intents: Array) -> void:
 	tick += 1
-	for i in players.size(): players[i].intent.copy_from(intents[i])
+	for i in players.size(): players[i].intent.copy_from(intents[i]); players[i].was = players[i].pos
 	match phase:
 		Phase.LIVE: _live()
 		Phase.CHECK: _check()
@@ -127,9 +128,11 @@ func step(intents: Array) -> void:
 func _live() -> void:
 	var turn := players.duplicate(); if tick % 2: turn.reverse()          # nobody always goes first
 	for p in turn: Moves.control(self, p)
+	if owner >= 0: turn.erase(players[owner]); turn.push_front(players[owner])      # a release beats a steal in the same tick, whoever stands where (docs/07 §4)
 	for p in turn:
 		Moves.update(self, p)
 		if phase != Phase.LIVE: break        # a whistle ends the play at once
+	for p in players: if p.info.has("new"): p.info.erase("new"); emit("QUEUED", p.id, {"what": p.info.k})
 	_separate()
 	if phase != Phase.LIVE: _loose_physics(); return
 	BallPlay.update(self)
@@ -170,12 +173,14 @@ func finish(why: String) -> void:
 		if p.team == winner and not p.air: p.start(PlayerSim.Act.CELEBRATE, {"len": 100000, "v": p.id % 3})
 
 func violation(why: String) -> void:
+	if clock_pending: _end_period(); return            # the game clock comes first: no ruling after the last play
 	emit("VIOLATION", owner, {"why": why})
 	next_offense = 1 - offense
 	if owner >= 0: stats[owner].tov += 1
 	dead(why)
 
 func dead(_why: String) -> void:
+	if clock_pending: _end_period(); return            # the last play is over
 	if last_play and next_offense != offense: _end_period(); return
 	phase = Phase.DEAD; phase_t = 0; shot_pending = false
 	if _drop(): pass
@@ -244,8 +249,7 @@ func _begin_check() -> void:
 	phase = Phase.CHECK; phase_t = 0
 	offense = next_offense
 	for p in players:
-		if p.info.get("wait", false): p.finish()
-		p.buffer = {}; p.slow = 0; p.stamina = minf(100.0, p.stamina + 15.0)
+		Moves.lost_ball(self, p); p.slow = 0; p.stamina = minf(100.0, p.stamina + 15.0)
 	var h := handler(offense)
 	shot = {}; passing = {}; bstate = B.DEAD; owner = -1; clock_pending = false; shot_pending = false
 	info_toss = {"from": ball.pos, "t": 0, "T": 40}
@@ -269,7 +273,7 @@ func _check() -> void:
 		var u: float = float(info_toss.t) / info_toss.T
 		var a: Vector3 = info_toss.from
 		ball.pos = a.lerp(hold, u) + Vector3.UP * 4.0 * 0.7 * u * (1.0 - u)
-		if u >= 1.0: owner = h.id; bstate = B.HELD; last_touch = h.id
+		if u >= 1.0: owner = h.id; possession += 1; bstate = B.HELD; last_touch = h.id
 	else: ball.pos = hold
 	ball.vel = Vector3.ZERO
 	if (ready or phase_t > CHECK_MAX) and owner == h.id:
@@ -281,6 +285,8 @@ var info_toss := {}
 
 ## Circles push apart by mass and strength; hard contact with a set body slows the driver.
 func _separate() -> void:
+	var own := {}                          # speed of everyone who touches somebody, before the contact
+	for p in players: if not p.air: p.ran = p.vel      # in the air: the speed he jumped with, whatever the contact took
 	for it in 2:
 		for i in players.size():
 			for j in range(i + 1, players.size()):
@@ -288,22 +294,33 @@ func _separate() -> void:
 				if absf(a.y - b.y) > 1.2: continue
 				var d := b.pos - a.pos
 				var need := a.radius + b.radius + 0.05
-				if a.y > 0.25 or b.y > 0.25: need *= 0.62       # chest height contact only: a jumper slides past the hips
+				if a.y > 0.25 or b.y > 0.25: need -= 0.05       # in the air only the bodies themselves meet, not the arms held out for room
 				var l := d.length()
 				if l >= need: continue
 				var nrm := d / l if l > 1e-4 else Vector2.RIGHT
 				var wa: float = a.mass * (0.6 + a.data.strength / 125.0) * (1.6 if a.screening or a.stance else 1.0)
 				var wb: float = b.mass * (0.6 + b.data.strength / 125.0) * (1.6 if b.screening or b.stance else 1.0)
-				var over := need - l
-				a.pos -= nrm * over * wb / (wa + wb); b.pos += nrm * over * wa / (wa + wb)
-				var rel := (a.vel - b.vel).dot(nrm)
+				# each gives way by weight, but nobody is shoved along faster than PUSH: what is left over stops the one who runs in
+				if not own.has(i): own[i] = a.vel.length()
+				if not own.has(j): own[j] = b.vel.length()
+				var over := need - l; var top := PUSH * Court.TICK
+				var ra := maxf(0.0, top + (a.pos - a.was).dot(nrm)); var rb := maxf(0.0, top - (b.pos - b.was).dot(nrm))
+				var sa := over * wb / (wa + wb); var sb := over - sa
+				if sa > ra: sa = ra; sb = minf(over - sa, rb)
+				elif sb > rb: sb = rb; sa = minf(over - sb, ra)
+				a.pos -= nrm * sa; b.pos += nrm * sb
+				var va := a.vel.dot(nrm); var vb := b.vel.dot(nrm); var rel := va - vb
 				if rel > 0.0:
-					a.vel -= nrm * rel * wb / (wa + wb); b.vel += nrm * rel * wa / (wa + wb)
+					var both := clampf((wa * va + wb * vb) / (wa + wb), minf(va, -PUSH), maxf(vb, PUSH))
+					a.vel += nrm * (both - va); b.vel += nrm * (both - vb)
 					if it == 0 and rel > 2.0:
 						emit("BUMP", a.id, {"with": b.id, "v": rel})
 						a.balance = maxf(0.0, a.balance - rel * 0.05); b.balance = maxf(0.0, b.balance - rel * 0.05)
 						if a.screening and b.team != a.team: b.slow = maxi(b.slow, 10)
 						elif b.screening and a.team != b.team: a.slow = maxi(a.slow, 10)
+	for i: int in own:                     # shoved by two at once he still goes no faster than PUSH, or than he ran himself
+		var p := players[i]; var cap := maxf(own[i], PUSH)
+		p.vel = p.vel.limit_length(cap); p.pos = p.was + (p.pos - p.was).limit_length(cap * Court.TICK)
 	for p in players: p.pos = p.pos.clamp(Vector2(-8.6, -2.4), Vector2(8.6, 11.0))
 	# the hoop post stands behind the board
 	for p in players:

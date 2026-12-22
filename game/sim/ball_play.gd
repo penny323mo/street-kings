@@ -30,7 +30,11 @@ static func hold_point(p: PlayerSim) -> Vector3:
 			o = Vector3(0.0, h * lerpf(0.68, 0.92, u if p.info.get("kind", 0) == 1 else 0.0), lerpf(0.30, 0.52, u))
 	var at := Vector3(p.pos.x, p.y + o.y, p.pos.y) + Vector3(r.x, 0, r.y) * o.x + Vector3(f.x, 0, f.y) * o.z
 	if p.act == Act.DUNK and p.t > p.info.slam - 6:       # the slam: down through the ring in the last tenth of a second
-		at = at.lerp(Vector3(clampf(at.x, -0.05, 0.05), Court.HOOP_Y + 0.13, clampf(at.z, -0.05, 0.05)), smoothstep(-6.0, 0.0, p.t - p.info.slam) * smoothstep(0.44, 0.24, Vector2(at.x, at.z).length()))
+		var c := Vector2(at.x, at.z).limit_length(0.05)
+		at = at.lerp(Vector3(c.x, Court.HOOP_Y + 0.13, c.y), smoothstep(-6.0, 0.0, p.t - p.info.slam) * smoothstep(0.44, 0.24, Vector2(at.x, at.z).length()))
+	if p.act == Act.LAYUP:                                # the hand cannot carry the ball into the board or the ring
+		var d := BallSolver.dist(at)
+		if d < 0.0: at -= (BallSolver._contact(at)[0] as Vector3) * d
 	return at
 
 static func give(m: MatchSim, p: PlayerSim) -> void:
@@ -50,6 +54,7 @@ static func gain(m: MatchSim, p: PlayerSim, how: String) -> void:
 	if change:
 		m.offense = p.team
 		m.cleared = Court.beyond_arc(p.pos) > 0.2
+		if m.cleared and Court.beyond_arc(p.pos) > 0.2 and Court.beyond_arc(Court.flat(m.ball.pos)) <= 0.0: m.cleared = false      # both feet and the ball
 	m.emit("GAIN", p.id, {"how": how, "change": change})
 	if m.last_play and change: m._end_period(); return
 	if m.clock_pending: return
@@ -139,7 +144,7 @@ static func knock_loose(m: MatchSim, by: PlayerSim, v: Vector3, lock := 24) -> v
 	if m.owner >= 0:
 		var o := m.players[m.owner]
 		m.fumble_lock[o.id] = m.tick + lock
-		o.buffer = {}
+		Moves.lost_ball(m, o)
 		if o.act in [Act.SHOT, Act.LAYUP, Act.DUNK, Act.PASS, Act.PUMP, Act.CROSS, Act.HESI, Act.BEHIND, Act.SPIN, Act.STEPBACK]:
 			if o.air: o.info["lost"] = true
 			else: o.finish()
@@ -194,7 +199,6 @@ static func release_shot(m: MatchSim, p: PlayerSim, ms: float) -> void:
 	m.emit("SHOT", p.id, m.shot.duplicate())
 
 static func release_dunk(m: MatchSim, p: PlayerSim) -> void:
-	m.ball.pos = Vector3(clampf(m.ball.pos.x, -0.05, 0.05), Court.HOOP_Y + 0.13, clampf(m.ball.pos.z, -0.05, 0.05))
 	set_free(m, B.SHOT, Vector3(0, -6.0, 0))
 	m.ball.gate.arm_dunk(m.ball.pos)
 	m.last_touch = p.id
@@ -243,23 +247,29 @@ static func update(m: MatchSim) -> void:
 		if not p.air and not Court.in_bounds(p.pos, 0.02) and not m.practice: _out(m, p.id)
 		return
 	m.free_age += 1
+	var start := m.ball.pos
 	for _i in 4:
+		var at := m.ball.pos; var v := m.ball.vel
 		m.ball.step(Court.TICK / 4)
 		if m.bstate == B.BLOCKED: m.bstate = B.LOOSE
 		if m.ball.gate.scored: _basket(m); return
+		if m.ball.hit_board and m.bstate == B.SHOT: m.shot["board"] = true
 		if m.ball.hit_rim and m.bstate == B.SHOT:
+			if _blocks(m, at, v): return              # the hand was there first
 			m.bstate = B.REBOUND; m.shot["rim"] = true; m.shot_pending = false
 	_sounds(m)
 	if m.phase != MatchSim.Phase.LIVE: return          # a whistle: nobody wins the ball after it
 	if m.ball.invalid:
 		m.ball.invalid = false; m.ball.pos = Vector3(0, 1.0, 5.0); m.emit("ERR_BALL_INVALID"); m.dead("ERR"); return
-	if m.bstate == B.SHOT and _blocks(m): return
+	if m.bstate == B.SHOT and _blocks(m, m.ball.pos, m.ball.vel): return
 	if m.bstate == B.PASS:
-		_pass_flight(m)
+		_pass_flight(m, start)
 		if m.phase != MatchSim.Phase.LIVE: return
 	if m.owner < 0 and m.bstate != B.SCORING: _claims(m)
 	if m.owner < 0: _bounds(m)
 	fence(m)
+	if m.free_age > 300 and m.phase == MatchSim.Phase.LIVE and (m.shot_pending or m.clock_pending):
+		m.emit("ERR_PENDING_SHOT"); m.violation("SHOT_CLOCK"); return
 	if m.free_age > 420 and m.phase == MatchSim.Phase.LIVE:
 		m.emit("ERR_BALL_WATCHDOG"); m.next_offense = m.offense; m.dead("WATCHDOG")
 
@@ -279,16 +289,20 @@ static func _basket(m: MatchSim) -> void:
 	m.ball.gate.scored = false
 	m.ball.vel.x *= 0.5; m.ball.vel.z *= 0.5; m.ball.vel.y *= 0.55     # net
 	var s := m.shot
-	if s.is_empty():                    # loose ball in: two points for the last touching team
-		if m.last_touch >= 0: m.scored(2, m.last_touch, {"loose": true, "swish": false})
+	if not m.cleared: m.violation("CLEAR"); return          # knocked or thrown in before the ball was taken out: no points
+	if s.is_empty():                    # loose ball in: two points for the attack, whoever touched it last
+		if m.last_touch >= 0: m.scored(2, m.last_touch if m.players[m.last_touch].team == m.offense else m.handler(m.offense).id, {"loose": true, "swish": false})
 		return
+	_count(m, s)
+
+static func _count(m: MatchSim, s: Dictionary) -> void:
 	var by: int = s.by
 	m.stats[by].fgm += 1
 	if s.pts == 3: m.stats[by].tpm += 1
 	if s.kind == Act.DUNK: m.stats[by].dunk += 1
 	if s.assist >= 0: m.stats[s.assist].ast += 1
 	if s.has("foul"): m.fouls[m.players[s.foul].team] += 1; m.emit("AND_ONE", by, {"by": s.foul})
-	m.scored(s.pts + (1 if s.has("foul") else 0), by, {"swish": not s.rim, "kind": s.kind, "assist": s.assist, "d": s.d, "tc": s.tc, "c": s.c})
+	m.scored(s.pts + (1 if s.has("foul") else 0), by, {"swish": not s.rim, "kind": s.kind, "and1": int(s.has("foul")), "assist": s.assist, "d": s.d, "tc": s.tc, "c": s.c})
 
 ## A shooting foul waits for the result: a miss gives the ball back, a make adds one point.
 static func resolve_foul(m: MatchSim) -> bool:
@@ -297,15 +311,29 @@ static func resolve_foul(m: MatchSim) -> bool:
 	m.shot.erase("foul"); m.foul(m.players[by], m.players[on], true)
 	return true
 
-static func _blocks(m: MatchSim) -> bool:
-	if m.free_age > 16 or m.shot.kind == Act.DUNK: return false
+## A shot on its way down into the ring, or any part of it above the ring: nobody may touch it (docs/07 §4).
+static func protected(p: Vector3, v: Vector3) -> bool:
+	if p.y - Court.R > Court.HOOP_Y and v.y < 0.0:
+		var t := (v.y + sqrt(v.y * v.y + 2.0 * Court.G * (p.y - Court.HOOP_Y))) / Court.G
+		if Vector2(p.x + v.x * t, p.z + v.z * t).length() < Court.RIM_INNER: return true
+	return p.y > Court.HOOP_Y and Vector2(p.x, p.z).length() < Court.RIM_INNER + Court.R
+
+static func _blocks(m: MatchSim, at: Vector3, v: Vector3) -> bool:
+	if m.shot.kind == Act.DUNK: return false
+	var bad := protected(at, v)
+	if not bad and (m.free_age > 16 or m.shot.has("board")): return false
+	var best: PlayerSim = null; var near := 1.0             # share of the reach of the hand; the closest hand gets it
 	for o in m.opp_team(m.players[m.shot.by].team):
 		if not (o.act == Act.BLOCK and o.air or o.hands_up): continue
 		var h := o.hand()
 		var rr: float = (0.135 + 0.07 * (o.data.block - 40) / 50.0 if o.act == Act.BLOCK else 0.12) * m.players[m.shot.by].slip
-		if h.distance_to(m.ball.pos) < rr:
-			_do_block(m, o, m.shot.by); return true
-	return false
+		var d := h.distance_to(at) / rr
+		if d < near: near = d; best = o
+	if best == null: return false
+	if bad:
+		m.emit("GOALTEND", best.id, {"on": m.shot.by}); _count(m, m.shot)
+	else: _do_block(m, best, m.shot.by)
+	return true
 
 static func _do_block(m: MatchSim, o: PlayerSim, on: int) -> void:
 	m.stats[o.id].blk += 1
@@ -314,9 +342,9 @@ static func _do_block(m: MatchSim, o: PlayerSim, on: int) -> void:
 	var side := Vector2(-away.y, away.x) * m.rng.randf_range(-0.9, 0.9)
 	var v := (away + side).normalized() * m.rng.randf_range(2.6, 5.0)
 	m.shot = {}
-	if m.shot_pending: m.emit("BLOCK", o.id, {"on": on}); m.violation("SHOT_CLOCK"); return
 	set_free(m, B.BLOCKED, Vector3(v.x, m.rng.randf_range(0.2, 2.2), v.y))
 	m.emit("BLOCK", o.id, {"on": on})
+	if m.shot_pending: m.violation("SHOT_CLOCK")
 
 ## A defender may meet the ball while it is still in the shooter's hands.
 static func strip_check(m: MatchSim, p: PlayerSim) -> bool:
@@ -331,10 +359,29 @@ static func strip_check(m: MatchSim, p: PlayerSim) -> bool:
 			return true
 	return false
 
-static func _pass_flight(m: MatchSim) -> void:
+## Share of the tick at which a ball going from a to b comes within r of c and under height h.
+static func _entry(a: Vector3, b: Vector3, c: Vector2, r: float, h: float) -> float:
+	var p := Court.flat(a) - c; var d := Court.flat(b - a); var u := 0.0
+	if p.length() > r:
+		var k := p.dot(d); var dd := maxf(d.length_squared(), 1e-9)
+		u = clampf((-k - sqrt(maxf(k * k - dd * (p.length_squared() - r * r), 0.0))) / dd, 0.0, 1.0)
+	return maxf(u, (a.y - h) / maxf(a.y - b.y, 1e-6) if a.y > h else 0.0)
+
+static func _pass_flight(m: MatchSim, start: Vector3) -> void:
 	var q := m.passing; var bp := m.ball.pos; var f := Court.flat(bp)
 	var to := m.players[q.to]
-	if f.distance_to(to.pos) < 0.62 and bp.y < to.reach + to.y + 0.1 and m.free_age > 3:
+	var got := 9.0                    # when the receiver has it; a defender who is there first, or at the same moment, gets his hand in
+	if f.distance_to(to.pos) < 0.62 and bp.y < to.reach + to.y + 0.1 and m.free_age > 3: got = _entry(start, bp, to.pos, 0.62, to.reach + to.y + 0.1)
+	var team := m.players[q.by].team; var best: PlayerSim = null; var br := 0.0; var bu := got
+	for o in m.opp_team(team):
+		if m.fumble_lock.get(o.id, 0) > m.tick or o.air and o.act != Act.BLOCK or o.act in [Act.STUMBLE, Act.FALL]: continue
+		var alert: bool = o.intent.alert or o.act == Act.STEAL or m.free_age > 17
+		var rr: float = (0.50 + 0.22 * (o.data.steal - 40) / 50.0) if alert else 0.36
+		if f.distance_to(o.pos) > rr or bp.y > o.reach + o.y: continue
+		var u := _entry(start, bp, o.pos, rr, o.reach + o.y)
+		if u < bu or best == null and u <= bu + 6e-5:          # the same microsecond is the same moment
+			best = o; br = rr; bu = u
+	if best == null and got <= 1.0:
 		var assist: int = q.by
 		give(m, to)
 		if to.act == Act.NONE: to.start(Act.CATCH)          # a player still landing keeps the data of that action
@@ -342,22 +389,13 @@ static func _pass_flight(m: MatchSim) -> void:
 		m.passing = {"last": assist, "to_": to.id, "at": m.tick}
 		m.emit("CATCH", to.id, {"from": assist})
 		return
-	var team := m.players[q.by].team
-	for o in m.opp_team(team):
-		if m.fumble_lock.get(o.id, 0) > m.tick or o.air and o.act != Act.BLOCK or o.act in [Act.STUMBLE, Act.FALL]: continue
-		var l := f.distance_to(o.pos)
-		var alert: bool = o.intent.alert or o.act == Act.STEAL or m.free_age > 17
-		var rr: float = (0.50 + 0.22 * (o.data.steal - 40) / 50.0) if alert else 0.36
-		if l > rr or bp.y > o.reach + o.y: continue
-		if o.seen_pass == q.tick: continue
-		o.seen_pass = q.tick          # one chance per defender and pass
-		if l < rr * 0.62 or o.act == Act.STEAL:
-			m.stats[o.id].stl += 1; m.stats[q.by].tov += 1
-			gain(m, o, "INTERCEPT"); return
-		m.stats[q.by].tov += 0
-		m.last_touch = o.id
+	if best != null:
+		if f.distance_to(best.pos) < br * 0.62 or best.act == Act.STEAL:
+			m.stats[best.id].stl += 1; m.stats[q.by].tov += 1
+			gain(m, best, "INTERCEPT"); return
+		m.last_touch = best.id
 		var v := m.ball.vel * 0.25 + Vector3(m.rng.randf_range(-2, 2), 1.5, m.rng.randf_range(-2, 2))
-		m.passing = {}; set_free(m, B.LOOSE, v); m.emit("DEFLECT", o.id); return
+		m.passing = {}; set_free(m, B.LOOSE, v); m.emit("DEFLECT", best.id); return
 	if m.ball.hit_floor and q.kind != 2 or m.free_age > q.T + 25: m.bstate = B.LOOSE; m.passing = {}
 
 static func can_reach(m: MatchSim, p: PlayerSim) -> bool:

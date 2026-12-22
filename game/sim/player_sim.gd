@@ -28,7 +28,9 @@ var shuffle := 0.70                # share of the top speed in a defensive stanc
 var cut := 1.0                     # braking and change of direction (agility)
 # motion
 var pos := Vector2.ZERO
+var was := Vector2.ZERO            # position at the start of the tick
 var vel := Vector2.ZERO
+var ran := Vector2.ZERO            # velocity before contact; in the air the one he took off with
 var face := 0.0
 var y := 0.0
 var vy := 0.0
@@ -77,8 +79,10 @@ func total(a: int) -> int: var q: Array = TIMING[a]; return q[0] + q[1] + q[2]
 
 func start(a: int, i := {}) -> void:
 	act = a; t = 0; info = i; act_len = i.get("len", total(a))
-	stamina = maxf(0.0, stamina - TIMING[a][3])
+	if a != Act.SHOT and not i.get("wait", false): pay(a)          # a queued action costs nothing until it starts, a shot until the jump
 	hands_up = false; screening = false; screen_set = 0
+
+func pay(a: int) -> void: stamina = maxf(0.0, stamina - TIMING[a][3])
 
 func finish() -> void:
 	act = Act.NONE; t = 0; info = {}
@@ -94,7 +98,7 @@ func hand(up := true) -> Vector3:
 
 func top_speed(has_ball: bool) -> float:
 	var v := vmax * (carry if has_ball else 1.0) * (1.0 - 0.06 * tired())
-	if not intent.sprint or stamina <= 1.0: v *= 0.72
+	if not intent.sprint: v *= 0.72
 	if stance: v = minf(v, vmax * shuffle)
 	if slow > 0: v *= 0.45
 	return v
@@ -123,4 +127,5 @@ func motor(want: Vector2, look: float, turn := 14.0, brake := 11.2) -> void:
 	if slow > 0: slow -= 1
 	var s := vel.length()
 	if intent.sprint and s > vmax * 0.6: stamina = maxf(0.0, stamina - 8.0 * dt)
+	elif hands_up: stamina = maxf(0.0, stamina - 2.0 * dt)
 	else: stamina = minf(100.0, stamina + (10.0 if s < 0.5 else 6.0) * dt)
