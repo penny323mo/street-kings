@@ -6,7 +6,7 @@ var setup := {}                            # home, away, seed, opts
 var log := PackedFloat64Array()
 var n := 0
 var ticks := 0
-var marks: Array = []                      # {tick, score, title, who}
+var marks: Array = []                      # {tick, v: weight, k: key of its name in text.gd (mark.*), win, who}
 
 func begin(home: Array, away: Array, seed_: int, opts: Dictionary) -> void:
 	setup = {"home": home.duplicate(true), "away": away.duplicate(true), "seed": seed_, "opts": opts.duplicate()}; n = home.size() + away.size(); log.clear(); marks.clear(); ticks = 0
@@ -20,21 +20,25 @@ func intents(t: int, its: Array) -> void:                       # t counts from 
 		var o := (t * n + i) * W; var it: Intent = its[i]; var b := int(log[o + 2]); it.move = Vector2(log[o], log[o + 1]); it.sprint = b & 1; it.shoot = b & 2; it.pass_ball = b & 4; it.guard = b & 8; it.call_screen = b & 16; it.alert = b & 32
 		it.pass_kind = int(log[o + 3]); it.pass_to = int(log[o + 4]); it.skill = int(log[o + 5]); it.sub_ms = log[o + 6]
 func note(e: Dictionary, s: MatchSim) -> void:
-	var v := 0.0; var t := ""
+	var v := 0.0; var k := ""; var win := false
 	match e.type:
 		"BASKET":
 			if e.has("loose") or e.who < 0: return
-			if e.get("kind", 0) == PlayerSim.Act.DUNK: v = 5.0; t = "入樽"
-			elif e.pts >= 3: v = 3.0; t = "三分"
-			elif e.get("assist", -1) >= 0: v = 1.6; t = "妙傳入球"
-			else: v = 1.0; t = "入球"
-			if s.phase == MatchSim.Phase.OVER: v += 4.0; t = "致勝" + t
-		"BLOCK": v = 3.0; t = "封阻"
-		"ANKLES": v = 3.6; t = "晃倒"
-		"AND_ONE": v = 3.5; t = "入球兼犯規"
+			if e.get("kind", 0) == PlayerSim.Act.DUNK: v = 5.0; k = "dunk"
+			elif e.pts >= 3: v = 3.0; k = "three"
+			elif e.get("assist", -1) >= 0: v = 1.6; k = "assist"
+			else: v = 1.0; k = "basket"
+			if s.phase == MatchSim.Phase.OVER: v += 4.0; win = true
+		"BLOCK": v = 3.0; k = "block"
+		"ANKLES": v = 3.6; k = "ankles"
+		"AND_ONE": v = 3.5; k = "and_one"
 		_: return
 	if e.who == 0: v += 1.5
-	marks.append({"tick": s.tick, "v": v, "t": t, "who": e.who})
+	marks.append({"tick": s.tick, "v": v, "k": k, "win": win, "who": e.who})
+## Name of a highlight now, in the language of now. Clips of the breakdown and bundles of earlier versions bring their own words in "t".
+static func title(m: Dictionary) -> String:
+	if not m.has("k"): return m.get("t", "")
+	var t := Tx.s("mark." + m.k); return Tx.s("mark.win", [t]) if m.win else t
 func best(k := 3) -> Array:
 	var l := marks.duplicate(); l.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.v > b.v); var out: Array = []
 	for m in l:

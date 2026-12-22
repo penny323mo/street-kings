@@ -7,7 +7,7 @@ var view: MatchView
 var pops: Array = []                        # call-outs: {t, text, sub, col, big}
 var tags: Array = []                        # world labels: {t, pos, text, col}
 var timing := {}                            # last release: {t, tc, ms}
-var names := ["我方", "對手"]
+var names := ["", ""]                      # set by Main in the current language
 var bump := [0.0, 0.0]
 var show_timing := true
 var training := false
@@ -26,6 +26,7 @@ func pop(text: String, sub := "", col := Kit.MIST, big := false, dur := 1.5) -> 
 	pops.append({"t": 0.0, "d": dur, "text": text, "sub": sub, "col": col, "big": big})
 	while pops.size() > 2: pops.pop_front()
 
+func _name(i: int) -> String: return Roster.title(run.sim.players[i].data.id)
 func _tag(id: int, text: String, col: Color) -> void: tags.append({"t": 0.0, "id": id, "text": text, "col": col})
 
 func _on(e: Dictionary) -> void:
@@ -33,30 +34,29 @@ func _on(e: Dictionary) -> void:
 	match e.type:
 		"BASKET":
 			bump[e.team] = 1.0
-			if e.has("loose"): pop("入球", "", Kit.TEAM[e.team]); return
-			var nm: String = s.players[e.who].data.name; var sub := nm + "　＋%d" % e.pts
-			if e.assist >= 0: sub += "　助攻 " + s.players[e.assist].data.name
-			if e.kind == PlayerSim.Act.DUNK: pop("入樽！", sub, Kit.TEAM[e.team], true)
-			elif e.pts >= 3: pop("三分中！", sub, Kit.TEAM[e.team], true)
-			elif e.kind == PlayerSim.Act.LAYUP: pop("上籃得手", sub, Kit.TEAM[e.team])
-			else: pop("穿針入網" if e.swish else "入球", sub, Kit.TEAM[e.team])
+			if e.has("loose"): pop(Tx.s("pop.basket"), "", Kit.TEAM[e.team]); return
+			var sub := Tx.s("pop.scorer", [_name(e.who), e.pts]) if e.assist < 0 else Tx.s("pop.assist", [_name(e.who), e.pts, _name(e.assist)])
+			if e.kind == PlayerSim.Act.DUNK: pop(Tx.s("pop.dunk"), sub, Kit.TEAM[e.team], true)
+			elif e.pts >= 3: pop(Tx.s("pop.three"), sub, Kit.TEAM[e.team], true)
+			elif e.kind == PlayerSim.Act.LAYUP: pop(Tx.s("pop.layup"), sub, Kit.TEAM[e.team])
+			else: pop(Tx.s("pop.swish") if e.swish else Tx.s("pop.basket"), sub, Kit.TEAM[e.team])
 		"SHOT": if e.who == me: timing = {"t": 0.0, "tc": e.tc, "ms": e.ms, "c": e.c}
-		"BLOCK": pop("封阻！", s.players[e.who].data.name, Kit.TEAM[s.players[e.who].team], true, 1.1)
-		"STEAL": _tag(e.who, "抄截", Kit.GOLD)
-		"ANKLES": pop("晃倒！", s.players[e.who].data.name, Kit.GOLD, true, 1.1)
-		"AND_ONE": pop("入球兼犯規", "＋1", Kit.GOLD, true)
-		"FOUL": pop("犯規", "%s　全隊第 %d 次" % [s.players[e.who].data.name, e.count], Kit.MIST)
-		"BONUS": pop("罰分", "全隊犯規達 5 次，對方＋1", Kit.GOLD)
-		"VIOLATION": pop("24 秒" if false else "進攻超時", "交換球權", Kit.RED)
-		"OUT": pop("出界", "", Kit.MIST, false, 0.9)
-		"HORN": pop("時間到", "", Kit.GOLD)
-		"OVERTIME": pop("加時", "先入球者勝", Kit.GOLD, true, 2.0)
-		"CLEARED": if e.who == me: _tag(me, "可以進攻", Kit.TEAL)
-		"GAIN": if e.change and s.players[e.who].team == 0 and not s.cleared: _tag(e.who, "帶出三分線", Kit.GOLD)
+		"BLOCK": pop(Tx.s("pop.block"), _name(e.who), Kit.TEAM[s.players[e.who].team], true, 1.1)
+		"STEAL": _tag(e.who, Tx.s("tag_.steal"), Kit.GOLD)
+		"ANKLES": pop(Tx.s("pop.ankles"), _name(e.who), Kit.GOLD, true, 1.1)
+		"AND_ONE": pop(Tx.s("pop.and_one"), Tx.s("plus", [1]), Kit.GOLD, true)
+		"FOUL": pop(Tx.s("pop.foul"), Tx.s("pop.foul_n", [_name(e.who), e.count]), Kit.MIST)
+		"BONUS": pop(Tx.s("pop.bonus"), Tx.s("pop.bonus_d"), Kit.GOLD)
+		"VIOLATION": pop(Tx.s("pop.violation"), Tx.s("pop.violation_d"), Kit.RED)
+		"OUT": pop(Tx.s("pop.out"), "", Kit.MIST, false, 0.9)
+		"HORN": pop(Tx.s("pop.horn"), "", Kit.GOLD)
+		"OVERTIME": pop(Tx.s("pop.overtime"), Tx.s("pop.overtime_d"), Kit.GOLD, true, 2.0)
+		"CLEARED": if e.who == me: _tag(me, Tx.s("tag_.cleared"), Kit.TEAL)
+		"GAIN": if e.change and s.players[e.who].team == 0 and not s.cleared: _tag(e.who, Tx.s("tag_.clear"), Kit.GOLD)
 		"REJECTED":
-			if e.who == me: _tag(me, {"CLEAR": "先帶出三分線", "NO_DRIBBLE": "不能再運球", "TIRED": "體力不足", "NO_TARGET": "沒有隊友"}.get(e.why, "未能執行"), Kit.GREY)
-		"CALL": if e.who != me: _tag(e.who, "傳球！", Kit.MIST)
-		"SCREEN_CALL": _tag(e.who, "掩護", Kit.MIST)
+			if e.who == me: _tag(me, Tx.s("no." + (e.why if e.why in ["CLEAR", "NO_DRIBBLE", "TIRED", "NO_TARGET"] else "other")), Kit.GREY)
+		"CALL": if e.who != me: _tag(e.who, Tx.s("tag_.call"), Kit.MIST)
+		"SCREEN_CALL": _tag(e.who, Tx.s("tag_.screen"), Kit.MIST)
 
 func _process(dt: float) -> void:
 	for p in pops: p.t += dt
@@ -81,8 +81,8 @@ func _draw() -> void:
 	var s := Kit.safe(self); var r := pause_rect()
 	Kit.panel(self, r, Color(Kit.INK, 0.75)); for k in 2: draw_rect(Rect2(r.get_center() + Vector2(-9 + k * 11, -9), Vector2(6, 18)), Kit.MIST)
 	if hint != "":
-		var w := 640.0; var b := Rect2(size.x / 2 - w / 2, s.position.y + 78, w, 62); Kit.panel(self, b, Color(Kit.INK, 0.86), 0.18); Kit.panel(self, Rect2(b.position, Vector2(16, b.size.y)), Kit.GOLD if hint_done <= 0.0 else Kit.TEAL, 0.18)
-		Kit.text(self, hint, b.get_center() + Vector2(6, 0), 22, Kit.MIST)
+		var w := clampf(Kit.width(hint, 22) + 60.0, 640.0, s.size.x); var b := Rect2(size.x / 2 - w / 2, s.position.y + 78, w, 62); Kit.panel(self, b, Color(Kit.INK, 0.86), 0.18); Kit.panel(self, Rect2(b.position, Vector2(16, b.size.y)), Kit.GOLD if hint_done <= 0.0 else Kit.TEAL, 0.18)
+		Kit.text(self, hint, b.get_center() + Vector2(6, 0), 22, Kit.MIST, null, 1, 0, Kit.INK, w - 50.0)
 	if fps_on: Kit.text(self, "%d FPS" % Engine.get_frames_per_second(), Vector2(s.position.x + 64, s.position.y + 22), 18, Kit.MIST, Kit.num, 0, 4)
 
 func _score() -> void:
@@ -91,12 +91,12 @@ func _score() -> void:
 	for t in 2:
 		var sg := -1.0 if t == 0 else 1.0; var r := Rect2(c + (-268.0 if t == 0 else 62.0), y, 206, 50)
 		Kit.panel(self, r, Color(Kit.INK, 0.95), 0.25 * -sg if false else 0.25); Kit.panel(self, Rect2(r.position + Vector2(0 if t == 0 else 196, 0), Vector2(22 if t == 0 else 10, 50)), Kit.TEAM[t], 0.25)
-		Kit.text(self, names[t], Vector2(r.get_center().x + sg * 30, r.get_center().y), 20, Kit.MIST)
+		Kit.text(self, names[t], Vector2(r.get_center().x + sg * 30, r.get_center().y), 20, Kit.MIST, null, 1, 0, Kit.INK, 116.0)
 		var big := int(38 + 14 * bump[t]); Kit.text(self, str(m.score[t]), Vector2(r.get_center().x - sg * 60, r.get_center().y + 1), big, Kit.GOLD if bump[t] > 0.0 else Color.WHITE, Kit.num)
 		for f in mini(m.fouls[t], 5): draw_circle(Vector2(r.position.x + 40 + f * 11, r.end.y + 9), 3.6, Kit.RED if m.fouls[t] >= 5 else Kit.GOLD)
 	var k := Rect2(c - 62, y - 4, 124, 58); Kit.panel(self, k, Kit.MIST, 0.25)
-	Kit.text(self, "加時" if m.overtime else clock_text(m.clock), k.get_center() + Vector2(0, -7), 32 if not m.overtime else 24, Kit.INK, Kit.num if not m.overtime else Kit.bold)
-	Kit.text(self, "先到 %d 分" % m.target if m.target > 0 else "計時賽", k.get_center() + Vector2(0, 18), 12, Color(Kit.INK, 0.7))
+	Kit.text(self, Tx.s("hud.overtime") if m.overtime else clock_text(m.clock), k.get_center() + Vector2(0, -7), 32 if not m.overtime else 24, Kit.INK, Kit.num if not m.overtime else Kit.bold)
+	Kit.text(self, Tx.s("first_to", [m.target]) if m.target > 0 else Tx.s("hud.timed"), k.get_center() + Vector2(0, 18), 12, Color(Kit.INK, 0.7))
 	if m.use_shot_clock and m.phase == MatchSim.Phase.LIVE:
 		var sc := m.shot_clock; var hot := sc <= 4.0; var q := Rect2(c - 28, y + 60, 56, 34); Kit.panel(self, q, Kit.RED if hot else Color(Kit.INK, 0.85), 0.25)
 		Kit.text(self, str(ceili(sc)), q.get_center(), 27 if not hot else 30, Color.WHITE, Kit.num)
@@ -115,17 +115,21 @@ func _markers() -> void:
 			_meter(p, ch, k)
 		elif p.team == 0 or run.human < 0:
 			draw_circle(top + Vector2(0, -5), 4.5, Kit.INK); draw_circle(top + Vector2(0, -5), 3.2, col)
-			if p.calling > 0 and m.offense == p.team: Kit.text(self, "！", top + Vector2(0, -20), 24, Kit.GOLD, null, 1, 5)
+			if p.calling > 0 and m.offense == p.team: Kit.text(self, "!", top + Vector2(0, -20), 24, Kit.GOLD, null, 1, 5)
 		else: var tr := PackedVector2Array([top + Vector2(-6, -9), top + Vector2(6, -9), top + Vector2(0, -1)]); draw_colored_polygon(tr, Kit.INK); draw_colored_polygon(PackedVector2Array([top + Vector2(-4, -8), top + Vector2(4, -8), top + Vector2(0, -3)]), col)
 	if run.human >= 0:                                    # own player outside the picture
 		var f := cam.unproject_position(view.chars[run.human].position + Vector3(0, 1, 0)); var v := get_viewport_rect().grow(-30)
 		if not v.has_point(f): var q := f.clamp(v.position, v.end); draw_circle(q, 15, Kit.INK); draw_circle(q, 11, Kit.GOLD)
-	for t in tags: var at := cam.unproject_position(view.chars[t.id].position + Vector3(0, view.chars[t.id].height + 0.42 + t.t * 0.3, 0)); Kit.text(self, t.text, at, int(20 * big_text), Color(t.col, minf(1.0, (0.9 - t.t) * 4.0)), null, 1, 6)
+	for t in tags: var at := _in(cam.unproject_position(view.chars[t.id].position + Vector3(0, view.chars[t.id].height + 0.42 + t.t * 0.3, 0)), Kit.width(t.text, int(20 * big_text)), 0.5); Kit.text(self, t.text, at, int(20 * big_text), Color(t.col, minf(1.0, (0.9 - t.t) * 4.0)), null, 1, 6)
 	if not timing.is_empty() and show_timing:
 		var at := cam.unproject_position(view.chars[run.human].position + Vector3(0, view.chars[run.human].height * 0.6, 0)) + Vector2(92, -30 - 26 * timing.t); var tc: int = timing.tc
-		var s: String = ["完美出手", "不錯", "太急" if timing.ms < 0 else "太遲"][tc]; var c: Color = [Kit.GOLD, Kit.MIST, Color("ff8a78")][tc]; Kit.text(self, s, at, int((26 if tc == 0 else 21) * big_text), Color(c, minf(1.0, (1.1 - timing.t) * 4.0)), null, 0, 7)
-		if tc == 1: Kit.text(self, "略早" if timing.ms < -2 else ("略遲" if timing.ms > 2 else ""), at + Vector2(0, 24), 15, Color(Kit.MIST, minf(1.0, (1.1 - timing.t) * 4.0)), null, 0, 5)
-		if timing.c > 0.45: Kit.text(self, "受干擾", at + Vector2(0, 24 if tc != 1 else 44), 15, Color(Kit.MIST, minf(1.0, (1.1 - timing.t) * 4.0)), null, 0, 5)
+		var s: String = [Tx.s("shot.perfect"), Tx.s("shot.good"), Tx.s("shot.early") if timing.ms < 0 else Tx.s("shot.late")][tc]; at = _in(at, maxf(Kit.width(s, int(26 * big_text)), 90.0), 0.0); var c: Color = [Kit.GOLD, Kit.MIST, Color("ff8a78")][tc]; Kit.text(self, s, at, int((26 if tc == 0 else 21) * big_text), Color(c, minf(1.0, (1.1 - timing.t) * 4.0)), null, 0, 7)
+		if tc == 1: Kit.text(self, Tx.s("shot.bit_early") if timing.ms < -2 else (Tx.s("shot.bit_late") if timing.ms > 2 else ""), at + Vector2(0, 24), 15, Color(Kit.MIST, minf(1.0, (1.1 - timing.t) * 4.0)), null, 0, 5)
+		if timing.c > 0.45: Kit.text(self, Tx.s("shot.contest"), at + Vector2(0, 24 if tc != 1 else 44), 15, Color(Kit.MIST, minf(1.0, (1.1 - timing.t) * 4.0)), null, 0, 5)
+
+## Keeps a text of width w inside the safe area. k: how much of it lies left of the point.
+func _in(at: Vector2, w: float, k: float) -> Vector2:
+	var s := Kit.safe(self); return Vector2(clampf(at.x, s.position.x + w * k, maxf(s.position.x + w * k, s.end.x - w * (1.0 - k))), at.y)
 
 func _meter(p: PlayerSim, ch: Vector3, k: float) -> void:
 	if not show_timing or p.act != PlayerSim.Act.SHOT or p.info.get("wait", false) or p.info.has("rel"): return
@@ -139,7 +143,7 @@ func _pops() -> void:
 	if hint != "": y += 40
 	for p in pops:
 		var a := clampf(p.t * 9.0, 0.0, 1.0) * clampf((p.d - p.t) * 5.0, 0.0, 1.0); var z: int = int((50 if p.big else 32) * big_text * (1.0 + 0.35 * maxf(0.0, 1.0 - p.t * 8.0)))
-		var w := Kit.bold.get_string_size(p.text, HORIZONTAL_ALIGNMENT_LEFT, -1, z).x + 70; var c := Vector2(size.x * 0.765 + (1.0 - a) * 40, y)
+		var w := Kit.bold.get_string_size(p.text, HORIZONTAL_ALIGNMENT_LEFT, -1, z).x + 70; var c := _in(Vector2(size.x * 0.765, y), maxf(w, Kit.width(p.sub, 18)), 0.5) + Vector2((1.0 - a) * 40, 0)
 		if p.big: Kit.panel(self, Rect2(c.x - w / 2, c.y - z * 0.62, w, z * 1.24), Color(Kit.INK, 0.72 * a), 0.3); Kit.panel(self, Rect2(c.x - w / 2, c.y + z * 0.62, w * 0.9, 5), Color(p.col, a), 0.3)
 		Kit.text(self, p.text, c, z, Color(p.col if p.big else Color.WHITE, a), null, 1, 0 if p.big else 8, Color(Kit.INK, a))
 		if p.sub != "": Kit.text(self, p.sub, c + Vector2(0, z * 0.62 + 22), 18, Color(Kit.MIST, a), null, 1, 6, Color(Kit.INK, a))

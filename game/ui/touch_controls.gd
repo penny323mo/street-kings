@@ -84,7 +84,7 @@ func _process(dt: float) -> void:
 	for k in flash: flash[k] = maxf(0.0, flash[k] - dt * 4.0)
 	queue_redraw()
 
-const LABEL := {"ball": ["投籃", "傳球", "花式", "衝刺", "掩護"], "mate": ["—", "要球", "設擋", "衝刺", "—"], "def": ["封阻", "抄截", "防守", "衝刺", "—"], "loose": ["搶板", "撥球", "卡位", "衝刺", "—"]}
+const LABEL := {"ball": ["shoot", "pass", "skill", "sprint", "screen"], "mate": ["", "call", "set", "sprint", ""], "def": ["block", "steal", "guard", "sprint", ""], "loose": ["board", "tip", "box", "sprint", ""]}      # touch.* in text.gd
 func _draw() -> void:
 	var u := unit(); var s := spots(); var w := get_viewport_rect().size
 	var o := stick_o if stick_id >= 0 else Vector2((w.x - 20 * u) if flip else Kit.safe(self).position.x + 17 * u, w.y - 22 * u)
@@ -94,9 +94,9 @@ func _draw() -> void:
 	var i := 0
 	for k: String in NAMES:
 		var t: String = LABEL[mode if LABEL.has(mode) else "ball"][i]; i += 1
-		if t == "—": continue
+		if t == "": continue
 		var c: Vector2 = s[k][0]; var r: float = s[k][1]; var p := on(k); var col := Kit.ORANGE if k == "shoot" else (Kit.TEAL if k == "pass" else Kit.INK)
 		if p: r *= 0.93
 		draw_circle(c, r, Color(col, alpha * (1.25 if p else 0.85))); draw_arc(c, r, 0, TAU, 40, Color(Kit.GOLD if p else Kit.MIST, minf(1.0, alpha * 1.3)), 0.35 * u, true)
 		if flash.get(k, 0.0) > 0.0: draw_arc(c, r + (1.0 - flash[k]) * 4.0 * u, 0, TAU, 40, Color(Kit.GOLD, flash[k]), 0.5 * u, true)
-		Kit.text(self, t, c, int(r * 0.52), Color(Kit.MIST, 0.95))
+		Kit.text(self, Tx.s("touch." + t), c, int(r * 0.52), Color(Kit.MIST, 0.95), null, 1, 0, Kit.INK, r * 1.7)
