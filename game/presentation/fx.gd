@@ -18,16 +18,27 @@ static func soft() -> GradientTexture2D:
 		_soft = GradientTexture2D.new(); _soft.width = 32; _soft.height = 32; _soft.fill = GradientTexture2D.FILL_RADIAL; _soft.fill_from = Vector2(0.5, 0.5); _soft.fill_to = Vector2(1.0, 0.5)
 		var g := Gradient.new(); g.set_color(0, Color.WHITE); g.set_color(1, Color(1, 1, 1, 0)); g.add_point(0.55, Color.WHITE); _soft.gradient = g
 	return _soft
-func _ready() -> void: trail.mesh = im; trail.material_override = _unlit(Color.WHITE, true); trail.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(trail)
+## The engine throws a shader away with its last material and compiles it again at the next spark, which stops the picture for 0.1 s in a browser.
+## So the first material of every kind that is really drawn stays alive (one that was never drawn has no shader and holds nothing),
+## and warm() draws each of them once, invisible, before play starts.
+static var _keep := {}
+static func _hold(kind: String, m: StandardMaterial3D) -> StandardMaterial3D:
+	if not _keep.has(kind): _keep[kind] = m
+	return m
+static func _spark(c: Color) -> StandardMaterial3D: var m := _unlit(c); m.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES; m.albedo_texture = soft(); return m
+func warm(at: Vector3) -> void:
+	var was := on; on = true; var none := Color(1, 1, 1, 0); burst(at, none, 4, 0.1, 0.02, 0.0, 0.3); ring(at, none, 0.2); line(at, Vector3(0, 0.05, 0), Vector3.ZERO, 0.01, none, 0.3); on = was
+func _ready() -> void:
+	trail.mesh = im; trail.material_override = _hold("line", _unlit(Color.WHITE, true)); trail.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(trail)
 
 func burst(at: Vector3, col: Color, n: int, speed: float, size := 0.07, up := 0.4, life := 0.5) -> void:
 	if not on: return
 	var p := CPUParticles3D.new(); p.one_shot = true; p.explosiveness = 1.0; p.amount = n; p.lifetime = life; p.direction = Vector3(0, up, 0.3); p.spread = 90.0; p.initial_velocity_min = speed * 0.4; p.initial_velocity_max = speed; p.gravity = Vector3(0, -7, 0); p.scale_amount_min = 0.4; p.scale_amount_max = 1.0
-	var c := Curve.new(); c.add_point(Vector2(0, 1)); c.add_point(Vector2(1, 0)); p.scale_amount_curve = c; var q := QuadMesh.new(); q.size = Vector2(size, size); p.mesh = q; p.layers = 3; var m := _unlit(col); m.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES; m.albedo_texture = soft(); q.material = m
+	var c := Curve.new(); c.add_point(Vector2(0, 1)); c.add_point(Vector2(1, 0)); p.scale_amount_curve = c; var q := QuadMesh.new(); q.size = Vector2(size, size); p.mesh = q; p.layers = 3; var m := _hold("spark", _spark(col)); q.material = m
 	add_child(p); p.position = at; p.emitting = true; get_tree().create_timer(life + 0.2, false).timeout.connect(p.queue_free)
 func ring(at: Vector3, col: Color, r := 1.4) -> void:
 	if not on: return
-	var t := TorusMesh.new(); t.inner_radius = 0.92; t.outer_radius = 1.0; t.rings = 36; t.ring_segments = 4; var i := MeshInstance3D.new(); i.mesh = t; i.material_override = _unlit(col); i.layers = 3 if r < 1.0 else 1; i.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(i); i.position = at; rings.append([i, 0.0, r, col])
+	var t := TorusMesh.new(); t.inner_radius = 0.92; t.outer_radius = 1.0; t.rings = 36; t.ring_segments = 4; var i := MeshInstance3D.new(); i.mesh = t; i.material_override = _hold("ring", _unlit(col)); i.layers = 3 if r < 1.0 else 1; i.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(i); i.position = at; rings.append([i, 0.0, r, col])
 
 ## Thin bright lines, each with its own path: {p: middle, d: half length vector, v: speed, w, c, t, life}. All in one mesh.
 var lines: Array = []

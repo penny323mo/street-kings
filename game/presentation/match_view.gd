@@ -27,6 +27,11 @@ func _close_up() -> void:
 	var c := Camera3D.new(); c.cull_mask = CLOSE; c.fov = 21.0; c.near = 0.1; c.far = 12.0; var en := Environment.new(); en.background_mode = Environment.BG_CLEAR_COLOR; en.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR; en.ambient_light_color = Color.WHITE; en.ambient_light_energy = 0.75; c.environment = en
 	close.add_child(c); c.current = true; c.look_at_from_position(Vector3(0.75, 2.62, 2.75), Vector3(0, 2.86, 0))
 	ball.layers |= CLOSE; fx.trail.layers |= CLOSE; for q: Node in hoop.rim_node.get_children() + [hoop.net]: if q is MeshInstance3D: q.layers |= CLOSE
+var warming := 12                          # frames in which everything a basket needs is drawn once, unseen, so that the first one does not stutter
+func _warm() -> void:
+	var at := Vector3(0, Court.HOOP_Y - 0.2, 0); close.render_target_update_mode = SubViewport.UPDATE_ALWAYS; fx.warm(at)
+	var speck := MeshInstance3D.new(); speck.mesh = ball.mesh; speck.material_override = ball.material_override; speck.layers = CLOSE; speck.scale = Vector3.ONE * 0.01; add_child(speck); speck.position = at   # the ball as the close-up draws it, one millimetre wide
+	get_tree().create_timer(0.5, false).timeout.connect(speck.queue_free)
 func show_close(k: String) -> void:
 	if not fx.on or not cine.is_empty(): return
 	close_k = k; close_t = 0.0; close.render_target_update_mode = SubViewport.UPDATE_ALWAYS
@@ -54,7 +59,7 @@ func setup(r: MatchRunner) -> void:
 	var m := ShaderMaterial.new(); m.shader = preload("res://shaders/ball.gdshader"); ball.material_override = m; add_child(ball)
 	ball_shadow = blob(0.20, 0.55); add_child(ball_shadow)
 	cam.fov = FOV; cam.near = 0.1; cam.far = 160; add_child(cam); cam.current = true
-	_close_up(); auto.chars = chars; add_child(auto); auto.extras.call_deferred()
+	_close_up(); _warm(); auto.chars = chars; add_child(auto); auto.extras.call_deferred()
 	run.happened.connect(_event)
 
 func ball_skin(id: String) -> void:
@@ -101,7 +106,8 @@ func _process(dt: float) -> void:
 	hoop.step(bp, v if sim.owner < 0 else Vector3.ZERO, dt)
 	_camera(bp, dt)
 	aura_t += dt; close_t += dt
-	if close_t > CLOSE_LEN and close.render_target_update_mode != SubViewport.UPDATE_DISABLED: close.render_target_update_mode = SubViewport.UPDATE_DISABLED
+	warming -= 1
+	if close_t > CLOSE_LEN and warming <= 0 and close.render_target_update_mode != SubViewport.UPDATE_DISABLED: close.render_target_update_mode = SubViewport.UPDATE_DISABLED
 	if aura_t > 0.035: aura_t = 0.0; for p in sim.players: if p.ult > 0: fx.aura(chars[p.id].position, Ult.kind(p))
 	fx.step(bp, cam, dt)
 
