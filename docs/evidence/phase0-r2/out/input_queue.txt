@@ -1,0 +1,14 @@
+PASS shoot at tick 5, held: starts at the catch, tick 27 [(5, 'SHOOT', 'QUEUED'), (27, 'SHOOT', 'STARTED')]
+PASS shoot at tick 5, let go at 15: withdrawn, never a surprise shot [(5, 'SHOOT', 'QUEUED'), (15, 'SHOOT', 'CANCELLED_BY_RELEASE')]
+PASS shoot then pass: last press wins [(5, 'SHOOT', 'QUEUED'), (12, 'SHOOT', 'REPLACED'), (12, 'PASS', 'QUEUED'), (27, 'PASS', 'STARTED')]
+PASS shoot and pass in the same tick: shoot wins, pass is told so [(9, 'SHOOT', 'QUEUED'), (9, 'PASS', 'REJECTED_SAME_TICK'), (27, 'SHOOT', 'STARTED')]
+PASS stolen at 18: queue cleared, nothing fires later [(5, 'SHOOT', 'QUEUED'), (18, 'SHOOT', 'CLEARED_LOST_BALL')]
+PASS steal and press in the same tick: no ball [(18, 'PASS', 'REJECTED_NO_BALL')]
+PASS hard stop and cut while queued: feet now, shot at the catch [(5, 'SHOOT', 'QUEUED'), (8, 'FEET', 'NOW'), (20, 'FEET', 'NOW'), (27, 'SHOOT', 'STARTED')]
+PASS late catch +2: queue waits for the real catch [(5, 'SHOOT', 'QUEUED'), (29, 'SHOOT', 'STARTED')]
+PASS press before the ball leaves the hand: immediate [(3, 'PASS', 'STARTED')]
+PASS press on the catch tick: immediate [(27, 'SHOOT', 'STARTED')]
+PASS mutant rejected: the 8-tick buffer also applied to the airborne ball (R1 text): shot at tick 5 is lost (7 cases)
+PASS mutant rejected: queue survives a steal (1 cases)
+touch zones on 844x390 pt: old stick zone 0-40% overlapped the central band (27.5-72.5%) by 12.5% = 106 pt; new spawn zone 47-232 pt = 185 pt usable; right zone needs 56+10+72 = 138 pt of 185
+ALL PASS

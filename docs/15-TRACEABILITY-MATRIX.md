@@ -1,6 +1,6 @@
 # 15 — Requirements Traceability Matrix
 
-版本 0.1｜2026-12-22｜97 項需求。與 `02-MASTER-REQUIREMENTS.md` 由同一份資料產生。
+版本 0.2-R2（PROPOSED）｜2026-12-22｜97 項需求。與 `02-MASTER-REQUIREMENTS.md` 由同一份資料產生：`evidence/phase0-r2/gen/`。
 
 「Evidence」一欄目前表示**所需**證據等級；除 Phase 0 基礎設施外沒有任何證據存在。P2–P8 的細 task 會在該 Phase 前重新基線化。
 
@@ -22,17 +22,17 @@
 | REQ-CORE-014 自創角色與成長 | P1 | P5 | 01A §4–5 | Progression | P5 WBS | TC-CORE-014 | E1 | PENDING | PENDING |
 | REQ-PHYS-001 自訂籃球 solver | P0 | P1 | 07 §2–3 | BallSolver | P1-T05, P1-T06 | TC-PHYS-001 | E1、E2、E5 | PENDING | PENDING |
 | REQ-PHYS-002 框、板碰撞及防穿透 | P0 | P1 | 07 §3 | BallSolver | P1-T05 | TC-PHYS-002 | E1 | PENDING | PENDING |
-| REQ-PHYS-003 幾何計分及 latch | P0 | P1 | 07 §4 | Scoring | P1-T05 | TC-PHYS-003 | E1 | PENDING | PENDING |
-| REQ-PHYS-004 單一球權 authority | P0 | P1 | 07 §4 | BallAuthority | P1-T07 | TC-PHYS-004 | E1、E2 | PENDING | PENDING |
-| REQ-PHYS-005 釋放連續性 | P0 | P1 | 07 §4 | BallAuthority | P1-T07, P1-T12 | TC-PHYS-005 | E1、E4 | PENDING | PENDING |
+| REQ-PHYS-003 幾何計分及 latch | P0 | P1 | 07 §4; 11 §2 | Scoring,RuleEngine,MatchState | P1-T05 | TC-PHYS-003 | E1 | PENDING | PENDING |
+| REQ-PHYS-004 單一球權 authority | P0 | P1 | 07 §4 | BallAuthority | P1-T07, P1-T20 | TC-PHYS-004 | E1、E2 | PENDING | PENDING |
+| REQ-PHYS-005 釋放連續性 | P0 | P1 | 07 §4,6 | BallAuthority | P1-T07, P1-T10, P1-T11, P1-T12, P1-T13 | TC-PHYS-005 | E1、E4 | PENDING | PENDING |
 | REQ-PHYS-006 Hybrid 投籃模型 | P0 | P1、P2 | 07 §5 | Shooting | P1-T11, P2-T10 | TC-PHYS-006 | E1、E2、E5 | PENDING | PENDING |
-| REQ-PHYS-007 傳球及攔截 | P0 | P3 | 07 §7 | Passing | P3-T03 | TC-PHYS-007 | E1、E2 | PENDING | PENDING |
+| REQ-PHYS-007 傳球及攔截 | P0 | P3 | 07 §7 | Passing | P1-T20（預檢）, P3-T03 | TC-PHYS-007 | E1、E2 | PENDING | PENDING |
 | REQ-PHYS-008 阻攻、抄截、爭球 | P0 | P2 | 07 §4 | BallAuthority | P2-T04, P2-T05 | TC-PHYS-008 | E1 | PENDING | PENDING |
 | REQ-PHYS-009 角色移動及接觸 | P0 | P1、P2 | 07 §8 | CharacterMotor | P1-T04, P2-T03 | TC-PHYS-009 | E1、E4 | PENDING | PENDING |
 | REQ-PHYS-010 運球彈道 | P0 | P1 | 07 §6 | BallAuthority | P1-T10 | TC-PHYS-010 | E1、E4 | PENDING | PENDING |
 | REQ-ANIM-001 標準 humanoid pipeline | P0 | P1 | 06 §2,4 | Animation | P1-T02, P1-T03 | TC-ANIM-001 | E1、E4 | PENDING | PENDING |
 | REQ-ANIM-002 時序由資料主導 | P0 | P1 | 06 §2 | ActionState,Animation | P1-T08 | TC-ANIM-002 | E1 | PENDING | PENDING |
-| REQ-ANIM-003 掌球接觸 | P0 | P1 | 06 §3 | Animation,BallAuthority | P1-T09, P1-T10 | TC-ANIM-003 | E1、E3、E4、E5 | PENDING | PENDING |
+| REQ-ANIM-003 掌球接觸 | P0 | P1 | 06 §3; 07 §6 | Animation,BallAuthority | P1-T09, P1-T10, P1-T21 | TC-ANIM-003 | E1、E3、E4、E5 | PENDING | PENDING |
 | REQ-ANIM-004 腳步 grounding | P0 | P1 | 06 §3 | Animation | P1-T08, P1-T09 | TC-ANIM-004 | E1、E4 | PENDING | PENDING |
 | REQ-ANIM-005 動作取消及銜接 | P0 | P1、P2 | 06 §2–3 | Animation | P1-T08, P2-T02 | TC-ANIM-005 | E1、E4 | PENDING | PENDING |
 | REQ-ANIM-006 跳投 | P0 | P1 | 06 §3 | Animation,Shooting | P1-T11 | TC-ANIM-006 | E1、E3、E4 | PENDING | PENDING |
@@ -61,9 +61,9 @@
 | REQ-ART-006 素材授權紀錄 | P0 | P1 | 10 §5,7 | AssetManagement | P1-T02 | TC-ART-006 | E1、E5 | PENDING | PENDING |
 | REQ-ART-007 角色自訂 | P2 | P5、P6 | 01A §5 | Equipment | P5/P6 WBS | TC-ART-007 | E1、E4 | PENDING | PENDING |
 | REQ-INPUT-001 輸入抽象 | P0 | P1 | 09 §1–3 | InputAbstraction | P1-T04 | TC-INPUT-001 | E1 | PENDING | PENDING |
-| REQ-INPUT-002 iPhone 觸控佈局 | P0 | P1 | 09 §1–2 | InputAbstraction | P1-T14 | TC-INPUT-002 | E3、E4 | PENDING | PENDING |
-| REQ-INPUT-003 投籃 hold-and-release | P0 | P1 | 09 §4 | InputAbstraction,Shooting | P1-T11 | TC-INPUT-003 | E1、E3、E4 | PENDING | PENDING |
-| REQ-INPUT-004 動作 buffer | P1 | P2 | 01 §4 | ActionState | P2-T02 | TC-INPUT-004 | E1 | PENDING | PENDING |
+| REQ-INPUT-002 iPhone 觸控佈局 | P0 | P1 | 09 §1–2 | InputAbstraction | P1-T19, P1-T14 | TC-INPUT-002 | E3、E4 | PENDING | PENDING |
+| REQ-INPUT-003 投籃 hold-and-release | P0 | P1 | 09 §4 | InputAbstraction,Shooting | P1-T11, P1-T14, P1-T21 | TC-INPUT-003 | E1、E3、E4 | PENDING | PENDING |
+| REQ-INPUT-004 動作 buffer 及 queued intent | P1 | P1、P2 | 01 §4; 09 §2.1 | ActionState | P1-T10, P2-T02 | TC-INPUT-004 | E1 | PENDING | PENDING |
 | REQ-INPUT-005 Controller 與鍵鼠 | P1 | P2 | 09 §3 | InputAbstraction | P2-T01 | TC-INPUT-005 | E3、E4 | PENDING | PENDING |
 | REQ-INPUT-006 自訂及輔助操作 | P1 | P5 | 09 §1,8 | InputAbstraction | P5 WBS | TC-INPUT-006 | E3、E4 | PENDING | PENDING |
 | REQ-UI-001 比賽 HUD | P0 | P3 | 09 §1 | UI | P3-T13 | TC-UI-001 | E1、E4 | PENDING | PENDING |
@@ -75,7 +75,7 @@
 | REQ-AUDIO-001 球及動作聲音同步 | P0 | P1 | 09 §6 | Audio | P1-T15 | TC-AUDIO-001 | E2、E3、E4 | PENDING | PENDING |
 | REQ-AUDIO-002 Web 音訊路徑 | P0 | P1 | 09 §6; 19 §2 | Audio,Platform | P1-T16 | TC-AUDIO-002 | E3 | PENDING | PENDING |
 | REQ-AUDIO-003 音樂、觀眾與混音 | P1 | P4 | 09 §6 | Audio | P4 WBS | TC-AUDIO-003 | E4 | PENDING | PENDING |
-| REQ-PERF-001 iPhone 原生 60 FPS | P0 | P1、P4 | 12 §2–3 | Performance | P1-T15, P4 WBS | TC-PERF-001 | E3、E5 | PENDING | PENDING |
+| REQ-PERF-001 iPhone 原生 60 FPS | P0 | P1、P4 | 12 §2–3 | Performance | P1-T19, P1-T23, P1-T15, P4 WBS | TC-PERF-001 | E3、E5 | PENDING | PENDING |
 | REQ-PERF-002 長時間穩定 | P0 | P4 | 12 §6 | Performance | P4 WBS | TC-PERF-002 | E3 | PENDING | PENDING |
 | REQ-PERF-003 輸入延遲 | P0 | P1 | 12 §3 | Performance | P1-T15 | TC-PERF-003 | E3 | PENDING | PENDING |
 | REQ-PERF-004 畫質等級 | P1 | P4 | 12 §5 | Performance | P4 WBS | TC-PERF-004 | E1、E3 | PENDING | PENDING |
@@ -84,7 +84,7 @@
 | REQ-SAVE-002 存檔不含平台路徑 | P1 | P5 | 04 §11 | Save | P5 WBS | TC-SAVE-002 | E1、E3 | PENDING | PENDING |
 | REQ-SAVE-003 App lifecycle | P0 | P1、P5 | 04 §11 | Platform,Save | P1-T14, P5 WBS | TC-SAVE-003 | E3 | PENDING | PENDING |
 | REQ-SAVE-004 Web 存檔持久提示 | P1 | P5 | 19 §6 | Save,Platform | P5 WBS | TC-SAVE-004 | E1、E3 | PENDING | PENDING |
-| REQ-SAVE-005 原始素材獨立備份 | P0 | P1 | 21 §3–4 | AssetManagement | P1-T00 | TC-SAVE-005 | E1、E5 | PENDING | PENDING |
+| REQ-SAVE-005 原始素材獨立備份 | P0 | P1 | 21 §3–4 | AssetManagement | P1-T00, P4 WBS | TC-SAVE-005 | E1、E5 | PENDING | PENDING |
 | REQ-NET-001 合理預留連線 | P1 | P2 | Master §17 | NetworkingInterface | P2-T13 | TC-NET-001 | E1 | PENDING | PENDING |
 | REQ-NET-002 線上原型 | P3 | P8 | Master §17 | NetworkingInterface | P8 WBS | TC-NET-002 | E2、E3、E5 | PENDING | PENDING |
 | REQ-NET-003 AI 接替離線玩家 | P3 | P8 | Master §17 | PlayerController | P8 WBS | TC-NET-003 | E1 | PENDING | PENDING |
@@ -92,12 +92,12 @@
 | REQ-QA-002 Trace 及 evidence bundle | P0 | P1 | 11 §3 | Replay,Debug | P1-T17 | TC-QA-002 | E2、E5 | PENDING | PENDING |
 | REQ-QA-003 需求追蹤 | P0 | P0 | 02; 15 | — | P0-T03 | TC-QA-003 | E1、E5 | PENDING | PENDING |
 | REQ-QA-004 自動測試 gate | P0 | P1 | 11 §1–2 | Debug | P1-T01 | TC-QA-004 | E1、E5 | PENDING | PENDING |
-| REQ-QA-005 獨立審核 | P0 | P0、P1、P2、P3、P4、P5、P6、P7 | 13 §5 | — | 各 Phase gate | TC-QA-005 | E5 | PENDING | PENDING |
+| REQ-QA-005 獨立審核 | P0 | P0、P1、P2、P3、P4、P5、P6、P7 | 13 §5 | — | P0-T06, P1-T22, 各 Phase gate | TC-QA-005 | E5 | PENDING | PENDING |
 | REQ-WEB-001 Web／原生共用 gameplay | P0 | P1 | 19 §3 | Platform | P1-T16 | TC-WEB-001 | E1、E3 | PENDING | PENDING |
 | REQ-WEB-002 iPhone Safari 可玩 | P0 | P1 | 19 §8 | Platform | P1-T16 | TC-WEB-002 | E3、E4 | PENDING | PENDING |
 | REQ-WEB-003 不可變版本及 cache | P0 | P1 | 19 §5 | Platform | P1-T16 | TC-WEB-003 | E1、E3 | PENDING | PENDING |
 | REQ-WEB-004 受控 Preview pipeline | P1 | P1 | 20 | — | P1-T18 | TC-WEB-004 | E1、E5 | PENDING | PENDING |
-| REQ-WEB-005 Build identity | P0 | P1 | 20 §3 | Platform | P1-T01 | TC-WEB-005 | E1、E3 | PENDING | PENDING |
+| REQ-WEB-005 Build identity | P0 | P1 | 19 §5; 20 §3 | Platform | P1-T01 | TC-WEB-005 | E1、E3 | PENDING | PENDING |
 | REQ-STOR-001 外置 SSD 身份核對 | P0 | P0 | 16 §4 | — | P0-T01, P1-T00 | TC-STOR-001 | E1 | PENDING | PENDING |
 | REQ-STOR-002 大型素材政策 | P0 | P0 | 18 | AssetManagement | P0-T02 | TC-STOR-002 | E1 | PENDING | PENDING |
 | REQ-GOV-001 Private GitHub 基線 | P0 | P0 | 17 | — | P0-T02 | TC-GOV-001 | E1 | PENDING | PENDING |

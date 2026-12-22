@@ -1,0 +1,4 @@
+receipt       30 FPS: misjudged 33.5%, P95 err 31.7 ms | 60 FPS: misjudged 16.7%, P95 err 15.8 ms | 120 FPS: misjudged  8.3%, P95 err  7.9 ms |
+receipt-half  30 FPS: misjudged 17.0%, P95 err 15.8 ms | 60 FPS: misjudged  8.5%, P95 err  7.9 ms | 120 FPS: misjudged  4.2%, P95 err  4.0 ms |
+stamp +-1ms   30 FPS: misjudged  1.1%, P95 err  1.0 ms | 60 FPS: misjudged  1.1%, P95 err  1.0 ms | 120 FPS: misjudged  1.1%, P95 err  1.0 ms |
+stamp exact   30 FPS: misjudged  0.0%, P95 err  0.0 ms | 60 FPS: misjudged  0.0%, P95 err  0.0 ms | 120 FPS: misjudged  0.0%, P95 err  0.0 ms |

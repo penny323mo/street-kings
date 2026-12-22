@@ -1,0 +1,13 @@
+PASS split adds up to the R1 per-clip estimate [1.5, 3.0, 5.0]
+  automated run + reading its report     per clip 0.2/0.3/0.5 h | six clips 1.2/1.8/3.0 h
+  human Blender cleanup                  per clip 0.9/1.8/3.0 h | six clips 5.4/10.8/18.0 h
+  visual review by Owner                 per clip 0.2/0.4/0.6 h | six clips 1.2/2.4/3.6 h
+  rework                                 per clip 0.2/0.5/0.9 h | six clips 1.2/3.0/5.4 h
+script writing by the agent: 8 tools x 20k-60k tokens x 7.25 s/1k = 19-58 min, plus debugging on real clips (unknown)
+Owner hours for all 22 clips, by who does the cleanup and rework that automation leaves over
+  share automated    Owner does the rest          someone else does the rest (Owner reviews only)
+    0%                28.6 /  59.4 /  99.0 h              4.4 /   8.8 /  13.2 h
+   30%                21.3 /  44.2 /  73.3 h              4.4 /   8.8 /  13.2 h
+   60%                14.1 /  29.0 /  47.5 h              4.4 /   8.8 /  13.2 h
+the automated shares are sensitivity inputs, not predictions; the pilot measures them
+re-estimate after the pilot: remaining = sum over 16 clips of (measured median of its difficulty class) x (1 + measured rework rate); range = min..max of the class

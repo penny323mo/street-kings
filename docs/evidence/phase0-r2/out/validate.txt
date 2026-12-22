@@ -1,0 +1,25 @@
+validation seeds (901, 902, 903, 904) table: 10000 per cell (s.e. <= 0.50 pp), product: 8000
+--- sigma table make%% minus target
+c=0.0 perfect   +0.0  +0.6  -0.5  -0.1  -0.5
+c=0.0 good      -0.3  -0.4  -0.6  -0.7  -0.6
+c=0.0 other     +0.5  -0.9  -0.9  -0.8  -0.7
+c=0.4 perfect   -0.3  -0.5  -0.3  -0.7  -0.5
+c=0.4 good      -0.0  -0.6  -0.6  -0.4  -0.9
+c=0.4 other     -1.4  -1.2  -0.9  -1.0  -0.2
+c=0.8 perfect   -0.1  -1.0  -0.7  -0.6  -0.6
+c=0.8 good      -0.7  -0.9  -1.0  -1.1  -0.6
+c=0.8 other     -1.1  -0.7  -0.3  -0.4  -0.5
+within 2 pp: 45 of 45 (first 15: 15); worst -1.4
+--- best product found make%% minus target
+c=0.0 perfect   +0.9  +3.1  +3.4  +3.1  +1.2
+c=0.0 good      +1.4  +4.0  +4.1  +4.0  -1.1
+c=0.0 other     -4.4  -3.4  -3.2  -3.4  -1.8
+c=0.4 perfect   +3.5  +3.0  +2.2  +0.5  -3.2
+c=0.4 good      +2.2  -0.6  -1.0  -2.3  -3.6
+c=0.4 other     -5.4  -4.4  -2.9  -2.4  -0.2
+c=0.8 perfect   +1.6  -0.0  -1.3  -4.0  -5.1
+c=0.8 good      +1.0  -4.0  -3.6  -3.4  -1.7
+c=0.8 other     -2.5  -0.6  -0.3  +0.1  +0.7
+within 2 pp: 18 of 45 (first 15: 5); worst -5.4
+ratings at 6.9 m, open: r50 perfect 65.1 | r85 good 53.3 | r50 good 40.5 | r99 good 59.4
+PASS timing beats rating (r50 perfect > r85 good) and ratings still order

@@ -7,9 +7,14 @@
 | 2026-12-22 | 有限基礎設施授權：SSD 資料夾、private GitHub、Vercel link；不部署 | Amendment 001 §1 |
 | 2026-12-22 | 所有主要開發內容存於指定外置 SSD | Amendment 001 §2 |
 | 2026-12-22 | 原生 iPhone 與 Web 雙目標 | Amendment 001 §7 |
+| 2026-12-22 | 授權 Phase 0 R1 文件修訂、離線驗算及 private GitHub 同步；不批准 P1 | R1 remediation 指令 |
+| 2026-12-22 | 授權 Phase 0 R2 針對性修訂，沿用 `docs/phase0-r1` 分支及 PR #1；不批准 P1、任何 OD、CR 或 ADR | R2 re-review 指令 §0 |
+| 2026-12-22 | GitHub repo 永久 PRIVATE，除非 Owner 日後明確另行決定 | R1 remediation 指令 §一、I2 |
 
 ## 待決定
-OD-01 至 OD-16，見 Master Plan 第 27 章。所有 ADR 均為 PROPOSED。
+OD-01 至 OD-21，見 Master Plan v0.2 第 27 章（唯一來源）。所有 ADR、CR 均為 PROPOSED。
+
+P1 阻擋集合：OD-01、OD-02、OD-08、OD-10、OD-11、OD-15、OD-16、OD-17
 
 ## 執行時作出的可逆選擇
 | 選擇 | 原因 |
@@ -18,3 +23,9 @@ OD-01 至 OD-16，見 Master Plan 第 27 章。所有 ADR 均為 PROPOSED。
 | 不安裝 Git LFS、Vercel CLI | 未獲安裝授權；Vercel CLI 已存在於 npx cache |
 | 新增 REQ-WEB、REQ-STOR、REQ-GOV 類別 | 承載 Amendment 001 |
 | 新增 `docs/01A` | 角色內容較多，保留指定編號 |
+| R1 將驗算腳本放入 `docs/evidence/phase0-r1/` | v0.1 腳本沒有保存，Reviewer 不能重現；它們不是遊戲程式 |
+| R2 使用「v0.2 Revision R2」而不另開 v0.3 檔案 | 避免複製整份 Master；R1 內容可由 commit `736e7ed` 讀回 |
+| R1 證據目錄凍結，R2 腳本放入 `docs/evidence/phase0-r2/` | 保留原始失敗證據 |
+
+## Amendment 002（2026-12-22）
+Owner 授權 Phase 0–7 連續自主執行，技術決定已下放。OD-01 至 OD-21、CR-001 至 CR-020、ADR-001 至 011 的決議見 `docs/governance/AMENDMENT-002-AUTONOMOUS-EXECUTION.md` §6。上文「等待 Owner」為歷史。

@@ -1,0 +1,30 @@
+--- fixture: 6.75 m, sigma .09, seed 101, shot 309
+z1=-0.784761177588306 z2=0.20585039396927673
+R1 solver score at (60, 120, 240, 480) [0, 1, 1, 1]
+R2 solver score at (60, 120, 240, 480) [1, 1, 1, 1]
+PASS R1 defect still reproduces (0,1,1,1) 
+PASS R2 counts it exactly once at every rate 
+inward crossing t=0.10733173962614974 s, height above rim 0.16899750845379646 m
+PASS crossing instant equals the closed-form root 
+--- 4,000 random shots, identical input at four macro-step rates
+rate-dependent shots: R1 33, R2 0 []
+PASS R2 is rate independent (at most 1 in 1,000: chaotic edge contacts) 
+PASS shortcut path agrees with full solver 
+--- negative and boundary cases, every rate
+PASS up through the hoop, straight back down [(0, ''), (0, ''), (0, ''), (0, '')]
+PASS up through the hoop, over the rim, off the board, back in [(0, 'board'), (0, 'board'), (0, 'board'), (0, 'board')]
+   R1 on the same input: [1, 1, 1, 1] | R2 events: ['UP', 'OUT', 'IN', 'DOWN']
+PASS    the case is not vacuous (ball really re-enters and comes down inside) 
+PASS    R1 wrongly counted it 
+PASS from below, outside the net area [(0, ''), (0, ''), (0, ''), (0, '')]
+PASS grazes outer rim, falls outside [(0, ''), (0, ''), (0, ''), (0, '')]
+PASS flat line drive under the tube height [(0, 'rim'), (0, 'rim'), (0, 'rim'), (0, 'rim')]
+PASS extreme 25 m/s downward through the centre [(1, ''), (1, ''), (1, ''), (1, '')]
+PASS extreme 40 m/s into the rim [(0, 'rim'), (0, 'rim'), (0, 'rim'), (0, 'rim')]
+PASS legal dunk release scores once, no latch repeat [(1, ''), (1, ''), (1, ''), (1, '')]
+PASS dunk without a legal release event [(0, ''), (0, ''), (0, ''), (0, '')]
+PASS arm height is still 0.12 m: 0.1201 arms, 0.1199 does not 
+PASS two legal passes in one live ball: latched to 1 
+PASS sliding chord path: 1,000 pieces = 1 piece, start +0.9 m 1
+PASS sliding chord path: 1,000 pieces = 1 piece, start +0.3 m 0
+ALL PASS

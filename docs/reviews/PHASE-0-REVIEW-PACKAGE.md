@@ -1,9 +1,13 @@
 # Phase 0 — Independent Review Package
 
-狀態：PENDING。作者不可填寫 verdict。
+> **2026-12-22 更新：** Owner 已發出 [Amendment 002](../governance/AMENDMENT-002-AUTONOMOUS-EXECUTION.md)，授權 Phase 0–7 連續自主執行。本文內「待批准」「PENDING」「NOT AUTHORIZED」及 Owner 逐階段批准的條文為歷史紀錄，以 Amendment 002 為準。
+
+狀態：v0.1（`0e17d9d`）verdict 為 **REWORK**；R1（`736e7ed`）verdict 為 **REWORK — targeted corrections only**；R2 覆審 PENDING。作者不可填寫 verdict。
+
+R2 覆審先讀 [R2 Finding Resolution](PHASE-0-R2-FINDING-RESOLUTION.md) 及 [R2 驗算結果](../evidence/phase0-r2/RESULTS.md)。R1 歷史見 [Finding Resolution Matrix](PHASE-0-R1-FINDING-RESOLUTION.md)、[Change Requests](../change-requests/README.md) 及 [驗算結果](../evidence/phase0-r1/RESULTS.md)。
 
 ## 閱讀次序
-1. [Master Plan](../PROJECT_STREET_KINGS_MASTER_DEVELOPMENT_PLAN_v0.1.md) 第 01、27 章、表 K 及 Critical Review。
+1. [Master Plan](../PROJECT_STREET_KINGS_MASTER_DEVELOPMENT_PLAN_v0.2.md) 第 01、27 章、表 K 及 Critical Review。
 2. [07](../07-PHYSICS-SPEC.md)、[06](../06-ANIMATION-SPEC.md)、[08](../08-AI-SPEC.md)、[13](../13-MASTER-IMPLEMENTATION-PLAN.md)。
 3. [02](../02-MASTER-REQUIREMENTS.md)、[15](../15-TRACEABILITY-MATRIX.md)、[14](../14-RISK-REGISTER.md)。
 4. [10](../10-ASSET-REGISTRY.md) 及基礎設施 [16](../16-STORAGE-ARCHITECTURE.md)–[22](../22-CROSS-PLATFORM-COMPATIBILITY.md)。
@@ -33,12 +37,32 @@
 | 18 | G1 失敗條件足以及早停止 | PENDING | |
 
 ## 已知研究限制
-- CMU 原頁、Adobe Mixamo 官方 FAQ、AN-03 Gumroad 條款及 FIBA 2026 完整規則未能直接讀到。
+- CMU 原頁及 FIBA 2026 完整規則未能直接讀到；Adobe Mixamo 官方 FAQ 作者讀取為 HTTP 403，由 Independent Reviewer 直接核對。AN-03 原作者頁在 R1 已讀，包內條款未讀。
 - 沒有下載或試用任何動作包；clip 質量和 retarget 難度是判斷。
 - 沒有安裝 Godot、Blender、Xcode；沒有任何 iPhone、Safari、renderer 或效能實測。
 - 沒有可靠市場收入數據、角色委託報價、商標檢索或法律意見。
 - 物理驗算只覆蓋框、板的簡化模型，並未在 Godot 執行。
 - 同一作者在一個 session 內完成規劃及自審；自審不算獨立審核。
+
+## R1 覆審附加項
+
+| # | 審查 | 結果 | Finding |
+|---:|---|---|---|
+| 19 | B1–B4、I1–I5 逐項關閉或退回 | PENDING | |
+| 20 | 重跑 `cases.py`、`shots.py`、`check_docs.py` | PENDING | |
+| 21 | 目標矩陣是否合理，並確認不是由輸出倒推 | PENDING | |
+| 22 | CR-001 至 014 有沒有降低標準 | PENDING | |
+| 23 | `main` 及原 tag 不變；deployment 數為 0 | PENDING | |
+
+## R2 覆審附加項
+
+| # | 審查 | 結果 | Finding |
+|---:|---|---|---|
+| 24 | R2-B1–B4、R2-I1–I5 逐項關閉或退回 | PENDING | |
+| 25 | `python3 docs/evidence/phase0-r2/calc/run_all.py` 及 `check_docs.py`，兩者 exit 0 | PENDING | |
+| 26 | 自行植入一個缺陷，確認 exit 非 0 | PENDING | |
+| 27 | R1 證據目錄與 `736e7ed` 完全相同 | PENDING | |
+| 28 | CR-015 至 020 有沒有降低標準，特別是備份選項 | PENDING | |
 
 ## Verdict（Reviewer 填寫）
 - Reviewer／模型／日期／審核 commit：

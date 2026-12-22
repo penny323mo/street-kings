@@ -1,0 +1,40 @@
+geometry: inner radius 0.2250, max non-overlap centre offset 0.1095
+v0.1 geometry really gives inner radius 0.2160, max offset 0.1005
+PASS zero-error close 2 v=4.92 T=0.66 touch=[]
+PASS zero-error mid 2 v=7.33 T=1.06 touch=[]
+PASS zero-error long 2 v=8.21 T=1.20 touch=[]
+PASS zero-error three v=8.73 T=1.29 touch=[]
+PASS zero-error deep three v=9.33 T=1.38 touch=[]
+PASS zero-error layup front v=3.73 T=0.56 touch=[]
+PASS zero-error layup close v=3.27 T=0.50 touch=[]
+PASS clean bank shot exists and scores aim depth +0.525
+  dunk offset 0.0000: radial clearance +0.1095 m -> clean; free drop pen 0.0e+00 touched []
+  dunk offset 0.0500: radial clearance +0.0595 m -> clean; free drop pen 0.0e+00 touched []
+  dunk offset 0.0800: radial clearance +0.0295 m -> clean; free drop pen 0.0e+00 touched []
+  dunk offset 0.1000: radial clearance +0.0095 m -> clean; free drop pen 0.0e+00 touched []
+  dunk offset 0.1095: radial clearance +0.0000 m -> clean; free drop pen 0.0e+00 touched ['rim']
+  dunk offset 0.1200: radial clearance -0.0105 m -> OVERLAP; free drop pen 0.0e+00 touched ['rim']
+  dunk drift: offset 0.080 + 0.5 m/s x 0.050 s = 0.1049 (limit 0.1095)
+  dunk drift: offset 0.080 + 0.5 m/s x 0.036 s = 0.0978 (limit 0.1095)
+  dunk drift: offset 0.120 + 0.0 m/s x 0.042 s = 0.1200 (limit 0.1095)
+PASS from below through hoop, falls back: no score 
+PASS from below, never over tube: no score 
+PASS direct rim hit 12.6 m/s 60 Hz CA pen=0.0e+00
+     discrete same case: max penetration 29.4 mm, touched ['rim']
+PASS direct rim hit 12.6 m/s 240 Hz CA pen=0.0e+00
+     discrete same case: max penetration 29.4 mm, touched ['rim']
+PASS direct rim hit 25.0 m/s 60 Hz CA pen=0.0e+00
+     discrete same case: max penetration 24.5 mm, touched ['rim']
+PASS direct rim hit 25.0 m/s 240 Hz CA pen=0.0e+00
+     discrete same case: max penetration 24.5 mm, touched ['rim']
+PASS direct rim hit 40.0 m/s 60 Hz CA pen=0.0e+00
+     discrete same case: max penetration 0.0 mm, touched []
+PASS direct rim hit 40.0 m/s 240 Hz CA pen=0.0e+00
+     discrete same case: max penetration 23.2 mm, touched ['rim']
+  back gap board-to-tube-centre 0.141 m
+PASS drop into board+rim wedge touch=['board', 'rim'] pen=1.9e-06 t=0.68
+PASS board first, then rim touch=['board', 'rim']
+PASS 4000 random near-rim trajectories up to 25 m/s max pen 8.5e-06 m, illegal crossings 0
+PASS 2000 legal dunk releases (offset<=0.08, vh<=0.4, vz 5-7): clean score 2000
+PASS shot value 2/3 by take-off feet [((0, 6.74), 2), ((0, 6.76), 3), ((-6.3, 0.3), 2), ((-6.9, 0.3), 3), ((-5.2, 4.6), 3), ((0, 1.0), 2), ((6.75, 0), 3), ((6.6, 0.5), 2)]
+ALL PASS

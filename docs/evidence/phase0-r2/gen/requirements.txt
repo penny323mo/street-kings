@@ -1,0 +1,98 @@
+# id | title | pri | phase | deps | purpose | functional | nfr | edge | acceptance | method | ev | spec | arch | tasks
+CORE-001|核心樂趣獨立於養成|P0|P2,P3|CORE-002,AI-001|落實最高產品原則|P2、P3 可玩版本不含升級、獎勵、貨幣或解鎖|完成一場後重開 ≤ 8 s|測試者因新鮮感而重玩|完成三場後 ≥ 60% 測試者無獎勵下自願再打一場|真人測試|E4,E5|00 §2; 11 §6|GameState|P2-T12, P3-T14
+CORE-002|完整 3v3 半場比賽|P0|P3|PHYS-004,CORE-003|產品主體|六名球員、一個籃框，由開場到結果全程可玩|1,000 場 soak 無死鎖|同時計時完結與入球；全員失位|1,000 場全部到達 FINISHED，無人手介入|模擬＋真人|E1,E2,E4|01 §1|MatchState|P3-T01, P3-T12
+CORE-003|資料化規則引擎|P0|P2|—|規則可測及可更改|RuleSetData 定義得分、時間、勝分、shot clock、clear、犯規、加時|規則不讀動畫、UI|Buzzer 時球在空中；同 tick 犯規與入球|所有規則表案例通過；轉換 RuleSet 毋須改程式|單元測試|E1|01 §1|RuleEngine|P2-T07
+CORE-004|Clear ball|P0|P2|CORE-003,PHYS-004|保持半場結構|守方取得球後須持球者雙腳及球出弧外才可得分|判定 ≤ 1 tick|線上拾球；弧外抄截；未 clear 射入|18 個幾何案例全部正確，未 clear 入球不計|單元測試|E1|01 §1|RuleEngine|P2-T07
+CORE-005|固定控制一名球員|P0|P3|INPUT-001,AI-003|沉浸及未來連線一致|玩家由始至終控制自己角色，其餘由 AI|控制來源可替換|玩家閒置；中途接上手掣|整場控制權無意外轉移；A+ fallback 只可由設定啟用|整合測試＋真人|E1,E4|01 §2|PlayerController|P3-T02
+CORE-006|無球深度|P0|P3|CORE-005,AI-003|避免無球時沉悶|要球、空切、設擋、呼叫掩護、box-out 可用|非觸球玩家每 6 s ≥ 1 次有價值選擇|隊友拒絕要求；球出手中|10 場 telemetry 達標；測試者「無球有事做」中位數 ≥ 4/5|Telemetry＋真人|E2,E4|01 §5|PlayerController,TeamTactic|P3-T06
+CORE-007|攻防技巧深度|P0|P2|PHYS-009,ANIM-005|技術大於按鍵速度|重心、反應、取消及習慣化決定突破成效|規則對 AI、真人相同|連續同招；撞上協防|任一序列 PPP 不高過次佳 20%；三名熟手可解釋兩種反制|模擬＋真人|E1,E4|01 §4|ActionState|P2-T02, P2-T11
+CORE-008|體力取捨|P1|P2|CORE-007|限制重覆爆發|衝刺、動作、跳躍消耗；死球回復|無隱藏扣減|體力 0；加時|低體力效果與公式一致，永不失去控制|單元測試|E1|01 §6|ActionState|P2-T02
+CORE-009|角色屬性受壓縮|P0|P2|PHYS-006|防止數值蓋過技術|屬性以批准曲線映射，裝備不加數值|全幅影響不超出規格上限|極端身高與評分組合|r50 perfect 命中高於 r85 good；陣容勝率 42–58%|模擬|E1|01A §1|CharacterData|P2-T10, P3-T11
+CORE-010|六名原創角色|P1|P4|ART-002,AI-010|辨識度與玩法差異|六人各有體型、打法、弱點、招牌動作、AI 個性|共用骨架|左右手；身高兩端|剪影辨認 ≥ 85%；盲看打法辨認 ≥ 60%|真人測試|E4|01A §6|CharacterData|P4 WBS
+CORE-011|Tutorial 及 Practice|P1|P5|INPUT-001|學習操作|六課以動作完成；射球練習顯示誤差原因|每課 ≤ 90 s|略過；中途離開|8 名新玩家中 ≥ 6 名毋須協助完成|真人測試|E4|01 §8|GameState|P5 WBS
+CORE-012|Hold the Court 守場|P1|P5,P6|CORE-002,AI-012|原創重玩特色|贏者留場，挑戰者按近期打法選反制|輸掉不扣養成|中斷；樣本不足|連續五場最少出現三種不同反制，賽前顯示原因|模擬＋真人|E2,E4|00 §6|GameState,TeamTactic|P5/P6 WBS
+CORE-013|Career Mode|P2|P6|CORE-012,SAVE-001|長期目標|四區、宿敵、招募、名聲及聯賽|內容資料化|招滿；敗陣；舊存檔|完整流程可由新檔完成，無死路|自動路徑＋真人|E1,E4|01 §9|Progression|P6 WBS
+CORE-014|自創角色與成長|P1|P5|CORE-009,SAVE-001|個人化|位置、體型、外觀、最多四個 trait；有總預算|無付費屬性|舊版 trait 刪除|任何合法創角通過預算驗證；標準化模式無成長優勢|單元測試|E1|01A §4–5|Progression|P5 WBS
+PHYS-001|自訂籃球 solver|P0|P1|—|可預測、穩定的球|重力、地、板、框、身體碰撞及旋轉，60 Hz × 4 substeps|≤ 0.4 ms iPhone TARGET；swept TOI 迭代|NaN；框上停留；25 m/s 傳球；球心在框軸|無誤差出手的框面落點誤差 ≤ 5 mm；不變量全部通過|單元、模擬|E1,E2,E5|07 §2–3|BallSolver|P1-T05, P1-T06
+PHYS-002|框、板碰撞及防穿透|P0|P1|PHYS-001|可信反彈|Torus 中心線 0.234 m（內半徑 0.225）；板面、邊緣、連接座、支柱；signed distance 加 time of impact|100 萬軌跡|正中心；擦框；同時碰板及框；框底向上；極速|100 萬軌跡至 25 m/s：穿透 ≤ 0.1 mm、無非法穿越、無 NaN；同時碰板框案例完成兩個接觸|模擬|E1|07 §3|BallSolver|P1-T05
+PHYS-003|幾何計分及 latch|P0|P1|PHYS-002|杜絕錯計及漏計|球心由上而下穿過框面，並經 armed 與 latch；armed 以真正越過時刻的高度判定；計時到時的在空球按 pending shot 處理|與命中率計算及計算頻率無關|由底穿上後出框再入；彈出再入；buzzer 與 shot clock 前後；空心、只擦板；線上出手|07 §4 正例（兩分、三分、上籃、入樽、擦板、彈入）各計剛好一次且分值正確；全部反例計 0 次；同一輸入在 60／120／240／480 Hz 結果相同；pending shot 案例全部符合；全部 scoring mutant 被攔截|模擬|E1|07 §4; 11 §2|Scoring,RuleEngine,MatchState|P1-T05
+PHYS-004|單一球權 authority|P0|P1|PHYS-001|解決同持及跳位|11 個指定狀態、claims、possession_id、shot_id；寫入權責及事件優先表按 07 §4|一 tick 只接受一個 claim|同 tick 接球與抄截；遲到事件|非法轉換全被拒；合法轉換全部可達；50,000 次腳本傳接無雙 owner，固定空位接球成功 ≥ 97%|單元、模擬|E1,E2|07 §4|BallAuthority|P1-T07, P1-T20
+PHYS-005|釋放連續性|P0|P1|PHYS-004,ANIM-003|防止瞬移|Release 由現時球位開始；量度定義按 07 §6|無隱藏空中修正|掉幀；動作取消|release_gap P99 ≤ 2 cm，最大 4 cm；關閉 presentation smoothing 量度；運球、投籃、上籃、入樽均有成功 release|模擬＋影片|E1,E4|07 §4,6|BallAuthority|P1-T07, P1-T10, P1-T11, P1-T12, P1-T13
+PHYS-006|Hybrid 投籃模型|P0|P1,P2|PHYS-001|可解釋而有技術|能力、時機、距離、干擾、平衡、速度、體力算 σ 及偏差，再求初速|出手後不可改軌跡|無解角度；極近距離；反手|45 格與事前批准矩陣差 ≤ 2 個百分點；P1 驗收 c=0 的 15 格，P2 驗收其餘 30 格；trace 顯示各因子；不可由輸出倒推目標|模擬|E1,E2,E5|07 §5|Shooting|P1-T11, P2-T10
+PHYS-007|傳球及攔截|P0|P3|PHYS-004|可信傳球|三種傳球、移動目標、手部幾何攔截|求解 ≤ 3 iteration|接球者改向；出界|空位傳接成功 ≥ 97%（合理距離）；攔截可由 trace 重現|模擬|E1,E2|07 §7|Passing|P1-T20（預檢）, P3-T03
+PHYS-008|阻攻、抄截、爭球|P0|P2|PHYS-004|公平身體對抗|手部 capsule 決定接觸；BLOCKED 撤銷 shot_id|無位置優先偏差|同 tick 入球；goaltending；入樽受封；buzzer|TOI 不同及相同的全排列均符合 07 §4 優先表；合法封阻與 goaltending 各有正例|模擬|E1|07 §4|BallAuthority|P2-T04, P2-T05
+PHYS-009|角色移動及接觸|P0|P1,P2|—|重量感而不失控|加速、煞停、重心、capsule 分離與推擠|輸入 ≤ 1 tick 生效|三人擠壓；邊線|穿透 P95 ≤ 3 cm；無 > 0.8 m/s 非動作推移|單元、模擬|E1,E4|07 §8|CharacterMotor|P1-T04, P2-T03
+PHYS-010|運球彈道|P0|P1|PHYS-001,ANIM-003|球手同步|由手高及單一地面 COR 0.78 反求下壓速度；release、T_air、catch 可跨 clip|playback 調整 ≤ ±12%，不改彈道|左右手；轉向；取消；被撞；抄截；暫停|catch_gap P95 ≤ 4 cm、最大 6 cm；左右各 200 次換手 ≥ 95% 由指定手接住，其餘為有原因的 LOOSE；無跳位|模擬＋影片|E1,E4|07 §6|BallAuthority|P1-T10
+ANIM-001|標準 humanoid pipeline|P0|P1|—|避免素材失配|統一骨名、比例、軸向、root、retarget|匯入可重覆|缺手指；A/T pose|同一 clip 於兩種體型通過自動匯入檢查|自動＋人手|E1,E4|06 §2,4|Animation|P1-T02, P1-T03
+ANIM-002|時序由資料主導|P0|P1|ANIM-001|動畫不控制規則|ActionClipData 提供接觸時刻與手位|Headless 可運行|跳幀；缺 clip|30/60/120 render FPS 的 sim event 完全相同|整合測試|E1|06 §2|ActionState,Animation|P1-T08
+ANIM-003|掌球接觸|P0|P1|ANIM-002|最高視覺風險|接觸窗依附、手 IK、手指 pose|IK 修正 ≤ 6 cm|高低身形；左手|palm_surface_error P95 ≤ 2 cm、最大 4 cm，ik_correction ≤ 6 cm，兩者分開量度；Owner 影片評分 ≥ 3/5|數值＋真人|E1,E3,E4,E5|06 §3; 07 §6|Animation,BallAuthority|P1-T09, P1-T10, P1-T21
+ANIM-004|腳步 grounding|P0|P1|ANIM-001|消除滑行|步幅配合、foot IK、專用急停|IK 不超伸|急轉；身高兩端|腳鎖定滑動 P95 ≤ 3 cm|數值＋影片|E1,E4|06 §3|Animation|P1-T08, P1-T09
+ANIM-005|動作取消及銜接|P0|P1,P2|ANIM-002|流暢及反應|每動作定義 cancel、blend、exit pose|blend 3–8f|受撞；連續 buffer|無 T-pose；pelvis_residual（扣除 root 位移）單 tick ≤ 5 cm|自動掃描|E1,E4|06 §2–3|Animation|P1-T08, P2-T02
+ANIM-006|跳投|P0|P1|ANIM-003,PHYS-006|核心手感|起跳、出手、落地配合 motor 及時機|視覺與 sim release ≤ 1 render frame|早放；被干擾|離地觸地誤差 ≤ 1 tick；release gap 合格|數值＋影片|E1,E3,E4|06 §3|Animation,Shooting|P1-T11
+ANIM-007|上籃|P0|P1|ANIM-003|近框核心|左右手、起步腳、板面出手|warp 在批准範圍|距離不足；被封|40 個事前標註起點：32 個合法全部完成上籃，零誤差時全部計分；8 個非法全部拒絕或改招；無瞬移|自動＋影片|E1,E4|06 §3|Animation|P1-T12
+ANIM-008|入樽觸框|P0|P1|ANIM-003,PHYS-003|驗證最難接觸|可達性、root warp、手至框、RIM_OVER 至 RELEASE 時序、向下釋放|水平修正 ≤ 0.35 m、旋轉 ≤ 20°；release 偏移 ≤ 0.08 m|不可達；半途受阻|30 個合法起點全部入樽、各計一次 2 分且手至目標 ≤ 5 cm；10 個非法起點不入樽；6 個受封案例轉 LOOSE 且不計分|自動＋影片|E1,E3,E4,E5|06 §3; 07 §5|Animation,Shooting|P1-T13
+ANIM-009|MVP 動作覆蓋|P0|P3|ANIM-001,ART-006|支援完整比賽|完成 70–95 個 unique clips 或批准替代|每 clip 有授權與 metadata|缺角色變體|Inventory 內 P0 動作 100% 可用，fallback 為 0|清單＋影片|E1,E4|06 §5|Animation|P3-T09
+ANIM-010|雙人接觸反應|P1|P2|ANIM-005,PHYS-009|對抗可信|block、碰撞、設擋、box-out 單人反應配對|不鎖死玩家|三人接觸；空中取消|100 次接觸中不合理穿模 ≤ 5 次（人標）|影片評審|E4|06 §3|Animation|P2-T09
+AI-001|統一 intent|P0|P2|INPUT-001|公平|AI、真人、replay 輸出同一 PlayerIntent|無特殊物理通道|AI 接管|AI 控制器沒有 Simulation 寫入能力|靜態檢查＋單元|E1|08 §1|AIDecision|P2-T08
+AI-002|有限感知|P0|P2|AI-001|人性化|視野、延遲、誤差、記憶|不可讀 input buffer 與未來 seed|離屏；快速換向|越權讀取測試全拒，包括觸框前讀取反彈預測；反應時間符合等級範圍且無樣本 < 200 ms|單元、模擬|E1,E5|08 §2|AIDecision|P2-T08
+AI-003|進攻空間及跑位|P0|P3|AI-004|隊友會打波|錨點、空切、lift、拆位|5 Hz 團隊、10 Hz 個人|玩家霸佔位置；兩人同位|隊友距離 < 2 m 時間 ≤ 8%|模擬|E1,E2,E4|08 §4|TeamTactic|P3-T04
+AI-004|Utility 決策可解釋|P0|P2,P3|AI-002|合理選擇|以期望得分比較射、傳、突、重組；進攻籃板率以未命中為條件|單次更新 ≤ 1 ms（六人攤分）TARGET|Shot clock 尾；全部選項差|100 情境 L4 首兩選項含專家答案 ≥ 80%|標註情境|E1,E5|08 §3|AIDecision|P2-T08, P3-T04
+AI-005|擋拆攻防|P0|P3|AI-003,AI-006|核心戰術|呼叫、設擋、roll/pop、over/under/switch/drop|溝通有延遲|拒絕掩護；移動擋人|四種防守均可由情境測試觸發，攻方有對應後續|情境＋真人|E2,E4|08 §4–5|TeamTactic|P3-T05
+AI-006|團隊防守|P0|P3|AI-002|可信對手|盯人、協防、輪轉、closeout、box-out|承諾時間防抖動|兩人同時協防；失位|場景一、二的正確分支可重現；無人看管 > 1.5 s 的比例按等級遞減|模擬|E1,E2|08 §5|TeamTactic|P3-T07
+AI-007|籃板及不群聚|P0|P2,P3|PHYS-008,AI-002|禁止追球群|落點預測、身位、單一追球者|誤差按等級|長反彈；同時到達|LOOSE 時同隊 > 1 人追球時間 ≤ 10% 且有理由|模擬|E1,E2|08 §5,8,10|TeamTactic|P2-T06, P3-T08
+AI-008|攻守轉換|P0|P3|AI-007,CORE-004|節奏|球權改變即重分角色並處理 clear|≤ 1 個決策週期|搶板即被抄|無角色停留舊 phase > 0.5 s|模擬|E1|08 §8|TeamTactic|P3-T08
+AI-009|五級難度|P1|P3,P5|AI-004,AI-006|合理挑戰|只改感知、反應、選擇及輪轉|無屬性、體力、命中作弊|不同隊友等級|每級勝低一級 60–75%（400 場）；物理參數 diff 為零|模擬|E1,E5|08 §6|AIDecision|P3-T10
+AI-010|個性|P1|P3|AI-004|角色差異|六個傾向各 −1 至 +1|最多改 0.15 utility|極端組合|分佈與設定方向一致，且決策品質仍達 AI-004|模擬|E1,E4|08 §7|AIDecision|P3-T10
+AI-011|AI 決策可視化|P0|P2|AI-004|可以除錯|顯示意圖、目標、分數、感知及落選原因|正式版不可用|重播中檢視|任一 tick 可在 60 s 內查明選擇原因|人手操作|E2,E5|08 §9|Debug|P2-T08
+AI-012|讀取習慣的對手|P2|P6|AI-009|守場重玩性|按最近公開事件改反制 prior|不讀輸入；可解釋|樣本少；故意誤導|轉變打法 5 回合內 prior 反應；無單一必勝反制|模擬|E1,E4|08 §6; 00 §6|TeamTactic|P6 WBS
+AI-013|隊友默契|P2|P5,P6|AI-003,SAVE-001|獨特賣點|以近 60 次選擋影響隊友預期，不加屬性|Tape 可查看|少樣本；玩家改風格|習慣一致時落位提早 ≥ 150 ms；命中、速度不變|模擬＋真人|E1,E4|01 §10|TeamTactic|P5/P6 WBS
+ART-001|Art Bible 核准|P0|P4|—|避免風格漂移|三張視覺目標圖及色彩、材質、比例標準|全部原創|與現有 IP 相似|Owner 簽署；相似度檢查有紀錄|人手審核|E4,E5|05|—|P4 WBS
+ART-002|角色正式品質|P0|P4|ART-001,ANIM-001|Premium anime 目標|六名角色、LOD、表情、髮、服裝|符合 triangle、貼圖及骨預算|特寫；兩 renderer|真機截圖與目標圖比較，Owner 評分 ≥ 4/5|人手＋自動|E1,E3,E4|05 §2,6|CharacterView|P4 WBS
+ART-003|Toon shader 雙 renderer|P0|P1|—|跨平台可行|ramp、rim、材質 mask、outline|不依賴 compositor 或 normal buffer|暗部；近遠鏡|Mobile 及 Compatibility 基準截圖均獲核准|截圖比較|E3,E4|05 §4|CharacterView|P1-T03, P1-T15
+ART-004|正式球場|P0|P4|ART-001|空間質感|澳門舊區街場四層景深、烘焙光|環境可見 ≤ 90k triangles（Balanced）|框前遮擋|比賽鏡頭無前景遮框；預算及 Owner 審核通過|自動＋人手|E3,E4|05 §8|CourtView|P4 WBS
+ART-005|VFX 可讀性|P1|P4|UI-001|回饋不遮蓋資訊|perfect、dunk、block、trail|同屏限制|減少閃爍模式|停格測試球及持球者辨認 ≥ 95%|真人|E4|05 §7; 09 §6|Vfx|P4 WBS
+ART-006|素材授權紀錄|P0|P1|—|合法商業發行|每素材有來源、條款、checksum、Web 許可|release 無 UNVERIFIED|來源下架；條款更新|隨機抽 20 項（不足則全查）100% 齊全|稽核|E1,E5|10 §5,7|AssetManagement|P1-T02
+ART-007|角色自訂|P2|P5,P6|ART-002,CORE-014|個人化|髮、臉、服裝、鞋組合|無數值加成|穿模組合|全部合法組合自動截圖，嚴重穿模為 0|自動＋人手|E1,E4|01A §5|Equipment|P5/P6 WBS
+INPUT-001|輸入抽象|P0|P1|—|所有來源共用|Touch、pad、鍵鼠轉 PlayerIntent|≤ 1 tick 被 sim 收到|touch cancel；熱插拔|相同 intent 錄像產生相同結果|整合測試|E1|09 §1–3|InputAbstraction|P1-T04
+INPUT-002|iPhone 觸控佈局|P0|P1|INPUT-001|主要平台|Floating stick、四鍵、手勢|主鍵 ≥ 72 pt；safe area|三指；邊緣手勢；左手模式|20 次指定操作錯誤 ≤ 1；無卡鍵|真機|E3,E4|09 §1–2|InputAbstraction|P1-T19, P1-T14
+INPUT-003|投籃 hold-and-release|P0|P1|INPUT-001,PHYS-006|核心手感|按住準備、放手決定時機並顯示原因|窗口以 ms 計，perfect ±25、good ±66；判級用事件時間戳|未放手；切背景；窗口邊界 ±0.1 ms；無時間戳|30／60／120 FPS 注入判級 100% 一致；真機時間戳誤差 P95 ≤ 4 ms，按 09 §4 儀器及誤差預算量度；Owner 真機 50 球手感 ≥ 4/5|模擬＋真機|E1,E3,E4|09 §4|InputAbstraction,Shooting|P1-T11, P1-T14, P1-T21
+INPUT-004|動作 buffer 及 queued intent|P1|P1,P2|INPUT-001|減少漏招|身體窗口 buffer 8 ticks；球在空中時 queued intent 保留至 catch；不可能者即時拒絕|回饋 ≤ 50 ms 開始|相反輸入；轉換球權；接球前放手；同 tick 多鍵；被抄|09 §2.1 十個案例 100%；過期、已取消或失去球權的輸入不執行；每次按鍵有一個最終結果|單元測試|E1|01 §4; 09 §2.1|ActionState|P1-T10, P2-T02
+INPUT-005|Controller 與鍵鼠|P1|P2|INPUT-001|桌面及 iPad|完整比賽可操作並重映射|提示圖即時更新|斷線；兩裝置同按|只用其中一種裝置可完成整場及所有選單|人手測試|E3,E4|09 §3|InputAbstraction|P2-T01
+INPUT-006|自訂及輔助操作|P1|P5|INPUT-002|可及性|搬位、大小、透明度、反轉、單按替代|即時預覽及重設|按鍵重疊；換裝置|左右反轉及 130% 大小均可完成 tutorial|真機|E3,E4|09 §1,8|InputAbstraction|P5 WBS
+UI-001|比賽 HUD|P0|P3|INPUT-002|清楚狀態|比分、時間、shot clock、體力、控制|中央清晰區不放 UI|長文字；4:3；瀏海|裝置截圖矩陣無重疊；尾 5 秒 shot clock 被察覺 ≥ 90%|截圖＋真人|E1,E4|09 §1|UI|P3-T13
+UI-002|穩定比賽鏡頭|P0|P1|—|方向一致|半場動態跟隨，yaw 及角速度限制|LIVE 不切鏡|籃底；角落；高球|球及玩家 100% 在畫面內（回放集）；無 > 25°/s yaw|自動＋真人|E1,E3,E4|09 §5|Camera|P1-T14
+UI-003|選單流程|P1|P5|SAVE-001|完整產品|Home、選人、設定、結果、再戰|結果至下一場 ≤ 8 s|Back；失敗載入|每個畫面可由 touch 及 pad 完成，無死路|自動＋人手|E1,E4|09 §7|UI|P5 WBS
+UI-004|無障礙|P1|P5,P7|UI-001|擴大可玩性|色覺、字體、震動、閃光、輔助|重要資訊不只靠顏色|150% 中文字|三種色覺模擬可分隊；減震時資訊仍完整|截圖＋真人|E1,E4|09 §8|UI|P5/P7 WBS
+UI-005|本地化|P2|P7|UI-003|發行|繁中、英，之後日文、簡中|無硬編碼字串|字體缺字；複數|每語言截圖無缺字、截斷|自動截圖|E1,E4|09 §8|UI|P7 WBS
+UI-006|Tape 賽後拆解|P2|P5|QA-002,AI-011|原創特色與學習|自動選 1–3 回合重播並解釋|≤ 60 s|沒有關鍵回合；切背景|回合可由 trace 證明；≥ 70% 測試者說出一項改善|整合＋真人|E2,E4|00 §6|Replay,UI|P5 WBS
+AUDIO-001|球及動作聲音同步|P0|P1|PHYS-001|重量與回饋|運球、框、板、網、鞋、落地|事件至播放提交 ≤ 50 ms TARGET|多次框彈；語音上限|指定 30 個接觸均只觸發一次正確聲音|Trace＋真機|E2,E3,E4|09 §6|Audio|P1-T15
+AUDIO-002|Web 音訊路徑|P0|P1|AUDIO-001|避免 Safari 限制及崩潰|輕觸解鎖；sample 素材預先混好|不依賴 effects|背景；靜音；中斷|iPhone Safari 連續 15 分鐘無重載，恢復後可播|真機|E3|09 §6; 19 §2|Audio,Platform|P1-T16
+AUDIO-003|音樂、觀眾與混音|P1|P4|AUDIO-001,ART-006|氣氛|狀態式音樂、觀眾層、優先次序|可分項調整|手機喇叭；音樂靜音|聽測不蓋過球及提示；授權齊全|真人|E4|09 §6|Audio|P4 WBS
+PERF-001|iPhone 原生 60 FPS|P0|P1,P4|ART-003|主要效能要求|基線 iPhone release build|12 §3 原生 pacing：P95、P99 的 k = m（60 Hz 為 1、120 Hz 為 2），late frame ≤ 1 次／分鐘；可變刷新率須附原始時戳|低電；發熱；特效|三段固定 replay 均達標；P1 用效能替身，P4 用正式素材；沒有真機證據即 PENDING|真機|E3,E5|12 §2–3|Performance|P1-T19, P1-T23, P1-T15, P4 WBS
+PERF-002|長時間穩定|P0|P4|PERF-001|發熱及洩漏|30、60 分鐘連續比賽|記憶體增幅 ≤ 5%|切背景；多次重開|最後 5 分鐘仍達 P95；無崩潰|真機|E3|12 §6|Performance|P4 WBS
+PERF-003|輸入延遲|P0|P1|INPUT-002|即時感|量度觸控至可見變化|原生 P95 ≤ 80 ms；Web ≤ 120 ms|掉幀；60/120 Hz|高速攝影 ≥ 30 次樣本達標|真機|E3|12 §3|Performance|P1-T15
+PERF-004|畫質等級|P1|P4|PERF-001|跨裝置|Performance、Balanced、Quality 與 adaptive|不改 gameplay|切換抖動|三級 simulation hash 相同；降級次序正確|整合＋真機|E1,E3|12 §5|Performance|P4 WBS
+PERF-005|記憶體、大小、載入|P0|P1,P5|ART-006|可安裝及 Web 可載入|量度各平台預算|見 12 §3|首次、熱啟動；弱網|未超過平台表的上限|真機、CI|E1,E3|12 §3|AssetManagement|P1-T15, P1-T16
+SAVE-001|版本化安全存檔|P0|P5|—|保護進度|checksum、原子替換、兩代備份、migration|中斷寫入可恢復|滿碟；舊版；新版|1,000 次中斷注入無可恢復資料遺失|Fuzz|E1|04 §11|Save|P5 WBS
+SAVE-002|存檔不含平台路徑|P1|P5|SAVE-001|跨平台|只存穩定 id 及 schema|UTF-8、大小有限|移除內容 id|iOS、macOS、Web 互相匯入成功|整合|E1,E3|04 §11|Save|P5 WBS
+SAVE-003|App lifecycle|P0|P1,P5|INPUT-001|手機中斷|進背景即暫停、放開輸入並保存|恢復先顯示暫停|來電；鎖屏；殺程序|各中斷 20 次無卡鍵、錯分或死鎖|真機|E3|04 §11|Platform,Save|P1-T14, P5 WBS
+SAVE-004|Web 存檔持久提示|P1|P5|SAVE-001,WEB-001|IndexedDB 可被清除|偵測、請求 persistent、匯出碼|不聲稱永久保存|私隱模式；另一 URL|清除 storage 後可用存檔碼恢復|瀏覽器＋真機|E1,E3|19 §6|Save,Platform|P5 WBS
+SAVE-005|原始素材獨立備份|P0|P1|STOR-001|防止單碟失效|首個不可重取素材前，按 OD-08 選定方案有獨立副本（另一實體磁碟或加密異地）；P4 正式素材前必須有加密異地副本|RPO 24 h|同一 SSD 假備份；備份碟離線|P1-T00 按選定方案還原測試素材集到新目錄，checksum 100% 相符，植入壞檔被發現；AssetRecord interlock 拒絕沒有備份的不可重取素材；P4 前完成異地還原一次|還原演練|E1,E5|21 §3–4|AssetManagement|P1-T00, P4 WBS
+NET-001|合理預留連線|P1|P2|AI-001,QA-001|避免日後全面重寫|Intent、固定 tick、可序列化 snapshot、sim/view 分離|不加入網絡 dependency|—|snapshot round-trip 後繼續 600 tick，hash 一致（同平台）|整合測試|E1|Master §17|NetworkingInterface|P2-T13
+NET-002|線上原型|P3|P8|NET-001,AI-009|驗證未來多人|1v1 server-authoritative、prediction、reconciliation|80 ms RTT 可玩 TARGET|丟包；斷線|另立 spec 後才可驗收；現階段不實作|網絡實驗|E2,E3,E5|Master §17|NetworkingInterface|P8 WBS
+NET-003|AI 接替離線玩家|P3|P8|NET-002,AI-001|完整比賽|斷線後 AI 接管並可交回|≤ 1 s|重連期間入球|另立 spec|整合測試|E1|Master §17|PlayerController|P8 WBS
+QA-001|可重播 simulation|P0|P1|PHYS-001|除錯及證據|Seed＋input＋data hash 重播|同平台、同 build|版本不符；NaN|10,000 tick 重播 hash 一致；不符版本明確拒絕|自動|E1,E2|11 §3|Replay|P1-T07
+QA-002|Trace 及 evidence bundle|P0|P1|QA-001|追查|事件、AI、物理、snapshot、效能、manifest；包括 T06 A/B 結論|預設無個人資料|磁碟滿；崩潰|另一 reviewer 只用 bundle 可重現指定缺陷|獨立重做|E2,E5|11 §3|Replay,Debug|P1-T17
+QA-003|需求追蹤|P0|P0|—|SDD|每需求連到 spec、架構、task、test、AC、證據|ID 不重用|改名；作廢|Traceability 無孤立項目、無失效連結|自動檢查|E1,E5|02; 15|—|P0-T03
+QA-004|自動測試 gate|P0|P1|—|防 regression|Headless 套件在本機及 CI 使用同一命令|短套件 ≤ 60 s／分片|引擎 exit 0 但有 error|故意植入 5 個缺陷全部被攔截|Mutation 測試|E1,E5|11 §1–2|Debug|P1-T01
+QA-005|獨立審核|P0|P0,P1,P2,P3,P4,P5,P6,P7|QA-003|防止自我批准|每 Phase 由 Owner 指派的非作者 session／模型審核；作者只交 evidence bundle|揭露模型及範圍|Reviewer 不同意|審核報告存在於 docs/reviews，註明 reviewer、模型、commit；重做 ≥ 20% AC 及全部 S0 相關 AC；所有阻擋項有處置|審核|E5|13 §5|—|P0-T06, P1-T22, 各 Phase gate
+WEB-001|Web／原生共用 gameplay|P0|P1|INPUT-001,PHYS-001|雙平台目標|同一 simulation、AI、data、UI logic；差異經 Platform／Quality|sim 及 ai 無平台分支|WASM 浮點差|同一份原始碼匯出兩平台；靜態檢查通過|靜態、匯出|E1,E3|19 §3|Platform|P1-T16
+WEB-002|iPhone Safari 可玩|P0|P1|WEB-001,AUDIO-002|Owner 遠端測試|單線程 WebGL2 build|15 分鐘無重載；12 §3 pacing；穩定 30 模式待 OD-12|旋轉；背景；工具列|按 19 §8 清單全部通過；60 模式未達而穩定 30 時記 PENDING，Owner 批准 fallback 前不算通過|真機|E3,E4|19 §8|Platform|P1-T16
+WEB-003|不可變版本及 cache|P0|P1|WEB-001|確保測對版本|artifact_digest 目錄、version.json、逐檔 hash、loader 核對|入口 no-store|同 SHA 重建；混版；部分更新；回滾；離線|舊→新→回滾 10 次，digest、SHA 與檔案一致；同 SHA 重建不撞目錄；混版及缺檔全部拒絕啟動|瀏覽器自動＋真機|E1,E3|19 §5|Platform|P1-T16
+WEB-004|受控 Preview pipeline|P1|P1|WEB-003,QA-004,GOV-002|遠端測試|固定工具鏈、匯出、驗證；Owner 親手發布已核對 digest|Repo 永久 PRIVATE；GitHub 不存部署 token|壞產物；重複觸發|每次部署對應一項 Owner 書面批准及 digest；一次批准只產生一次部署；repo 內容不可公開讀取|部署紀錄稽核|E1,E5|20|—|P1-T18
+WEB-005|Build identity|P0|P1|—|知道測試哪個版本|版本、build_uid、SHA、commit 時間、平台、引擎、畫質、環境；artifact_digest 由 manifest 提供|由 build 產生，不可人手輸入|dirty tree|About 與 artifact manifest 100% 相同；digest 可重算；dirty build 有標示|自動＋截圖|E1,E3|19 §5; 20 §3|Platform|P1-T01
+STOR-001|外置 SSD 身份核對|P0|P0|—|防止寫錯磁碟|按 UUID、mount、external、可寫、repo 路徑檢查|只讀、≤ 5 s|SSD 缺失；同名磁碟|正確磁碟 PASS；模擬 UUID 不符及路徑不存在均拒絕寫入|唯讀核對；P1 自動測試|E1|16 §4|—|P0-T01, P1-T00
+STOR-002|大型素材政策|P0|P0|STOR-001|避免 Git 膨脹及收費|A/B/C/D 分類、manifest、LFS 觸發點|無未批准費用|100 MB 檔；授權禁止上載|repo 無秘密、build、> 10 MB 檔；LFS 未啟用|掃描|E1|18|AssetManagement|P0-T02
+GOV-001|Private GitHub 基線|P0|P0|STOR-001|版本及異地副本|penny323mo/street-kings，main，無 force push|永久 private；只有 Owner 可另行決定|同名 repo；push 失敗|API 顯示 PRIVATE；local HEAD＝remote HEAD|API 讀回|E1|17|—|P0-T02
+GOV-002|Vercel 只連結不部署|P0|P0|GOV-001|準備 preview|正確 team、repo、root `web`、output `public`、保護|部署數為 0|push 觸發；設定漂移|API 讀回設定；連結及其後 push 均無 deployment|API 讀回|E1|20 §2|—|P0-T04
+GOV-003|Phase 授權閘|P0|P0|—|防止越權|Owner 明確批准才進下一 phase；agent 不可自批|授權寫入 decisions|含糊「繼續」|無 Owner 紀錄時沒有下一 phase 的 commit|稽核|E5|13 §4|—|P0-T05

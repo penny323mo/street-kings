@@ -1,0 +1,9 @@
+# 工具在 /Volumes/Ext/GameProjects/StreetKings/tools/（不入 Git）。下載後先核對 SHA。
+godot 4.7.2.stable.official.ed1daf0bf
+  url https://github.com/godotengine/godot/releases/download/4.7.2-stable/
+  sha512 38aa16e5bba2083941fc5b3e54be0089bd4cc35e32415f5b9fd9a8a6a7b9818255d44532ea8ef94b5aef56c4b407c2d634fa4f657e4ebe681ebbf59b7bac69ca  Godot_v4.7.2-stable_macos.universal.zip
+  sha512 ca4d71c4d7b81dfc15d1a98baa07534aa95b03fdda78a0075b06672e1648d2e5f40980c9adc28d23e1b92e732ee7bf3461997aa804af74ec2fcd7a93ccb84079  Godot_v4.7.2-stable_export_templates.tpz
+  mode self-contained（godot/_sc_），設定及 templates 在 tools/godot/editor_data
+blender 5.2.6 arm64
+  url https://download.blender.org/release/Blender5.2/
+  sha256 443a85db32d012141f7420a656f6eea6199a93e29fa32d306de087bb4b48abde  blender-5.2.6-macos-arm64.dmg

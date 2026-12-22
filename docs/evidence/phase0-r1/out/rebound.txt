@@ -1,0 +1,11 @@
+flight to hoop centre 1.28 s; misses with contact 1767 of 3000
+x P10/50/90: -2.10 1.09 3.12
+z P10/50/90: -0.16 1.09 2.05
+t P10/50/90: 1.59 2.06 2.30
+right-side (x>0) share 0.62
+example x=3.45 z=1.08 t=2.03 z1=0.67 z2=-2.29 ['board', 'rim']
+example x=1.84 z=1.90 t=2.13 z1=-0.14 z2=-2.26 ['board', 'rim']
+example x=2.94 z=1.23 t=2.07 z1=-0.74 z2=0.15 ['board', 'rim']
+example x=2.75 z=1.17 t=2.33 z1=2.03 z2=0.02 ['board', 'rim']
+example x=2.88 z=1.06 t=2.33 z1=2.02 z2=-0.22 ['board', 'rim']
+example x=3.01 z=1.94 t=1.97 z1=-0.62 z2=2.47 ['rim']
