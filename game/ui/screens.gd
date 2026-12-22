@@ -178,7 +178,11 @@ func _s_settings() -> void:
 	pick("出手提示", x2, y, yn, int(S.timing), func(i: int) -> void: put.call("timing", i == 1), 480); var of := [-50, -25, 0, 25, 50, 75, 100]; pick("延遲校準", x2, y + 62, of.map(func(v: int) -> String: return "%d 毫秒" % v), maxi(of.find(int(S.offset_ms)), 0), func(i: int) -> void: put.call("offset_ms", float(of[i])), 480)
 	var sz := [0.8, 0.9, 1.0, 1.15, 1.3]; pick("按鍵大小", x2, y + 124, sz.map(func(v: float) -> String: return "%d%%" % roundi(v * 100)), maxi(sz.find(S.touch_size), 0), func(i: int) -> void: put.call("touch_size", sz[i]), 480)
 	var al := [0.3, 0.55, 0.8]; pick("按鍵濃度", x2, y + 186, ["淡", "中", "濃"], maxi(al.find(S.touch_alpha), 0), func(i: int) -> void: put.call("touch_alpha", al[i]), 480); pick("左右反轉", x2, y + 248, yn, int(S.flip), func(i: int) -> void: put.call("flip", i == 1), 480)
-	btn("清除所有紀錄", Vector2(x2, y + 324), func() -> void: go("wipe"), Vector2(300, 50), "", Kit.RED).fsize = 20
+	lab(build_text(), Vector2(x, a.end.y - 30), 16, Kit.GREY); btn("清除所有紀錄", Vector2(x2, y + 324), func() -> void: go("wipe"), Vector2(300, 50), "", Kit.RED).fsize = 20
+func build_text() -> String:
+	var t := FileAccess.get_file_as_string("res://build_info.json") if FileAccess.file_exists("res://build_info.json") else ""; var i: Variant = JSON.parse_string(t) if t != "" else null; var dg := ""
+	if OS.has_feature("web"): dg = str(JavaScriptBridge.eval("window.__digest || ''")).left(12)
+	return "開發版本" if not i is Dictionary else "版本 %s　%s　%s" % [i.version, str(i.sha).left(10), dg]
 func _s_wipe() -> void:
 	var c := size / 2; lab("清除所有紀錄？設定會保留，進度不能還原。", c + Vector2(-260, -90), 26); btn("保留", c + Vector2(-310, 0), func() -> void: go("settings"), Vector2(300, 64), "", Kit.TEAL)
 	btn("確定清除", c + Vector2(10, 0), func() -> void: var s: Dictionary = SaveGame.data.settings; SaveGame.data = SaveGame.DEFAULTS.duplicate(true); SaveGame.data.settings = s; SaveGame.store(); go("menu"); toast("紀錄已清除"), Vector2(300, 64), "", Kit.RED)

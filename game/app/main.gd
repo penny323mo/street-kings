@@ -30,7 +30,7 @@ func _ready() -> void:
 	hud = Hud.new(); hud.process_mode = PROCESS_MODE_PAUSABLE; layer.add_child(hud); hud.pause_pressed.connect(pause)
 	touch = TouchControls.new(); touch.process_mode = PROCESS_MODE_PAUSABLE; layer.add_child(touch); touch.owner_input = input; input.touch = touch
 	screens = MoreScreens.new(); screens.main = self; layer.add_child(screens)
-	apply_settings(); _demo(); screens.go("title")
+	get_tree().root.size_changed.connect(apply_settings); apply_settings(); _demo(); screens.go("title")
 	if SaveGame.status == "BACKUP": screens.toast("存檔有損壞，已由備份還原")
 	elif SaveGame.status == "RESET": screens.toast("存檔無法讀取，已重新開始；原檔已保留")
 	elif SaveGame.status == "FUTURE": screens.toast("存檔來自較新版本，今次不會儲存")
@@ -42,7 +42,7 @@ func apply_settings() -> void:
 	hud.show_timing = s.timing; hud.fps_on = s.fps; hud.big_text = s.text
 	if view: view.shake_scale = s.shake
 	var q: int = s.quality; var vp := get_viewport()
-	vp.scaling_3d_scale = [0.7, 0.85 if OS.has_feature("web") else 1.0, 1.0][q]; vp.msaa_3d = [Viewport.MSAA_DISABLED, Viewport.MSAA_2X, Viewport.MSAA_4X][q]
+	var lines: float = [560.0, 800.0 if OS.has_feature("web") else 1080.0, 4000.0][q]; vp.scaling_3d_scale = clampf(lines / maxf(DisplayServer.window_get_size().y, 1.0), 0.35, 1.0); vp.msaa_3d = [Viewport.MSAA_DISABLED, Viewport.MSAA_2X, Viewport.MSAA_4X][q]
 	RenderingServer.directional_shadow_atlas_set_size([1024, 2048, 4096][q], true)
 
 func _clear() -> void:

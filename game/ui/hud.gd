@@ -106,7 +106,7 @@ func _markers() -> void:
 	if view.orbit >= 0.0 or cam.global_position.length() < 0.5: return
 	for i in m.players.size():
 		var p := m.players[i]; var ch := view.chars[i].position
-		var foot := cam.unproject_position(ch + Vector3(0, 0.02, 0)); var top := cam.unproject_position(ch + Vector3(0, view.chars[i].height + 0.24, 0)); var me := i == run.human
+		var foot := cam.unproject_position(ch + Vector3(0, 0.02, 0)); var top := cam.unproject_position(ch + Vector3(0, view.chars[i].height + 0.12, 0)); var me := i == run.human
 		var col := Kit.TEAM[p.team]; var k := (foot.y - top.y) / 200.0
 		if me:
 			var a := cam.unproject_position(ch + Vector3(0.46, 0.02, 0)).x - foot.x; draw_set_transform(foot, 0, Vector2(1, 0.36)); draw_arc(Vector2.ZERO, a, 0, TAU, 40, Color(Kit.INK, 0.6), 7.0, true); draw_arc(Vector2.ZERO, a, 0, TAU, 40, Kit.GOLD, 4.0, true)
@@ -123,7 +123,7 @@ func _markers() -> void:
 	for t in tags: var at := cam.unproject_position(view.chars[t.id].position + Vector3(0, view.chars[t.id].height + 0.42 + t.t * 0.3, 0)); Kit.text(self, t.text, at, int(20 * big_text), Color(t.col, minf(1.0, (0.9 - t.t) * 4.0)), null, 1, 6)
 	if not timing.is_empty() and show_timing:
 		var at := cam.unproject_position(view.chars[run.human].position + Vector3(0, view.chars[run.human].height * 0.6, 0)) + Vector2(92, -30 - 26 * timing.t); var tc: int = timing.tc
-		var s: String = ["完美出手", "不錯", "太急" if timing.ms < 0 else "太遲"][tc]; var c: Color = [Kit.GOLD, Kit.TEAL, Kit.RED][tc]; Kit.text(self, s, at, int((26 if tc == 0 else 21) * big_text), Color(c, minf(1.0, (1.1 - timing.t) * 4.0)), null, 0, 7)
+		var s: String = ["完美出手", "不錯", "太急" if timing.ms < 0 else "太遲"][tc]; var c: Color = [Kit.GOLD, Kit.MIST, Color("ff8a78")][tc]; Kit.text(self, s, at, int((26 if tc == 0 else 21) * big_text), Color(c, minf(1.0, (1.1 - timing.t) * 4.0)), null, 0, 7)
 		if tc == 1: Kit.text(self, "略早" if timing.ms < -2 else ("略遲" if timing.ms > 2 else ""), at + Vector2(0, 24), 15, Color(Kit.MIST, minf(1.0, (1.1 - timing.t) * 4.0)), null, 0, 5)
 		if timing.c > 0.45: Kit.text(self, "受干擾", at + Vector2(0, 24 if tc != 1 else 44), 15, Color(Kit.MIST, minf(1.0, (1.1 - timing.t) * 4.0)), null, 0, 5)
 

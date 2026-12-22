@@ -8,6 +8,7 @@ var rings: Array[MeshInstance3D] = []
 var ball := MeshInstance3D.new()
 var ball_shadow: MeshInstance3D
 var hoop := Hoop.new()
+var fx := Fx.new()
 var cam := Camera3D.new()
 var cam_pos := Vector3(0, 5.2, 15.0)
 var cam_look := Vector3(0, 1.2, 2.0)
@@ -26,7 +27,7 @@ static func blob(r: float, a := 0.42) -> MeshInstance3D:
 
 func setup(r: MatchRunner) -> void:
 	run = r
-	add_child(hoop)
+	add_child(hoop); add_child(fx)
 	for p in r.sim.players:
 		var c := CharModel.new().build(p.data.id); add_child(c); chars.append(c); anims.append(Animator.new(c))
 		var b := blob(0.42); add_child(b); rings.append(b)
@@ -40,6 +41,7 @@ func ball_skin(id: String) -> void:
 	for b: Dictionary in Career.BALLS: if b.id == id: var m: ShaderMaterial = ball.material_override; m.set_shader_parameter("base", Color(b.a)); m.set_shader_parameter("line", Color(b.b))
 
 func _event(e: Dictionary) -> void:
+	fx.event(e, run.sim)
 	match e.type:
 		"RIM", "BOARD": hoop.hit(e.get("v", 1.0))
 		"DUNK": hoop.pull(1.0); shake = 0.16
@@ -71,7 +73,7 @@ func _process(dt: float) -> void:
 	ball.basis = ball_rot
 	ball_shadow.position = Vector3(bp.x, 0.014, bp.z); ball_shadow.scale = Vector3.ONE * clampf(1.25 - bp.y * 0.22, 0.45, 1.2)
 	hoop.step(bp, v if sim.owner < 0 else Vector3.ZERO, dt)
-	_camera(bp, dt)
+	_camera(bp, dt); fx.step(bp, cam, dt)
 
 func _camera(bp: Vector3, dt: float) -> void:
 	var sim := run.sim
@@ -90,10 +92,10 @@ func _camera(bp: Vector3, dt: float) -> void:
 	else:
 		var me := Vector3(bp.x, 0, bp.z)
 		if run.human >= 0: me = chars[run.human].position
-		var fx := me.x * 0.45 + bp.x * 0.35; var fz := me.z * 0.45 + bp.z * 0.35
+		var fx_ := me.x * 0.60 + bp.x * 0.30; var fz := me.z * 0.45 + bp.z * 0.35
 		var ps := cam.get_viewport().get_visible_rect().size if cam.is_inside_tree() else Vector2(1280, 720); var asp := ps.x / maxf(ps.y, 1.0)
 		var back := 8.6 * clampf(1.9 / asp, 0.92, 1.9)
-		var want := Vector3(fx * 0.62, 4.55, fz * 0.80 + back + 0.6); var lk := Vector3(fx * 0.80, 1.45, fz * 0.62 - 0.4)
+		var want := Vector3(fx_ * 0.70, 4.6, fz * 0.80 + back + 0.95); var lk := Vector3(fx_ * 0.84, 1.40, fz * 0.62 - 0.4)
 		cam_pos = cam_pos.lerp(want, 1.0 - exp(-dt * 3.4)); cam_look = cam_look.lerp(lk, 1.0 - exp(-dt * 4.2))
 	var j := Vector3(randf_range(-1, 1), randf_range(-1, 1), 0) * shake * shake_scale * 0.35
 	cam.transform = Transform3D(Basis.IDENTITY, cam_pos + j).looking_at(cam_look + j)
