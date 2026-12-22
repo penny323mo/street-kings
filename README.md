@@ -6,7 +6,7 @@
 |---|---|
 | 可玩內容 | 教學、練習、1／2／3 人快速比賽、街頭之路十二關、守擂、成長、自創球員、挑戰、紀錄、重播、賽後拆解 |
 | Web、macOS | 可建置及執行 |
-| iPhone 原生 | 未建置：需要 Xcode 及簽署 |
+| iPhone 原生 | 已輸出 Xcode 工程（`python3 tools/build.py ios`），未編譯；需要 Xcode 及簽署 |
 | 真機、真人、獨立審核 | PENDING |
 
 逐項驗證狀態：[docs/23-VERIFICATION-STATUS.md](docs/23-VERIFICATION-STATUS.md)。缺陷：[state/known-issues.md](state/known-issues.md)。

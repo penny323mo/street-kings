@@ -1,6 +1,6 @@
 # Next Actions
 
-1. 完成長測試，把結果寫入 `docs/evidence/release/RESULTS.md`。
+1. （完成）長測試，結果見 `docs/evidence/release/RESULTS.md`。
 2. 合併 PR 至 `main`，由乾淨 commit 建置 Web 及 macOS，加 tag `v1.0.0-rc.1`，建立 private prerelease。
 3. 受保護的 Vercel preview。
 4. 繁體中文交付報告。

@@ -4,12 +4,16 @@ import sys, sim_stats
 from concurrent.futures import ThreadPoolExecutor
 n = next((int(a[8:]) for a in sys.argv if a.startswith('matches=')), 240)
 def pair(lo, hi):                                      # both sides of the draw, so the home seat cannot help
-    a = sim_stats.run(matches=n // 2, level=lo, level2=hi, jobs=2, seed=11); b = sim_stats.run(matches=n // 2, level=hi, level2=lo, jobs=2, seed=23)
-    return lo, hi, (a['wins'][1] + b['wins'][0]) / max(a['matches'] + b['matches'], 1), a['bad'] + b['bad'], a['errors'] + b['errors']
+    won = played = stuck = 0; err = []; k = 0; left = n
+    while left > 0:                                    # at most 100 matches a process, so the time limit in sim_stats still means "hung"
+        m = min(left, 400); left -= m
+        a = sim_stats.run(matches=m // 2, level=lo, level2=hi, jobs=2, seed=11 + 100 * k); b = sim_stats.run(matches=m // 2, level=hi, level2=lo, jobs=2, seed=23 + 100 * k); k += 1
+        won += a['wins'][1] + b['wins'][0]; played += a['matches'] + b['matches']; stuck += a['bad'] + b['bad']; err += a['errors'] + b['errors']
+    return lo, hi, won / max(played, 1), stuck, err + ([] if played >= n * .95 else [f'only {played} of {n} matches'])
 PAIRS = [(0, 1), (1, 2), (2, 3), (3, 4)] + ([] if 'near' in sys.argv else [(0, 2), (1, 3), (2, 4), (0, 4)])
 bad = 0
 with ThreadPoolExecutor(5) as ex:
     for lo, hi, w, stuck, err in ex.map(lambda p: pair(*p), PAIRS):
         need = .60 if hi - lo == 1 else (.70 if hi - lo == 2 else .85); ok = w >= need and not stuck and not err; bad += not ok
-        print(f"L{hi} beats L{lo}: {w:.0%} (need {need:.0%}) {'PASS' if ok else 'FAIL'}", *err)
+        print(f"L{hi} beats L{lo}: {w:.1%} ±{196 * (w * (1 - w) / n) ** .5:.1f} of {n} (need {need:.0%}) {'PASS' if ok else 'FAIL'}", *err)
 sys.exit(1 if bad else 0)
