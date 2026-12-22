@@ -34,3 +34,5 @@ def build(out, pal, seed=3):
 if __name__ == '__main__':
     o = os.path.join(os.path.dirname(__file__), '../../game/assets/env/'); os.makedirs(o, exist_ok=True)
     build(o + 'court_macau.jpg', dict(apron='#5b6470', floor='#2f7f86', inner='#d9774a', key='#264f66', mural=['#e08a58', '#cf6b42', '#e59a63'], line='#f4efe2', worn=(120, 124, 128)))
+    build(o + 'court_harbor.jpg', dict(apron='#3c475c', floor='#2c3f73', inner='#7a4fa3', key='#1c2747', mural=['#9265bd', '#5c3b87', '#a77ad0'], line='#eaf6ff', worn=(110, 120, 140)), 9)
+    build(o + 'court_rooftop.jpg', dict(apron='#b9b2a6', floor='#e8b23c', inner='#d9543f', key='#2f8a8f', mural=['#e8795f', '#b83f30', '#f2a05e'], line='#fffaf0', worn=(190, 180, 165)), 21)

@@ -4,6 +4,7 @@ extends Node
 var world: Node3D
 var run: MatchRunner
 var view: MatchView
+var stage: Stage
 var hud: Hud
 var touch: TouchControls
 var input := PlayerInput.new()
@@ -48,7 +49,7 @@ func _build(home: Array, away: Array, levels: Array, seed_: int, opts: Dictionar
 	_clear()
 	world = Node3D.new(); world.process_mode = PROCESS_MODE_PAUSABLE; add_child(world); move_child(world, 0)
 	run = MatchRunner.new(); world.add_child(run); run.start(home.map(Roster.by_id), away.map(Roster.by_id), levels, seed_, opts)
-	world.add_child(Stage.new().build(court)); view = MatchView.new(); world.add_child(view); view.setup(run); view.shake_scale = SaveGame.data.settings.shake
+	stage = Stage.new().build(court); world.add_child(stage); view = MatchView.new(); world.add_child(view); view.setup(run); view.shake_scale = SaveGame.data.settings.shake
 	run.human_input = input.fill; run.happened.connect(_on)
 
 func _demo() -> void:
@@ -73,7 +74,10 @@ func start_match(c: Dictionary) -> void:
 	screens.go("none")
 
 func _on(e: Dictionary) -> void:
-	if e.type == "GAME_OVER" and not demo: over_t = 0.0
+	match e.type:
+		"GAME_OVER": stage.cheer(1.0); if not demo: over_t = 0.0
+		"BASKET": stage.cheer(0.9 if e.get("kind", 0) == PlayerSim.Act.DUNK or e.pts >= 3 else 0.45)
+		"BLOCK", "ANKLES": stage.cheer(0.6)
 
 func _physics_process(_d: float) -> void:
 	if run == null or demo: return
