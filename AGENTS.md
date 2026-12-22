@@ -1,6 +1,6 @@
 # AGENTS.md — 所有 Agent 的共同規則
 
-**現行框架：Amendment 002 自主連續執行。** 授權、限制、OD 決議見 [docs/governance/AMENDMENT-002-AUTONOMOUS-EXECUTION.md](docs/governance/AMENDMENT-002-AUTONOMOUS-EXECUTION.md)；與其他文件衝突時以它為準。
+**現行框架：Amendment 002 自主連續執行，加 [Amendment 003 定期匯報](docs/governance/AMENDMENT-003-PROGRESS-REPORTING.md)（只供參考，不等回覆）。** 授權、限制、OD 決議見 [docs/governance/AMENDMENT-002-AUTONOMOUS-EXECUTION.md](docs/governance/AMENDMENT-002-AUTONOMOUS-EXECUTION.md)；與其他文件衝突時以它為準。
 
 ## 開工
 1. 核對 `/Volumes/Ext` 的 Volume UUID 是 `360D7A4A-C608-4682-83A6-F846453A166D`（`tools/storage_check.sh`），不符即停止寫入，不可自建假目錄。

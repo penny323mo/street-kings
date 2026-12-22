@@ -7,6 +7,7 @@ var mesh := MeshInstance3D.new()
 var head: Dictionary
 var body_mat: ShaderMaterial
 var face_mat: ShaderMaterial
+var line_mat: Material
 var hip := 0.95
 var ankle := 0.1
 var height := 1.8
@@ -61,4 +62,8 @@ func _mat(tex: String, outline: bool) -> ShaderMaterial:
 		var o := ShaderMaterial.new(); o.shader = preload("res://shaders/outline.gdshader"); m.next_pass = o
 	return m
 
+## Outlines cost a second draw of every character.
+func outline(on: bool) -> void:
+	if line_mat == null: line_mat = body_mat.next_pass
+	body_mat.next_pass = line_mat if on else null
 func expression(i: int) -> void: face_mat.set_shader_parameter("cell", Vector2(0.5 * (i % 2), 0.5 * (i / 2)))
