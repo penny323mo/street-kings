@@ -14,7 +14,7 @@ func fly(from: Vector3, v: Vector3, hz: int, limit := 4.0) -> BallSolver:
 	return b
 
 func _init() -> void:
-	_solver(); _shooting(); _determinism(); _rules(); _moves()
+	_solver(); _shooting(); _determinism(); _rules(); _moves(); _replay()
 	print("unit: %d passed, %d failed" % [passed, fails])
 	quit(1 if fails else 0)
 
@@ -24,6 +24,12 @@ func _solver() -> void:
 		for a: float in [0.0, 0.7, -1.2]:
 			var f := Vector3(sin(a) * d, 2.3, cos(a) * d)
 			ok(fly(f, Shooting.launch(f, hoop, 4.0), 240).gate.scored, "zero error shot scores", str(d, " ", a))
+	# an open lay-up without error always drops, for every reach and approach side
+	for d: float in [0.44, 0.6, 0.8, 1.1]:
+		for y: float in [2.6, 2.75, 2.9, 3.0, 3.1, 3.3]:
+			for a: float in [0.0, 0.8, -1.3]:
+				var f := Vector3(sin(a) * d, y, cos(a) * d)
+				ok(fly(f, Shooting.launch(f, hoop, BallPlay.LAYUP_ARC), 240).gate.scored, "zero error lay-up scores", str(d, " ", y, " ", a))
 	# same outcome whatever the step rate
 	var r := RandomNumberGenerator.new(); r.seed = 5; var diff := 0; var made := 0
 	for i in 300:
@@ -130,3 +136,11 @@ func _moves() -> void:
 	a.shoot = false
 	for i in 30: m.step(its)
 	ok("PUMP" in types(m) and not "SHOT" in types(m), "a tap is a pump fake", str(types(m)))
+
+func _replay() -> void:                                 # intents alone must reproduce the match, bit for bit
+	for sd in 3:
+		var r := MatchRunner.new(); r.start(Roster.LIST.slice(0, 3), Roster.LIST.slice(3, 6), [2, 3, 1, 4, 2, 3], 70 + sd, {"target": 7})
+		var mid := 0
+		while r.sim.phase != MatchSim.Phase.OVER and r.sim.tick < 30000: r.tick(); if r.sim.tick == 900: mid = r.sim.state_hash()
+		ok(r.rec.sim_at(r.rec.ticks).state_hash() == r.sim.state_hash() and r.rec.sim_at(900).state_hash() == mid, "replay reproduces the match", str(sd))
+		ok(not r.rec.best().is_empty(), "a match has highlights"); r.free()

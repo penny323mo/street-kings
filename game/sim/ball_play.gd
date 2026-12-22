@@ -2,6 +2,7 @@ class_name BallPlay
 ## Everything that may change the ball state or its owner: dribble cycle, hold, pass, shot, claims (docs/07 §4, §6, §7).
 const Act = PlayerSim.Act
 const B = MatchSim.B
+const LAYUP_ARC := 23.0            # degrees above the lowest-energy arc; flatter lay-ups hit the rim from below
 
 # ---------------------------------------------------------------- held and dribbled ball
 static func hold_point(p: PlayerSim) -> Vector3:
@@ -155,16 +156,16 @@ static func contest(m: MatchSim, p: PlayerSim) -> float:
 static func release_shot(m: MatchSim, p: PlayerSim, ms: float) -> void:
 	var from := m.ball.pos
 	var d := p.pos.length()
-	var kind: int = p.act
+	var kind: int = Act.LAYUP if p.act == Act.DUNK else p.act      # a dunk that ran out of room becomes a put-up
 	var c := contest(m, p)
 	var tc := Shooting.timing_class(ms)
 	var three := Court.is_three(p.info.get("feet", p.pos))
 	var target := Vector3(0, Court.HOOP_Y, 0)
 	var v: Vector3; var sg: float
 	if kind == Act.LAYUP:
-		sg = 0.054 * Shooting.skill(p.data.layup) * [0.85, 1.0, 1.35][tc] * (1.0 + 2.3 * c) * (1.0 + 0.35 * p.tired()) * (1.0 + 0.12 * maxf(0.0, d - 1.2))
+		sg = 0.054 * Shooting.skill(p.data.layup) * [0.85, 1.0, 1.35][tc] * (1.0 + 4.6 * c) * (1.0 + 0.35 * p.tired()) * (1.0 + 0.12 * maxf(0.0, d - 1.2))
 		target = Shooting.apply_error(from, target, sg * Shooting.trunc_gauss(m.rng), sg * 0.8 * Shooting.trunc_gauss(m.rng))
-		v = Shooting.launch(from, target, 13.0)
+		v = Shooting.launch(from, target, LAYUP_ARC)
 	else:
 		var r: float = p.data.three if three else p.data.mid
 		sg = Shooting.sigma(d, tc, c) * Shooting.skill(r)
@@ -289,7 +290,7 @@ static func _blocks(m: MatchSim) -> bool:
 	for o in m.opp_team(m.players[m.shot.by].team):
 		if not (o.act == Act.BLOCK and o.air or o.hands_up): continue
 		var h := o.hand()
-		var rr: float = 0.16 + 0.07 * (o.data.block - 40) / 50.0 if o.act == Act.BLOCK else 0.12
+		var rr: float = 0.145 + 0.07 * (o.data.block - 40) / 50.0 if o.act == Act.BLOCK else 0.12
 		if h.distance_to(m.ball.pos) < rr:
 			_do_block(m, o, m.shot.by); return true
 	return false
@@ -309,7 +310,7 @@ static func _do_block(m: MatchSim, o: PlayerSim, on: int) -> void:
 static func strip_check(m: MatchSim, p: PlayerSim) -> bool:
 	for o in m.opp_team(p.team):
 		if o.act != Act.BLOCK or not o.air: continue
-		var rr: float = 0.15 + 0.07 * (o.data.block - 40) / 50.0
+		var rr: float = 0.135 + 0.07 * (o.data.block - 40) / 50.0
 		if o.hand().distance_to(m.ball.pos) < rr:
 			if p.act == Act.DUNK and m.rng.randf() < 0.30 + 0.006 * (p.data.strength + p.data.dunk - o.data.block - o.data.strength * 0.5): continue
 			m.fumble_lock[p.id] = m.tick + 30; p.info["lost"] = true
@@ -333,7 +334,7 @@ static func _pass_flight(m: MatchSim) -> void:
 	for o in m.opp_team(team):
 		if m.fumble_lock.get(o.id, 0) > m.tick or o.air and o.act != Act.BLOCK or o.act in [Act.STUMBLE, Act.FALL]: continue
 		var l := f.distance_to(o.pos)
-		var alert: bool = o.info.get("alert", false) or o.act == Act.STEAL or m.free_age > 17
+		var alert: bool = o.intent.alert or o.act == Act.STEAL or m.free_age > 17
 		var rr: float = (0.50 + 0.22 * (o.data.steal - 40) / 50.0) if alert else 0.36
 		if l > rr or bp.y > o.reach + o.y: continue
 		if o.seen_pass == q.tick: continue

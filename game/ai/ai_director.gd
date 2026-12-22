@@ -2,12 +2,12 @@ class_name AIDirector
 extends RefCounted
 ## Produces an Intent for every player that is not human. Level changes perception, reaction, choice and timing only (docs/08 §6).
 const LEVELS := [
-	{"react": [384, 576], "think": 12, "pos_err": 0.60, "land_err": 0.90, "temp": 0.35, "time_ms": 75.0, "help": 0.45, "bite": 0.75},
-	{"react": [304, 456], "think": 10, "pos_err": 0.42, "land_err": 0.65, "temp": 0.24, "time_ms": 58.0, "help": 0.65, "bite": 0.60},
-	{"react": [240, 360], "think": 8, "pos_err": 0.28, "land_err": 0.45, "temp": 0.15, "time_ms": 44.0, "help": 0.82, "bite": 0.45},
-	{"react": [200, 288], "think": 6, "pos_err": 0.18, "land_err": 0.30, "temp": 0.09, "time_ms": 34.0, "help": 0.93, "bite": 0.30},
-	{"react": [200, 240], "think": 6, "pos_err": 0.12, "land_err": 0.20, "temp": 0.05, "time_ms": 27.0, "help": 1.0, "bite": 0.18}]
-const HIST := 40
+	{"react": [560, 820], "think": 18, "pos_err": 1.00, "land_err": 1.30, "temp": 0.80, "time_ms": 95.0, "help": 0.20, "bite": 0.85, "lapse": 0.55, "dawdle": 0.65},
+	{"react": [420, 600], "think": 13, "pos_err": 0.65, "land_err": 0.85, "temp": 0.42, "time_ms": 68.0, "help": 0.50, "bite": 0.65, "lapse": 0.44, "dawdle": 0.00},
+	{"react": [280, 420], "think": 9, "pos_err": 0.35, "land_err": 0.50, "temp": 0.19, "time_ms": 46.0, "help": 0.80, "bite": 0.45, "lapse": 0.13, "dawdle": 0.00},
+	{"react": [220, 300], "think": 6, "pos_err": 0.18, "land_err": 0.28, "temp": 0.08, "time_ms": 32.0, "help": 0.95, "bite": 0.28, "lapse": 0.06, "dawdle": 0.00},
+	{"react": [200, 220], "think": 5, "pos_err": 0.08, "land_err": 0.14, "temp": 0.04, "time_ms": 23.0, "help": 1.0, "bite": 0.15, "lapse": 0.02, "dawdle": 0.00}]
+const HIST := 56
 const B = MatchSim.B
 const Act = PlayerSim.Act
 
@@ -24,7 +24,7 @@ class Mind:
 	var err_t := 0
 	var sees := {}                      # opponent id -> [act, tick first seen]
 	var man := -1
-	var habit := {}                     # prior on the human player's choices, from public events only
+	var chem := 0                       # team-mates of the human react faster with chemistry, 0..3
 
 var rng := RandomNumberGenerator.new()
 var minds: Array[Mind] = []
@@ -32,6 +32,8 @@ var hist: Array = []                    # ring of [positions, velocities, ball p
 var shot_seen := -1
 var land := Vector2(0, 2)               # shared public estimate of the rebound spot
 var land_t := 0
+var shots := {}                         # attacker id -> attempts from three, mid range and the rim
+var tactic := [[0, 0], [0, 0]]          # per team: offence 0 balanced 1 outside 2 inside; defence 0 normal 1 press 2 pack
 var play := [{}, {}]                    # per team: current team action (screen etc.)
 
 func setup(m: MatchSim, levels: Array, seed_: int) -> void:
@@ -45,7 +47,21 @@ func setup(m: MatchSim, levels: Array, seed_: int) -> void:
 		q.man = m.matchup(p).id
 		minds.append(q)
 
-func _new_react(q: Mind) -> void: q.react = int(rng.randf_range(q.L.react[0], q.L.react[1]) * 0.06)
+func _new_react(q: Mind) -> void: q.react = int(rng.randf_range(q.L.react[0], q.L.react[1]) * 0.06 * (1.0 - 0.05 * q.chem))
+
+## How far the on-ball defender backs off (+) or steps up (-): the team instruction plus what this attacker has shown so far.
+func shade(m: MatchSim, id: int, team: int, level: int) -> float:
+	var g: float = [0.0, -0.22, 0.40][tactic[team][1]]
+	var h: Array = shots.get(id, [0, 0, 0]); var n: int = h[0] + h[1] + h[2]
+	if level >= 2 and n >= 3: g += clampf(0.55 * (float(h[2]) / n - 0.5) - 0.55 * (float(h[0]) / n - 0.4), -0.28, 0.28)
+	return g
+func _adapt(m: MatchSim) -> void:                  # computer teams change their defence to what hurts them
+	for t in 2:
+		if m.human_id >= 0 and m.players[m.human_id].team == t: continue
+		var lv := 0; var three := 0; var rim := 0; var all := 0
+		for q in minds: if m.players[q.id].team == t: lv = maxi(lv, q.level)
+		for id: int in shots: if m.players[id].team != t: three += shots[id][0]; rim += shots[id][2]; all += shots[id][0] + shots[id][1] + shots[id][2]
+		if lv >= 3 and all >= 5 and m.score[1 - t] >= m.score[t]: tactic[t][1] = 1 if three > all * 0.55 else (2 if rim > all * 0.7 else 0)
 
 func seen_pos(id: int, delay: int) -> Vector2:
 	var h: Array = hist[maxi(0, hist.size() - 1 - delay)]
@@ -94,6 +110,7 @@ func knows(m: MatchSim, q: Mind, id: int) -> int:
 func _watch_rebound(m: MatchSim) -> void:
 	if m.bstate == B.SHOT and not m.shot.is_empty() and shot_seen != m.shot.tick:
 		shot_seen = m.shot.tick; land_t = 0
+		var k := 0 if m.shot.pts == 3 else (2 if m.shot.kind == Act.LAYUP else 1); var h: Array = shots.get(m.shot.by, [0, 0, 0]); h[k] += 1; shots[m.shot.by] = h; _adapt(m)
 		var from: Vector2 = m.players[m.shot.by].pos
 		var d := from.length()
 		var away := -from.normalized()
@@ -151,7 +168,7 @@ func pass_safety(m: MatchSim, from: PlayerSim, to: PlayerSim, kind := 0) -> floa
 func shot_value(m: MatchSim, q: Mind, p: PlayerSim, at: Vector2, c: float) -> float:
 	var d := at.length()
 	if d < 2.1:
-		var mk := clampf(0.93 - 0.52 * c - 0.0025 * (80 - p.data.layup), 0.1, 0.97)
+		var mk := clampf(0.96 - 0.75 * c - 0.0025 * (80 - p.data.layup), 0.1, 0.97)
 		return mk * 2.0 + (1.0 - mk) * 0.28 * 0.9
 	var three := Court.is_three(at)
 	var r: float = p.data.three if three else p.data.mid

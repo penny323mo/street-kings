@@ -1,11 +1,14 @@
 class_name Records
 ## Turns a finished match into saved totals and the results screen content.
-static func finish(cfg: Dictionary, s: MatchSim) -> Dictionary:
+static func finish(cfg: Dictionary, s: MatchSim, rec: Replay = null) -> Dictionary:
 	var st: Dictionary = s.stats[0]; var won := s.winner == 0; var t: Dictionary = SaveGame.data.totals
 	t.games += 1; t.wins += int(won)
 	for k: String in ["pts", "fgm", "fga", "tpm", "tpa", "reb", "ast", "stl", "blk", "tov", "dunk", "perfect"]: t[k] += st[k]
 	t.best_pts = maxi(t.best_pts, st.pts); t.streak = t.streak + 1 if won else 0; t.best_streak = maxi(t.best_streak, t.streak)
-	var r := {"cfg": cfg, "won": won, "score": s.score.duplicate(), "stats": s.stats.duplicate(true), "ids": s.players.map(func(p: PlayerSim) -> String: return p.data.id), "teams": s.players.map(func(p: PlayerSim) -> int: return p.team), "mvp": mvp(s), "why": s.over_reason}
+	var r := {"cfg": cfg, "won": won, "score": s.score.duplicate(), "stats": s.stats.duplicate(true), "ids": s.players.map(func(p: PlayerSim) -> String: return p.data.id), "teams": s.players.map(func(p: PlayerSim) -> int: return p.team), "mvp": mvp(s), "why": s.over_reason, "rec": rec, "lines": Career.settle(cfg, s)}
+	if cfg.kind == "htc":
+		if won: cfg.run.streak += 1; SaveGame.data.htc.best = maxi(SaveGame.data.htc.best, cfg.run.streak)
+		else: cfg.run["over"] = true
 	SaveGame.store(); return r
 static func value(d: Dictionary) -> float: return d.pts + 0.7 * d.reb + 0.9 * d.ast + 1.2 * d.stl + 1.2 * d.blk - 0.7 * d.tov - 0.35 * (d.fga - d.fgm)
 static func mvp(s: MatchSim) -> int:
