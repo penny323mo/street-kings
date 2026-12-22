@@ -12,7 +12,7 @@ def swatch(i): return ((i % 16 + .5) / 16, .75 + (i // 16 + .5) / 16)
 def muscle(k, u, rad, m):
     """How much a limb swells at u (0 = upper joint, 1 = lower joint); the scan is a thin mannequin, a player is not (CR-021)"""
     g = lambda c, s: np.exp(-((u - c) / s) ** 2); n = rad / np.maximum(np.linalg.norm(rad, axis=1, keepdims=True), 1e-6); back = .5 - .5 * n[:, 2]
-    if k == 'shin': return 1 + m * (.12 * g(.45, .45) + g(.27, .20) * (.16 + .34 * back))          # calf: high and to the back, slim ankle
+    if k == 'shin': return 1 + m * (.12 * g(.45, .45) + g(.28, .22) * (.14 + .26 * back)) + .34 * g(1.0, .30)          # calf: high and to the back; an ankle that can carry him
     if k == 'farm': return 1 + m * (.16 * g(.22, .22) - .03 * g(1.0, .2))
     if k == 'uarm': return 1 + m * (.10 * g(.55, .22) - .07 * g(.0, .16))                          # biceps and triceps, no balloon on the shoulder
     if k == 'thigh': return 1 + m * .06 * g(.55, .35)
@@ -55,10 +55,10 @@ def grow(p, off): p.v = p.v + p.normals() * (off if np.ndim(off) == 0 else np.as
 
 def shoe(N, sp, high):
     """sneaker around the left foot in world space"""
-    k = sp['prop']['foot'] * 1.10; a = N['foot']; L = .285 * k; back = -.085 * k; Zs = lambda s: back + s * L
+    k = sp['prop']['foot'] * 1.03; a = N['foot']; L = .285 * k; back = -.085 * k; Zs = lambda s: back + s * L
     a0 = np.arange(26) / 26 * 2 * np.pi; s = .5 - .5 * np.cos(a0); wid = np.interp(s, [0, .08, .3, .55, .72, .9, 1], [.0, .031, .036, .046, .050, .034, 0]) * k * 1.12
     x = np.where(np.sin(a0) >= 0, 1, -1) * wid; x += np.interp(s, [0, .5, 1], [0, .004, -.006]) * k; z = Zs(s); out = np.stack([x, 0 * x, z], 1); rows = []; sw = []
-    for y, g, c in ((0, .93, 0), (.006, 1.03, 0), (SOLE * .75, 1.06, 0), (SOLE + .004, 1.02, 0)): rows.append(out * [g, 1, 1] + [0, y + (max(0, 0)), 0]); sw.append(c)
+    for y, g, c in ((0, .93, 0), (.006, 1.0, 0), (SOLE * .75, 1.02, 0), (SOLE + .004, .99, 0)): rows.append(out * [g, 1, 1] + [0, y + (max(0, 0)), 0]); sw.append(c)
     toe = np.interp(s, [0, .30, .42, .60, .78, .93, 1], [.10, .125, .118, .088, .064, .050, .036]) * k + SOLE; cz = a[2] - .004; ank = (.108 if high else .062) * k + SOLE
     col = np.stack([.040 * k * np.sin(a0), np.full(26, ank), cz - .044 * k * np.cos(a0)], 1); rear = np.clip((.46 - s) / .12, 0, 1)[:, None]; topf = np.stack([x * .16, toe, np.minimum(z, Zs(.90))], 1); top = topf * (1 - rear) + col * rear
     for u in (.30, .55, .78, .93, 1.0): c, n = np.cos(u * np.pi / 2), np.sin(u * np.pi / 2); rows.append(np.stack([out[:, 0] * 1.0 * c + top[:, 0] * (1 - c), rows[3][:, 1] * (1 - n) + top[:, 1] * n, out[:, 2] * (1 - u ** 2) + top[:, 2] * u ** 2], 1)); sw.append(1 if u < .9 else 2)
