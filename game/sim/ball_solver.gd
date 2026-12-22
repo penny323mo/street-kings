@@ -32,7 +32,7 @@ const KH := Vector3(0.05, 0.02, 0.065)
 static func dist(p: Vector3) -> float:
 	return minf(d_rim(p), minf(_box(p, BC, BH).length(), _box(p, KC, KH).length()) - Court.R)
 
-func _contact(p: Vector3) -> Array:         # [normal, restitution, is_rim] of the closest hoop part
+static func _contact(p: Vector3) -> Array:         # [normal, restitution, is_rim] of the closest hoop part
 	var a := d_rim(p)
 	var vb := _box(p, BC, BH); var b := vb.length() - Court.R
 	var vk := _box(p, KC, KH); var k := vk.length() - Court.R

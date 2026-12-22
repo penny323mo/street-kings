@@ -1,7 +1,7 @@
 class_name Sound
 extends Node
 ## Sound bank with a small voice pool. Buses: Music, SFX.
-const NAMES := ["bounce0", "bounce1", "bounce2", "rim0", "rim1", "board", "swish", "net", "dunk", "squeak0", "squeak1", "squeak2", "squeak3", "step", "swat", "whoosh", "catch", "fence", "buzzer", "whistle", "tick", "perfect", "ui", "ui_ok", "ui_back", "cheer", "ooh", "amb"]
+const NAMES := ["bounce0", "bounce1", "bounce2", "rim0", "rim1", "board", "swish", "net", "layin", "ult", "full", "boom", "dunk", "squeak0", "squeak1", "squeak2", "squeak3", "step", "swat", "whoosh", "catch", "fence", "buzzer", "whistle", "tick", "perfect", "ui", "ui_ok", "ui_back", "cheer", "ooh", "amb"]
 var bank := {}
 var voices: Array[AudioStreamPlayer] = []
 var music := AudioStreamPlayer.new()
@@ -46,15 +46,19 @@ func _on(e: Dictionary) -> void:
 		"CATCH", "GAIN": play("catch", 0.5)
 		"PASS": play("whoosh", 0.35, 1.2)
 		"SHOT": play("whoosh", 0.22); if e.tc == 0 and e.who == run.human: play("perfect", 0.5)
-		"DUNK": play("dunk", 1.0); play("cheer", 0.7)
+		"DUNK": play("dunk", 1.0); play("boom", 0.9); play("cheer", 0.7)
 		"BASKET":
-			if e.get("kind", 0) != PlayerSim.Act.DUNK: play("swish" if e.swish else "net", 0.9)
+			if e.get("kind", 0) == PlayerSim.Act.LAYUP: play("layin", 0.95, randf_range(0.97, 1.04))
+			elif e.get("kind", 0) != PlayerSim.Act.DUNK: play("swish" if e.swish else "net", 1.0, randf_range(0.98, 1.03)); if e.swish and e.pts >= 3: play("perfect", 0.35)
 			play("cheer", 0.55 if e.pts >= 3 else 0.32, randf_range(0.95, 1.05))
 		"BLOCK": play("swat", 0.9); play("ooh", 0.5)
 		"STEAL", "DEFLECT": play("swat", 0.5, 1.3)
 		"ANKLES": play("ooh", 0.8)
 		"BUMP": if v > 3.0: play("step", clampf(v / 9.0, 0.1, 0.6), 0.7)
-		"MOVE": play("squeak%d" % (randi() % 4), 0.30, randf_range(0.9, 1.1))
+		"MOVE": play("squeak%d" % (randi() % 4), 0.34, randf_range(0.9, 1.1)); if e.get("chain", 1) >= 2: play("tick", 0.30, 1.0 + 0.18 * e.chain)
+		"CLUTCH", "EURO": play("whoosh", 0.5, 1.35)
+		"ULT": play("ult", 1.0); play("ooh", 0.6); if e.kind == "quake": play("boom", 1.0)
+		"ENERGY_FULL": if e.who == run.human: play("full", 0.7)
 		"FOUL", "OUT", "VIOLATION": play("whistle", 0.45)
 		"HORN", "GAME_OVER": play("buzzer", 0.5)
 func _process(dt: float) -> void:

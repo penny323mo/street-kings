@@ -12,12 +12,12 @@ func begin(home: Array, away: Array, seed_: int, opts: Dictionary) -> void:
 	setup = {"home": home.duplicate(true), "away": away.duplicate(true), "seed": seed_, "opts": opts.duplicate()}; n = home.size() + away.size(); log.clear(); marks.clear(); ticks = 0
 func record(its: Array) -> void:
 	for it: Intent in its:
-		var b := int(it.sprint) | int(it.shoot) << 1 | int(it.pass_ball) << 2 | int(it.guard) << 3 | int(it.call_screen) << 4 | int(it.alert) << 5
+		var b := int(it.sprint) | int(it.shoot) << 1 | int(it.pass_ball) << 2 | int(it.guard) << 3 | int(it.call_screen) << 4 | int(it.alert) << 5 | int(it.ult) << 6
 		log.append_array([it.move.x, it.move.y, b, it.pass_kind, it.pass_to, it.skill, it.sub_ms])
 	ticks += 1
 func intents(t: int, its: Array) -> void:                       # t counts from 0
 	for i in n:
-		var o := (t * n + i) * W; var it: Intent = its[i]; var b := int(log[o + 2]); it.move = Vector2(log[o], log[o + 1]); it.sprint = b & 1; it.shoot = b & 2; it.pass_ball = b & 4; it.guard = b & 8; it.call_screen = b & 16; it.alert = b & 32
+		var o := (t * n + i) * W; var it: Intent = its[i]; var b := int(log[o + 2]); it.move = Vector2(log[o], log[o + 1]); it.sprint = b & 1; it.shoot = b & 2; it.pass_ball = b & 4; it.guard = b & 8; it.call_screen = b & 16; it.alert = b & 32; it.ult = b & 64
 		it.pass_kind = int(log[o + 3]); it.pass_to = int(log[o + 4]); it.skill = int(log[o + 5]); it.sub_ms = log[o + 6]
 func note(e: Dictionary, s: MatchSim) -> void:
 	var v := 0.0; var k := ""; var win := false

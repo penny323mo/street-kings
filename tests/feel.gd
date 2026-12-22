@@ -1,0 +1,107 @@
+extends SceneTree
+## What the Owner found on the first play-test (KI-24), kept as checks: a tap shoots, no press is lost during a move, the net moves, a catch stays in front, the graphics choice sticks.
+## godot --headless --path game -s ../tests/feel.gd   exit 1 on failure. SIMULATED fingers; no real phone.
+var done := 0
+var fails := 0
+var F := {}
+func ok(c: bool, n: String, info := "") -> void:
+	done += 1
+	if not c: fails += 1
+	print("PASS " if c else "FAIL ", n, "  ", info)
+func _initialize() -> void:
+	SaveGame.path = "user://test_feel_%d.json" % OS.get_process_id(); _clean()          # its own file: several copies of this test may run at once
+	_go.call_deferred()
+func _clean() -> void:
+	for x: String in ["", ".bak", ".bak2", ".tmp"]: if FileAccess.file_exists(SaveGame.path + x): DirAccess.remove_absolute(ProjectSettings.globalize_path(SaveGame.path + x))
+func _go() -> void:
+	_shots(); _roll(); await _net(); _hands(); _carry(); await _quality()
+	_clean(); print("feel: %d checks, %d failed" % [done, fails]); quit(1 if fails else 0)
+
+## Plays until the player dribbles outside, then presses. c: sprint, skill, tick of the press, ticks held, swipe down. Returns [first outcome, ticks from press to it].
+func _press(sd: int, dev: String, sprint: bool, skill: int, at: int, held: int, fake := false) -> Array:
+	var run := MatchRunner.new(); root.add_child(run); run.set_physics_process(false); run.start(Roster.LIST.slice(0, 1), Roster.LIST.slice(3, 4), [3, 0], sd, {"human": 0, "first": 0}); var m := run.sim
+	var pi := PlayerInput.new(); pi.device = dev; pi.me = m.players[0]; var clk := {"n": 0}; pi.clock = func() -> int: clk.n += 1; return clk.n * 16667
+	run.human_input = func(it: Intent) -> void: it.move = F.mv; it.sprint = F.sp; it.skill = F.sk; it.shoot = F.sh; pi.has_ball = m.owner == 0; pi._keep(it); pi._auto(it, pi._tick_us())
+	var ev := []; run.happened.connect(func(e: Dictionary) -> void: if e.get("who", -1) == 0: ev.append([m.tick, e.type]))
+	F = {"mv": Vector2.ZERO, "sp": false, "sk": 0, "sh": false}; var t0 := -1; var p := m.players[0]
+	for k in 1500:
+		F.mv = Vector2(0.6 - p.pos.x, 6.6 - p.pos.y).limit_length(1.0) * 0.8; run.tick()
+		if m.owner == 0 and m.cleared and m.phase == MatchSim.Phase.LIVE and m.bstate == MatchSim.B.DRIBBLE and p.act == 0 and k > 60 + sd % 31: t0 = m.tick; break
+	var res := ["no ball", 0]
+	if t0 >= 0:
+		ev.clear()
+		for j in 150:
+			F = {"mv": Vector2(0.6, 0.1) if j < at else Vector2.ZERO, "sp": sprint, "sk": skill if j == 0 else 0, "sh": j >= at and j < at + held}
+			if fake and j == at + held: pi.fake = true
+			run.tick()
+			for e: Array in ev: if res[0] == "no ball" and e[0] - t0 > at and e[1] in ["SHOT", "PUMP", "CANCELLED", "EXPIRED", "REJECTED"]: res = [e[1], e[0] - t0 - at]
+			if res[0] != "no ball" or m.owner != 0 and p.act != PlayerSim.Act.SHOT: break
+	run.free(); pi.free(); return res
+func _many(n: String, want: String, ms: int, dev: String, sprint: bool, skill: int, at: int, held: int, fake := false) -> void:
+	var out := {}; var t := []; var had := 0
+	for i in 40:
+		var r := _press(500 + i, dev, sprint, skill, at, held, fake)
+		if r[0] == "no ball": continue                     # stolen or bumped away: not a question of the button
+		had += 1; out[r[0]] = out.get(r[0], 0) + 1; if r[0] == want: t.append(r[1])
+	t.sort(); var mid: int = t[t.size() / 2] * 1000 / 60 if t.size() else 0; ok(had >= 25 and t.size() == had and (ms == 0 or mid <= ms), n, "%s, typical %d ms" % [out, mid])
+func _shots() -> void:
+	var S := Intent.Skill
+	_many("a tap on the screen shoots", "SHOT", 600, "touch", false, 0, 3, 5); _many("a very short tap too", "SHOT", 600, "touch", false, 0, 3, 1); _many("while sprinting", "SHOT", 600, "touch", true, 0, 3, 5)
+	for sk: Array in [["crossover", S.CROSS], ["behind the back", S.BEHIND], ["hesitation", S.HESI], ["step-back", S.STEPBACK], ["spin", S.SPIN]]: _many("a tap 0.15 s after " + sk[0], "SHOT", 1300, "touch", false, sk[1], 9, 5)
+	_many("SHOOT held through a crossover with a key", "SHOT", 1300, "keys", false, S.CROSS, 9, 90); _many("a swipe down on SHOOT fakes", "PUMP", 0, "touch", false, 0, 3, 3, true)
+	var early := {}
+	for i in 20: var r := _press(700 + i, "keys", false, 0, 3, 1); early[r[0]] = early.get(r[0], 0) + 1
+	ok(not early.has("SHOT"), "with keys a tap is still a fake or taken back", str(early))
+## Sliding the thumb from SPRINT to SHOOT, and a tap that begins and ends between two ticks.
+func _roll() -> void:
+	var t := TouchControls.new(); var pi := PlayerInput.new(); root.add_child(pi); root.add_child(t); t.owner_input = pi; t.mode = "ball"; var s := t.spots()
+	var touch := func(at: Vector2, down: bool) -> void: var e := InputEventScreenTouch.new(); e.index = 2; e.position = at; e.pressed = down; t._input(e)
+	touch.call(s.sprint[0], true); var d := InputEventScreenDrag.new(); d.index = 2; d.position = s.shoot[0]; t._input(d); var it := Intent.new(); t.fill(it, Vector2.ZERO, pi); ok(it.shoot and not it.sprint, "the thumb rolls from SPRINT onto SHOOT")
+	touch.call(s.shoot[0], false); t.let_go(); touch.call(s.shoot[0], true); touch.call(s.shoot[0], false); it = Intent.new(); t.fill(it, Vector2.ZERO, pi); var first := it.shoot; it = Intent.new(); t.fill(it, Vector2.ZERO, pi); ok(first and not it.shoot, "a tap between two ticks counts once"); t.free(); pi.free()
+func _net() -> void:
+	var peak := []
+	for fps: float in [60.0, 30.0]:
+		for off: Vector2 in [Vector2.ZERO, Vector2(0.06, 0.0)]:
+			var h := Hoop.new(); root.add_child(h); await process_frame; var b := Vector3(off.x, 3.6, off.y); var v := Vector3(0, -4.0, 0); var big := 0.0; var seen := 0.0; var late := 0.0
+			for i in int(fps * 4.0):
+				v.y -= 9.81 / fps; b += v / fps; h.step(b, v, 1.0 / fps); var mv := 0.0
+				for k in h.P.size(): mv = maxf(mv, h.P[k].distance_to(h.rest[k]))
+				big = maxf(big, mv); seen += float(mv > 0.02) / fps; if i > fps * 3.5: late = maxf(late, mv)
+			peak.append(big); ok(big > 0.06 and big < 0.19 and seen > 0.4 and late < 0.01, "the net moves and comes to rest, %d frames a second, %.0f cm off centre" % [fps, off.x * 100], "%.1f cm for %.1f s" % [big * 100, seen]); h.free()
+	ok(absf(peak[0] - peak[2]) < 0.03, "the same at 30 and 60 frames a second", str(peak))
+func _hands() -> void:
+	var tot := 0; var back := 0; var twist := 0; var head := 0; var held := 0
+	for sd in 3:
+		var run := MatchRunner.new(); root.add_child(run); run.set_physics_process(false); run.start(Roster.LIST.slice(0, 3), Roster.LIST.slice(3, 6), [3, 3, 3, 3, 3, 3], 300 + sd); run.fixed_alpha = 1.0
+		var v := MatchView.new(); root.add_child(v); v.setup(run); v.set_process(false); var m := run.sim; var got := {}
+		for i in 4000:
+			run.tick(); v._process(1.0 / 60.0)
+			for p in m.players:
+				var an: Animator = v.anims[p.id]; got[p.id] = got.get(p.id, 0) + 1 if m.owner == p.id else 0; var fw := Vector3(sin(p.face), 0, cos(p.face))
+				if m.owner == p.id and got[p.id] > 4 and m.bstate == MatchSim.B.HELD: held += 1; var o := m.ball.pos - Vector3(p.pos.x, p.y, p.pos.y); head += int(o.y < p.data.height + 0.1 and o.dot(fw) < -0.05)
+				if not (m.bstate == MatchSim.B.PASS and m.passing.get("to", -1) == p.id or got[p.id] in range(1, 13) or an.claim > 0.1 and m.owner < 0): continue
+				for k in 2:
+					if an.ik_w[k] < 0.5: continue
+					var a: int = Animator.L_ARM + 1 if k == 0 else Animator.R_ARM + 1; tot += 1; back += int((an.gp[a + 2] - an.gp[a]).dot(fw) < -0.10)
+					twist += int(rad_to_deg((an.gp[a + 2] - an.gp[a + 1]).normalized().angle_to(an.g[a + 2] * Vector3(1.0 if k == 0 else -1.0, 0, 0))) > 100.0)
+		run.free(); v.free()
+	ok(tot > 3000 and back < tot * 0.02, "hands that take a ball stay in front of the shoulders", "%d of %d behind" % [back, tot]); ok(twist < tot * 0.01, "no wrist bends over 100 degrees", "%d of %d" % [twist, tot]); ok(held > 500 and head < held * 0.01, "a held ball is not carried behind the body", "%d of %d" % [head, held])
+## A ball won while running must reach the chest on the same path, seen from the body, as when standing still.
+func _carry() -> void:
+	var off := 0.0
+	for ang: float in [0.0, 1.5, 2.6, -2.6]:
+		var path := [[], []]
+		for run in 2:
+			var m := MatchSim.new(); m.setup([Roster.LIST[0]], [Roster.LIST[5]], 5, {"first": 0}); var its := [Intent.new(), Intent.new()]; var v := Vector2(0, -6.0 * run)
+			while m.phase != MatchSim.Phase.LIVE: m.step(its)
+			var p := m.players[0]; m.players[1].pos = Vector2(-7, 9); p.pos = Vector2(0, 9); its[0].move = v.normalized(); its[0].sprint = run == 1; m.owner = -1; m.bstate = MatchSim.B.LOOSE; m.step(its); p.vel = v; p.face = PI
+			m.ball.pos = Vector3(p.pos.x + sin(PI + ang) * 0.6, 1.3, p.pos.y + cos(PI + ang) * 0.6); BallPlay.give(m, p)
+			for i in 5: m.step(its); path[run].append((m.ball.pos - Vector3(p.pos.x, p.y, p.pos.y)).dot(Vector3(sin(p.face), 0, cos(p.face))))
+		for i in 5: off = maxf(off, absf(path[0][i] - path[1][i]))
+	ok(off < 0.03, "a ball won on the run does not trail behind the body", "%.1f cm" % (off * 100))
+func _quality() -> void:
+	SaveGame.load_all(); SaveGame.data.settings.quality = 1; SaveGame.data.settings.auto_quality = true; var main := Main.new(); root.add_child(main); await process_frame; main.screens.go("settings"); await process_frame
+	var b: SlantButton = null
+	for c in main.screens.box.get_children(): if b == null and c is SlantButton and c.label.begins_with(Tx.s("quality.1")): b = c
+	ok(b != null, "the graphics button shows the level", "%s %s" % [main.screens.current, main.screens.box.get_children().filter(func(c: Node) -> bool: return c is SlantButton).slice(0, 5).map(func(c: SlantButton) -> String: return c.label)]); if b: b.pressed.emit(); await process_frame
+	ok(SaveGame.data.settings.quality == 2 and not SaveGame.data.settings.auto_quality, "choosing a level switches the automatic one off, so it stays"); main.queue_free(); await process_frame

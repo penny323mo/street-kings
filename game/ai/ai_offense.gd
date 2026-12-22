@@ -32,6 +32,7 @@ static func _handler(ai: AIDirector, m: MatchSim, q: AIDirector.Mind, p: PlayerS
 			for t in m.mates(p):
 				if Court.beyond_arc(t.pos) > 0.0 and ai.pass_safety(m, p, t) > 0.85: q.plan = {"k": "pass", "to": t.id, "kind": 0, "t0": m.tick}; return
 		return
+	if p.energy >= Ult.FULL and _ult(ai, m, p): it.ult = true; q.next = m.tick + 1; return
 	if m.tick >= q.next and not p.busy():
 		q.next = m.tick + int(q.L.think)
 		_decide(ai, m, q, p)
@@ -44,13 +45,13 @@ static func _handler(ai: AIDirector, m: MatchSim, q: AIDirector.Mind, p: PlayerS
 			ai.steer(p, it, aim, true, 0.05)
 			if d > 1.6: ai.avoid(m, p, it)
 			it.move = it.move.normalized()
-			if d < 3.3 and p.vel.dot(to.normalized()) > 1.8 or d < 1.5: _start_shot(ai, m, q, p, it)
+			if d < 3.3 and p.vel.dot(to.normalized()) > 1.8 or d < 1.5 or d < 6.0 and Ult.on(p, "sky"): _start_shot(ai, m, q, p, it)
 			elif m.tick - q.plan.t0 > 80: q.plan = {"k": "hold"}
 		_:
 			ai.steer(p, it, q.goal, false, 0.3); ai.avoid(m, p, it)
 
 static func _start_shot(ai: AIDirector, m: MatchSim, q: AIDirector.Mind, _p: PlayerSim, it: Intent) -> void:
-	var e := clampf(ai.rng.randfn(), -2.6, 2.6) * float(q.L.time_ms)
+	var e := clampf(ai.rng.randfn(), -2.6, 2.6) * float(q.L.time_ms) * AIDirector.far_nerves(_p.pos.length())
 	q.plan = {"k": "shoot", "ms": e, "t0": m.tick}
 	it.shoot = true
 
@@ -60,7 +61,8 @@ static func _finish_plan(ai: AIDirector, m: MatchSim, q: AIDirector.Mind, p: Pla
 		"shoot":
 			if m.tick - q.plan.t0 > 6 and not p.act in [Act.SHOT, Act.LAYUP, Act.DUNK]: q.plan = {"k": "hold"}; return false
 			it.shoot = true
-			if p.pos.length() < 4.4: it.move = -p.pos.normalized(); it.sprint = true
+			if p.pos.length() < 4.4 or Ult.on(p, "sky"): it.move = -p.pos.normalized(); it.sprint = true
+			if p.act in [Act.LAYUP, Act.DUNK]: _in_finish(ai, m, q, p, it)
 			if p.act == Act.SHOT and not p.info.get("wait", false):
 				it.move = Vector2.ZERO
 				var rel := Moves.ideal(p) + roundi(q.plan.ms * 0.06)
@@ -76,13 +78,43 @@ static func _finish_plan(ai: AIDirector, m: MatchSim, q: AIDirector.Mind, p: Pla
 		"move":
 			it.skill = q.plan.skill if p.act == Act.NONE and m.tick == q.plan.t0 else 0
 			it.move = q.plan.dir; it.sprint = true
-			if m.tick - q.plan.t0 > 4 and not p.busy(): q.plan = {"k": "hold"}; q.next = m.tick; return false
+			if m.tick - q.plan.t0 > 4 and (not p.busy() or q.plan.left > 0 and Moves.move_done(p, 1.0)):
+				if q.plan.left > 0 and p.stamina > 30.0 and m.shot_clock > 4.0: var n: int = q.plan.left - 1; _dribble_move(ai, m, q, p); q.plan.t0 = m.tick; q.plan.left = n; it.skill = q.plan.skill; it.move = q.plan.dir; return true
+				q.plan = {"k": "hold"}; q.next = m.tick; return false
 			return true
 		"pump":
 			it.shoot = m.tick - q.plan.t0 < 5
 			if m.tick - q.plan.t0 > 8 and not p.busy(): q.plan = {"k": "hold"}; q.next = m.tick; return false
 			return true
 	return false
+
+## Is this the moment for the signature move? Everybody waits for a use of it.
+static func _ult(ai: AIDirector, m: MatchSim, p: PlayerSim) -> bool:
+	if not Ult.ready(m, p) or m.use_shot_clock and m.shot_clock < 2.0 or p.busy(): return false
+	var d := p.pos.length(); var gap := ai.open_dist(m, p)
+	match Ult.kind(p):
+		"phantom": return gap < 2.2 and d < 8.5
+		"rain": return d > 5.0 and d < 7.8
+		"bull": return d < 7.0 and gap < 2.5
+		"sky": return d < 6.6
+		"gift": return m.mates(p).any(func(t: PlayerSim) -> bool: return ai.open_dist(m, t) > 1.0 and t.pos.length() < 8.0)
+		"quake": return d < 4.5 and gap < Ult.QUAKE_R
+	return false
+## On the way up: round the man who stands in the way, down and up again past the one who jumps.
+static func _in_finish(ai: AIDirector, m: MatchSim, q: AIDirector.Mind, p: PlayerSim, it: Intent) -> void:
+	var wit: float = q.L.craft                             # how often he finds the way round a blocker
+	if not p.air:
+		if not q.plan.has("euro") and p.t == 2:
+			q.plan["euro"] = 0.0; var u := (-p.pos).normalized()
+			for o in m.opp_team(p.team):
+				var r := o.pos - p.pos
+				if r.dot(u) > 0.4 and r.dot(u) < 2.0 and absf(r.dot(Vector2(-u.y, u.x))) < 0.55 and ai.rng.randf() < 0.65 * wit: q.plan["euro"] = -signf(r.dot(Vector2(-u.y, u.x)) + 0.001)
+		if q.plan.get("euro", 0.0) != 0.0:
+			var u := (-p.pos).normalized(); it.move = Vector2(-u.y, u.x) * q.plan.euro
+			if p.t == 3: it.skill = Intent.Skill.COMBO
+	elif not q.plan.has("ct"):
+		for o in m.opp_team(p.team):
+			if o.act == Act.BLOCK and o.t > 6 and o.pos.distance_to(p.pos) < 1.5: q.plan["ct"] = true; if ai.rng.randf() < wit: it.skill = Intent.Skill.COMBO
 
 static func _lane(ai: AIDirector, m: MatchSim, p: PlayerSim, side: float) -> Dictionary:
 	var to := -p.pos; var d := to.length(); var u := to / maxf(d, 0.01)
@@ -116,15 +148,17 @@ static func _decide(ai: AIDirector, m: MatchSim, q: AIDirector.Mind, p: PlayerSi
 	var cv := clock_value(m)
 	var fresh: bool = m.tick - q.plan.get("got", m.tick - 100) < 20
 	var sv := ai.shot_value(m, q, p, p.pos, c)
+	if Ult.on(p, "rain") or p.mark > 0: sv = maxf(sv, (3.0 if Court.is_three(p.pos) else 2.0) * lerpf(0.9, 0.6, c))
 	if d < 8.4 or m.shot_clock < 2.5: opts.append({"k": "shoot", "u": sv + 0.10 * pers.shoot - (0.0 if d < 7.6 else 0.12) + (0.30 * clampf((p.data.mid - 50) / 30.0, 0.0, 1.0) if d > 2.4 and d < 6.4 else 0.0)})
 	var can_drive: bool = not (m.bstate == B.HELD and m.dribble_used)
 	if can_drive and d > 1.4:
 		for side: float in [-1.0, 1.0]:
 			var l := _lane(ai, m, p, side)
-			var rim := 2.0 * clampf(0.92 - 0.55 * l.help - 0.0025 * (80 - p.data.layup) + (0.05 if Moves.can_dunk(p) else 0.0), 0.1, 0.96) + 0.10
+			var rim := 2.0 * clampf(0.92 - lerpf(0.62, 0.36, q.L.craft) * l.help - 0.0025 * (80 - p.data.layup) + (0.05 if Moves.can_dunk(p) else 0.0), 0.1, 0.96) + 0.10
 			var kick := 0.0
 			for t in m.mates(p): kick = maxf(kick, ai.shot_value(m, ai.minds[t.id], t, t.pos, 0.10) * 0.80)
 			var good := lerpf(rim, maxf(rim, kick), 0.6 * l.help)
+			if p.ult > 0 and Ult.kind(p) in ["bull", "sky", "quake", "phantom"]: good = maxf(good, 1.7); l.beat = maxf(l.beat, 0.85)
 			if m.n == 1: l.beat = pow(l.beat, 2.2)            # nobody to pass to: set the defender up first
 			opts.append({"k": "drive", "side": side, "u": l.beat * good + (1.0 - l.beat) * cv * 0.62 + 0.05 * pers.risk - 0.012 * maxf(0.0, d - 6.5)})
 	for t in m.mates(p):
@@ -172,13 +206,13 @@ static func _decide(ai: AIDirector, m: MatchSim, q: AIDirector.Mind, p: PlayerSi
 			_maybe_screen(ai, m, p)
 
 static func _shoot_plan(ai: AIDirector, m: MatchSim, q: AIDirector.Mind) -> void:
-	q.plan = {"k": "shoot", "ms": clampf(ai.rng.randfn(), -2.6, 2.6) * float(q.L.time_ms), "t0": m.tick}
+	q.plan = {"k": "shoot", "ms": clampf(ai.rng.randfn(), -2.6, 2.6) * float(q.L.time_ms) * AIDirector.far_nerves(m.players[q.id].pos.length()), "t0": m.tick}
 
 static func _dribble_move(ai: AIDirector, m: MatchSim, q: AIDirector.Mind, p: PlayerSim) -> void:
-	var s: Array = [Intent.Skill.CROSS, Intent.Skill.CROSS, Intent.Skill.HESI]
-	if p.data.handle > 60: s.append_array([Intent.Skill.BEHIND, Intent.Skill.SPIN])
+	var K := Intent.Skill; var s: Array = [K.CROSS, K.CROSS, K.HESI, K.INOUT, K.HOP, K.COMBO]
+	if p.data.handle > 60: s.append_array([K.BEHIND, K.SPIN, K.COMBO, K.HOP])
 	if p.data.mid > 68 or p.data.three > 68: s.append(Intent.Skill.STEPBACK)
-	q.plan = {"k": "move", "skill": s[ai.rng.randi() % s.size()], "dir": (-p.pos).normalized() * 0.9, "t0": m.tick + 1}
+	q.plan = {"k": "move", "skill": s[ai.rng.randi() % s.size()], "dir": (-p.pos).normalized() * 0.9, "t0": m.tick + 1, "left": 1 + ai.rng.randi() % 2 if ai.rng.randf() < (0.10 + 0.005 * p.data.handle) * (1.0 - float(q.L.lapse)) else 0}
 
 static func _maybe_screen(ai: AIDirector, m: MatchSim, p: PlayerSim) -> void:
 	var pl: Dictionary = ai.play[p.team]

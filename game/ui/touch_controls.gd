@@ -1,7 +1,7 @@
 class_name TouchControls
 extends Control
 ## Floating stick on the left 27.5 %, action buttons on the right 27.5 %; the middle is never captured (docs/09 §1).
-const NAMES := ["shoot", "pass", "skill", "sprint", "call"]
+const NAMES := ["shoot", "pass", "skill", "sprint", "call", "ult"]
 var stick_id := -1
 var stick_o := Vector2.ZERO
 var stick_v := Vector2.ZERO
@@ -17,6 +17,7 @@ var mode := "off":                         # ball = attacking with the ball, mat
 var flash := {}
 var pass_kind := 0
 var pass_pulse := 0
+var fresh := {}                            # pressed since the last tick: a tap shorter than a frame still counts
 
 func _ready() -> void:
 	mouse_filter = MOUSE_FILTER_IGNORE; _fit(); get_viewport().size_changed.connect(_fit)
@@ -26,7 +27,7 @@ func unit() -> float:                      # canvas units per 1 % of the shorter
 	return get_viewport_rect().size.y / 100.0 * size_k
 func spots() -> Dictionary:
 	var s := Kit.safe(self); var u := unit(); var e := s.end
-	var d := {"shoot": [Vector2(e.x - 11.5 * u, e.y - 16 * u), 10.5 * u], "pass": [Vector2(e.x - 29.6 * u, e.y - 11 * u), 8.0 * u], "skill": [Vector2(e.x - 27 * u, e.y - 30 * u), 8.0 * u], "sprint": [Vector2(e.x - 9.5 * u, e.y - 37 * u), 7.6 * u], "call": [Vector2(e.x - 24 * u, e.y - 47 * u), 5.8 * u]}
+	var d := {"shoot": [Vector2(e.x - 11.5 * u, e.y - 16 * u), 10.5 * u], "pass": [Vector2(e.x - 29.6 * u, e.y - 11 * u), 8.0 * u], "skill": [Vector2(e.x - 27 * u, e.y - 30 * u), 8.0 * u], "sprint": [Vector2(e.x - 9.5 * u, e.y - 37 * u), 7.6 * u], "call": [Vector2(e.x - 24 * u, e.y - 47 * u), 5.8 * u], "ult": [Vector2(e.x - 9.5 * u, e.y - 53 * u), 6.8 * u]}
 	if flip: for k in d: d[k][0].x = get_viewport_rect().size.x - d[k][0].x
 	return d
 
@@ -43,15 +44,15 @@ func _input(e: InputEvent) -> void:
 				var d: float = p.distance_to(s[k][0]) / s[k][1]
 				if d < 1.35 and d < bd: bd = d; best = k
 			if best != "":
-				held[e.index] = {"b": best, "o": p, "used": false, "ball": mode == "ball"}; flash[best] = 1.0
+				held[e.index] = {"b": best, "o": p, "used": false, "ball": mode == "ball", "age": 0}; flash[best] = 1.0; fresh[best] = true
 				if best == "pass": pass_pulse = 0
 		else:
 			if e.index == stick_id: stick_id = -1; stick_v = Vector2.ZERO
 			if held.has(e.index):
 				var h: Dictionary = held[e.index]; var d: Vector2 = p - h.o
 				if h.b == "pass" and h.ball: pass_kind = 1 if d.y < -5.0 * unit() else (2 if d.y > 5.0 * unit() else 0); pass_pulse = 2
-				if h.b == "shoot": owner_input.shoot_up_us = owner_input.event_us()
-				if h.b == "skill" and not h.used and h.ball: owner_input._flick(Vector2(-owner_input.side_hint, 0))
+				if h.b == "shoot": owner_input.shoot_up_us = owner_input.event_us(); owner_input.fake = h.ball and d.y > 5.0 * unit()
+				if h.b == "skill" and not h.used and h.ball: owner_input._tap_skill()
 				held.erase(e.index)
 	elif e is InputEventScreenDrag:
 		if e.index == stick_id:
@@ -61,6 +62,11 @@ func _input(e: InputEvent) -> void:
 		elif held.has(e.index) and held[e.index].b == "skill" and not held[e.index].used and held[e.index].ball:
 			var d: Vector2 = e.position - held[e.index].o
 			if d.length() > 4.2 * unit(): held[e.index].used = true; owner_input._flick(d)
+		elif held.has(e.index) and held[e.index].b == "sprint":              # the thumb rolls from SPRINT onto another button without leaving the glass
+			var s := spots()
+			for k: String in ["shoot", "pass", "skill"]:
+				if e.position.distance_to(s[k][0]) < s[k][1] * 0.9: held[e.index] = {"b": k, "o": e.position, "used": k == "skill", "ball": mode == "ball", "age": 0}; if k == "skill" and mode == "ball": owner_input._flick(stick_v)
+				if held[e.index].b == k: flash[k] = 1.0; fresh[k] = true; break
 var owner_input: PlayerInput
 
 func on(b: String) -> bool:
@@ -70,22 +76,34 @@ func on(b: String) -> bool:
 func fill(it: Intent, m: Vector2, inp: PlayerInput) -> Vector2:
 	owner_input = inp
 	if stick_id >= 0 and stick_v.length() > 0.10: m = stick_v * minf(1.0, stick_v.length() / 0.80) / stick_v.length()
-	it.shoot = it.shoot or on("shoot"); it.sprint = it.sprint or on("sprint"); it.call_screen = it.call_screen or on("call")
+	it.shoot = it.shoot or on("shoot") or fresh.has("shoot"); it.sprint = it.sprint or on("sprint"); it.call_screen = it.call_screen or on("call")
 	if mode != "ball": it.guard = it.guard or on("skill")
+	it.ult = it.ult or on("ult") or fresh.has("ult")
+	for f in held:                                        # a held SKILL does not wait for the finger to leave: after 5 ticks without a swipe it is a tap
+		var h: Dictionary = held[f]; h.age = h.get("age", 0) + 1
+		if h.b == "skill" and h.ball and not h.used and h.age >= 5: h.used = true; inp._tap_skill()
 	if mode == "ball":
 		if pass_pulse > 0: it.pass_ball = true; it.pass_kind = pass_kind; pass_pulse -= 1
-	elif on("pass"): it.pass_ball = true
+	elif on("pass") or fresh.has("pass"): it.pass_ball = true
+	fresh.clear()
 	return m
 
 func _notification(w: int) -> void:
 	if w in [NOTIFICATION_APPLICATION_FOCUS_OUT, NOTIFICATION_WM_WINDOW_FOCUS_OUT, NOTIFICATION_VISIBILITY_CHANGED]: let_go()
-func let_go() -> void: held.clear(); stick_id = -1; stick_v = Vector2.ZERO; pass_pulse = 0
+func let_go() -> void: held.clear(); fresh.clear(); stick_id = -1; stick_v = Vector2.ZERO; pass_pulse = 0
 func _process(dt: float) -> void:
 	for k in flash: flash[k] = maxf(0.0, flash[k] - dt * 4.0)
 	queue_redraw()
 
-const LABEL := {"ball": ["shoot", "pass", "skill", "sprint", "screen"], "mate": ["", "call", "set", "sprint", ""], "def": ["block", "steal", "guard", "sprint", ""], "loose": ["board", "tip", "box", "sprint", ""]}      # touch.* in text.gd
+var quiet := false                         # nothing drawn while the picture holds for a signature move; fingers still count
+var finish := "shot"                       # what SHOOT does right now (Moves.finish_kind), or "clutch" in the air
+var euro := false                          # SKILL is a euro step right now
+var energy := 0.0                          # 0..1
+var ult_left := 0.0                        # 0..1 of the running signature move
+const FINISH := {"shot": "shoot", "layup": "layup", "dunk": "dunk", "clutch": "clutch"}
+const LABEL := {"ball": ["shoot", "pass", "skill", "sprint", "screen", "ult"], "mate": ["", "call", "set", "sprint", "", "ult"], "def": ["block", "steal", "guard", "sprint", "", "ult"], "loose": ["board", "tip", "box", "sprint", "", "ult"]}      # touch.* in text.gd
 func _draw() -> void:
+	if quiet: return
 	var u := unit(); var s := spots(); var w := get_viewport_rect().size
 	var o := stick_o if stick_id >= 0 else Vector2((w.x - 20 * u) if flip else Kit.safe(self).position.x + 17 * u, w.y - 22 * u)
 	var a := alpha * (1.0 if stick_id >= 0 else 0.6)
@@ -95,8 +113,20 @@ func _draw() -> void:
 	for k: String in NAMES:
 		var t: String = LABEL[mode if LABEL.has(mode) else "ball"][i]; i += 1
 		if t == "": continue
-		var c: Vector2 = s[k][0]; var r: float = s[k][1]; var p := on(k); var col := Kit.ORANGE if k == "shoot" else (Kit.TEAL if k == "pass" else Kit.INK)
+		if t == "shoot": t = FINISH[finish]
+		elif t == "skill" and euro: t = "euro"
+		if k == "ult": _ult(s[k][0], s[k][1]); continue
+		var c: Vector2 = s[k][0]; var r: float = s[k][1]; var p := on(k) or owner_input != null and owner_input.waits(k); var col := (Kit.RED if t in ["dunk", "clutch"] else Kit.ORANGE) if k == "shoot" else (Kit.TEAL if k == "pass" else Kit.INK)
 		if p: r *= 0.93
-		draw_circle(c, r, Color(col, alpha * (1.25 if p else 0.85))); draw_arc(c, r, 0, TAU, 40, Color(Kit.GOLD if p else Kit.MIST, minf(1.0, alpha * 1.3)), 0.35 * u, true)
+		draw_circle(c, r, Color(col, minf(1.0, alpha * (1.5 if t in ["dunk", "clutch", "layup", "euro"] else (1.25 if p else 0.85))))); draw_arc(c, r, 0, TAU, 40, Color(Kit.GOLD if p else Kit.MIST, minf(1.0, alpha * 1.3)), 0.35 * u, true)
 		if flash.get(k, 0.0) > 0.0: draw_arc(c, r + (1.0 - flash[k]) * 4.0 * u, 0, TAU, 40, Color(Kit.GOLD, flash[k]), 0.5 * u, true)
 		Kit.text(self, Tx.s("touch." + t), c, int(r * 0.52), Color(Kit.MIST, 0.95), null, 1, 0, Kit.INK, r * 1.7)
+## The signature move: a ring that fills with energy, bright when it is ready, and runs down while the move lasts.
+func _ult(c: Vector2, r: float) -> void:
+	var u := unit(); var full := energy >= 1.0; var now := ult_left > 0.0; var beat := 0.5 + 0.5 * sin(Time.get_ticks_msec() * 0.009)
+	if on("ult"): r *= 0.93
+	draw_circle(c, r, Color(Kit.RED if full or now else Kit.INK, alpha * (1.5 if full or now else 0.7)))
+	draw_arc(c, r, 0, TAU, 40, Color(Kit.INK, alpha), 1.1 * u, true)
+	draw_arc(c, r, -PI / 2, -PI / 2 + TAU * (ult_left if now else energy), 40, Color(Kit.GOLD, 0.95), 1.1 * u, true)
+	if full and mode == "ball": draw_arc(c, r + (1.0 + 1.6 * beat) * u, 0, TAU, 40, Color(Kit.GOLD, 0.9 - 0.6 * beat), 0.6 * u, true)
+	Kit.text(self, Tx.s("touch.ult"), c, int(r * 0.52), Color(Kit.MIST, 0.95 if full or now else 0.55), null, 1, 0, Kit.INK, r * 1.7)

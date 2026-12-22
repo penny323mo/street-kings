@@ -40,23 +40,29 @@ func _on(e: Dictionary) -> void:
 			var sub := Tx.s("pop.scorer", [_name(e.who), e.pts]) if e.assist < 0 else Tx.s("pop.assist", [_name(e.who), e.pts, _name(e.assist)])
 			if e.kind == PlayerSim.Act.DUNK: pop(Tx.s("pop.dunk"), sub, Kit.TEAM[e.team], true)
 			elif e.pts >= 3: pop(Tx.s("pop.three"), sub, Kit.TEAM[e.team], true)
-			elif e.kind == PlayerSim.Act.LAYUP: pop(Tx.s("pop.layup"), sub, Kit.TEAM[e.team])
+			elif e.kind == PlayerSim.Act.LAYUP: pop(Tx.s("pop.clutch") if e.get("clutch", false) else Tx.s("pop.layup"), sub, Kit.TEAM[e.team])
 			else: pop(Tx.s("pop.swish") if e.swish else Tx.s("pop.basket"), sub, Kit.TEAM[e.team])
-		"SHOT": if e.who == me: timing = {"t": 0.0, "tc": e.tc, "ms": e.ms, "c": e.c}
+		"SHOT": if e.who == me: timing = {"t": 0.0, "tc": e.tc, "ms": e.ms, "c": e.c, "far": run.sim.shot.get("d", 0.0) > 7.4}
 		"BLOCK": pop(Tx.s("pop.block"), _name(e.who), Kit.TEAM[s.players[e.who].team], true, 1.1)
+		"MOVE": if e.who == me and e.get("chain", 1) >= 2: _tag(me, Tx.s("tag_.combo", [e.chain]), Kit.GOLD)
+		"ULT": cut = {"t": 0.0, "d": 0.95 if e.who == me else 0.70, "text": Tx.s("ult." + e.kind), "sub": _name(e.who), "col": Fx.ULT_COL[e.kind]}; pops.clear()
+		"ENERGY_FULL": if e.who == me: _tag(me, Tx.s("tag_.full"), Kit.GOLD)
+		"MARKED": _tag(e.who, Tx.s("tag_.marked"), Fx.ULT_COL.gift)
 		"STEAL": _tag(e.who, Tx.s("tag_.steal"), Kit.GOLD)
 		"ANKLES": pop(Tx.s("pop.ankles"), _name(e.who), Kit.GOLD, true, 1.1)
 		"AND_ONE": pop(Tx.s("pop.and_one"), Tx.s("plus", [1]), Kit.GOLD, true)
 		"FOUL": pop(Tx.s("pop.foul"), Tx.s("pop.foul_n", [_name(e.who), e.count]), Kit.MIST)
 		"BONUS": pop(Tx.s("pop.bonus"), Tx.s("pop.bonus_d"), Kit.GOLD)
-		"VIOLATION": pop(Tx.s("pop.violation"), Tx.s("pop.violation_d"), Kit.RED)
+		"VIOLATION": pop(Tx.s("pop.clear") if e.get("why", "") == "CLEAR" else Tx.s("pop.violation"), Tx.s("pop.violation_d"), Kit.RED)
 		"OUT": pop(Tx.s("pop.out"), "", Kit.MIST, false, 0.9)
 		"HORN": pop(Tx.s("pop.horn"), "", Kit.GOLD)
+		"GOALTEND": pop(Tx.s("pop.goaltend"), Tx.s("pop.goaltend_d"), Kit.RED)
+		"LAST_PLAY": pop(Tx.s("pop.last_play"), "", Kit.GOLD)
 		"OVERTIME": pop(Tx.s("pop.overtime"), Tx.s("pop.overtime_d"), Kit.GOLD, true, 2.0)
 		"CLEARED": if e.who == me: _tag(me, Tx.s("tag_.cleared"), Kit.TEAL)
 		"GAIN": if e.change and s.players[e.who].team == 0 and not s.cleared: _tag(e.who, Tx.s("tag_.clear"), Kit.GOLD)
 		"REJECTED":
-			if e.who == me: _tag(me, Tx.s("no." + (e.why if e.why in ["CLEAR", "NO_DRIBBLE", "TIRED", "NO_TARGET"] else "other")), Kit.GREY)
+			if e.who == me and not e.why in ["SAME_TICK", "NO_BALL", "HAS_BALL"]: _tag(me, Tx.s("no." + (e.why if e.why in ["CLEAR", "NO_DRIBBLE", "TIRED", "NO_TARGET", "ENERGY"] else "other")), Kit.GREY)
 		"CALL": if e.who != me: _tag(e.who, Tx.s("tag_.call"), Kit.MIST)
 		"SCREEN_CALL": _tag(e.who, Tx.s("tag_.screen"), Kit.MIST)
 
@@ -66,6 +72,7 @@ func _process(dt: float) -> void:
 	for t in tags: t.t += dt
 	tags = tags.filter(func(t: Dictionary) -> bool: return t.t < 0.9)
 	for i in 2: bump[i] = maxf(0.0, bump[i] - dt * 2.0)
+	if not cut.is_empty(): cut.t += dt; if cut.t >= cut.d: cut = {}
 	if not timing.is_empty(): timing.t += dt; if timing.t > 1.1: timing = {}
 	queue_redraw()
 
@@ -79,7 +86,7 @@ static func clock_text(t: float) -> String: return "%d:%02d" % [int(ceilf(t)) / 
 
 func _draw() -> void:
 	if run == null or run.before.is_empty(): return
-	_markers(); _score(); _pops()
+	_markers(); _energy(); _close(); _score(); _pops(); _cut()
 	var s := Kit.safe(self); var r := pause_rect()
 	Kit.panel(self, r, Color(Kit.INK, 0.75)); for k in 2: draw_rect(Rect2(r.get_center() + Vector2(-9 + k * 11, -9), Vector2(6, 18)), Kit.MIST)
 	if hint != "":
@@ -131,7 +138,7 @@ func _markers() -> void:
 		var at := cam.unproject_position(view.chars[run.human].position + Vector3(0, view.chars[run.human].height * 0.6, 0)) + Vector2(92, -30 - 26 * timing.t); var tc: int = timing.tc
 		var s: String = [Tx.s("shot.perfect"), Tx.s("shot.good"), Tx.s("shot.early") if timing.ms < 0 else Tx.s("shot.late")][tc]; at = _in(at, maxf(Kit.width(s, int(26 * big_text)), 90.0), 0.0); var c: Color = [Kit.GOLD, Kit.MIST, Color("ff8a78")][tc]; Kit.text(self, s, at, int((26 if tc == 0 else 21) * big_text), Color(c, minf(1.0, (1.1 - timing.t) * 4.0)), null, 0, 7)
 		if tc == 1: Kit.text(self, Tx.s("shot.bit_early") if timing.ms < -2 else (Tx.s("shot.bit_late") if timing.ms > 2 else ""), at + Vector2(0, 24), 15, Color(Kit.MIST, minf(1.0, (1.1 - timing.t) * 4.0)), null, 0, 5)
-		if timing.c > 0.45: Kit.text(self, Tx.s("shot.contest"), at + Vector2(0, 24 if tc != 1 else 44), 15, Color(Kit.MIST, minf(1.0, (1.1 - timing.t) * 4.0)), null, 0, 5)
+		if timing.c > 0.3 or timing.far: Kit.text(self, Tx.s("shot.contest") if timing.c > 0.3 else Tx.s("shot.far"), at + Vector2(0, 24 if tc != 1 else 44), 15, Color(Kit.MIST, minf(1.0, (1.1 - timing.t) * 4.0)), null, 0, 5)
 
 ## Keeps a text of width w inside the safe area. k: how much of it lies left of the point.
 func _in(at: Vector2, w: float, k: float) -> Vector2:
@@ -143,6 +150,41 @@ func _meter(p: PlayerSim, ch: Vector3, k: float) -> void:
 	draw_arc(c - Vector2(r, 0), r, a1, a0, 28, Color(Kit.INK, 0.75), 11.0, true)
 	draw_arc(c - Vector2(r, 0), r, f.call(id + 4.0), f.call(id - 4.0), 10, Color(Kit.TEAL, 0.9), 7.0); draw_arc(c - Vector2(r, 0), r, f.call(id + 1.5), f.call(id - 1.5), 6, Kit.GOLD, 11.0)
 	var t := p.t + run.alpha(); var a: float = f.call(t); var u := Vector2(cos(a), sin(a)); draw_line(c - Vector2(r, 0) + u * (r - 10), c - Vector2(r, 0) + u * (r + 10), Color.WHITE, 4.0, true)
+
+## Net close-up: a slanted frame that shoots in from the left, colour by kind of basket.
+func _close() -> void:
+	var t := view.close_t; if t >= view.CLOSE_LEN or view.orbit >= 0.0: return
+	var k := clampf(t / 0.10, 0.0, 1.0) * clampf((view.CLOSE_LEN - t) / 0.14, 0.0, 1.0); k = 1.0 - pow(1.0 - k, 3.0); var s := Kit.safe(self); var h := size.y * 0.40; var w := h * 1.12; var sl := h * 0.16
+	var o := Vector2(s.position.x + 10 - (1.0 - k) * (w + 90.0), s.position.y + 62); var col: Color = {"swish": Kit.TEAL, "three": Kit.GOLD, "rim": Kit.ORANGE, "layup": Color("6c7bd9")}[view.close_k]
+	var f := func(g: float) -> PackedVector2Array: return PackedVector2Array([o + Vector2(sl - g, -g), o + Vector2(w + g * 1.2, -g), o + Vector2(w - sl + g, h + g), o + Vector2(-g * 1.2, h + g)])
+	draw_colored_polygon(f.call(9.0), Kit.INK); draw_colored_polygon(f.call(5.0), Color.WHITE); draw_colored_polygon(f.call(0.0), Color("1a2350").lerp(col, 0.10))
+	var c := o + Vector2(w * 0.5, h * 0.40)
+	for i in 18:                                           # speed lines behind the net, cut off at the frame
+		var a := TAU * i / 18.0 + t * 0.25; var d := Vector2(cos(a), sin(a)); var far := minf((h * 0.60 if d.y > 0.0 else h * 0.40) / maxf(absf(d.y), 0.001), (w * 0.5 - sl) / maxf(absf(d.x), 0.001)) * 0.98; var n := d.orthogonal() * h * 0.028
+		draw_colored_polygon(PackedVector2Array([c + d * h * 0.24, c + d * far + n, c + d * far - n]), Color(col, 0.42))
+	var tw := h * 0.98 * 560.0 / 500.0; var x0 := (w - tw) * 0.5; var pts: PackedVector2Array = f.call(0.0); var uv := PackedVector2Array()
+	for q in pts: uv.append((q - o - Vector2(x0, 0)) / Vector2(tw, h))
+	draw_polygon(pts, PackedColorArray([Color.WHITE]), uv, view.close.get_texture())
+	if t < 0.12: draw_colored_polygon(f.call(0.0), Color(1, 1, 1, 0.55 * (1.0 - t / 0.12)))
+
+## Signature move: a band across the picture with the name, while the camera holds on the face.
+var cut := {}
+func _cut() -> void:
+	if cut.is_empty(): return
+	var t: float = cut.t; var k := 1.0 - pow(1.0 - clampf(t / 0.12, 0.0, 1.0), 3.0); var out := clampf((cut.d - t) / 0.16, 0.0, 1.0); var y := size.y * 0.735; var h := size.y * 0.20 * minf(k, out); var tilt := size.y * 0.035
+	if h < 2.0: return
+	draw_colored_polygon(PackedVector2Array([Vector2(0, y - h * 0.5 + tilt), Vector2(size.x, y - h * 0.5 - tilt), Vector2(size.x, y + h * 0.5 - tilt), Vector2(0, y + h * 0.5 + tilt)]), Color(Kit.INK, 0.90))
+	for q: float in [-1.0, 1.0]: draw_line(Vector2(0, y + q * h * 0.5 + tilt), Vector2(size.x, y + q * h * 0.5 - tilt), cut.col, 7.0, true)
+	for i in 14: var x := fposmod(i * 173.0 + t * 2600.0, size.x + 300.0) - 150.0; var yy := y + (fposmod(i * 0.377, 1.0) - 0.5) * h * 0.86; draw_line(Vector2(x, yy), Vector2(x + 130.0, yy - tilt * 0.2), Color(cut.col, 0.35), 3.0)
+	var x := size.x * 0.5 + (1.0 - k) * 500.0 - t * 26.0; Kit.text(self, cut.text, Vector2(x, y - h * 0.10), int(minf(66.0, h * 0.48)), Color.WHITE, null, 1, 10, Kit.INK, size.x * 0.8); Kit.text(self, cut.sub, Vector2(x, y + h * 0.29), int(minf(24.0, h * 0.18)), cut.col, null, 1, 6, Kit.INK, size.x * 0.8)
+## Energy for keyboard and gamepad, where the round button of the touch controls is not on the screen.
+var ult_key := ""
+func _energy() -> void:
+	if ult_key == "" or run.human < 0 or training and run.sim.players[run.human].energy <= 0.0: return
+	var p := run.sim.players[run.human]; var s := Kit.safe(self); var full := p.energy >= Ult.FULL; var on := p.ult > 0; var c := Vector2(s.end.x - 78, s.end.y - 78); var v: float = p.ult / float(Ult.TICKS[Ult.kind(p)]) if on else p.energy / Ult.FULL; var col: Color = Fx.ULT_COL[Ult.kind(p)]
+	draw_circle(c, 46, Color(Kit.INK, 0.85)); draw_arc(c, 40, -PI / 2, -PI / 2 + TAU * v, 40, col if full or on else Kit.GOLD, 8.0, true)
+	if full: draw_arc(c, 50 + 4.0 * sin(Time.get_ticks_msec() * 0.009), 0, TAU, 40, Color(col, 0.8), 3.0, true)
+	Kit.text(self, Tx.s("touch.ult"), c - Vector2(0, 8), 20, Kit.MIST if full or on else Kit.GREY, null, 1, 0, Kit.INK, 70.0); Kit.text(self, ult_key, c + Vector2(0, 17), 17, Kit.GOLD, null, 1, 0, Kit.INK, 70.0)
 
 func _pops() -> void:
 	var y := size.y * 0.235

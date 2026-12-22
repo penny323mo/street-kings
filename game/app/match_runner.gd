@@ -44,8 +44,15 @@ func _snap() -> void:
 	for p in sim.players: before.append([p.pos, p.y, p.face])
 	ball_before = sim.ball.pos
 
+var hold := 0                              # physics frames the picture stands still on a dunk or a signature move; the simulation knows nothing of it
+var held: Callable                         # called when it goes on: the clock of the input has to start afresh
 func _physics_process(_d: float) -> void:
-	if running: tick()
+	if not running: return
+	if hold > 0:
+		hold -= 1; _snap()
+		if hold == 0 and held.is_valid(): held.call()
+		return
+	tick()
 
 func tick() -> void:
 	_snap()

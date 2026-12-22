@@ -5,6 +5,7 @@ enum Phase { CHECK, LIVE, DEAD, OVER }
 enum B { DEAD, HELD, DRIBBLE, PASS, SHOT, BLOCKED, REBOUND, LOOSE, SCORING, OUT }
 const DEAD_TICKS := 80
 const CHECK_MAX := 170
+const PUSH := 0.8                       # m/s, the most a body in the way is shoved along (docs/07 §8)
 
 var rng := RandomNumberGenerator.new()
 var tick := 0
@@ -32,6 +33,7 @@ var bstate: int = B.DEAD
 var owner := -1
 var possession := 0
 var last_touch := -1
+var from_shot := false                  # the free ball comes from a shot and nobody has touched it since
 var db := {}                            # dribble cycle
 var dribble_used := false
 var hold_blend := 0                     # ticks left to settle a caught ball into the hands
@@ -40,6 +42,9 @@ var passing := {}                       # current pass
 var free_age := 0
 var clock_pending := false
 var shot_pending := false
+var last_play := false                  # fouled on the last shot: one more possession, the game clock stays at 0
+var last_ticks := 0
+const LAST_MAX := 3600                  # live ticks of all such possessions together, so that a match always ends
 var fumble_lock := {}                   # id -> tick until which the player cannot take the ball
 var events: Array[Dictionary] = []
 var stats: Array[Dictionary] = []
@@ -110,22 +115,25 @@ func matchup(p: PlayerSim, _order := []) -> PlayerSim:
 # ---------------------------------------------------------------- tick
 func step(intents: Array) -> void:
 	tick += 1
-	for i in players.size(): players[i].intent.copy_from(intents[i])
+	for i in players.size(): players[i].intent.copy_from(intents[i]); players[i].was = players[i].pos
 	match phase:
 		Phase.LIVE: _live()
 		Phase.CHECK: _check()
 		Phase.DEAD, Phase.OVER: _dead()
 	phase_t += 1
 	for p in players:
-		p.prev_shoot = p.intent.shoot; p.prev_pass = p.intent.pass_ball; p.prev_skill = p.intent.skill
+		p.prev_shoot = p.intent.shoot; p.prev_pass = p.intent.pass_ball; p.prev_skill = p.intent.skill; p.prev_ult = p.intent.ult
 		if p.calling > 0: p.calling -= 1
 
 func _live() -> void:
+	Ult.tick(self)
 	var turn := players.duplicate(); if tick % 2: turn.reverse()          # nobody always goes first
 	for p in turn: Moves.control(self, p)
+	if owner >= 0: turn.erase(players[owner]); turn.push_front(players[owner])      # a release beats a steal in the same tick, whoever stands where (docs/07 §4)
 	for p in turn:
 		Moves.update(self, p)
 		if phase != Phase.LIVE: break        # a whistle ends the play at once
+	for p in players: if p.info.has("new"): p.info.erase("new"); emit("QUEUED", p.id, {"what": p.info.k})
 	_separate()
 	if phase != Phase.LIVE: _loose_physics(); return
 	BallPlay.update(self)
@@ -133,14 +141,17 @@ func _live() -> void:
 
 func _clocks() -> void:
 	if practice: return
-	if not clock_pending:
+	if last_play:
+		last_ticks += 1
+		if last_ticks > LAST_MAX: emit("LAST_PLAY_LIMIT"); _end_period(); return
+	elif not clock_pending:
 		clock = maxf(0.0, clock - Court.TICK)
 		if clock == 0.0 and not overtime:
 			emit("HORN")
 			clock_pending = true
 	if clock_pending and not (bstate == B.SHOT or bstate == B.REBOUND and not shot.is_empty()):
 		_end_period(); return
-	if use_shot_clock and not shot_pending and shot_clock > 0.0 and not (bstate == B.REBOUND) and bstate != B.LOOSE:
+	if (use_shot_clock or last_play) and not shot_pending and shot_clock > 0.0 and not (bstate == B.REBOUND) and bstate != B.LOOSE:
 		shot_clock = maxf(0.0, shot_clock - Court.TICK)
 		if shot_clock == 0.0:
 			if bstate == B.SHOT: shot_pending = true
@@ -148,6 +159,7 @@ func _clocks() -> void:
 	if shot_pending and bstate != B.SHOT: violation("SHOT_CLOCK")
 
 func _end_period() -> void:
+	last_play = false
 	if score[0] == score[1]:
 		overtime = true; clock_pending = false; clock = 0.0
 		emit("OVERTIME"); next_offense = rng.randi() % 2; dead("OVERTIME")
@@ -162,12 +174,15 @@ func finish(why: String) -> void:
 		if p.team == winner and not p.air: p.start(PlayerSim.Act.CELEBRATE, {"len": 100000, "v": p.id % 3})
 
 func violation(why: String) -> void:
+	if clock_pending: _end_period(); return            # the game clock comes first: no ruling after the last play
 	emit("VIOLATION", owner, {"why": why})
 	next_offense = 1 - offense
 	if owner >= 0: stats[owner].tov += 1
 	dead(why)
 
 func dead(_why: String) -> void:
+	if clock_pending: _end_period(); return            # the last play is over
+	if last_play and next_offense != offense: _end_period(); return
 	phase = Phase.DEAD; phase_t = 0; shot_pending = false
 	if _drop(): pass
 	elif bstate != B.SCORING: bstate = B.DEAD
@@ -186,19 +201,22 @@ func scored(pts: int, who: int, extra := {}) -> void:
 	if who >= 0:
 		stats[who].pts += pts
 	extra["pts"] = pts; extra["team"] = team
+	if who >= 0: Ult.gain(self, players[who], 35.0 if extra.get("kind", 0) == PlayerSim.Act.DUNK else (38.0 if pts >= 3 else 28.0))
+	if extra.get("assist", -1) >= 0: Ult.gain(self, players[extra.assist], 30.0)
 	emit("BASKET", who, extra)
 	bstate = B.SCORING; owner = -1; passing = {}
 	next_offense = team if practice else 1 - team
 	if practice: dead("BASKET"); return
 	if overtime: finish("GOLDEN"); return
 	if target > 0 and score[team] >= target: finish("TARGET"); return
-	if clock_pending: _end_period(); return
+	if clock_pending or last_play: _end_period(); return
 	dead("BASKET")
 
 func foul(by: PlayerSim, on: PlayerSim, _shooting := false) -> void:
 	fouls[by.team] += 1
 	emit("FOUL", by.id, {"on": on.id, "count": fouls[by.team]})
 	next_offense = on.team
+	if clock_pending: clock_pending = false; last_play = true; emit("LAST_PLAY", on.id)          # the horn has gone, the foul still gives the ball
 	if fouls[by.team] >= 5:             # street bonus: one point and the ball
 		score[on.team] += 1; stats[on.id].pts += 1
 		emit("BONUS", on.id)
@@ -234,8 +252,7 @@ func _begin_check() -> void:
 	phase = Phase.CHECK; phase_t = 0
 	offense = next_offense
 	for p in players:
-		if p.info.get("wait", false): p.finish()
-		p.buffer = {}; p.slow = 0; p.stamina = minf(100.0, p.stamina + 15.0)
+		Moves.lost_ball(self, p); p.slow = 0; p.stamina = minf(100.0, p.stamina + 15.0)
 	var h := handler(offense)
 	shot = {}; passing = {}; bstate = B.DEAD; owner = -1; clock_pending = false; shot_pending = false
 	info_toss = {"from": ball.pos, "t": 0, "T": 40}
@@ -259,7 +276,7 @@ func _check() -> void:
 		var u: float = float(info_toss.t) / info_toss.T
 		var a: Vector3 = info_toss.from
 		ball.pos = a.lerp(hold, u) + Vector3.UP * 4.0 * 0.7 * u * (1.0 - u)
-		if u >= 1.0: owner = h.id; bstate = B.HELD; last_touch = h.id
+		if u >= 1.0: owner = h.id; possession += 1; bstate = B.HELD; last_touch = h.id
 	else: ball.pos = hold
 	ball.vel = Vector3.ZERO
 	if (ready or phase_t > CHECK_MAX) and owner == h.id:
@@ -271,6 +288,8 @@ var info_toss := {}
 
 ## Circles push apart by mass and strength; hard contact with a set body slows the driver.
 func _separate() -> void:
+	var own := {}                          # speed of everyone who touches somebody, before the contact
+	for p in players: if not p.air: p.ran = p.vel      # in the air: the speed he jumped with, whatever the contact took
 	for it in 2:
 		for i in players.size():
 			for j in range(i + 1, players.size()):
@@ -278,22 +297,39 @@ func _separate() -> void:
 				if absf(a.y - b.y) > 1.2: continue
 				var d := b.pos - a.pos
 				var need := a.radius + b.radius + 0.05
-				if a.y > 0.25 or b.y > 0.25: need *= 0.62       # chest height contact only: a jumper slides past the hips
+				if a.y > 0.25 or b.y > 0.25: need -= 0.05       # in the air only the bodies themselves meet, not the arms held out for room
 				var l := d.length()
 				if l >= need: continue
+				if Ult.on(a, "sky") and a.act == PlayerSim.Act.DUNK and a.y > 0.25 or Ult.on(b, "sky") and b.act == PlayerSim.Act.DUNK and b.y > 0.25: continue          # over everybody
 				var nrm := d / l if l > 1e-4 else Vector2.RIGHT
 				var wa: float = a.mass * (0.6 + a.data.strength / 125.0) * (1.6 if a.screening or a.stance else 1.0)
 				var wb: float = b.mass * (0.6 + b.data.strength / 125.0) * (1.6 if b.screening or b.stance else 1.0)
-				var over := need - l
-				a.pos -= nrm * over * wb / (wa + wb); b.pos += nrm * over * wa / (wa + wb)
-				var rel := (a.vel - b.vel).dot(nrm)
+				# each gives way by weight, but nobody is shoved along faster than PUSH: what is left over stops the one who runs in
+				if not own.has(i): own[i] = a.vel.length()
+				if not own.has(j): own[j] = b.vel.length()
+				var over := need - l; var top := PUSH * Court.TICK
+				var ra := maxf(0.0, top + (a.pos - a.was).dot(nrm)); var rb := maxf(0.0, top - (b.pos - b.was).dot(nrm))
+				var ba := Ult.on(a, "bull") and a.team != b.team; var bb := Ult.on(b, "bull") and a.team != b.team
+				if ba != bb:                        # the charging bull keeps his line, whoever is in it goes flying
+					var o := b if ba else a; var out := nrm if ba else -nrm; o.pos += out * over; o.vel = out * 2.4; own[o.id] = 4.5; own[a.id if ba else b.id] = 9.0
+					if not o.act in [PlayerSim.Act.STUMBLE, PlayerSim.Act.FALL] and not o.air: Ult.stagger(o); o.vel = out * 2.4; emit("BUMP", a.id, {"with": b.id, "v": 5.0})
+					continue
+				var sa := over * wb / (wa + wb); var sb := over - sa
+				if sa > ra: sa = ra; sb = minf(over - sa, rb)
+				elif sb > rb: sb = rb; sa = minf(over - sb, ra)
+				a.pos -= nrm * sa; b.pos += nrm * sb
+				var va := a.vel.dot(nrm); var vb := b.vel.dot(nrm); var rel := va - vb
 				if rel > 0.0:
-					a.vel -= nrm * rel * wb / (wa + wb); b.vel += nrm * rel * wa / (wa + wb)
+					var both := clampf((wa * va + wb * vb) / (wa + wb), minf(va, -PUSH), maxf(vb, PUSH))
+					a.vel += nrm * (both - va); b.vel += nrm * (both - vb)
 					if it == 0 and rel > 2.0:
 						emit("BUMP", a.id, {"with": b.id, "v": rel})
 						a.balance = maxf(0.0, a.balance - rel * 0.05); b.balance = maxf(0.0, b.balance - rel * 0.05)
 						if a.screening and b.team != a.team: b.slow = maxi(b.slow, 10)
 						elif b.screening and a.team != b.team: a.slow = maxi(a.slow, 10)
+	for i: int in own:                     # shoved by two at once he still goes no faster than PUSH, or than he ran himself
+		var p := players[i]; var cap := maxf(own[i], PUSH)
+		p.vel = p.vel.limit_length(cap); p.pos = p.was + (p.pos - p.was).limit_length(cap * Court.TICK)
 	for p in players: p.pos = p.pos.clamp(Vector2(-8.6, -2.4), Vector2(8.6, 11.0))
 	# the hoop post stands behind the board
 	for p in players:
@@ -302,5 +338,5 @@ func _separate() -> void:
 
 func state_hash() -> int:
 	var a := [tick, phase, score, bstate, owner, snappedf(ball.pos.x, 1e-4), snappedf(ball.pos.y, 1e-4), snappedf(clock, 1e-3)]
-	for p in players: a.append_array([snappedf(p.pos.x, 1e-4), snappedf(p.pos.y, 1e-4), p.act, p.t])
+	for p in players: a.append_array([snappedf(p.pos.x, 1e-4), snappedf(p.pos.y, 1e-4), p.act, p.t, snappedf(p.energy, 1e-2), p.ult, p.chain])
 	return hash(a)
