@@ -17,6 +17,8 @@ M = [  # name, file, original, broken, suite
  ('AI reacts at once', 'ai/ai_director.gd', 'q.react = maxi(12, ', 'q.react = mini(3, ', 'rules'),
  ('timing by arrival, not by event', 'control/player_input.gd', 'var here := _tick_us()', 'var here := float(now_us())', 'features'),
  ('the slam skips through the ring', 'sim/ball_play.gd', 'if p.act == Act.DUNK and p.t > p.info.slam - 6:', 'if false:', 'rules'),
+ ('grazing balls skip the rest of the step', 'sim/ball_solver.gd', 'if not done: t = s; kind = 0', 'if false: t = s; kind = 0', 'accept'),
+ ('the defence never learns', 'ai/ai_director.gd', 'h[kind] += 1.0', 'h[kind] += 0.0', 'features'),
  ('help shoots perfectly', 'control/player_input.gd', 'Moves.ideal(me) + 3', 'Moves.ideal(me)', 'features')]
 def go(m):
     name, f, a, b, suite = m

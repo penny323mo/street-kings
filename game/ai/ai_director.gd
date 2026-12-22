@@ -33,7 +33,8 @@ var hist: Array = []                    # ring of [positions, velocities, ball p
 var shot_seen := -1
 var land := Vector2(0, 2)               # shared public estimate of the rebound spot
 var land_t := 0
-var shots := {}                         # attacker id -> attempts from three, mid range and the rim
+var shots := {}                         # attacker id -> recent attempts from three, mid range and the rim; old ones fade, so a change of habit is noticed within five
+const FADE := 0.8
 var tactic := [[0, 0], [0, 0]]          # per team: offence 0 balanced 1 outside 2 inside; defence 0 normal 1 press 2 pack
 var play := [{}, {}]                    # per team: current team action (screen etc.)
 
@@ -50,19 +51,22 @@ func setup(m: MatchSim, levels: Array, seed_: int) -> void:
 
 func _new_react(q: Mind) -> void: q.react = maxi(12, int(rng.randf_range(q.L.react[0], q.L.react[1]) * 0.06 * (1.0 - 0.05 * q.chem)))          # nobody reacts faster than 200 ms
 
+func learn(id: int, kind: int) -> void:          # kind 0 three, 1 mid range, 2 rim
+	var h: Array = shots.get(id, [0.0, 0.0, 0.0]); h[kind] += 1.0; shots[id] = h.map(func(v: float) -> float: return v * FADE)
+
 ## How far the on-ball defender backs off (+) or steps up (-): the team instruction plus what this attacker has shown so far.
 func shade(m: MatchSim, id: int, team: int, level: int) -> float:
 	var g: float = [0.0, -0.22, 0.40][tactic[team][1]]
-	var h: Array = shots.get(id, [0, 0, 0]); var n: int = h[0] + h[1] + h[2]
-	if level >= 2 and n >= 3: g += clampf(0.55 * (float(h[2]) / n - 0.5) - 0.55 * (float(h[0]) / n - 0.4), -0.28, 0.28)
+	var h: Array = shots.get(id, [0, 0, 0]); var n: float = h[0] + h[1] + h[2]
+	if level >= 2 and n >= 1.9: g += clampf(0.55 * (float(h[2]) / n - 0.5) - 0.55 * (float(h[0]) / n - 0.4), -0.28, 0.28)
 	return g
 func _adapt(m: MatchSim) -> void:                  # computer teams change their defence to what hurts them
 	for t in 2:
 		if m.human_id >= 0 and m.players[m.human_id].team == t: continue
-		var lv := 0; var three := 0; var rim := 0; var all := 0
+		var lv := 0; var three := 0.0; var rim := 0.0; var all := 0.0
 		for q in minds: if m.players[q.id].team == t: lv = maxi(lv, q.level)
 		for id: int in shots: if m.players[id].team != t: three += shots[id][0]; rim += shots[id][2]; all += shots[id][0] + shots[id][1] + shots[id][2]
-		if lv >= 3 and all >= 5 and m.score[1 - t] >= m.score[t]: tactic[t][1] = 1 if three > all * 0.55 else (2 if rim > all * 0.7 else 0)
+		if lv >= 3 and all >= 3.3 and m.score[1 - t] >= m.score[t]: tactic[t][1] = 1 if three > all * 0.55 else (2 if rim > all * 0.7 else 0)
 
 func seen_pos(id: int, delay: int) -> Vector2:
 	var h: Array = hist[maxi(0, hist.size() - 1 - delay)]
@@ -111,7 +115,8 @@ func knows(m: MatchSim, q: Mind, id: int) -> int:
 func _watch_rebound(m: MatchSim) -> void:
 	if m.bstate == B.SHOT and not m.shot.is_empty() and shot_seen != m.shot.tick:
 		shot_seen = m.shot.tick; land_t = 0
-		var k := 0 if m.shot.pts == 3 else (2 if m.shot.kind == Act.LAYUP else 1); var h: Array = shots.get(m.shot.by, [0, 0, 0]); h[k] += 1; shots[m.shot.by] = h; _adapt(m)
+		var k := 0 if m.shot.pts == 3 else (2 if m.shot.kind in [Act.LAYUP, Act.DUNK] else 1)
+		learn(m.shot.by, k); _adapt(m)
 		var from: Vector2 = m.players[m.shot.by].pos
 		var d := from.length()
 		var away := -from.normalized()

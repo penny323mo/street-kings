@@ -390,8 +390,8 @@
   "licence": "SIL OFL 1.1"
  },
  "licences.txt": {
-  "size": 5122,
-  "sha256": "f170e6041a45af52a16949f7b1a1607fa5cb737b76b690fbca233cb3b1adf4fa",
+  "size": 5029,
+  "sha256": "4ba8bc1695cef22b9ee833334655c4cd322e47c5807ea273230a12bfeb86da78",
   "source": "Written for this project; quotes the licences",
   "licence": "As quoted"
  }
