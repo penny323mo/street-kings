@@ -48,8 +48,10 @@ func btn(t: String, at: Vector2, cb: Callable, sz := Vector2(320, 60), sub := ""
 	if first == null: first = b
 	return b
 func lab(t: String, at: Vector2, sz := 22, col := Kit.MIST, f: Font = null, w := 0.0) -> Label:
-	var l := Label.new(); l.text = t; l.add_theme_font_override("font", f if f else Kit.body); l.add_theme_font_size_override("font_size", sz); l.add_theme_color_override("font_color", col); add(l, at)
-	if w > 0: l.autowrap_mode = TextServer.AUTOWRAP_ARBITRARY; l.size.x = w; l.custom_minimum_size.x = w
+	var l := Label.new(); l.text = t; l.add_theme_font_override("font", f if f else Kit.body); l.add_theme_font_size_override("font_size", sz); l.add_theme_color_override("font_color", col)
+	if w > 0: l.autowrap_mode = TextServer.AUTOWRAP_ARBITRARY; l.custom_minimum_size.x = w
+	add(l, at)
+	if w > 0: l.size = Vector2(w, 0)
 	return l
 func head(t: String) -> void:
 	var a := area(); lab(t, a.position + Vector2(20, 2), 40, Kit.MIST, Kit.bold); var b := btn("返回", Vector2(a.end.x - 130, a.position.y + 4), back, Vector2(130, 48)); b.fsize = 20; first = null
@@ -64,6 +66,7 @@ func _draw() -> void:
 			Kit.text(self, "STREET", Vector2(x + 26, y), 118, Kit.MIST, Kit.num, 0); Kit.text(self, "KINGS", Vector2(x, y + 104), 132, Kit.ORANGE, Kit.num, 0); Kit.text(self, "街頭王者　澳門街場三對三", Vector2(x, y + 196), 25, Kit.GOLD, null, 0)
 			Kit.text(self, "輕觸或按任何鍵開始", Vector2(x, size.y * 0.80), 24, Color(Kit.MIST, 0.55 + 0.45 * sin(title_t * 3.0)), null, 0)
 		"menu": draw_rect(full, Color(Kit.INK, 0.35)); draw_colored_polygon(PackedVector2Array([Vector2(0, 0), Vector2(size.x * 0.46, 0), Vector2(size.x * 0.34, size.y), Vector2(0, size.y)]), Color(Kit.INK, 0.90))
+		"clip": draw_rect(Rect2(0, 0, size.x, 54), Kit.INK); draw_rect(Rect2(0, size.y - 54, size.x, 54), Kit.INK)
 		_: draw_rect(full, Color(Kit.INK, 0.80))
 
 func _input(e: InputEvent) -> void:
@@ -72,13 +75,6 @@ func _input(e: InputEvent) -> void:
 
 # ---------------------------------------------------------------- screens
 func _s_title() -> void: title_t = 0.0
-func _s_menu() -> void:
-	var a := area(); var x := a.position.x + 24; var y := size.y * 0.5 - 250
-	lab("主選單", Vector2(x, y - 14), 40, Kit.MIST, Kit.bold); y += 66
-	var items := [["快速比賽", "選角色、人數、難度", func() -> void: go("setup")], ["教學", "六個動作，約兩分鐘", tutorial], ["自由練習", "無時限、不換球權", practice], ["紀錄", "個人統計", func() -> void: go("records")], ["設定", "操作、聲音、畫面", func() -> void: go("settings")]]
-	if not SaveGame.data.flags.tutorial: items.insert(0, items.pop_at(1))
-	for it: Array in items: var b := btn(it[0], Vector2(x, y), it[2], Vector2(370, 68), it[1]); b.left = true; y += 80
-
 func mates_for(me: String, n: int) -> Dictionary:           # balanced default line-ups by size
 	var small := ["lok", "mika"]; var wing := ["rocco", "imani"]; var big := ["chiu", "bao"]; var home := [me]; var away := []
 	for g: Array in [small, wing, big]:
@@ -104,8 +100,18 @@ func _s_setup() -> void:
 	var rx := maxf(x + 540, a.end.x - 300); var ry := a.position.y + 74
 	for m: Array in MODES: var b := btn(m[1], Vector2(rx, ry), func() -> void: L.mode = m[0]; go("setup"), Vector2(290, 58), m[2]); b.on = L.mode == m[0]; b.fsize = 22; ry += 66
 	ry += 8; pick("難度", rx, ry, LEVELS, SaveGame.data.settings.level, func(i: int) -> void: SaveGame.data.settings.level = i); ry += 60
-	var tm := [120, 180, 300]; pick("時間", rx, ry, ["2 分鐘", "3 分鐘", "5 分鐘"], maxi(tm.find(int(L.time)), 0), func(i: int) -> void: L.time = tm[i]); ry += 60
+	ry -= 6; var tm := [120, 180, 300]; pick("時間", rx, ry, ["2 分鐘", "3 分鐘", "5 分鐘"], maxi(tm.find(int(L.time)), 0), func(i: int) -> void: L.time = tm[i]); ry += 60
 	var tg := [7, 11, 15, 21]; pick("分數", rx, ry, ["先到 7", "先到 11", "先到 15", "先到 21"], maxi(tg.find(int(L.target)), 0), func(i: int) -> void: L.target = tg[i])
+	var fy := a.position.y + 474; var open: Array = Stage.COURTS.keys().filter(Career.court_open); var cn := open.map(func(c: String) -> String: return Stage.COURTS[c].name)
+	pick("球場", x, fy, cn, maxi(open.find(L.court), 0), func(k: int) -> void: L.court = open[k], 260); pick("進攻", x + 270, fy, ["均衡", "外線", "內線"], int(L.off), func(k: int) -> void: L.off = k, 250)
+	if L.mode > 1:
+		var rest: Array = Roster.LIST.map(func(c: Dictionary) -> String: return c.id).filter(func(c: String) -> bool: return c != L.me); var combo: Array = [[]]
+		for p in rest.size():
+			if L.mode == 2: combo.append([rest[p]])
+			else: for q in range(p + 1, rest.size()): combo.append([rest[p], rest[q]])
+		var show := combo.map(func(c: Array) -> String: return "自動" if c.is_empty() else "＋".join(c.map(func(z: String) -> String: return Roster.by_id(z).name)))
+		pick("隊友", x, fy + 58, show, maxi(combo.find(L.mates), 0), func(k: int) -> void: L.mates = combo[k], 260)
+	pick("防守", x + 270, fy + 58, ["標準", "緊逼", "收縮"], int(L.def), func(k: int) -> void: L.def = k, 250)
 	btn("開始比賽", Vector2(a.end.x - 300, a.end.y - 78), quick, Vector2(300, 76), "", Kit.TEAL).fsize = 32
 
 ## A one-line chooser: name, then a button that cycles through the options.
@@ -115,8 +121,12 @@ func pick(name_: String, x: float, y: float, opts: Array, i: int, cb: Callable, 
 func b_set(st: Dictionary, opts: Array) -> void: st.b.label = opts[st.i] + "　▶"; st.b.queue_redraw()
 
 func quick() -> void:
-	var L: Dictionary = SaveGame.data.last; var t := mates_for(L.me, L.mode); SaveGame.store()
-	main.start_match({"kind": "quick", "home": t.home, "away": t.away, "level": SaveGame.data.settings.level, "mate_level": maxi(2, SaveGame.data.settings.level), "time": L.time, "target": L.target, "court": L.court})
+	var L: Dictionary = SaveGame.data.last; var t := mates_for(L.me, L.mode); var home: Array = t.home; var away: Array = t.away
+	if L.mates.size() == int(L.mode) - 1 and not L.me in L.mates and L.mode > 1:
+		home = [L.me] + L.mates; away = Roster.LIST.map(func(c: Dictionary) -> String: return c.id).filter(func(i: String) -> bool: return not i in home); away.shuffle(); away = away.slice(0, home.size())
+	if not Career.court_open(L.court): L.court = "macau"
+	SaveGame.store()
+	main.start_match({"kind": "quick", "home": home, "away": away, "level": SaveGame.data.settings.level, "mate_level": maxi(2, SaveGame.data.settings.level), "time": L.time, "target": L.target, "court": L.court})
 func practice() -> void: main.start_match({"kind": "practice", "home": [SaveGame.data.last.me], "away": [], "level": 1, "court": SaveGame.data.last.court})
 func tutorial() -> void: main.start_match({"kind": "tutorial", "home": [SaveGame.data.last.me, "imani" if SaveGame.data.last.me != "imani" else "rocco"], "away": [], "level": 1, "court": SaveGame.data.last.court})
 
@@ -138,7 +148,8 @@ func _s_results() -> void:
 	var t := Control.new(); t.mouse_filter = MOUSE_FILTER_IGNORE; add(t, a.position + Vector2(16, 96)); t.draw.connect(_table.bind(t, r))
 	char_view = CharView.new(Vector2(330, 500)); add(char_view, Vector2(a.end.x - 330, a.position.y + 40)); char_view.size = Vector2(330, 500); char_view.show_char(r.ids[r.mvp], true)
 	lab("全場最佳　" + Roster.by_id(r.ids[r.mvp]).name, Vector2(a.end.x - 300, a.position.y + 8), 22, Kit.GOLD, Kit.bold)
-	btn("再打一場", Vector2(a.end.x - 300, a.end.y - 70), func() -> void: var c: Dictionary = r.cfg.duplicate(); c.erase("seed"); main.start_match(c), Vector2(300, 68), "", Kit.TEAL); btn("主選單", Vector2(a.end.x - 620, a.end.y - 70), main.to_menu, Vector2(300, 68))
+	_result_buttons(r, a)
+func _result_buttons(_r: Dictionary, _a: Rect2) -> void: pass
 func _table(c: Control, r: Dictionary) -> void:
 	var cols := ["分", "投籃", "三分", "籃板", "助攻", "抄截", "封阻", "失誤"]; var y := 12.0; var w := 74.0; var x0 := 190.0
 	for i in cols.size(): Kit.text(c, cols[i], Vector2(x0 + i * w, y), 18, Kit.GREY)

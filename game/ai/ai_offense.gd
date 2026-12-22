@@ -116,7 +116,7 @@ static func _decide(ai: AIDirector, m: MatchSim, q: AIDirector.Mind, p: PlayerSi
 	var cv := clock_value(m)
 	var fresh: bool = m.tick - q.plan.get("got", m.tick - 100) < 20
 	var sv := ai.shot_value(m, q, p, p.pos, c)
-	if d < 8.4 or m.shot_clock < 2.5: opts.append({"k": "shoot", "u": sv + 0.10 * pers.shoot - (0.0 if d < 7.6 else 0.12)})
+	if d < 8.4 or m.shot_clock < 2.5: opts.append({"k": "shoot", "u": sv + 0.10 * pers.shoot - (0.0 if d < 7.6 else 0.12) + (0.30 * clampf((p.data.mid - 50) / 30.0, 0.0, 1.0) if d > 2.4 and d < 6.4 else 0.0)})
 	var can_drive: bool = not (m.bstate == B.HELD and m.dribble_used)
 	if can_drive and d > 1.4:
 		for side: float in [-1.0, 1.0]:
@@ -125,6 +125,7 @@ static func _decide(ai: AIDirector, m: MatchSim, q: AIDirector.Mind, p: PlayerSi
 			var kick := 0.0
 			for t in m.mates(p): kick = maxf(kick, ai.shot_value(m, ai.minds[t.id], t, t.pos, 0.10) * 0.80)
 			var good := lerpf(rim, maxf(rim, kick), 0.6 * l.help)
+			if m.n == 1: l.beat = pow(l.beat, 2.2)            # nobody to pass to: set the defender up first
 			opts.append({"k": "drive", "side": side, "u": l.beat * good + (1.0 - l.beat) * cv * 0.62 + 0.05 * pers.risk - 0.012 * maxf(0.0, d - 6.5)})
 	for t in m.mates(p):
 		var safe := ai.pass_safety(m, p, t); var kind := 0
@@ -145,7 +146,12 @@ static func _decide(ai: AIDirector, m: MatchSim, q: AIDirector.Mind, p: PlayerSi
 		if t.id == m.human_id: tv += 0.07
 		opts.append({"k": "pass", "to": t.id, "kind": kind, "u": safe * tv - (1.0 - safe) * 1.0 + 0.07 * pers.pass - (0.05 if not fresh else 0.0)})
 	opts.append({"k": "hold", "u": cv * (0.97 if can_drive else 0.70)})
+	var tac: int = ai.tactic[p.team][0]
+	if tac > 0:
+		for o in opts: if o.k == "drive": o.u += 0.14 if tac == 2 else -0.10
+		if tac == 1 and Court.is_three(p.pos): opts[0].u += 0.12
 	var ch := ai.pick(opts, q.L.temp)
+	if ch.k in ["drive", "pass"] and q.plan.k != "drive" and m.shot_clock > 4.0 and ai.rng.randf() < q.L.dawdle: ch = {"k": "hold"}   # beginners miss the moment
 	var old: String = q.plan.k
 	if old == "drive" and ch.k == "hold": return
 	match ch.k:

@@ -6,7 +6,6 @@ const Act = PlayerSim.Act
 static func run(ai: AIDirector, m: MatchSim, q: AIDirector.Mind, p: PlayerSim, it: Intent) -> void:
 	if m.owner < 0:                                     # a pass is in the air
 		_pass_in_air(ai, m, q, p, it); return
-	p.info.erase("alert")
 	var h := m.players[m.owner]
 	_assign(ai, m, q, p, h)
 	if q.man == h.id: _on_ball(ai, m, q, p, h, it)
@@ -37,12 +36,17 @@ static func _cost(p: PlayerSim, a: PlayerSim, h: PlayerSim) -> float:
 static func _on_ball(ai: AIDirector, m: MatchSim, q: AIDirector.Mind, p: PlayerSim, h: PlayerSim, it: Intent) -> void:
 	var lag := int(q.react * 0.4)
 	var hp := ai.seen_pos(h.id, lag); var hv := ai.seen_vel(h.id, lag)
+	# a lapse of concentration: once per possession the first hard drive may catch the defender flat-footed
+	if h.vel.dot(-h.pos.normalized()) > 2.4 and q.plan.get("lapse_poss", -1) != m.possession:
+		q.plan["lapse_poss"] = m.possession; q.plan["lapse_to"] = m.tick + (int(q.react * 1.1) if ai.rng.randf() < q.L.lapse else 0)
+	if m.tick < q.plan.get("lapse_to", 0): it.move = Vector2.ZERO; it.guard = true; return
 	var guess := hp + hv * (lag / 60.0 + 0.16) + q.err * 0.35
 	var d := guess.length()
 	var act := ai.knows(m, q, h.id)
 	var u := guess / maxf(d, 0.1)
 	var gap := clampf(0.95 + (d - 6.0) * 0.18, 0.80, 2.4) if d > 5.0 else clampf(0.85 - (5.0 - d) * 0.04, 0.68, 0.9)
 	gap += 0.35 * clampf((h.data.speed - p.data.speed) / 40.0, -0.3, 1.0) - 0.25 * clampf((h.data.three - 65) / 30.0, -0.5, 1.0) * (1.0 if d > 5.5 else 0.0)
+	gap += ai.shade(m, h.id, p.team, q.level)
 	if not m.cleared: gap = 1.0
 	if h.act in [Act.SHOT] and act == Act.SHOT: gap = 0.72
 	var spot := guess - u * maxf(gap, 0.7)
@@ -59,7 +63,7 @@ static func _on_ball(ai: AIDirector, m: MatchSim, q: AIDirector.Mind, p: PlayerS
 		if p.act == Act.NONE and not p.intent.shoot and near < 1.75 and not q.plan.get("jumped", -1) == m.possession:
 			var bite: float = 1.0 if act != Act.PUMP else q.L.bite
 			var ready: bool = h.act == Act.SHOT and h.t > 8 or h.act in [Act.LAYUP, Act.DUNK] and h.t > h.info.takeoff - 5 or act == Act.PUMP
-			if ready and ai.rng.randf() < bite * clampf(0.15 + p.data.block * 0.006, 0.2, 0.75) * (0.5 if near > 1.3 else 1.0): it.shoot = true
+			if ready and ai.rng.randf() < bite * clampf(-0.06 + p.data.block * 0.0060, 0.08, 0.55) * (0.5 if near > 1.3 else 1.0): it.shoot = true
 			if ready: q.plan["jumped"] = m.possession
 	elif m.tick % 6 == p.id and near < 1.25 and p.act == Act.NONE:
 		var chance: float = 0.012 + 0.018 * (p.data.steal - 50) / 40.0 + 0.012 * p.data.ai.gamble
@@ -88,7 +92,7 @@ static func _off_ball(ai: AIDirector, m: MatchSim, q: AIDirector.Mind, p: Player
 		for t in m.mates(p):
 			if t != guard and t.pos.distance_to(stop) < p.pos.distance_to(stop) - 0.2: closer = true
 		if not closer and q.plan.get("help_poss", -1) != m.possession:
-			q.plan["help_poss"] = m.possession; q.plan["help"] = ai.rng.randf() < q.L.help
+			q.plan["help_poss"] = m.possession; q.plan["help"] = ai.rng.randf() < q.L.help * [1.0, 0.6, 1.25][ai.tactic[p.team][1]]
 		if not closer and q.plan.get("help", false): spot = stop; helping = true
 	var far := p.pos.distance_to(spot)
 	ai.steer(p, it, spot, far > 1.2 or helping, 0.15)
@@ -98,14 +102,14 @@ static func _off_ball(ai: AIDirector, m: MatchSim, q: AIDirector.Mind, p: Player
 		it.guard = true
 		if ai.knows(m, q, h.id) in [Act.LAYUP, Act.DUNK] and p.act == Act.NONE and q.plan.get("jumped", -1) != m.possession and h.t > h.info.get("takeoff", 0) - 4:
 			q.plan["jumped"] = m.possession
-			if ai.rng.randf() < 0.30 + p.data.block * 0.006: it.shoot = true
+			if ai.rng.randf() < -0.05 + p.data.block * 0.0065: it.shoot = true
 
 static func _pass_in_air(ai: AIDirector, m: MatchSim, q: AIDirector.Mind, p: PlayerSim, it: Intent) -> void:
 	var to := m.players[m.passing.to] if m.passing.has("to") else null
 	if to == null: return
 	var aim: Vector2 = m.passing.aim
 	var age: int = m.tick - m.passing.tick
-	if age >= q.react * 0.8: p.info["alert"] = true
+	if age >= q.react * 0.8: it.alert = true
 	if q.man == to.id:                                 # close out
 		var spot := aim - aim.normalized() * 1.0
 		ai.steer(p, it, spot, true, 0.12)

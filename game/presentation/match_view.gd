@@ -16,6 +16,8 @@ var shake_scale := 1.0
 var freeze := 0.0
 var orbit := -1.0                        # >= 0 shows the winner
 var ball_rot := Basis.IDENTITY
+var cine := {}                           # highlight being replayed: {tick, who}
+var cine_t := 0.0
 
 static func blob(r: float, a := 0.42) -> MeshInstance3D:
 	var q := PlaneMesh.new(); q.size = Vector2(r * 2, r * 2); var m := StandardMaterial3D.new(); m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
@@ -33,6 +35,9 @@ func setup(r: MatchRunner) -> void:
 	ball_shadow = blob(0.20, 0.55); add_child(ball_shadow)
 	cam.fov = 42; cam.near = 0.1; cam.far = 160; add_child(cam); cam.current = true
 	run.happened.connect(_event)
+
+func ball_skin(id: String) -> void:
+	for b: Dictionary in Career.BALLS: if b.id == id: var m: ShaderMaterial = ball.material_override; m.set_shader_parameter("base", Color(b.a)); m.set_shader_parameter("line", Color(b.b))
 
 func _event(e: Dictionary) -> void:
 	match e.type:
@@ -71,7 +76,12 @@ func _process(dt: float) -> void:
 func _camera(bp: Vector3, dt: float) -> void:
 	var sim := run.sim
 	shake *= exp(-dt * 6.0)
-	if orbit >= 0.0:
+	if not cine.is_empty():                                  # low replay camera that swings around the play
+		cine_t += dt; var w := chars[cine.who].position; var c := Vector3(lerpf(w.x, bp.x, 0.4), 0, lerpf(w.z, bp.z, 0.4)); var an: float = (0.95 if int(cine.tick) % 2 else -0.95) * (1.0 - 0.10 * cine_t)
+		var at := c + Vector3(sin(an) * 5.4, 1.35, cos(an) * 5.4); var lk := Vector3(c.x, lerpf(1.3, clampf(bp.y, 0.8, 3.2), 0.5), c.z); at.z = maxf(at.z, -1.0)
+		if cine_t <= dt * 1.5: cam_pos = at; cam_look = lk
+		cam_pos = cam_pos.lerp(at, 1.0 - exp(-dt * 4.0)); cam_look = cam_look.lerp(lk, 1.0 - exp(-dt * 7.0))
+	elif orbit >= 0.0:
 		orbit += dt
 		var c := Vector3.ZERO; var k := 0
 		for i in chars.size(): if sim.players[i].team == sim.winner: c += chars[i].position; k += 1

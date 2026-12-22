@@ -1,4 +1,6 @@
 shader_type spatial;
+uniform vec3 base : source_color = vec3(0.86, 0.30, 0.07);
+uniform vec3 line : source_color = vec3(0.10, 0.05, 0.05);
 varying vec3 p;
 void vertex() { p = normalize(VERTEX); }
 float seam(vec3 q) {
@@ -8,9 +10,8 @@ float seam(vec3 q) {
 }
 void fragment() {
 	float s = seam(p);
-	vec3 base = vec3(0.86, 0.30, 0.07);
 	float w = max(fwidth(s), 0.004);
-	ALBEDO = mix(vec3(0.10, 0.05, 0.05), base, smoothstep(0.030, 0.030 + w, s));
+	ALBEDO = mix(line, base, smoothstep(0.030, 0.030 + w, s));
 	ROUGHNESS = 0.75; SPECULAR = 0.25;
 	EMISSION = ALBEDO * 0.22;
 }

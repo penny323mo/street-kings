@@ -2,11 +2,11 @@ class_name SaveGame
 ## One JSON save with a version, a checksum and a backup copy. A damaged file falls back to the backup, then to defaults.
 const VERSION := 1
 const DEFAULTS := {
-	"settings": {"music": 0.7, "sfx": 0.9, "shake": 1.0, "timing": true, "offset_ms": 0.0, "touch_size": 1.0, "touch_alpha": 0.55, "flip": false, "quality": 1, "fps": false, "text": 1.0, "level": 1, "binds": {}},
-	"last": {"mode": 3, "me": "lok", "mates": [], "court": "macau", "time": 180, "target": 11},
+	"settings": {"music": 0.7, "sfx": 0.9, "shake": 1.0, "timing": true, "offset_ms": 0.0, "ball": "classic", "touch_size": 1.0, "touch_alpha": 0.55, "flip": false, "quality": 1, "fps": false, "text": 1.0, "level": 1, "binds": {}},
+	"last": {"mode": 3, "me": "lok", "mates": [], "court": "macau", "time": 180, "target": 11, "off": 0, "def": 0},
 	"flags": {"tutorial": false},
 	"totals": {"games": 0, "wins": 0, "pts": 0, "fgm": 0, "fga": 0, "tpm": 0, "tpa": 0, "reb": 0, "ast": 0, "stl": 0, "blk": 0, "tov": 0, "dunk": 0, "perfect": 0, "best_pts": 0, "streak": 0, "best_streak": 0},
-	"chars": {}, "career": {}, "htc": {"best": 0}, "unlocks": [], "challenges": {}}
+	"chars": {}, "career": {}, "htc": {"best": 0}, "chem": {}, "challenges": {}}
 static var path := "user://save.json"
 static var data: Dictionary = DEFAULTS.duplicate(true)
 static var status := "NEW"                 # NEW, OK, BACKUP, RESET, FUTURE

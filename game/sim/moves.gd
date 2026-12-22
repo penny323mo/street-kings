@@ -335,7 +335,7 @@ static func _punish(m: MatchSim, p: PlayerSim, fw: Vector2, side: Vector2) -> vo
 		if wrong > 0.35: pen = lerpf(8.0, 14.0, edge)
 		elif wrong > -0.15: pen = lerpf(2.0, 6.0, edge)
 		o.slow = maxi(o.slow, int(pen * fresh))
-		if wrong > 0.35 and o.balance < 0.30 and o.stumbled != m.possession and not o.busy():
+		if wrong > 0.35 and o.balance < 0.55 and o.stumbled != m.possession and not o.busy():
 			o.stumbled = m.possession; o.start(Act.STUMBLE); m.emit("ANKLES", p.id, {"on": o.id})
 
 static func _steal(m: MatchSim, p: PlayerSim) -> void:

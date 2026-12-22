@@ -8,7 +8,8 @@ var intents: Array = []
 var human := -1
 var human_input: Callable                   # fills the human player's Intent every tick
 var running := false
-var recorder: Array = []                    # snapshots for replays (see Snapshot.gd)
+var rec := Replay.new()
+var play_until := -1                       # >= 0: this runner plays back rec up to this tick
 var before: Array = []
 var ball_before := Vector3.ZERO
 var ball_now := Vector3.ZERO
@@ -19,6 +20,13 @@ func start(home: Array, away: Array, levels: Array, seed_: int, opts := {}) -> v
 	sim = MatchSim.new(); ai = AIDirector.new()
 	sim.setup(home, away, seed_, opts); ai.setup(sim, levels, seed_ + 1)
 	intents.clear()
+	for p in sim.players: intents.append(Intent.new())
+	for q in ai.minds: if human >= 0 and sim.players[q.id].team == sim.players[human].team: q.chem = opts.get("chem", 0)
+	if opts.has("tactic"): ai.tactic[0] = opts.tactic.duplicate()
+	rec.begin(home, away, seed_, opts)
+	_snap(); _snap(); running = true
+func start_replay(r: Replay, from: int, to: int) -> void:
+	rec = r; human = -1; sim = r.sim_at(from); play_until = mini(to, r.ticks); intents.clear()
 	for p in sim.players: intents.append(Intent.new())
 	_snap(); _snap(); running = true
 
@@ -32,6 +40,9 @@ func _physics_process(_d: float) -> void:
 
 func tick() -> void:
 	_snap()
+	if play_until >= 0:
+		if sim.tick >= play_until: running = false; return
+		rec.intents(sim.tick, intents); _step(); return
 	var skip := []
 	if human >= 0: skip = [human]
 	ai.think(sim, intents, skip)
@@ -40,10 +51,15 @@ func tick() -> void:
 		it.clear()
 		if human_input.is_valid(): human_input.call(it)
 		if it.call_screen and sim.owner == human and sim.n > 1 and ai.play[sim.players[human].team].is_empty(): AIOffense.call_screen(ai, sim, sim.players[human])
+	rec.record(intents); _step()
+
+func _step() -> void:
 	sim.step(intents)
 	ball_now = sim.ball.pos
 	var ev := sim.events.duplicate(); sim.events.clear()
-	for e in ev: happened.emit(e)
+	for e in ev:
+		if play_until < 0: rec.note(e, sim)
+		happened.emit(e)
 
 func alpha() -> float: return clampf(Engine.get_physics_interpolation_fraction(), 0.0, 1.0)
 func pos_of(i: int, a: float) -> Vector3:
