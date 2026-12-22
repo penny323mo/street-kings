@@ -163,7 +163,7 @@ static func _locomotion(m: MatchSim, p: PlayerSim, has: bool) -> void:
 	else:
 		if m.passing.get("to", -1) == p.id and m.bstate == B.PASS:           # go to the catch point
 			var d: Vector2 = m.passing.aim - p.pos
-			want = d.normalized() * minf(p.vmax, d.length() * 7.0) if d.length() > 0.12 else Vector2.ZERO
+			want = d.normalized() * minf(p.vmax, minf(d.length() * 7.0, sqrt(16.0 * d.length()))) if d.length() > 0.12 else Vector2.ZERO      # no faster than he can stop there: runners went a metre past a lob
 			look = Court.yaw(Court.flat(m.ball.pos) - p.pos)
 		elif want.length() > 2.8 and not p.stance: look = Court.yaw(want)
 		else:
