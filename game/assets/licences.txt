@@ -3,6 +3,7 @@ STREET KINGS — THIRD-PARTY NOTICES
 MOTION DATA
 The data used in this project was obtained from mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217.
 Obtained through the FBX conversion at huggingface.co/datasets/gbionics/cmu-fbx and retargeted for this game.
+Terms, as quoted by that conversion: "The motion capture data may be copied, modified, or redistributed without permission." "You may include this data in commercially-sold products, but you may not resell this data directly, even in converted form."
 
 BODY TOPOLOGY
 Blender Studio Human Base Meshes v1.4.1, CC0 1.0 (creativecommons.org/publicdomain/zero/1.0). Reshaped, dressed and painted for this game.

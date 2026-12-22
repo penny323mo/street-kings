@@ -38,6 +38,6 @@ Owner 授權 Phase 0–7 連續自主執行，技術決定已下放。OD-01 至 
 | 2026-12-22 | AI 出手記錄逐次淡化 | 轉打法後五次內會被察覺 |
 | 2026-12-22 | PHYS-003 記為未達，不改標準 | 見 KI-16 |
 | 2026-12-22 | 階梯測試每組加至 1,600 場 | 400–600 場誤差約 ±4 個百分點，貼線時結果不穩；門檻不變 |
-| 2026-12-22 | **Repo 由 Owner 改為 PUBLIC**，取代 AMENDMENT-002 決議 18 及「永久 PRIVATE」 | Owner 自行更改；Agent 仍不可自行更改可見度。推送前加倍檢查秘密及個人資料；合併用 `gh pr merge -A <noreply>` |
+| 2026-12-22 | **Repo 由 Owner 改為 PUBLIC**，取代 AMENDMENT-002 決議 18 及「永久 PRIVATE」 | Owner 自行更改；Agent 仍不可自行更改可見度。推送前加倍檢查秘密及個人資料；合併改在本機以 noreply 身分 `git merge --no-ff` 後推送（GitHub 網上合併會用帳戶電郵，且不接受 noreply 作者） |
 | 2026-12-22 | iOS 工程以佔位 Team ID 輸出 | 沒有 Xcode 仍可產生工程；簽署由 Owner 在 Xcode 選擇 |
 | 2026-12-22 | **Preview（OD-07）：** 只上載自有、CC0、OFL 及 CMU 素材到受 Vercel Authentication 保護的 preview；非商業、免費方案 | Amendment 002 授權 private preview；這些授權均無禁止再分發或 AI 訓練的條款。日後加入有此限制的素材前須停用 |
