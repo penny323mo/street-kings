@@ -3,6 +3,26 @@ extends Node
 ## Keyboard, gamepad and touch merged into one Intent. Screen up is always toward the hoop.
 const KEYS := {"up": [KEY_W], "down": [KEY_S], "left": [KEY_A], "right": [KEY_D], "shoot": [KEY_SPACE], "pass": [KEY_J], "lob": [KEY_U], "bounce": [KEY_M], "sprint": [KEY_SHIFT], "guard": [KEY_K], "call": [KEY_L], "k_up": [KEY_UP], "k_down": [KEY_DOWN], "k_left": [KEY_LEFT], "k_right": [KEY_RIGHT]}
 static var binds: Dictionary = KEYS.duplicate(true)
+const FIXED: Array[int] = [KEY_ESCAPE, KEY_ENTER, KEY_KP_ENTER]     # used by the menus
+## Saved bindings are {action: keycode}; anything unknown or doubled falls back to the defaults.
+static func load_binds(saved: Dictionary) -> void:
+	binds = KEYS.duplicate(true); var seen := {}
+	for a: String in saved:
+		var v: Variant = saved[a]
+		if binds.has(a) and (v is float or v is int) and int(v) > 0 and not int(v) in FIXED: binds[a] = [int(v)]
+	for a: String in binds:
+		if seen.has(binds[a][0]): binds = KEYS.duplicate(true); return
+		seen[binds[a][0]] = a
+## Gives the key to one action; the action that had it takes the old key, so nothing is ever left without a key.
+static func rebind(a: String, code: int) -> bool:
+	if not binds.has(a) or code <= 0 or code in FIXED: return false
+	var old: int = binds[a][0]
+	for o: String in binds: if binds[o][0] == code: binds[o] = [old]
+	binds[a] = [code]; return true
+static func saved_binds() -> Dictionary:
+	var d := {}
+	for a: String in binds: if binds[a] != KEYS[a]: d[a] = binds[a][0]
+	return d
 var touch: TouchControls
 var enabled := true
 var device := "keys"                       # keys, pad, touch
@@ -12,6 +32,10 @@ var skill_q := 0
 var offset_ms := 0.0                       # calibration from the settings screen
 var side_hint := 1.0                       # ball hand of the controlled player, set by the match
 var pad_flick := Vector2.ZERO
+var assist := false                        # one press shoots: the game lets go at a decent moment, never the perfect one
+var me: PlayerSim                          # the controlled player, read only
+var latch := 0
+var raw_was := false
 
 func down(a: String) -> bool:
 	for k: int in binds[a]: if Input.is_physical_key_pressed(k): return true
@@ -55,6 +79,14 @@ func fill(it: Intent) -> void:
 	if touch != null and touch.visible: m = touch.fill(it, m, self)
 	it.move = m.limit_length(1.0)
 	if skill_q: it.skill = skill_q; skill_q = 0
-	if shoot_was and not it.shoot and shoot_up_us > 0:
+	if assist and me != null:
+		if it.shoot and not raw_was: latch = 1
+		raw_was = it.shoot
+		if latch > 0:
+			latch += 1; it.shoot = true; var waiting: bool = me.info.get("wait", false)
+			if me.act == PlayerSim.Act.SHOT and not waiting:
+				if me.t + 1 >= Moves.ideal(me) + 3: latch = 0; it.shoot = false; shoot_was = false; it.sub_ms = 0.0
+			elif latch > (45 if waiting else 14): latch = 0; it.shoot = raw_was
+	elif shoot_was and not it.shoot and shoot_up_us > 0:
 		it.sub_ms = clampf((shoot_up_us - Time.get_ticks_usec()) / 1000.0, -40.0, 0.0) - offset_ms
 	shoot_was = it.shoot

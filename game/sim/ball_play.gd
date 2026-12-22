@@ -14,8 +14,8 @@ static func hold_point(p: PlayerSim) -> Vector3:
 			var u := clampf((p.t - 3) / 15.0, 0.0, 1.0); u = u * u * (3.0 - 2.0 * u)
 			o = Vector3(0.10, lerpf(h * 0.60, p.reach - 0.16, u), lerpf(0.36, 0.20, u))
 		Act.PUMP:
-			var u := sin(clampf(p.t / float(p.act_len), 0.0, 1.0) * PI)
-			o = Vector3(0.10, lerpf(h * 0.60, h * 1.02, u), 0.32)
+			var w := clampf(p.t / float(p.act_len), 0.0, 1.0); var u := smoothstep(0.0, 0.45, w) * smoothstep(1.0, 0.50, w)
+			o = Vector3(0.10, lerpf(h * 0.60, h * 0.92, u), 0.36 + 0.08 * sin(u * PI))         # up to the forehead in a small arc away from the shoulder
 		Act.LAYUP:
 			var u := clampf((p.t - p.info.takeoff + 6) / float(p.info.rel - p.info.takeoff + 6), 0.0, 1.0); u = u * u * (3.0 - 2.0 * u)
 			var s: float = p.info.side
@@ -27,7 +27,7 @@ static func hold_point(p: PlayerSim) -> Vector3:
 			o = Vector3(lerpf(0.26, 0.0, rise) * s, lerpf(h * 0.55, p.reach + 0.04, rise), lerpf(0.26, 0.42, smoothstep(0.55, 1.0, u)))
 		Act.PASS:
 			var u := clampf(p.t / 7.0, 0.0, 1.0)
-			o = Vector3(0.0, h * (1.02 if p.info.get("kind", 0) == 1 and u > 0.4 else 0.68), lerpf(0.30, 0.52, u))
+			o = Vector3(0.0, h * lerpf(0.68, 1.02, smoothstep(0.0, 0.95, u) if p.info.get("kind", 0) == 1 else 0.0), lerpf(0.30, 0.52, u))
 	return Vector3(p.pos.x, p.y + o.y, p.pos.y) + Vector3(r.x, 0, r.y) * o.x + Vector3(f.x, 0, f.y) * o.z
 
 static func give(m: MatchSim, p: PlayerSim) -> void:
@@ -35,7 +35,7 @@ static func give(m: MatchSim, p: PlayerSim) -> void:
 	m.owner = p.id; m.last_touch = p.id; m.passing = {}; m.shot = {}
 	m.bstate = B.HELD; m.dribble_used = false; m.db = {}
 	if gained: m.possession += 1
-	m.hold_blend = 7
+	m.hold_blend = clampi(roundi(m.ball.pos.distance_to(hold_point(p)) * 9.0), 6, 15)      # a ball won far from the chest takes longer to bring in
 	m.stats[p.id].touch += 1
 
 ## Ball won in open play. Handles change of possession, clearing and the shot clock.

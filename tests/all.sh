@@ -1,0 +1,24 @@
+#!/bin/sh
+# Every automatic check, independent parts side by side. usage: tests/all.sh [--long]   --long adds the AI ladder and a 1200-match soak (about 3 minutes more).
+# Exit 1 when any part fails. Logs: ../builds/test-logs/
+cd "$(dirname "$0")/.." || exit 2
+G="${GODOT:-$PWD/../tools/godot/Godot.app/Contents/MacOS/Godot}"; L="$PWD/../builds/test-logs"; mkdir -p "$L"; rm -f "$L"/*.log "$L"/*.rc
+part() { n=$1; shift; ( "$@" >"$L/$n.log" 2>&1; echo $? >"$L/$n.rc" ) & }
+tools/gdcheck.sh || exit 1
+part unit "$G" --headless --path game -s ../tests/unit.gd
+part features "$G" --headless --path game -s ../tests/features.gd
+part flow "$G" --headless --path game -s ../tests/flow.gd
+part anim "$G" --headless --path game -s ../tests/anim_contact.gd
+part assets python3 tests/assets.py
+part docs python3 tests/docs.py
+for n in 1 2 3; do part sim$n python3 tests/sim_stats.py matches=120 jobs=2 n=$n seed=$((n * 31)); done
+[ -d ../builds/site/b ] && part web node tests/web.mjs
+wait
+if [ "$1" = "--long" ]; then
+  part ladder python3 tests/ai_ladder.py; wait
+  for n in 1 2 3; do part soak$n python3 tests/sim_stats.py matches=400 jobs=3 n=$n seed=$((n * 13)); done; wait
+fi
+bad=0; for f in "$L"/*.rc; do n=$(basename "$f" .rc); r=$(cat "$f"); s=PASS
+  grep -qE 'SCRIPT ERROR|Parse Error' "$L/$n.log" && r=1            # a script error must never hide behind exit 0
+  [ "$r" = 0 ] || { s=FAIL; bad=1; }; printf '%-8s %s  %s\n' "$n" "$s" "$(grep -E '^(unit|features|flow|anim|assets|docs|web|matches|L4 beats L0)|failed|PASS' "$L/$n.log" | tail -1 | cut -c1-110)"; done
+exit $bad

@@ -28,13 +28,16 @@ const bar = document.querySelector('#bar i'), msg = document.getElementById('msg
 const fail = t => { msg.textContent = t; bar.style.background = '#e0483e'; window.__failed = t; };
 const hex = b => [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join('');
 const sha = async b => hex(await crypto.subtle.digest('SHA-256', b));
+// The checked bytes go straight to the engine: nothing is downloaded twice and nothing unchecked runs.
+const ready = new Map(), net = window.fetch.bind(window);
+window.fetch = (u, o) => { const n = String(u && u.url || u).split('/').pop().split('?')[0]; if (!ready.has(n)) return net(u, o); const b = ready.get(n); ready.delete(n); return Promise.resolve(new Response(b, { headers: { 'Content-Type': n.endsWith('.wasm') ? 'application/wasm' : 'application/octet-stream', 'Content-Length': String(b.byteLength) } })); };
 // The folder name is the digest of all files in it. A mixed or partial build must not start.
 async function verify() {
   const dir = location.pathname.match(/\/b\/([0-9a-f]{16})\//); if (!dir || !window.isSecureContext) return;
   const m = await (await fetch('manifest.json')).json();
   if (!(await sha(new TextEncoder().encode(m.files.map(f => f.path + '\t' + f.size + '\t' + f.sha256 + '\n').join('')))).startsWith(dir[1])) throw new Error('manifest');
   let done = 0; const total = m.files.reduce((a, f) => a + f.size, 0);
-  for (const f of m.files) { if (f.path === 'index.html') continue; const r = await fetch(f.path); if (!r.ok) throw new Error(f.path); const b = await r.arrayBuffer(); if (b.byteLength !== f.size || await sha(b) !== f.sha256) throw new Error(f.path); done += f.size; bar.style.width = (70 * done / total) + '%'; }
+  for (const f of m.files) { if (f.path === 'index.html') continue; const r = await fetch(f.path); if (!r.ok) throw new Error(f.path); const b = await r.arrayBuffer(); if (b.byteLength !== f.size || await sha(b) !== f.sha256) throw new Error(f.path); if (/\.(wasm|pck)$/.test(f.path)) ready.set(f.path, b); done += f.size; bar.style.width = (70 * done / total) + '%'; }
   window.__digest = dir[1];
 }
 document.addEventListener('contextmenu', e => e.preventDefault()); document.addEventListener('gesturestart', e => e.preventDefault());

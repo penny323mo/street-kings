@@ -23,12 +23,21 @@ func start(home: Array, away: Array, levels: Array, seed_: int, opts := {}) -> v
 	for p in sim.players: intents.append(Intent.new())
 	for q in ai.minds: if human >= 0 and sim.players[q.id].team == sim.players[human].team: q.chem = opts.get("chem", 0)
 	if opts.has("tactic"): ai.tactic[0] = opts.tactic.duplicate()
-	rec.begin(home, away, seed_, opts)
+	rec.begin(home, away, seed_, opts); rec.setup["levels"] = levels.duplicate(); rec.setup["tactics"] = []
 	_snap(); _snap(); running = true
 func start_replay(r: Replay, from: int, to: int) -> void:
 	rec = r; human = -1; sim = r.sim_at(from); play_until = mini(to, r.ticks); intents.clear()
 	for p in sim.players: intents.append(Intent.new())
 	_snap(); _snap(); running = true
+
+## The match of a bundle with its AI thinking again: the same decisions, open to inspection.
+func start_bundle(r: Replay) -> void:
+	var o: Dictionary = r.setup.opts; start(r.setup.home, r.setup.away, r.setup.levels, r.setup.seed, o); var src: Array = []; var ch: Array = r.setup.tactics
+	for p in sim.players: src.append(Intent.new())
+	human_input = func(it: Intent) -> void: r.intents(sim.tick, src); it.copy_from(src[human])
+	before_tick = func() -> void: for c: Array in ch: if c[0] == sim.tick: ai.tactic[0] = c[1].duplicate()
+var before_tick: Callable
+func set_tactic(t: Array) -> void: ai.tactic[0] = t; rec.setup.tactics.append([sim.tick, t.duplicate()])
 
 func _snap() -> void:
 	before.clear()
@@ -43,6 +52,7 @@ func tick() -> void:
 	if play_until >= 0:
 		if sim.tick >= play_until: running = false; return
 		rec.intents(sim.tick, intents); _step(); return
+	if before_tick.is_valid(): before_tick.call()
 	var skip := []
 	if human >= 0: skip = [human]
 	ai.think(sim, intents, skip)
@@ -61,7 +71,8 @@ func _step() -> void:
 		if play_until < 0: rec.note(e, sim)
 		happened.emit(e)
 
-func alpha() -> float: return clampf(Engine.get_physics_interpolation_fraction(), 0.0, 1.0)
+var fixed_alpha := -1.0                     # tests: the same picture on every run
+func alpha() -> float: return fixed_alpha if fixed_alpha >= 0.0 else clampf(Engine.get_physics_interpolation_fraction(), 0.0, 1.0)
 func pos_of(i: int, a: float) -> Vector3:
 	var b: Array = before[i]; var p := sim.players[i]
 	if b[0].distance_to(p.pos) > 1.0: return Vector3(p.pos.x, p.y, p.pos.y)

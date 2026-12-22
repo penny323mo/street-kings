@@ -9,6 +9,7 @@ const R_ARM := 9
 const L_LEG := 13
 const R_LEG := 16
 var model: CharModel
+var sty: Dictionary = Style.OF.lok
 var pose: Array[Quaternion] = []
 var last: Array[Quaternion] = []            # pose shown on the previous frame
 var off: Array[Quaternion] = []             # inertial offset that decays after a cut
@@ -35,6 +36,16 @@ var crouch := 0.0
 var lean_s := Vector2.ZERO
 var vel_s := Vector2.ZERO
 var foot_pin := [Vector3.INF, Vector3.INF]
+var foot_off := [Vector3.ZERO, Vector3.ZERO]
+var foot_cool := [0.0, 0.0]
+var stretch := Vector3.ZERO                 # extra body travel so the hand really gets to the ball or the rim
+var elbow := [Vector3.ZERO, Vector3.ZERO]
+var fdt := 0.016
+var foot_last := [Vector3.INF, Vector3.INF]
+var foot_lift := [0.0, 0.0]
+var claim := 0.0                            # 0..1: a loose ball is about to be in reach
+var scoop := 0.0                            # 0 upright, 1 bent down to a ball on the floor
+var own_t := 9.0                            # seconds since this player got the ball
 
 func _init(m: CharModel) -> void:
 	model = m; ClipLib.ready()
@@ -56,14 +67,14 @@ func _loco(p: PlayerSim, v2: Vector2, dt: float, has: bool) -> String:
 	vel_s = vel_s.lerp(v2, 1.0 - exp(-dt * 14.0))
 	var sp := vel_s.length()
 	var f := vel_s.dot(p.fwd()); var r := vel_s.dot(p.right())
-	idle_t += dt
+	idle_t += dt * sty.beat
 	var low := 1.0 if p.stance or p.screening else (0.55 if has and sp < 2.5 else 0.0)
 	crouch = lerpf(crouch, low, 1.0 - exp(-dt * 9.0))
 	var mv := smoothstep(0.15, 0.9, sp)
 	var list := []
 	if mv < 1.0:
 		list.append(["low", idle_t / 1.7 + p.id * 0.17, (1.0 - mv) * crouch])
-		list.append(["ready" if p.id % 2 else "idle", idle_t / 2.6 + p.id * 0.31, (1.0 - mv) * (1.0 - crouch)])
+		list.append([sty.idle, idle_t / 2.6 + p.id * 0.31, (1.0 - mv) * (1.0 - crouch)])
 	if mv > 0.0:
 		var side := absf(r) / maxf(sp, 0.01); var back := clampf(-f / maxf(sp, 0.01), 0.0, 1.0); var fw := clampf(f / maxf(sp, 0.01), 0.0, 1.0)
 		var sw := side * side; var rest_ := maxf(1.0 - sw, 0.0)
@@ -102,7 +113,7 @@ func _action(p: PlayerSim, t: float) -> String:
 			land_from = {"c": "shot", "ev": [[0, 0.05], [6, m.set], [12, m.takeoff], [maxf(rel, 16), m.release], [land, m.land], [land + 14, 0.95]], "t": t}
 		Act.LAYUP, Act.DUNK:
 			var m: Dictionary = ClipLib.clips.layup.marks; var up: float = q.get("rel", q.get("slam", 30)); var land: float = q.takeoff + _air(q.h)
-			var ev := [[0, 0.02], [q.takeoff - 5, m.plant], [q.takeoff, m.takeoff], [up, m.release], [maxf(land, up + 5), m.land], [maxf(land, up + 5) + 14, 0.95]]
+			var ev := [[0, m.plant - 0.07], [q.takeoff - 5, m.plant], [q.takeoff, m.takeoff], [up, m.release], [maxf(land, up + 5), m.land], [maxf(land, up + 5) + 14, 0.95]]
 			land_from = {"c": "layup", "ev": ev, "t": t}
 		Act.BLOCK, Act.REBOUND:
 			var m: Dictionary = ClipLib.clips.jump.marks; var land := 5.0 + _air(p.jump_h)
@@ -111,10 +122,10 @@ func _action(p: PlayerSim, t: float) -> String:
 			if land_from.is_empty(): return ""
 			var ev: Array = land_from.ev
 			_mix([[land_from.c, _warp(ev[-2][0] + t * 1.6, ev), 1.0]]); return land_from.c
-		Act.SPIN: var c := "spin_l" if q.get("side", 1.0) < 0.0 else "spin_r"; _mix([[c, clampf(t / float(p.act_len), 0.0, 1.0), 1.0]]); return c
-		Act.PUMP: var m: Dictionary = ClipLib.clips.fake.marks; _mix([["fake", _warp(t, [[0, 0.05], [9, m.up], [18, m.down], [22, 0.95]]), 1.0]]); return "fake"
+		Act.SPIN: var c := "spin_l" if q.get("side", 1.0) < 0.0 else "spin_r"; _mix([[c, _warp(t, [[0, 0.02], [12, 0.42], [18, 0.63], [23, 0.765], [30, 0.955]]), 1.0]]); return c       # the recorded pivot step is quicker than its neighbours; even it out
+		Act.PUMP: var m: Dictionary = ClipLib.clips.fake.marks; _mix([["fake", _warp(t, [[0, 0.05], [9, m.up], [20, m.down], [26, 0.95]]), 1.0]]); return "fake"
 		Act.HESI: _mix([["jab", clampf(t / float(p.act_len), 0.0, 1.0) * 0.75, 1.0]]); return "jab"
-		Act.STUMBLE: _mix([["stumble", clampf(t / float(p.act_len), 0.0, 1.0), 1.0]]); return "stumble"
+		Act.STUMBLE: _mix([["stumble", clampf(t / 60.0 / 1.33 * 1.35, 0.0, 1.0), 1.0]]); return "stumble"
 		Act.CELEBRATE:
 			_mix([["wave", 0.5 - 0.5 * cos(minf(t, 1e5) / 60.0 * 1.1), 0.75], ["idle", t / 160.0, 0.25]]); return "wave"
 		_: return ""
@@ -125,6 +136,7 @@ func _action(p: PlayerSim, t: float) -> String:
 ## pos is the interpolated root, face the interpolated yaw; ball is the interpolated ball centre.
 func update(m: MatchSim, p: PlayerSim, pos: Vector3, face: float, ball: Vector3, alpha: float, dt: float) -> void:
 	var has: bool = m.owner == p.id
+	sty = Style.of(p.data.get("look", p.data.id))
 	var t := p.t + alpha
 	var k := _action(p, t) if p.act != Act.NONE else ""
 	if k == "": k = _loco(p, p.vel, dt, has)
@@ -135,13 +147,15 @@ func update(m: MatchSim, p: PlayerSim, pos: Vector3, face: float, ball: Vector3,
 			off_hips = last_hips - hips; decay = 1.0
 		key = k
 	if decay > 0.001:
-		decay *= exp(-dt * 15.0)
-		for i in NB: pose[i] = Quaternion.IDENTITY.slerp(off[i], decay) * pose[i]
-		hips += off_hips * decay
+		decay = maxf(decay - dt / 0.22, 0.0); var w := smoothstep(0.0, 1.0, decay)
+		for i in NB: pose[i] = Quaternion.IDENTITY.slerp(off[i], w) * pose[i]
+		hips += off_hips * w
 	for i in NB: last[i] = pose[i]
 	last_hips = hips
 	_body(m, p, pos, face, ball, dt, has)
 	_fk(pos, face)
+	fdt = dt; stretch *= exp(-dt * (2.0 if has and p.air else 9.0))
+	for i in NB: gp[i] += stretch
 	_feet(p, pos, dt)
 	_arms(m, p, pos, face, ball, dt, has)
 	_write(dt)
@@ -156,7 +170,18 @@ func _body(m: MatchSim, p: PlayerSim, pos: Vector3, face: float, ball: Vector3, 
 	if p.act == Act.PASS: a.y = 0.12
 	lean_s = lean_s.lerp(a, 1.0 - exp(-dt * 12.0))
 	var tilt := Quaternion(Vector3(0, 0, 1), lean_s.x) * Quaternion(Vector3(1, 0, 0), lean_s.y)
-	pose[1] = tilt * pose[1]
+	if key == "loco":
+		var sp := clampf(vel_s.length() / 3.0, 0.0, 1.0); var open := 0.4 if p.stance or p.screening else 1.0
+		tilt = Quaternion(Vector3(0, 0, 1), sty.sway * sin(phase * TAU) * sp * open) * Quaternion(Vector3(1, 0, 0), sty.lean * open) * tilt
+		for k in 2: var b: int = L_ARM + 1 if k == 0 else R_ARM + 1; pose[b] = Quaternion(Vector3(0, 0, 1), sty.arms * (1.0 if k == 0 else -1.0) * open) * pose[b]
+	elif key == "shot" and p.air:
+		var u := sin(clampf((p.t - 12.0) / 26.0, 0.0, 1.0) * PI)
+		for k in 2: var b: int = L_LEG + 1 if k == 0 else R_LEG + 1; pose[b] = pose[b] * Quaternion(Vector3(1, 0, 0), sty.kick[k] * u)
+	var bd := ball - pos; var near := smoothstep(1.7, 0.8, Vector2(bd.x, bd.z).length()) * float((m.owner < 0 and m.bstate != MatchSim.B.PASS and m.phase == MatchSim.Phase.LIVE) or has and m.bstate != MatchSim.B.DRIBBLE)
+	scoop = lerpf(scoop, 0.0 if p.air else near * clampf((1.05 - bd.y) / 0.9, 0.0, 1.0), 1.0 - exp(-dt * 14.0))
+	var soon := smoothstep(2.6, 1.3, Vector2(bd.x, bd.z).length()) * float(m.owner < 0 and (m.phase == MatchSim.Phase.LIVE and not m.bstate in [MatchSim.B.PASS, MatchSim.B.SCORING] and (m.bstate != MatchSim.B.SHOT or m.ball.vel.y < 0.0) or m.phase == MatchSim.Phase.CHECK and m.handler(m.offense).id == p.id))
+	claim = soon * smoothstep(p.reach + 2.8, p.reach + 1.5, bd.y) * (0.0 if has or p.act in [Act.STUMBLE, Act.FALL, Act.CELEBRATE] else 1.0)
+	pose[1] = Quaternion(Vector3(1, 0, 0), scoop * 0.75) * tilt * pose[1]
 	if key == "loco" and has: hips.y -= 0.035 * crouch
 	var target := ball
 	if has: target = Vector3(0, 2.6, 0) if p.act in [Act.SHOT, Act.LAYUP, Act.DUNK, Act.PUMP] else Vector3(0, 1.6, 2.0)
@@ -180,17 +205,22 @@ func _feet(p: PlayerSim, pos: Vector3, dt: float) -> void:
 	if not p.air or lo < 0.0:
 		var s := -lo if key != "loco" or lo < 0.02 else -lo * 0.6
 		for i in NB: gp[i].y += s
-	if p.air: foot_pin = [Vector3.INF, Vector3.INF]; return
-	for k in 2:                                           # hold a planted foot still
-		var f: int = 15 if k == 0 else 18; var y := gp[f].y - model.ankle
-		if y < 0.035:
-			if foot_pin[k] == Vector3.INF: foot_pin[k] = gp[f]
-			var e: Vector3 = foot_pin[k] - gp[f]; e.y = 0.0
-			if e.length() > 0.16: foot_pin[k] = gp[f]
-			else:
-				foot_pin[k] = foot_pin[k].lerp(gp[f], 1.0 - exp(-dt * 3.0))
-				_ik(L_LEG if k == 0 else R_LEG, Vector3(foot_pin[k].x, gp[f].y, foot_pin[k].z), 1.0, Vector3.DOWN)
-		else: foot_pin[k] = Vector3.INF
+	if p.air: foot_pin = [Vector3.INF, Vector3.INF]; foot_off = [Vector3.ZERO, Vector3.ZERO]; foot_last = [gp[15], gp[18]]; return
+	var sq: float = (sty.low * (1.0 - clampf(vel_s.length() / 3.0, 0.0, 1.0)) if key == "loco" else 0.0) + scoop * model.hip * 0.34
+	var sole := [gp[15], gp[18]]
+	if sq > 0.002: for i in NB: gp[i].y -= sq
+	for k in 2:                                           # hold a planted foot still; when it must move it takes a small step instead of snapping
+		var f: int = 15 if k == 0 else 18; var y: float = sole[k].y - pos.y - model.ankle; var o: Vector3 = foot_off[k]; foot_cool[k] = maxf(foot_cool[k] - dt, 0.0)
+		if y < 0.035 and foot_cool[k] <= 0.0:
+			if foot_pin[k] == Vector3.INF: foot_pin[k] = sole[k] + o
+			foot_pin[k] = foot_pin[k].lerp(sole[k], 1.0 - exp(-dt * 1.5)); o = foot_pin[k] - sole[k]; o.y = 0.0
+			if o.length() > 0.17: foot_pin[k] = Vector3.INF; foot_cool[k] = 0.16
+		else: foot_pin[k] = Vector3.INF; o *= exp(-dt * 13.0)
+		foot_off[k] = o
+		var at: Vector3 = sole[k] + o; var slip := Vector2(at.x - foot_last[k].x, at.z - foot_last[k].z).length() if foot_last[k] != Vector3.INF else 0.0
+		var hop := minf(slip * 1.6, 0.07) if slip > 0.008 else 0.0; foot_lift[k] = lerpf(foot_lift[k], hop, 0.85 if hop > foot_lift[k] else 1.0 - exp(-dt * 24.0)); foot_last[k] = at       # a foot that travels is off the floor
+		at.y += maxf(foot_lift[k] - y, 0.0)
+		if o.length() > 0.003 or sq > 0.002 or foot_lift[k] > 0.003: _ik(L_LEG if k == 0 else R_LEG, at, 1.0, Vector3.DOWN)
 
 ## Two-bone reach for bones a, a+1 with the end at a+2; keeps the bend plane of the motion.
 func _ik(a: int, target: Vector3, w: float, axis: Vector3) -> void:
@@ -201,6 +231,14 @@ func _ik(a: int, target: Vector3, w: float, axis: Vector3) -> void:
 	var bend := (e - s) - u * (e - s).dot(u)
 	if bend.length() < 0.004: bend = g[a] * Vector3(0, 0, -1) if axis != Vector3.DOWN else g[a] * Vector3(0, 0, 1)
 	bend = (bend - u * bend.dot(u)).normalized()
+	if axis != Vector3.DOWN:                              # elbows swing round, they never flip
+		var e0: int = 0 if a < R_ARM else 1; var root := g[0]; var was: Vector3 = root * (elbow[e0] as Vector3)
+		var pole: Vector3 = root * Vector3(0.55 if e0 == 0 else -0.55, -0.85, -0.15); pole -= u * pole.dot(u); bend = (bend * 0.35 + pole).normalized()      # down and out, where a real elbow hangs
+		if was.length() > 0.5:
+			was -= u * was.dot(u)
+			if was.length() > 0.05:
+				was = was.normalized(); var turn := was.signed_angle_to(bend, u); bend = was.rotated(u, clampf(turn * (1.0 - exp(-fdt * 14.0)), -fdt * 8.0, fdt * 8.0))
+		elbow[e0] = root.inverse() * bend
 	var ca := clampf((la * la + l * l - lb * lb) / (2.0 * la * l), -1.0, 1.0)
 	var ne := s + u * la * ca + bend * la * sqrt(maxf(0.0, 1.0 - ca * ca)); var nh := s + u * l
 	var hq := g[a + 2]
@@ -214,7 +252,7 @@ func _arms(m: MatchSim, p: PlayerSim, pos: Vector3, face: float, ball: Vector3, 
 	var hs := model.height / 1.85
 	for k in 2:                                           # 0 left, 1 right
 		var sg := -1.0 if k == 0 else 1.0; var a := L_ARM + 1 if k == 0 else R_ARM + 1
-		var w := 0.0; var n := Vector3.DOWN; var f := fw; var c := ball; var cr := 0.25; var fast := 18.0
+		var w := 0.0; var n := Vector3.DOWN; var f := fw; var c := ball; var cr := 0.25; var fast := 18.0; if k == 0: own_t = own_t + dt if has else 0.0
 		if has and m.bstate == MatchSim.B.DRIBBLE:
 			var on: bool = (m.db.to if m.db.get("air", false) else m.db.hand) == int(sg)
 			if on:
@@ -243,20 +281,28 @@ func _arms(m: MatchSim, p: PlayerSim, pos: Vector3, face: float, ball: Vector3, 
 		elif p.act == Act.BLOCK and p.t > 2: w = 1.0 if k == 1 else 0.35; c = pos + fw * 0.30 + rt * 0.08 * sg + Vector3.UP * (p.reach - (0.0 if k == 1 else 0.35)); n = (fw + Vector3.DOWN * 0.2).normalized(); f = (Vector3.UP + fw * 0.2).normalized()
 		elif p.act == Act.REBOUND and p.t > 2: w = 1.0; c = pos + fw * 0.26 + rt * 0.14 * sg + Vector3.UP * (p.reach - 0.02); n = (fw * 0.4 - rt * sg).normalized(); f = Vector3.UP
 		elif p.act == Act.STEAL: w = 1.0 if k == 1 else 0.0; c = pos + fw * 0.62 + rt * 0.05 + Vector3.UP * clampf(ball.y, 0.55, 1.2); n = (Vector3.DOWN * 0.6 - rt).normalized(); f = fw
+		elif claim > 0.1 and ball.y - pos.y > 0.9:            # both hands go up to a rebound
+			w = claim; c = Vector3(ball.x, minf(ball.y, pos.y + p.reach + 0.05), ball.z); n = (-rt * sg + fw * 0.25).normalized(); f = Vector3.UP; fast = 22.0
 		elif p.hands_up: w = 0.9; c = pos + fw * 0.30 + rt * 0.24 * sg + Vector3.UP * (p.reach - 0.12); n = fw; f = Vector3.UP; fast = 14.0
 		elif p.screening: w = 0.9; c = pos + fw * 0.17 + rt * 0.07 * sg + Vector3.UP * p.data.height * 0.56; n = -fw; f = -rt * sg
 		elif p.stance: w = 0.65; c = pos + fw * 0.34 + rt * 0.52 * sg + Vector3.UP * p.data.height * (0.62 if k == 0 else 0.50); n = (fw - rt * sg * 0.2).normalized(); f = (rt * sg * 0.7 + Vector3.UP * 0.7).normalized(); fast = 10.0
-		elif m.passing.get("to", -1) == p.id and m.bstate == MatchSim.B.PASS: w = 0.9; c = pos + fw * 0.42 + rt * 0.13 * sg + Vector3.UP * p.data.height * 0.72; n = (fw - rt * sg * 0.4).normalized(); f = Vector3.UP; fast = 12.0
+		elif m.passing.get("to", -1) == p.id and m.bstate == MatchSim.B.PASS:
+			var meet := smoothstep(3.6, 1.7, ball.distance_to(pos + Vector3.UP * p.data.height * 0.7))          # the hands go to meet the ball
+			w = 0.9 + 0.1 * meet; c = (pos + fw * 0.42 + rt * 0.13 * sg + Vector3.UP * p.data.height * 0.72).lerp(ball, meet); n = (fw * (1.0 - meet) - rt * sg * (0.4 + meet)).normalized(); f = (Vector3.UP + fw * meet).normalized(); fast = 12.0 + 22.0 * meet
+		elif scoop > 0.25 and not has: w = scoop; c = ball if ball.distance_to(gp[a]) < 1.3 else pos + fw * 0.6 + rt * 0.15 * sg + Vector3.UP * 0.35; n = (-rt * sg + Vector3.DOWN * 0.3).normalized(); f = (fw + Vector3.DOWN * 0.5).normalized(); fast = 14.0
 		elif p.calling > 0 and m.offense == p.team and k == 1: w = 0.9; c = pos + rt * 0.22 + fw * 0.1 + Vector3.UP * (p.reach - 0.22); n = fw; f = Vector3.UP; fast = 9.0
-		elif p.act == Act.CELEBRATE and int(p.info.get("v", 0)) > 0:
-			var beat := sin(p.t * 0.21 + k * PI * (1.0 if p.info.v == 1 else 0.0)); w = 1.0; c = pos + fw * 0.18 + rt * 0.26 * sg + Vector3.UP * (p.reach - 0.30 + 0.12 * beat); n = fw; f = Vector3.UP; cr = 1.4
+		elif p.act == Act.CELEBRATE and sty.cele > 0:
+			var beat := sin(p.t * 0.21 + k * PI * (1.0 if sty.cele == 1 else 0.0)); w = 1.0; c = pos + fw * 0.18 + rt * 0.26 * sg + Vector3.UP * (p.reach - 0.30 + 0.12 * beat); n = fw; f = Vector3.UP; cr = 1.4
 		n = n.normalized(); f = (f - n * f.dot(n)).normalized()
 		var tgt := c - n * R - f * 0.085 * hs if has else c - f * 0.085 * hs
 		tgt -= pos
 		var s := 1.0 - exp(-dt * fast)
 		if ik_w[k] < 0.05: ik_t[k] = gp[a + 2] - pos if w > 0.0 else tgt
-		ik_w[k] = move_toward(lerpf(ik_w[k], w, 1.0 - exp(-dt * 16.0)), w, dt * 1.5)
-		if w > 0.0: ik_t[k] = ik_t[k].lerp(tgt, s if ik_w[k] < 0.93 or not has else 1.0); ik_n[k] = n; ik_f[k] = f
+		ik_w[k] = move_toward(lerpf(ik_w[k], w, 1.0 - exp(-dt * (18.0 if has else (11.0 if w > 0.0 else 6.0)))), w, dt * 1.5)
+		if w > 0.0:
+			var go: Vector3 = (tgt - ik_t[k]) * (s if not has else lerpf(s, 1.0, smoothstep(0.0, 0.13, own_t) * smoothstep(0.5, 0.95, ik_w[k])))
+			ik_t[k] += go.limit_length(dt * 9.5) if has and m.bstate == MatchSim.B.DRIBBLE else (go if has and own_t > 0.13 else go.limit_length(dt * 13.0))          # hands do not move faster than a hard throw
+		if w > 0.0: ik_n[k] = n; ik_f[k] = f
 		curl[k] = lerpf(curl[k], cr if w > 0.0 else 0.5, 1.0 - exp(-dt * 14.0))
 		if ik_w[k] > 0.01:
 			# shoulders help the reach
@@ -267,6 +313,11 @@ func _arms(m: MatchSim, p: PlayerSim, pos: Vector3, face: float, ball: Vector3, 
 				var dq := g[2] * Quaternion(ax, lift * ik_w[k]) * g[2].inverse()
 				g[a - 1] = dq * g[a - 1]; var np := gp[a - 1] + dq * (gp[a] - gp[a - 1]); var mv := np - gp[a]
 				gp[a] = np; gp[a + 1] += mv; gp[a + 2] += mv
+			if p.air and w >= 1.0 and (has or p.info.has("hang")):
+				var gap := goal - gp[a]; var over := gap.length() - len_ * 0.99
+				if over > 0.0 and stretch.length() < 0.6:
+					var sh_ := gap.normalized() * over; stretch += sh_
+					for i in NB: gp[i] += sh_
 			_ik(a, goal, ik_w[k], Vector3.UP)
 			var x := ik_f[k] as Vector3 * -sg; var y: Vector3 = -(ik_n[k] as Vector3)
 			var hq := Basis(x, y, x.cross(y)).orthonormalized().get_rotation_quaternion()

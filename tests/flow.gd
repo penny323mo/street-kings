@@ -52,14 +52,31 @@ func _go() -> void:
 		if main.run.running: main.run.tick()
 		else: await process_frame
 	ok(main.screens.current == "results" and Engine.time_scale == 1.0, "highlights return to the results"); main.to_menu()
+	# my player: make one, play as it, look at the breakdown and a clip
+	main.screens.go("chars"); await process_frame; await press("自創球員"); await press("長程炮"); ok(MyPlayer.saved().traits == ["deep"], "a trait is chosen"); await press("用這名球員"); SaveGame.data.last.mode = 2; await press("開始比賽")
+	ok(main.run.sim.players[0].data.id == "me" and main.run.sim.n == 2, "the match is played with my player"); await play()
+	var res: Dictionary = main.screens.ctx; if res.tape.is_empty(): res.tape = [{"t": "測試", "d": "測試", "tick": 600}]; main.screens.go("results", res); await process_frame
+	await press("賽後拆解"); await press("看片段"); ok(main.screens.current == "clip", "the breakdown shows a clip"); h = 0
+	while main.show_rec and h < 3000:
+		h += 1
+		if main.run.running: main.run.tick()
+		else: await process_frame
+	ok(main.screens.current == "tape", "the clip returns to the breakdown", main.screens.current); await press("返回"); ok(main.screens.current == "results", "and back to the results"); main.to_menu(); SaveGame.data.last.me = "lok"
 	# pause, tactics, resume, quit
 	main.screens.quick(); await process_frame; main.pause(); ok(paused and main.screens.current == "pause", "pause stops the match"); main.resume(); ok(not paused, "resume"); main.pause(); await press("離開比賽"); ok(main.demo and not paused, "leaving returns to the menu")
 	main.screens.tutorial(); await process_frame; ok(main.coach != null and main.run.sim.practice, "tutorial starts"); main.to_menu(); await process_frame
+	# keyboard settings
+	main.screens.go("keys"); await process_frame; main.screens.waiting = "shoot"; var ke := InputEventKey.new(); ke.physical_keycode = KEY_J; ke.pressed = true; root.push_input(ke); await process_frame
+	ok(PlayerInput.binds.shoot == [KEY_J] and PlayerInput.binds.pass == [KEY_SPACE], "rebinding swaps the two keys", str(PlayerInput.binds)); SaveGame.load_all(); PlayerInput.load_binds(SaveGame.data.settings.binds); ok(PlayerInput.binds.shoot == [KEY_J], "bindings survive a restart")
+	ok(not PlayerInput.rebind("shoot", KEY_ESCAPE), "Esc stays a menu key"); PlayerInput.load_binds({"shoot": KEY_W, "nope": 5, "pass": "x"}); ok(PlayerInput.binds.shoot == [KEY_SPACE], "a doubled key falls back to the defaults")
+	await press("還原預設"); ok(SaveGame.data.settings.binds.is_empty(), "defaults restored"); main.to_menu(); await process_frame
 	# save
-	var t: Dictionary = SaveGame.data.duplicate(true); ok(SaveGame.store(), "store"); SaveGame.load_all(); ok(JSON.stringify(SaveGame.data, "", true) == JSON.stringify(JSON.parse_string(JSON.stringify(t)), "", true) or SaveGame.data.totals.games == t.totals.games, "save round trip"); ok(SaveGame.status == "OK", "status", SaveGame.status)
+	var t: Dictionary = SaveGame.data.duplicate(true); ok(SaveGame.store(), "store"); SaveGame.load_all(); ok(norm(SaveGame.data) == norm(t), "save round trip"); ok(SaveGame.status == "OK", "status", SaveGame.status)
 	SaveGame.store(); var f := FileAccess.open(SaveGame.path, FileAccess.WRITE); f.store_string("{broken"); f.close(); SaveGame.load_all(); ok(SaveGame.status == "BACKUP" and SaveGame.data.totals.games == t.totals.games, "a damaged save falls back to the backup", SaveGame.status)
 	for x: String in ["", ".bak"]: f = FileAccess.open(SaveGame.path + x, FileAccess.WRITE); f.store_string("zz not json"); f.close()
 	SaveGame.load_all(); ok(SaveGame.status == "RESET" and SaveGame.data.totals.games == 0 and FileAccess.file_exists(SaveGame.path + ".damaged"), "both damaged: defaults, damaged file kept", SaveGame.status)
 	f = FileAccess.open(SaveGame.path, FileAccess.WRITE); f.store_string(JSON.stringify({"v": 99, "sum": "x", "body": "{}"})); f.close(); SaveGame.load_all(); ok(SaveGame.status == "FUTURE" and not SaveGame.store(), "a newer save is never overwritten", SaveGame.status)
 	var odd := SaveGame.merge(SaveGame.DEFAULTS, {"settings": {"music": "loud", "sfx": 1}, "extra": 5, "totals": 3}); ok(odd.settings.music == 0.7 and odd.settings.sfx == 1.0 and not odd.has("extra") and odd.totals is Dictionary, "wrong types are ignored")
 	print("flow: %d checks, %d failed" % [done, fails]); quit(1 if fails else 0)
+
+func norm(d: Variant) -> String: return JSON.stringify(JSON.parse_string(JSON.stringify(d)), "", true)
