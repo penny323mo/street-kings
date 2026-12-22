@@ -1,0 +1,11 @@
+stable 60                            {'old33_per_min': 0.0, 'late_per_min': 0.0, 'hitch_ms_s': 0.0, 'p95': 1, 'p99': 1, 'stall': 0, 'suspended': 0}
+stable 30                            {'old33_per_min': 1647.8, 'late_per_min': 0.0, 'hitch_ms_s': 0.0, 'p95': 2, 'p99': 2, 'stall': 0, 'suspended': 0}
+60 with 1 drop/min                   {'old33_per_min': 1.0, 'late_per_min': 1.0, 'hitch_ms_s': 0.28, 'p95': 1, 'p99': 1, 'stall': 0, 'suspended': 0}
+60 with 40 drops/min                 {'old33_per_min': 39.6, 'late_per_min': 39.56, 'hitch_ms_s': 10.99, 'p95': 1, 'p99': 2, 'stall': 0, 'suspended': 0}
+30 with 3 late/min                   {'old33_per_min': 1646.5, 'late_per_min': 3.0, 'hitch_ms_s': 0.83, 'p95': 2, 'p99': 2, 'stall': 0, 'suspended': 0}
+30 with 400 ms stall                 {'old33_per_min': 1638.8, 'late_per_min': 0.99, 'hitch_ms_s': 6.07, 'p95': 2, 'p99': 2, 'stall': 1, 'suspended': 0}
+30, 20 s background (event logged)   {'old33_per_min': 1648.7, 'late_per_min': 0.0, 'hitch_ms_s': 0.0, 'p95': 2, 'p99': 2, 'stall': 0, 'suspended': 1}
+30, 20 s gap, NO lifecycle event     {'old33_per_min': 1237.2, 'late_per_min': 0.75, 'hitch_ms_s': 249.67, 'p95': 2, 'p99': 2, 'stall': 1, 'suspended': 0}
+uneven 20/40 "30fps"                 {'old33_per_min': 900.0, 'late_per_min': 900.0, 'hitch_ms_s': 250.0, 'p95': 3, 'p99': 3, 'stall': 0, 'suspended': 0}
+stable 60 on 120 Hz                  {'old33_per_min': 0.0, 'late_per_min': 0.0, 'hitch_ms_s': 0.0, 'p95': 2, 'p99': 2, 'stall': 0, 'suspended': 0}
+stable 30, 1 ms clock                {'old33_per_min': 1647.8, 'late_per_min': 0.0, 'hitch_ms_s': 0.0, 'p95': 2, 'p99': 2, 'stall': 0, 'suspended': 0}

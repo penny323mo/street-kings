@@ -1,0 +1,28 @@
+PASS baseline without any defect: ai_scenarios.py
+PASS baseline without any defect: build_identity.py
+PASS baseline without any defect: cases.py
+PASS baseline without any defect: input_queue.py
+PASS baseline without any defect: pacing.py
+PASS baseline without any defect: regress_scoring.py
+PASS baseline without any defect: rules.py
+PASS baseline without any defect: tasks.py
+PASS scoring judged at the step end again (the R1 defect) -> rejected: FAIL R2 counts it exactly once at every rate 
+PASS arm height loosened to 0.05 m -> rejected: FAIL arm height is still 0.12 m: 0.1201 arms, 0.1199 does not 
+PASS from-below flag ignored -> rejected: FAIL up through the hoop, over the rim, off the board, back in [(1, 'board'), (1, 'board'), (1, 'board'), (1, 
+PASS latch ignored -> rejected: FAIL two legal passes in one live ball: latched to 1 
+PASS never scores -> rejected: FAIL zero-error close 2 v=4.92 T=1.05 touch=[]
+PASS rim centre line back to 0.225 -> rejected: FAIL inner radius is 0.225 m and centre line is inner radius + tube 
+PASS shot clock kills a clean swish -> rejected: FAIL released, shot clock expires, clean swish 2 ('VIOLATION', 0, 'HELD>SHOOTING')
+PASS block skips BLOCKED -> rejected: FAIL ... blocked after the horn: violation ('VIOLATION', 0, 'HELD>SHOOTING>LOOSE')
+PASS release at the horn counts -> rejected: FAIL same TOI: release and shot clock -> too late ('PLAY', 0, 'HELD>SHOOTING')
+PASS corner run set 0.35 s earlier -> rejected: FAIL S1 A motion FAIL speed/speed-up/brake/vector use ['0.70-2.05 s needs 4.6239 m, at most 4.1006 m', '1.20-2
+PASS sharp turn ignored: velocity reversed at a knot -> rejected: FAIL S1 U motion UNPROVEN speed/speed-up/brake/vector use ['0.89', '4.19', '4.60', '4.61']
+PASS speed cap raised to rescue R1 -> rejected: FAIL rejected: S2 B sprint to the screen, set at 1.6 ['0.89', '0.74', '1.55', '0.74']
+PASS T21 loses T12 -> rejected: FAIL T21 rates hand change, layup and dunk: T10, T12, T13 upstream
+PASS T21 loses T13 -> rejected: FAIL T21 rates hand change, layup and dunk: T10, T12, T13 upstream
+PASS early frames cancel late ones -> rejected: FAIL hitch time of 60 FPS on 120 Hz: alternating early/late (average is right) 0.0 ms/s = half the frames x on
+PASS 30 FPS judged with m=1 -> rejected: FAIL 60 FPS on 120 Hz: stable                                   -> rejected {'late_per_min': 3599.96, 'hitch_m
+PASS 8-tick buffer eats the queued shot -> rejected: FAIL shoot at tick 5, held: starts at the catch, tick 27 [(5, 'SHOOT', 'QUEUED'), (14, 'SHOOT', 'EXPIRED')]
+PASS manifest check skipped -> rejected: FAIL mixed build rejected
+18 planted defects, 0 not caught or broken baseline
+ALL PASS

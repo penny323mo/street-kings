@@ -1,8 +1,10 @@
 # 02 — Master Requirements
 
-版本 0.1｜2026-12-22｜共 **97** 項：P0 69、P1 20、P2 6、P3 2。
+版本 0.2-R2（PROPOSED）｜2026-12-22｜共 **97** 項：P0 69、P1 20、P2 6、P3 2。
 
 需求基線狀態：**PROPOSED，尚未獲 Owner 批准。** 在批准前，任何門檻都可以在審核中修改；批准後按 `13` §3 Change Control。
+
+R1、R2 改動見 `change-requests/README.md`；v0.1 原文保存在 tag `phase0-submitted-v0.1`。
 
 ## 使用方法
 - 完整 ID 為 `REQ-<類別>-<編號>`。原指令的 12 類全部保留，另加 `WEB`、`STOR`、`GOV` 以承載 Amendment 001。
@@ -279,8 +281,8 @@
 | Priority／Phase | P0／P1 |
 | Dependencies | — |
 | Functional spec | 重力、地、板、框、身體碰撞及旋轉，60 Hz × 4 substeps；詳見 `07 §2–3` |
-| Non-functional | ≤ 0.4 ms iPhone TARGET |
-| Edge cases | NaN；框上停留；極速傳球 |
+| Non-functional | ≤ 0.4 ms iPhone TARGET；swept TOI 迭代 |
+| Edge cases | NaN；框上停留；25 m/s 傳球；球心在框軸 |
 | Acceptance criteria | 無誤差出手的框面落點誤差 ≤ 5 mm；不變量全部通過 |
 | Test case | TC-PHYS-001 |
 | Verification | 單元、模擬 |
@@ -291,14 +293,14 @@
 
 | 欄位 | 內容 |
 |---|---|
-| Description | 框、板碰撞及防穿透。Torus 框、板面及邊緣、支柱；swept test |
+| Description | 框、板碰撞及防穿透。Torus 中心線 0.234 m（內半徑 0.225）；板面、邊緣、連接座、支柱；signed distance 加 time of impact |
 | Purpose | 可信反彈 |
 | Priority／Phase | P0／P1 |
 | Dependencies | REQ-PHYS-001 |
-| Functional spec | Torus 框、板面及邊緣、支柱；swept test；詳見 `07 §3` |
+| Functional spec | Torus 中心線 0.234 m（內半徑 0.225）；板面、邊緣、連接座、支柱；signed distance 加 time of impact；詳見 `07 §3` |
 | Non-functional | 100 萬軌跡 |
-| Edge cases | 同時碰板及框；框底向上 |
-| Acceptance criteria | 無球心進入鐵管、無穿板、無 NaN |
+| Edge cases | 正中心；擦框；同時碰板及框；框底向上；極速 |
+| Acceptance criteria | 100 萬軌跡至 25 m/s：穿透 ≤ 0.1 mm、無非法穿越、無 NaN；同時碰板框案例完成兩個接觸 |
 | Test case | TC-PHYS-002 |
 | Verification | 模擬 |
 | Evidence | E1 |
@@ -308,14 +310,14 @@
 
 | 欄位 | 內容 |
 |---|---|
-| Description | 幾何計分及 latch。球心由上而下穿過框面，並經 armed 與 latch |
-| Purpose | 杜絕錯誤計分 |
+| Description | 幾何計分及 latch。球心由上而下穿過框面，並經 armed 與 latch；armed 以真正越過時刻的高度判定；計時到時的在空球按 pending shot 處理 |
+| Purpose | 杜絕錯計及漏計 |
 | Priority／Phase | P0／P1 |
 | Dependencies | REQ-PHYS-002 |
-| Functional spec | 球心由上而下穿過框面，並經 armed 與 latch；詳見 `07 §4` |
-| Non-functional | 與命中率計算無關 |
-| Edge cases | 由底穿上；彈出再入；buzzer |
-| Acceptance criteria | 100 萬軌跡中每 possession 計分 ≤ 1，所有反例不計 |
+| Functional spec | 球心由上而下穿過框面，並經 armed 與 latch；armed 以真正越過時刻的高度判定；計時到時的在空球按 pending shot 處理；詳見 `07 §4; 11 §2` |
+| Non-functional | 與命中率計算及計算頻率無關 |
+| Edge cases | 由底穿上後出框再入；彈出再入；buzzer 與 shot clock 前後；空心、只擦板；線上出手 |
+| Acceptance criteria | 07 §4 正例（兩分、三分、上籃、入樽、擦板、彈入）各計剛好一次且分值正確；全部反例計 0 次；同一輸入在 60／120／240／480 Hz 結果相同；pending shot 案例全部符合；全部 scoring mutant 被攔截 |
 | Test case | TC-PHYS-003 |
 | Verification | 模擬 |
 | Evidence | E1 |
@@ -325,14 +327,14 @@
 
 | 欄位 | 內容 |
 |---|---|
-| Description | 單一球權 authority。11 個指定狀態、claims、possession_id |
+| Description | 單一球權 authority。11 個指定狀態、claims、possession_id、shot_id；寫入權責及事件優先表按 07 §4 |
 | Purpose | 解決同持及跳位 |
 | Priority／Phase | P0／P1 |
 | Dependencies | REQ-PHYS-001 |
-| Functional spec | 11 個指定狀態、claims、possession_id；詳見 `07 §4` |
+| Functional spec | 11 個指定狀態、claims、possession_id、shot_id；寫入權責及事件優先表按 07 §4；詳見 `07 §4` |
 | Non-functional | 一 tick 只接受一個 claim |
 | Edge cases | 同 tick 接球與抄截；遲到事件 |
-| Acceptance criteria | 非法轉換全被拒；50,000 次傳接無雙 owner |
+| Acceptance criteria | 非法轉換全被拒；合法轉換全部可達；50,000 次腳本傳接無雙 owner，固定空位接球成功 ≥ 97% |
 | Test case | TC-PHYS-004 |
 | Verification | 單元、模擬 |
 | Evidence | E1、E2 |
@@ -342,14 +344,14 @@
 
 | 欄位 | 內容 |
 |---|---|
-| Description | 釋放連續性。Release 由現時球位開始 |
+| Description | 釋放連續性。Release 由現時球位開始；量度定義按 07 §6 |
 | Purpose | 防止瞬移 |
 | Priority／Phase | P0／P1 |
 | Dependencies | REQ-PHYS-004、REQ-ANIM-003 |
-| Functional spec | Release 由現時球位開始；詳見 `07 §4` |
+| Functional spec | Release 由現時球位開始；量度定義按 07 §6；詳見 `07 §4,6` |
 | Non-functional | 無隱藏空中修正 |
 | Edge cases | 掉幀；動作取消 |
-| Acceptance criteria | release gap P99 ≤ 2 cm，最大 8 cm |
+| Acceptance criteria | release_gap P99 ≤ 2 cm，最大 4 cm；關閉 presentation smoothing 量度；運球、投籃、上籃、入樽均有成功 release |
 | Test case | TC-PHYS-005 |
 | Verification | 模擬＋影片 |
 | Evidence | E1、E4 |
@@ -366,7 +368,7 @@
 | Functional spec | 能力、時機、距離、干擾、平衡、速度、體力算 σ 及偏差，再求初速；詳見 `07 §5` |
 | Non-functional | 出手後不可改軌跡 |
 | Edge cases | 無解角度；極近距離；反手 |
-| Acceptance criteria | 45 格模擬與批准矩陣差 ≤ 2 個百分點；trace 顯示各因子 |
+| Acceptance criteria | 45 格與事前批准矩陣差 ≤ 2 個百分點；P1 驗收 c=0 的 15 格，P2 驗收其餘 30 格；trace 顯示各因子；不可由輸出倒推目標 |
 | Test case | TC-PHYS-006 |
 | Verification | 模擬 |
 | Evidence | E1、E2、E5 |
@@ -399,8 +401,8 @@
 | Dependencies | REQ-PHYS-004 |
 | Functional spec | 手部 capsule 決定接觸；BLOCKED 撤銷 shot_id；詳見 `07 §4` |
 | Non-functional | 無位置優先偏差 |
-| Edge cases | 同 tick 入球；goaltending |
-| Acceptance criteria | race 全排列符合規則表 |
+| Edge cases | 同 tick 入球；goaltending；入樽受封；buzzer |
+| Acceptance criteria | TOI 不同及相同的全排列均符合 07 §4 優先表；合法封阻與 goaltending 各有正例 |
 | Test case | TC-PHYS-008 |
 | Verification | 模擬 |
 | Evidence | E1 |
@@ -427,14 +429,14 @@
 
 | 欄位 | 內容 |
 |---|---|
-| Description | 運球彈道。由手高及 COR 反求下壓速度 |
+| Description | 運球彈道。由手高及單一地面 COR 0.78 反求下壓速度；release、T_air、catch 可跨 clip |
 | Purpose | 球手同步 |
 | Priority／Phase | P0／P1 |
 | Dependencies | REQ-PHYS-001、REQ-ANIM-003 |
-| Functional spec | 由手高及 COR 反求下壓速度；詳見 `07 §6` |
-| Non-functional | playback 調整 ≤ ±12% |
-| Edge cases | 轉向；換手；高度改變 |
-| Acceptance criteria | catch 誤差 P95 ≤ 4 cm；200 次換手無跳位 |
+| Functional spec | 由手高及單一地面 COR 0.78 反求下壓速度；release、T_air、catch 可跨 clip；詳見 `07 §6` |
+| Non-functional | playback 調整 ≤ ±12%，不改彈道 |
+| Edge cases | 左右手；轉向；取消；被撞；抄截；暫停 |
+| Acceptance criteria | catch_gap P95 ≤ 4 cm、最大 6 cm；左右各 200 次換手 ≥ 95% 由指定手接住，其餘為有原因的 LOOSE；無跳位 |
 | Test case | TC-PHYS-010 |
 | Verification | 模擬＋影片 |
 | Evidence | E1、E4 |
@@ -484,10 +486,10 @@
 | Purpose | 最高視覺風險 |
 | Priority／Phase | P0／P1 |
 | Dependencies | REQ-ANIM-002 |
-| Functional spec | 接觸窗依附、手 IK、手指 pose；詳見 `06 §3` |
+| Functional spec | 接觸窗依附、手 IK、手指 pose；詳見 `06 §3; 07 §6` |
 | Non-functional | IK 修正 ≤ 6 cm |
 | Edge cases | 高低身形；左手 |
-| Acceptance criteria | 掌面至球面 P95 ≤ 2 cm，最大 4 cm；Owner 影片評分 ≥ 3/5 |
+| Acceptance criteria | palm_surface_error P95 ≤ 2 cm、最大 4 cm，ik_correction ≤ 6 cm，兩者分開量度；Owner 影片評分 ≥ 3/5 |
 | Test case | TC-ANIM-003 |
 | Verification | 數值＋真人 |
 | Evidence | E1、E3、E4、E5 |
@@ -521,7 +523,7 @@
 | Functional spec | 每動作定義 cancel、blend、exit pose；詳見 `06 §2–3` |
 | Non-functional | blend 3–8f |
 | Edge cases | 受撞；連續 buffer |
-| Acceptance criteria | 無 T-pose；骨盆單幀跳動 ≤ 5 cm |
+| Acceptance criteria | 無 T-pose；pelvis_residual（扣除 root 位移）單 tick ≤ 5 cm |
 | Test case | TC-ANIM-005 |
 | Verification | 自動掃描 |
 | Evidence | E1、E4 |
@@ -555,7 +557,7 @@
 | Functional spec | 左右手、起步腳、板面出手；詳見 `06 §3` |
 | Non-functional | warp 在批准範圍 |
 | Edge cases | 距離不足；被封 |
-| Acceptance criteria | 40 個起點全部選到合法動作或拒絕，無瞬移 |
+| Acceptance criteria | 40 個事前標註起點：32 個合法全部完成上籃，零誤差時全部計分；8 個非法全部拒絕或改招；無瞬移 |
 | Test case | TC-ANIM-007 |
 | Verification | 自動＋影片 |
 | Evidence | E1、E4 |
@@ -565,14 +567,14 @@
 
 | 欄位 | 內容 |
 |---|---|
-| Description | 入樽觸框。可達性、root warp、手至框、向下釋放 |
+| Description | 入樽觸框。可達性、root warp、手至框、RIM_OVER 至 RELEASE 時序、向下釋放 |
 | Purpose | 驗證最難接觸 |
 | Priority／Phase | P0／P1 |
 | Dependencies | REQ-ANIM-003、REQ-PHYS-003 |
-| Functional spec | 可達性、root warp、手至框、向下釋放；詳見 `06 §3; 07 §5` |
-| Non-functional | 水平修正 ≤ 0.35 m、旋轉 ≤ 20° |
+| Functional spec | 可達性、root warp、手至框、RIM_OVER 至 RELEASE 時序、向下釋放；詳見 `06 §3; 07 §5` |
+| Non-functional | 水平修正 ≤ 0.35 m、旋轉 ≤ 20°；release 偏移 ≤ 0.08 m |
 | Edge cases | 不可達；半途受阻 |
-| Acceptance criteria | 30 個合法起點手至目標 ≤ 5 cm；10 個非法起點不入樽 |
+| Acceptance criteria | 30 個合法起點全部入樽、各計一次 2 分且手至目標 ≤ 5 cm；10 個非法起點不入樽；6 個受封案例轉 LOOSE 且不計分 |
 | Test case | TC-ANIM-008 |
 | Verification | 自動＋影片 |
 | Evidence | E1、E3、E4、E5 |
@@ -642,7 +644,7 @@
 | Functional spec | 視野、延遲、誤差、記憶；詳見 `08 §2` |
 | Non-functional | 不可讀 input buffer 與未來 seed |
 | Edge cases | 離屏；快速換向 |
-| Acceptance criteria | 越權讀取測試全拒；反應時間符合等級分佈 |
+| Acceptance criteria | 越權讀取測試全拒，包括觸框前讀取反彈預測；反應時間符合等級範圍且無樣本 < 200 ms |
 | Test case | TC-AI-002 |
 | Verification | 單元、模擬 |
 | Evidence | E1、E5 |
@@ -669,11 +671,11 @@
 
 | 欄位 | 內容 |
 |---|---|
-| Description | Utility 決策可解釋。以期望得分比較射、傳、突、重組 |
+| Description | Utility 決策可解釋。以期望得分比較射、傳、突、重組；進攻籃板率以未命中為條件 |
 | Purpose | 合理選擇 |
 | Priority／Phase | P0／P2、P3 |
 | Dependencies | REQ-AI-002 |
-| Functional spec | 以期望得分比較射、傳、突、重組；詳見 `08 §3` |
+| Functional spec | 以期望得分比較射、傳、突、重組；進攻籃板率以未命中為條件；詳見 `08 §3` |
 | Non-functional | 單次更新 ≤ 1 ms（六人攤分）TARGET |
 | Edge cases | Shot clock 尾；全部選項差 |
 | Acceptance criteria | 100 情境 L4 首兩選項含專家答案 ≥ 80% |
@@ -1001,26 +1003,26 @@
 | Priority／Phase | P0／P1 |
 | Dependencies | REQ-INPUT-001、REQ-PHYS-006 |
 | Functional spec | 按住準備、放手決定時機並顯示原因；詳見 `09 §4` |
-| Non-functional | 窗口以 ms 計 |
-| Edge cases | 未放手；切背景 |
-| Acceptance criteria | 不同 FPS 的判級一致；Owner 手感 ≥ 4/5 |
+| Non-functional | 窗口以 ms 計，perfect ±25、good ±66；判級用事件時間戳 |
+| Edge cases | 未放手；切背景；窗口邊界 ±0.1 ms；無時間戳 |
+| Acceptance criteria | 30／60／120 FPS 注入判級 100% 一致；真機時間戳誤差 P95 ≤ 4 ms，按 09 §4 儀器及誤差預算量度；Owner 真機 50 球手感 ≥ 4/5 |
 | Test case | TC-INPUT-003 |
 | Verification | 模擬＋真機 |
 | Evidence | E1、E3、E4 |
 | Status | PROPOSED — 未實作、未驗證 |
 
-### REQ-INPUT-004 — 動作 buffer
+### REQ-INPUT-004 — 動作 buffer 及 queued intent
 
 | 欄位 | 內容 |
 |---|---|
-| Description | 動作 buffer。合法 buffer 8 ticks |
+| Description | 動作 buffer 及 queued intent。身體窗口 buffer 8 ticks；球在空中時 queued intent 保留至 catch；不可能者即時拒絕 |
 | Purpose | 減少漏招 |
-| Priority／Phase | P1／P2 |
-| Dependencies | REQ-CORE-007 |
-| Functional spec | 合法 buffer 8 ticks；詳見 `01 §4` |
-| Non-functional | 可見回饋 |
-| Edge cases | 相反輸入；轉換球權 |
-| Acceptance criteria | 規格案例 100%；過期輸入不執行 |
+| Priority／Phase | P1／P1、P2 |
+| Dependencies | REQ-INPUT-001 |
+| Functional spec | 身體窗口 buffer 8 ticks；球在空中時 queued intent 保留至 catch；不可能者即時拒絕；詳見 `01 §4; 09 §2.1` |
+| Non-functional | 回饋 ≤ 50 ms 開始 |
+| Edge cases | 相反輸入；轉換球權；接球前放手；同 tick 多鍵；被抄 |
+| Acceptance criteria | 09 §2.1 十個案例 100%；過期、已取消或失去球權的輸入不執行；每次按鍵有一個最終結果 |
 | Test case | TC-INPUT-004 |
 | Verification | 單元測試 |
 | Evidence | E1 |
@@ -1228,9 +1230,9 @@
 | Priority／Phase | P0／P1、P4 |
 | Dependencies | REQ-ART-003 |
 | Functional spec | 基線 iPhone release build；詳見 `12 §2–3` |
-| Non-functional | P95 ≤ 16.7、P99 ≤ 20 ms |
+| Non-functional | 12 §3 原生 pacing：P95、P99 的 k = m（60 Hz 為 1、120 Hz 為 2），late frame ≤ 1 次／分鐘；可變刷新率須附原始時戳 |
 | Edge cases | 低電；發熱；特效 |
-| Acceptance criteria | 三段固定 replay 均達標；P1 用效能替身，P4 用正式素材 |
+| Acceptance criteria | 三段固定 replay 均達標；P1 用效能替身，P4 用正式素材；沒有真機證據即 PENDING |
 | Test case | TC-PERF-001 |
 | Verification | 真機 |
 | Evidence | E3、E5 |
@@ -1378,14 +1380,14 @@
 
 | 欄位 | 內容 |
 |---|---|
-| Description | 原始素材獨立備份。首個不可重取素材前，有另一實體或加密異地副本 |
+| Description | 原始素材獨立備份。首個不可重取素材前，按 OD-08 選定方案有獨立副本（另一實體磁碟或加密異地）；P4 正式素材前必須有加密異地副本 |
 | Purpose | 防止單碟失效 |
 | Priority／Phase | P0／P1 |
 | Dependencies | REQ-STOR-001 |
-| Functional spec | 首個不可重取素材前，有另一實體或加密異地副本；詳見 `21 §3–4` |
+| Functional spec | 首個不可重取素材前，按 OD-08 選定方案有獨立副本（另一實體磁碟或加密異地）；P4 正式素材前必須有加密異地副本；詳見 `21 §3–4` |
 | Non-functional | RPO 24 h |
-| Edge cases | 同一 SSD 假備份 |
-| Acceptance criteria | 以 manifest 抽樣還原，checksum 100% 相符 |
+| Edge cases | 同一 SSD 假備份；備份碟離線 |
+| Acceptance criteria | P1-T00 按選定方案還原測試素材集到新目錄，checksum 100% 相符，植入壞檔被發現；AssetRecord interlock 拒絕沒有備份的不可重取素材；P4 前完成異地還原一次 |
 | Test case | TC-SAVE-005 |
 | Verification | 還原演練 |
 | Evidence | E1、E5 |
@@ -1467,11 +1469,11 @@
 
 | 欄位 | 內容 |
 |---|---|
-| Description | Trace 及 evidence bundle。事件、AI、物理、snapshot、效能、manifest |
+| Description | Trace 及 evidence bundle。事件、AI、物理、snapshot、效能、manifest；包括 T06 A/B 結論 |
 | Purpose | 追查 |
 | Priority／Phase | P0／P1 |
 | Dependencies | REQ-QA-001 |
-| Functional spec | 事件、AI、物理、snapshot、效能、manifest；詳見 `11 §3` |
+| Functional spec | 事件、AI、物理、snapshot、效能、manifest；包括 T06 A/B 結論；詳見 `11 §3` |
 | Non-functional | 預設無個人資料 |
 | Edge cases | 磁碟滿；崩潰 |
 | Acceptance criteria | 另一 reviewer 只用 bundle 可重現指定缺陷 |
@@ -1495,7 +1497,7 @@
 | Test case | TC-QA-003 |
 | Verification | 自動檢查 |
 | Evidence | E1、E5 |
-| Status | PHASE 0 部分已執行，等待獨立審核 |
+| Status | PHASE 0 部分已執行，等待獨立覆審 |
 
 ### REQ-QA-004 — 自動測試 gate
 
@@ -1518,18 +1520,18 @@
 
 | 欄位 | 內容 |
 |---|---|
-| Description | 獨立審核。每 Phase 由非作者 session／模型審核 |
+| Description | 獨立審核。每 Phase 由 Owner 指派的非作者 session／模型審核；作者只交 evidence bundle |
 | Purpose | 防止自我批准 |
 | Priority／Phase | P0／P0、P1、P2、P3、P4、P5、P6、P7 |
 | Dependencies | REQ-QA-003 |
-| Functional spec | 每 Phase 由非作者 session／模型審核；詳見 `13 §5` |
+| Functional spec | 每 Phase 由 Owner 指派的非作者 session／模型審核；作者只交 evidence bundle；詳見 `13 §5` |
 | Non-functional | 揭露模型及範圍 |
 | Edge cases | Reviewer 不同意 |
-| Acceptance criteria | 報告有抽樣重做；所有阻擋項有處置 |
+| Acceptance criteria | 審核報告存在於 docs/reviews，註明 reviewer、模型、commit；重做 ≥ 20% AC 及全部 S0 相關 AC；所有阻擋項有處置 |
 | Test case | TC-QA-005 |
 | Verification | 審核 |
 | Evidence | E5 |
-| Status | PHASE 0 部分已執行，等待獨立審核 |
+| Status | PHASE 0 部分已執行，等待獨立覆審 |
 
 ## WEB — Web 與版本
 
@@ -1559,9 +1561,9 @@
 | Priority／Phase | P0／P1 |
 | Dependencies | REQ-WEB-001、REQ-AUDIO-002 |
 | Functional spec | 單線程 WebGL2 build；詳見 `19 §8` |
-| Non-functional | 15 分鐘無重載；P95 ≤ 33.3 ms |
+| Non-functional | 15 分鐘無重載；12 §3 pacing；穩定 30 模式待 OD-12 |
 | Edge cases | 旋轉；背景；工具列 |
-| Acceptance criteria | 按 19 §8 清單全部通過 |
+| Acceptance criteria | 按 19 §8 清單全部通過；60 模式未達而穩定 30 時記 PENDING，Owner 批准 fallback 前不算通過 |
 | Test case | TC-WEB-002 |
 | Verification | 真機 |
 | Evidence | E3、E4 |
@@ -1571,14 +1573,14 @@
 
 | 欄位 | 內容 |
 |---|---|
-| Description | 不可變版本及 cache。SHA 目錄、version.json、檔案 hash |
+| Description | 不可變版本及 cache。artifact_digest 目錄、version.json、逐檔 hash、loader 核對 |
 | Purpose | 確保測對版本 |
 | Priority／Phase | P0／P1 |
 | Dependencies | REQ-WEB-001 |
-| Functional spec | SHA 目錄、version.json、檔案 hash；詳見 `19 §5` |
+| Functional spec | artifact_digest 目錄、version.json、逐檔 hash、loader 核對；詳見 `19 §5` |
 | Non-functional | 入口 no-store |
-| Edge cases | 回滾；離線；部分更新 |
-| Acceptance criteria | 舊→新→回滾 10 次，顯示 SHA 與檔案一致 |
+| Edge cases | 同 SHA 重建；混版；部分更新；回滾；離線 |
+| Acceptance criteria | 舊→新→回滾 10 次，digest、SHA 與檔案一致；同 SHA 重建不撞目錄；混版及缺檔全部拒絕啟動 |
 | Test case | TC-WEB-003 |
 | Verification | 瀏覽器自動＋真機 |
 | Evidence | E1、E3 |
@@ -1588,16 +1590,16 @@
 
 | 欄位 | 內容 |
 |---|---|
-| Description | 受控 Preview pipeline。固定工具鏈、匯出、驗證、受保護 preview |
+| Description | 受控 Preview pipeline。固定工具鏈、匯出、驗證；Owner 親手發布已核對 digest |
 | Purpose | 遠端測試 |
 | Priority／Phase | P1／P1 |
 | Dependencies | REQ-WEB-003、REQ-QA-004、REQ-GOV-002 |
-| Functional spec | 固定工具鏈、匯出、驗證、受保護 preview；詳見 `20` |
-| Non-functional | Actions 為唯一部署者 |
+| Functional spec | 固定工具鏈、匯出、驗證；Owner 親手發布已核對 digest；詳見 `20` |
+| Non-functional | Repo 永久 PRIVATE；GitHub 不存部署 token |
 | Edge cases | 壞產物；重複觸發 |
-| Acceptance criteria | 只在人手批准後產生一次部署；repo 內容不可公開讀取 |
+| Acceptance criteria | 每次部署對應一項 Owner 書面批准及 digest；一次批准只產生一次部署；repo 內容不可公開讀取 |
 | Test case | TC-WEB-004 |
-| Verification | CI 稽核 |
+| Verification | 部署紀錄稽核 |
 | Evidence | E1、E5 |
 | Status | PROPOSED — 未實作、未驗證 |
 
@@ -1605,14 +1607,14 @@
 
 | 欄位 | 內容 |
 |---|---|
-| Description | Build identity。版本、build、SHA、日期、平台、引擎、畫質、環境 |
+| Description | Build identity。版本、build_uid、SHA、commit 時間、平台、引擎、畫質、環境；artifact_digest 由 manifest 提供 |
 | Purpose | 知道測試哪個版本 |
 | Priority／Phase | P0／P1 |
 | Dependencies | — |
-| Functional spec | 版本、build、SHA、日期、平台、引擎、畫質、環境；詳見 `20 §3` |
+| Functional spec | 版本、build_uid、SHA、commit 時間、平台、引擎、畫質、環境；artifact_digest 由 manifest 提供；詳見 `19 §5; 20 §3` |
 | Non-functional | 由 build 產生，不可人手輸入 |
 | Edge cases | dirty tree |
-| Acceptance criteria | About 與 artifact manifest 100% 相同；dirty build 有標示 |
+| Acceptance criteria | About 與 artifact manifest 100% 相同；digest 可重算；dirty build 有標示 |
 | Test case | TC-WEB-005 |
 | Verification | 自動＋截圖 |
 | Evidence | E1、E3 |
@@ -1635,7 +1637,7 @@
 | Test case | TC-STOR-001 |
 | Verification | 唯讀核對；P1 自動測試 |
 | Evidence | E1 |
-| Status | PHASE 0 部分已執行，等待獨立審核 |
+| Status | PHASE 0 部分已執行，等待獨立覆審 |
 
 ### REQ-STOR-002 — 大型素材政策
 
@@ -1652,7 +1654,7 @@
 | Test case | TC-STOR-002 |
 | Verification | 掃描 |
 | Evidence | E1 |
-| Status | PHASE 0 部分已執行，等待獨立審核 |
+| Status | PHASE 0 部分已執行，等待獨立覆審 |
 
 ## GOV — 治理與基礎設施
 
@@ -1665,13 +1667,13 @@
 | Priority／Phase | P0／P0 |
 | Dependencies | REQ-STOR-001 |
 | Functional spec | penny323mo/street-kings，main，無 force push；詳見 `17` |
-| Non-functional | private |
+| Non-functional | 永久 private；只有 Owner 可另行決定 |
 | Edge cases | 同名 repo；push 失敗 |
 | Acceptance criteria | API 顯示 PRIVATE；local HEAD＝remote HEAD |
 | Test case | TC-GOV-001 |
 | Verification | API 讀回 |
 | Evidence | E1 |
-| Status | PHASE 0 部分已執行，等待獨立審核 |
+| Status | PHASE 0 部分已執行，等待獨立覆審 |
 
 ### REQ-GOV-002 — Vercel 只連結不部署
 
@@ -1688,7 +1690,7 @@
 | Test case | TC-GOV-002 |
 | Verification | API 讀回 |
 | Evidence | E1 |
-| Status | PHASE 0 部分已執行，等待獨立審核 |
+| Status | PHASE 0 部分已執行，等待獨立覆審 |
 
 ### REQ-GOV-003 — Phase 授權閘
 
@@ -1705,7 +1707,7 @@
 | Test case | TC-GOV-003 |
 | Verification | 稽核 |
 | Evidence | E5 |
-| Status | PHASE 0 部分已執行，等待獨立審核 |
+| Status | PHASE 0 部分已執行，等待獨立覆審 |
 
 ## 附錄 — 功能規格範本
 `SPEC-<AREA>-<NNN>` 必須有：對應 REQ、背景、行為、資料與介面、狀態轉換、邊界條件、錯誤處理、效能預算、AC 與 TC、證據、未決事項、版本紀錄。未滿足 `13` §2 Definition of Ready 不可開始實作。

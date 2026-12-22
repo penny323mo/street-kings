@@ -1,0 +1,15 @@
+receipt       30 FPS: misjudged 33.5%, P95 err 31.7 ms | 60 FPS: misjudged 16.7%, P95 err 15.8 ms | 120 FPS: misjudged  8.3%, P95 err  7.9 ms |
+receipt-half  30 FPS: misjudged 17.0%, P95 err 15.8 ms | 60 FPS: misjudged  8.5%, P95 err  7.9 ms | 120 FPS: misjudged  4.2%, P95 err  4.0 ms |
+stamp +-1ms   30 FPS: misjudged  1.1%, P95 err  1.0 ms | 60 FPS: misjudged  1.1%, P95 err  1.0 ms | 120 FPS: misjudged  1.1%, P95 err  1.0 ms |
+stamp exact   30 FPS: misjudged  0.0%, P95 err  0.0 ms | 60 FPS: misjudged  0.0%, P95 err  0.0 ms | 120 FPS: misjudged  0.0%, P95 err  0.0 ms |
+sensitivity, receipt time, normal timing error sd 27 / 44 / 75 ms: 30 FPS 35.4%/35.1%/28.4% 60 FPS 17.5%/18.0%/14.2% 120 FPS 8.7%/9.0%/7.1%
+  touch sampling  60 Hz digitiser sampling only                        P95 7.91 ms after removing the constant offset
+  touch sampling  60 Hz + 1 ms (sd) instrument                         P95 8.29 ms after removing the constant offset
+  touch sampling  60 Hz + 240 fps camera (4.17 ms frames, both ends)   P95 9.01 ms after removing the constant offset
+  touch sampling 120 Hz digitiser sampling only                        P95 3.96 ms after removing the constant offset
+  touch sampling 120 Hz + 1 ms (sd) instrument                         P95 4.62 ms after removing the constant offset
+  touch sampling 120 Hz + 240 fps camera (4.17 ms frames, both ends)   P95 5.54 ms after removing the constant offset
+  touch sampling 240 Hz digitiser sampling only                        P95 1.98 ms after removing the constant offset
+  touch sampling 240 Hz + 1 ms (sd) instrument                         P95 2.96 ms after removing the constant offset
+  touch sampling 240 Hz + 240 fps camera (4.17 ms frames, both ends)   P95 4.03 ms after removing the constant offset
+PASS exact event time is judged identically at any FPS
