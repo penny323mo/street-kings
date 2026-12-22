@@ -1,5 +1,7 @@
 # 20 — CI/CD 與 Vercel
 
+> **2026-12-22 更新：** Owner 已發出 [Amendment 002](governance/AMENDMENT-002-AUTONOMOUS-EXECUTION.md)，授權 Phase 0–7 連續自主執行。本文內「待批准」「PENDING」「NOT AUTHORIZED」及 Owner 逐階段批准的條文為歷史紀錄，以 Amendment 002 為準。
+
 版本 0.2（R1 修訂，PROPOSED）｜2026-12-22。**只有設計。** 沒有 workflow、deploy hook 或部署。
 
 ## 1. 流程

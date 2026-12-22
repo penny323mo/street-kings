@@ -26,3 +26,6 @@ P1 阻擋集合：OD-01、OD-02、OD-08、OD-10、OD-11、OD-15、OD-16、OD-17
 | R1 將驗算腳本放入 `docs/evidence/phase0-r1/` | v0.1 腳本沒有保存，Reviewer 不能重現；它們不是遊戲程式 |
 | R2 使用「v0.2 Revision R2」而不另開 v0.3 檔案 | 避免複製整份 Master；R1 內容可由 commit `736e7ed` 讀回 |
 | R1 證據目錄凍結，R2 腳本放入 `docs/evidence/phase0-r2/` | 保留原始失敗證據 |
+
+## Amendment 002（2026-12-22）
+Owner 授權 Phase 0–7 連續自主執行，技術決定已下放。OD-01 至 OD-21、CR-001 至 CR-020、ADR-001 至 011 的決議見 `docs/governance/AMENDMENT-002-AUTONOMOUS-EXECUTION.md` §6。上文「等待 Owner」為歷史。

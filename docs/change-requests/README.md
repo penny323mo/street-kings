@@ -1,5 +1,7 @@
 # Change Requests — Phase 0 R1、R2
 
+> **2026-12-22 更新：** Owner 已發出 [Amendment 002](../governance/AMENDMENT-002-AUTONOMOUS-EXECUTION.md)，授權 Phase 0–7 連續自主執行。本文內「待批准」「PENDING」「NOT AUTHORIZED」及 Owner 逐階段批准的條文為歷史紀錄，以 Amendment 002 為準。
+
 日期 2026-12-22｜全部狀態：**PROPOSED，待獨立覆審及 Owner（OD-17）**。按 `docs/13` §3。v0.1 原文保存在 commit `0e17d9d`／tag `phase0-submitted-v0.1`；目前沒有任何遊戲測試證據因此失效。
 
 | CR | 改動 | 受影響 REQ／TC | 替代方案 | 代價 | 標準變化 |

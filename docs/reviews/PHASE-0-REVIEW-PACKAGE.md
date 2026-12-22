@@ -1,5 +1,7 @@
 # Phase 0 — Independent Review Package
 
+> **2026-12-22 更新：** Owner 已發出 [Amendment 002](../governance/AMENDMENT-002-AUTONOMOUS-EXECUTION.md)，授權 Phase 0–7 連續自主執行。本文內「待批准」「PENDING」「NOT AUTHORIZED」及 Owner 逐階段批准的條文為歷史紀錄，以 Amendment 002 為準。
+
 狀態：v0.1（`0e17d9d`）verdict 為 **REWORK**；R1（`736e7ed`）verdict 為 **REWORK — targeted corrections only**；R2 覆審 PENDING。作者不可填寫 verdict。
 
 R2 覆審先讀 [R2 Finding Resolution](PHASE-0-R2-FINDING-RESOLUTION.md) 及 [R2 驗算結果](../evidence/phase0-r2/RESULTS.md)。R1 歷史見 [Finding Resolution Matrix](PHASE-0-R1-FINDING-RESOLUTION.md)、[Change Requests](../change-requests/README.md) 及 [驗算結果](../evidence/phase0-r1/RESULTS.md)。

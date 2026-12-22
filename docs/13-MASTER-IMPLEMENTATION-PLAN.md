@@ -1,5 +1,7 @@
 # 13 — Master Implementation Plan
 
+> **2026-12-22 更新：** Owner 已發出 [Amendment 002](governance/AMENDMENT-002-AUTONOMOUS-EXECUTION.md)，授權 Phase 0–7 連續自主執行。本文內「待批准」「PENDING」「NOT AUTHORIZED」及 Owner 逐階段批准的條文為歷史紀錄，以 Amendment 002 為準。
+
 狀態：PROPOSED｜版本 0.2-R2（R2 修訂，PROPOSED）｜2026-12-22。沒有任何 Phase 1 工作獲授權。
 
 ## 1. 次序與 Critical Path

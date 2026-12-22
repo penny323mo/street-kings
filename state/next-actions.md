@@ -1,9 +1,9 @@
 # Next Actions
 
-1. **Independent Reviewer**：覆審 `docs/phase0-r1` 分支（Draft PR #1）的 R2 修訂，由 [R2 Finding Resolution](../docs/reviews/PHASE-0-R2-FINDING-RESOLUTION.md) 開始。
-2. **Owner**：覆審後決定以下項目（唯一來源為 Master v0.2 第 27 章）。
-   P1 阻擋集合：OD-01、OD-02、OD-08、OD-10、OD-11、OD-15、OD-16、OD-17
-3. 如再有修正：按 Reviewer 指示在同一分支新增 commit，附新 finding 對照。
-4. 只有 Owner 明確寫出「批准 Phase 1」後，才由 P1-T00 開始。
+1. P1-T00：安裝工具、`toolchain.lock`、storage check。
+2. 建立 `game/` Godot 工程及 simulation 核心，盡快有第一個可玩版本。
 
-**STOP：目前沒有可由 agent 自行開始的實作工作。不可 merge PR。**
+歷史上的 P1 阻擋集合已由 Amendment 002 全部解決。
+
+歷史紀錄（全部已由 Amendment 002 §6 決議，不再阻擋）：
+P1 阻擋集合：OD-01、OD-02、OD-08、OD-10、OD-11、OD-15、OD-16、OD-17
