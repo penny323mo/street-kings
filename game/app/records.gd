@@ -10,6 +10,10 @@ static func finish(cfg: Dictionary, s: MatchSim, rec: Replay = null) -> Dictiona
 		if won: cfg.run.streak += 1; SaveGame.data.htc.best = maxi(SaveGame.data.htc.best, cfg.run.streak)
 		else: cfg.run["over"] = true
 	SaveGame.store(); return r
+## Leaving a hold-the-court match, or starting it again, is a defeat: the run ends and nothing is earned.
+static func forfeit(cfg: Dictionary) -> bool:
+	if cfg.get("kind", "") != "htc" or cfg.run.get("over", false): return false
+	cfg.run["over"] = true; SaveGame.data.totals.games += 1; SaveGame.data.totals.streak = 0; SaveGame.store(); return true
 static func value(d: Dictionary) -> float: return d.pts + 0.7 * d.reb + 0.9 * d.ast + 1.2 * d.stl + 1.2 * d.blk - 0.7 * d.tov - 0.35 * (d.fga - d.fgm)
 static func mvp(s: MatchSim) -> int:
 	var b := -1

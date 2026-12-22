@@ -7,7 +7,7 @@ var ctx: Variant = null
 var box: Control
 var first: Control
 var char_view: CharView
-var toast_l := {"t": 9.0, "s": ""}
+var toast_l := {"t": 9.0, "s": "", "len": 3.2, "col": Kit.INK}
 var title_t := 0.0
 var top := Control.new()
 const MODES := [[3, "3 對 3", "帶領兩名隊友，完整街場比賽"], [2, "2 對 2", "一名隊友，空間更大"], [1, "1 對 1", "單挑，全靠自己"]]
@@ -17,9 +17,9 @@ func _ready() -> void:
 	mouse_filter = MOUSE_FILTER_IGNORE; process_mode = PROCESS_MODE_ALWAYS
 	top.mouse_filter = MOUSE_FILTER_IGNORE; top.z_index = 50; add_child(top); top.draw.connect(_draw_top)
 	get_viewport().size_changed.connect(func() -> void: if current != "none": go(current, ctx))
-func toast(s: String) -> void: toast_l = {"t": 0.0, "s": s}
+func toast(s: String, len := 3.2, col := Kit.INK) -> void: toast_l = {"t": 0.0, "s": s, "len": len, "col": col}
 func _draw_top() -> void:
-	if toast_l.t < 3.2: var w := 560.0; var r := Rect2(size.x / 2 - w / 2, size.y - 96, w, 48); Kit.panel(top, r, Color(Kit.INK, 0.94)); Kit.text(top, toast_l.s, r.get_center(), 20, Kit.MIST)
+	if toast_l.t < toast_l.len and toast_l.s != "": var w := 560.0; var r := Rect2(size.x / 2 - w / 2, size.y - 96, w, 48); Kit.panel(top, r, Color(toast_l.col, 0.94)); Kit.text(top, toast_l.s, r.get_center(), 20, Kit.MIST)
 func _process(dt: float) -> void: toast_l.t += dt; title_t += dt; top.queue_redraw(); if current != "none": queue_redraw()
 
 func go(n: String, c: Variant = null) -> void:
@@ -36,7 +36,7 @@ func back() -> void:
 		"results", "tutorial_done": main.to_menu()
 		"settings": go("pause" if main.paused else "menu")
 		"menu": go("title")
-		"keys": go("settings")
+		"keys", "wipe": go("settings")
 		"pause": main.resume()
 		_: go("menu")
 
@@ -137,8 +137,9 @@ func tutorial() -> void: main.start_match({"kind": "tutorial", "home": [SaveGame
 
 func _s_pause() -> void:
 	var c := size / 2 + Vector2(-170, -190); lab("暫停", c + Vector2(110, -20), 44, Kit.MIST, Kit.bold); var y := c.y + 56
+	var lose := "當作落敗，連勝 %d 場完結" % int(main.cfg.run.streak) if main.cfg.get("kind", "") == "htc" else ""
 	btn("繼續", Vector2(c.x, y), main.resume, Vector2(340, 62), "", Kit.TEAL)
-	btn("重新開始", Vector2(c.x, y + 74), func() -> void: main.start_match(main.cfg), Vector2(340, 62)); btn("設定", Vector2(c.x, y + 148), func() -> void: go("settings"), Vector2(340, 62)); btn("離開比賽", Vector2(c.x, y + 222), main.to_menu, Vector2(340, 62), "", Kit.RED)
+	btn("重新開始", Vector2(c.x, y + 74), main.restart, Vector2(340, 62), lose); btn("設定", Vector2(c.x, y + 148), func() -> void: go("settings"), Vector2(340, 62)); btn("離開比賽", Vector2(c.x, y + 222), main.leave, Vector2(340, 62), lose, Kit.RED)
 	var inp := main.input.device
 	lab({"keys": "WASD 移動　Space 投籃　J 傳球　方向鍵 花式　Shift 衝刺　K 防守　L 掩護", "pad": "左桿 移動　X 投籃　A 傳球　右桿 花式　RT 衝刺　LT 防守　Y 掩護", "touch": "左邊推桿移動；投籃：按住再放手；花式：在鍵上掃動"}[inp], Vector2(size.x / 2 - 400, size.y - 86), 19, Kit.MIST, null, 800).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 
@@ -192,4 +193,4 @@ func build_text() -> String:
 	return "開發版本" if not i is Dictionary else "版本 %s　%s　%s" % [i.version, str(i.sha).left(10), dg]
 func _s_wipe() -> void:
 	var c := size / 2; lab("清除所有紀錄？設定會保留，進度不能還原。", c + Vector2(-260, -90), 26); btn("保留", c + Vector2(-310, 0), func() -> void: go("settings"), Vector2(300, 64), "", Kit.TEAL)
-	btn("確定清除", c + Vector2(10, 0), func() -> void: var s: Dictionary = SaveGame.data.settings; SaveGame.data = SaveGame.DEFAULTS.duplicate(true); SaveGame.data.settings = s; SaveGame.store(); go("menu"); toast("紀錄已清除"), Vector2(300, 64), "", Kit.RED)
+	btn("確定清除", c + Vector2(10, 0), func() -> void: var s: Dictionary = SaveGame.data.settings; SaveGame.data = SaveGame.DEFAULTS.duplicate(true); SaveGame.data.settings = s; var kept := SaveGame.store(); main.to_menu(); toast("紀錄已清除") if kept else toast("未能寫入這部裝置，舊紀錄仍在", 7.0, Kit.RED); SaveGame.failed = false, Vector2(300, 64), "", Kit.RED)

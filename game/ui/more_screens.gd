@@ -3,6 +3,7 @@ extends Screens
 ## Progress screens: main menu, street road, hold the court, characters, challenges, highlight captions.
 var sel := 0
 var who := ""
+var won := {}                              # the results the card screen was opened from
 
 func _s_menu() -> void:
 	var a := area(); var x := a.position.x + 24; var y := maxf(a.position.y + 6, size.y * 0.5 - 300)
@@ -88,7 +89,7 @@ func _result_buttons(r: Dictionary, a: Rect2) -> void:
 	if not r.get("tape", []).is_empty(): btn("賽後拆解", Vector2(a.end.x - 300 - 708, a.end.y - 70), func() -> void: go("tape", r), Vector2(226, 68))
 	var bx := a.end.x - 300; var by := a.end.y - 70; var c: Dictionary = r.cfg; var main_t := "再打一場"; var cb := func() -> void: var n: Dictionary = c.duplicate(); n.erase("seed"); main.start_match(n)
 	if c.kind == "career" and r.won: main_t = "返回地圖"; cb = func() -> void: main.to_menu(); go("career")
-	elif c.kind == "htc": main_t = "選街頭卡" if r.won else "再開擂"; cb = (func() -> void: go("card", c.run)) if r.won else (func() -> void: main.to_menu(); go("htc"))
+	elif c.kind == "htc": main_t = "選街頭卡" if r.won else "再開擂"; cb = (func() -> void: won = r; go("card", c.run)) if r.won else (func() -> void: main.to_menu(); go("htc"))
 	btn(main_t, Vector2(bx, by), cb, Vector2(300, 68), "", Kit.TEAL); btn("主選單", Vector2(bx - 236, by), main.to_menu, Vector2(226, 68))
 	if r.rec and not r.rec.marks.is_empty(): btn("精彩重播", Vector2(bx - 472, by), func() -> void: main.play_highlights(r.rec, r, c.court), Vector2(226, 68))
 
@@ -100,7 +101,7 @@ func back() -> void:
 	match current:
 		"stage": main.sound.play("ui_back", 0.6); go("career")
 		"clip": main.end_highlights()
-		"card": main.to_menu()
+		"card": go("results", won) if not won.is_empty() else main.to_menu()
 		"challenges", "career", "htc", "chars": main.sound.play("ui_back", 0.6); go("menu")
 		_: super()
 func card_name(z: String) -> String:
@@ -112,7 +113,7 @@ func _train(i: int, key: String) -> void:
 	else: toast("訓練點不足，或已達上限")
 
 # ---------------------------------------------------------------- keyboard
-const ACTIONS := [["up", "向前"], ["down", "向後"], ["left", "向左"], ["right", "向右"], ["shoot", "投籃／封阻"], ["pass", "傳球／抄截"], ["lob", "高吊傳球"], ["bounce", "地板傳球"], ["sprint", "衝刺"], ["guard", "貼防／背後運球"], ["call", "叫掩護／換人"], ["k_up", "花式：停頓"], ["k_down", "花式：後撤步"], ["k_left", "花式：左"], ["k_right", "花式：右"]]
+const ACTIONS := [["up", "向前"], ["down", "向後"], ["left", "向左"], ["right", "向右"], ["shoot", "投籃／封阻"], ["pass", "傳球／抄截"], ["lob", "高吊傳球"], ["bounce", "地板傳球"], ["sprint", "衝刺"], ["guard", "貼防／背後運球"], ["call", "叫掩護"], ["k_up", "花式：停頓"], ["k_down", "花式：後撤步"], ["k_left", "花式：左"], ["k_right", "花式：右"]]
 var waiting := ""
 func _s_keys() -> void:
 	head("鍵盤設定"); var a := area(); waiting = ""; var keep: SlantButton = null
