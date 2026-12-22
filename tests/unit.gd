@@ -57,7 +57,7 @@ func _shooting() -> void:
 	for k in 3:
 		for i in n:
 			var f := Vector3(0, 2.4, 6.9); var sg := Shooting.sigma(6.9, k, 0.0)
-			var tg := Shooting.apply_error(f, Vector3(0, Court.HOOP_Y, 0), sg * Shooting.trunc_gauss(r), 0.6 * sg * Shooting.trunc_gauss(r))
+			var tg := Shooting.apply_error(f, Vector3(0, Court.HOOP_Y, 0), (0.0 if k < 2 else Shooting.bias(90.0 if i % 2 else -90.0, 6.9)) + sg * Shooting.trunc_gauss(r), 0.6 * sg * Shooting.trunc_gauss(r))
 			if i < 700 and fly(f, Shooting.launch(f, tg, 4.0), 120).gate.scored: c[k] += 1
 	ok(c[0] > c[1] and c[1] > c[2], "better timing scores more", str(c))
 	ok(Shooting.timing_class(0) == 0 and Shooting.timing_class(-24) == 0 and Shooting.timing_class(50) == 1 and Shooting.timing_class(-90) == 2, "timing windows")

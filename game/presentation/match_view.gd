@@ -14,7 +14,25 @@ var cam_pos := Vector3(0, 5.2, 15.0)
 var cam_look := Vector3(0, 1.2, 2.0)
 var shake := 0.0
 var shake_scale := 1.0
-var freeze := 0.0
+var punch := 0.0                         # how far the camera goes in on a basket, 0..1; the ball is dead then, so nobody loses sight of his player in play
+var punch_t := 9.0
+func lean_in(k: float) -> void: if punch_t > 0.5 or k > punch: punch = k; punch_t = 0.0
+const CLOSE := 2                         # render layer of ring, net, ball and sparks: all the close-up shows
+var close := SubViewport.new()           # the net close-up, drawn by the HUD for a second after a basket
+var close_t := 9.0
+const CLOSE_LEN := 1.25
+var close_k := ""
+func _close_up() -> void:
+	close.size = Vector2i(560, 500); close.transparent_bg = true; close.msaa_3d = Viewport.MSAA_4X; close.render_target_update_mode = SubViewport.UPDATE_DISABLED; add_child(close)
+	var c := Camera3D.new(); c.cull_mask = CLOSE; c.fov = 21.0; c.near = 0.1; c.far = 12.0; var en := Environment.new(); en.background_mode = Environment.BG_CLEAR_COLOR; en.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR; en.ambient_light_color = Color.WHITE; en.ambient_light_energy = 0.75; c.environment = en
+	close.add_child(c); c.current = true; c.look_at_from_position(Vector3(0.75, 2.62, 2.75), Vector3(0, 2.86, 0))
+	ball.layers |= CLOSE; fx.trail.layers |= CLOSE; for q: Node in hoop.rim_node.get_children() + [hoop.net]: if q is MeshInstance3D: q.layers |= CLOSE
+func show_close(k: String) -> void:
+	if not fx.on or not cine.is_empty(): return
+	close_k = k; close_t = 0.0; close.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+var focus := -1                          # player in close-up while a signature move starts
+var aura_t := 0.0
+const FOV := 42.0
 var orbit := -1.0                        # >= 0 shows the winner
 var ball_rot := Basis.IDENTITY
 var cine := {}                           # highlight being replayed: {tick, who}
@@ -35,8 +53,8 @@ func setup(r: MatchRunner) -> void:
 	var s := SphereMesh.new(); s.radius = Court.R; s.height = Court.R * 2; s.radial_segments = 24; s.rings = 12; ball.mesh = s
 	var m := ShaderMaterial.new(); m.shader = preload("res://shaders/ball.gdshader"); ball.material_override = m; add_child(ball)
 	ball_shadow = blob(0.20, 0.55); add_child(ball_shadow)
-	cam.fov = 42; cam.near = 0.1; cam.far = 160; add_child(cam); cam.current = true
-	auto.chars = chars; add_child(auto); auto.extras.call_deferred()
+	cam.fov = FOV; cam.near = 0.1; cam.far = 160; add_child(cam); cam.current = true
+	_close_up(); auto.chars = chars; add_child(auto); auto.extras.call_deferred()
 	run.happened.connect(_event)
 
 func ball_skin(id: String) -> void:
@@ -46,10 +64,16 @@ func _event(e: Dictionary) -> void:
 	fx.event(e, run.sim)
 	match e.type:
 		"RIM", "BOARD": hoop.hit(e.get("v", 1.0))
-		"DUNK": hoop.pull(1.0); shake = 0.16
+		"DUNK": hoop.pull(1.0); hoop.splash("dunk", Vector3(0, 0, 1)); shake = 0.24; lean_in(1.0); run.hold = maxi(run.hold, 5)
+		"ULT": focus = e.who; run.hold = 40 if run.human == e.who else 26; shake = 0.20 if e.kind == "quake" else 0.05; chars[e.who].expression(1)
+		"ANKLES": shake = maxf(shake, 0.05)
 		"BLOCK": shake = maxf(shake, 0.07)
 		"BASKET":
 			var team: int = e.team
+			if not e.has("loose"):
+				var v := run.sim.ball.vel; var lay: bool = e.kind == PlayerSim.Act.LAYUP; hoop.splash("layup" if lay else (("three" if e.pts >= 3 else "swish") if e.swish else "rim"), Vector3(v.x, 0, v.z) * 0.35)
+				lean_in(0.4 if lay else 0.6); show_close("layup" if lay else (("three" if e.pts >= 3 else "swish") if e.swish else "rim"))
+			else: hoop.splash("rim")
 			for i in chars.size():
 				chars[i].expression(1 if run.sim.players[i].team == team else 2)
 		"CHECK", "LIVE": for c in chars: c.expression(0)
@@ -75,11 +99,18 @@ func _process(dt: float) -> void:
 	ball.basis = ball_rot
 	ball_shadow.position = Vector3(bp.x, 0.014, bp.z); ball_shadow.scale = Vector3.ONE * clampf(1.25 - bp.y * 0.22, 0.45, 1.2)
 	hoop.step(bp, v if sim.owner < 0 else Vector3.ZERO, dt)
-	_camera(bp, dt); fx.step(bp, cam, dt)
+	_camera(bp, dt)
+	aura_t += dt; close_t += dt
+	if close_t > CLOSE_LEN and close.render_target_update_mode != SubViewport.UPDATE_DISABLED: close.render_target_update_mode = SubViewport.UPDATE_DISABLED
+	if aura_t > 0.035: aura_t = 0.0; for p in sim.players: if p.ult > 0: fx.aura(chars[p.id].position, Ult.kind(p))
+	fx.step(bp, cam, dt)
 
 func _camera(bp: Vector3, dt: float) -> void:
 	var sim := run.sim
-	shake *= exp(-dt * 6.0)
+	shake *= exp(-dt * 6.0); if run.hold <= 0: punch_t += dt
+	if run.hold <= 0: focus = -1
+	var lean := punch * smoothstep(-0.02, 0.10, punch_t) * (1.0 - smoothstep(0.62, 1.05, punch_t)) * clampf(shake_scale, 0.0, 1.0) if cine.is_empty() and orbit < 0.0 else 0.0
+	cam.fov = lerpf(cam.fov, FOV - 18.0 * lean, 1.0 - exp(-dt * 30.0))
 	if not cine.is_empty():                                  # low replay camera that swings around the play
 		cine_t += dt; var w := chars[cine.who].position; var c := Vector3(lerpf(w.x, bp.x, 0.4), 0, lerpf(w.z, bp.z, 0.4)); var an: float = (0.95 if int(cine.tick) % 2 else -0.95) * (1.0 - 0.10 * cine_t)
 		var at := c + Vector3(sin(an) * 5.4, 1.35, cos(an) * 5.4); var lk := Vector3(c.x, lerpf(1.3, clampf(bp.y, 0.8, 3.2), 0.5), c.z); at.z = maxf(at.z, -1.0)
@@ -99,8 +130,11 @@ func _camera(bp: Vector3, dt: float) -> void:
 		var back := 8.6 * clampf(1.9 / asp, 0.92, 1.9)
 		var want := Vector3(fx_ * 0.70, 4.6, fz * 0.80 + back + 0.95); var lk := Vector3(fx_ * 0.84, 1.40, fz * 0.62 - 0.4)
 		if run.human >= 0:                                     # the player's shoes never leave the bottom of the picture
-			var low := atan((want.y - lk.y) / maxf(want.z - lk.z, 1.0)) + deg_to_rad(cam.fov * 0.5); var need := me.z + 0.75 + want.y / tan(minf(low, 1.4))
+			var low := atan((want.y - lk.y) / maxf(want.z - lk.z, 1.0)) + deg_to_rad(FOV * 0.5); var need := me.z + 0.75 + want.y / tan(minf(low, 1.4))
 			if want.z < need: lk.z += (need - want.z) * 0.55; want.z = need
 		cam_pos = cam_pos.lerp(want, 1.0 - exp(-dt * 3.4)); cam_look = cam_look.lerp(lk, 1.0 - exp(-dt * 4.2))
+	if focus >= 0 and cine.is_empty():                       # cut to the face, low and close; the match camera has not moved
+		var w := chars[focus]; var f := w.rotation.y + 0.35; var c := w.position + Vector3(0, w.height * 0.72, 0); cam.fov = 38.0
+		cam.transform = Transform3D(Basis.IDENTITY, c + Vector3(sin(f) * 2.1, -0.28, cos(f) * 2.1)).looking_at(c + Vector3(0, 0.06, 0)); return
 	var j := Vector3(randf_range(-1, 1), randf_range(-1, 1), 0) * shake * shake_scale * 0.35
-	cam.transform = Transform3D(Basis.IDENTITY, cam_pos + j).looking_at(cam_look + j)
+	cam.transform = Transform3D(Basis.IDENTITY, cam_pos + j).looking_at(cam_look.lerp(Vector3(0, 2.75, 0), 0.80 * lean) + j)

@@ -35,7 +35,7 @@ func _grid(n: int, sd: int) -> void:
 				var f := Vector3(0, 2.3, Shooting.DIST[d]); var got := 0; var sg := Shooting.sigma(Shooting.DIST[d], k, Shooting.CONTEST[c])
 				for _i in n:
 					var ms := 0.0 if k < 2 else r.randf_range(66.0, 120.0) * (1.0 if r.randf() < 0.5 else -1.0)
-					var t := Shooting.apply_error(f, Vector3(0, Court.HOOP_Y, 0), Shooting.bias(ms) + sg * Shooting.trunc_gauss(r), 0.6 * sg * Shooting.trunc_gauss(r)); got += int(fly(f, Shooting.launch(f, t, 4.0), 60.0).gate.scored)
+					var t := Shooting.apply_error(f, Vector3(0, Court.HOOP_Y, 0), Shooting.bias(ms, Shooting.DIST[d], Shooting.CONTEST[c]) + sg * Shooting.trunc_gauss(r), 0.6 * sg * Shooting.trunc_gauss(r)); got += int(fly(f, Shooting.launch(f, t, 4.0), 60.0).gate.scored)
 				print("cell %d %d %d %d %d" % [c, k, d, got, n])
 	n_ok += 1
 
@@ -134,4 +134,4 @@ func _touch() -> void:                                   # REQ-INPUT-006: every 
 				e = InputEventScreenTouch.new(); e.index = 3; e.position = c; e.pressed = false; t._input(e); if t.on(k): bad.append("%s stuck" % k)
 			var e2 := InputEventScreenTouch.new(); e2.index = 1; e2.position = Vector2(v.size.x * (0.85 if flip else 0.15), v.size.y * 0.75); e2.pressed = true; t._input(e2); if t.stick_id != 1: bad.append("no stick %s %.1f" % [flip, size])
 			t.queue_free(); pi.queue_free()
-	ok(bad.is_empty() and n == 30, "INPUT-006 touch layout, mirrored and 80 to 130 %", str(bad))
+	ok(bad.is_empty() and n == 36, "INPUT-006 touch layout, mirrored and 80 to 130 %", str(bad))

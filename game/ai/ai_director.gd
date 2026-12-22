@@ -2,11 +2,11 @@ class_name AIDirector
 extends RefCounted
 ## Produces an Intent for every player that is not human. Level changes perception, reaction, choice and timing only (docs/08 §6).
 const LEVELS := [
-	{"react": [600, 860], "think": 24, "pos_err": 1.30, "land_err": 1.50, "temp": 1.00, "time_ms": 185.0, "help": 0.05, "bite": 0.95, "lapse": 0.79, "dawdle": 0.76},
-	{"react": [490, 700], "think": 20, "pos_err": 1.07, "land_err": 1.23, "temp": 0.71, "time_ms": 144.0, "help": 0.16, "bite": 0.84, "lapse": 0.69, "dawdle": 0.53},
-	{"react": [310, 460], "think": 10, "pos_err": 0.48, "land_err": 0.62, "temp": 0.24, "time_ms": 65.0, "help": 0.60, "bite": 0.48, "lapse": 0.32, "dawdle": 0.05},
-	{"react": [212, 272], "think": 6, "pos_err": 0.14, "land_err": 0.22, "temp": 0.055, "time_ms": 26.5, "help": 0.96, "bite": 0.22, "lapse": 0.04, "dawdle": 0.00},
-	{"react": [200, 215], "think": 4, "pos_err": 0.05, "land_err": 0.10, "temp": 0.03, "time_ms": 17.0, "help": 1.0, "bite": 0.10, "lapse": 0.00, "dawdle": 0.00}]
+	{"react": [600, 860], "think": 24, "pos_err": 1.30, "land_err": 1.50, "temp": 1.00, "time_ms": 100.0, "help": 0.05, "bite": 0.95, "lapse": 0.79, "dawdle": 0.76},
+	{"react": [490, 700], "think": 20, "pos_err": 1.07, "land_err": 1.23, "temp": 0.71, "time_ms": 82.0, "help": 0.16, "bite": 0.84, "lapse": 0.69, "dawdle": 0.53},
+	{"react": [310, 460], "think": 10, "pos_err": 0.48, "land_err": 0.62, "temp": 0.24, "time_ms": 55.0, "help": 0.60, "bite": 0.48, "lapse": 0.32, "dawdle": 0.05},
+	{"react": [212, 272], "think": 6, "pos_err": 0.14, "land_err": 0.22, "temp": 0.055, "time_ms": 30.0, "help": 0.96, "bite": 0.22, "lapse": 0.04, "dawdle": 0.00},
+	{"react": [200, 215], "think": 4, "pos_err": 0.05, "land_err": 0.10, "temp": 0.03, "time_ms": 25.0, "help": 1.0, "bite": 0.10, "lapse": 0.00, "dawdle": 0.00}]
 const HIST := 56
 const B = MatchSim.B
 const Act = PlayerSim.Act
@@ -171,6 +171,8 @@ func pass_safety(m: MatchSim, from: PlayerSim, to: PlayerSim, kind := 0) -> floa
 		worst = minf(worst, 1.0 / (1.0 + exp(-(dt - 0.05) / 0.05)))
 	return worst * (0.97 if l < 7.5 else 0.90)
 
+## The computer times a long shot a little worse than a short one, so the open twelve-footer has its use.
+static func far_nerves(d: float) -> float: return lerpf(0.72, 1.14, clampf((d - 3.0) / 4.0, 0.0, 1.0))
 func shot_value(m: MatchSim, q: Mind, p: PlayerSim, at: Vector2, c: float) -> float:
 	var d := at.length()
 	if d < 2.1:
@@ -178,13 +180,13 @@ func shot_value(m: MatchSim, q: Mind, p: PlayerSim, at: Vector2, c: float) -> fl
 		return mk * 2.0 + (1.0 - mk) * 0.28 * 0.9
 	var three := Court.is_three(at)
 	var r: float = p.data.three if three else p.data.mid
-	var s: float = q.L.time_ms
+	var s: float = q.L.time_ms * far_nerves(d)
 	var pp := 1.0 - exp(-pow(25.0 / s, 1.6) * 0.70)
 	var pg := 1.0 - exp(-pow(66.0 / s, 1.6) * 0.70)
 	var mk := 0.0
 	for k in 3:
 		var w: float = [pp, pg - pp, 1.0 - pg][k]
-		mk += w * Shooting.make_prob(minf(Shooting.sigma(d, k, c) * Shooting.skill(r) * (1.0 + 0.07 * p.vel.length()), 1.0))
+		mk += w * (Shooting.make_bad(d, c) if k == 2 else 1.0) * Shooting.make_prob(0.0 if k == 2 else minf(Shooting.sigma(d, k, c) * Shooting.skill(r) * (1.0 + 0.07 * p.vel.length()), 1.0))
 	return mk * (3.0 if three else 2.0) + (1.0 - mk) * 0.22 * 0.9
 
 func pick(options: Array, temp: float) -> Dictionary:        # softmax over the best three

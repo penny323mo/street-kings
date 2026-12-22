@@ -1,13 +1,14 @@
 class_name PlayerSim
 extends RefCounted
 ## State and motor of one player. No engine nodes; written only by MatchSim and the action helpers.
-enum Act { NONE, SHOT, LAYUP, DUNK, PASS, PUMP, CROSS, HESI, BEHIND, SPIN, STEPBACK, STEAL, BLOCK, REBOUND, CATCH, STUMBLE, LAND, FALL, CELEBRATE }
+enum Act { NONE, SHOT, LAYUP, DUNK, PASS, PUMP, CROSS, HESI, BEHIND, SPIN, STEPBACK, STEAL, BLOCK, REBOUND, CATCH, STUMBLE, LAND, FALL, CELEBRATE, LEGS, INOUT, HOP }
+const DRIBBLES := [Act.CROSS, Act.HESI, Act.BEHIND, Act.SPIN, Act.STEPBACK, Act.LEGS, Act.INOUT, Act.HOP]
 
 ## [startup, active, recovery, stamina]
 const TIMING := {
 	Act.SHOT: [14, 30, 6, 4.0], Act.LAYUP: [18, 26, 8, 6.0], Act.DUNK: [16, 30, 14, 10.0], Act.PASS: [7, 2, 9, 1.0],
-	Act.PUMP: [5, 8, 7, 3.0], Act.CROSS: [5, 10, 8, 6.0], Act.HESI: [5, 9, 5, 4.0], Act.BEHIND: [7, 12, 8, 7.0],
-	Act.SPIN: [6, 16, 8, 10.0], Act.STEPBACK: [6, 12, 8, 10.0], Act.STEAL: [6, 4, 20, 8.0], Act.BLOCK: [7, 30, 12, 12.0],
+	Act.PUMP: [5, 8, 7, 3.0], Act.CROSS: [4, 9, 6, 6.0], Act.HESI: [5, 9, 5, 4.0], Act.BEHIND: [5, 10, 6, 7.0],
+	Act.SPIN: [6, 16, 8, 10.0], Act.STEPBACK: [5, 12, 7, 10.0], Act.LEGS: [4, 8, 5, 4.0], Act.INOUT: [4, 10, 5, 4.0], Act.HOP: [6, 10, 6, 8.0], Act.STEAL: [6, 4, 20, 8.0], Act.BLOCK: [7, 30, 12, 12.0],
 	Act.REBOUND: [6, 30, 8, 8.0], Act.CATCH: [0, 5, 3, 0.0], Act.STUMBLE: [0, 18, 6, 0.0], Act.LAND: [0, 0, 6, 0.0],
 	Act.FALL: [0, 40, 24, 0.0], Act.CELEBRATE: [0, 90, 0, 0.0]}
 
@@ -54,10 +55,19 @@ var intent := Intent.new()
 var prev_shoot := false
 var prev_pass := false
 var prev_skill := 0
+var prev_ult := false
 var buffer := {}                   # {kind, left, ...} body-window buffer or queued intent
 var last_moves := {}               # habituation: act -> [tick, count]
 var boost := 0                     # ticks of extra push after a hesitation
 var seen_pass := -1
+var ran_at := -9999                # tick of the last sprint input: a thumb that rolls from SPRINT to SHOOT still means "at full speed"
+var chain := 0                     # dribble moves linked without a pause, 1..4
+var chain_at := -9999
+var chain_last := -1
+var energy := 0.0                  # 0..100, fills the signature move (Ult)
+var ult := 0                       # ticks left of it
+var mark := 0                      # ticks left of a shot made easier by a master pass
+var broke := -9999                 # tick of the last time he was shaken off
 var stumbled := -9999              # possession id of the last stumble suffered
 
 func setup(i: int, team_: int, d: Dictionary) -> void:
@@ -82,7 +92,7 @@ func start(a: int, i := {}) -> void:
 	if a != Act.SHOT and not i.get("wait", false): pay(a)          # a queued action costs nothing until it starts, a shot until the jump
 	hands_up = false; screening = false; screen_set = 0
 
-func pay(a: int) -> void: stamina = maxf(0.0, stamina - TIMING[a][3])
+func pay(a: int) -> void: if not (ult > 0 and data.get("ult", "") == "phantom" and a in DRIBBLES): stamina = maxf(0.0, stamina - TIMING[a][3])
 
 func finish() -> void:
 	act = Act.NONE; t = 0; info = {}
@@ -101,6 +111,7 @@ func top_speed(has_ball: bool) -> float:
 	if not intent.sprint: v *= 0.72
 	if stance: v = minf(v, vmax * shuffle)
 	if slow > 0: v *= 0.45
+	if ult > 0 and data.get("ult", "") in ["phantom", "bull"]: v *= 1.10
 	return v
 
 ## Ground motion. want: desired velocity. Acceleration and braking are capped as a vector.

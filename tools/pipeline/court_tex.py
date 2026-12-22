@@ -9,11 +9,16 @@ def build(out, pal, seed=3):
     def circ(x, z, r, col, w=None, a0=0, a1=360):
         bb = [*P(x - r, z - r), *P(x + r, z + r)]; d.pieslice(bb, a0, a1, fill=col) if w is None else d.arc(bb, a0, a1, fill=col, width=int(w * k))
     B, E = -1.575, 9.425; rect(-7.5, B, 7.5, E, pal['floor'])
-    m = Image.new('L', im.size, 0); md = ImageDraw.Draw(m); md.pieslice([*P(-6.75, -6.75), *P(6.75, 6.75)], 0, 180, fill=255); md.rectangle([*P(-6.6, B), *P(6.6, 1.415)], fill=255); im.paste(pal['inner'], (0, 0), m)
-    # original wave-and-star mural inside the arc
+    m = Image.new('L', im.size, 0); md = ImageDraw.Draw(m); md.pieslice([*P(-6.75, -6.75), *P(6.75, 6.75)], 0, 180, fill=255); md.rectangle([*P(-7.5, B), *P(7.5, 1.415)], fill=0); md.rectangle([*P(-6.6, B), *P(6.6, 1.415)], fill=255);
+    im.paste(pal['inner'], (0, 0), m)
+    # original wave mural inside the arc. No wave comes nearer than 0.45 m to a line: next to a line a wave makes the line look bent.
     import math
-    for i in range(9):
-        r = 2.2 + i * .5; pts = [P(r * math.sin(a), 1.2 + r * math.cos(a) * .92 + .10 * math.sin(a * 14 + i)) for a in np.linspace(-1.25, 1.25, 120)]; d.line(pts, fill=pal['mural'][i % len(pal['mural'])], width=int(.12 * k), joint='curve')
+    wm = Image.new('L', im.size, 0); wd = ImageDraw.Draw(wm)
+    for i in range(6):
+        r = 2.7 + i * .5; pts = [P(r * math.sin(a), 1.2 + r * math.cos(a) * .92 + .10 * math.sin(a * 14 + i)) for a in np.linspace(-1.25, 1.25, 160)]; wd.line(pts, fill=60 + i * 30, width=int(.12 * k), joint='curve')
+    keep = Image.new('L', im.size, 0); kd = ImageDraw.Draw(keep); f = 6.75 - .45; kd.pieslice([*P(-f, -f), *P(f, f)], 0, 180, fill=255); kd.rectangle([*P(-7.5, B), *P(7.5, .2)], fill=0)
+    kd.rectangle([*P(-2.90, B), *P(2.90, 4.675)], fill=0); kd.pieslice([*P(-2.25, 4.2 - 2.25), *P(2.25, 4.2 + 2.25)], 0, 360, fill=0); wa = np.asarray(wm); ka = np.asarray(keep)
+    for i in range(6): im.paste(pal['mural'][i % len(pal['mural'])], (0, 0), Image.fromarray(((wa == 60 + i * 30) & (ka > 0)).astype('u1') * 255))
     rect(-2.45, B, 2.45, 4.225, pal['key'])
     L = .05; w = pal['line']
     for a, b, c, e in ((-7.5, B, 7.5, B + L), (-7.5, E - L, 7.5, E), (-7.5, B, -7.5 + L, E), (7.5 - L, B, 7.5, E), (-2.45, B, -2.40, 4.225), (2.40, B, 2.45, 4.225), (-2.45, 4.175, 2.45, 4.225), (-6.6, B, -6.55, 1.415), (6.55, B, 6.6, 1.415)): rect(a, b, c, e, w)

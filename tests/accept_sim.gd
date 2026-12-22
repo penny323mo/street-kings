@@ -547,7 +547,7 @@ func _layup(who: Dictionary, at: Vector2, way: float, hand: int, how: String) ->
 		was = m.ball.pos; pw = p.pos
 	out.baskets = types(m).count("BASKET"); out.pts = m.score[0]; return out
 
-## 30 legal, 10 illegal and 6 blocked dunks, places written down before the run.
+## 30 legal, 10 illegal and 6 blocked dunks, places written down before the run. CR-020 lets a weak dunker up at full speed on a free road, so his three illegal cases have a man near it.
 func _anim008() -> void:
 	var made := 0; var off := 0.0; var bad := []; var fix := 0.0; var turn := 0.0; var over := 9.0; var n := 0
 	for a: float in [-70.0, -50.0, -30.0, -15.0, 0.0, 15.0, 30.0, 50.0, 70.0, 5.0]:
@@ -556,7 +556,7 @@ func _anim008() -> void:
 			made += int(good); if r.dunk: off = maxf(off, r.off); fix = maxf(fix, r.fix); turn = maxf(turn, r.turn); over = minf(over, r.over)
 			if not good: bad.append("%s %d deg %.1f m: %s" % [R(who).id, int(a), d, r])
 	var refused := 0
-	for c: Array in [["LOK cannot reach", 0, Vector2(0, 3.8), {}], ["MIKA cannot reach", 1, Vector2(2, 3), {}], ["dunk rating 59", 3, Vector2(0, 3.8), {"rating": 59}], ["no strength left", 3, Vector2(0, 3.8), {"stamina": 8.0}], ["from 5 m", 3, Vector2(0, 5.4), {"press": 5.2}], ["from behind the board", 3, Vector2(1.6, -1.2), {}], ["standing at 3 m", 4, Vector2(0, 3.0), {"way": 0.0}], ["going away", 3, Vector2(0, 2.6), {"way": -1.0}], ["not cleared", 3, Vector2(0, 3.8), {"uncleared": true}], ["a man in the lane", 3, Vector2(0, 3.8), {"lane": true}]]:
+	for c: Array in [["LOK, a man near the way", 0, Vector2(0, 3.8), {"lane": true}], ["MIKA, a man near the way", 1, Vector2(2, 3), {"lane": true}], ["dunk rating 59, a man near the way", 3, Vector2(0, 3.8), {"rating": 59, "lane": true}], ["no strength left", 3, Vector2(0, 3.8), {"stamina": 8.0}], ["from 5 m", 3, Vector2(0, 5.4), {"press": 5.2}], ["from behind the board", 3, Vector2(1.6, -1.2), {}], ["standing at 3 m", 4, Vector2(0, 3.0), {"way": 0.0}], ["going away", 3, Vector2(0, 2.6), {"way": -1.0}], ["not cleared", 3, Vector2(0, 3.8), {"uncleared": true}], ["a man in the lane", 3, Vector2(0, 3.8), {"lane": true}]]:
 		var r := _dunk(R(c[1]), c[2], c[3]); refused += int(not r.dunk and not r.started); if r.dunk or r.started: bad.append("%s became a dunk: %s" % [c[0], r])
 	var stopped := 0; var hits := []
 	for c: Array in [[2, 0.0], [2, 30.0], [2, -30.0], [3, 0.0], [3, 25.0], [4, -20.0]]:       # a real jump by BAO from under the ring; the script looks for the moment that meets the ball

@@ -12,6 +12,22 @@ var rest: PackedVector3Array = []
 var shake := 0.0
 var rim_node := Node3D.new()
 var awake := 0.0
+var sp_t := 9.0                            # seconds since the ball went through
+var sp := {}                               # how the net answers: snap, long, swing, dir
+var D: PackedVector3Array = []             # what is drawn: the cords plus the snap
+## A ball through the ring: the net is pulled long, whips up past the ring, opens, and swings out (CR-020 §5). By the clock, so it looks the same at every frame rate.
+const SNAP := {"swish": [1.0, 1.0, 0.6], "three": [1.18, 1.1, 0.7], "rim": [0.55, 0.7, 1.0], "layup": [0.62, 0.6, 0.9], "dunk": [0.85, 1.9, 1.7]}
+func splash(kind: String, dir := Vector3.ZERO) -> void:
+	if kind != "dunk" and sp_t < 0.4 and sp.get("k", "") == "dunk": return
+	sp = {"k": kind, "a": SNAP[kind], "dir": dir.limit_length(1.0), "ph": randf() * TAU}; sp_t = 0.0; awake = 3.0
+func _snap(k: int) -> Vector3:
+	if sp_t > 1.9 or sp.is_empty(): return Vector3.ZERO
+	var u := float(k / COLS) / (ROWS - 1); var r := rest[k]; var o := Vector3(r.x, 0, r.z).normalized(); var an := atan2(r.z, r.x); var t := sp_t / 1.25; var a: Array = sp.a
+	var down := smoothstep(0.0, 0.05, t) * (1.0 - smoothstep(0.07, 0.13, t)); var up := smoothstep(0.09, 0.19, t) * (1.0 - smoothstep(0.21, 0.42, t)); var after := smoothstep(0.30, 0.42, t) * exp(-3.2 * maxf(t - 0.38, 0.0))
+	var lip := 0.86 + 0.14 * sin(an * 3.0 + sp.ph)          # the hem is never level
+	var y: float = -0.13 * down * u * a[1] + 0.47 * up * pow(u, 1.5) * a[0] * lip - 0.075 * after * u * cos((t - 0.42) * 19.0) * a[2]
+	var out: float = -0.035 * down * u + 0.165 * up * sin(minf(u * 1.25, 1.0) * PI * 0.62) * a[0] + 0.022 * after * u * sin(u * 7.0 - t * 24.0)
+	return o * out + Vector3(0, y, 0) + (sp.dir as Vector3) * (0.10 * up + 0.07 * after * sin((t - 0.42) * 11.0)) * u * a[2]
 
 static func mat(c: Color, rough := 0.7, metal := 0.0) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new(); m.albedo_color = c; m.roughness = rough; m.metallic = metal; return m
@@ -39,7 +55,7 @@ func _ready() -> void:
 	for j in ROWS:
 		var u := j / float(ROWS - 1); var rad := lerpf(Court.RIM_C - 0.004, 0.125, 1.0 - pow(1.0 - u, 1.7))
 		for i in COLS: var a := TAU * (i + 0.5 * (j % 2)) / COLS; rest.append(Vector3(cos(a) * rad, Court.HOOP_Y - 0.012 - u * LEN, sin(a) * rad))
-	P = rest.duplicate(); Q = rest.duplicate()
+	P = rest.duplicate(); Q = rest.duplicate(); D = rest.duplicate()
 	net.mesh = nm; var m := mat(Color("f6f2e8")); m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; m.cull_mode = BaseMaterial3D.CULL_DISABLED; net.material_override = m; add_child(net); _draw_net()
 
 func hit(v: float) -> void: shake = maxf(shake, clampf(v * 0.012, 0.0, 0.07)); awake = 2.0; _kick(Vector3(0, -0.25 * clampf(v, 0.0, 3.0), 0.12 * clampf(v, 0.0, 3.0)))
@@ -55,7 +71,7 @@ func step(ball: Vector3, vel: Vector3, dt: float) -> void:
 	var from := ball_l; ball_l = ball
 	if minf(ball.distance_to(Vector3(0, 2.85, 0)), from.distance_to(Vector3(0, 2.85, 0))) < 0.7: awake = 2.0
 	if awake <= 0.0: return
-	awake -= dt; spare = minf(spare + dt, 0.1); var n := int(spare / STEP); spare -= n * STEP
+	awake -= dt; sp_t += dt; spare = minf(spare + dt, 0.1); var n := int(spare / STEP); spare -= n * STEP
 	for i in n: _cords(from.lerp(ball, (i + 1.0) / n), vel)
 	_draw_net()
 ## One small step: soft springs towards the hanging shape (stiff at the ring, loose at the bottom) and the ball, which spreads the cords and drags them down with it.
@@ -69,12 +85,13 @@ func _cords(ball: Vector3, vel: Vector3) -> void:
 		if l < rr and l > 0.001: p = ball + d / l * rr
 		P[k] = rest[k] + (p - rest[k]).limit_length(0.05 + 0.13 * u)
 func _draw_net() -> void:
+	for k in P.size(): D[k] = P[k] + _snap(k)
 	nm.clear_surfaces(); nm.surface_begin(Mesh.PRIMITIVE_TRIANGLES)
 	for j in ROWS - 1:
 		for i in COLS:
-			var a := P[j * COLS + i]; var o := 0 if j % 2 == 0 else 1
-			for e: int in [(i + o) % COLS, (i + o + COLS - 1) % COLS]: _cord(a, P[(j + 1) * COLS + e])
+			var a := D[j * COLS + i]; var o := 0 if j % 2 == 0 else 1
+			for e: int in [(i + o) % COLS, (i + o + COLS - 1) % COLS]: _cord(a, D[(j + 1) * COLS + e])
 	nm.surface_end()
 func _cord(a: Vector3, b: Vector3) -> void:
-	var n := (b - a).cross(Vector3((a.x + b.x), 0, (a.z + b.z))).normalized() * 0.0055
+	var n := (b - a).cross(Vector3((a.x + b.x), 0, (a.z + b.z))).normalized() * 0.0085
 	for v: Vector3 in [a - n, a + n, b + n, a - n, b + n, b - n]: nm.surface_add_vertex(v)

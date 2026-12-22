@@ -122,10 +122,11 @@ func step(intents: Array) -> void:
 		Phase.DEAD, Phase.OVER: _dead()
 	phase_t += 1
 	for p in players:
-		p.prev_shoot = p.intent.shoot; p.prev_pass = p.intent.pass_ball; p.prev_skill = p.intent.skill
+		p.prev_shoot = p.intent.shoot; p.prev_pass = p.intent.pass_ball; p.prev_skill = p.intent.skill; p.prev_ult = p.intent.ult
 		if p.calling > 0: p.calling -= 1
 
 func _live() -> void:
+	Ult.tick(self)
 	var turn := players.duplicate(); if tick % 2: turn.reverse()          # nobody always goes first
 	for p in turn: Moves.control(self, p)
 	if owner >= 0: turn.erase(players[owner]); turn.push_front(players[owner])      # a release beats a steal in the same tick, whoever stands where (docs/07 §4)
@@ -200,6 +201,8 @@ func scored(pts: int, who: int, extra := {}) -> void:
 	if who >= 0:
 		stats[who].pts += pts
 	extra["pts"] = pts; extra["team"] = team
+	if who >= 0: Ult.gain(self, players[who], 35.0 if extra.get("kind", 0) == PlayerSim.Act.DUNK else (38.0 if pts >= 3 else 28.0))
+	if extra.get("assist", -1) >= 0: Ult.gain(self, players[extra.assist], 30.0)
 	emit("BASKET", who, extra)
 	bstate = B.SCORING; owner = -1; passing = {}
 	next_offense = team if practice else 1 - team
@@ -297,6 +300,7 @@ func _separate() -> void:
 				if a.y > 0.25 or b.y > 0.25: need -= 0.05       # in the air only the bodies themselves meet, not the arms held out for room
 				var l := d.length()
 				if l >= need: continue
+				if Ult.on(a, "sky") and a.act == PlayerSim.Act.DUNK and a.y > 0.25 or Ult.on(b, "sky") and b.act == PlayerSim.Act.DUNK and b.y > 0.25: continue          # over everybody
 				var nrm := d / l if l > 1e-4 else Vector2.RIGHT
 				var wa: float = a.mass * (0.6 + a.data.strength / 125.0) * (1.6 if a.screening or a.stance else 1.0)
 				var wb: float = b.mass * (0.6 + b.data.strength / 125.0) * (1.6 if b.screening or b.stance else 1.0)
@@ -305,6 +309,11 @@ func _separate() -> void:
 				if not own.has(j): own[j] = b.vel.length()
 				var over := need - l; var top := PUSH * Court.TICK
 				var ra := maxf(0.0, top + (a.pos - a.was).dot(nrm)); var rb := maxf(0.0, top - (b.pos - b.was).dot(nrm))
+				var ba := Ult.on(a, "bull") and a.team != b.team; var bb := Ult.on(b, "bull") and a.team != b.team
+				if ba != bb:                        # the charging bull keeps his line, whoever is in it goes flying
+					var o := b if ba else a; var out := nrm if ba else -nrm; o.pos += out * over; o.vel = out * 2.4; own[o.id] = 4.5; own[a.id if ba else b.id] = 9.0
+					if not o.act in [PlayerSim.Act.STUMBLE, PlayerSim.Act.FALL] and not o.air: Ult.stagger(o); o.vel = out * 2.4; emit("BUMP", a.id, {"with": b.id, "v": 5.0})
+					continue
 				var sa := over * wb / (wa + wb); var sb := over - sa
 				if sa > ra: sa = ra; sb = minf(over - sa, rb)
 				elif sb > rb: sb = rb; sa = minf(over - sb, ra)
@@ -329,5 +338,5 @@ func _separate() -> void:
 
 func state_hash() -> int:
 	var a := [tick, phase, score, bstate, owner, snappedf(ball.pos.x, 1e-4), snappedf(ball.pos.y, 1e-4), snappedf(clock, 1e-3)]
-	for p in players: a.append_array([snappedf(p.pos.x, 1e-4), snappedf(p.pos.y, 1e-4), p.act, p.t])
+	for p in players: a.append_array([snappedf(p.pos.x, 1e-4), snappedf(p.pos.y, 1e-4), p.act, p.t, snappedf(p.energy, 1e-2), p.ult, p.chain])
 	return hash(a)

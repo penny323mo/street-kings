@@ -8,7 +8,7 @@ const L_ARM := 5
 const R_ARM := 9
 const L_LEG := 13
 const R_LEG := 16
-const SWAP := {Act.CROSS: "cross", Act.BEHIND: "behind", Act.SPIN: "whirl"}      # clips laid over the trunk and arms
+const SWAP := {Act.CROSS: "cross", Act.BEHIND: "behind", Act.SPIN: "whirl", Act.LEGS: "cross"}      # clips laid over the trunk and arms
 var model: CharModel
 var sty: Dictionary = Style.OF.lok
 var pose: Array[Quaternion] = []
@@ -153,6 +153,8 @@ func _action(p: PlayerSim, t: float) -> String:
 		Act.LAYUP:
 			var m: Dictionary = ClipLib.clips.layup.marks; var up: float = q.get("rel", 30); var land: float = q.takeoff + _air(q.h)
 			var ev := [[0, m.plant - minf(0.07, (q.takeoff - 7) * 0.0105)], [q.takeoff - 7, m.plant], [q.takeoff, m.takeoff], [up, m.release], [maxf(land, up + 5), m.land], [maxf(land, up + 5) + 14, 0.95]]
+			if q.has("ct"):                                    # the arm folds, passes under the block and goes up again
+				var part := lerpf(m.takeoff, m.release, 0.30); ev = [[q.takeoff, m.takeoff], [q.ct, lerpf(m.takeoff, m.release, 0.8)], [lerpf(q.ct, up, 0.5), part], [up, m.release], [up + 6, lerpf(m.release, m.land, 0.6)], [maxf(land, up + 9), m.land], [maxf(land, up + 9) + 14, 0.95]]
 			land_from = {"c": "layup", "ev": ev, "t": t}
 		Act.BLOCK, Act.REBOUND:
 			var m: Dictionary = ClipLib.clips.jump.marks; var land := 5.0 + _air(p.jump_h)
@@ -163,6 +165,7 @@ func _action(p: PlayerSim, t: float) -> String:
 			_mix([[land_from.c, _warp(ev[-2][0] + t * 0.9, ev), 1.0]]); return land_from.c
 		Act.SPIN: var c := "spin_l" if q.get("side", 1.0) < 0.0 else "spin_r"; _mix([[c, _warp(t, [[0, 0.03], [12, 0.40], [18, 0.60], [23, 0.71], [30, 0.90]]), 1.0]]); return c       # the recorded pivot step is quicker than its neighbours; even it out
 		Act.PUMP: var m: Dictionary = ClipLib.clips.fake.marks; _mix([["fake", _warp(t, [[0, 0.05], [9, m.up], [20, m.down], [26, 0.95]]), 1.0]]); return "fake"
+		Act.HOP: _mix([["jab", clampf(t / 7.0, 0.0, 1.0) * 0.40, 1.0]]) if t < 7.0 else _mix([["burst", clampf((t - 7.0) / 40.0, 0.0, 1.0) * 0.8, 1.0]]); return "jab" if t < 7.0 else "burst"
 		Act.HESI: _mix([["jab", clampf(t / float(p.act_len), 0.0, 1.0) * 0.75, 1.0]]); return "jab"
 		Act.STUMBLE: _mix([["stumble", clampf(t / 60.0 / 1.33 * 1.35, 0.0, 1.0), 1.0]]); return "stumble"
 		Act.CELEBRATE:
@@ -203,7 +206,10 @@ func update(m: MatchSim, p: PlayerSim, pos: Vector3, face: float, ball: Vector3,
 func _body(m: MatchSim, p: PlayerSim, pos: Vector3, face: float, ball: Vector3, dt: float, has: bool) -> void:
 	# lean into acceleration and lateral weight, look at the ball
 	var a := Vector2(p.lean * 0.16, 0.0)
-	if p.act in [Act.CROSS, Act.BEHIND]: a.x += signf(p.info.get("side", 0.0)) * 0.20 * sin(clampf(p.t / float(p.act_len), 0.0, 1.0) * PI)
+	if p.act == Act.INOUT: a.x += signf(p.info.get("side", 0.0)) * 0.34 * sin(clampf(p.t / float(p.act_len), 0.0, 1.0) * TAU + PI)          # sells one side, goes to the other
+	if p.act == Act.HOP: a.y = -0.16 if p.t < 7 else 0.26
+	if p.info.has("euro") and not p.air: a.x += p.info.es * 0.30
+	if p.act in [Act.CROSS, Act.BEHIND, Act.LEGS]: a.x += signf(p.info.get("side", 0.0)) * 0.26 * sin(clampf(p.t / float(p.act_len), 0.0, 1.0) * PI)
 	if p.info.get("fade", false) and p.air: a.y = -0.22
 	if p.act == Act.STEAL: a.y = 0.22
 	if p.act == Act.STEPBACK: a.y = -0.12

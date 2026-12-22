@@ -11,7 +11,7 @@ func _init() -> void: _watch(); _shot_clock(); _golden(); _slam(); print("rules:
 
 func _watch() -> void:
 	var bad := {}; var threes := 0; var twos := 0; var early := 0; var near := 0; var spaced := 0; var crowd := 0; var loose := 0; var fast := 99; var stale := 0; var jump := 0.0; var top := ""; var n := 0
-	for sd in 14:
+	for sd in 21:
 		var m := MatchSim.new(); var ai := AIDirector.new(); var ids := [[0, 1, 2, 3, 4, 5], [5, 0, 3, 1, 4, 2], [2, 4, 1, 0, 5, 3]][sd % 3] as Array; var L := ids.map(func(i: int) -> Dictionary: return Roster.LIST[i])
 		m.setup(L.slice(0, 3), L.slice(3, 6), 900 + sd); ai.setup(m, [[2, 3, 4][sd % 3], 3, 3, 3, 3, 3], 40 + sd); for q in ai.minds: q.chem = 3
 		var its := []; for p in m.players: its.append(Intent.new())

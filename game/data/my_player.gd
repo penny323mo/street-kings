@@ -50,6 +50,8 @@ static func data(s := saved()) -> Dictionary:
 	while miss != 0 and i < 2000:
 		var k: String = SKILLS[i % SKILLS.size()]; var d := signi(miss); i += 1
 		if r[k] + d >= 25 and r[k] + d <= 95: r[k] += d; miss -= d
+	var best := 0.0                                    # his signature move follows his strongest side
+	for q: Array in [["rain", (r.three + r.mid) / 2.0], ["phantom", (r.handle + r.speed) / 2.0], ["gift", r.passing + 0.0], ["sky", (r.dunk + r.vertical) / 2.0], ["bull", (r.strength + r.layup) / 2.0], ["quake", (r.block + r.rebound) / 2.0]]: if q[1] > best: best = q[1]; r.ult = q[0]
 	return r
 static func title(s := saved()) -> String: return Tx.s("name." + str(s.name))
 static func tag(s := saved()) -> String: var id: String = STYLES[s.style].id; return Tx.s("mine.tag", [Tx.s("style_t." + id), Tx.s("style_d." + id)])
