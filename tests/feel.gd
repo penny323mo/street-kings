@@ -14,7 +14,7 @@ func _initialize() -> void:
 func _clean() -> void:
 	for x: String in ["", ".bak", ".bak2", ".tmp"]: if FileAccess.file_exists(SaveGame.path + x): DirAccess.remove_absolute(ProjectSettings.globalize_path(SaveGame.path + x))
 func _go() -> void:
-	_shots(); _roll(); await _net(); await _warmed(); _runners(); _hands(); _raised(); _dribble(); _carry(); await _quality()
+	_shots(); _roll(); await _net(); await _warmed(); _runners(); _hands(); _raised(); _dribble(); _framed(); _carry(); await _quality()
 	_clean(); print("feel: %d checks, %d failed" % [done, fails]); quit(1 if fails else 0)
 
 ## Plays until the player dribbles outside, then presses. c: sprint, skill, tick of the press, ticks held, swipe down. Returns [first outcome, ticks from press to it].
@@ -139,6 +139,22 @@ func _raised() -> void:
 				run.free(); v.free()
 		ok(n > 1500 and behind < 0.02 and low > 0.35, "an arm that %s is up and not behind the shoulder" % what, "%.0f cm behind (%s), %.0f cm up" % [behind * 100, who[0], low * 100])
 		ok(bent < 40.0, "the wrist stays straight when it " + what, "%.0f degrees (%s)" % [bent, who[1]]); ok(twist < 95.0, "nor is it wrung", "%.0f degrees (%s)" % [twist, who[2]])
+## Wherever I stand, the man with the ball is in the picture, not under it or beside it (found by playing, rc.8).
+func _framed() -> void:
+	var run := MatchRunner.new(); root.add_child(run); run.set_physics_process(false); run.start(Roster.LIST.slice(0, 3), Roster.LIST.slice(3, 6), [3, 3, 3, 3, 3, 3], 5, {"human": 0, "first": 1}); run.fixed_alpha = 1.0
+	var view := MatchView.new(); root.add_child(view); view.setup(run); view.set_process(false); var m := run.sim; for i in 200: run.tick()
+	var n := 0; var out := []; var size := view.cam.get_viewport().get_visible_rect().size
+	for me: Vector2 in [Vector2(0, 0.4), Vector2(-6, 0.6), Vector2(6, 1.0), Vector2(0, 5), Vector2(-5, 6), Vector2(3, 9)]:
+		for at: Vector2 in [Vector2(0, 8.5), Vector2(-6.2, 7.5), Vector2(6.2, 7.5), Vector2(-6.8, 1), Vector2(6.8, 1), Vector2(0, 3), Vector2(3.5, 10.0)]:
+			if m.owner < 0: break
+			var h := m.players[m.owner]; m.players[0].pos = me; m.players[0].was = me; h.pos = at; h.was = at
+			for i in 150: view._camera(Vector3(at.x, 1.0, at.y), 1.0 / 60.0); view.chars[0].position = Vector3(me.x, 0, me.y)
+			n += 1
+			for q: Vector2 in [me, at]:
+				for y: float in [0.0, 1.7]:
+					var s := view.cam.unproject_position(Vector3(q.x, y, q.y)) / size
+					if s.x < 0.03 or s.x > 0.97 or s.y > 1.0 or s.y < 0.0: out.append("me %s ball %s: %s at %.2f %.2f" % [me, at, "me" if q == me else "ball", s.x, s.y]); break
+	ok(n == 42 and out.is_empty(), "the man with the ball stays in the picture", "%d places, out of it: %s" % [n, out.slice(0, 6)]); run.free(); view.free()
 ## The hand works with the ball (KI-29): it pushes it down, follows through and comes up again to meet it.
 func _dribble() -> void:
 	for who: String in ["lok", "imani", "bao"]:

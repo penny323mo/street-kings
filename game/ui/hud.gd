@@ -29,7 +29,7 @@ func pop(text: String, sub := "", col := Kit.MIST, big := false, dur := 1.5) -> 
 	while pops.size() > 2: pops.pop_front()
 
 func _name(i: int) -> String: return Roster.title(run.sim.players[i].data.id)
-func _tag(id: int, text: String, col: Color) -> void: tags.append({"t": 0.0, "id": id, "text": text, "col": col})
+func _tag(id: int, text: String, col: Color) -> void: tags = tags.filter(func(t: Dictionary) -> bool: return t.id != id); tags.append({"t": 0.0, "id": id, "text": text, "col": col})
 
 func _on(e: Dictionary) -> void:
 	var s := run.sim; var me := run.human
