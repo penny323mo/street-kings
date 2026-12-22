@@ -21,8 +21,8 @@ static func hold_point(p: PlayerSim) -> Vector3:
 			var s: float = p.info.side
 			o = Vector3(lerpf(0.22, 0.12, u) * s, lerpf(h * 0.55, p.reach - 0.06, u), lerpf(0.30, 0.34, u))
 			if p.info.has("ct"):                      # brought down past the defender's hand and up again on the other side
-				var len_ := float(maxi(p.info.rel - p.info.ct, 1)); u = clampf((p.t - p.info.ct) / len_, 0.0, 1.0); var low := lerpf(minf(p.info.ch, p.reach - 0.3), h * 0.66, clampf((len_ - 5.0) / 14.0, 0.15, 0.78))          # little time: a small dip
-				o = Vector3(lerpf(-0.10, 0.20, smoothstep(0.05, 0.85, u)) * s, lerpf(p.info.ch, low, smoothstep(0.0, 0.5, u)) if u < 0.5 else lerpf(low, p.reach - 0.06, smoothstep(0.5, 1.0, u)), lerpf(0.34, 0.40, sin(u * PI)))
+				var len_ := float(maxi(p.info.rel - p.info.ct, 1)); u = clampf((p.t - p.info.ct) / len_, 0.0, 1.0); var low := lerpf(minf(p.info.ch, p.reach - 0.3), h * 0.66, clampf((len_ - 5.0) / 14.0, 0.15, 0.68))          # little time: a small dip
+				o = Vector3(lerpf(p.info.cx, 0.20 * s, smoothstep(0.0, 0.85, u)), lerpf(p.info.ch, low, smoothstep(0.0, 0.45, u)) if u < 0.45 else lerpf(low, p.reach - 0.06, smoothstep(0.45, 1.0, u)), lerpf(p.info.cz, 0.34, smoothstep(0.0, 0.5, u)) + 0.06 * sin(u * PI))
 		Act.DUNK:
 			var u := clampf((p.t - p.info.takeoff + 7) / float(p.info.slam - p.info.takeoff + 5), 0.0, 1.0)
 			var s: float = p.info.side
@@ -32,9 +32,9 @@ static func hold_point(p: PlayerSim) -> Vector3:
 			var u := clampf(p.t / 7.0, 0.0, 1.0)
 			o = Vector3(0.0, h * lerpf(0.68, 0.92, u if p.info.get("kind", 0) == 1 else 0.0), lerpf(0.30, 0.52, u))
 	var at := Vector3(p.pos.x, p.y + o.y, p.pos.y) + Vector3(r.x, 0, r.y) * o.x + Vector3(f.x, 0, f.y) * o.z
-	if p.act == Act.DUNK and p.t > p.info.slam - 6:       # the slam: down through the ring in the last tenth of a second
+	if p.act == Act.DUNK and p.t > p.info.slam - 9:       # the slam: down through the ring in the last 0.15 s
 		var c := Vector2(at.x, at.z).limit_length(0.045)
-		at = at.lerp(Vector3(c.x, Court.HOOP_Y + 0.13, c.y), smoothstep(-6.0, 0.0, p.t - p.info.slam) * smoothstep(0.44, 0.24, Vector2(at.x, at.z).length()))
+		at = at.lerp(Vector3(c.x, Court.HOOP_Y + 0.13, c.y), smoothstep(-9.0, 0.0, p.t - p.info.slam) * smoothstep(0.66, 0.24, Vector2(at.x, at.z).length()))
 	if p.act == Act.LAYUP:                                # the hand cannot carry the ball into the board or the ring
 		var d := BallSolver.dist(at)
 		if d < 0.0: at -= (BallSolver._contact(at)[0] as Vector3) * d
@@ -102,7 +102,7 @@ static func _plan_release(m: MatchSim) -> void:                      # down spee
 static func in_hand(m: MatchSim) -> bool:
 	return m.bstate == B.HELD or m.bstate == B.DRIBBLE and not m.db.air
 
-## For a shot or a pass the hands go to the ball instead of waiting for it to come all the way up: right after the push, or once it has bounced to knee height.
+## For a shot, a pass or a dribble move the hands go to the ball instead of waiting for it to come all the way up: right after the push, or once it has bounced to knee height.
 static func in_reach(m: MatchSim, p: PlayerSim) -> bool:
 	if in_hand(m): return true
 	var d := m.db
@@ -133,12 +133,13 @@ static func dribble(m: MatchSim, p: PlayerSim) -> void:
 		var u := clampf(tt / d.Tair, 0.0, 1.0)
 		var to := hand_local(p, d.to)
 		loc = (d.from as Vector2).lerp(to, u)
+		if d.get("inout", false): loc.x -= 0.32 * d.hand * sin(u * PI)          # in towards the other hand and out again
 		if d.hand != d.to:
 			var arc := sin(u * PI)
 			loc.y += arc * (-0.72 if d.get("behind", false) else (-0.34 if d.get("legs", false) else 0.16))
 			if d.get("swap", false): loc *= 1.0 - 0.5 * arc          # a spin keeps the ball close to the body
 		if tt >= d.Tair:
-			d.air = false; d.t = 0; d.hand = d.to; d["hit"] = false; d["behind"] = false; d["legs"] = false; d.hc = yb; d.vc = 0.8
+			d.air = false; d.t = 0; d.hand = d.to; d["hit"] = false; d["behind"] = false; d["legs"] = false; d["inout"] = false; d.hc = yb; d.vc = 0.8
 			d.T = 7 if p.vel.length() > 3.0 else 9
 			d.h0 = dribble_height(m, p); _plan_release(m)
 			m.emit("DRIBBLE_CATCH", p.id)

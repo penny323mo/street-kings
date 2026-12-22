@@ -14,7 +14,7 @@ func _go() -> void:
 	var a := OS.get_cmdline_user_args(); var part := int(a[0]) if a.size() else 0
 	if part in [0, 1]: _finishes()
 	if part in [0, 2]: _air()
-	if part in [0, 3]: _skill()
+	if part in [0, 3]: _skill(); _wait_and_swing()
 	if part in [0, 4]: _timing(); _ults()
 	if part in [0, 5]: _net(); _court(); await _show()
 	print("play_depth: %d checks, %d failed" % [done, fails]); quit(1 if fails else 0)
@@ -136,6 +136,25 @@ func _skill() -> void:
 				its[1].guard = true; its[1].move = (m.players[0].pos + Vector2(0, -1.3) - m.players[1].pos).limit_length(1.0); m.step(its); ev.append_array(types(m)); m.events.clear()
 			broke[c] += int("ANKLES" in ev)
 	ok(broke[1] > broke[0] and broke[1] >= 8 and broke[1] <= 60, "a chain shakes a defender off more often than one move, not always", "of 80: one %d, chain %d" % broke)
+
+## Every move at every moment of the dribble: how long until it starts, and how far in the in-and-out brings the ball.
+func _wait_and_swing() -> void:
+	var worst := {}; var inside := -1.0
+	for a: int in [K.COMBO, K.INOUT, K.HOP, K.CROSS, K.HESI, K.BEHIND, K.STEPBACK, K.SPIN]:
+		for run: bool in [false, true]:
+			for press in 30:
+				var m := duel(1, 2, Vector2(0.4, 8.0), Vector2.ZERO, Vector2(-6, 10)); var its := [Intent.new(), Intent.new()]; var p := m.players[0]; its[0].move = Vector2(0.5, 0)
+				for t in 30: m.step(its)
+				its[0].move = Vector2(0.9, -0.4) if run else Vector2.ZERO; its[0].sprint = run
+				for t in 20 + press: m.step(its)
+				its[0].skill = a; m.step(its); its[0].skill = K.NONE; var n := 0
+				while p.info.get("wait", false) and n < 60: m.step(its); n += 1
+				var key := "%d%s" % [a, " running" if run else ""]; worst[key] = maxi(worst.get(key, 0), n)
+				if a == K.INOUT and p.act == Act.INOUT and not run:
+					var hand: float = p.info.side; var least := 1.0
+					while p.act == Act.INOUT: m.step(its); least = minf(least, hand * (Court.flat(m.ball.pos) - p.pos).dot(p.right()))
+					inside = maxf(inside, least)
+	print("longest wait ", worst.values().max()); ok(worst.values().max() <= 14, "a dribble move starts within 14 ticks wherever the ball is", str(worst)); ok(inside < 0.12, "in-and-out swings the ball to the middle", "%.2f m from the middle" % inside)
 
 func _timing() -> void:
 	for d: float in [4.6, 6.9]:

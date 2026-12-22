@@ -120,7 +120,7 @@ static func update(m: MatchSim, p: PlayerSim) -> void:
 		if p.act == Act.SHOT and not p.intent.shoot and p.prev_shoot and p.pos.length() > 3.4 and p.info.get("fin", "shot") == "shot":
 			m.emit("CANCELLED", p.id, {"what": p.info.k}); p.finish(); return
 		_locomotion(m, p, true)
-		if BallPlay.in_reach(m, p) if p.act in [Act.SHOT, Act.PASS] else BallPlay.in_hand(m): p.info.wait = false; _ready(m, p)
+		if BallPlay.in_reach(m, p): p.info.wait = false; _ready(m, p)
 		return
 	p.t += 1
 	match p.act:
@@ -253,9 +253,9 @@ static func _clutch(m: MatchSim, p: PlayerSim) -> void:
 	var spot := p.pos + p.vel * ((rel - p.t) / 60.0) * 0.85 + Vector2(-u.y, u.x) * s * 0.30
 	if spot.length() < 0.62: spot = (spot if spot.length() > 0.05 else Vector2(s, 0.3)).normalized() * 0.62
 	spot.y = maxf(spot.y, -0.62)
-	p.act = Act.LAYUP; p.act_len = rel + 60
-	p.info = {"takeoff": q.takeoff, "rel": rel, "side": -signf(q.side), "v": q.v, "h": q.h, "spot": spot, "assist": q.get("assist", -1), "feet": q.feet, "tap": true, "ct": p.t, "ctk": m.tick, "ch": m.ball.pos.y - p.y}
-	m.hold_blend = 6; p.stamina = maxf(0.0, p.stamina - 4.0); m.emit("CLUTCH", p.id, {})
+	p.act = Act.LAYUP; p.act_len = rel + 60; var at := Court.flat(m.ball.pos) - p.pos
+	p.info = {"takeoff": q.takeoff, "rel": rel, "side": -signf(q.side), "v": q.v, "h": q.h, "spot": spot, "assist": q.get("assist", -1), "feet": q.feet, "tap": true, "ct": p.t, "ctk": m.tick, "ch": m.ball.pos.y - p.y, "cx": at.dot(p.right()), "cz": at.dot(p.fwd())}
+	m.hold_blend = 0; p.stamina = maxf(0.0, p.stamina - 4.0); m.emit("CLUTCH", p.id, {})
 
 static func _start_layup(m: MatchSim, p: PlayerSim, side: float) -> void:
 	var a := p.pos.normalized() if p.pos.length() > 0.3 else Vector2(0, 1)
@@ -362,8 +362,15 @@ static func _shooting_foul(m: MatchSim, p: PlayerSim) -> void:
 			return
 
 # ---------------------------------------------------------------- dribble moves
+## The hand meets the ball on its way up, or takes back one it has just let go, instead of waiting at the waist.
+static func _take_low(m: MatchSim, p: PlayerSim) -> void:
+	var d := m.db; var at := Court.flat(m.ball.pos) - p.pos
+	d["rise"] = clampf(m.ball.vel.y, 0.0, 2.0); d.hand = d.to; d.air = false; d["hit"] = false; d["behind"] = false; d["legs"] = false; d["swap"] = false
+	d.hc = m.ball.pos.y - p.y; d.t = 0; d["start"] = Vector2(at.dot(p.right()), at.dot(p.fwd()))
+
 static func _launch_move(m: MatchSim, p: PlayerSim) -> void:
 	var d := m.db
+	if d.get("air", false): _take_low(m, p)
 	var hand: int = d.hand
 	var a: int = p.act; var fresh: bool = m.tick - p.chain_at > CHAIN_GAP
 	if fresh: p.chain = 1
@@ -373,9 +380,10 @@ static func _launch_move(m: MatchSim, p: PlayerSim) -> void:
 	if a == Act.HOP: var st: Vector2 = p.intent.move; p.info["f0"] = Court.yaw(st if st.length() > 0.4 else -p.pos)
 	var su: int = PlayerSim.TIMING[p.act][0]
 	d.hc = d.hc if d.t == 0 else m.ball.pos.y - p.y
-	d.t = 0; d.T = su; d.vc = 0.0
+	d.t = 0; d.T = su + (2 if a == Act.BEHIND and d.has("rise") else 0); d.vc = d.get("rise", 0.0); d.erase("rise"); d["inout"] = p.act == Act.INOUT
 	if p.act in [Act.CROSS, Act.BEHIND, Act.LEGS]: d.to = -hand; d["behind"] = p.act == Act.BEHIND; d["legs"] = p.act == Act.LEGS
-	if p.act == Act.SPIN: d.T = su + 14; d["swap"] = true; d.to = -hand
+	d["swap"] = p.act == Act.SPIN
+	if p.act == Act.SPIN: d.T = su + 14; d.to = -hand
 	d.h0 = BallPlay.dribble_height(m, p); BallPlay._plan_release(m)
 	m.emit("MOVE", p.id, {"act": p.act, "chain": p.chain, "place": p.info.get("place", false)})
 

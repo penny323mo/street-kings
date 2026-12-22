@@ -154,7 +154,7 @@ func _action(p: PlayerSim, t: float) -> String:
 			var m: Dictionary = ClipLib.clips.layup.marks; var up: float = q.get("rel", 30); var land: float = q.takeoff + _air(q.h)
 			var ev := [[0, m.plant - minf(0.07, (q.takeoff - 7) * 0.0105)], [q.takeoff - 7, m.plant], [q.takeoff, m.takeoff], [up, m.release], [maxf(land, up + 5), m.land], [maxf(land, up + 5) + 14, 0.95]]
 			if q.has("ct"):                                    # the arm folds, passes under the block and goes up again
-				var part := lerpf(m.takeoff, m.release, 0.30); ev = [[q.takeoff, m.takeoff], [q.ct, lerpf(m.takeoff, m.release, 0.8)], [lerpf(q.ct, up, 0.5), part], [up, m.release], [up + 6, lerpf(m.release, m.land, 0.6)], [maxf(land, up + 9), m.land], [maxf(land, up + 9) + 14, 0.95]]
+				var part := lerpf(m.takeoff, m.release, 0.30); ev = [[q.takeoff, m.takeoff], [q.ct, lerpf(m.takeoff, m.release, 0.8)], [lerpf(q.ct, up, 0.45), part], [up, m.release], [up + 6, lerpf(m.release, m.land, 0.6)], [maxf(land, up + 9), m.land], [maxf(land, up + 9) + 14, 0.95]]
 			land_from = {"c": "layup", "ev": ev, "t": t}
 		Act.BLOCK, Act.REBOUND:
 			var m: Dictionary = ClipLib.clips.jump.marks; var land := 5.0 + _air(p.jump_h)
@@ -172,7 +172,7 @@ func _action(p: PlayerSim, t: float) -> String:
 			_mix([["wave", 0.5 - 0.5 * cos(minf(t, 1e5) / 60.0 * 1.1), 0.75], ["idle", t / 160.0, 0.25]]); return "wave"
 		_: return ""
 	_mix([[land_from.c, _warp(land_from.t, land_from.ev), 1.0]])
-	return land_from.c
+	return land_from.c + ("+ct" if q.has("ct") else "") + ("+euro" if q.has("euro") else "")          # the clip clock jumps when either begins: a new name lets the pose blend over it
 
 # ---------------------------------------------------------------- frame
 ## pos is the interpolated root, face the interpolated yaw; ball is the interpolated ball centre.
@@ -322,7 +322,7 @@ func _arms(m: MatchSim, p: PlayerSim, pos: Vector3, face: float, ball: Vector3, 
 			if swap and m.db.get("behind", false): pole[k] = Vector3(0.20, -0.65, -0.75)
 			if swap and on:                                # the free hand waits on its own side and meets the ball as it comes up
 				var back: bool = m.db.get("behind", false); var meet := smoothstep(0.40, 0.85, u); var at: Vector3 = pos + rt * sg * (0.52 if back else 0.44) + fw * (0.14 if back else 0.34) + Vector3.UP * (m.db.h0 + 0.02)
-				w = 1.0; fast = 40.0; cr = 0.3; c = at.lerp(Vector3(ball.x, maxf(ball.y, m.db.h0), ball.z), meet); n = Vector3.DOWN - rt * sg * 0.8 * (1.0 - meet); f = (fw * 0.9 - rt * sg * 0.35).normalized()
+				w = 1.0; fast = lerpf(9.0, 40.0, meet); cr = 0.3; c = at.lerp(Vector3(ball.x, maxf(ball.y, m.db.h0), ball.z), meet); n = Vector3.DOWN - rt * sg * 0.8 * (1.0 - meet); f = (fw * 0.9 - rt * sg * 0.35).normalized()
 			elif swap:                                     # the pushing hand goes through after the ball
 				w = 1.0 - smoothstep(0.22, 0.42, u); fast = 40.0; c = Vector3(ball.x, m.db.h0 - 0.35 * minf(u, 0.4), ball.z); n = Vector3.DOWN - rt * sg * (0.5 + u); f = (fw * (0.9 if not m.db.get("behind", false) else 0.2) + Vector3.DOWN * 0.4 - rt * sg * 0.5).normalized()
 			elif on:
@@ -374,7 +374,7 @@ func _arms(m: MatchSim, p: PlayerSim, pos: Vector3, face: float, ball: Vector3, 
 		ik_w[k] = move_toward(lerpf(ik_w[k], w, 1.0 - exp(-dt * (18.0 if has else (11.0 if w > 0.0 else 6.0)))), w, dt * 1.5)
 		if w > 0.0:
 			var go: Vector3 = (tgt - ik_t[k]) * (s if not has else lerpf(s, 1.0, smoothstep(0.0, 0.13, own_t) * smoothstep(0.5, 0.95, ik_w[k])))
-			ik_t[k] += go.limit_length(dt * 8.6) if has and m.bstate == MatchSim.B.DRIBBLE else (go if has and own_t > 0.13 and (hold_t > 0.2 or drib == int(sg)) else go.limit_length(dt * ((9.0 if has and hold_t <= 0.2 else 13.0) if p.act != Act.CELEBRATE else 6.0)))          # hands do not move faster than a hard throw
+			ik_t[k] += go.limit_length(dt * 8.6) if has and m.bstate == MatchSim.B.DRIBBLE else (go if has and own_t > 0.13 and (hold_t > 0.2 or drib == int(sg)) else go.limit_length(dt * ((9.0 if has and hold_t <= 0.2 or p.act == Act.LAYUP else 13.0) if p.act != Act.CELEBRATE else 6.0)))          # hands do not move faster than a hard throw
 		if w > 0.0: ik_n[k] = n; ik_f[k] = f
 		curl[k] = lerpf(curl[k], cr if w > 0.0 else 0.5, 1.0 - exp(-dt * 14.0))
 		if ik_w[k] > 0.01:

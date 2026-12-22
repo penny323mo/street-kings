@@ -17,7 +17,8 @@ part flow "$G" --headless --path game -s ../tests/flow.gd
 part anim "$G" --headless --path game -s ../tests/anim_contact.gd
 part feel "$G" --headless --path game -s ../tests/feel.gd
 for n in 1 2 3 4 5; do part depth$n "$G" --headless --path game -s ../tests/play_depth.gd -- $n; done
-part accsim "$G" --headless --path game -s ../tests/accept_sim.gd
+part accsim "$G" --headless --path game -s ../tests/accept_sim.gd -- only=core004,core008,phys005,phys008,phys009,phys010,input004,anim007,anim008,pad,pause,tov,lastfoul
+for n in 1 2 3 4; do part accpass$n "$G" --headless --path game -s ../tests/accept_sim.gd -- only=phys004 share=$n; done
 part assets python3 tests/assets.py
 part docs python3 tests/docs.py
 for n in 1 2 3; do part sim$n python3 tests/sim_stats.py matches=120 jobs=2 n=$n seed=$((n * 31)); done

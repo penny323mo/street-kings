@@ -17,11 +17,13 @@ func gap(met: bool, worse: bool, name: String, info: String) -> void:
 	if met or worse: ok(met, name, info)
 	else: n_gap += 1; print("NOT MET  %s  %s" % [name, info])
 
+var share := 0                             # share=1..4: a quarter of the 50,000 passes, other seeds each; all four must pass. 0 = all in one go
 func _init() -> void:
 	var only := ""
-	for s in OS.get_cmdline_user_args(): if s.begins_with("only="): only = s.get_slice("=", 1)
+	for s in OS.get_cmdline_user_args(): if s.begins_with("share="): share = int(s.get_slice("=", 1))
+	for s in OS.get_cmdline_user_args(): if s.begins_with("only="): only = s.get_slice("=", 1)          # one name, or several with commas
 	var all := {"core004": _core004, "core008": _core008, "phys004": _phys004, "phys005": _phys005, "phys008": _phys008, "phys009": _phys009, "phys010": _phys010, "input004": _input004, "anim007": _anim007, "anim008": _anim008, "pad": _rev_pad, "pause": _rev_pause, "tov": _rev_turnover, "lastfoul": _rev_last_foul}
-	for k: String in all: if only == "" or only == k: (all[k] as Callable).call()
+	for k: String in all: if only == "" or k in only.split(","): (all[k] as Callable).call()
 	if n_gap: print("not met and not counted as passed: %d" % n_gap)
 	print("accept_sim: %d passed, %d failed" % [n_ok, n_bad]); quit(1 if n_bad else 0)
 
@@ -157,7 +159,7 @@ func watch(m: MatchSim, its: Array) -> void:
 func _phys004() -> void:
 	var passes := 0; var wrong := {}; var open := 0; var got := 0; var t0 := Time.get_ticks_msec(); var claims := 0
 	for part in 2:                                          # 25,000 to open men, 25,000 with three defenders in the way
-		var want := 25000 * (part + 1); var sd := 0
+		var want := (6250 if share else 25000) * (part + 1); var sd := share * 1000
 		while passes < want:
 			sd += 1; var m := MatchSim.new(); m.setup([R(sd % 6), R((sd + 1) % 6), R((sd + 2) % 6)], [R((sd + 3) % 6), R((sd + 4) % 6), R((sd + 5) % 6)], sd, {"time": 1e9, "target": 0, "shot_clock": false}); var its := ints(m); var r := RandomNumberGenerator.new(); r.seed = sd
 			var owner := m.owner; var poss := m.possession; var last := -1; var last_t := -999; var from := -1
@@ -183,7 +185,9 @@ func _phys004() -> void:
 				claims += n; if n > 1: wrong["%d claims in one tick" % n] = 1
 				if m.owner >= 0 and m.players.filter(func(p: PlayerSim) -> bool: return m.owner == p.id).size() != 1: wrong["owners"] = 1
 				m.events.clear(); owner = m.owner; poss = m.possession
-	ok(passes >= 50000 and wrong.is_empty() and got >= open * 0.97, "REQ-PHYS-004 50,000 handovers, one owner", "%d passes, %d claims, broken rules %s, open men caught %d of %d = %.2f%%, %.0f s" % [passes, claims, wrong.keys(), got, open, 100.0 * got / open, (Time.get_ticks_msec() - t0) / 1000.0])
+	ok(passes >= (12500 if share else 50000) and wrong.is_empty() and got >= open * 0.97, "REQ-PHYS-004 %s handovers, one owner" % ("12,500 of 50,000" if share else "50,000"), "%d passes, %d claims, broken rules %s, open men caught %d of %d = %.2f%%, %.0f s" % [passes, claims, wrong.keys(), got, open, 100.0 * got / open, (Time.get_ticks_msec() - t0) / 1000.0])
+	if share > 1:                                           # the arrows are counted once, but a forbidden one fails everywhere
+		var odd := seen.keys().filter(func(k: String) -> bool: return not k in ARROWS and not k in JOINED); ok(odd.is_empty(), "REQ-PHYS-004 no forbidden state change", str(odd)); return
 	for sd in 40:                                           # every arrow of the diagram, in real play
 		var m := MatchSim.new(); var ai := AIDirector.new(); m.setup([R(sd % 6), R((sd + 2) % 6), R((sd + 4) % 6)], [R((sd + 1) % 6), R((sd + 3) % 6), R((sd + 5) % 6)], 700 + sd, {"target": 21, "time": 120.0}); ai.setup(m, [sd % 5, 1, 2, 3, 4, sd % 5], sd); var its := ints(m)
 		while m.phase != P.OVER and m.tick < 40000: ai.think(m, its); watch(m, its); m.events.clear()
