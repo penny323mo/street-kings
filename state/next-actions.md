@@ -1,6 +1,6 @@
 # Next Actions
 
-最新候選版 `v1.0.0-rc.7`。沒有 Owner 參與而仍可做的：完成並合併 `feat/ai-coverages`（見 `session-handoff.md`），以及 `docs/23` 標為「部分」的項目。
+最新候選版 `v1.0.0-rc.8`。沒有 Owner 參與而仍可做的：完成並合併 `feat/ai-coverages`（見 `session-handoff.md`），以及 `docs/23` 標為「部分」的項目。
 
 ## 需要 Owner
 1. **試玩及最終驗收**：macOS 或本機 Web，見 `README.md`。
