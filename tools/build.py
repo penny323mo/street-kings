@@ -25,5 +25,5 @@ def main(what):
     dirty = bool(git('status', '--porcelain')); info = dict(version=VERSION, sha=git('rev-parse', 'HEAD') + ('-dirty' if dirty else ''), source_time=git('log', '-1', '--format=%cI')); json.dump(info, open(R + '/game/build_info.json', 'w'))
     if 'web' in what: web(info)
     if 'macos' in what: export('macOS', B + '/macos/StreetKings.zip'); print('macos', os.path.getsize(B + '/macos/StreetKings.zip') // 10 ** 6, 'MB')
-    if 'ios' in what: export('iOS', B + '/ios/StreetKings.xcodeproj'); print('ios project written')
+    if 'ios' in what: export('iOS', B + '/ios/StreetKings.xcodeproj'); print('ios: Xcode project written, not compiled; choose the signing team in Xcode (the exported one is a placeholder)')
 if __name__ == '__main__': main(sys.argv[1:] or ['web', 'macos'])

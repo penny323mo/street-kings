@@ -1,5 +1,5 @@
 #!/bin/sh
-# Every automatic check, independent parts side by side. usage: tests/all.sh [--long]   --long adds planted defects, the AI ladder, line-up balance and a 1200-match soak (about 12 minutes more).
+# Every automatic check, independent parts side by side. usage: tests/all.sh [--long]   --long adds planted defects, the AI ladder, line-up balance and a 1200-match soak (about 35 minutes more).
 # Exit 1 when any part fails. Logs: ../builds/test-logs/
 cd "$(dirname "$0")/.." || exit 2
 G="${GODOT:-$PWD/../tools/godot/Godot.app/Contents/MacOS/Godot}"; L="$PWD/../builds/test-logs"; mkdir -p "$L"; rm -f "$L"/*.log "$L"/*.rc
@@ -18,7 +18,7 @@ for n in 1 2 3; do part sim$n python3 tests/sim_stats.py matches=120 jobs=2 n=$n
 [ -d ../builds/site/b ] && part web node tests/web.mjs
 wait
 if [ "$1" = "--long" ]; then
-  part mutants python3 tests/mutants.py; wait; part accept_big python3 tests/accept.py; wait; part ladder python3 tests/ai_ladder.py matches=400; wait; part balance python3 tests/balance.py matches=350; wait
+  part mutants python3 tests/mutants.py; wait; part accept_big python3 tests/accept.py; wait; part ladder python3 tests/ai_ladder.py matches=1600; wait; part balance python3 tests/balance.py matches=350; wait
   for n in 1 2 3; do part soak$n python3 tests/sim_stats.py matches=400 jobs=3 n=$n seed=$((n * 13)); done; wait
 fi
 bad=0; for f in "$L"/*.rc; do n=$(basename "$f" .rc); r=$(cat "$f"); s=PASS

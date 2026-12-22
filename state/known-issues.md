@@ -4,7 +4,7 @@
 |---|---|---|---|---|
 | KI-01 | 高 | 原始素材只有一份，在外置 SSD | SSD 損壞時要重新下載及重建 | 可由公開網址及 `tools/pipeline` 重建；異地副本需 Owner 決定 |
 | KI-02 | 高 | 沒有 iPhone 真機測試 | 60 FPS、觸控、音訊、溫度、Safari 記憶體全部未知 | Owner 以 iPhone 開 Web 版試玩 |
-| KI-03 | 高 | 沒有 Xcode 及簽署 | 沒有可安裝的 iOS App | 安裝 Xcode 後執行 `tools/build.py ios` |
+| KI-03 | 高 | 沒有 Xcode 及簽署 | iOS 工程已輸出（`../builds/ios`），但從未編譯，沒有可安裝的 App | 安裝 Xcode，開啟工程，選擇自己的 Team，接上 iPhone 執行 |
 | KI-05 | 中 | CMU 條款由轉換頁引述，原頁未直接讀到 | 公開發行前應覆核 | 發行前 |
 | KI-09 | 中 | repo 沒有 branch protection | 只有流程約束 | — |
 | KI-14 | 中 | 沒有真人測試 | 樂趣、難度、教學易用性只有作者判斷及模擬 | Owner 驗收 |

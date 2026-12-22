@@ -2,11 +2,11 @@ class_name AIDirector
 extends RefCounted
 ## Produces an Intent for every player that is not human. Level changes perception, reaction, choice and timing only (docs/08 §6).
 const LEVELS := [
-	{"react": [600, 860], "think": 24, "pos_err": 1.30, "land_err": 1.50, "temp": 1.00, "time_ms": 170.0, "help": 0.05, "bite": 0.95, "lapse": 0.75, "dawdle": 0.70},
-	{"react": [450, 640], "think": 18, "pos_err": 0.95, "land_err": 1.10, "temp": 0.60, "time_ms": 122.0, "help": 0.25, "bite": 0.76, "lapse": 0.60, "dawdle": 0.38},
+	{"react": [600, 860], "think": 24, "pos_err": 1.30, "land_err": 1.50, "temp": 1.00, "time_ms": 185.0, "help": 0.05, "bite": 0.95, "lapse": 0.79, "dawdle": 0.76},
+	{"react": [490, 700], "think": 20, "pos_err": 1.07, "land_err": 1.23, "temp": 0.71, "time_ms": 144.0, "help": 0.16, "bite": 0.84, "lapse": 0.69, "dawdle": 0.53},
 	{"react": [310, 460], "think": 10, "pos_err": 0.48, "land_err": 0.62, "temp": 0.24, "time_ms": 65.0, "help": 0.60, "bite": 0.48, "lapse": 0.32, "dawdle": 0.05},
-	{"react": [220, 300], "think": 6, "pos_err": 0.18, "land_err": 0.28, "temp": 0.07, "time_ms": 31.0, "help": 0.95, "bite": 0.26, "lapse": 0.07, "dawdle": 0.00},
-	{"react": [200, 215], "think": 4, "pos_err": 0.05, "land_err": 0.10, "temp": 0.03, "time_ms": 19.0, "help": 1.0, "bite": 0.10, "lapse": 0.00, "dawdle": 0.00}]
+	{"react": [212, 272], "think": 6, "pos_err": 0.14, "land_err": 0.22, "temp": 0.055, "time_ms": 26.5, "help": 0.96, "bite": 0.22, "lapse": 0.04, "dawdle": 0.00},
+	{"react": [200, 215], "think": 4, "pos_err": 0.05, "land_err": 0.10, "temp": 0.03, "time_ms": 17.0, "help": 1.0, "bite": 0.10, "lapse": 0.00, "dawdle": 0.00}]
 const HIST := 56
 const B = MatchSim.B
 const Act = PlayerSim.Act
