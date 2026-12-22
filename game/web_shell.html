@@ -40,7 +40,9 @@ async function verify() {
   for (const f of m.files) { if (f.path === 'index.html') continue; const r = await fetch(f.path); if (!r.ok) throw new Error(f.path); const b = await r.arrayBuffer(); if (b.byteLength !== f.size || await sha(b) !== f.sha256) throw new Error(f.path); if (/\.(wasm|pck)$/.test(f.path)) ready.set(f.path, b); done += f.size; bar.style.width = (70 * done / total) + '%'; }
   window.__digest = dir[1];
 }
-document.addEventListener('contextmenu', e => e.preventDefault()); document.addEventListener('gesturestart', e => e.preventDefault());
+document.addEventListener('contextmenu', e => e.preventDefault());
+for (const k of ['keyup', 'touchend', 'touchcancel']) window.addEventListener(k, e => { window.__rel = e.timeStamp; }, { capture: true, passive: true });   // the real moment of a release, for shot timing
+ document.addEventListener('gesturestart', e => e.preventDefault());
 (async () => {
   const miss = Engine.getMissingFeatures({ threads: $GODOT_THREADS_ENABLED });
   if (miss.length) return fail('這個瀏覽器缺少需要的功能：' + miss.join('、') + '。請用較新的 Safari 或 Chrome。');

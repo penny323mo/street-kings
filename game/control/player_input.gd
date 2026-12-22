@@ -28,6 +28,21 @@ var enabled := true
 var device := "keys"                       # keys, pad, touch
 var shoot_up_us := 0
 var shoot_was := false
+var clock: Callable                        # tests: a clock in microseconds
+var offs := PackedInt64Array()             # wall time minus tick time of the last ticks
+var tick_n := 0
+const TICK_US := 1000000.0 / 60.0
+func now_us() -> int: return clock.call() if clock.is_valid() else Time.get_ticks_usec()
+## When the input really happened: browsers stamp every event, elsewhere it is the moment it reached the game.
+func event_us() -> int:
+	if not OS.has_feature("web"): return now_us()
+	var age: Variant = JavaScriptBridge.eval("performance.now() - (window.__rel || performance.now())"); return now_us() - int(clampf(float(age), 0.0, 80.0) * 1000.0)
+## Wall time at which the current tick belongs. A slow screen runs several ticks at once, so the time of the call is not the time of the tick.
+func _tick_us() -> float:
+	tick_n += 1; offs.append(now_us() - int(tick_n * TICK_US)); if offs.size() > 40: offs.remove_at(0)
+	var lo := offs[0]
+	for x in offs: lo = mini(lo, x)
+	return lo + tick_n * TICK_US
 var skill_q := 0
 var offset_ms := 0.0                       # calibration from the settings screen
 var side_hint := 1.0                       # ball hand of the controlled player, set by the match
@@ -47,10 +62,10 @@ func _input(e: InputEvent) -> void:
 		device = "keys"
 		if e.pressed:
 			for a: String in ["k_up", "k_down", "k_left", "k_right"]: if e.physical_keycode in binds[a]: _flick({"k_up": Vector2(0, -1), "k_down": Vector2(0, 1), "k_left": Vector2(-1, 0), "k_right": Vector2(1, 0)}[a])
-		elif e.physical_keycode in binds.shoot: shoot_up_us = Time.get_ticks_usec()
+		elif e.physical_keycode in binds.shoot: shoot_up_us = event_us()
 	elif e is InputEventJoypadButton:
 		device = "pad"
-		if e.button_index == JOY_BUTTON_X and not e.pressed: shoot_up_us = Time.get_ticks_usec()
+		if e.button_index == JOY_BUTTON_X and not e.pressed: shoot_up_us = event_us()
 	elif e is InputEventJoypadMotion and absf(e.axis_value) > 0.4: device = "pad"
 	elif e is InputEventScreenTouch or e is InputEventScreenDrag: device = "touch"
 
@@ -61,6 +76,7 @@ func _flick(v: Vector2) -> void:
 	else: skill_q = Intent.Skill.SPIN
 
 func fill(it: Intent) -> void:
+	var here := _tick_us()
 	if not enabled: return
 	var m := Vector2(float(down("right")) - float(down("left")), float(down("down")) - float(down("up")))
 	var j := Vector2(Input.get_joy_axis(0, JOY_AXIS_LEFT_X), Input.get_joy_axis(0, JOY_AXIS_LEFT_Y))
@@ -88,5 +104,5 @@ func fill(it: Intent) -> void:
 				if me.t + 1 >= Moves.ideal(me) + 3: latch = 0; it.shoot = false; shoot_was = false; it.sub_ms = 0.0
 			elif latch > (45 if waiting else 14): latch = 0; it.shoot = raw_was
 	elif shoot_was and not it.shoot and shoot_up_us > 0:
-		it.sub_ms = clampf((shoot_up_us - Time.get_ticks_usec()) / 1000.0, -40.0, 0.0) - offset_ms
+		it.sub_ms = clampf((shoot_up_us - here) / 1000.0, -70.0, 20.0) - offset_ms
 	shoot_was = it.shoot

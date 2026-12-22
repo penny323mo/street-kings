@@ -6,7 +6,7 @@ func ok(c: bool, n: String, info := "") -> void:
 	done += 1
 	if not c: fails += 1; print("FAIL ", n, " ", info)
 func _initialize() -> void: SaveGame.path = "user://test_features.json"; SaveGame.data = SaveGame.DEFAULTS.duplicate(true); _go.call_deferred()
-func _go() -> void: _mine(); _code(); _assist(); _tape(); _bundle(); print("features: %d checks, %d failed" % [done, fails]); quit(1 if fails else 0)
+func _go() -> void: _mine(); _checks(); _code(); _assist(); _clock(); _tape(); _bundle(); print("features: %d checks, %d failed" % [done, fails]); quit(1 if fails else 0)
 
 func _mine() -> void:                                   # every legal character has the same budget and sane ratings
 	var sets := [[]]
@@ -24,6 +24,20 @@ func _mine() -> void:                                   # every legal character 
 	SaveGame.data.mine = {"made": true, "body": "bao", "style": 1, "traits": ["eyes"], "kit": 3, "name": 2}; var base := Roster.by_id("me"); SaveGame.data.chars["me"] = {"points": 1, "earned": 1, "up": {}}
 	ok(base.name == MyPlayer.NAMES[2] and Career.train("me", "three") and Career.rated("me").three == base.three + 1 and Roster.by_id("me").three == base.three, "my player grows, the standard form does not")
 	var a := MyPlayer.data(); SaveGame.data.mine.kit = 5; SaveGame.data.mine.name = 7; var b2 := MyPlayer.data(); ok(Roster.KEYS.all(func(k: String) -> bool: return a[k] == b2[k]), "colours and names change nothing in play")
+
+func _checks() -> void:                                 # content that was changed by hand is noticed, and a recording keeps every field of the input
+	var j: Dictionary = JSON.parse_string(SaveGame.encode(SaveGame.data)); j.body = String(j.body).replace("\"games\":", "\"games\":9"); var r := SaveGame.decode(JSON.stringify(j)); ok(not r.ok and r.why == "CHECKSUM", "an edited save is refused", str(r.get("why", "accepted")))
+	var rec := Replay.new(); rec.begin([{}], [{}], 1, {}); var rows := []; var g := RandomNumberGenerator.new(); g.seed = 2; var bad := 0
+	for t in 200:
+		var row := []
+		for i in 2:
+			var it := Intent.new(); it.move = Vector2(g.randf_range(-1, 1), g.randf_range(-1, 1)); it.sprint = g.randi() & 1; it.shoot = g.randi() & 1; it.pass_ball = g.randi() & 1; it.guard = g.randi() & 1; it.call_screen = g.randi() & 1; it.alert = g.randi() & 1
+			it.pass_kind = g.randi() % 3; it.pass_to = g.randi() % 6 - 1; it.skill = g.randi() % 6; it.sub_ms = g.randf_range(-70, 20); row.append(it)
+		rows.append(row); rec.record(row)
+	for t in 200:
+		var back := [Intent.new(), Intent.new()]; rec.intents(t, back)
+		for i in 2: bad += int(not back[i].same(rows[t][i]))
+	ok(bad == 0, "a recording keeps every field", str(bad))
 
 func _code() -> void:                                   # a code carries the whole save; damage of any kind is refused and changes nothing
 	SaveGame.data.totals.games = 41; SaveGame.data.career["0"] = 3; var c := SaveGame.to_code(); var was := JSON.stringify(SaveGame.data, "", true)
@@ -46,6 +60,25 @@ func _assist() -> void:                                 # one tap of the key: a 
 			if i == 3: key(PlayerInput.binds.shoot[0], false)
 			its[0].clear(); pi.fill(its[0]); m.step(its)
 		var s := m.events.filter(func(e: Dictionary) -> bool: return e.type == "SHOT"); ok(s.size() == 1 and s[0].tc == 1, "a tap shoots with good, not perfect timing: " + id, str(m.events.map(func(e: Dictionary) -> String: return e.type))); pi.free()
+
+func _clock() -> void:                                  # the same release is judged alike at 30, 60 and 120 pictures a second (docs/09 §4)
+	var worst := 0.0; var differ := 0; var r := RandomNumberGenerator.new(); r.seed = 6; var edges := [-66.1, -65.9, -25.1, -24.9, 0.0, 24.9, 25.1, 65.9, 66.1]
+	for i in 90:
+		var aim: float = 1000.0 + 400.0 + edges[i % 9]; var phase := r.randf() * 33.0; var got := []
+		for fps: float in [30.0, 60.0, 120.0]:
+			var pi := PlayerInput.new(); var t := {"now": 0.0}; pi.clock = func() -> int: return int(t.now * 1000.0)
+			var it := Intent.new(); var n := 0; var up := false; var res := 1e9; var frame := phase
+			key(PlayerInput.binds.shoot[0], true)
+			while frame < 2200.0 and res > 1e8:
+				if not up and frame >= aim: up = true; t.now = aim; key(PlayerInput.binds.shoot[0], false); pi.shoot_up_us = pi.event_us()
+				t.now = frame
+				while (n + 1) * 1000.0 / 60.0 <= frame - phase + 0.001:
+					n += 1; it.clear(); pi.fill(it)
+					if up and not it.shoot and res > 1e8: res = n * 1000.0 / 60.0 + it.sub_ms + phase
+				frame += 1000.0 / fps
+			got.append(res - 1400.0); worst = maxf(worst, absf(res - aim)); key(PlayerInput.binds.shoot[0], false); pi.free()
+		if Shooting.timing_class(got[0]) != Shooting.timing_class(got[1]) or Shooting.timing_class(got[1]) != Shooting.timing_class(got[2]): differ += 1
+	print("release time error at most %.2f ms, %d of 90 judged differently" % [worst, differ]); ok(worst < 0.1 and differ == 0, "timing does not depend on the frame rate", "%.2f ms, %d differ" % [worst, differ])
 
 func _tape() -> void:                                   # each finding points at something that really happened at that tick
 	var seen := 0; var bad := ""; var kinds := {}

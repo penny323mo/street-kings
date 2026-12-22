@@ -21,6 +21,11 @@ var reach := 2.5
 var jump_h := 0.6
 var radius := 0.28
 var mass := 85.0
+var grab := 2.6                    # height at which a loose ball can be taken: half body, half timing
+var slip := 1.0                    # how easily a blocker finds the ball in this finisher's hands (agility)
+var carry := 0.94                  # share of the top speed left while dribbling (handle)
+var shuffle := 0.70                # share of the top speed in a defensive stance (agility)
+var cut := 1.0                     # braking and change of direction (agility)
 # motion
 var pos := Vector2.ZERO
 var vel := Vector2.ZERO
@@ -58,8 +63,10 @@ func setup(i: int, team_: int, d: Dictionary) -> void:
 	vmax = lerpf(5.6, 7.0, (d.speed - 25) / 74.0)
 	acc = lerpf(8.4, 10.6, (d.accel - 25) / 74.0)
 	reach = d.height * 0.88 + d.wingspan * 0.46
+	grab = lerpf(reach, 2.62, 0.5)
 	jump_h = lerpf(0.42, 0.82, (d.vertical - 25) / 74.0)
 	mass = d.mass
+	carry = lerpf(0.88, 1.0, clampf((d.handle - 40) / 50.0, 0.0, 1.0)); shuffle = lerpf(0.60, 0.80, clampf((d.agility - 40) / 50.0, 0.0, 1.0)); slip = lerpf(1.12, 0.62, clampf((d.agility - 45) / 45.0, 0.0, 1.0)); cut = lerpf(0.86, 1.14, clampf((d.agility - 40) / 50.0, 0.0, 1.0))
 	radius = clampf(0.24 + 0.0018 * (mass - 70.0), 0.24, 0.34)
 
 func fwd() -> Vector2: return Court.dir(face)
@@ -86,9 +93,9 @@ func hand(up := true) -> Vector3:
 	return Vector3(p.x, y + (reach if up else data.height * 0.62), p.y)
 
 func top_speed(has_ball: bool) -> float:
-	var v := vmax * (0.94 if has_ball else 1.0) * (1.0 - 0.06 * tired())
+	var v := vmax * (carry if has_ball else 1.0) * (1.0 - 0.06 * tired())
 	if not intent.sprint or stamina <= 1.0: v *= 0.72
-	if stance: v = minf(v, vmax * 0.70)
+	if stance: v = minf(v, vmax * shuffle)
 	if slow > 0: v *= 0.45
 	return v
 
@@ -103,7 +110,7 @@ func motor(want: Vector2, look: float, turn := 14.0, brake := 11.2) -> void:
 		var dv := want - vel
 		var braking := want.length_squared() < vel.length_squared() * 0.8 and dv.dot(vel) < 0.0
 		if boost > 0: boost -= 1
-		var a := (brake if braking else acc) * (1.35 if boost > 0 else 1.0) * (0.35 if slow > 0 else 1.0) * (1.0 - 0.15 * tired())
+		var a := (brake * cut if braking else acc) * (1.35 if boost > 0 else 1.0) * (0.35 if slow > 0 else 1.0) * (1.0 - 0.15 * tired())
 		var step := dv.limit_length(a * dt)
 		vel += step
 		pos += vel * dt

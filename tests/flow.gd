@@ -27,7 +27,7 @@ func play() -> void:
 func _go() -> void:
 	main = Main.new(); root.add_child(main); await process_frame
 	ok(main.screens.current == "title", "starts at the title"); main.screens.go("menu"); await process_frame
-	for s: String in ["career", "htc", "setup", "chars", "challenges", "records", "settings", "wipe"]: main.screens.go(s); await process_frame; await process_frame; main.screens.back(); await process_frame
+	for s: String in ["career", "htc", "setup", "chars", "challenges", "records", "settings", "credits", "mine", "wipe"]: main.screens.go(s); await process_frame; await process_frame; main.screens.back(); await process_frame
 	main.screens.go("setup"); await process_frame
 	for m in [1, 2, 3]:
 		SaveGame.data.last.mode = m; main.screens.go("setup"); await process_frame; await press("開始比賽"); ok(main.run.sim.n == m, "mode", str(m)); await play(); await press("主選單")
@@ -52,6 +52,22 @@ func _go() -> void:
 		if main.run.running: main.run.tick()
 		else: await process_frame
 	ok(main.screens.current == "results" and Engine.time_scale == 1.0, "highlights return to the results"); main.to_menu()
+	# every way into a match gives two equal teams of different players, for every character
+	SaveGame.data.mine = {"made": true, "body": "chiu"}; var odd_ := ""; var starts := 0
+	for id: String in ["lok", "mika", "rocco", "imani", "chiu", "bao", "me"]:
+		SaveGame.data.last.me = id; main.screens.who = id
+		for k in 21:
+			main.screens.who = id
+			if k < 3: SaveGame.data.last.mode = k + 1; SaveGame.data.last.mates = []; main.screens.quick()
+			elif k < 15:
+				main.screens.go("stage", k - 3); starts += 0          # the screen itself replaces a character that plays for the other side
+				main.screens.play_stage(k - 3)
+			else:
+				var t3: Dictionary = main.screens.mates_for(id, 3); var hr := Career.new_run(id, t3.home.slice(1)); hr.streak = k - 15; main.start_match(Career.run_match(hr))
+			var c := main.cfg; var all: Array = c.home + c.away; var u := {}; starts += 1
+			for x: String in all: u[x] = 1
+			if c.home.size() != c.away.size() or c.home.size() != main.run.sim.n or u.size() != all.size() or c.home[0] != id and not (k >= 3 and k < 15 and id in c.away): odd_ = "%s %d %s %s" % [id, k, c.home, c.away]
+	ok(odd_ == "" and starts == 147, "all line-ups are fair", odd_); main.to_menu(); SaveGame.data.mine = {}; SaveGame.data.last.me = "lok"; await process_frame
 	# my player: make one, play as it, look at the breakdown and a clip
 	main.screens.go("chars"); await process_frame; await press("自創球員"); await press("長程炮"); ok(MyPlayer.saved().traits == ["deep"], "a trait is chosen"); await press("用這名球員"); SaveGame.data.last.mode = 2; await press("開始比賽")
 	ok(main.run.sim.players[0].data.id == "me" and main.run.sim.n == 2, "the match is played with my player"); await play()

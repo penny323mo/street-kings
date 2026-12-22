@@ -96,7 +96,7 @@ static func _lane(ai: AIDirector, m: MatchSim, p: PlayerSim, side: float) -> Dic
 			if along < 0.15: beat = 1.0
 			else:
 				var free := -lat                          # defender leaning to the other side
-				beat = clampf(0.34 + 0.55 * free + 0.045 * o.slow + 0.10 * (p.vmax - o.vmax) + (0.35 if o.act in [Act.STUMBLE, Act.STEAL, Act.BLOCK] else 0.0) + 0.12 * maxf(0.0, rel.length() - 1.6), 0.05, 0.97)
+				beat = clampf(0.34 + 0.55 * free + 0.045 * o.slow + 0.26 * (p.vmax * p.carry - o.vmax * (0.62 + 0.45 * o.shuffle)) + (0.35 if o.act in [Act.STUMBLE, Act.STEAL, Act.BLOCK] else 0.0) + 0.12 * maxf(0.0, rel.length() - 1.6), 0.05, 0.97)
 		elif along > 0.3:
 			var near_lane := absf(rel.x * u.y - rel.y * u.x)
 			var t_help := maxf(0.0, near_lane - 0.6) / 4.5
@@ -149,7 +149,7 @@ static func _decide(ai: AIDirector, m: MatchSim, q: AIDirector.Mind, p: PlayerSi
 	var tac: int = ai.tactic[p.team][0]
 	if tac > 0:
 		for o in opts: if o.k == "drive": o.u += 0.14 if tac == 2 else -0.10
-		if tac == 1 and Court.is_three(p.pos): opts[0].u += 0.12
+		if tac == 1 and Court.is_three(p.pos): opts[0].u += 0.09
 	q.why = opts; var ch := ai.pick(opts, q.L.temp)
 	if ch.k in ["drive", "pass"] and q.plan.k != "drive" and m.shot_clock > 4.0 and ai.rng.randf() < q.L.dawdle: ch = {"k": "hold"}   # beginners miss the moment
 	var old: String = q.plan.k

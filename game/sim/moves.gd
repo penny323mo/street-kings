@@ -172,7 +172,7 @@ static func _choose_finish(m: MatchSim, p: PlayerSim) -> void:
 	var side: float = float(m.db.get("hand", 1)) if m.db.has("hand") else 1.0
 	if can_dunk(p) and d < 3.7 and (drive > 2.0 or d < 1.7) and p.pos.y > -0.1 and lane > 0.72 - 0.0060 * (p.data.dunk - 40.0) and (p.intent.sprint or d < 1.7 or lane > 1.4): _start_dunk(m, p, side)
 	else: _start_layup(m, p, side)
-	m.bstate = B.HELD; m.dribble_used = true; m.hold_blend = 6
+	m.bstate = B.HELD; m.dribble_used = true; m.hold_blend = 8
 
 static func _start_layup(m: MatchSim, p: PlayerSim, side: float) -> void:
 	var a := p.pos.normalized() if p.pos.length() > 0.3 else Vector2(0, 1)

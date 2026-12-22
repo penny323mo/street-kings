@@ -46,7 +46,7 @@ func _input(e: InputEvent) -> void:
 			if held.has(e.index):
 				var h: Dictionary = held[e.index]; var d: Vector2 = p - h.o
 				if h.b == "pass": pass_kind = 1 if d.y < -5.0 * unit() else (2 if d.y > 5.0 * unit() else 0); pass_pulse = 2
-				if h.b == "shoot": owner_input.shoot_up_us = Time.get_ticks_usec()
+				if h.b == "shoot": owner_input.shoot_up_us = owner_input.event_us()
 				if h.b == "skill" and not h.used and mode == "ball": owner_input._flick(Vector2(-owner_input.side_hint, 0))
 				held.erase(e.index)
 	elif e is InputEventScreenDrag:

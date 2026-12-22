@@ -100,6 +100,8 @@ static func run_match(r: Dictionary) -> Dictionary:
 	var rng := RandomNumberGenerator.new(); rng.seed = int(r.seed) + int(r.streak) * 977
 	var home: Array = [r.me] + r.mates; var away := []
 	for x in Roster.LIST: if not x.id in home: away.append(x.id)
+	if away.size() > home.size() and r.me == MyPlayer.ID: away.erase(MyPlayer.look())          # not against a twin
+	while away.size() > home.size(): away.remove_at(rng.randi() % away.size())
 	var lv := mini(4, int(r.streak) / 2 + (1 if r.streak > 0 else 0)); var open: Array = COURT_NEED.keys().filter(court_open)
 	return {"kind": "htc", "run": r, "home": home, "away": away, "level": lv, "mate_level": 3, "boost": maxi(0, int(r.streak) - 7), "time": 120, "target": 7, "court": open[rng.randi() % open.size()], "names": ["擂主", "第 %d 隊" % (int(r.streak) + 1)]}
 static func offer(r: Dictionary) -> Array:

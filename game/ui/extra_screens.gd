@@ -6,7 +6,6 @@ func _s_chars() -> void:
 func _s_mine() -> void:
 	head("我的球員"); var a := area(); var s := MyPlayer.saved(); var x := a.position.x + 350; var y := a.position.y + 80
 	var put := func(k: String, v: Variant) -> void: s[k] = v; s.made = true; SaveGame.data.mine = s; SaveGame.store(); go("mine", k)
-	if not MyPlayer.made(): s.made = true; SaveGame.data.mine = s
 	var d := MyPlayer.data(s); char_view = CharView.new(Vector2(330, 540)); add(char_view, Vector2(a.position.x + 6, size.y - 556)); char_view.size = Vector2(330, 540); char_view.show_char(MyPlayer.ID)
 	var rows := [["name", "名字", MyPlayer.NAMES, s.name], ["body", "體型", Roster.LIST.map(func(c: Dictionary) -> String: return "%.2f 米　%d 公斤" % [c.height, c.mass]), Roster.LIST.find_custom(func(c: Dictionary) -> bool: return c.id == s.body)], ["style", "球風", MyPlayer.STYLES.map(func(c: Dictionary) -> String: return c.t), s.style], ["kit", "球衣", MyPlayer.KITS.map(func(c: Array) -> String: return c[0]), s.kit]]
 	for i in rows.size():
@@ -24,7 +23,19 @@ func _s_mine() -> void:
 	var txt := PackedStringArray()
 	for g: Array in Career.GROW + [["strength", "力量"]]: txt.append("%s %d" % [g[1], d[g[0]]])
 	lab("　".join(txt.slice(0, 7)) + "\n" + "　".join(txt.slice(7)), Vector2(x, y + 336), 20, Kit.MIST); lab("總能力 %d，任何組合都一樣。成長只能靠比賽取得。" % MyPlayer.total(d), Vector2(x, y + 408), 19, Kit.GREY)
-	btn("用這名球員", Vector2(a.end.x - 300, a.end.y - 76), func() -> void: SaveGame.data.last.me = MyPlayer.ID; who = MyPlayer.ID; SaveGame.store(); go("setup"), Vector2(300, 74), "", Kit.TEAL)
+	btn("用這名球員", Vector2(a.end.x - 300, a.end.y - 76), func() -> void: s.made = true; SaveGame.data.mine = s; SaveGame.data.last.me = MyPlayer.ID; who = MyPlayer.ID; SaveGame.store(); go("setup"), Vector2(300, 74), "", Kit.TEAL)
+
+func _s_settings() -> void:
+	super(); var a := area(); btn("製作資料", Vector2(a.end.x - 300, a.position.y + 4), func() -> void: go("credits"), Vector2(156, 48)).fsize = 20
+func _s_credits() -> void:
+	head("製作資料"); var a := area(); var t := RichTextLabel.new(); add(t, a.position + Vector2(20, 74)); t.size = a.size - Vector2(40, 84); t.focus_mode = Control.FOCUS_ALL; t.scroll_active = true
+	t.add_theme_font_override("normal_font", Kit.body); t.add_theme_font_size_override("normal_font_size", 20); t.add_text("街頭王者　原創角色、球場、音樂及音效。動作資料來自 CMU 動作捕捉資料庫，其餘來源如下。\n\n")
+	t.push_font(ThemeDB.fallback_font, 15); t.add_text(FileAccess.get_file_as_string("res://assets/licences.txt") + "\n\nGODOT ENGINE\n" + Engine.get_license_text() + "\nComponents of the engine\n")
+	for c: Dictionary in Engine.get_copyright_info():
+		for p: Dictionary in c.parts: t.add_text("%s: %s (%s)\n" % [c.name, "; ".join(p.copyright), p.license])
+	var l := Engine.get_license_info()
+	for k: String in l: t.add_text("\n" + k + "\n" + l[k] + "\n")
+	t.pop(); t.gui_input.connect(func(e: InputEvent) -> void: var b := t.get_v_scroll_bar(); b.value += (float(e.is_action_pressed("ui_down", true)) - float(e.is_action_pressed("ui_up", true))) * 80.0)
 
 func _s_tape() -> void:
 	var r: Dictionary = ctx; head("賽後拆解"); var a := area(); var y := a.position.y + 96; var l: Array = r.tape
@@ -45,4 +56,5 @@ func back() -> void:
 	match current:
 		"mine": main.sound.play("ui_back", 0.6); who = MyPlayer.ID; go("chars")
 		"tape": go("results", ctx)
+		"credits": go("settings")
 		_: super()

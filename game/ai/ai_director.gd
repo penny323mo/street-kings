@@ -2,11 +2,11 @@ class_name AIDirector
 extends RefCounted
 ## Produces an Intent for every player that is not human. Level changes perception, reaction, choice and timing only (docs/08 §6).
 const LEVELS := [
-	{"react": [560, 820], "think": 18, "pos_err": 1.00, "land_err": 1.30, "temp": 0.80, "time_ms": 95.0, "help": 0.20, "bite": 0.85, "lapse": 0.55, "dawdle": 0.65},
-	{"react": [420, 600], "think": 13, "pos_err": 0.65, "land_err": 0.85, "temp": 0.42, "time_ms": 68.0, "help": 0.50, "bite": 0.65, "lapse": 0.44, "dawdle": 0.00},
-	{"react": [280, 420], "think": 9, "pos_err": 0.35, "land_err": 0.50, "temp": 0.19, "time_ms": 46.0, "help": 0.80, "bite": 0.45, "lapse": 0.13, "dawdle": 0.00},
-	{"react": [220, 300], "think": 6, "pos_err": 0.18, "land_err": 0.28, "temp": 0.08, "time_ms": 32.0, "help": 0.95, "bite": 0.28, "lapse": 0.06, "dawdle": 0.00},
-	{"react": [200, 220], "think": 5, "pos_err": 0.08, "land_err": 0.14, "temp": 0.04, "time_ms": 23.0, "help": 1.0, "bite": 0.15, "lapse": 0.02, "dawdle": 0.00}]
+	{"react": [600, 860], "think": 24, "pos_err": 1.30, "land_err": 1.50, "temp": 1.00, "time_ms": 170.0, "help": 0.05, "bite": 0.95, "lapse": 0.75, "dawdle": 0.70},
+	{"react": [450, 640], "think": 18, "pos_err": 0.95, "land_err": 1.10, "temp": 0.60, "time_ms": 122.0, "help": 0.25, "bite": 0.76, "lapse": 0.60, "dawdle": 0.38},
+	{"react": [310, 460], "think": 10, "pos_err": 0.48, "land_err": 0.62, "temp": 0.24, "time_ms": 65.0, "help": 0.60, "bite": 0.48, "lapse": 0.32, "dawdle": 0.05},
+	{"react": [220, 300], "think": 6, "pos_err": 0.18, "land_err": 0.28, "temp": 0.07, "time_ms": 31.0, "help": 0.95, "bite": 0.26, "lapse": 0.07, "dawdle": 0.00},
+	{"react": [200, 215], "think": 4, "pos_err": 0.05, "land_err": 0.10, "temp": 0.03, "time_ms": 19.0, "help": 1.0, "bite": 0.10, "lapse": 0.00, "dawdle": 0.00}]
 const HIST := 56
 const B = MatchSim.B
 const Act = PlayerSim.Act
@@ -48,7 +48,7 @@ func setup(m: MatchSim, levels: Array, seed_: int) -> void:
 		q.man = m.matchup(p).id
 		minds.append(q)
 
-func _new_react(q: Mind) -> void: q.react = int(rng.randf_range(q.L.react[0], q.L.react[1]) * 0.06 * (1.0 - 0.05 * q.chem))
+func _new_react(q: Mind) -> void: q.react = maxi(12, int(rng.randf_range(q.L.react[0], q.L.react[1]) * 0.06 * (1.0 - 0.05 * q.chem)))          # nobody reacts faster than 200 ms
 
 ## How far the on-ball defender backs off (+) or steps up (-): the team instruction plus what this attacker has shown so far.
 func shade(m: MatchSim, id: int, team: int, level: int) -> float:
