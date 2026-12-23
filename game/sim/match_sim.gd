@@ -142,6 +142,7 @@ func _live() -> void:
 		Moves.update(self, p)
 		if phase != Phase.LIVE: break        # a whistle ends the play at once
 	for p in players: if p.info.has("new"): p.info.erase("new"); emit("QUEUED", p.id, {"what": p.info.k})
+	if owner >= 0 and not practice: BallPlay.mind_the_line(players[owner])
 	_separate()
 	if phase != Phase.LIVE: _loose_physics(); return
 	BallPlay.update(self)

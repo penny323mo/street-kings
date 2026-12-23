@@ -397,19 +397,19 @@
  },
  "fonts/num.ttf": {
   "size": 29836,
-  "sha256": "60974ae926be06bc9436ccce33ce0d75bc4aefcfddd6c1495dade6b12ee31790",
+  "sha256": "6f814dc8b74c73611f697e441dfef5384a85062b89ff63a698104d5f63f3fa52",
   "source": "Anton / Barlow Condensed (Google Fonts), subset",
   "licence": "SIL OFL 1.1"
  },
  "fonts/ui.ttf": {
   "size": 190692,
-  "sha256": "7cbd29f767443ec141b1e53f5e400ac1bedd8d83e510225712ecd05f8e450b3b",
+  "sha256": "b6f453ea2170bc5b9a079733cd92113efee9a3006999e1556cd5d776fa3f2908",
   "source": "Noto Sans TC (Google Fonts), subset",
   "licence": "SIL OFL 1.1"
  },
  "fonts/ui_bold.ttf": {
   "size": 190472,
-  "sha256": "90a57c34d232d19e345a13f959fd70d66fe3783418f045574a208ccdb63fe697",
+  "sha256": "5bcfd7e7eb33d1e9546398c36265a65d4ee3441bc748673a8ccfb70eb2a04f03",
   "source": "Noto Sans TC (Google Fonts), subset",
   "licence": "SIL OFL 1.1"
  },

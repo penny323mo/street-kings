@@ -141,10 +141,24 @@ func _phantom() -> void:
 func _style() -> void:
 	var sum := 0.0; for j in [0, 2, 4]: sum += Footwork.BIG[j]
 	ok(sum / 3.0 >= 1.25 and Footwork.WIDE >= 1.2, "R10 moves are played a quarter bigger", "trunk x%.2f, steps to the side x%.2f" % [sum / 3.0, Footwork.WIDE])
+## R11: nobody gives the ball away by walking, dancing or stepping back over a line; a sprint still can.
+func _lines() -> void:
+	var out := []; var fast := 0
+	for way: Vector2 in [Vector2(1, 0), Vector2(-1, 0), Vector2(0, 1), Vector2(0, -1)]:
+		for how: String in ["walk", "move", "back", "sprint"]:
+			var at := Vector2(4.6 * way.x, (Court.Z_TOP - 2.6 if way.y > 0.0 else Court.Z_BASE + 2.6) if way.y != 0.0 else 5.0); if way.y < 0.0: at.x = 5.0
+			var m := duel(who("lok"), who("rocco"), at, Vector2(-at.x, 3.0), 4); var p := m.players[0]; BallPlay.start_dribble(m, p); var its := [Intent.new(), Intent.new()]; var lost := false
+			for i in 150:
+				its[0].move = way; its[0].sprint = how == "sprint"; its[0].skill = Intent.Skill.HOP if how == "move" and i % 24 == 5 else (Intent.Skill.STEPBACK if how == "back" and i % 40 == 5 else Intent.Skill.NONE); m.step(its)
+				for e: Dictionary in m.events: lost = lost or e.type == "OUT"
+				m.events.clear(); if lost: break
+			if how == "sprint": fast += int(lost)
+			elif lost: out.append([how, way])
+	ok(out.is_empty() and fast == 4, "R11 only a sprint carries the ball over a line", "out %s, sprints out %d of 4" % [out, fast])
 func _go() -> void:
 	var only := OS.get_cmdline_user_args()          # two halves for all.sh: "body" and "shots"
 	if only.has("shots"): _shots(); print("realism: %d failed" % bad); quit(1 if bad else 0); return
-	_finishes(); await _phantom(); _style()
+	_finishes(); await _phantom(); _style(); _lines()
 	_lunges(); _bodies(); _picks(); _steps()
 	if not only.has("body"): _shots()
 	print("realism: %d failed" % bad); quit(1 if bad else 0)

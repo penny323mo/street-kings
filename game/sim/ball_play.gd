@@ -75,6 +75,15 @@ static func dribble_height(m: MatchSim, p: PlayerSim) -> float:
 		for o in m.opp_team(p.team): if o.pos.distance_to(p.pos) < 1.7: h *= 0.84; break
 	return h
 
+## A man with the ball sees the line: walking, dribble moves and steps back stop in front of it. Only a sprint or a bump carries him over (CR-026 R11).
+static func mind_the_line(p: PlayerSim) -> void:
+	if (p.air or p.intent.sprint) and not p.act in PlayerSim.DRIBBLES: return
+	if absf(p.pos.x) > Court.HALF_W - 1.6: p.vel.x = minf(p.vel.x * signf(p.pos.x), maxf(Court.HALF_W - 0.30 - absf(p.pos.x), 0.0) * 7.0) * signf(p.pos.x)
+	if p.pos.y > Court.Z_TOP - 1.6: p.vel.y = minf(p.vel.y, maxf(Court.Z_TOP - 0.30 - p.pos.y, 0.0) * 7.0)
+	elif p.pos.y < Court.Z_BASE + 1.2: p.vel.y = maxf(p.vel.y, -maxf(p.pos.y - Court.Z_BASE - 0.30, 0.0) * 7.0)
+	if absf(p.pos.x) > Court.HALF_W - 0.30 and absf(p.pos.x) > absf(p.was.x): p.pos.x = p.was.x
+	if p.pos.y > Court.Z_TOP - 0.30 and p.pos.y > p.was.y or p.pos.y < Court.Z_BASE + 0.30 and p.pos.y < p.was.y: p.pos.y = p.was.y
+
 static func hand_local(p: PlayerSim, hand: int) -> Vector2:          # right, forward
 	var sp := p.vel.length()
 	return Vector2((0.46 if p.act in [Act.CROSS, Act.SIDE] and not p.info.get("wait", false) else 0.35) * hand, 0.27 + 0.038 * minf(sp, 6.0))

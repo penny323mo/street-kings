@@ -21,7 +21,7 @@ func _alone(quick: Dictionary) -> void:
 		var out := {}; var pressed := {}
 		for mode: String in ["ball", "def"]:
 			main.touch.mode = mode; var up := []; var got := []
-			for k: String in TouchControls.NAMES:
+			for k: String in main.touch.spots():
 				if main.touch.label(k) != "": up.append(k)
 				main.touch.let_go(); put(5, main.touch.spots()[k][0], true); for h: Dictionary in main.touch.held.values(): got.append(h.b)
 				put(5, main.touch.spots()[k][0], false)
