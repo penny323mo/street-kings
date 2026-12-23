@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-24 00:58 UTC+8",
+ "updated": "2026-12-24 01:29 UTC+8",
  "phase": 7,
  "first_commit": "2026-12-22T07:13:01+08:00",
  "requirements": {
@@ -17,11 +17,11 @@
  "built_awaiting_people_or_device": 24,
  "partly_met": 22,
  "open": 1,
- "task": "rc.19（電腦球員不再急推急煞）上線；其後補量度平衡和難度",
- "next": "KI-64 轉身腳滑、側行和後退動作",
+ "task": "rc.20（側滑步、斜行、後退）上線；其後逐樣檢查傳接球、籃板、封阻",
+ "next": "平衡和難度結果；減少網頁版運算時間",
  "blockers": "iPhone 真機；Xcode；真人測試",
- "reported": "2026-12-24 01:10",
- "next_report": "2026-12-24 01:40",
- "build": "v1.0.0-rc.19",
- "commit": "8e28fa5"
+ "reported": "2026-12-24 01:35",
+ "next_report": "2026-12-24 02:05",
+ "build": "v1.0.0-rc.20",
+ "commit": "dc7d42d"
 }

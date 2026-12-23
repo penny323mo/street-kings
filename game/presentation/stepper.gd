@@ -38,7 +38,7 @@ func follow(sole: Array, toes: Array[float], c: Vector2, pos: Vector2, fw: Vecto
 		if s.is_empty(): at[k].y = floor_y; continue
 		var o: Vector3 = at[1 - k]; var far := smoothstep(0.18, 0.36, (pos + mid).distance_to(Vector2(o.x, o.z))) if sp < 1.0 else 0.0          # the other foot does not carry him: this one comes down sooner
 		s.t += dt * (1.0 + far); var q := clampf(s.t / s.d, 0.0, 1.0)
-		if not s.has("to") or q < 0.62: var h: Vector2 = home[k] + v * (float(s.d) - float(s.t) + STRIDE); s["to"] = Vector3(h.x, floor_y, h.y); s["y1"] = toes[k]          # the last part of a step no longer changes its mind
+		if not s.has("to") or q < 0.62: var h: Vector2 = home[k] + v * (float(s.d) - float(s.t) + STRIDE); var sg := 1.0 if k == 1 else -1.0; var o2 := Vector2(o.x, o.z) if swing[1 - k].is_empty() else home[1 - k]; h += rt * sg * maxf(wide * 1.25 - (h - o2).dot(rt) * sg, 0.0); s["to"] = Vector3(h.x, floor_y, h.y); s["y1"] = toes[k]          # the last part of a step no longer changes its mind
 		var from: Vector3 = s.from; var to: Vector3 = s.to; var e: float = smoothstep(0.0, 0.92, q); at[k] = from.lerp(to, e); at[k].y = lerpf(from.y, floor_y, e) + (0.0 if s.has("down") else clampf(from.distance_to(to) * 0.22, 0.025, 0.085) * sin(PI * minf(q / 0.96, 1.0)))
 		at[k].y = maxf(at[k].y, floor_y + clampf(Vector2(to.x - at[k].x, to.z - at[k].z).length() * 1.2, 0.0, 0.018))          # over the floor until he is there, then down: it does not scrape in
 		yaw[k] = lerp_angle(s.y0, s.y1, e)
