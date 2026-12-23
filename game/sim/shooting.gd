@@ -49,6 +49,29 @@ static func launch(from: Vector3, target: Vector3, extra := 4.0) -> Vector3:
 	f /= l
 	return Vector3(f.x * v * c, v * sin(th), f.y * v * c)
 
+## A lay-up is laid over the iron, not thrown at the sky: the top of its way is `over` above the ring, and higher only as far as it needs to clear the iron on the way up (CR-029 D1).
+static func lay(from: Vector3, target: Vector3, over: float) -> Vector3:
+	var a := maxf(over, from.y - target.y + 0.04); var clear := Court.R + Court.TUBE; var v := Vector3.ZERO
+	while true:
+		var vy := sqrt(2.0 * Court.G * (target.y + a - from.y)); var t := vy / Court.G + sqrt(2.0 * a / Court.G)
+		v = Vector3((target.x - from.x) / t, vy, (target.z - from.z) / t); if a >= 1.1: break
+		var steep := sqrt(2.0 * Court.G * a) > 0.95 * Vector2(v.x, v.z).length()          # flatter than this the ring is too narrow for the ball
+		var s := vy / Court.G - sqrt(2.0 * maxf(target.y + a - Court.HOOP_Y - clear, 0.0) / Court.G); if steep and (from.y > Court.HOOP_Y + clear or a >= 0.80 or Vector2(from.x + v.x * s, from.z + v.z * s).length() > Court.RIM_C + 0.105): break
+		a += 0.04
+	return v
+
+## The same off the glass: the lowest way over the side of the ring to the board and down through the hoop. ZERO when there is none from here.
+static func bank(from: Vector3, target: Vector3) -> Vector3:
+	var zb := Court.BOARD_Z + Court.R; if from.z < zb + 0.35: return Vector3.ZERO
+	for k in 14:
+		var t1 := 0.24 + 0.03 * k; var vz := (zb - from.z) / t1; var t := t1 + (target.z - zb) / (-vz * Court.E_BOARD); var v := Vector3((target.x - from.x) / t, (target.y - from.y) / t + 0.5 * Court.G * t, vz)
+		var hit := from.y + v.y * t1 - 0.5 * Court.G * t1 * t1; if hit < Court.HOOP_Y + 0.20 or Court.G * t - v.y < maxf(1.2, 0.9 * Vector2(v.x, vz * Court.E_BOARD).length()): continue
+		if hit > Court.BOARD_Y1 - 0.25 or absf(from.x + v.x * t1) > 0.62: return Vector3.ZERO
+		var free := true
+		for i in 24: var s := t1 * (i + 1) / 24.0; free = free and BallSolver.d_rim(Vector3(from.x + v.x * s, from.y + v.y * s - 0.5 * Court.G * s * s, from.z + vz * s)) > 0.006
+		if free: return v
+	return Vector3.ZERO
+
 ## Velocity that reaches target after exactly t seconds.
 static func timed(from: Vector3, target: Vector3, t: float) -> Vector3:
 	var v := (target - from) / t

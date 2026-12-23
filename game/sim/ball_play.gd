@@ -2,7 +2,8 @@ class_name BallPlay
 ## Everything that may change the ball state or its owner: dribble cycle, hold, pass, shot, claims (docs/07 §4, §6, §7).
 const Act = PlayerSim.Act
 const B = MatchSim.B
-const LAYUP_ARC := 23.0            # degrees above the lowest-energy arc; flatter lay-ups hit the rim from below
+const OVER := {"tip": 0.16, "put": 0.16, "power": 0.26, "overhand": 0.30, "spin": 0.30, "finger": 0.32, "scoop": 0.34, "reverse": 0.36, "hook": 0.90, "floater": 0.80}          # how far above the ring a finish goes, m: a real one just clears the iron; only the two that are meant to go over a tall man are lobbed
+const GLASS := ["overhand", "power", "spin"]          # laid against the board when he comes from the side
 
 # ---------------------------------------------------------------- held and dribbled ball
 static func hold_point(p: PlayerSim) -> Vector3:
@@ -216,7 +217,9 @@ static func release_shot(m: MatchSim, p: PlayerSim, ms: float) -> void:
 	if kind == Act.LAYUP:
 		sg = 0.054 * feel[0] * Shooting.skill((p.data.layup + p.data.rebound) * 0.5 if p.info.has("put") else p.data.layup) * [0.85, 1.0, 1.35][tc] * (1.0 + lerpf(4.4, 2.8, clampf((p.data.control - 60) / 25.0, 0.0, 1.0)) * c) * (1.0 + 0.35 * p.tired()) * (1.0 + 0.12 * maxf(0.0, d - 1.2)) * (1.12 if p.info.has("ct") else 1.0) * steady(p.fed(m.tick), c)
 		target = Shooting.apply_error(from, target, sg * Shooting.trunc_gauss(m.rng), sg * 0.8 * Shooting.trunc_gauss(m.rng))
-		v = Shooting.launch(from, target, 13.0 if p.info.has("put") else 15.0 if p.info.get("st", "") == "hook" else LAYUP_ARC)          # a miss is touched on, not laid up again
+		var st: String = "put" if p.act == Act.DUNK or p.info.has("put") else p.info.get("st", "overhand"); v = Vector3.ZERO
+		if st in GLASS and Court.flat(from).length() < 1.5 and absf(from.x) > 0.40 * Court.flat(from).length() and from.z > 0.10: v = Shooting.bank(from, target)
+		if v == Vector3.ZERO: v = Shooting.lay(from, target, OVER.get(st, 0.30))
 		if beneath(from, Court.RIM_C):                    # no way in from below: the top of its flight is the underside of the iron
 			var out := (Court.flat(from) if Court.flat(from).length() > 0.02 else p.pos).normalized() * (Court.RIM_C + 0.10); var vy := sqrt(2.0 * Court.G * maxf(Court.HOOP_Y - Court.R - Court.TUBE - from.y, 0.03))
 			v = Court.up((out - Court.flat(from)) * Court.G / vy, vy)

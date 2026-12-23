@@ -168,7 +168,7 @@ func bodies(sim: MatchSim, chars: Array, dt: float) -> void:
 		elif s[3] <= 0.0:
 			var cut: float = (Vector2(s[0]) - p.vel).length() / dt
 			if cut > 17.0 and (s[0] as Vector2).length() > 2.6: s[3] = 0.22; var w := Vector3(s[0].x, 0, s[0].y).normalized(); dust(at + w * 0.2, 4, 1.7, 0.17, w * 0.8)          # soles bite
-			elif sp > 5.3: s[3] = 0.115; var w := v / sp; dust(at - w * 0.25, 1, 0.7, 0.14, -w); if sp > 6.0: line(at - w * 0.5 + Vector3(randf_range(-0.3, 0.3), randf_range(0.4, 1.5), randf_range(-0.3, 0.3)), w * 0.32, w * 1.2, 0.011, Color(1, 1, 1, 0.38), 0.22)
+			elif sp > 5.3: s[3] = 0.115; var w := v / sp; dust(at - w * 0.25, 1, 0.7, 0.14, -w)
 		s[0] = p.vel; s[1] = p.air
 
 func step(b: Vector3, cam: Camera3D, dt: float) -> void:
