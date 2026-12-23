@@ -34,7 +34,7 @@
 | Stick | 移動 | 跑位 | 移動；自動保持面向對手 | 追球 |
 | SHOOT | 按住準備、放手出手；近框按推桿方向選上籃／入樽 | 要求 alley-oop（後續） | Contest／Block（輕按舉手，向上掃跳） | 起跳搶籃板 |
 | PASS | 輕按：最佳目標；按住＋推桿：指定方向；向上掃：lob；向下掃：bounce | 要球 | Steal | 撥球 |
-| SKILL | 掃方向：左右＝crossover、下＝step-back、上＝hesitation、圓弧＝spin | 按住＝設擋 | 按住＝防守站姿 | Box-out |
+| SKILL | 掃方向：左右＝crossover、下＝step-back、上＝hesitation、圓弧＝spin | 按住＝設擋 | 按住＝防守站姿；放開推桿時自動跟住自己的對手（CR-029 A6） | Box-out |
 | CALL | 呼叫掩護 | 指示隊友單打／重組 | 呼叫換防／協防 | — |
 | SPRINT | 突破加速 | 空切 | 追防 | 追球 |
 

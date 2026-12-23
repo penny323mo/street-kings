@@ -8,7 +8,7 @@ func ok(c: bool, what: String, note := "") -> void:
 	print("%s  %s  %s" % ["PASS" if c else "FAIL", what, note])
 func _init() -> void:
 	var a := OS.get_cmdline_user_args(); var only: String = a[0] if a.size() > 0 else ""
-	for k: String in ["oop", "tip", "hook", "pass", "block", "bull", "ai"]: if only == "" or only == k: call("_" + k)
+	for k: String in ["oop", "tip", "hook", "pass", "block", "bull", "under", "lay", "ai"]: if only == "" or only == k: call("_" + k)
 	print("plays: %d checks, %d failed" % [n_ok + n_bad, n_bad]); quit(1 if n_bad else 0)
 
 static func stage(home: Array, away: Array, at: Array, sd: int) -> MatchSim:
@@ -159,6 +159,55 @@ func _bull() -> void:
 					var o := a.radius + b.radius - a.pos.distance_to(b.pos); n += int(o > -0.06)
 					if o > worst and absf(a.y - b.y) < 1.2: worst = o; who = "%s off %.2f back %.1f tick %d" % [id, off, back, t]
 	ok(n > 0 and worst < 0.06, "KI-41 a charge throws the man aside", "deepest overlap %.1f cm (%s), %d ticks of contact" % [worst * 100.0, who, n])
+
+## CR-029 D1 (Owner, 2026-12-23): a lay-up is laid over the iron or against the glass, not thrown over the top of the board.
+func _lay() -> void:
+	var hoop := Vector3(0, Court.HOOP_Y, 0); var miss := 0; var n := 0; var glass := 0; var off := 0
+	for d: float in [0.46, 0.6, 0.8, 1.0, 1.4]: for y: float in [2.45, 2.7, 2.9, 3.1, 3.3]: for a: float in [0.0, 0.5, 0.9, 1.2, -0.7, -1.2]:
+		var f := Vector3(sin(a) * d, y, cos(a) * d)
+		for v: Vector3 in [Shooting.lay(f, hoop, 0.30), Shooting.bank(f, hoop)]:
+			if v == Vector3.ZERO: continue
+			var b := BallSolver.new(); b.pos = f; b.vel = v; b.gate.reset(f); n += 1; glass += int(v == Shooting.bank(f, hoop)); for i in 150: b.step(1.0 / 120.0); if b.gate.scored: break
+			miss += int(not b.gate.scored); if v == Shooting.bank(f, hoop): off += int(not b.hit_board)
+	ok(miss <= n / 50 and glass > 60 and off == 0, "without an error it drops, straight or off the glass", "%d of %d missed, %d off the glass" % [miss, n, glass])
+	var tops := []; var boards := 0; var laid := 0; var made := 0
+	for g in 16:
+		var m := MatchSim.new(); var ai := AIDirector.new(); var L := Roster.LIST; m.setup([L[0], L[2], L[4]], [L[1], L[3], L[5]], 7000 + g, {"target": 21}); ai.setup(m, [2, 2, 2, 2, 2, 2], 7100 + g); var its := []; for i in 6: its.append(Intent.new())
+		var fly := false; var top := 0.0
+		while m.phase != MatchSim.Phase.OVER and m.tick < 40000:
+			ai.think(m, its); m.step(its)
+			for e: Dictionary in m.events:
+				if e.type == "SHOT": fly = e.kind == Act.LAYUP and m.players[e.who].act == Act.LAYUP and not str(e.st) in ["floater", "hook", "tip"] and not m.players[e.who].info.has("ct"); top = m.ball.pos.y; laid += int(fly)
+				elif e.type == "BASKET" and fly: made += 1
+			if fly: top = maxf(top, m.ball.pos.y); if m.bstate != MatchSim.B.SHOT or m.shot.get("board", false) or m.shot.get("rim", false): fly = false; tops.append(top - Court.HOOP_Y); boards += int(m.shot.get("board", false))
+			m.events.clear()
+	tops.sort(); var mid: float = tops[tops.size() / 2]; var most: float = tops[int(tops.size() * 0.95)]
+	ok(tops.size() > 60 and mid > 0.15 and mid < 0.45, "the ball goes a hand's breadth over the ring", "half of them under %.2f m, of %d" % [mid, tops.size()]); ok(most < 0.80, "none is thrown over the top of the board, 0.90 m above the ring", "19 of 20 under %.2f m, the highest %.2f" % [most, tops[-1]]); ok(boards * 100 >= laid * 15, "some are laid against the glass", "%d of %d" % [boards, laid])
+
+## CR-029 (KI-43): under the ring there is no way in. The ball leaves the hand at a speed a hand can give, and it never goes up through the net.
+func _under() -> void:
+	var top := 0.0; var where := Vector2.ZERO; var bad := 0
+	for i in 700: for j in 20: for e: float in ([4.0, 13.0, 23.0] if i < 300 else [4.0]): var from := Vector3(i * 0.01, 1.5 + j * 0.1, 0.0); var v := Shooting.launch(from, Vector3(0, Court.HOOP_Y, 0), e); bad += int(not v.is_finite()); if v.length() > top: top = v.length(); where = Vector2(from.x, from.y)
+	ok(bad == 0 and top < 12.5, "no throw from anywhere is faster than a man can throw", "%.1f m/s from %s" % [top, where])
+	var through := 0; var lost := 0; var n := 0
+	for i in 60:
+		var m := stage(["lok"], ["bao"], [Vector2(0.3, 0.6), Vector2(-6, 8)], i + 1); var p := m.players[0]; var a := TAU * i / 60.0; var l := 0.02 + 0.20 * (i % 7) / 6.0
+		p.pos = Vector2(cos(a), sin(a)) * (l + 0.27); p.start(Act.LAYUP, {"takeoff": 0, "rel": 1, "side": 1.0, "v": Vector2.ZERO, "h": 0.5, "spot": p.pos, "assist": -1, "feet": p.pos, "tap": true, "st": "overhand", "lost": true})
+		m.ball.pos = Vector3(cos(a) * l, 2.45 + 0.05 * (i % 9), sin(a) * l); BallPlay.release_shot(m, p, 50.0); n += 1; var was := m.ball.pos
+		for k in 60:
+			m.ball.step(Court.TICK)
+			if m.ball.invalid: lost += 1; break
+			if was.y < Court.HOOP_Y and m.ball.pos.y >= Court.HOOP_Y and Court.flat(m.ball.pos).length() < Court.RIM_INNER: through += 1; break
+			was = m.ball.pos
+	ok(lost == 0, "the ball never breaks loose from the world", "%d of %d" % [lost, n]); ok(through == 0, "it does not go up through the ring", "%d of %d" % [through, n])
+	Finish.force = "reverse"; var under := 0; var rev := 0
+	for i in 60:
+		var r := RandomNumberGenerator.new(); r.seed = i; var sx := 1.0 if i % 2 else -1.0; var m := stage(["lok"], ["bao"], [Vector2(sx * r.randf_range(0.9, 3.0), r.randf_range(-0.6, 1.2)), Vector2(-6 * sx, 8)], i + 1); var p := m.players[0]; p.vel = -p.pos.normalized() * r.randf_range(1.0, 6.0); Moves._start_layup(m, p, sx); var its := [Intent.new(), Intent.new()]
+		for k in 90:
+			var at := m.ball.pos; m.step(its)
+			if m.events.any(func(e: Dictionary) -> bool: return e.type == "SHOT"): rev += 1; under += int(Court.flat(at).length() < 0.35 and at.y < Court.HOOP_Y); break
+			m.events.clear()
+	Finish.force = ""; ok(rev >= 50 and under <= rev / 20, "a reverse lay-up is let go on the far side, not under the ring", "%d of %d" % [under, rev])
 
 func _ai() -> void:
 	var a := OS.get_cmdline_user_args(); var c := {}; var t := 0; var mat := 10; var g0: int = int(a[1]) if a.size() > 1 else 0          # plays.gd -- ai 10: the next ten matches

@@ -17,12 +17,14 @@ part quality "$G" --headless --path game -s ../tests/quality.gd
 part features "$G" --headless --path game -s ../tests/features.gd
 part rules "$G" --headless --path game -s ../tests/rules.gd
 part flow "$G" --headless --path game -s ../tests/flow.gd
+part combo "$G" --headless --path game -s ../tests/combo.gd
 part basics "$G" --headless --path game -s ../tests/basics.gd
 part anim "$G" --headless --path game -s ../tests/anim_contact.gd
 part anatomy python3 tests/anatomy.py
 part spectacle "$G" --headless --path game -s ../tests/spectacle.gd
 part plays python3 tests/plays.py
 part hype "$G" --headless --path game -s ../tests/hype.gd
+part arc "$G" --headless --path game -s ../tests/arc.gd
 part feel "$G" --headless --path game -s ../tests/feel.gd
 for n in 1 2 3 4 5; do part depth$n "$G" --headless --path game -s ../tests/play_depth.gd -- $n; done
 part accsim "$G" --headless --path game -s ../tests/accept_sim.gd -- only=core004,core008,phys005,phys008,phys009,phys010,input004,anim007,anim008,pad,pause,tov,lastfoul
@@ -35,10 +37,10 @@ for n in 1 2 3; do part sim$n python3 tests/sim_stats.py matches=120 jobs=2 n=$n
 [ -d ../builds/site/b ] && part web node tests/web.mjs
 wait
 if [ "$1" = "--long" ]; then
-  part mutants python3 tests/mutants.py; wait; part accept_big python3 tests/accept.py; wait; part ladder python3 tests/ai_ladder.py matches=1600; wait; part acceptai python3 tests/accept_ai.py matches=1400; wait; part balance python3 tests/balance.py matches=350; wait
+  part mutants python3 tests/mutants.py; wait; part accept_big python3 tests/accept.py; wait; part ladder python3 tests/ai_ladder.py matches=1600; wait; part ladder11 python3 tests/ai_ladder.py matches=1600 near target=11; wait; part acceptai python3 tests/accept_ai.py matches=1400; wait; part balance python3 tests/balance.py matches=350; wait
   for n in 1 2 3; do part soak$n python3 tests/sim_stats.py matches=400 jobs=3 n=$n seed=$((n * 13)); done; wait
 fi
 bad=0; for f in "$L"/*.rc; do n=$(basename "$f" .rc); r=$(cat "$f"); s=PASS
   grep -qE 'SCRIPT ERROR|Parse Error' "$L/$n.log" && r=1            # a script error must never hide behind exit 0
-  [ "$r" = 0 ] || { s=FAIL; bad=1; }; printf '%-8s %s  %s\n' "$n" "$s" "$(grep -E '^((PASS|FAIL) open|unit|accept|accept_sim|feel|spectacle|plays|hype|basics|play_depth|leak:|quality|l10n|app_defects|features|rules|balance|mutants|flow|anim|anatomy|assets|docs|web|matches|L4 beats L0)|failed|PASS' "$L/$n.log" | tail -1 | cut -c1-110)"; done
+  [ "$r" = 0 ] || { s=FAIL; bad=1; }; printf '%-8s %s  %s\n' "$n" "$s" "$(grep -E '^((PASS|FAIL) open|unit|accept|accept_sim|feel|spectacle|plays|hype|arc|combo|basics|play_depth|leak:|quality|l10n|app_defects|features|rules|balance|mutants|flow|anim|anatomy|assets|docs|web|matches|L4 beats L0)|failed|PASS' "$L/$n.log" | tail -1 | cut -c1-110)"; done
 exit $bad

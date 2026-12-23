@@ -65,14 +65,22 @@ func _place() -> void:
 	for id: String in Stage.COURTS:
 		var st := Stage.new().build(id); root.add_child(st); await process_frame; var kinds := {}; var m := Stage._mesh("res://assets/env/%s.stg" % id)
 		var a: Array = (m.live as ArrayMesh).surface_get_arrays(0); for uv: Vector2 in a[Mesh.ARRAY_TEX_UV]: kinds[int(uv.y + 0.001)] = true
-		kinds.erase(0); ok(kinds.size() >= 4, "%s: only %s move" % [id, kinds.keys()]); ok(not kinds.keys().any(func(k: int) -> bool: return k > 9), "%s: unknown movement %s" % [id, kinds.keys()])
+		kinds.erase(0); ok(kinds.size() >= 4, "%s: only %s move" % [id, kinds.keys()]); ok(not kinds.keys().any(func(k: int) -> bool: return k > 10), "%s: unknown movement %s" % [id, kinds.keys()])
 		var c: Array = (m.crowd as ArrayMesh).surface_get_arrays(0); var who := {}; var cu: PackedFloat32Array = c[Mesh.ARRAY_CUSTOM0]; var uvs: PackedVector2Array = c[Mesh.ARRAY_TEX_UV]
 		for i in uvs.size(): var d := Vector3(cu[i * 3], cu[i * 3 + 1], cu[i * 3 + 2]).length(); who[uvs[i]] = maxf(who.get(uvs[i], 0.0), d)
 		ok(who.size() == st.spots.size() and who.size() >= 25, "%s: %d people, %d heads known" % [id, who.size(), st.spots.size()]); ok(who.values().min() > 0.35 and who.values().max() < 2.2, "%s: a hand travels %.2f to %.2f m to the second pose" % [id, who.values().min(), who.values().max()])
-		for q: Array in [[{"type": "BASKET", "pts": 3, "kind": PlayerSim.Act.SHOT}, 2.0, 0.9], [{"type": "BASKET", "pts": 2, "kind": PlayerSim.Act.LAYUP}, 0.0, 0.4], [{"type": "BLOCK"}, 3.0, 0.7], [{"type": "GAME_OVER"}, 7.0, 0.9]]:
-			st.beat = 0.0; st.led_t = 9.0; st.led_mat.set_shader_parameter("row", 0.0); st.event(q[0]); ok(st.led_mat.get_shader_parameter("row") == q[1] and st.beat >= q[2], "%s: %s gives row %s, noise %.2f" % [id, q[0], st.led_mat.get_shader_parameter("row"), st.beat])
+		for q: Array in [[{"type": "BASKET", "pts": 3, "kind": PlayerSim.Act.SHOT}, true, 0.9], [{"type": "BASKET", "pts": 2, "kind": PlayerSim.Act.LAYUP}, false, 0.4], [{"type": "BLOCK"}, false, 0.7], [{"type": "GAME_OVER"}, true, 0.9]]:
+			st.beat = 0.0; st.show = 9.0; st.event(q[0]); ok((st.show == 0.0) == q[1] and st.beat >= q[2], "%s: %s gives fireworks %s, noise %.2f" % [id, q[0], st.show == 0.0, st.beat])
 		for i in 200: st._process(1.0 / 60.0)
-		ok(st.led_mat.get_shader_parameter("row") == 0.0 and st.beat < 0.15, "%s: quiet again after three seconds" % id)
+		ok(st.show > 3.0 and st.beat < 0.15, "%s: quiet again after three seconds" % id)
+		# KI-53: time times wind grows without end and tears a leaf into a line across the picture; the middle of a leaf must also be the same number at its four corners. tests/shot_live.gd looks at the pictures
+		var code := FileAccess.get_file_as_string("res://shaders/live.gdshader"); var bare := RegEx.create_from_string("//[^\\n]*").sub(code, "", true); ok(RegEx.create_from_string("\\bt \\* *((\\([^()]*\\)|[\\w.]+) *\\* *)*(\\([^()]*\\bwind\\b|wind\\b)").search(bare) == null and not "TIME" in bare, "%s: a movement multiplies time by the wind" % id)
+		var la: Array = (m.live as ArrayMesh).surface_get_arrays(0); var lu: PackedVector2Array = la[Mesh.ARRAY_TEX_UV]; var lv: PackedVector3Array = la[Mesh.ARRAY_VERTEX]; var lc: PackedFloat32Array = la[Mesh.ARRAY_CUSTOM0]; var off := 0.0
+		for i in lv.size(): if floorf(lu[i].y + 0.001) == 8.0: for x in 3: var q8 := (lv[i][x] - lc[i * 3 + x]) * 64.0; off = maxf(off, absf(q8 - roundf(q8)))
+		ok(off < 0.05, "%s: the middle of a leaf is %.3f from its grid" % [id, off])
+		# CR-030 T3: real places: no lanterns, no board of running lights, only the plates that hang there; fireworks belong to the lake and obey the switch for effects
+		ok(not kinds.has(3) and not m.has("led") and ((m.signs as ArrayMesh).surface_get_arrays(0)[Mesh.ARRAY_VERTEX] as PackedVector3Array).size() <= 12, "%s: decoration that was never there %s" % [id, kinds.keys()]); ok(kinds.has(10) == (id == "harbor"), "%s: fireworks %s" % [id, kinds.has(10)])
+		st.party = false; st.show = 9.0; st.event({"type": "GAME_OVER"}); ok(st.show == 9.0, "%s: the switch leaves the fireworks on" % id); st.party = true
 		var q := AutoQuality.new(); root.add_child(q); q.set_process(false); var glow := []; var was := AutoQuality.rung
 		for r in 5: AutoQuality.rung = r; q.extras(); glow.append(get_nodes_in_group("air").any(func(w: Node) -> bool: return (w as WorldEnvironment).environment.glow_enabled))
 		AutoQuality.rung = was; ok(glow == [false, false, false, false, id == "harbor"], "%s: glow by level %s" % [id, glow]); q.free(); st.free()

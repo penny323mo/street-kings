@@ -1,12 +1,12 @@
 class_name SaveGame
 ## One JSON save with a version, a checksum and two older copies. A damaged file falls back to the newer copy, then to the older one, then to defaults.
-const VERSION := 2                         # 1: up to 1.0.0-rc.1. 2: two languages
+const VERSION := 3                         # 1: up to 1.0.0-rc.1. 2: two languages. 3: quick matches to 21
 const COPIES := ["", ".bak", ".bak2"]      # newest first
 const DEFAULTS := {
 	"settings": {"music": 0.7, "sfx": 0.9, "shake": 1.0, "timing": true, "offset_ms": 0.0, "ball": "classic", "touch_size": 1.0, "touch_alpha": 0.55, "flip": false, "quality": 1, "auto_quality": true, "fps": false, "text": 1.0, "level": 1, "binds": {}, "assist": false, "fx": true, "lang": "zh"},
-	"last": {"mode": 3, "me": "lok", "mates": [], "court": "macau", "time": 180, "target": 11, "off": 0, "def": 0, "std": false, "house": ""},
-	"flags": {"tutorial": false},
-	"totals": {"games": 0, "wins": 0, "pts": 0, "fgm": 0, "fga": 0, "tpm": 0, "tpa": 0, "reb": 0, "ast": 0, "stl": 0, "blk": 0, "tov": 0, "dunk": 0, "perfect": 0, "best_pts": 0, "streak": 0, "best_streak": 0},
+	"last": {"mode": 3, "me": "lok", "mates": [], "court": "macau", "time": 180, "target": 21, "off": 0, "def": 0, "std": false, "house": ""},
+	"flags": {"tutorial": false, "guard": false},
+	"totals": {"games": 0, "wins": 0, "pts": 0, "fgm": 0, "fga": 0, "tpm": 0, "tpa": 0, "reb": 0, "ast": 0, "stl": 0, "blk": 0, "tov": 0, "dunk": 0, "perfect": 0, "best_pts": 0, "streak": 0, "best_streak": 0, "row_won": 0, "row_lost": 0, "row_level": 0},
 	"chars": {}, "career": {}, "htc": {"best": 0}, "chem": {}, "challenges": {}, "mine": {}}
 static var path := "user://save.json"
 static var data: Dictionary = DEFAULTS.duplicate(true)
@@ -46,6 +46,7 @@ static func migrate(d: Dictionary, from: int) -> Dictionary:
 	for v in range(from, VERSION):
 		match v:
 			1: if d.get("settings") is Dictionary and not d.settings.has("lang"): d.settings["lang"] = "zh"       # version 1 spoke Chinese only, so its player keeps Chinese whatever the default becomes
+			2: if d.get("last") is Dictionary and d.last.get("time", 180) == 180 and d.last.get("target", 11) == 11: d.last["target"] = 21       # the old default was over in 90 seconds; any other choice stays (CR-029)
 	return d
 
 ## Every value inside its range and every name known, whatever a file or a code says. A bad field becomes its default; the fields around it are kept.

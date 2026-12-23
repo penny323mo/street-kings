@@ -39,7 +39,7 @@ func _solver() -> void:
 		for y: float in [2.6, 2.75, 2.9, 3.0, 3.1, 3.3]:
 			for a: float in [0.0, 0.8, -1.3]:
 				var f := Vector3(sin(a) * d, y, cos(a) * d)
-				ok(fly(f, Shooting.launch(f, hoop, BallPlay.LAYUP_ARC), 240).gate.scored, "zero error lay-up scores", str(d, " ", y, " ", a))
+				ok(fly(f, Shooting.lay(f, hoop, BallPlay.OVER.overhand), 240).gate.scored, "zero error lay-up scores", str(d, " ", y, " ", a))
 	# same outcome whatever the step rate
 	var r := RandomNumberGenerator.new(); r.seed = 5; var diff := 0; var made := 0
 	for i in 300:

@@ -9,6 +9,7 @@ var amb := AudioStreamPlayer.new()
 var song := ""
 var run: MatchRunner
 var last_tick := 13
+var last_sec := 99
 var squeak_t := 0.0
 var vel_was := {}
 
@@ -34,7 +35,7 @@ func ambience(on: bool) -> void:
 	if on: var w: AudioStreamWAV = bank.amb; w.loop_mode = AudioStreamWAV.LOOP_FORWARD; w.loop_end = int(w.get_length() * w.mix_rate); amb.stream = w; amb.volume_db = -20.0; amb.play()
 	else: amb.stop()
 
-func bind(r: MatchRunner) -> void: run = r; last_tick = 13; vel_was = {}; r.happened.connect(_on)
+func bind(r: MatchRunner) -> void: run = r; last_tick = 13; last_sec = 99; vel_was = {}; r.happened.connect(_on)
 func _on(e: Dictionary) -> void:
 	var v: float = e.get("v", 1.0)
 	match e.type:
@@ -64,12 +65,17 @@ func _on(e: Dictionary) -> void:
 		"ULT": play("ult", 1.0); play("ooh", 0.6); if e.kind == "quake": play("boom", 1.0)
 		"ENERGY_FULL": if e.who == run.human: play("full", 0.7)
 		"FOUL", "OUT", "VIOLATION": play("whistle", 0.45)
-		"HORN", "GAME_OVER": play("buzzer", 0.5)
+		"HORN", "GAME_OVER": play("buzzer", 0.5); if e.type == "GAME_OVER": play("cheer", 1.0, 0.92)
+		"MATCH_POINT": play("ooh", 0.9, 0.9); play("boom", 0.7, 0.7)
 func _process(dt: float) -> void:
 	if run == null or not is_instance_valid(run) or not run.running or get_tree().paused: return
 	var c := ceili(run.sim.shot_clock)
 	if run.sim.use_shot_clock and run.sim.phase == MatchSim.Phase.LIVE and c <= 4 and c > 0 and c != last_tick: play("tick", 0.35)
-	last_tick = c; squeak_t -= dt; amb.volume_db = move_toward(amb.volume_db, -11.0 if run.sim.fire[0] > 0 or run.sim.fire[1] > 0 else -20.0, dt * 14.0)          # the crowd does not sit down while a team burns
+	var s := run.sim; var sec := ceili(s.clock); var tense := s.overtime or s.match_point(0) or s.match_point(1)
+	if s.phase == MatchSim.Phase.LIVE and not s.practice and not s.overtime and sec <= 10 and sec > 0 and sec != last_sec: play("tick", 0.5, 0.75 if sec > 3 else 1.1)          # the last ten seconds
+	last_sec = sec
+	last_tick = c; squeak_t -= dt; amb.volume_db = move_toward(amb.volume_db, -11.0 if s.fire[0] > 0 or s.fire[1] > 0 else -14.0 if tense else -20.0, dt * 14.0)          # the crowd does not sit down while a team burns or can win
+	if song == "game": music.volume_db = move_toward(music.volume_db, -10.0 if tense else -15.0, dt * 6.0)
 	for p in run.sim.players:                              # shoes bite on hard changes of direction
 		var w: Vector2 = vel_was.get(p.id, p.vel); vel_was[p.id] = w.lerp(p.vel, 0.25)
 		if squeak_t <= 0.0 and not p.air and (p.vel - w).length() > 1.5 and p.vel.length() > 1.0: play("squeak%d" % (randi() % 4), 0.16, randf_range(0.85, 1.2)); squeak_t = 0.14

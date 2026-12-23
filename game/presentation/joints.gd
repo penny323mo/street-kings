@@ -30,12 +30,12 @@ func leg(an: Animator, k: int, dt: float) -> void:
 	var toe := fq * Vector3(0, 0, 1); toe -= u * toe.dot(u)
 	var f := clampf(n.signed_angle_to(toe, u) * -s, KNEE_IN, KNEE_OUT) if toe.length() > 0.25 else knee_a[k] as float          # signed: outwards is positive
 	var c := f
-	if e.length() > 0.02: var c0 := n.signed_angle_to(e, u) * -s; if absf(c0) < 1.9: c = lerpf(f, c0, 0.5 * smoothstep(0.02, 0.10, e.length()))
-	var fold := smoothstep(0.80, 0.55, (a - h).length() / (la + lb)); c = clampf(c, KNEE_IN * (1.0 - 0.35 * fold), KNEE_OUT * (1.0 - 0.60 * maxf(fold, an.knees_w)))          # a knee that is bent deep does not open as far
+	if e.length() > 0.02: var c0 := n.signed_angle_to(e, u) * -s; if absf(c0) < 1.9: c = lerpf(f, c0, lerpf(0.5, 1.0, an.knees_w) * smoothstep(0.02, 0.10, e.length()))
+	var fold := smoothstep(0.80, 0.55, (a - h).length() / (la + lb)); c = clampf(c, KNEE_IN * (1.0 - 0.35 * fold), KNEE_OUT * (1.0 - 0.60 * maxf(fold * (1.0 - an.knees_w), 0.5 * an.knees_w)))          # a knee that is bent deep does not open as far
 	if knee_on: c = (knee_a[k] as float) + clampf((c - (knee_a[k] as float)) * (1.0 - exp(-dt * 22.0)), -RATE * dt, RATE * dt)
 	knee_a[k] = c
 	var yaw := Quaternion(Vector3.UP, an.face_now)
-	for i in 3:
+	for i in 6:
 		u = a - h; var d := clampf(u.length(), sqrt(la * la + lb * lb - 1.66 * la * lb), (la + lb) * 0.9985); u = u.normalized(); a = h + u * d
 		bend = _neutral(g[0], u).rotated(u, c * -s); axis = (-u).cross(bend).normalized()
 		var ca := clampf((la * la + d * d - lb * lb) / (2.0 * la * d), -1.0, 1.0); var kn := h + u * la * ca + bend * la * sqrt(maxf(0.0, 1.0 - ca * ca))
@@ -48,7 +48,7 @@ func leg(an: Animator, k: int, dt: float) -> void:
 				u = (a - h).normalized(); var e2 := kn - h; e2 -= u * e2.dot(u)
 				if e2.length() > 0.02: bend = e2.normalized(); axis = (-u).cross(bend).normalized()
 		gp[l + 1] = kn; gp[l + 2] = a; g[l] = _frame(axis, (h - kn).normalized()); g[l + 1] = _frame(axis, (kn - a).normalized())
-		if i == 2: break
+		if i == 5: break
 		var t := g[l + 1].inverse() * (fq * Vector3(0, 0, 1)); var up := asin(clampf(t.y, -1.0, 1.0)) - DORSI
 		if up <= 0.002: break
 		var ball := a + fq * an.rest[19 + k]; fq = Quaternion(axis, up) * fq; a = ball - fq * an.rest[19 + k]          # the heel comes up, the ball of the foot stays
@@ -109,7 +109,7 @@ func arm(an: Animator, k: int, dt: float, hold: bool) -> void:
 				old = Quaternion(che * (arm_u[k] as Vector3), ua) * (che * old); old = (old - ua * old.dot(ua)).normalized()
 				var t: Vector3 = z.normalized() if bent > 0.0 else old; var turn := old.signed_angle_to(t, ua) * bent + clampf(twist[k] as float, -1.5, 1.5) * s * (1.0 - bent) * 0.12
 				z = old.rotated(ua, turn if bent > 0.98 else clampf(turn, -RATE * dt * 2.0, RATE * dt * 2.0))
-		else: z = che * (arm_z[k] as Vector3); z = z - ua * z.dot(ua)
+		elif bent < 0.98: z = che * (arm_z[k] as Vector3); z = z - ua * z.dot(ua)          # an elbow that is clearly bent folds where the arm folds now
 		z = z.normalized(); arm_z[k] = inv * z; arm_u[k] = inv * ua
 		var x := ua * s; var y := z.cross(x).normalized(); var up := _frame(x, y)
 		var fo := (Quaternion(ua, fa) if ua.dot(fa) > -0.999 else Quaternion.IDENTITY) * up

@@ -43,7 +43,7 @@ func play_stage(i: int) -> void:
 	var s: Dictionary = Career.STAGES[i]; var home: Array = [who]
 	var left := _free(s.away).filter(func(c: String) -> bool: return c != who and c != MyPlayer.ID); left.reverse()
 	while home.size() < s.n: home.append(left.pop_front())
-	SaveGame.data.last.me = who; main.start_match({"kind": "career", "stage": i, "home": home, "away": s.away.duplicate(), "level": s.lv, "mate_level": maxi(2, s.lv), "rules": RuleSet.make("road", s), "court": s.court})
+	SaveGame.data.last.me = who; main.start_match({"kind": "career", "stage": i, "home": home, "away": s.away.duplicate(), "level": s.lv, "mate_level": AIDirector.mate(s.lv), "rules": RuleSet.make("road", s), "court": s.court})
 
 func _s_htc() -> void:
 	head(Tx.s("menu.hold")); var a := area(); var x := a.position.x + 24; var L: Dictionary = SaveGame.data.last; var y := a.position.y + 90
@@ -71,7 +71,7 @@ func _s_chars() -> void:
 	char_view = CharView.new(Vector2(330, 540)); add(char_view, Vector2(a.position.x + 6, size.y - 556)); char_view.size = Vector2(330, 540); char_view.show_char(who)
 	var ppl := people(); var cw := minf(136.0, (a.end.x - x) / ppl.size())
 	for i in ppl.size(): var c: Dictionary = ppl[i]; var b := btn(Roster.title(c.id), Vector2(x + i * cw, y), func() -> void: who = c.id; go("chars"), Vector2(cw - 6, 50)); b.fsize = 19; b.on = c.id == who; if b.on and sel < 0: first = b
-	lab(Tx.s("gap").join([Roster.title(who), "#%d" % d.num, Roster.tag(who)]), Vector2(x, y + 64), 24, Kit.GOLD, Kit.bold); lab(Tx.s("chars.points", [s.points, s.earned, Career.GROW_TOTAL]), Vector2(x, y + 102), 20); lab(Tx.s("ult.line", [Tx.s("ult." + d.ult), Tx.s("ult_d." + d.ult)]), Vector2(x, y + 126), 17, Kit.TEAL)
+	lab(Tx.s("gap").join([Roster.title(who), "#%d" % d.num, Roster.tag(who)]), Vector2(x, y + 58), 24, Kit.GOLD, Kit.bold); lab(Tx.s("chars.points", [s.points, s.earned, Career.GROW_TOTAL]), Vector2(x, y + 92), 20); lab(Tx.s("ult.line", [Tx.s("ult." + d.ult), Tx.s("ult_d." + d.ult)]), Vector2(x, y + 123), 17, Kit.TEAL)
 	for i in Career.GROW.size():
 		var g: String = Career.GROW[i]; var up := int(s.up.get(g, 0)); var p := Vector2(x + (i % 3) * 272, y + 156 + (i / 3) * 60)
 		var b := btn("%s %d" % [Tx.s("rate." + g), d[g]], p, _train.bind(i, g), Vector2(264, 54), Tx.s("plus", [up]) if up > 0 else "", Kit.TEAL if up > 0 else Kit.INK); b.fsize = 21
@@ -93,7 +93,7 @@ func _s_challenges() -> void:
 	lab(Tx.s("chal.unlock", [Tx.s("gap").join(gifts)]), Vector2(a.position.x + 24, a.end.y - 34), 19)
 
 func _s_clip() -> void:
-	var a := area(); lab(Tx.s("clip.of", [Tx.s("tape.title") if main.show_ret == "tape" else Tx.s("clips.title"), ctx.i + 1, ctx.n]), Vector2(a.position.x + 10, a.position.y - 4), 26, Kit.GOLD, Kit.bold); lab(ctx.name + Tx.s("gap") + ctx.t, Vector2(a.position.x + 10, a.end.y - 40), 26, Kit.MIST, Kit.bold); var b := btn(Tx.s("clip.skip"), Vector2(a.end.x - 130, a.end.y - 43), main.end_highlights, Vector2(126, 42)); b.fsize = 20
+	var a := area(); lab(Tx.s("clip.of", [Tx.s("tape.title") if main.show_ret == "tape" else Tx.s("clips.title"), ctx.i + 1, ctx.n]) if ctx.n > 1 or main.show_ret == "tape" else Tx.s("clips.last"), Vector2(a.position.x + 10, a.position.y - 4), 26, Kit.GOLD, Kit.bold); lab(ctx.name + Tx.s("gap") + ctx.t, Vector2(a.position.x + 10, a.end.y - 40), 26, Kit.MIST, Kit.bold); var b := btn(Tx.s("clip.skip"), Vector2(a.end.x - 130, a.end.y - 43), main.end_highlights, Vector2(126, 42)); b.fsize = 20
 
 func _result_buttons(r: Dictionary, a: Rect2) -> void:
 	var y := a.position.y + (440 if r.ids.size() > 4 else 350)
@@ -103,6 +103,8 @@ func _result_buttons(r: Dictionary, a: Rect2) -> void:
 	if c.kind == "career" and r.won: main_t = Tx.s("res.map"); cb = func() -> void: main.to_menu(); go("career")
 	elif c.kind == "htc": main_t = Tx.s("res.card") if r.won else Tx.s("res.hold"); cb = (func() -> void: won = r; go("card", c.run)) if r.won else (func() -> void: main.to_menu(); go("htc"))
 	btn(main_t, Vector2(bx, by), cb, Vector2(300, 68), "", Kit.TEAL); btn(Tx.s("main_menu"), Vector2(bx - 236, by), main.to_menu, Vector2(226, 68))
+	var to := Records.advice(c)
+	if to != int(c.get("level", 0)): btn(Tx.s("res.easier", [Tx.s("level." + str(to))]) if to < int(c.level) else Tx.s("res.harder", [Tx.s("level." + str(to))]), Vector2(bx, by - 66), func() -> void: SaveGame.data.settings.level = to; SaveGame.store(); var n: Dictionary = c.duplicate(); n.erase("seed"); n.level = to; n["mate_level"] = AIDirector.mate(to); main.start_match(n), Vector2(300, 56), "", Kit.INK).fsize = 22
 	if r.rec and not r.rec.marks.is_empty(): btn(Tx.s("clips.title"), Vector2(bx - 472, by), func() -> void: main.play_highlights(r.rec, r, c.court), Vector2(226, 68))
 
 func _s_pause() -> void:

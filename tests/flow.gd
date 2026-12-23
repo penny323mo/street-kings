@@ -18,11 +18,13 @@ func press(l: String) -> bool:
 	var b := _find(main.screens, l); ok(b != null and not b.disabled, "button " + l, main.screens.current)
 	if b == null or b.disabled: return false
 	b.pressed.emit(); await process_frame; await process_frame; return true
+var replays := 0
 ## The AI plays the human's part, so the whole application path is exercised at full speed.
 func play() -> void:
 	ok(not main.demo and main.run.sim.human_id == 0, "a match is running"); main.run.human = -1; var n := 0
 	while main.run.sim.phase != MatchSim.Phase.OVER and n < 60 * 60 * 12: main.run.tick(); n += 1
 	main.run.tick(); ok(main.run.sim.phase == MatchSim.Phase.OVER, "match ends", str(n)); main.over_t = 3.3; await process_frame; await process_frame
+	if main.screens.current == "clip": replays += 1; ok(main.show_back.won, "only a match that was won shows its last basket again"); await press("略過")          # CR-029 B3
 	ok(main.screens.current == "results", "results appear", main.screens.current)
 func _go() -> void:
 	main = Main.new(); root.add_child(main); await process_frame

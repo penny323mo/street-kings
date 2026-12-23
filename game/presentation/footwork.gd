@@ -41,7 +41,8 @@ var span := 20.0                              # ticks of the running move
 
 ## Call once a frame before the pose is built. sole: where the ankles are now.
 func follow(p: PlayerSim, alpha: float, dt: float) -> void:
-	var next: bool = on and act >= 0 and M.has(p.act) and p.info.get("wait", false) and not p.air          # the next move is asked for but has not begun: this one goes on to its end
+	var next: bool = on and act >= 0 and p.info.get("wait", false) and not p.air          # the next move, a shot or a pass is asked for but has not begun: this one goes on to its end, he does not stand up in between (CR-029 D3)
+	if next and not M.has(p.act) and u >= 1.0 and p.info.get("fin", "shot") != "shot" and p.pos.length() > 4.3: next = false          # still a long way to the rim: he runs
 	on = next or M.has(p.act) and not p.info.get("wait", false) and not p.air
 	if next: u = minf(1.0, u + dt * 60.0 / span)
 	elif on:

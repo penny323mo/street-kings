@@ -58,7 +58,7 @@ func step(sim: MatchSim, chars: Array[CharModel], ball: Vector3, dt: float) -> v
 				for s: float in [-1.0, 1.0]:
 					for i in 6:
 						var a := lerpf(1.15, -0.35, i / 5.0) + flap; var d := (r * s * cos(a) * open + Vector3.UP * sin(a) - f * 0.35 * (1.6 - open)).normalized(); var l := lerpf(0.95, 0.50, i / 5.0) * lerpf(0.55, 1.0, open)
-						fx.line(at + Vector3(0, c.height * 0.76, 0) - f * 0.14 + r * s * 0.10 + d * l, d * l, Vector3.ZERO, 0.13, Color(col, 0.85) if i % 2 else Color(1, 1, 1, 0.8), maxf(dt * 1.5, 0.02))
+						fx.still(at + Vector3(0, c.height * 0.76, 0) - f * 0.14 + r * s * 0.10 + d * l, d * l, 0.13, Color(col, 0.85) if i % 2 else Color(1, 1, 1, 0.8), maxf(dt * 1.5, 0.02))
 			"gift":                                     # lines run from him to everybody who can receive the pass
 				if tick:
 					for m in sim.mates(p):

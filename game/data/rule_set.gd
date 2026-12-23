@@ -3,7 +3,7 @@ class_name RuleSet
 ## a mode names a set and may change single values. The result is plain data, so a recording keeps the rules it was played with.
 ## time: seconds.  target: points to win, 0 = none.  shot_clock: on or off.  overtime: what follows a level score.  practice: endless, no clocks.  free: play never stops, a partner fetches the ball when asked.  house: rule of the day of a quick match (Hype.HOUSE), "" = none.
 const SETS := {
-	"street": {"time": 180.0, "target": 11, "shot_clock": true, "overtime": "golden", "practice": false, "free": false, "house": ""},      # quick match
+	"street": {"time": 180.0, "target": 21, "shot_clock": true, "overtime": "golden", "practice": false, "free": false, "house": ""},      # quick match: about three minutes (CR-029)
 	"road": {"time": 240.0, "target": 11, "shot_clock": true, "overtime": "golden", "practice": false, "free": false, "house": ""},        # street road; each stage sets its target
 	"hold": {"time": 120.0, "target": 7, "shot_clock": true, "overtime": "golden", "practice": false, "free": false, "house": ""},         # hold the court
 	"practice": {"time": 180.0, "target": 11, "shot_clock": false, "overtime": "golden", "practice": true, "free": false, "house": ""},    # tutorial

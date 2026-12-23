@@ -28,9 +28,16 @@ func fresh() -> void:
 	if main: main.queue_free(); paused = false; await frames()
 	SaveGame.path = "user://test_defects.json"; _wipe(); SaveGame.load_all(); main = Main.new(); root.add_child(main); await frames(); log.n = 0
 func _go() -> void:
-	await _touch(); await _saves(); await _hide(); await _streak(); await _store(); _backups(); _versions(); _cut_codes(); await _coach(); await _call(); await _copy(); await _back()
+	await _touch(); await _effects(); await _saves(); await _hide(); await _streak(); await _store(); _backups(); _versions(); _cut_codes(); await _coach(); await _call(); await _copy(); await _back()
 	OS.remove_logger(log); print("app_defects: %d passed, %d failed" % [passed, fails]); quit(1 if fails else 0)
 
+# ---------------------------------------------------------------- 0 the switch for effects holds from the first moment of a match, for the fireworks by the lake too
+func _effects() -> void:
+	for on: bool in [false, true]:
+		await fresh(); SaveGame.data.settings.fx = on; main.start_match({"kind": "quick", "home": ["lok"], "away": ["mika"], "level": 0, "time": 300, "target": 21, "court": "harbor", "seed": 1}); main.run.set_physics_process(false); main.set_physics_process(false)
+		main.stage.event({"type": "GAME_OVER"}); ok(main.view.fx.on == on and (main.stage.show < 1.0) == on, "0 effects %s: fireworks %s" % [on, main.stage.show < 1.0])
+		SaveGame.data.settings.fx = not on; main.apply_settings(); ok(main.stage.party != on, "0 the switch works during a match")
+	SaveGame.data.settings.fx = true; clean("0 effects")
 # ---------------------------------------------------------------- 1 touch
 func finger(b: String, down: bool, id := 3) -> void: var e := InputEventScreenTouch.new(); e.index = id; e.position = main.touch.spots()[b][0]; e.pressed = down; main.touch._input(e)
 func passes() -> bool: var it := Intent.new(); main.touch.fill(it, Vector2.ZERO, main.input); return it.pass_ball
@@ -145,7 +152,7 @@ func _versions() -> void:
 	_wipe(); SaveGame.load_all(); ok(SaveGame.from_code(V1) == "", "a code of version 1 loads"); var d := SaveGame.data; ok(d.totals.games == 12 and d.career["0"] == 3 and d.htc.best == 4 and d.chars.lok.up.three == 3 and d.last.me == "rocco" and is_equal_approx(d.settings.music, 0.4) and d.settings.lang == "zh", "with all its progress", str(d.totals.games, d.career, d.chars))
 	var raw := Marshalls.base64_to_raw(V1.substr(4)).decompress_dynamic(1 << 20, FileAccess.COMPRESSION_GZIP).get_string_from_utf8(); var o: Dictionary = JSON.parse_string(raw); ok(o.v == 1.0 and not "lang" in o.body, "it really is version 1", str(o.v))
 	_wipe(); var f := FileAccess.open(SaveGame.path, FileAccess.WRITE); f.store_string(raw); f.close(); ok(games() == ["OK", 12], "a file of version 1 loads", str(SaveGame.status)); ok(SaveGame.store() and JSON.parse_string(FileAccess.get_file_as_string(SaveGame.path)).v == SaveGame.VERSION and games() == ["OK", 12], "and is written in the present version")
-	ok(SaveGame.VERSION == 2 and SaveGame.migrate({"settings": {"music": 1.0}}, 1).settings == {"music": 1.0, "lang": "zh"} and SaveGame.migrate({"settings": {"lang": "en"}}, 2).settings.lang == "en" and SaveGame.migrate({"settings": 5}, 1).settings == 5, "one step per version, only where it applies")
+	ok(SaveGame.VERSION == 3 and SaveGame.migrate({"settings": {"music": 1.0}}, 1).settings == {"music": 1.0, "lang": "zh"} and SaveGame.migrate({"settings": {"lang": "en"}}, 2).settings.lang == "en" and SaveGame.migrate({"settings": 5}, 1).settings == 5, "one step per version, only where it applies")
 	for v: Variant in [0, -3]: ok(not SaveGame.decode(JSON.stringify({"v": v, "sum": o.sum, "body": o.body})).ok, "version %s does not exist" % v)
 	clean("versions")
 

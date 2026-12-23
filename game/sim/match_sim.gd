@@ -18,7 +18,8 @@ var score := [0, 0]
 var fouls := [0, 0]
 var clock := 180.0
 var shot_clock := 12.0
-var target := 11                        # points to win, 0 = none
+var target := 21                        # points to win, 0 = none
+var pointed := [false, false]             # match point has been called for this side
 var overtime := false
 var offense := 0
 var next_offense := 0
@@ -66,7 +67,7 @@ func setup(home: Array, away: Array, seed_: int, opts := {}) -> void:
 		p.setup(i, 0 if i < home.size() else 1, home[i] if i < home.size() else away[i - home.size()])
 		players.append(p)
 		stats.append({"pts": 0, "fgm": 0, "fga": 0, "tpm": 0, "tpa": 0, "reb": 0, "ast": 0, "stl": 0, "blk": 0, "tov": 0, "dunk": 0, "perfect": 0, "touch": 0})
-	clock = opts.get("time", 180.0); target = opts.get("target", 11); house = opts.get("house", "")
+	clock = opts.get("time", 180.0); target = opts.get("target", 21); house = opts.get("house", "")
 	practice = opts.get("practice", false); free = practice and opts.get("free", false); human_id = opts.get("human", -1)
 	use_shot_clock = opts.get("shot_clock", true) and not practice
 	offense = opts.get("first", rng.randi() % 2 if away.size() > 0 else 0)
@@ -186,6 +187,7 @@ func finish(why: String) -> void:
 	if not _drop() and bstate != B.SCORING: bstate = B.DEAD
 	emit("GAME_OVER", -1, {"winner": winner})
 	for p in players:
+		p.stance = false; p.hands_up = false; p.screening = false          # the losers do not stand there with their arms in the air
 		if p.team == winner and not p.air: p.start(PlayerSim.Act.CELEBRATE, {"len": 100000, "v": p.id % 3})
 
 func violation(why: String) -> void:
@@ -226,7 +228,12 @@ func scored(pts: int, who: int, extra := {}) -> void:
 	if overtime: finish("GOLDEN"); return
 	if target > 0 and score[team] >= target: finish("TARGET"); return
 	if clock_pending or last_play: _end_period(); return
-	dead("BASKET")
+	call_point(); dead("BASKET")
+
+## One more basket of two and this side has won (CR-029 B1). Said once a match for each side.
+func match_point(t: int) -> bool: return target > 0 and not practice and not overtime and phase != Phase.OVER and score[t] > 0 and score[t] >= target - 2
+func call_point() -> void:
+	for t in 2: if match_point(t) and not pointed[t]: pointed[t] = true; emit("MATCH_POINT", -1, {"team": t, "both": match_point(1 - t)})
 
 func foul(by: PlayerSim, on: PlayerSim, _shooting := false) -> void:
 	fouls[by.team] += 1
@@ -237,6 +244,7 @@ func foul(by: PlayerSim, on: PlayerSim, _shooting := false) -> void:
 		score[on.team] += 1; stats[on.id].pts += 1
 		emit("BONUS", on.id)
 		if overtime or target > 0 and score[on.team] >= target: finish("TARGET"); return
+		call_point()
 	dead("FOUL")
 
 func _dead() -> void:

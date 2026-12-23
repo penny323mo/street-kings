@@ -64,7 +64,7 @@ static func stylish(m: MatchSim, s: Dictionary) -> bool: return name_of(s) in ST
 ## A point for a stop on defence day; when it decides the match, `decided` ends it after everybody has moved.
 static func stop(m: MatchSim, p: PlayerSim) -> void:
 	if m.house != "lock" or m.practice or m.phase != MatchSim.Phase.LIVE: return
-	m.score[p.team] += 1; m.stats[p.id].pts += 1; m.emit("STOP_POINT", p.id, {"team": p.team})
+	m.score[p.team] += 1; m.stats[p.id].pts += 1; m.emit("STOP_POINT", p.id, {"team": p.team}); m.call_point()
 static func decided(m: MatchSim) -> void:
 	if m.house != "lock" or m.phase != MatchSim.Phase.LIVE: return
 	if m.overtime and m.score[0] != m.score[1]: m.finish("GOLDEN"); return
