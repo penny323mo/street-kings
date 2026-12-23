@@ -213,15 +213,16 @@ func update(m: MatchSim, p: PlayerSim, pos: Vector3, face: float, ball: Vector3,
 	hip_seen = gp[0].y - pos.y; _arms(m, p, pos, face, ball, dt, has)
 	for i in 2: holds[i] = has and ik_w[i] > 0.85 and (m.bstate != MatchSim.B.DRIBBLE or gp[8 if i == 0 else 12].distance_to(ball) < 0.34)
 	for i in 2: joints.easy[i] = 0.0 if holds[i] else roll_w[i]
-	joints.top = 13.5 if p.act in [Act.PASS, Act.CATCH, Act.BLOCK, Act.LAND] or p.act == Act.SHOT and p.t < 6 else 7.8 if p.act == Act.LAYUP else 8.4; joints.front = move_toward(joints.front, 0.06 if p.act == Act.REBOUND else -0.03, dt * 1.5); joints.solve(self, dt, holds)
+	joints.top = 13.5 if p.act in [Act.PASS, Act.CATCH, Act.BLOCK, Act.LAND] or p.act == Act.SHOT and p.t < 6 else 7.8 if p.act == Act.LAYUP else 8.4; joints.front = move_toward(joints.front, 0.06 if p.act == Act.REBOUND else -0.03, dt * 1.5); joints.solve(self, dt, holds); _clear(p, pos)
 	var deep := joints.ball_in(ball) if has else -0.04          # a man with the ball at his chest stands up behind it
 	upright = clampf(upright + minf(deep * 170.0, 9.0) * dt, 0.0, 0.95) if deep > 0.0 else upright * exp(-dt * (6.0 if not has else 2.0 if deep <= -0.039 else 0.0))
-	if p.act == Act.PASS: var bow := asin(clampf((g[2] * Vector3.UP).dot(Vector3(sin(face), 0, cos(face))), -1.0, 1.0)); upright = clampf(upright + clampf(bow - 0.38, 0.0, 0.10) * 90.0 * dt, 0.0, 0.95)          # nobody passes with his nose on the floor
+	if not p.air and p.act != Act.FALL: var bow := asin(clampf((g[2] * Vector3.UP).dot(Vector3(sin(face), 0, cos(face))), -1.0, 1.0)); upright = clampf(upright + clampf(bow - (0.38 if p.act == Act.PASS else BOW + 0.4 * scoop), 0.0, 0.10) * 90.0 * dt, 0.0, 0.95)          # nobody passes with his nose on the floor, and nobody runs with his back level
 	_write(dt)
 
 ## Weight (CR-035). Whoever changes his speed has to lean: the floor pushes at the feet, the mass sits at the hips, and he stays up only at atan(a / g). The whole body turns about the hips, so
 ## at a start the feet push from behind, in a stop they brake in front, in a turn they stand outside, and a shove throws him off line. A spring carries it: weight comes late and settles.
 const LEAN := 0.78                          # share of atan(a / g) the legs take; the rest is bent hips and arms
+const BOW := 1.00                           # rad: as far as the trunk comes forward on a man who stands on his feet
 const SPRING := 15.0; const DAMP := 0.72
 var acc := Vector2.ZERO                     # m/s2 of the last tick
 var acc_v := Vector2.ZERO
@@ -242,7 +243,7 @@ func _weigh(m: MatchSim, p: PlayerSim, face: float, dt: float, has: bool) -> voi
 	var want := (acc / Court.G * LEAN * on).limit_length(1.6); var left := minf(dt, 0.1); var k := SPRING * (3.0 if p.act == Act.STUMBLE else 1.8 if on > 0.0 and on < 0.2 or p.act in [Act.SPIN, Act.DUNK] else 1.0)
 	while left > 0.0:
 		var h := minf(left, 0.0167); left -= h; tip_v += ((want - tip) * k * k - tip_v * 2.0 * (DAMP if k == SPRING else 0.9) * k) * h; tip += tip_v * h
-	if tip.length() > 0.52: tip = tip.limit_length(0.52); tip_v *= 0.5
+	if tip.length() > 0.56: tip = tip.limit_length(0.56); tip_v *= 0.5
 	if flew and not p.air: sink_v = maxf(sink_v, maxf(p.thud - 1.6, 0.0) * 1.9)
 	flew = p.air; left = minf(dt, 0.1)
 	while left > 0.0:
@@ -441,7 +442,7 @@ func _feet(p: PlayerSim, pos: Vector3, dt: float) -> void:
 		var gains := acc.dot(p.vel) / maxf(sp, 0.3); var shift := tip * model.hip * lerpf(0.25, 1.0, smoothstep(3.0, 8.0, gains))
 		if gains <= 0.0: shift = (tip * model.hip * 0.9).limit_length(_stop(sp) + 0.08)
 		steps.wide = lerpf(0.13, 0.20, clampf(crouch, 0.0, 1.0)) * model.height / 1.85
-		steps.split = Vector2.ZERO if gains > 0.0 or shift.length() < 0.06 else -shift * 0.45          # he stops with one foot in front of the other, not on both as if he sat down
+		steps.split = Vector2.ZERO if shift.length() < 0.06 else -shift * (0.30 if gains > 0.0 and own_t > 0.0 else 0.46)          # he starts and stops with one foot further out than the other, not with both together as if he fell over or sat down
 		steps.follow(sole, toes, c_ - shift * (1.0 if gains > 0.0 else 0.75), Vector2(pos.x, pos.z), Vector2(fw.x, fw.z), Vector2(rt.x, rt.z), p.vel, pos.y + model.ankle, dt)
 		for k in 2: sole[k] = steps.at[k]; foot_pin[k] = Vector3.INF; foot_off[k] = Vector3.ZERO; foot_lift[k] = 0.0; foot_cool[k] = 0.0
 	elif steps.on: steps.on = false; was_move = not foot.on
@@ -524,6 +525,16 @@ func _feet(p: PlayerSim, pos: Vector3, dt: float) -> void:
 				if Gait.thigh(at - gp[13 if k == 0 else 16], leg_, g[0]) <= Gait.BACK: break
 				at += g[0] * Vector3(0, 0, 0.03) + Vector3(0, 0.006, 0); foot_pin[k] = Vector3.INF; foot_last[k] = at
 		if o.length() > 0.003 or absf(sq) > 0.002 or foot_lift[k] > 0.003: _ik(L_LEG if k == 0 else R_LEG, at, 1.0, Vector3.DOWN)
+
+## A foot that travels goes over the floor, also after the joints have had their say: at the start of a spin it used to skim along the ground, 28 cm in one picture (CR-042).
+var drawn := [Vector3.INF, Vector3.INF]
+func _clear(p: PlayerSim, pos: Vector3) -> void:
+	for k in 2:
+		var f := 15 if k == 0 else 18; var was: Vector3 = drawn[k]
+		if not p.air and was != Vector3.INF and not (gait.on or slide.on or steps.on or foot.on) and p.act != Act.FALL:
+			var need := 0.055 * smoothstep(0.025, 0.08, Vector2(gp[f].x - was.x, gp[f].z - was.z).length()); var y := gp[f].y - pos.y - model.ankle
+			if y < need: _ik(L_LEG if k == 0 else R_LEG, gp[f] + Vector3.UP * (need - y), 1.0, Vector3.DOWN)
+		drawn[k] = gp[f]
 
 ## The recorded pivot of a spin takes one foot through the other knee, at the crossing and again when he steps out: there both feet go a little wider.
 var part := 0.0

@@ -2,6 +2,7 @@ extends SceneTree
 ## Steps (CR-037): who stands or walks slowly has his feet under him, who runs takes the steps of a runner.
 ##   godot --headless --path game -s ../tests/steps.gd [-- seed]
 ## B4 (CR-040) sideways, slanting and backwards: the number of steps, the time off the floor, the slip of a foot that stands, and the feet neither come together nor cross.
+## B5, B6 (CR-042) nobody carries his trunk level, and nobody leans over with both feet together: he puts one of them out.
 ## B1 balance: the mass, or the point its speed carries it to (v / sqrt(g / h)), is over the feet. B2 the number of steps, the time off the floor and the slip of a foot that stands, at steady speeds.
 const RUNS := 4
 const TICKS := 5400
@@ -14,7 +15,7 @@ func _go() -> void:
 	_stand(from); _run(); _side(); print("steps: %d failed" % bad); quit(int(bad > 0))
 
 func _stand(from: int) -> void:
-	var L := Roster.LIST; var spells := []; var hangs := 0; var slow := 0; var off := 0; var both := 0
+	var L := Roster.LIST; var spells := []; var hangs := 0; var slow := 0; var off := 0; var both := 0; var all := 0; var level := 0; var fell := 0; var close := {}
 	for s in RUNS:
 		var run := MatchRunner.new(); root.add_child(run); run.set_physics_process(false); run.fixed_alpha = 1.0; run.start([L[0], L[3], L[5]], [L[1], L[2], L[4]], [3, 3, 3, 3, 3, 3], from + s)
 		var view := MatchView.new(); root.add_child(view); view.setup(run); view.set_process(false); var streak := [0, 0, 0, 0, 0, 0]; var hang := []; hang.resize(12); hang.fill(0)
@@ -23,6 +24,9 @@ func _stand(from: int) -> void:
 			run.hold = 0; run.tick(); view._process(1.0 / 60.0)
 			for p in run.sim.players:
 				var an: Animator = view.anims[p.id]; var gp := an.gp
+				if not gp.is_empty() and not p.air and p.act != PlayerSim.Act.FALL:
+					all += 1; level += int(((gp[5] + gp[9]) * 0.5 - gp[0]).angle_to(Vector3.UP) > deg_to_rad(60.0)); var gap := Vector2(gp[15].x - gp[18].x, gp[15].z - gp[18].z).length() / an.model.height
+					close[p.id] = close.get(p.id, 0) + 1 if an.tip.length() > 0.28 and maxf(gp[15].y, gp[18].y) - p.y - an.model.ankle < 0.05 and gap < 0.13 else 0; fell += int(close[p.id] == 5)
 				if gp.is_empty() or p.air or not p.act in FREE or p.vel.length() >= 1.0 or run.sim.phase != MatchSim.Phase.LIVE: streak[p.id] = 0; hang[p.id * 2] = 0; hang[p.id * 2 + 1] = 0; continue
 				var com := (gp[0] * 0.18 + gp[1] * 0.14 + gp[2] * 0.20 + gp[3] * 0.03 + gp[4] * 0.08 + (gp[6] + gp[10]) * 0.03 + (gp[8] + gp[12]) * 0.02 + (gp[13] + gp[16]) * 0.06 + (gp[14] + gp[17]) * 0.055 + (gp[15] + gp[18]) * 0.02)
 				var pts: Array[Vector2] = []; var down := 0
@@ -38,6 +42,8 @@ func _stand(from: int) -> void:
 				if streak[p.id] == 15: spells.append("seed %d tick %d p%d" % [from + s, run.sim.tick, p.id])
 		view.free(); run.free()
 	ok(slow > 3000 and spells.size() <= 2, "B1 his mass is over his feet", "%d times off balance for a quarter of a second %s, %.1f %% of %d ticks" % [spells.size(), spells.slice(0, 4), 100.0 * off / slow, slow])
+	ok(100.0 * level / all <= 0.2, "B5 nobody carries his trunk level", "%.2f %% of %d ticks further than 60 degrees from upright" % [100.0 * level / all, all])
+	ok(fell * 3600.0 / all <= 1.7, "B6 he does not lean over with both feet together", "%.2f times a minute and man, for longer than 0.08 s" % (fell * 3600.0 / all))
 	ok(hangs <= 10, "B1 no foot hangs in the air", "%d times longer than a third of a second; both feet down %.0f %%" % [hangs, 100.0 * both / slow])
 
 static func _miss(z: Vector2, pts: Array[Vector2]) -> float:
