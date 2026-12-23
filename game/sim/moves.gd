@@ -356,7 +356,7 @@ static func _start_layup(m: MatchSim, p: PlayerSim, side: float) -> void:
 static func _start_dunk(m: MatchSim, p: PlayerSim, side: float) -> void:
 	var a := p.pos.normalized() if p.pos.length() > 0.3 else Vector2(0, 1)
 	if a.y < 0.25: a = Vector2(signf(a.x) * 0.97, 0.25)
-	var spot := a * 0.42; var st := Finish.dunk(m, p)
+	var st := Finish.dunk(m, p); var spot := a * (0.50 if st == "reverse" else 0.42)
 	var h := maxf(p.jump_h * 1.12, 3.24 - p.reach)
 	if Ult.on(p, "sky"): h = maxf(h, 1.02)
 	var up := int(sqrt(2.0 * h / Court.G) * 60.0)
@@ -424,6 +424,7 @@ static func _dunk(m: MatchSim, p: PlayerSim) -> void:
 		if q.hang <= 0: q.erase("hang"); q["dropped"] = true
 		return
 	else: p.motor(p.vel, p.face if p.info.get("st", "") == "reverse" else Court.yaw(-p.pos), 9.0)
+	if p.t > q.takeoff + 4 and p.pos.length() < 0.7: var u := p.pos.normalized(); p.vel += u * maxf(-p.vel.dot(u) - maxf(p.pos.length() - q.spot.length(), 0.0) * 60.0, 0.0)          # his arms reach the ring, his head stays out of the net (CR-046)
 	if m.owner == p.id and not q.get("lost", false):
 		if p.t > q.takeoff and p.t <= q.slam and BallPlay.strip_check(m, p): return      # after the slam the ball is already on its way
 		_shooting_foul(m, p)

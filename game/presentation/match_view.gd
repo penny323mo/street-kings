@@ -39,6 +39,7 @@ func show_close(k: String) -> void:
 	close_k = k; close_t = 0.0; close.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 var ghosts := Ghosts.new()
 var show_ult := UltShow.new()
+var path := BallPath.new()                 # shows a free ball going round bodies
 var ball_off := Vector3.ZERO               # shown ball against the simulated one, while it is held
 const FACE_SIDE := 0.42                       # from which side a close-up looks at the face, radians from straight ahead
 var focus := -1                          # player in close-up while a signature move starts
@@ -103,6 +104,8 @@ func _process(dt: float) -> void:
 	if sim.owner >= 0 and sim.bstate != MatchSim.B.DRIBBLE:          # a ball on its way to the chest goes round it, not into it
 		var gone := run.pos_of(sim.owner, a) - chars[sim.owner].position; off = (anims[sim.owner].joints.beside(bp - gone) + gone - bp).limit_length(0.26)
 	ball_off = ball_off.lerp(off, 1.0 - exp(-dt * (90.0 if off.length() > ball_off.length() else 14.0))); bp += ball_off
+	if sim.owner < 0 or sim.bstate != MatchSim.B.DRIBBLE and not sim.players[sim.owner].act in Animator.FINISH: bp += path.step(bp, (run.ball_now - run.ball_before) / Court.TICK, anims, sim.players, sim.owner, sim.receiver(), dt)
+	else: path.off = path.off.move_toward(Vector3.ZERO, BallPath.HELD * dt); bp += path.off
 	for i in chars.size():
 		var p := sim.players[i]; var at := run.pos_of(i, a); var f := run.face_of(i, a)
 		chars[i].position = at; chars[i].rotation.y = f

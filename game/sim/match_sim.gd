@@ -75,6 +75,7 @@ func setup(home: Array, away: Array, seed_: int, opts := {}) -> void:
 	for p in players:
 		p.pos = check_spot(p) + Vector2(0, 0.6); p.face = Court.yaw(-p.pos)
 	_begin_check()
+	if away.size() > 0: ball.pos = BallPlay.hold_point(matchup(handler(offense)))          # the man who guards the start checks the ball (CR-046)
 
 func team_of(id: int) -> Array:
 	return players.filter(func(p: PlayerSim) -> bool: return p.team == players[id].team)
@@ -204,6 +205,7 @@ func dead(_why: String) -> void:
 	if _drop(): pass
 	elif bstate != B.SCORING: bstate = B.DEAD
 	owner = -1; passing = {}; _pick_wings()
+	for p in players: p.stance = false; p.hands_up = false; p.screening = false          # nobody guards anybody now: they stand up and walk (CR-046)
 
 ## The holder lets the ball fall when play stops.
 func _drop() -> bool:
@@ -251,6 +253,7 @@ func foul(by: PlayerSim, on: PlayerSim, _shooting := false) -> void:
 var picker := -1
 var tossed := false
 const THROW := 34                        # ticks after the whistle before he throws: the net and the cheer first
+const PATIENCE := 14                     # ticks of the check for which he waits until nobody stands in the line
 const FETCH_MAX := 45                    # ticks of the check after which it is thrown from where it is
 func _fetch() -> void:
 	if owner < 0 and (picker < 0 and phase_t >= 2 or phase_t % 8 == 7):          # looked at again until somebody has it: the best man may have been in the air
@@ -269,13 +272,30 @@ func _fetch() -> void:
 	elif not q.busy() and not q.air and q.pos.distance_to(Court.flat(ball.pos)) < 0.75 + ball.vel.length() * 0.03 and ball.pos.y > 0.15 and ball.pos.y < q.data.height + 0.25:
 		owner = picker; last_touch = picker; bstate = B.DEAD; hold_blend = 6; ball.netted = false
 
+## May he throw it out now? He looks at the man, the man looks his way, and nobody stands in the line (CR-046).
+func _facing(q: PlayerSim, h: PlayerSim) -> bool:
+	var a := Court.yaw(h.pos - q.pos); return absf(wrapf(a - q.face, -PI, PI)) < 0.7 and absf(wrapf(a + PI - h.face, -PI, PI)) < 1.2
+func _lane(from: Vector2, h: PlayerSim) -> bool:
+	for p in players:
+		if p != h and p.id != picker and p.pos.distance_to(from) > 0.42 and Geometry2D.get_closest_point_to_segment(p.pos, from, h.pos).distance_to(p.pos) < 0.50: return false
+	return true
+## The man a free ball is meant for, or -1.
+func receiver() -> int:
+	if phase != Phase.LIVE: return handler(next_offense if phase == Phase.DEAD else offense).id if tossed else picker
+	return int(passing.get("to", -1)) if bstate == B.PASS else -1
+## The man who starts turns to the ball when he is nearly there, or when it is in the air; he does not run on with his back to it.
+func _await(p: PlayerSim, h: PlayerSim, want: Vector2, look: float, turn: float) -> void:
+	if p != h or owner == h.id or not tossed and (owner < 0 or p.pos.distance_to(check_spot(p)) > 1.5): p.motor(want, look, turn); return
+	var at := Court.flat(ball.pos) - p.pos; p.motor(want * lerpf(0.8, 1.0, clampf(want.normalized().dot(at.normalized()) + 0.5, 0.0, 1.0)), Court.yaw(at), 11.0)
+
 ## The ball from the floor to the hands of the man who starts: fetched, thrown, held. Runs through the end of one play and the check of the next.
 func _bring() -> void:
 	var h := handler(next_offense if phase == Phase.DEAD else offense); var hold := BallPlay.hold_point(h)
 	if not tossed:
 		if tick > 5: _fetch()
-		if owner >= 0 and hold_blend == 0 and not h.busy() and not h.air and phase_t + (0 if phase == Phase.DEAD else DEAD_TICKS) >= THROW or phase == Phase.CHECK and (picker < 0 and (tick < 5 or players.size() == 1 or phase_t > 30) or phase_t > FETCH_MAX):
-			tossed = true; owner = -1; info_toss = {"from": ball.pos, "t": 0, "T": clampi(roundi(ball.pos.distance_to(hold) * 4.4), 14, TOSS), "arc": minf(ball.pos.distance_to(hold) * 0.12, 0.7)}
+		if owner >= 0 and hold_blend == 0 and not h.busy() and not h.air and phase_t + (0 if phase == Phase.DEAD else DEAD_TICKS) >= THROW and _facing(players[owner], h) and (_lane(players[owner].pos, h) or phase == Phase.CHECK and phase_t > PATIENCE) or phase == Phase.CHECK and (picker < 0 and (tick < 5 or players.size() == 1 or phase_t > 30) or phase_t > FETCH_MAX):
+			var T := clampi(roundi(ball.pos.distance_to(hold) * 4.4), 14, TOSS)
+			tossed = true; owner = -1; info_toss = {"from": ball.pos, "t": 0, "T": T, "arc": Court.G * T * T / 28800.0}
 		return
 	if owner != h.id:
 		info_toss.t += 1
@@ -299,13 +319,13 @@ func _dead() -> void:
 		if p.id == picker and phase == Phase.DEAD and not tossed: _fetch_walk(p); continue
 		var want := Vector2.ZERO
 		if phase == Phase.DEAD and phase_t > 6: want = _walk_to(p, check_spot(p), p.vmax)
-		p.motor(want, Court.yaw(want) if want.length() > 0.5 else p.face, 8.0)
+		_await(p, handler(next_offense), want, Court.yaw(want) if want.length() > 0.5 else p.face, 8.0)
 	_separate()
 	if owner < 0 and not tossed: _loose_physics()
 	if phase == Phase.DEAD and phase_t >= DEAD_TICKS: _begin_check()
 
 func _loose_physics() -> void:
-	for _i in 4: ball.step(Court.TICK / 4)
+	for _i in 4: ball.step(Court.TICK / 4); BallPlay.bodies(self)
 	ball.gate.scored = false; ball.hit_rim = false; ball.hit_board = false
 	if ball.hit_floor:
 		if ball.hit_speed > 0.8: emit("BOUNCE", -1, {"v": ball.hit_speed})
@@ -344,7 +364,7 @@ func _check() -> void:
 		if p.busy() or p.air: Moves.update(self, p); ready = false; continue
 		var want := _walk_to(p, to, p.vmax)
 		var look := Court.yaw(want) if want.length() > 1.5 else Court.yaw((Court.HOOP if p.team == offense else h.pos) - p.pos)
-		p.motor(want, look, 10.0)
+		_await(p, h, want, look, 10.0); p.stance = tossed and p.team != offense and p.vel.length() < 1.2          # the ball is on its way to the man who starts: the defence gets down
 		if p.pos.distance_to(to) > ((1.2 if Court.beyond_arc(p.pos) > 0.2 else 0.3) if p == h else (1.8 if matchup(p) == h else 2.4)): ready = false      # the handler is behind the line; the others come from the basket side and may still be on their last steps
 	_separate()
 	if owner < 0 and not tossed: _loose_physics()

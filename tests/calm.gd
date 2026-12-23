@@ -2,7 +2,7 @@ extends SceneTree
 ## Calm legs (CR-039): a man does not push and brake in turn like a shaking machine.
 ##   godot --headless --path game -s ../tests/calm.gd [-- seed]
 ## S1: how often the pull on a computer player's body turns round three times within 24 ticks (0.4 s), both ways over 5 m/s2. S2: how often he runs to and fro and gets nowhere.
-const RUNS := 4
+const RUNS := 8          # with four the same game gave 4.9 to 6.8 (CR-046)
 func _init() -> void:
 	var a := OS.get_cmdline_user_args(); var from := int(a[0]) if a.size() else 1; var L := Roster.LIST; var live := 0; var shakes := 0; var paces := 0; var where := {}; var bad := 0
 	for s in RUNS:

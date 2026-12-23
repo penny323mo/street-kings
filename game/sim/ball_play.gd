@@ -313,6 +313,7 @@ static func update(m: MatchSim) -> void:
 		m.ball.step(Court.TICK / 4)
 		if m.bstate == B.BLOCKED: m.bstate = B.LOOSE
 		if m.ball.gate.scored: _basket(m); return
+		if m.free and m.bstate in [B.LOOSE, B.SCORING]: bodies(m)
 		if m.ball.hit_board and m.bstate == B.SHOT: m.shot["board"] = true
 		if m.ball.hit_rim and m.bstate == B.SHOT:
 			if _blocks(m, at, v): return              # the hand was there first
@@ -526,6 +527,28 @@ static func _out(m: MatchSim, last: int) -> void:
 	if last >= 0 and team == m.offense and not m.from_shot: m.stats[last].tov += 1          # a miss nobody touched is a miss
 	m.next_offense = 1 - team
 	m.bstate = B.OUT; m.dead("OUT"); m.bstate = B.OUT
+
+## A ball nobody plays for comes off the men it falls on (CR-046): after a basket or a whistle, and on a free court. In live play whoever it reaches takes it, so nothing changes there.
+## Soft: a man sends back a third of the blow, and a ball that lies against him is eased off, never thrown. His shape is the one that is drawn, measured: a trunk that leans with what he does. His legs are where the animation puts them: BallPath shows the ball going round those.
+const TRUNK_R := 0.125; const E_BODY := 0.32; const EASE := 0.008
+static func shape(p: PlayerSim) -> Array:          # hips, top of the head
+	var h: float = p.data.height; var at := Court.up(p.pos, p.y); var f := Court.up(p.fwd()); var go := smoothstep(0.6, 3.5, p.vel.length())
+	if p.act == Act.FALL: return [at + Vector3.UP * 0.16, at + Vector3.UP * 0.22 - f * 0.4 * h]
+	var hip := 0.46 if p.act == Act.LAND else 0.54 if p.air else 0.42 if p.stance else lerpf(0.50, 0.45, go); var top := 0.80 if p.act == Act.LAND else 0.90 if p.air else 0.75 if p.stance else lerpf(0.85, 0.77, go); var out := 0.03 if p.act == Act.DUNK else 0.14 if p.air else 0.19 if p.act == Act.LAND else lerpf(0.18, 0.34, go)
+	if not p.air: var k := smoothstep(42.0, 14.0, p.ground); hip = lerpf(hip, 0.39, k); top = lerpf(top, 0.70, k); out = lerpf(out, 0.30, k)          # his legs still take up the landing
+	return [at + Vector3.UP * hip * h, at + Vector3.UP * (top * h - 0.05) + f * out * h / 1.85]
+static func bodies(m: MatchSim) -> void:
+	var b := m.ball
+	for p in m.players:
+		if Court.flat(b.pos).distance_squared_to(p.pos) > 0.8 or b.pos.y > p.y + p.data.height + 0.2: continue
+		var hs: float = p.data.height / 1.85; var sh := shape(p); var own := Vector3(p.vel.x, p.vy if p.air else 0.0, p.vel.y)
+		var on := Geometry3D.get_closest_point_to_segment(b.pos, sh[0], sh[1]); var gap := b.pos - on; var l := gap.length(); var over := TRUNK_R * hs + Court.R - l
+		if over <= 0.0: continue
+		var n := gap / l if l > 1e-3 else Court.up(p.fwd()); var vn := (b.vel - own).dot(n)
+		if vn < 0.0:
+			b.vel -= own; b._rub(n, -vn * (1.0 + (E_BODY if vn < -0.4 else 0.0)), 0.35); b.vel += own
+			if vn < -0.8: m.emit("BODY", p.id, {"v": -vn})
+		b.pos += n * minf(over, EASE); b.pos.y = maxf(b.pos.y, Court.R)
 
 static func fence(m: MatchSim) -> void:                       # chain link fence around the court
 	var b := m.ball

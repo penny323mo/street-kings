@@ -39,6 +39,7 @@ var face := 0.0
 var y := 0.0
 var vy := 0.0
 var air := false
+var ground := 99                   # ticks since he came down
 var lean := 0.0                    # -1..1 lateral weight relative to facing
 var balance := 1.0
 var stamina := 100.0
@@ -154,7 +155,9 @@ const CHIN_DOWN := 1.0 / 18.0
 var thud := 0.0
 var settle := 0
 ## Ground motion. want: desired velocity. Acceleration and braking are capped as a vector.
+const EASE_IN := 0.24                      # share of the missing speed he makes up in a tick, once little is missing
 func motor(want: Vector2, look: float, turn := 14.0, brake := 11.2) -> void:
+	ground = 0 if air else mini(ground + 1, 99)
 	var dt := Court.TICK
 	if air:
 		y += vy * dt - 0.5 * Court.G * dt * dt; vy -= Court.G * dt
@@ -170,7 +173,7 @@ func motor(want: Vector2, look: float, turn := 14.0, brake := 11.2) -> void:
 		if not braking and acc < 12.0:                      # a man who cuts has to stop what he was doing first: no fresh start for him (open looks, CR-023)
 			var on := dv.normalized(); var along := maxf(vel.dot(on), 0.0); var other := clampf((vel - on * along).length() / 2.0, 0.0, 1.0)
 			a *= (1.0 if ready > 0 else lerpf(lerpf(PUSH_0, 1.0, other), PUSH_1, clampf(along / vmax, 0.0, 1.0))) * (0.6 if settle > 0 else 1.0)
-		var step := dv.limit_length(a * dt)
+		var step := dv.limit_length(minf(a * dt, dv.length() * EASE_IN + 0.004) if act == Act.NONE else a * dt)          # a small correction is a small push, not a full one: his legs do not shake (CR-046)
 		vel += step
 		pos += vel * dt
 		var lat := step.dot(right()) / (a * dt)

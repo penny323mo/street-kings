@@ -54,12 +54,14 @@ static func _miss(z: Vector2, pts: Array[Vector2]) -> float:
 
 func _run() -> void:
 	var few := 9.0; var many := 0.0; var fly := 0.0; var fly3 := 0.0; var slip := 0.0; var sunk := 0.0; var where := ""
-	for id: String in ["mika", "lok", "bao"]:
+	var slid := 0.0
+	for who: String in ["mika", "lok", "bao", "mika guard", "lok guard", "bao guard"]:
+		var low: bool = who.ends_with(" guard"); var id := who.get_slice(" ", 0)
 		for sp: float in [1.9, 3.0, 4.5, 6.0]:
 			var run := MatchRunner.new(); root.add_child(run); run.set_physics_process(false); run.fixed_alpha = 1.0; run.start([Roster.by_id(id)], [Roster.by_id("imani")], [3, 3], 5); var view := MatchView.new(); root.add_child(view); view.setup(run); view.set_process(false)
 			var p: PlayerSim = run.sim.players[0]; var an: Animator = view.anims[0]
 			for i in 30: run.tick(); view._process(1.0 / 60.0)
-			p.act = 0; p.face = 0.0; var was := [Vector3.ZERO, Vector3.ZERO]; var up := [true, true]; var high := [true, true]; var steps := 0; var none := 0; var sl := []
+			p.act = 0; p.face = 0.0; p.stance = low; var was := [Vector3.ZERO, Vector3.ZERO]; var up := [true, true]; var high := [true, true]; var steps := 0; var none := 0; var sl := []
 			for i in 1260:
 				run.sim.tick += 1; p.vel = p.fwd() * sp; p.pos += p.vel / 60.0; an.update(run.sim, p, Vector3(p.pos.x, 0, p.pos.y), p.face, Vector3(0, 3, 20), 0.0, 1.0 / 60.0); var n := 0
 				for k in 2:
@@ -72,11 +74,13 @@ func _run() -> void:
 					up[k] = q.y >= 0.015; was[k] = q; high[k] = high[k] or q.y > 0.03
 				none += int(i >= 60 and n == 0)
 			sl.sort(); var rate := steps / 20.0; var s: float = sl[sl.size() / 2] if sl.size() else 9.0; var air := none / 1200.0
+			if low: slid = maxf(slid, s); view.free(); run.free(); continue          # a defender who runs after his man (CR-046)
 			few = minf(few, rate); many = maxf(many, rate); slip = maxf(slip, s); fly = maxf(fly, air); if sp == 3.0: fly3 = maxf(fly3, air)
 			where += " %s %.1f:%.1f/s %d%%" % [id, sp, rate, roundi(air * 100)]; view.free(); run.free()
 	ok(few >= 2.1 and many <= 3.6, "B2 as many steps as a runner takes", "%.2f to %.2f a second;%s" % [few, many, where])
 	ok(fly3 <= 0.15 and fly <= 0.45, "B2 he runs, he does not float", "both feet off the floor %.0f %% of the time at 3 m/s, %.0f %% at most" % [fly3 * 100, fly * 100])
 	ok(slip <= 0.05 and sunk <= 0.02, "B2 the foot that stands stays where it is", "%.2f m/s, %.1f cm into the floor at most" % [slip, sunk * 100])
+	ok(slid <= 0.05, "B2 nor does the foot of a defender who runs after his man", "%.2f m/s" % slid)
 
 func _side() -> void:
 	var few := 9.0; var many := 0.0; var fly := 0.0; var fly3 := 0.0; var slip := 0.0; var most := 0.0; var near := 9.0; var far := 0.0; var worst := ["", "", ""]

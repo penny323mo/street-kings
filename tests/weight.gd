@@ -70,7 +70,7 @@ func _landing() -> void:
 # ---------------------------------------------------------------- real play
 func _play() -> void:
 	var args := OS.get_cmdline_user_args(); var from := int(args[0]) if args.size() else 0; var sxy := 0.0; var sxx := 0.0; var n := 0; var fwd := []; var side := []; var foot := []; var ya := []; var knee := []; var trunk := []; var head := []
-	for s in 3:
+	for s in 6:          # six matches: with three the lean came out anywhere from 0.44 to 0.49 for the same bodies (CR-046)
 		var l := Roster.LIST.duplicate(); l.sort_custom(func(x: Dictionary, y: Dictionary) -> bool: return hash([x.id, s + from]) < hash([y.id, s + from]))
 		var run := MatchRunner.new(); root.add_child(run); run.set_physics_process(false); run.start(l.slice(0, 3), l.slice(3, 6), [3, 3, 3, 3, 3, 3], 700 + s + from); run.fixed_alpha = 1.0; var m := run.sim
 		var view := MatchView.new(); root.add_child(view); view.setup(run); view.set_process(false); var h := []; for k in 6: h.append([])
