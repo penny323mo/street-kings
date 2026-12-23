@@ -45,6 +45,15 @@ func _fx() -> void:
 	var n1 := p.born; f.on = false; for k: String in acts: f.event(acts[k], run.sim)
 	f.bodies(run.sim, v.chars, 0.016); ok(p.born == n1, "the switch leaves %d effects on" % (p.born - n1)); f.on = true
 	for k: String in ["BLOCK", "STEAL", "DUNK"]: run.hold = 0; v._event({"type": k, "who": 3, "on": 0}); ok(run.hold >= 2 and run.hold <= 4, "%s holds the picture %d ticks" % [k, run.hold])
+	# D2: the setting for camera shake reaches every hit: off means the picture neither trembles nor leans in
+	var reach := {}
+	for sc: float in [1.0, 0.0]:
+		run.hold = 0; v.focus = -1; v.shake_scale = sc; v.shake = 0.0; v.punch = 0.0; v._process(0.0); var rest := v.cam.transform; var far := 0.0
+		for k: String in ["DUNK", "BLOCK", "STEAL", "ANKLES"]:
+			v._event({"type": k, "who": 3, "on": 0}); v.focus = -1; v.punch_t = 0.3
+			for i in 12: v._process(0.0); far = maxf(far, v.cam.position.distance_to(rest.origin) + v.cam.basis.z.distance_to(rest.basis.z))
+		reach[sc] = far
+	v.shake_scale = 1.0; ok(reach[1.0] > 0.01 and reach[0.0] < 0.0001, "camera shake off still moves the picture: %s" % reach)
 	# a whole minute of play: the pool never runs over, and what is dead is not drawn
 	run.hold = 0; var busy := 0; var stamps: Array[int] = []
 	for i in 3600: run.tick(); var b := p.born; v._process(1.0 / 60.0); stamps.append(p.born)
