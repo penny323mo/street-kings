@@ -216,10 +216,10 @@ func pass_safety(m: MatchSim, from: PlayerSim, to: PlayerSim, kind := 0) -> floa
 ## Share of a bell curve with spread s that lies within a on both sides: his releases are drawn from one (AIOffense._start_shot).
 static func within(a: float, s: float) -> float: return sqrt(1.0 - exp(-2.0 / PI * a * a / (s * s)))
 
-## How well a jump shot from there will be guarded when it leaves the hand: the defenders do not stand still in the meantime. Fitted to 11 000 shots of simulated
+## How well a jump shot from there will be guarded when it leaves the hand: the defenders do not stand still in the meantime. Fitted to 19 000 shots of simulated
 ## matches (docs/08 section 3.1), once for the man with the ball, once for one who has yet to catch it; wait: seconds until he has it.
 ## [metres he comes nearer, the same per second of wait, per m/s of speed towards the shooter, nearest he gets, height of the curve, its width, angle]
-const GUARDS := [[0.43, 0.0, 0.09, 0.42, 1.72, 2.04, -1.11], [-1.13, 5.84, 0.84, 0.28, 0.68, 5.98, 0.04]]
+const GUARDS := [[0.49, 0.0, 0.10, 0.52, 1.70, 2.04, -1.13], [-5.2, 8.37, 1.09, 0.46, 0.65, 11.52, -0.01]]
 static func guarded_in(m: MatchSim, p: PlayerSim, at: Vector2, wait := 0.0) -> float:
 	var w: Array = GUARDS[1 if wait > 0.0 else 0]; var hd := -at.normalized(); var c := 0.0
 	for o in m.opp_team(p.team):
