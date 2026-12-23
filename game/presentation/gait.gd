@@ -46,6 +46,7 @@ func follow(sole: Array, clip: Array[Quaternion], phase: float, pos: Vector3, v:
 		var u := fposmod(phase - mid - 0.5 * k + d * 0.5, 1.0) / d; var sg := 1.0 if k == 1 else -1.0          # 0..1 while the foot is down
 		var toe_up := lerpf(-0.22, -0.04, smoothstep(1.5, 4.0, sp)); var touch := fl * Quaternion(Vector3.RIGHT, toe_up)          # a walker comes down on his heel, a runner nearly flat
 		var land := pos + dir * (sp * d * t * 0.5 + 0.06) + rt * sg * wide - push; land.y = pos.y
+		if brake > 0.08 and down[1 - k] and (at[1 - k] - pos).dot(dir) > 0.22: land -= dir * maxf((land - pos).dot(dir) + 0.06, 0.0)          # he stops with one foot in front and the other one under him, not with both in front as if he sat down
 		var hj: Vector3 = joint[k]; var high := hj.y - pos.y - ah; var most := sqrt(maxf(leg * leg - high * high, 0.04)) * 0.96; var toe := Vector3(sin(face), 0, cos(face)) * BALL; var under := Vector3(hj.x, pos.y, hj.z) + toe
 		land = under + (land - under).limit_length(most)          # no further than the leg is long
 		if u >= 1.0: gone[k] = false

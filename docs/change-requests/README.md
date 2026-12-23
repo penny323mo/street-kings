@@ -52,3 +52,4 @@ R1 原文保存在 commit `736e7ed`。以下同樣全部 **PROPOSED**。
 | CR-038 | [入球之後的球：籃網托住、有人接、由人傳出](CR-038-AFTER-BASKET.md)（狀態：已實作，rc.17，待 Owner 確認） | CORE-004、ANIM | 只降低反彈：球仍然會自己飛到弧頂 | 死球階段的走位；每次停頓長約 0.1 秒 | 新增 `tests/after_basket.gd`（N1–N4），原有標準不變 |
 | CR-039 | [電腦球員不再急推急煞](CR-039-CALM-LEGS.md)（狀態：已實作，rc.19，待 Owner 確認） | AI、ANIM-003 | 在模擬中限制所有人的發力：會改變玩家手感 | 電腦球員的走位；平衡和難度要重新量度 | 新增 `tests/calm.gd`（S1、S2），原有標準不變 |
 | CR-040 | [側滑步、斜行和後退](CR-040-SIDE-STEPS.md)（狀態：已實作，rc.20，待 Owner 確認） | ANIM-003 | 加快播放錄製片段：步頻太高而且腳會滑 | 只改畫面，不改模擬 | 新增 `tests/steps.gd` 的 B4 和 `tests/move_feet.gd`，原有標準不變 |
+| CR-041 | [傳球的手臂和急停](CR-041-PASSES.md)（狀態：已實作，rc.21，待 Owner 確認） | ANIM-003 | 改模擬中的出手點：平衡和難度要重新量度 | 只改畫面，不改模擬 | 新增 `tests/passes.gd`（P1–P4），原有標準不變 |

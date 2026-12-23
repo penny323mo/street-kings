@@ -12,6 +12,7 @@ var yaw: Array[float] = [0.0, 0.0]
 var swing: Array[Dictionary] = [{}, {}]
 var shape: Array[Vector2] = [Vector2(-0.17, 0), Vector2(0.17, 0)]          # where the pose has its feet, seen from the middle between them: right, forward
 var wide := 0.13                            # half the least distance between the feet, m: more in a low guard
+var split := Vector2.ZERO                    # he brakes: the foot that is in front goes further out, the other one stays back
 var calm := 0.0                              # he has come to rest: small shifts of weight no longer move a foot
 var aloft: Array[float] = [0.0, 0.0]          # s each foot has been off the floor, whatever moved it
 var mid := Vector2.INF                       # the point under his mass, seen from the body
@@ -25,6 +26,7 @@ func follow(sole: Array, toes: Array[float], c: Vector2, pos: Vector2, fw: Vecto
 		var d := Vector2(sole[k].x, sole[k].z) - m; var sg := 1.0 if k == 1 else -1.0; var s := Vector2(clampf(d.dot(rt) * sg, wide, 0.36) * sg, clampf(d.dot(fw), -0.26, 0.26)); shape[k] = s if fresh else shape[k].lerp(s, 1.0 - exp(-dt * 7.0))
 	var sp := v.length(); calm = minf(calm + dt * 2.5, 1.0) if sp < 0.12 and swing[0].is_empty() and swing[1].is_empty() else 0.0 if sp > 0.3 else calm; var home: Array[Vector2] = []
 	for k in 2: home.append(pos + mid + rt * shape[k].x + fw * shape[k].y)
+	if split != Vector2.ZERO: var first := 0 if (Vector2(at[0].x, at[0].z) - Vector2(at[1].x, at[1].z)).dot(split) > 0.0 else 1; home[first] += split; home[1 - first] -= split
 	if fresh: for k in 2: if at[k].y > floor_y + 0.02: swing[k] = {"t": 0.0, "d": maxf(clampf(0.28 - aloft[k], 0.07, 0.18), home[k].distance_to(Vector2(at[k].x, at[k].z)) / 6.0), "from": at[k], "y0": yaw[k], "down": true}          # a foot that is in the air goes on to its place: the rest of that step, not a new one
 	var pick := -1; var most := 0.0
 	for k in 2:
