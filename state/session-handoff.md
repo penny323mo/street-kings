@@ -1,15 +1,16 @@
 # 工作交接
 
-更新：2026-12-24｜框架：Amendment 002（自主連續執行）｜分支：`main`｜版本 `1.0.0-rc.22`
+更新：2026-12-24｜框架：Amendment 002（自主連續執行）｜分支：`main`｜版本 `1.0.0-rc.23`
 
 ## 必守：發佈前先自己玩
 `docs/24-QUALITY-PLAN.md` 的發佈閘每一版都要做：手機尺寸、真觸控（手指編號用負數）、每個模式、逐格看改過的動作。rc.8 的這個步驟捉到四個當時自動測試沒有涵蓋的問題（現已加入測試，步數文字除外）：持球者走出畫面、連招字樣重疊、單人時有兩個沒有用的按鈕、教學步數寫錯。
 
 ## 下一個可執行動作
-1. rc.22（CR-042：按鍵透視、起步和轉向的站姿）是最新候選版，2026-12-24 上線；rc.21 是 CR-041（傳球的手臂和急停），rc.20 是 CR-040（側滑步、斜行和後退，`slide.gd`），rc.19 是 CR-039（電腦球員不再急推急煞）。腳步分三套：`stepper.gd`（站立、慢行）、`gait.gd`（向前跑）、`slide.gd`（其他方向）。下一步見 `next-actions.md` 的次序。`../wt-13` 是下一版的 worktree。Owner 指示：改好先上線，長時間量度在上線後做（`docs/24` 發佈閘）。
+1. rc.23（CR-043：介面由一張小圖畫出，`game/ui/ink.gd`；球員標記跟隨畫出來的頭；貼身讓位）是最新候選版，2026-12-24 上線；rc.22 是 CR-042（按鍵透視、起步和轉向的站姿），rc.21 是 CR-041（傳球的手臂和急停），rc.20 是 CR-040（側滑步、斜行和後退，`slide.gd`），rc.19 是 CR-039（電腦球員不再急推急煞）。腳步分三套：`stepper.gd`（站立、慢行）、`gait.gd`（向前跑）、`slide.gd`（其他方向）。下一步見 `next-actions.md` 的次序。`../wt-13` 是下一版的 worktree。Owner 指示：改好先上線，長時間量度在上線後做（`docs/24` 發佈閘）。
    - 球場來自真實地點：`tools/pipeline/tapseac.py`（塔石）、`saivan.py`（西灣湖）、`guia.py`（松山）；改場景先看 CR-030 的史料表，不可加虛構招牌或地畫。
    - 改場景後執行 `PY=<有 numpy、Pillow 的 python> tools/pipeline/court.sh macau harbor rooftop`：建造，再剔走沒有鏡頭看得到的三角形（CR-033）。只執行 `env.py` 會超出三角形上限，`tests/spectacle.gd` 會失敗。
    - 球員由 `tools/pipeline/build_chars.py <id>` 建造，鞋和滾邊在 `gear.py`；改後要 `--import`、`tests/assets.py --write`、`tests/gear.py`，並看近鏡圖。每人上限 14,000 個三角形。
+   - 介面每格重畫的圖形要用 `Ink`（`disc`、`ring`、`plate`），不可用引擎的 `draw_circle`、`draw_arc`、`draw_colored_polygon`：每次都會重建 mesh。`tests/ink.gd` 會檢查。
    - 會動的物件（`live.gdshader`）：時間只可以乘常數，見 KI-53；改完要跑 `tests/shot_live.gd`。
 2. 改過 sim 或 AI 後，以凍結副本重跑 `balance.py matches=600`、`ai_ladder.py matches=800 near`、`accept_ai.py matches=2000`（合共約 15–20 分鐘）；`accept_ai.py` 會用環境變數 `GODOT`。改過傳球、干擾或防守跑動，要重新核對 `docs/08` §3.1 的擬合。
 3. 等 Owner：物理動作、模型（場景、觀眾、球員裝備）、阿樂大招是否滿意；三個球場像不像真的、橫線是否消失、手感及 A20 手機幀率（KI-29）；「商店」指哪個畫面；120 FPS 要原生 App（KI-31）。
