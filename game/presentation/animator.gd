@@ -113,6 +113,7 @@ func _loco(p: PlayerSim, v2: Vector2, dt: float, has: bool) -> String:
 		var c: ClipLib.Clip = ClipLib.clips[e[0]]
 		if c.speed > 0.0: stride += e[2] * c.speed * c.dur * model.hip; tw += e[2]
 	if gait.on: phase = fposmod(phase + Gait.rate(sp, model.height) * 0.5 * dt, 1.0)
+	elif slide.on: phase = fposmod(phase + Slide.rate(sp, absf(r) / maxf(sp, 0.01), model.height) * 0.5 * dt, 1.0)
 	elif tw > 0.0: phase = fposmod(phase + sp * dt / clampf(stride / tw, 0.4, 6.0), 1.0)
 	_mix(list)
 	return "loco"
@@ -384,6 +385,7 @@ var fall_step := [false, false]
 var knees_w := 0.0
 var knee := [Vector3.ZERO, Vector3.ZERO]          # the way each knee pointed in the last frame, seen from the hips
 var steps := Stepper.new()
+var slide := Slide.new()
 var gait := Gait.new()
 var under := Vector3.ZERO                    # how far the feet are brought under him before he lands
 ## The point on the floor under his mass (CR-037 B1), a little behind the middle of the soles.
@@ -423,7 +425,7 @@ func _feet(p: PlayerSim, pos: Vector3, dt: float) -> void:
 		var down := (1.0 - smoothstep(0.08, 0.42, pos.y)) if p.vy < 0.0 and p.act != Act.FALL else 0.0
 		var c := _mass(); var gap := Vector3(c.x - (gp[15].x + gp[18].x) * 0.5, 0, c.y - (gp[15].z + gp[18].z) * 0.5).limit_length(0.5); under = under.lerp(gap * down, 1.0 - exp(-dt * (14.0 if down > 0.0 else 8.0)))
 		if under.length_squared() > 1e-5: for k in 2: _ik(L_LEG if k == 0 else R_LEG, gp[15 if k == 0 else 18] + under, 1.0, Vector3.DOWN)
-	if p.air: steps.on = false; steps.w = 0.0; gait.on = false; was_move = false; ride = -1.0; foot_pin = [Vector3.INF, Vector3.INF]; foot_off = [Vector3.ZERO, Vector3.ZERO]; foot_last = [gp[15], gp[18]]; return
+	if p.air: steps.on = false; steps.w = 0.0; gait.on = false; slide.on = false; was_move = false; ride = -1.0; foot_pin = [Vector3.INF, Vector3.INF]; foot_off = [Vector3.ZERO, Vector3.ZERO]; foot_last = [gp[15], gp[18]]; return
 	# forward and backward steps are recorded upright: in a guard they stay as low as the slide beside them
 	var sq: float = (crouch * tall * model.hip * 0.18 if key == "loco" else 0.0) + (sty.low * (1.0 - clampf(vel_s.length() / 3.0, 0.0, 1.0)) if key == "loco" else 0.0) + scoop * model.hip * 0.34 + tip.length() * model.hip * 0.16 * (1.0 - 0.7 * crouch) * (0.0 if p.act in FINISH or foot.on else 1.0) + sink + (mv_w * model.hip * 0.07 if key == "loco" else 0.0) + low_s
 	if p.act in [Act.BLOCK, Act.REBOUND] and p.t + al < PlayerSim.LOAD: var u := (p.t + al) / PlayerSim.LOAD; sq += model.hip * 0.13 * sin(PI * pow(u, 0.62))          # nobody leaves the floor without bending his knees
@@ -431,7 +433,7 @@ func _feet(p: PlayerSim, pos: Vector3, dt: float) -> void:
 	if sq > 0.002: for i in NB: gp[i].y -= sq
 	var fw := Vector3(sin(face_now), 0, cos(face_now)); var rt := Vector3(-fw.z, 0, fw.x)
 	under = Vector3.ZERO; var sp := p.vel.length(); var c_ := _mass()
-	var slow: bool = not foot.on and not p.act in [Act.SPIN, Act.LAYUP, Act.DUNK, Act.STUMBLE, Act.BLOCK, Act.REBOUND] and sp < (1.75 if steps.on else 1.30)
+	var turned_ := smoothstep(0.75, 0.5, p.vel.dot(Vector2(fw.x, fw.z)) / maxf(sp, 0.01)); var slow: bool = not foot.on and not p.act in [Act.SPIN, Act.LAYUP, Act.DUNK, Act.STUMBLE, Act.BLOCK, Act.REBOUND] and sp < (lerpf(1.75, 1.15, turned_) if steps.on else lerpf(1.30, 0.95, turned_))          # sideways the slide has steps of its own from a walk on
 	if slow:
 		var toes: Array[float] = []; for k in 2: var d: Vector3 = g[15 if k == 0 else 18] * Vector3.BACK; toes.append(atan2(d.x, d.z))
 		if not steps.on: steps.begin(foot_last[0] if foot_last[0] != Vector3.INF else sole[0], foot_last[1] if foot_last[1] != Vector3.INF else sole[1], toes[0], toes[1])
@@ -452,6 +454,14 @@ func _feet(p: PlayerSim, pos: Vector3, dt: float) -> void:
 		gait.follow(sole, cq, phase, pos, v3, face_now, model.height, model.ankle, lerpf(0.12, 0.085, smoothstep(1.5, 4.0, sp)) * model.height / 1.85, v3 / sp * push_ + across * tip.dot(Vector2(across.x, across.z)) * model.hip * 0.6, [gp[13], gp[16]], (rest[14].length() + rest[15].length()) * 0.985 + 0.02, g[0])
 		for k in 2: sole[k] = gait.at[k]; foot_pin[k] = Vector3.INF; foot_off[k] = Vector3.ZERO; foot_lift[k] = 0.0; foot_cool[k] = 0.0
 	elif gait.on: gait.on = false; was_move = not foot.on and not steps.on
+	if key == "loco" and not go and not steps.on and not foot.on and sp > 0.9:          # sideways, slanting, backwards
+		var v3 := Vector3(p.vel.x, 0, p.vel.y); var side := absf(v3.dot(rt)) / sp
+		if not slide.on: slide.begin(foot_last[0] if foot_last[0] != Vector3.INF else sole[0], foot_last[1] if foot_last[1] != Vector3.INF else sole[1], v3 / sp, rt, sp, pos, face_now, model.height, model.ankle, crouch); was_move = false
+		var leg := (rest[14].length() + rest[15].length()) * 0.985; var out := maxf(Slide.reach(sp, side, model.height, crouch) - gp[13].distance_to(gp[16]) * 0.5, 0.0); var hy := minf(gp[0].y - pos.y, model.ankle + sqrt(maxf(leg * leg - out * out, 0.09)) + gp[0].y - gp[13].y); hy += pos.y - gp[0].y; for i in NB: gp[i].y += hy          # as low as his steps are wide
+		var away := tip.limit_length(0.5) * model.hip * 1.6; if acc.dot(p.vel) <= 0.0: away = away.limit_length(_stop(sp) + 0.10)          # who slows down does not put his feet further out than he still travels
+		slide.follow(pos, v3, face_now, rt, model.height, model.ankle, Vector3(away.x, 0, away.y), [gp[13], gp[16]], leg + 0.02, g[0], crouch, dt)
+		for k in 2: sole[k] = slide.at[k]; foot_pin[k] = Vector3.INF; foot_off[k] = Vector3.ZERO; foot_lift[k] = 0.0; foot_cool[k] = 0.0
+	elif slide.on: slide.on = false; was_move = not foot.on and not steps.on and not gait.on
 	for k in 2: steps.aloft[k] = steps.aloft[k] + dt if foot_last[k] != Vector3.INF and foot_last[k].y > pos.y + model.ankle + 0.025 else 0.0
 	steps.w = move_toward(steps.w, 1.0 if steps.on else 0.0, dt * 10.0)
 	if foot.on:                                            # a dribble move: the feet go where footwork.gd puts them
@@ -478,20 +488,20 @@ func _feet(p: PlayerSim, pos: Vector3, dt: float) -> void:
 	var hd := gp[0].y - pos.y; if ride < 0.0: ride = hip_seen
 	var spring: bool = p.act in [Act.SHOT, Act.LAYUP, Act.DUNK, Act.BLOCK, Act.REBOUND, Act.LAND, Act.PASS]
 	var push := p.act in [Act.BLOCK, Act.REBOUND, Act.SHOT, Act.LAYUP, Act.DUNK]          # the legs straighten as fast as the body leaves the floor
-	ride += clampf((hd - ride) * (1.0 - exp(-dt * (60.0 if push else 30.0 if spring or gait.on else 15.0))), -dt * (3.2 if spring else 1.4), dt * (4.4 if push else 3.2 if spring else 0.45 if p.stance and p.act == Act.NONE else 1.4))          # in a guard he stays down once he is down
+	ride += clampf((hd - ride) * (1.0 - exp(-dt * (60.0 if push else 30.0 if spring or gait.on or slide.on else 15.0))), -dt * (3.2 if spring else 1.4), dt * (4.4 if push else 3.2 if spring else 0.45 if p.stance and p.act == Act.NONE else 1.4))          # in a guard he stays down once he is down
 	var leg_ := (rest[14].length() + rest[15].length()) * 0.99; var was_ride := ride
 	for k in 2:                                           # not higher than a planted leg is long
 		var j: int = 13 if k == 0 else 16; var ft: Vector3 = sole[k]
 		if ft.y - pos.y - model.ankle < 0.02: ride = minf(ride, ft.y - pos.y + sqrt(maxf(leg_ * leg_ - Vector2(ft.x - gp[j].x, ft.z - gp[j].z).length_squared(), 0.09)) + gp[0].y - gp[j].y)
-	if gait.on: ride = maxf(ride, maxf(minf(was_ride, hd - (0.18 if p.act == Act.STEAL else 0.06)), was_ride - dt * 2.4))          # a runner takes the foot off, he does not sit down
+	if gait.on or slide.on: ride = maxf(ride, maxf(minf(was_ride, hd - (0.18 if p.act == Act.STEAL else 0.06)), was_ride - dt * 2.4))          # a runner takes the foot off, he does not sit down
 	elif steps.on: ride = maxf(ride, was_ride - dt * (3.2 if p.act == Act.STEAL else 1.8))
 	if not p.act in [Act.LAYUP, Act.DUNK]: gather = 0.0
 	elif gather <= 0.0: gather = hip_seen
 	if gather > 0.0 and gather < model.hip * 0.92 and not p.air: ride = maxf(ride, gather - 0.10)          # out of a dribble move he is low already: he loads his legs, he does not sit down
 	var give := hd - ride; sq += give; floor_s -= sq
 	if absf(give) > 0.0005: for i in NB: gp[i].y -= give
-	if gait.on:
-		for k in 2: var a: int = L_LEG if k == 0 else R_LEG; _ik(a, sole[k], 1.0, Vector3.DOWN); foot_last[k] = gp[a + 2]; g[a + 2] = gait.rot[k]
+	if gait.on or slide.on:
+		for k in 2: var a: int = L_LEG if k == 0 else R_LEG; _ik(a, sole[k], 1.0, Vector3.DOWN); foot_last[k] = gp[a + 2]; g[a + 2] = gait.rot[k] if gait.on else slide.rot[k]
 		return
 	if steps.on:
 		for k in 2:

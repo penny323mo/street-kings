@@ -1,6 +1,7 @@
 extends SceneTree
 ## Steps (CR-037): who stands or walks slowly has his feet under him, who runs takes the steps of a runner.
 ##   godot --headless --path game -s ../tests/steps.gd [-- seed]
+## B4 (CR-040) sideways, slanting and backwards: the number of steps, the time off the floor, the slip of a foot that stands, and the feet neither come together nor cross.
 ## B1 balance: the mass, or the point its speed carries it to (v / sqrt(g / h)), is over the feet. B2 the number of steps, the time off the floor and the slip of a foot that stands, at steady speeds.
 const RUNS := 4
 const TICKS := 5400
@@ -10,7 +11,7 @@ func ok(c: bool, what: String, d := "") -> void: print("%s %s  %s" % ["PASS" if 
 func _init() -> void: _go.call_deferred()
 func _go() -> void:
 	seed(37); var a := OS.get_cmdline_user_args(); var from := int(a[0]) if a.size() else 1
-	_stand(from); _run(); print("steps: %d failed" % bad); quit(int(bad > 0))
+	_stand(from); _run(); _side(); print("steps: %d failed" % bad); quit(int(bad > 0))
 
 func _stand(from: int) -> void:
 	var L := Roster.LIST; var spells := []; var hangs := 0; var slow := 0; var off := 0; var both := 0
@@ -70,3 +71,34 @@ func _run() -> void:
 	ok(few >= 2.1 and many <= 3.6, "B2 as many steps as a runner takes", "%.2f to %.2f a second;%s" % [few, many, where])
 	ok(fly3 <= 0.15 and fly <= 0.45, "B2 he runs, he does not float", "both feet off the floor %.0f %% of the time at 3 m/s, %.0f %% at most" % [fly3 * 100, fly * 100])
 	ok(slip <= 0.05 and sunk <= 0.02, "B2 the foot that stands stays where it is", "%.2f m/s, %.1f cm into the floor at most" % [slip, sunk * 100])
+
+func _side() -> void:
+	var few := 9.0; var many := 0.0; var fly := 0.0; var fly3 := 0.0; var slip := 0.0; var most := 0.0; var near := 9.0; var far := 0.0; var worst := ["", "", ""]
+	for id: String in ["mika", "lok", "bao"]:
+		for low: bool in [true, false]:
+			for ang: float in [90.0, -90.0, 60.0, 135.0, 180.0]:
+				for sp: float in [1.2, 2.0, 3.0, 4.0]:
+					var run := MatchRunner.new(); root.add_child(run); run.set_physics_process(false); run.fixed_alpha = 1.0; run.start([Roster.by_id(id)], [Roster.by_id("imani")], [3, 3], 5); var view := MatchView.new(); root.add_child(view); view.setup(run); view.set_process(false)
+					var p: PlayerSim = run.sim.players[0]; var an: Animator = view.anims[0]
+					for i in 30: run.tick(); view._process(1.0 / 60.0)
+					p.act = 0; p.face = 0.0; var was := [Vector3.ZERO, Vector3.ZERO]; var up := [true, true]; var high := [true, true]; var steps := 0; var none := 0; var sl := []
+					for i in 420:
+						run.sim.tick += 1; p.stance = low; p.vel = p.fwd().rotated(deg_to_rad(ang)) * sp; p.pos += p.vel / 60.0; an.update(run.sim, p, Vector3(p.pos.x, 0, p.pos.y), p.face, Vector3(0, 3, 20), 0.0, 1.0 / 60.0); var n := 0
+						for k in 2:
+							var f: int = 15 if k == 0 else 18; var heel: Vector3 = an.gp[f] + an.g[f] * Vector3(0, -an.model.ankle, -0.05); var ball: Vector3 = an.gp[f] + an.g[f] * Vector3(0, -an.model.ankle, 0.13); var q := ball if ball.y < heel.y else heel
+							if i >= 60 and q.y < 0.015:
+								n += 1; steps += int(high[k]); high[k] = false
+								if not up[k]: sl.append(Vector2(ball.x - was[k].x, ball.z - was[k].z).length() * 60.0)
+							up[k] = q.y >= 0.015; was[k] = ball; high[k] = high[k] or q.y > 0.03
+						if i < 60: continue
+						none += int(n == 0); var gap := (an.gp[18] - an.gp[15]).dot(Vector3(p.right().x, 0, p.right().y)) / an.model.height
+						if gap < near: near = gap; worst[0] = "%s %.0f %.1f" % [id, ang, sp]
+						if sp <= 3.0 and gap > far: far = gap; worst[1] = "%s %.0f %.1f" % [id, ang, sp]
+					sl.sort(); var rate := steps / 6.0; var air := none / 360.0; few = minf(few, rate); many = maxf(many, rate); fly = maxf(fly, air); if sp <= 3.0: fly3 = maxf(fly3, air)
+					slip = maxf(slip, sl[sl.size() / 2] if sl.size() else 9.0); var s8: float = sl[int(sl.size() * 0.8)] if sl.size() else 9.0
+					if s8 > most: most = s8; worst[2] = "%s %.0f %.1f" % [id, ang, sp]
+					view.free(); run.free()
+	ok(few >= 2.2 and many <= 7.0, "B4 as many steps as a man takes sideways and backwards", "%.2f to %.2f a second" % [few, many])
+	ok(fly3 <= 0.20 and fly <= 0.30, "B4 he does not float", "both feet off the floor %.0f %% of the time up to 3 m/s, %.0f %% at most" % [fly3 * 100, fly * 100])
+	ok(slip <= 0.10 and most <= 0.50, "B4 the foot that stands stays where it is", "%.2f m/s in the middle, %.2f in the worst fifth (%s)" % [slip, most, worst[2]])
+	ok(near >= 0.06 and far <= 0.75, "B4 his feet do not cross and he does not do the splits", "%.2f (%s) to %.2f (%s) of his height apart, across him" % [near, worst[0], far, worst[1]])
