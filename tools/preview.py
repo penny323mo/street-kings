@@ -9,10 +9,10 @@ def vc(*a): return subprocess.run([V, *a, '--scope', SCOPE], cwd=D, capture_outp
 v = json.load(open(S + '/version.json'))
 if '-dirty' in v['sha']: sys.exit('preview: this build came from uncommitted files; commit, then run tools/build.py web')
 shutil.rmtree(D, ignore_errors=True); out = D + '/.vercel/output'; os.makedirs(out + '/static/b'); os.makedirs(D + '/web')     # the CLI insists that the project's root directory, web/, exists
-for n in ('index.html', 'version.json'): shutil.copy(f'{S}/{n}', out + '/static/')
+for n in ('index.html', '404.html', 'version.json'): shutil.copy(f'{S}/{n}', out + '/static/')
 shutil.copytree(S + v['path'].rstrip('/'), out + '/static' + v['path'].rstrip('/'))
 heads = json.load(open(R + '/web/vercel.json'))['headers']
-json.dump({'version': 3, 'routes': [{'src': '^' + h['source'].replace('/(.*)/(.*)', '/([^/]*)/(.*)') + '$', 'headers': {x['key']: x['value'] for x in h['headers']}, 'continue': True} for h in heads] + [{'handle': 'filesystem'}]}, open(out + '/config.json', 'w'), indent=1)
+json.dump({'version': 3, 'routes': [{'src': '^' + h['source'].replace('/(.*)/(.*)', '/([^/]*)/(.*)') + '$', 'headers': {x['key']: x['value'] for x in h['headers']}, 'continue': True} for h in heads] + [{'handle': 'filesystem'}, {'src': '/.*', 'dest': '/404.html', 'status': 404}]}, open(out + '/config.json', 'w'), indent=1)
 print('packed', v['version'], v['sha'][:7], v['artifact_digest'][:16], sum(os.path.getsize(os.path.join(d, f)) for d, _, fs in os.walk(out) for f in fs) // 10 ** 6, 'MB')
 if '--deploy' not in sys.argv: sys.exit()
 api = json.loads(vc('api', f'/v9/projects/{PROJECT}?slug={SCOPE}').stdout)

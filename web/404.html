@@ -1,0 +1,6 @@
+<!DOCTYPE html><html lang="zh-Hant"><head><meta charset="utf-8"><meta name="robots" content="noindex,nofollow"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="icon" href="data:,"><title>Street Kings</title><style>body{background:#141a2a;color:#f2efe6;font:16px -apple-system,sans-serif;display:grid;place-items:center;height:100vh;margin:0;text-align:center}a{color:#ffd257}</style></head>
+<body><p>正在開啟最新版本…<br><a id="a" href="/">按此開啟</a></p><script>
+// Every release has a folder of its own, so a tab, bookmark or home-screen icon of an older one points at nothing (KI-46). Send it to the front page, which knows the newest.
+const p = location.pathname, at = p.indexOf('/b/'), home = at >= 0 ? p.slice(0, at + 1) : /\.github\.io$/.test(location.hostname) ? '/' + p.split('/')[1] + '/' : '/';
+document.getElementById('a').href = home; if (p !== home) location.replace(home);
+</script></body></html>

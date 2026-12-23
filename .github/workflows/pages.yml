@@ -20,6 +20,9 @@ jobs:
           grep ' StreetKings-web.zip$' SHA256SUMS.txt | sha256sum -c -
           mkdir site && unzip -q StreetKings-web.zip -d site
           test -f site/index.html && test -f site/version.json && cat site/version.json
+          # releases up to rc.13 have no page for the addresses of older builds (KI-46)
+          [ -f site/404.html ] || gh api "repos/$GITHUB_REPOSITORY/contents/web/404.html?ref=$GITHUB_SHA" -H 'Accept: application/vnd.github.raw' > site/404.html
+          grep -q 'location.replace' site/404.html
       - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
         with: { path: site }
       - id: out
