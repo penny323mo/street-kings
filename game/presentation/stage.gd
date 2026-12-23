@@ -57,7 +57,7 @@ func build(id := "macau") -> Stage:
 	_inst(m.solid, _sm("env")); crowd_mat = _sm("crowd"); live_mat = _sm("live"); led_mat = _sm("led", {"rows": load("res://assets/env/led.png"), "col": C.led}); spots = m.spots
 	for k: Array in [["crowd", crowd_mat], ["live", live_mat], ["led", led_mat]]: _inst(m[k[0]], k[1]).custom_aabb = AABB(Vector3(-160, -5, -120), Vector3(320, 60, 160)) if k[0] == "live" else AABB()
 	if m.has("water"): _inst(m.water, _sm("water", {"pano": g.pano}))
-	_inst(m.paving, _sm("ground", g.merged({"tex": load("res://assets/env/%s.jpg" % C.ground), "gloss": C.gloss * 0.6, "wet": C.wet})))
+	_inst(m.paving, _sm("ground", g.merged({"tex": load("res://assets/env/%s.jpg" % C.ground), "gloss": C.gloss * 0.6, "wet": C.wet, "calm": 0.8})))
 	var sg := StandardMaterial3D.new(); sg.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; sg.albedo_texture = load("res://assets/env/%s_signs.png" % id); sg.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR; _inst(m.signs, sg)
 	if m.has("fence"): var fe := StandardMaterial3D.new(); fe.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; fe.albedo_texture = chain(); fe.vertex_color_use_as_albedo = true; fe.vertex_color_is_srgb = true; fe.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; fe.cull_mode = BaseMaterial3D.CULL_DISABLED; _inst(m.fence, fe)
 	return self
