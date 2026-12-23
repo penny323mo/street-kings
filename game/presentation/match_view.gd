@@ -108,6 +108,7 @@ func _process(dt: float) -> void:
 		chars[i].position = at; chars[i].rotation.y = f
 		anims[i].update(sim, p, at, f, bp, a, dt)
 		rings[i].position = Vector3(at.x, 0.012, at.z); rings[i].scale = Vector3.ONE * clampf(1.0 - at.y * 0.45, 0.4, 1.0)
+	Animator.make_room(anims, sim.players, dt)
 	ball.position = bp
 	var v := sim.ball.vel; var w := sim.ball.rot
 	if sim.owner < 0:

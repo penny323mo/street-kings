@@ -247,6 +247,41 @@ func _weigh(m: MatchSim, p: PlayerSim, face: float, dt: float, has: bool) -> voi
 	if p.air: sink = 0.0; sink_v = 0.0
 	var f := Vector2(sin(face), cos(face)); tip_l = Vector2(tip.dot(Vector2(-f.y, f.x)), tip.dot(f))
 
+## Two bodies cannot be in one place (CR-035 W9). The feet are kept apart by the simulation, but two men who both lean forward meet with chests and heads: there each gives way at the waist, the lighter one more,
+## and comes back when there is space again. Works on what was drawn last, so it takes a few frames, like a man who feels the other one.
+var room := Vector2.ZERO                    # how far his trunk gives way, over the floor, rad
+const HEAD := 0.105
+static func thick(p: PlayerSim) -> float: return 0.135 + 0.0004 * p.mass
+static func make_room(an: Array, ps: Array, dt: float) -> void:
+	var n := mini(an.size(), ps.size()); var push: Array[Vector2] = []; var space: Array[float] = []
+	for i in n: push.append(Vector2.ZERO); space.append(0.3)
+	for i in n:
+		for j in range(i + 1, n):
+			var p: PlayerSim = ps[i]; var q: PlayerSim = ps[j]; var x: Animator = an[i]; var y: Animator = an[j]; var u := q.pos - p.pos
+			if u.length_squared() > 2.0 or x.gp.is_empty() or y.gp.is_empty() or p.act == Act.FALL or q.act == Act.FALL: continue
+			u = u.normalized() if u.length() > 0.01 else Vector2.RIGHT; var near := clampf((p.vel - q.vel).dot(u) * 0.05, 0.0, 0.16)          # he sees him come and braces
+			for turn in 2:
+				var a: Animator = x if turn == 0 else y; var b: Animator = y if turn == 0 else x; var pa: PlayerSim = p if turn == 0 else q; var pb: PlayerSim = q if turn == 0 else p; var ia := i if turn == 0 else j; var ib := j if turn == 0 else i; var d := u if turn == 0 else -u
+				for k in [2, 3, 4]:
+					var c: Vector3 = a.gp[k] + (Vector3.UP * 0.08 if k == 4 else Vector3.ZERO); var h := c.y; var o := b.gp[0]; var r := thick(pb)          # the other man at the height of this point
+					if h < o.y - 0.12 or h > b.gp[4].y + 0.20: continue
+					for e in [2, 3, 4]:
+						o = b.gp[e] + (Vector3.UP * 0.08 if e == 4 else Vector3.ZERO)
+						if o.y >= h: var lo: Vector3 = b.gp[0 if e == 2 else e - 1]; o = lo.lerp(o, clampf((h - lo.y) / maxf(o.y - lo.y, 0.01), 0.0, 1.0)); break
+					if h > b.gp[3].y + 0.06: r = HEAD
+					r += (HEAD if k == 4 else thick(pa)) + 0.015
+					var rel := Vector2(o.x - c.x, o.z - c.z); var lat := rel.dot(d.orthogonal())
+					if absf(lat) >= r: continue
+					var miss := sqrt(r * r - lat * lat) - rel.dot(d) + near
+					if miss <= 0.0: space[ia] = minf(space[ia], -miss); space[ib] = minf(space[ib], -miss); continue
+					var wa := pb.mass / (pa.mass + pb.mass); var ta := -d * miss * wa / maxf(h - a.gp[0].y, 0.22); var tb := d * miss * (1.0 - wa) / maxf(h - b.gp[0].y, 0.22)
+					if ta.length() > push[ia].length(): push[ia] = ta
+					if tb.length() > push[ib].length(): push[ib] = tb
+	for i in n:
+		var a: Animator = an[i]
+		if push[i] != Vector2.ZERO: a.room = (a.room + push[i] * (1.0 - exp(-dt * lerpf(32.0, 90.0, smoothstep(0.06, 0.20, push[i].length()))))).limit_length(0.75)
+		else: a.room = a.room.move_toward(Vector2.ZERO, dt * clampf((space[i] - 0.01) * 9.0, 0.0, 2.2))
+
 func _body(m: MatchSim, p: PlayerSim, pos: Vector3, face: float, ball: Vector3, dt: float, has: bool) -> void:
 	# lean into acceleration and lateral weight, look at the ball
 	var a := Vector2(-0.35 * tip_l.x, ((0.30 if claim < 0.1 and not (taking or has or p.stance or p.hands_up or p.calling > 0) else 0.0) if tip_l.y > 0.0 else -0.75) * tip_l.y + sink * 1.6)          # the chest: further down in a start, nearly upright over braking or cutting legs
@@ -273,6 +308,7 @@ func _body(m: MatchSim, p: PlayerSim, pos: Vector3, face: float, ball: Vector3, 
 	var own := pose[1] * pose[2]; var turned := wrapf(2.0 * atan2(own.y, own.w), -PI, PI); var turn_ := clampf(turned + twist, minf(turned, -0.78), maxf(turned, 0.78)) - turned          # on top of a move that turns him already: 45 degrees together
 	pose[1] = Quaternion(Vector3.UP, turn_) * Quaternion(Vector3(1, 0, 0), scoop * 0.75) * tilt * pose[1]
 	if upright > 0.001: pose[1] = Quaternion(Vector3.RIGHT, -upright) * pose[1]
+	if room.length_squared() > 1e-6: var rf := Vector2(sin(face), cos(face)); pose[1] = Quaternion(Vector3.BACK, room.dot(Vector2(-rf.y, rf.x)) * 0.7) * Quaternion(Vector3.RIGHT, room.dot(rf) * 0.7) * pose[1]
 	var dn := floored(p, al); if dn > 0.0: pose[0] = pose[0].slerp(Quaternion.IDENTITY, dn * 0.8); pose[1] = pose[1].slerp(Quaternion(Vector3(1, 0, 0), -0.55), dn); pose[2] = pose[2].slerp(Quaternion(Vector3(1, 0, 0), 0.25), dn)
 	knees_w = move_toward(knees_w, 1.0 if p.act == Act.FALL else 0.0, dt * (8.0 if p.act == Act.FALL else 5.0))
 	if knees_w > 0.0:                                      # knees point up and forward all the way: the leg solver only sets how far
@@ -319,7 +355,7 @@ func _fk(pos: Vector3, face: float) -> void:
 	var bq := pose[1] * pose[2]; var bt := wrapf(2.0 * atan2(bq.y, bq.w), -PI, PI); if absf(bt) > 0.85: pose[1] = Quaternion(Vector3.UP, clampf(bt, -0.85, 0.85) - bt) * pose[1]          # nor turns his chest more than 49 degrees on them
 	var bs := pose[1] * pose[2] * Vector3.UP; var bl := atan2(bs.x, bs.y); if absf(bl) > 0.58: pose[1] = Quaternion(Vector3.BACK, bl - clampf(bl, -0.58, 0.58)) * pose[1]          # nor leans more than 33 degrees to the side
 	var root := Quaternion(Vector3.UP, face)
-	var tl := tip.length(); lq = Quaternion(Vector3(tip.y, 0, -tip.x) / tl, atan(tl)) if tl > 0.002 else Quaternion.IDENTITY; g[0] = lq * root * pose[0]; gp[0] = pos + root * hips
+	var ti := tip + room * 0.5; var tl := ti.length(); lq = Quaternion(Vector3(ti.y, 0, -ti.x) / tl, atan(tl)) if tl > 0.002 else Quaternion.IDENTITY; g[0] = lq * root * pose[0]; gp[0] = pos + root * hips
 	for i in range(1, NB):
 		var a: int = PAR[i]; g[i] = g[a] * pose[i]; gp[i] = gp[a] + g[a] * rest[i]
 	# head: mostly the look direction, a little of the motion

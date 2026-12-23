@@ -86,6 +86,8 @@
 
 花式的次序、方向、連招加成、入樽／上籃判定及大招見 [CR-020](change-requests/CR-020-PLAY-DEPTH.md)；上表 Crossover、Behind-back、Step-back 的 startup／active／recovery 已由 CR-020 縮短（原 6/10/8、8/12/8、7/12/10）。
 
+阿樂的大招「殘影」（CR-035，Owner 2026-12-23）：6 秒內每個花式都**必定**令面前 3.0 m 內的防守者跌倒，跳在空中的人落地後才跌。其他角色的大招保證入球，這個保證過人；命中率不變。
+
 Startup／Active／Recovery 是**身體**時間，不代表球已回手；球的 release、離手及 catch 由 `07` §6 時間線決定。
 
 **輸入反應規格：** 移動由觸控到 simulation 開始改變速度 ≤ 1 tick；動作按鍵 ≤ 1 tick 內必有一種回應：進入 startup、進入 8f buffer、排入 queued intent（等球回手）或被拒；四種都有可見回饋（`09` §2.1）。視覺延遲另計，見 `12-PERFORMANCE-BUDGET.md`。

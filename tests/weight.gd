@@ -69,7 +69,7 @@ func _landing() -> void:
 
 # ---------------------------------------------------------------- real play
 func _play() -> void:
-	var args := OS.get_cmdline_user_args(); var from := int(args[0]) if args.size() else 0; var sxy := 0.0; var sxx := 0.0; var n := 0; var fwd := []; var side := []; var foot := []; var ya := []; var knee := []
+	var args := OS.get_cmdline_user_args(); var from := int(args[0]) if args.size() else 0; var sxy := 0.0; var sxx := 0.0; var n := 0; var fwd := []; var side := []; var foot := []; var ya := []; var knee := []; var trunk := []; var head := []
 	for s in 3:
 		var l := Roster.LIST.duplicate(); l.sort_custom(func(x: Dictionary, y: Dictionary) -> bool: return hash([x.id, s + from]) < hash([y.id, s + from]))
 		var run := MatchRunner.new(); root.add_child(run); run.set_physics_process(false); run.start(l.slice(0, 3), l.slice(3, 6), [3, 3, 3, 3, 3, 3], 700 + s + from); run.fixed_alpha = 1.0; var m := run.sim
@@ -93,9 +93,16 @@ func _play() -> void:
 					for j in range(z - 20, z): for f: String in ["fl", "fr"]: var e: Vector3 = q[j][f] - q[j].hip; best = maxf(best, Vector2(e.x, e.z).dot(u))
 					foot.append(best)
 				if p.act == A.CATCH and p.vel.length() < 1.0 and not p.air: knee.append(rad_to_deg(maxf(PI - (an.gp[13] - an.gp[14]).angle_to(an.gp[15] - an.gp[14]), PI - (an.gp[16] - an.gp[17]).angle_to(an.gp[18] - an.gp[17]))))
+			if m.phase != MatchSim.Phase.LIVE: continue
+			for k in 6: for j in range(k + 1, 6):
+				if m.players[k].pos.distance_to(m.players[j].pos) > 1.3: continue
+				var x: Animator = view.anims[k]; var y: Animator = view.anims[j]; var c := Geometry3D.get_closest_points_between_segments(x.gp[0], x.gp[3], y.gp[0], y.gp[3])
+				trunk.append(maxf(0.27 + 0.0004 * (m.players[k].mass + m.players[j].mass) - c[0].distance_to(c[1]), 0.0)); head.append(maxf(0.21 - x.gp[4].distance_to(y.gp[4]), 0.0))
 		view.free(); run.free()
 	var share := sxy / sxx
 	ok(share > 0.45 and share < 0.90 and pct(fwd, 0.5) >= 14.0 and pct(side, 0.5) >= 10.0, "W1 the body leans into what it does", "%.2f of atan(a / g); starting %.0f, turning %.0f degrees (medians), %d ticks" % [share, pct(fwd, 0.5), pct(side, 0.5), n])
 	ok(foot.size() >= 8 and pct(foot, 0.5) >= 0.42, "W2 he brakes on a foot that is in front of him", "%.2f m, %d stops" % [pct(foot, 0.5), foot.size()])
 	ok(pct(ya, 0.99) <= 200.0, "W3 nobody spins up at once", "P99 %.0f rad/s2" % pct(ya, 0.99))
 	ok(knee.size() > 40 and pct(knee, 0.5) >= 45.0, "W6 a pass is taken on bent knees", "%.0f degrees" % pct(knee, 0.5))
+	var over := func(z: Array, t: float) -> float: return 100.0 * z.filter(func(e: float) -> bool: return e > t).size() / z.size()
+	ok(trunk.size() > 5000 and over.call(trunk, 0.04) <= 0.5 and over.call(trunk, 0.08) <= 0.1 and over.call(head, 0.02) <= 0.1, "W9 two bodies are not in one place", "of %d close pairs: chests more than 4 cm in each other %.2f %%, 8 cm %.2f %%, heads %.2f %%, deepest %.0f cm" % [trunk.size(), over.call(trunk, 0.04), over.call(trunk, 0.08), over.call(head, 0.02), trunk.max() * 100])
