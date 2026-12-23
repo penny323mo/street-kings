@@ -17,7 +17,7 @@ def web(info):
     json.dump(dict(files=files, artifact_digest=dg), open(tmp + '/manifest.json', 'w')); 
     if not os.path.isdir(dst): shutil.copytree(tmp, dst)
     assert digest(dst)[1] == dg, 'copy differs'
-    for n in ('index.html', 'vercel.json'): shutil.copy(f'{R}/web/{n}', f'{site}/{n}')
+    for n in ('index.html', '404.html', 'vercel.json'): shutil.copy(f'{R}/web/{n}', f'{site}/{n}')
     keep = sorted(os.listdir(site + '/b'), key=lambda n: os.path.getmtime(f'{site}/b/{n}'))
     for n in keep[:-3]: shutil.rmtree(f'{site}/b/{n}')                    # old builds of this output folder only
     json.dump(dict(info, build_uid=str(uuid.uuid4()), built_at=datetime.datetime.now(datetime.timezone.utc).isoformat(timespec='seconds'), artifact_digest=dg, path=f'/b/{dg[:16]}/'), open(site + '/version.json', 'w'), indent=1); print('web', dg[:16], sum(x['size'] for x in files) // 10 ** 6, 'MB raw')
