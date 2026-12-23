@@ -2,9 +2,9 @@ class_name Stage
 extends Node3D
 ## Court surface, light and the baked surroundings of one court (tools/pipeline/env.py).
 const COURTS := {
-	"macau": {"bloom": 0.0, "led": Color("ffa12e"), "rim": Color("ffcf8a"), "name": "舊城街場", "sub": "黃昏騎樓", "sun": Color("ffe2bd"), "energy": 1.0, "top": Color("4a6aa8"), "mid": Color("ee9a78"), "low": Color("ffd08a"), "cloud": Color("ffc9a8"), "lit": Color("fff0d8"), "shade": Color("7d749c"), "stars": 0.0, "ground": "paving", "gloss": 0.30, "wet": 0.0},
-	"harbor": {"bloom": 0.90, "led": Color("4fe8dc"), "rim": Color("7fd0ff"), "name": "海旁碼頭", "sub": "夜燈貨櫃", "sun": Color("e8f0ff"), "energy": 0.95, "top": Color("0e1738"), "mid": Color("24346b"), "low": Color("5a4a86"), "cloud": Color("36467e"), "lit": Color("e2ecff"), "shade": Color("5a6aa0"), "stars": 0.8, "ground": "deck", "gloss": 0.55, "wet": 0.34},
-	"rooftop": {"bloom": 0.0, "led": Color("ff7a2a"), "rim": Color("fff0c8"), "name": "天台球場", "sub": "清晨高樓", "sun": Color("fff6e4"), "energy": 1.05, "top": Color("3f8fd0"), "mid": Color("9fd4ea"), "low": Color("fff0cf"), "cloud": Color("ffffff"), "lit": Color("fffaf0"), "shade": Color("8f9cc0"), "stars": 0.0, "ground": "tiles", "gloss": 0.26, "wet": 0.0}}
+	"macau": {"net": 0.42, "bloom": 0.0, "led": Color("ffa12e"), "rim": Color("ffcf8a"), "name": "塔石球場", "sub": "荷蘭園黃昏", "sun": Color("ffe2bd"), "energy": 1.0, "top": Color("4f7db8"), "mid": Color("e9b59a"), "low": Color("ffdca6"), "cloud": Color("ffe0c6"), "lit": Color("fff0d8"), "shade": Color("7d749c"), "stars": 0.0, "ground": "paving", "gloss": 0.30, "wet": 0.0},
+	"harbor": {"net": 0.8, "bloom": 0.90, "led": Color("4fe8dc"), "rim": Color("7fd0ff"), "name": "海旁碼頭", "sub": "夜燈貨櫃", "sun": Color("e8f0ff"), "energy": 0.95, "top": Color("0e1738"), "mid": Color("24346b"), "low": Color("5a4a86"), "cloud": Color("36467e"), "lit": Color("e2ecff"), "shade": Color("5a6aa0"), "stars": 0.8, "ground": "deck", "gloss": 0.55, "wet": 0.34},
+	"rooftop": {"net": 0.7, "bloom": 0.0, "led": Color("ff7a2a"), "rim": Color("fff0c8"), "name": "天台球場", "sub": "清晨高樓", "sun": Color("fff6e4"), "energy": 1.05, "top": Color("3f8fd0"), "mid": Color("9fd4ea"), "low": Color("fff0cf"), "cloud": Color("ffffff"), "lit": Color("fffaf0"), "shade": Color("8f9cc0"), "stars": 0.0, "ground": "tiles", "gloss": 0.26, "wet": 0.0}}
 static var now := "macau"                                  # the court that was built last; the hoop dresses for it
 static func pano(id: String) -> Texture2D: return load("res://assets/env/pano_%s.jpg" % id)
 var crowd_mat: ShaderMaterial
@@ -55,11 +55,12 @@ func build(id := "macau") -> Stage:
 	var s := SphereMesh.new(); s.radius = 110; s.height = 220; s.radial_segments = 32; s.rings = 16; var sky := _inst(s, _sm("sky", {"top": C.top, "mid": C.mid, "low": C.low, "cloud": C.cloud, "stars": C.stars})); sky.position.y = -4.0; (sky.material_override as Material).render_priority = -10
 	var m := _mesh("res://assets/env/%s.stg" % id)
 	_inst(m.solid, _sm("env")); crowd_mat = _sm("crowd"); live_mat = _sm("live"); led_mat = _sm("led", {"rows": load("res://assets/env/led.png"), "col": C.led}); spots = m.spots
-	for k: Array in [["crowd", crowd_mat], ["live", live_mat], ["led", led_mat]]: _inst(m[k[0]], k[1]).custom_aabb = AABB(Vector3(-160, -5, -120), Vector3(320, 60, 160)) if k[0] == "live" else AABB()
+	for k: Array in [["crowd", crowd_mat], ["live", live_mat], ["led", led_mat]]:
+		if m.has(k[0]): _inst(m[k[0]], k[1]).custom_aabb = AABB(Vector3(-160, -5, -120), Vector3(320, 60, 160)) if k[0] == "live" else AABB()
 	if m.has("water"): _inst(m.water, _sm("water", {"pano": g.pano}))
 	_inst(m.paving, _sm("ground", g.merged({"tex": load("res://assets/env/%s.jpg" % C.ground), "gloss": C.gloss * 0.6, "wet": C.wet, "calm": 0.8})))
 	var sg := StandardMaterial3D.new(); sg.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; sg.albedo_texture = load("res://assets/env/%s_signs.png" % id); sg.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR; _inst(m.signs, sg)
-	if m.has("fence"): var fe := StandardMaterial3D.new(); fe.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; fe.albedo_texture = chain(); fe.vertex_color_use_as_albedo = true; fe.vertex_color_is_srgb = true; fe.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; fe.cull_mode = BaseMaterial3D.CULL_DISABLED; _inst(m.fence, fe)
+	if m.has("fence"): var fe := StandardMaterial3D.new(); fe.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; fe.albedo_texture = chain(); fe.albedo_color.a = C.net; fe.vertex_color_use_as_albedo = true; fe.vertex_color_is_srgb = true; fe.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; fe.cull_mode = BaseMaterial3D.CULL_DISABLED; _inst(m.fence, fe)
 	return self
 func cheer(v: float) -> void: beat = maxf(beat, v)
 ## What happened on the court, for the people and the board round it.

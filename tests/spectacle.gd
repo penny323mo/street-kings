@@ -73,6 +73,9 @@ func _place() -> void:
 			st.beat = 0.0; st.led_t = 9.0; st.led_mat.set_shader_parameter("row", 0.0); st.event(q[0]); ok(st.led_mat.get_shader_parameter("row") == q[1] and st.beat >= q[2], "%s: %s gives row %s, noise %.2f" % [id, q[0], st.led_mat.get_shader_parameter("row"), st.beat])
 		for i in 200: st._process(1.0 / 60.0)
 		ok(st.led_mat.get_shader_parameter("row") == 0.0 and st.beat < 0.15, "%s: quiet again after three seconds" % id)
+		# CR-030 T3: Tap Seac is a real place: no lanterns, no board of running lights, only the plates of the ground and of the street
+		if id == "macau": ok(not kinds.has(3) and not m.has("led") and ((m.signs as ArrayMesh).surface_get_arrays(0)[Mesh.ARRAY_VERTEX] as PackedVector3Array).size() <= 12, "Tap Seac: decoration that was never there %s" % [kinds.keys()])
+		else: ok(m.has("led"), "%s: the board is gone" % id)
 		var q := AutoQuality.new(); root.add_child(q); q.set_process(false); var glow := []; var was := AutoQuality.rung
 		for r in 5: AutoQuality.rung = r; q.extras(); glow.append(get_nodes_in_group("air").any(func(w: Node) -> bool: return (w as WorldEnvironment).environment.glow_enabled))
 		AutoQuality.rung = was; ok(glow == [false, false, false, false, id == "harbor"], "%s: glow by level %s" % [id, glow]); q.free(); st.free()

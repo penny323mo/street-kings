@@ -29,9 +29,9 @@ func _snap(k: int) -> Vector3:
 
 ## One look per court; the size and the place of ring and board are those of Court for all of them.
 const LOOK := {
-	"macau": {"frame": Color("d99a2b"), "post": Color("1f5a50"), "arm": Color("2c7568"), "pad": Color("c43d33"), "band": Color("f3ead4"), "mark": Color("e2402f"), "rope": Color("d8402f"), "tint": Color(0.95, 1.0, 0.99, 0.44), "neon": 0.0, "tile": true},
-	"harbor": {"frame": Color("4fe0e8"), "post": Color("33426b"), "arm": Color("46588c"), "pad": Color("202b52"), "band": Color("4fe0e8"), "mark": Color("ff6fae"), "rope": Color("2fb8cc"), "tint": Color(0.45, 0.62, 0.92, 0.30), "neon": 0.9, "tile": false},
-	"rooftop": {"frame": Color("f1f3f0"), "post": Color("e8702a"), "arm": Color("f08a3c"), "pad": Color("1f3a5c"), "band": Color("f6c445"), "mark": Color("e2402f"), "rope": Color("2f6fb0"), "tint": Color(0.95, 0.99, 1.0, 0.46), "neon": 0.0, "tile": false}}
+	"macau": {"frame": Color("2b2f36"), "post": Color("e9ece8"), "arm": Color("41695f"), "pad": Color("2757a8"), "band": Color("e9ece8"), "mark": Color("f4f1e8"), "rope": Color("f1ede2"), "tint": Color(0.95, 1.0, 0.99, 0.44), "neon": 0.0},
+	"harbor": {"frame": Color("4fe0e8"), "post": Color("33426b"), "arm": Color("46588c"), "pad": Color("202b52"), "band": Color("4fe0e8"), "mark": Color("ff6fae"), "rope": Color("2fb8cc"), "tint": Color(0.45, 0.62, 0.92, 0.30), "neon": 0.9},
+	"rooftop": {"frame": Color("f1f3f0"), "post": Color("e8702a"), "arm": Color("f08a3c"), "pad": Color("1f3a5c"), "band": Color("f6c445"), "mark": Color("e2402f"), "rope": Color("2f6fb0"), "tint": Color(0.95, 0.99, 1.0, 0.46), "neon": 0.0}}
 const PIVOT := Vector3(0, 3.1, -2.2)                      # the arm bends here, the ring at MOUNT
 const MOUNT := Vector3(0, Court.HOOP_Y, Court.BOARD_Z)
 var head := Node3D.new()                                  # arm, board and clock: everything that sways
@@ -74,7 +74,6 @@ func _ready() -> void:
 	for x: float in [-1.0, 1.0]: for y: float in [y0 + 0.03, y1 - 0.03]: h.paint(Color("dfe3e4"), 0.5); h.tube(q.call(x * (hw - 0.03), y, zf + 0.001), q.call(x * (hw - 0.03), y, zf + 0.006), 0.011, 0.011, 6)
 	# padding along the lower edge and up the corners
 	h.paint(L.pad); h.box(q.call(0, y0 - 0.012, zf - 0.030), Vector3(hw * 2.0 + 0.07, 0.085, 0.10), 0.022); for s: float in [-1.0, 1.0]: h.box(q.call(s * (hw + 0.008), y0 + 0.15, zf - 0.030), Vector3(0.055, 0.34, 0.10), 0.020)
-	if L.tile: for i in 14: var x := -0.845 + i * 0.13; h.paint(Color("2f6fb0") if i % 2 else Color("eef2ee")); h.box(q.call(x, y0 - 0.012, zf + 0.021), Vector3(0.12, 0.052, 0.004)); h.paint(Color("eef2ee") if i % 2 else Color("2f6fb0")); h.box(q.call(x, y0 - 0.012, zf + 0.024), Vector3(0.026, 0.026, 0.004), 0.0, Basis(Vector3.BACK, PI / 4))
 	# painted lines on the front of the glass
 	var f := zf + 0.0012; h.paint(Color.WHITE, 0.0, 0.55); var frame := func(x0: float, x1: float, ya: float, yb: float, w: float) -> void:
 		for r: Array in [[x0, x1, ya, ya + w], [x0, x1, yb - w, yb], [x0, x0 + w, ya + w, yb - w], [x1 - w, x1, ya + w, yb - w]]: h.quad(q.call(r[0], r[2], f), q.call(r[0], r[3], f), q.call(r[1], r[3], f), q.call(r[1], r[2], f))

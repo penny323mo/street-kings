@@ -15,7 +15,8 @@ void fragment() {
 	vec3 c = texture(tex, UV).rgb; if (calm > 0.0) c = mix(c, textureLod(tex, UV, 9.0).rgb, calm * smoothstep(12.0, 19.0, length(wp - CAMERA_POSITION_WORLD))); vec2 g = vec2(0.0); float pool = 0.0;
 	if (fine > 0.5) {
 		vec3 t = texture(grain, wp.xz * 0.9).rgb; g = t.rg - 0.5; c *= 0.93 + 0.14 * t.r;
-		if (wet > 0.0) { float n = texture(grain, wp.xz * 0.045 + 0.3).b; pool = smoothstep(1.0 - wet, 1.0 - wet + 0.10, n); c *= mix(0.86, 0.62, pool); }
+		if (wet > 0.0) { float n = texture(grain, wp.xz * 0.045 + 0.3).b; pool = smoothstep(1.0 - wet, 1.0 - wet + 0.10, n); pool *= smoothstep(7.6, 8.3, max(abs(wp.x), abs(wp.z - 3.93) * 7.5 / 5.5));          // puddles stay off the playing area: the lines come first (CR-030)
+			 c *= mix(0.86, 0.62, pool); }
 	}
 	ALBEDO = c; ROUGHNESS = 1.0; SPECULAR = 0.0;
 	if (gloss > 0.0) {

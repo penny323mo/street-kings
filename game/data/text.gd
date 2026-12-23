@@ -39,7 +39,7 @@ const TABLE := {
 	"menu.records": ["紀錄", "Records"],
 	"menu.settings": ["設定", "Settings"],
 	# courts, characters
-	"court.macau": ["舊城街場", "Old Town"],
+	"court.macau": ["塔石球場", "Tap Seac"],
 	"court.harbor": ["海旁碼頭", "Harbor Pier"],
 	"court.rooftop": ["天台球場", "Rooftop"],
 	"char.lok": ["阿樂", "Lok"],
