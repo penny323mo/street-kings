@@ -45,3 +45,4 @@ R1 原文保存在 commit `736e7ed`。以下同樣全部 **PROPOSED**。
 | CR-031 | [場邊觀眾重做](CR-031-CROWD.md)（狀態：已實作，Owner 觀感 PENDING） | ART | 只加細舊模型的格網：面數上升，衫腳仍然爛開、仍然沒有五官 | 全部觀眾、電單車騎士 | `spectacle` 加入身體完整性檢查；取代 CR-028 的觀眾模型 |
 | CR-032 | [重播鏡頭會避開擋路的人](CR-032-REPLAY-CAMERA.md)（狀態：已實作，Owner 觀感 PENDING） | CAM、UI | 播放中途切換角度：畫面跳動，看不清動作 | 重播的起始角度及高度 | `arc` 加入 R1、R2 |
 | CR-033 | [球場的第四面、大招特寫、天空接縫](CR-033-FOURTH-SIDE.md)（狀態：已實作，Owner 觀感 PENDING） | ART、CAM、PERF | 剔走三角形後出現破洞；窄畫面時圍牆擋住比賽 | 特寫鏡頭、三個球場的網格 | `spectacle` 加入 R1 至 R6 |
+| CR-034 | [全部 3D 模型用程式重造](CR-034-MODELS.md)（狀態：觀眾已實作，建築、樹、設備進行中） | ART、PERF | 三角形增加拖慢慢機；色調走樣（Owner 已滿意塔石的色調） | 三個球場的網格、`.stg` 格式、觀眾 shader | `spectacle` 的人體檢查改用 M1、M2；三角形上限改為 M6 |

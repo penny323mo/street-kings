@@ -1,8 +1,8 @@
 """Pieces shared by the courts, and the list of them. A court is designed from a real place in Macau (CR-030)."""
 import numpy as np
-import people
+import folk
 def rider(E, m, z, way, speed, phase, col, r):                            # a scooter with somebody on it, rides through the street for ever
-    k = len(m.v); a = np.pi / 2 * way; r.integers(3); v, n, t, c, _, _ = people.person(np.random.default_rng(int(r.random() * 1e9)), rider=True); R = np.array([[np.cos(a), 0, np.sin(a)], [0, 1, 0], [-np.sin(a), 0, np.cos(a)]])
+    k = len(m.v); a = np.pi / 2 * way; r.integers(3); v, n, (t, _), c, _, _, _ = folk.person(np.random.default_rng(int(r.random() * 1e9)), rider=True); R = np.array([[np.cos(a), 0, np.sin(a)], [0, 1, 0], [-np.sin(a), 0, np.cos(a)]])
     E.scooter(m, 0, 0, a, col); m.tri(v @ R.T, n @ R.T, t, c); m.move(k, 0, (0, 0, z)); m.tag(k, E.CROSS, phase, 0., (34, speed * way, .012))
 def tex(E, name, f):                                                     # small tileable ground texture
     from PIL import Image

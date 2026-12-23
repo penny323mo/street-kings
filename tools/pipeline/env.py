@@ -1,6 +1,6 @@
 """Builds the street environments: static geometry with baked vertex light, a sign atlas and a low-poly crowd.
 Output: game/assets/env/<id>.stg (header JSON + arrays), <id>_signs.png. Usage: env.py [id ...], then env.py cull <id> <pictures of cull.gd> (court.sh does both)"""
-import numpy as np, json, os, sys, struct
+import numpy as np, gzip, json, os, sys, struct
 from PIL import Image, ImageDraw, ImageFont, ImageFilter
 D = os.path.dirname(os.path.abspath(__file__)); G = D + '/../../game/assets/'; FONT = D + '/../../../source-assets/fonts/notosanstc/NotoSansTC[wght].ttf'
 hexc = lambda h: np.array([int(h[i:i + 2], 16) / 255 for i in (1, 3, 5)])
@@ -36,6 +36,8 @@ class Mesh:
             v = s.v[k]; w = share(v) if callable(share) else np.full(len(v), share); s.uv[k] = np.c_[np.full(len(v), phase % 1), kind + np.clip(w, 0, 1) * .99].astype('f4'); s.x[k] = np.broadcast_to(np.asarray(data(v) if callable(data) else data, 'f4'), v.shape).copy()
     def pack(s):
         d = dict(v=np.vstack(s.v), n=np.vstack(s.n), c=np.vstack(s.c), uv=np.vstack(s.uv), i=np.concatenate(s.i))
+        if getattr(s, 'u2', None): d['uv2'] = np.vstack([s.u2[k] for k in range(len(s.v))])
+        if getattr(s, 'lo', None): d['lo'] = np.vstack(s.lo).ravel()
         if s.x: d['x'] = np.vstack([s.x.get(k, np.zeros_like(v)) for k, v in enumerate(s.v)])
         return d
 
@@ -64,41 +66,47 @@ def tower(m, x, z, w, d, h, col, r, lit):
 def scooter(m, x, z, yaw, col):
     k = len(m.v); d = np.array([.13, .14, .17]); [m.cyl((-.05, .25, q), (.05, .25, q), .25, .25, d, 12) for q in (-.62, .62)]; m.box((-.17, .30, -.55), (.17, .72, .12), col, 'xXYzZ'); m.box((-.15, .72, -.62), (.15, .84, .10), d, 'xXYzZ'); m.box((-.16, .24, .1), (.16, .33, .5), col * .8, 'xXYzZ'); m.quad((-.2, .3, .46), (.2, .3, .46), (.16, 1.0, .56), (-.16, 1.0, .56), col); m.quad((.2, .3, .45), (-.2, .3, .45), (-.16, 1.0, .55), (.16, 1.0, .55), col); m.cyl((-.32, 1.08, .5), (.32, 1.08, .5), .02, .02, d, 5); m.cyl((0, .9, .60), (0, .9, .68), .09, .09, (1, .95, .8), 8); m.move(k, yaw, (x, 0, z))
 
-# ------------------------------------------------------------------ crowd (people.py)
+# ------------------------------------------------------------------ crowd (folk.py)
 def crowd(m, spots, r):
-    """spots: x, y, z, yaw, sits. uv: who (+1 when he sits), 64ths of a metre over his own floor + how lively he is."""
-    m.spots = getattr(m, 'spots', [])
+    """spots: x, y, z, yaw, sits. uv: who (+1 when he sits), 64ths of a metre over his own floor + how lively he is; uv2: the place in folk.png. The colours are without light: crowd.gdshader lights them like the players."""
+    m.spots = getattr(m, 'spots', []); m.u2 = {}; m.lo = []; last = []
     for k, (x, y, z, yaw, *sit) in enumerate(spots):
-        v, n, t, c, d, top = people.person(np.random.default_rng(int(r.integers(1 << 30))), any(sit)); R = np.array([[np.cos(yaw), 0, np.sin(yaw)], [0, 1, 0], [-np.sin(yaw), 0, np.cos(yaw)]], 'f4')
-        k0 = len(m.v); m.tri(v @ R.T + np.array([x, y, z], 'f4'), n @ R.T, t, c, np.c_[np.full(len(v), k * .618 % 1 * .999 + any(sit)), np.floor(np.clip(v[:, 1], 0, 2) * 64) + (.4 + .59 * r.random())]); m.x[k0] = d @ R.T; m.spots.append([round(float(q), 2) for q in (x, y + top, z)])
+        g = np.random.default_rng(int(r.integers(1 << 30))); free = [i for i in folk.FOLK if folk.fits(i, any(sit)) and i not in last[-10:]]; who = free[g.integers(len(free))]; last.append(who); v, n, (t, lo), c, u, d, top = folk.person(g, any(sit), near=True, who=who); R = np.array([[np.cos(yaw), 0, np.sin(yaw)], [0, 1, 0], [-np.sin(yaw), 0, np.cos(yaw)]], 'f4')
+        k0 = len(m.v); m.tri(v @ R.T + np.array([x, y, z], 'f4'), n @ R.T, t, c, np.c_[np.full(len(v), k * .618 % 1 * .999 + any(sit)), np.floor(np.clip(v[:, 1], 0, 2) * 64) + (.4 + .59 * r.random())], lit=False); n2 = np.round((d[:, 3:] @ R.T).clip(-1, 1) * 60) + 64; m.x[k0] = np.c_[d[:, :3] @ R.T, n2[:, 0] * 16384 + n2[:, 1] * 128 + n2[:, 2]]; m.lo.append(lo + m.k - len(v)); m.u2[k0] = u; m.spots.append([round(float(q), 2) for q in (x, y + top, z)])
 
+GRAIN = dict(v=2048, n=100, uv2=8192, x=1024)                        # what is finer than this nobody sees; round numbers pack four times smaller
+def save(p, H, b): h = json.dumps(H).encode(); h += b' ' * (-len(h) % 4); raw = struct.pack('<I', len(h)) + h + bytes(b); open(p, 'wb').write(b'STG2' + struct.pack('<I', len(raw)) + gzip.compress(raw, 9, mtime=0))
+def load(p): b = open(p, 'rb').read(); assert b[:4] == b'STG2'; raw = gzip.decompress(b[8:]); n = struct.unpack('<I', raw[:4])[0]; return json.loads(raw[4:4 + n]), raw[4 + n:]
 def write(id_, surf, sg, spots=()):
     b = bytearray(); H = {'surfaces': {}, 'spots': list(spots)}
     for k, p in surf.items():
         q = dict(nv=len(p['v']), ni=len(p['i']))
-        for a, t in (('v', '<f4'), ('n', '<f4'), ('uv', '<f4'), ('x', '<f4')):
-            if a not in p or a == 'n' and k in ('solid', 'back', 'crowd', 'live'): continue          # their light is baked into the colours: no shader reads a normal there
-            q[a] = len(b); b += p[a].astype(t).tobytes()
-        q['c'] = len(b); b += np.c_[(p['c'] * 255).round().astype('u1'), np.full(len(p['c']), 255, 'u1')].tobytes(); q['i'] = len(b); b += p['i'].astype('<i4').tobytes(); H['surfaces'][k] = q; assert np.isfinite(p['v']).all()
-    h = json.dumps(H).encode(); h += b' ' * (-len(h) % 4); open(G + f'env/{id_}.stg', 'wb').write(b'STG1' + struct.pack('<I', len(h)) + h + b); sg.im.save(G + f'env/{id_}_signs.png'); print(id_, {k: v['ni'] // 3 for k, v in H['surfaces'].items()}, len(b) // 1024, 'KB')
+        for a, t in (('v', '<f4'), ('n', '<f4'), ('uv', '<f4'), ('uv2', '<f4'), ('x', '<f4')):
+            if a not in p or a == 'n' and k in ('solid', 'back', 'live'): continue          # their light is baked into the colours: no shader reads a normal there
+            y = p[a].astype(t); y = np.round(y * GRAIN[a]) / GRAIN[a] if a in GRAIN and not (a == 'v' and k == 'signs') else y; q[a] = len(b); b += y.astype(t).tobytes(); q['xw'] = y.shape[1] if a == 'x' else q.get('xw', 3)
+        q['c'] = len(b); b += np.c_[(p['c'] * 255).round().astype('u1'), np.full(len(p['c']), 255, 'u1')].tobytes(); q['i'] = len(b); b += p['i'].astype('<i4').tobytes(); H['surfaces'][k] = q
+        if 'lo' in p: q['lo'] = len(b); q['nlo'] = len(p['lo']); b += p['lo'].astype('<i4').tobytes()
+        assert np.isfinite(p['v']).all()
+    save(G + f'env/{id_}.stg', H, b); sg.im.save(G + f'env/{id_}_signs.png'); print(id_, {k: v['ni'] // 3 for k, v in H['surfaces'].items()}, len(b) // 1024, 'KB,', os.path.getsize(G + f'env/{id_}.stg') // 1024, 'packed')
 def cull(id_, pics, W=1600):                                             # CR-033: takes the triangles away that no camera can see; pics: what cull.gd wrote
-    p = G + f'env/{id_}.stg'; b = open(p, 'rb').read(); n = struct.unpack('<I', b[4:8])[0]; H = json.loads(b[8:8 + n]); o = 8 + n
+    p = G + f'env/{id_}.stg'; H, b = load(p); o = 0
     with open(pics, 'rb') as f: first = json.loads(f.readline()); at = f.tell()
     M = np.memmap(pics, 'u1', 'r', at); k = W * W * 3; assert len(M) % k == 0; seen = np.zeros(first['end'] + 1, bool)
     for j in range(len(M) // k): q = M[j * k:(j + 1) * k].reshape(-1, 3); q = q[q[:, 0] > 100].astype('i4'); d = np.round((q - 128) / 4).astype('i4'); assert np.abs(q - 128 - d * 4).max() < 2, 'a colour between two numbers'; c = d[:, 0] | d[:, 1] << 5 | d[:, 2] << 10; assert c.max() < first['end'], 'a colour that is no triangle'; seen[c] = True
     assert seen[first['paving']:first['end']].all() and seen.sum() > 2000, 'the ground is not where it should be: the numbers did not come through unchanged'
-    W_ = {'v': ('<f4', 3), 'n': ('<f4', 3), 'uv': ('<f4', 2), 'x': ('<f4', 3), 'c': ('u1', 4)}; out = bytearray(); was = {}
+    W_ = {'v': ('<f4', 3), 'n': ('<f4', 3), 'uv': ('<f4', 2), 'uv2': ('<f4', 2), 'x': ('<f4', 0), 'c': ('u1', 4)}; out = bytearray(); was = {}
     for s, h in H['surfaces'].items():
-        A = {a: np.frombuffer(b, t, h['nv'] * w, o + h[a]).reshape(-1, w) for a, (t, w) in W_.items() if a in h}; I = np.frombuffer(b, '<i4', h['ni'], o + h['i']).reshape(-1, 3); was[s] = len(I)
+        A = {a: np.frombuffer(b, t, h['nv'] * (w or h['xw']), o + h[a]).reshape(h['nv'], -1) for a, (t, w) in W_.items() if a in h}; I = np.frombuffer(b, '<i4', h['ni'], o + h['i']).reshape(-1, 3); was[s] = len(I)
         if s in ('solid', 'back'):
             keep = seen[first[s]:first[s] + len(I)].copy(); V = A['v'][I]; N = np.cross(V[:, 1] - V[:, 0], V[:, 2] - V[:, 0]); N /= np.maximum(np.linalg.norm(N, axis=1, keepdims=True), 1e-9)
             pair = ((I[:-1, :, None] == I[1:, None, :]).any(2).sum(1) == 2) & ((N[:-1] * N[1:]).sum(1) > .999); keep[:-1] |= pair & keep[1:]; keep[1:] |= pair & keep[:-1]          # both halves of a wall or none
             I = I[keep]; u, I = np.unique(I, return_inverse=True); I = I.reshape(-1, 3); A = {a: x[u] for a, x in A.items()}
         q = dict(nv=len(A['v']), ni=I.size)
         for a, x in A.items(): q[a] = len(out); out += x.tobytes()
-        q['i'] = len(out); out += I.astype('<i4').tobytes(); H['surfaces'][s] = q
-    h = json.dumps(H).encode(); h += b' ' * (-len(h) % 4); open(p, 'wb').write(b'STG1' + struct.pack('<I', len(h)) + h + out); now = {s: q['ni'] // 3 for s, q in H['surfaces'].items()}
-    print(id_, 'culled', {s: f'{was[s]} -> {now[s]}' for s in now if was[s] != now[s]}, 'all', sum(now.values()), len(out) // 1024, 'KB')
+        q['i'] = len(out); out += I.astype('<i4').tobytes(); q['xw'] = h.get('xw', 3); H['surfaces'][s] = q
+        if 'lo' in h: q['lo'] = len(out); q['nlo'] = h['nlo']; out += b[h['lo']:h['lo'] + h['nlo'] * 4]
+    save(p, H, out); now = {s: q['ni'] // 3 for s, q in H['surfaces'].items()}
+    print(id_, 'culled', {s: f'{was[s]} -> {now[s]}' for s in now if was[s] != now[s]}, 'all', sum(now.values()), len(out) // 1024, 'KB,', os.path.getsize(p) // 1024, 'packed')
 # ------------------------------------------------------------------ things that move (one mesh, moved by live.gdshader)
 TREE, CLOTH, HANG, CROSS, BIRD, SPIN, BLINK, LEAF, FLAG, SHELL = range(1, 11)
 def bird(m, col, phase, at, big=1.):                                  # at: middle of its circle; it flies along +x of its own mesh
@@ -120,7 +128,7 @@ def pennants(m, a, b, n, cols, sag=.35, size=.42, phase=0.):           # little 
         t = (i + .5) / n; p = at(t); k = len(m.v); m.cyl(at(i / n), at((i + 1) / n), .010, .010, (.2, .2, .24), 3); m.tag(k, CLOTH, phase, 0., f)
         k = len(m.v); m.tri([p - u * size * .42, p + u * size * .42, p - np.array([0, size, 0])], [f] * 3, [[0, 1, 2]], hexc(cols[i % len(cols)])); m.tag(k, CLOTH, phase + i * .13, lambda v: (p[1] - v[:, 1]) / size, f)
 SUN = np.array([.585, .616, .527])
-import people, env_themes
+import folk, env_themes
 if __name__ == '__main__':
     if sys.argv[1:2] == ['cull']: cull(*sys.argv[2:4])
     else: [env_themes.ALL[k](sys.modules['__main__']) for k in sys.argv[1:] or env_themes.ALL]

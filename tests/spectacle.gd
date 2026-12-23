@@ -11,7 +11,7 @@ func _go() -> void:
 	if only.is_empty() or "fx" in only: await _fx()
 	if only.is_empty() or "place" in only: await _place()
 	if only.is_empty() or "faces" in only: await _faces()
-	print("spectacle: %d checks, %d failed" % [n_ok + n_bad, n_bad]); quit(1 if n_bad else 0)
+	print("spectacle: %d checks, %d failed" % [n_ok + n_bad, n_bad]); quit(1 if n_bad or n_ok == 0 else 0)
 
 func _hoop() -> void:
 	var seen := {}
@@ -80,7 +80,7 @@ func _place() -> void:
 		var a: Array = (m.live as ArrayMesh).surface_get_arrays(0); for uv: Vector2 in a[Mesh.ARRAY_TEX_UV]: kinds[int(uv.y + 0.001)] = true
 		kinds.erase(0); ok(kinds.size() >= 4, "%s: only %s move" % [id, kinds.keys()]); ok(not kinds.keys().any(func(k: int) -> bool: return k > 10), "%s: unknown movement %s" % [id, kinds.keys()])
 		var c: Array = (m.crowd as ArrayMesh).surface_get_arrays(0); var who := {}; var cu: PackedFloat32Array = c[Mesh.ARRAY_CUSTOM0]; var uvs: PackedVector2Array = c[Mesh.ARRAY_TEX_UV]
-		for i in uvs.size(): var d := Vector3(cu[i * 3], cu[i * 3 + 1], cu[i * 3 + 2]).length(); who[uvs[i].x] = maxf(who.get(uvs[i].x, 0.0), d)
+		for i in uvs.size(): var d := Vector3(cu[i * 4], cu[i * 4 + 1], cu[i * 4 + 2]).length(); who[uvs[i].x] = maxf(who.get(uvs[i].x, 0.0), d)
 		ok(who.size() == st.spots.size() and who.size() >= 25, "%s: %d people, %d heads known" % [id, who.size(), st.spots.size()]); ok(who.values().min() > 0.35 and who.values().max() < 2.2, "%s: a hand travels %.2f to %.2f m to the second pose" % [id, who.values().min(), who.values().max()])
 		# CR-031: a body is whole: no long torn triangle, soles on the floor he stands or sits over, all of one person in one place
 		var cv: PackedVector3Array = c[Mesh.ARRAY_VERTEX]; var ci: PackedInt32Array = c[Mesh.ARRAY_INDEX]; var longest := 0.0; var mixed := 0; var sole := {}; var tris := {}; var box := {}
@@ -88,18 +88,21 @@ func _place() -> void:
 			tris[uvs[ci[t]].x] = tris.get(uvs[ci[t]].x, 0) + 1
 			for e in 3: longest = maxf(longest, cv[ci[t + e]].distance_to(cv[ci[t + (e + 1) % 3]])); mixed += int(uvs[ci[t + e]].x != uvs[ci[t]].x)
 		for i in cv.size(): var w := uvs[i].x; sole[w] = minf(sole.get(w, 9.0), floorf(uvs[i].y) / 64.0); var bb: AABB = box.get(w, AABB(cv[i], Vector3.ZERO)); box[w] = bb.expand(cv[i])
-		ok(longest < 0.42 and mixed == 0, "%s: a triangle of a body %.2f m long, %d between two people" % [id, longest, mixed]); ok(tris.values().min() >= 500 and tris.values().max() <= 900, "%s: %d to %d triangles a person" % [id, tris.values().min(), tris.values().max()])
+		ok(longest < 0.42 and mixed == 0, "%s: a triangle of a body %.2f m long, %d between two people" % [id, longest, mixed]); ok(tris.values().min() >= 1500 and tris.values().max() <= 3400, "%s: %d to %d triangles a person" % [id, tris.values().min(), tris.values().max()])          # CR-034 M1
+		var lo := {}; for t in range(0, m.crowd_lo.size(), 3): lo[uvs[m.crowd_lo[t]].x] = lo.get(uvs[m.crowd_lo[t]].x, 0) + 1
+		st.simple(true); var few: int = (st.people.mesh as ArrayMesh).surface_get_array_index_len(0); st.simple(false); ok(lo.size() == who.size() and lo.values().max() <= 1800 and few == m.crowd_lo.size() and st.people.mesh == st.fine, "%s: the simple level has %d people of at most %d triangles" % [id, lo.size(), lo.values().max()])
 		ok(sole.values().max() <= 0.30 and box.values().all(func(b: AABB) -> bool: return b.size.y > 0.75 and b.size.y < 2.0 and maxf(b.size.x, b.size.z) < 1.1), "%s: feet up to %.2f m over the floor" % [id, sole.values().max()])
 		for q: Array in [[{"type": "BASKET", "pts": 3, "kind": PlayerSim.Act.SHOT}, true, 0.9], [{"type": "BASKET", "pts": 2, "kind": PlayerSim.Act.LAYUP}, false, 0.4], [{"type": "BLOCK"}, false, 0.7], [{"type": "GAME_OVER"}, true, 0.9]]:
 			st.beat = 0.0; st.show = 9.0; st.event(q[0]); ok((st.show == 0.0) == q[1] and st.beat >= q[2], "%s: %s gives fireworks %s, noise %.2f" % [id, q[0], st.show == 0.0, st.beat])
 		for i in 200: st._process(1.0 / 60.0)
 		ok(st.show > 3.0 and st.beat < 0.15, "%s: quiet again after three seconds" % id)
-		# CR-033: the fourth side stands behind the match camera, closes the view in every direction and the whole court keeps the limit of CR-030 T4
+		# CR-033: the fourth side stands behind the match camera, closes the view in every direction and the whole court keeps the limits of CR-034
 		var bv: PackedVector3Array = (m.back as ArrayMesh).surface_get_arrays(0)[Mesh.ARRAY_VERTEX]; var near := 99.0; var high := []; high.resize(11); high.fill(0.0); var all := 0
 		for w: Vector3 in bv: near = minf(near, w.z); var yaw := rad_to_deg(atan2(w.x, w.z - 7.0)); if absf(yaw) < 55.0: var u := int((yaw + 55.0) / 10.0); high[u] = maxf(high[u], rad_to_deg(atan2(w.y - 1.2, Vector2(w.x, w.z - 7.0).length())))
 		for k: String in m: if m[k] is ArrayMesh: all += (m[k] as ArrayMesh).surface_get_array_index_len(0) / 3
+		var still: int = ((m.solid as ArrayMesh).surface_get_array_index_len(0) + (m.back as ArrayMesh).surface_get_array_index_len(0)) / 3
 		ok(near >= (19.0 if id != "rooftop" else 15.9), "%s: the fourth side begins at %.1f m" % [id, near]); ok(high.min() > 3.0, "%s: a hole in the fourth side, heights %s" % [id, high.map(func(x: float) -> float: return snappedf(x, 0.1))]); var far := 0.0; for k: String in ["solid", "back"]: for w: Vector3 in (m[k] as ArrayMesh).surface_get_arrays(0)[Mesh.ARRAY_VERTEX]: if w.y > 0.0: far = maxf(far, w.distance_to(Vector3(0, -4, 0)))
-		ok(far < 145.0 and "CLIP_SPACE_FAR" in FileAccess.get_file_as_string("res://shaders/sky.gdshader"), "%s: something stands %.0f m away, the sky or the end of the view (160) cuts it" % [id, far]); ok(all <= 55932, "%s: %d triangles" % [id, all])
+		ok(far < 145.0 and "CLIP_SPACE_FAR" in FileAccess.get_file_as_string("res://shaders/sky.gdshader"), "%s: something stands %.0f m away, the sky or the end of the view (160) cuts it" % [id, far]); ok(all <= 175000 and still <= 65000, "%s: %d triangles, %d of them stand still" % [id, all, still])
 		var cm := Camera3D.new(); root.add_child(cm); cm.current = true; var shown := []
 		for z: float in [6.0, 14.4, 18.0, 23.0]: cm.position = Vector3(0, 4.0, z); st._process(0.0); shown.append(st.back.visible)
 		cm.free(); ok(shown == [true, true, false, false], "%s: the wall behind the match camera is shown %s" % [id, shown])
