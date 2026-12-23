@@ -135,8 +135,9 @@ func _draw() -> void:
 	var u := unit(); var s := spots(); var w := get_viewport_rect().size
 	var o := stick_o if steering() else Vector2((w.x - 20 * u) if flip else Kit.safe(self).position.x + 17 * u, w.y - 22 * u)
 	var a := alpha * (1.0 if steering() else 0.6)
-	draw_circle(o, 9.5 * u, Color(Kit.INK, a * 0.5)); draw_arc(o, 9.5 * u, 0, TAU, 40, Color(Kit.MIST, a), 0.4 * u, true)
-	draw_circle(o + stick_v.limit_length(1.0) * 6.0 * u, 4.6 * u, Color(Kit.MIST, a * 1.1))
+	Kit.hold()
+	Ink.disc(self, o, 9.5 * u, Color(Kit.INK, a * 0.5)); Ink.ring(self, o, 9.5 * u, 0.4 * u, Color(Kit.MIST, a))
+	Ink.disc(self, o + stick_v.limit_length(1.0) * 6.0 * u, 4.6 * u, Color(Kit.MIST, a * 1.1))
 	for k: String in NAMES:
 		var t := label(k)
 		if t == "": continue
@@ -147,15 +148,16 @@ func _draw() -> void:
 		if k == "ult": _ult(s[k][0], s[k][1]); continue
 		var c: Vector2 = s[k][0]; var r: float = s[k][1]; var p := on(k) or owner_input != null and owner_input.waits(k); var col := (Kit.RED if t in ["dunk", "clutch"] else Kit.ORANGE) if k == "shoot" else (Kit.GOLD if t == "oop" else Kit.TEAL if k == "pass" else Kit.INK)
 		if p: r *= 0.93
-		draw_circle(c, r, Color(col, minf(1.0, alpha * (1.5 if t in ["dunk", "clutch", "layup", "euro", "oop", "put"] else (1.25 if p else 0.85))) * _veil(k))); draw_arc(c, r, 0, TAU, 40, Color(Kit.GOLD if p else Kit.MIST, minf(1.0, alpha * 1.3)), 0.35 * u, true)
-		if flash.get(k, 0.0) > 0.0: draw_arc(c, r + (1.0 - flash[k]) * 4.0 * u, 0, TAU, 40, Color(Kit.GOLD, flash[k]), 0.5 * u, true)
+		Ink.disc(self, c, r, Color(col, minf(1.0, alpha * (1.5 if t in ["dunk", "clutch", "layup", "euro", "oop", "put"] else (1.25 if p else 0.85))) * _veil(k))); Ink.ring(self, c, r, 0.35 * u, Color(Kit.GOLD if p else Kit.MIST, minf(1.0, alpha * 1.3)))
+		if flash.get(k, 0.0) > 0.0: Ink.ring(self, c, r + (1.0 - flash[k]) * 4.0 * u, 0.5 * u, Color(Kit.GOLD, flash[k]))
 		Kit.text(self, Tx.s("touch." + t), c, int(r * 0.52), Color(Kit.MIST, 0.95), null, 1, 0, Kit.INK, r * 1.7)
+	Kit.flush(self)
 ## The signature move: a ring that fills with energy, bright when it is ready, and runs down while the move lasts.
 func _ult(c: Vector2, r: float) -> void:
 	var u := unit(); var full := energy >= 1.0; var now := ult_left > 0.0; var beat := 0.5 + 0.5 * sin(Time.get_ticks_msec() * 0.009)
 	if on("ult"): r *= 0.93
-	draw_circle(c, r, Color(Kit.RED if full or now else Kit.INK, alpha * (1.5 if full or now else 0.7) * _veil("ult")))
-	draw_arc(c, r, 0, TAU, 40, Color(Kit.INK, alpha), 1.1 * u, true)
-	draw_arc(c, r, -PI / 2, -PI / 2 + TAU * (ult_left if now else energy), 40, Color(Kit.GOLD, 0.95), 1.1 * u, true)
-	if full and mode == "ball": draw_arc(c, r + (1.0 + 1.6 * beat) * u, 0, TAU, 40, Color(Kit.GOLD, 0.9 - 0.6 * beat), 0.6 * u, true)
+	Ink.disc(self, c, r, Color(Kit.RED if full or now else Kit.INK, alpha * (1.5 if full or now else 0.7) * _veil("ult")))
+	Ink.ring(self, c, r, 1.1 * u, Color(Kit.INK, alpha))
+	Ink.ring(self, c, r, 1.1 * u, Color(Kit.GOLD, 0.95), -PI / 2, -PI / 2 + TAU * (ult_left if now else energy))
+	if full and mode == "ball": Ink.ring(self, c, r + (1.0 + 1.6 * beat) * u, 0.6 * u, Color(Kit.GOLD, 0.9 - 0.6 * beat))
 	Kit.text(self, Tx.s("touch.ult"), c, int(r * 0.52), Color(Kit.MIST, 0.95 if full or now else 0.55), null, 1, 0, Kit.INK, r * 1.7)
