@@ -89,6 +89,7 @@ func _loco(p: PlayerSim, v2: Vector2, dt: float, has: bool) -> String:
 	var f := vel_s.dot(p.fwd()); var r := vel_s.dot(p.right())
 	idle_t += dt * sty.beat
 	var low := 0.3 if p.hands_up else 1.0 if (p.stance or p.act == Act.STEAL) and not has or p.screening else (0.6 if (has or taking) and sp < 2.5 else 0.0)
+	if p.stance: low *= 1.0 - 0.85 * smoothstep(1.0, 3.0, f)          # he runs after a man standing up: only sideways and backwards does he stay down (CR-046)
 	crouch = lerpf(crouch, low, 1.0 - exp(-dt * 9.0))
 	var mv := smoothstep(0.15, 0.9, sp)
 	var list := []; tall = 0.0
@@ -176,7 +177,7 @@ func _action(p: PlayerSim, t: float) -> String:
 		Act.SPIN: var c := "spin_l" if q.get("side", 1.0) < 0.0 else "spin_r"; _mix([[c, _warp(t, [[0, 0.03], [12, 0.40], [18, 0.60], [23, 0.71], [30, 0.90]]), 1.0]]); return c       # the recorded pivot step is quicker than its neighbours; even it out
 		Act.PUMP: var m: Dictionary = ClipLib.clips.fake.marks; _mix([["fake", _warp(t, [[0, 0.05], [9, m.up], [20, m.down], [26, 0.95]]), 1.0]]); return "fake"
 		Act.CROSS, Act.LEGS, Act.BEHIND, Act.INOUT, Act.HESI, Act.HOP, Act.STEPBACK, Act.SIDE, Act.BULL, Act.POST: _mix([["low", idle_t / 1.7, 1.0]]); return "move"       # legs and trunk: footwork.gd
-		Act.STUMBLE: _mix([["stumble", clampf(t / 60.0 / 1.33 * 1.35, 0.0, 1.0), 1.0]]); return "stumble"
+		Act.STUMBLE: _mix([["stumble", clampf(t / 60.0 / 1.33 * 1.18, 0.0, 1.0), 1.0]]); return "stumble"
 		Act.FALL: _mix([["stumble", clampf(t / 60.0 / 1.33 * 1.6, 0.0, 0.55), 1.0]]); return "fall"
 		Act.CELEBRATE:
 			_mix([["wave", 0.5 - 0.5 * cos(minf(t, 1e5) / 60.0 * 1.1), 0.75], ["idle", t / 160.0, 0.25]]); return "wave"
