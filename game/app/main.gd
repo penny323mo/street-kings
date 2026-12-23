@@ -15,6 +15,7 @@ var coach: Coach
 var cfg := {}
 var demo := true
 var over_t := -1.0
+var guard_told := 0                       # how often this session has explained the GUARD button
 var slow_t := 0.0                         # real seconds of slow motion left after the winning basket (CR-029 B3)
 var paused := false
 var show_list: Array = []                 # highlights still to play
@@ -114,6 +115,7 @@ func _physics_process(_d: float) -> void:
 	var rx := s.players[0].right().x; input.has_ball = s.owner == 0; input.side_hint = float(s.db.get("hand", 1)) * (1.0 if rx >= 0.0 else -1.0)
 	var me := s.players[0]; input.ball_dir = me.right() * float(s.db.get("hand", 1)); touch.energy = me.energy / Ult.FULL; touch.ult_left = me.ult / float(Ult.TICKS[Ult.kind(me)])
 	touch.euro = s.owner == 0 and me.act in [PlayerSim.Act.LAYUP, PlayerSim.Act.DUNK] and not me.air and not me.info.has("euro")
+	view.thumb = 0.0 if not touch.visible else (-1.0 if touch.flip else 1.0)
 	hud.ult_key = "" if touch.visible else (OS.get_keycode_string(PlayerInput.binds.ult[0]) if input.device != "pad" else "↑"); run.held = input.reset_clock
 	touch.finish = "shot"; touch.quiet = not hud.cut.is_empty()
 	if s.owner == 0: touch.finish = ("clutch" if me.air and not me.info.has("ct") else ("dunk" if me.act == PlayerSim.Act.DUNK else "layup")) if me.act in [PlayerSim.Act.LAYUP, PlayerSim.Act.DUNK] else ("shot" if me.act == PlayerSim.Act.SHOT and not me.info.get("wait", false) or not s.cleared else Moves.finish_kind(s, me, 0.12))
@@ -122,6 +124,10 @@ func _physics_process(_d: float) -> void:
 	touch.put = me.act == PlayerSim.Act.REBOUND and me.air and s.owner < 0 and s.offense == me.team and s.cleared and me.pos.length() < 1.6
 	input.pick = run.picking(); touch.pick = input.pick
 	touch.mode = role(s)
+	input.man = s.players[run.ai.minds[0].man] if touch.mode == "def" and s.phase == MatchSim.Phase.LIVE and not run.ai.minds.is_empty() else null; input.on_ball = input.man != null and s.owner == input.man.id
+	if input.man != null and not SaveGame.data.flags.guard and not demo:          # told once, and only until it has been used
+		if input.sliding: SaveGame.data.flags.guard = true
+		elif s.tick % 1500 == 0 or guard_told == 0: guard_told += 1; screens.toast(Tx.s("tip.guard"), 5.0)
 ## What the buttons are for. A ball in the air is a pass only while it is one: the memory of the last pass (MatchSim.passing) outlives the catch and took the JUMP button away after a catch and shoot (CR-025).
 static func role(s: MatchSim) -> String:
 	return "ball" if s.owner == 0 else ("loose" if s.owner < 0 and s.bstate != MatchSim.B.PASS else ("mate" if s.owner >= 0 and s.players[s.owner].team == 0 or s.owner < 0 and s.offense == 0 else "def"))

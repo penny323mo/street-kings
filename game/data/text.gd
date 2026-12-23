@@ -137,9 +137,10 @@ const TABLE := {
 	"pause.loses": ["當作落敗，連勝 {0} 場完結", "Counts as a loss, ends a streak of {0}"],
 	"help.keys": ["WASD 移動　Space 投籃　J 傳球　I／方向鍵 花式　O 大招　Shift 衝刺　K 防守　L 掩護（再按：切入）　H 拉出　隊友切入時傳球：空中接力　籃底起跳再按 Space：補籃", "WASD move   Space shoot   J pass   I / arrows dribble moves   O signature   Shift sprint   K guard   L screen (again: roll)   H pop out   J to a cutter: alley-oop   Space again at the rim: tip-in"],
 	"help.pad": ["左桿 移動　X 投籃　A 傳球　B／右桿 花式　上鍵 大招　RT 衝刺　LT 防守　Y 掩護（再按：切入）　下鍵 拉出　隊友切入時傳球：空中接力　籃底起跳再按 X：補籃", "Left stick move   X shoot   A pass   B / right stick dribble moves   D-pad up signature   RT sprint   LT guard   Y screen (again: roll)   D-pad down pop out   A to a cutter: alley-oop   X again at the rim: tip-in"],
-	"help.touch": ["左邊推桿移動　投籃：輕按或按住再放手，向下掃是假動作　衝刺＋投籃：入樽　向後＋投籃：後撤步　空中再按：翻球　花式：連按四下，推桿可指定方向　隊友切入時傳球：空中接力　籃底起跳再按：補籃", "Left stick: move. SHOOT: tap or hold; swipe down: fake. SPRINT + SHOOT: dunk. Back + SHOOT: step-back. In the air: switch hands. SKILL: tap, or with the stick. PASS to a cutter: alley-oop. Jump at the rim, tap again: tip-in."],
+	"help.touch": ["左邊推桿移動　投籃：輕按或按住再放手，向下掃是假動作　衝刺＋投籃：入樽　向後＋投籃：後撤步　空中再按：翻球　按住防守：自動跟人　花式：連按四下，推桿可指定方向　隊友切入時傳球：空中接力　籃底起跳再按：補籃", "Left stick: move. SHOOT: tap or hold; swipe down: fake. SPRINT + SHOOT: dunk. Back + SHOOT: step-back. In the air: switch hands. Hold GUARD: stay with your man. SKILL: tap, or with the stick. PASS to a cutter: alley-oop. Jump at the rim, tap again: tip-in."],
 	"tut.done": ["教學完成", "Tutorial done"],
-	"tut.defend": ["防守時：貼近持球人，按投籃鍵封阻、傳球鍵抄截。搶到球後先帶出三分線。", "On defense, stay close to the ball: the shoot button blocks, the pass button steals. After you win the ball, take it outside the three-point line first."],
+	"tip.guard": ["按住「防守」、放開推桿：自動貼住你的對手", "Hold GUARD and let go of the stick: you stay with your man"],
+	"tut.defend": ["防守時：按住「防守」會自動貼住對手，按投籃鍵封阻、傳球鍵抄截。搶到球後先帶出三分線。", "On defense, hold GUARD to stay with your man: the shoot button blocks, the pass button steals. After you win the ball, take it outside the three-point line first."],
 	"tut.play": ["打一場比賽", "Play a game"],
 	# results
 	"res.win": ["勝利", "WIN"],

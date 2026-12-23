@@ -43,7 +43,7 @@ func play_stage(i: int) -> void:
 	var s: Dictionary = Career.STAGES[i]; var home: Array = [who]
 	var left := _free(s.away).filter(func(c: String) -> bool: return c != who and c != MyPlayer.ID); left.reverse()
 	while home.size() < s.n: home.append(left.pop_front())
-	SaveGame.data.last.me = who; main.start_match({"kind": "career", "stage": i, "home": home, "away": s.away.duplicate(), "level": s.lv, "mate_level": maxi(2, s.lv), "rules": RuleSet.make("road", s), "court": s.court})
+	SaveGame.data.last.me = who; main.start_match({"kind": "career", "stage": i, "home": home, "away": s.away.duplicate(), "level": s.lv, "mate_level": AIDirector.mate(s.lv), "rules": RuleSet.make("road", s), "court": s.court})
 
 func _s_htc() -> void:
 	head(Tx.s("menu.hold")); var a := area(); var x := a.position.x + 24; var L: Dictionary = SaveGame.data.last; var y := a.position.y + 90

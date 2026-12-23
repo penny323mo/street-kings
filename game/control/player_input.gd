@@ -55,6 +55,11 @@ var side_hint := 1.0                       # ball hand of the controlled player,
 var pad_flick := Vector2.ZERO
 var assist := false                        # one press shoots: the game lets go at a decent moment, never the perfect one
 var me: PlayerSim                          # the controlled player, read only
+var man: PlayerSim                         # the opponent the controlled player defends right now, null when he does not defend
+var on_ball := false                       # that man has the ball
+var sliding := false                       # the body follows him by itself at this moment
+var seen: Array = []                       # his last positions and speeds, oldest first
+const SEE := 14                            # ticks from what he does to what the slide answers: no better than a good pair of eyes
 var latch := 0
 var pick := false                          # a team-mate is setting a screen for me: the call button says ROLL, a second one POP
 var call_was := false
@@ -118,10 +123,25 @@ func fill(it: Intent) -> void:
 	elif down("bounce") or a and Input.is_joy_button_pressed(0, JOY_BUTTON_RIGHT_SHOULDER): it.pass_ball = true; it.pass_kind = 2
 	elif down("pass") or a: it.pass_ball = true
 	if touch != null and touch.visible: m = touch.fill(it, m, self)
+	_watch()
+	sliding = it.guard and m.length() < 0.15 and man != null
+	if sliding: m = _slide()
 	it.move = m.limit_length(1.0)
 	if skill_q: it.skill = skill_q; skill_q = 0
 	_keep(it)
 	_auto(it, here)
+
+# ---------------------------------------------------------------- GUARD held with the stick left alone (CR-029 A6)
+func _watch() -> void:
+	if man == null or me == null: seen.clear(); return
+	if not seen.is_empty() and seen[-1][2] != man.id: seen.clear()
+	seen.append([man.pos, man.vel, man.id])
+	while seen.size() > SEE: seen.pop_front()
+## He slides with his man by himself, between him and the basket: at his own speed, without a sprint, and late by what a man needs to see. Any push of the stick takes over at once.
+func _slide() -> Vector2:
+	if seen.is_empty(): return Vector2.ZERO
+	var at: Vector2 = seen[0][0] + (seen[0][1] as Vector2) * 0.12; var far := at.length(); var gap := 1.15 if on_ball else clampf(far * 0.20, 0.9, 1.9)
+	var d := at * (1.0 - minf(gap / maxf(far, 0.1), 0.55)) - me.pos; return (d * 2.4).limit_length(1.0) if d.length() > 0.12 else Vector2.ZERO
 
 # ---------------------------------------------------------------- presses that would otherwise be lost
 const KEEP := PlayerSim.DRIBBLES + [PlayerSim.Act.CATCH, PlayerSim.Act.PUMP]

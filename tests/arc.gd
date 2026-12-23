@@ -67,5 +67,49 @@ func _finale() -> void:
 		ok(is_equal_approx(Engine.time_scale, 1.0), "B3 time runs normally again")
 	var keep := main.run.rec; keep.marks.append({"tick": 200, "v": 9.0, "k": "basket", "win": true, "who": 0}); main.play_highlights(keep, main.screens.ctx, "macau", [keep.marks[-1]]); await process_frame; ok(main.screens.current == "clip", "B3 a replay is on the screen")
 	main.start_match({"kind": "quick", "home": ["lok"], "away": ["mika"], "level": 1, "court": "macau", "rules": RuleSet.make("street")}); await process_frame; ok(main.show_rec == null and not main.demo and main.run.play_until < 0 and main.run.sim.n == 1, "B3 a new match can start from there")
+	await _camera(); await _guard()
 	main.free(); DirAccess.remove_absolute(ProjectSettings.globalize_path(SaveGame.path))
 	for x: String in SaveGame.COPIES: if FileAccess.file_exists(SaveGame.path + x): DirAccess.remove_absolute(ProjectSettings.globalize_path(SaveGame.path + x))
+
+# ---------------------------------------------------------------- C1
+## Wherever the player and the man with the ball stand: once the camera has settled their shoes are in the picture, and no button covers the ball.
+func _camera() -> void:
+	root.size = Vector2i(1280, 592); await process_frame          # the shape of a phone: a squarer window hides nothing
+	for flip: bool in [false, true]:
+		SaveGame.data.settings.flip = flip; main.apply_settings(); main.start_match({"kind": "quick", "home": ["lok", "imani", "bao"], "away": ["mika", "rocco", "chiu"], "level": 1, "court": "macau", "seed": 9, "rules": RuleSet.make("street")}); await process_frame
+		main.set_physics_process(false); main.run.set_physics_process(false); main.touch.visible = true; main.touch.mode = "def"; var m := main.run.sim; while m.phase != MatchSim.Phase.LIVE: main.run.tick()
+		main._physics_process(0.016); var cut := ""; var under := ""; var lost := ""; var n := 0; var vs := root.get_visible_rect().size; var cam: Camera3D = main.view.cam
+		for mx: float in [-6.0, 0.0, 6.0]:
+			for mz: float in [1.0, 5.0, 8.6]:
+				for ox: float in [-6.2, -3.0, 0.0, 3.0, 6.2]:
+					for oz: float in [1.0, 4.0, 7.0, 8.8]:
+						var me := m.players[0]; var o := m.players[3]; me.pos = Vector2(mx, mz); o.pos = Vector2(ox, oz); m.owner = 3; m.bstate = MatchSim.B.HELD; m.ball.pos = Vector3(ox, 1.1, oz - 0.35); main.run.ball_now = m.ball.pos; main.run._snap(); n += 1
+						for k in 100: main.view._process(1.0 / 60.0)
+						var at := "me %.0f,%.0f ball %.0f,%.0f" % [mx, mz, ox, oz]; var a := cam.unproject_position(main.view.chars[0].position); var b := cam.unproject_position(main.view.chars[3].position); var c := cam.unproject_position(main.view.ball.position)
+						if a.y > vs.y or b.y > vs.y: cut = at
+						if a.x < 0.0 or a.x > vs.x or b.x < 0.0 or b.x > vs.x: lost = at
+						for k: String in main.touch.spots(): if main.touch.label(k) != "" and c.distance_to(main.touch.spots()[k][0]) < main.touch.spots()[k][1]: under = at + " " + k
+		ok(cut == "", "C1 the shoes are in the picture from %d places%s" % [n, ", buttons on the left" if flip else ""], cut); ok(lost == "", "C1 and nobody of the two is beside it", lost); ok(under == "", "C1 and no button covers the ball", under)
+		main.set_physics_process(true)
+	SaveGame.data.settings.flip = false
+
+# ---------------------------------------------------------------- A6
+## An attacker with the ball plays against the player's man for eight seconds, through the real input: GUARD held, nothing pressed, or the stick pushed as well.
+func _guard() -> void:
+	var share := {}; var gap := {}
+	for how: String in ["held", "idle"]:
+		var good := 0; var n := 0; var g := 0.0
+		for sd in 6:
+			main.start_match({"kind": "quick", "home": ["lok"], "away": ["mika"], "level": 2, "court": "macau", "seed": 40 + sd, "first": 1, "rules": RuleSet.make("street")}); await process_frame
+			main.set_physics_process(false); main.run.set_physics_process(false); main.touch.visible = true; var m := main.run.sim; var t := 0
+			while t < 480 and m.phase != MatchSim.Phase.OVER:
+				main._physics_process(1.0 / 60.0); main.touch.held = {5: {"b": "skill", "o": Vector2.ZERO, "p": Vector2.ZERO, "used": false, "ball": false}} if how == "held" and main.touch.mode == "def" else {}; main.run.tick(); t += 1
+				if m.phase == MatchSim.Phase.LIVE and m.owner == 1 and m.cleared and m.players[1].pos.length() > 2.0:
+					var o := m.players[1].pos; var d := m.players[0].pos; n += 1; g += d.distance_to(o); good += int(d.length() < o.length() and absf(o.angle_to(d)) * o.length() < 1.3 and d.distance_to(o) < 2.6)
+		share[how] = float(good) / maxi(n, 1); gap[how] = g / maxi(n, 1)
+	ok(share.held >= 0.70 and share.idle <= 0.40, "A6 GUARD alone keeps him in front of his man", "%.0f %% of the time, %.2f m away; without it %.0f %%, %.2f m" % [100.0 * share.held, gap.held, 100.0 * share.idle, gap.idle])
+	var inp := main.input; var m2 := main.run.sim; inp.man = m2.players[1]; inp.me = m2.players[0]; inp.me.pos = Vector2(0, 2); inp.man.pos = Vector2(4, 5); inp.man.vel = Vector2.ZERO; inp.seen.clear(); var it := Intent.new(); main.touch.mode = "def"
+	main.touch.held = {5: {"b": "skill", "o": Vector2.ZERO, "p": Vector2.ZERO, "used": false, "ball": false}}; inp.fill(it); ok(it.guard and it.move.x > 0.5 and not it.sprint and not it.shoot and not it.pass_ball, "A6 he goes to his man, and does nothing else by himself", str(it.move))
+	main.touch.stick_id = 3; main.touch.stick_v = Vector2(-1, 0); it.clear(); inp.fill(it); ok(it.move.x < -0.9, "A6 a push of the stick takes over at once", str(it.move)); main.touch.stick_id = TouchControls.NONE; main.touch.stick_v = Vector2.ZERO
+	main.touch.held = {}; it.clear(); inp.fill(it); ok(it.move == Vector2.ZERO, "A6 without GUARD nothing moves by itself")
+	inp.man = null; main.touch.held = {5: {"b": "skill", "o": Vector2.ZERO, "p": Vector2.ZERO, "used": false, "ball": false}}; it.clear(); inp.fill(it); ok(it.move == Vector2.ZERO, "A6 nor when he has nobody to guard"); main.touch.held = {}; main.set_physics_process(true)

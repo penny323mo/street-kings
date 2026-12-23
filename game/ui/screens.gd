@@ -138,7 +138,7 @@ func quick() -> void:
 		home = [L.me] + L.mates; away = Roster.LIST.map(func(c: Dictionary) -> String: return c.id).filter(func(i: String) -> bool: return not i in home); away.shuffle(); away = away.slice(0, home.size())
 	if not Career.court_open(L.court): L.court = "macau"
 	SaveGame.store()
-	main.start_match({"kind": "quick", "home": home, "away": away, "level": SaveGame.data.settings.level, "mate_level": maxi(2, SaveGame.data.settings.level), "rules": RuleSet.make("street", {"time": L.time, "target": L.target, "house": L.house}), "court": L.court})
+	main.start_match({"kind": "quick", "home": home, "away": away, "level": SaveGame.data.settings.level, "mate_level": AIDirector.mate(SaveGame.data.settings.level), "rules": RuleSet.make("street", {"time": L.time, "target": L.target, "house": L.house}), "court": L.court})
 func practice() -> void: main.start_match({"kind": "practice", "home": [SaveGame.data.last.me, "mika" if SaveGame.data.last.me != "mika" else "lok"], "away": [], "level": 1, "rules": RuleSet.make("court"), "court": SaveGame.data.last.court})
 func tutorial() -> void: main.start_match({"kind": "tutorial", "home": [SaveGame.data.last.me, "imani" if SaveGame.data.last.me != "imani" else "rocco"], "away": [], "level": 1, "rules": RuleSet.make("practice"), "court": SaveGame.data.last.court})
 

@@ -44,6 +44,7 @@ var focus := -1                          # player in close-up while a signature 
 var aura_t := 0.0
 const FOV := 42.0
 var orbit := -1.0                        # >= 0 shows the winner
+var thumb := 0.0                         # where the buttons are: 1 right, -1 left, 0 none on the screen
 var orbit_in := -1.0                     # that long until it does: a winning basket is seen first
 var ball_rot := Basis.IDENTITY
 var cine := {}                           # highlight being replayed: {tick, who}
@@ -159,6 +160,8 @@ func _camera(bp: Vector3, dt: float) -> void:
 		var back := 8.6 * clampf(1.9 / asp, 0.92, 1.9)
 		var want := Vector3(fx_ * 0.70, 4.6, fz * 0.80 + back + 0.95); var lk := Vector3(fx_ * 0.84, 1.40, fz * 0.62 - 0.4)
 		if run.human >= 0:                                     # neither my shoes nor the man with the ball leave the picture
+			var wide_ := tan(deg_to_rad(FOV * 0.5)) * asp; var past := (bp.x - want.x) * thumb / maxf((want.z - bp.z) * wide_, 0.1) - 0.34          # the ball low on the side of the buttons: the camera steps over so that no thumb covers it (CR-029 C1)
+			if past > 0.0 and bp.z > lk.z - 1.0: var by := minf(past * (want.z - bp.z) * wide_, 3.4) * thumb; want.x += by; lk.x += by
 			var seen: Array[Vector3] = [me]; seen.append(Vector3(clampf(bp.x, -8.0, 8.0), 0, minf(bp.z, 11.0))); if sim.owner >= 0: seen.append(chars[sim.owner].position)          # he stands behind the ball he bounces
 			for q in seen: want.z = maxf(want.z, q.z + absf(q.x - want.x) / (tan(deg_to_rad(FOV * 0.5)) * asp * 0.74))
 			var more := feet_back(maxf(me.z, maxf(seen[1].z, seen[-1].z)) + 0.75, want, lk); lk.z += more * 0.55; want.z += more
