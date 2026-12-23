@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-24 02:13 UTC+8",
+ "updated": "2026-12-24 02:53 UTC+8",
  "phase": 7,
  "first_commit": "2026-12-22T07:13:01+08:00",
  "requirements": {
@@ -17,11 +17,11 @@
  "built_awaiting_people_or_device": 24,
  "partly_met": 22,
  "open": 1,
- "task": "rc.21（傳球手臂、急停站姿）上線；其後檢查接球起步、運球加速、上籃兩步",
- "next": "減少網頁版運算時間；球員被按鈕遮住",
+ "task": "rc.22（按鍵透視、起步轉向站姿）上線；其後改善貼身重疊",
+ "next": "KI-69 貼身重疊；減少網頁版運算時間；重跑 accept_ai",
  "blockers": "iPhone 真機；Xcode；真人測試",
- "reported": "2026-12-24 02:15",
- "next_report": "2026-12-24 02:45",
- "build": "v1.0.0-rc.21",
- "commit": "7cb3d0c"
+ "reported": "2026-12-24 02:51",
+ "next_report": "2026-12-24 03:20",
+ "build": "v1.0.0-rc.22",
+ "commit": "4fa3ce8"
 }

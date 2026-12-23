@@ -28,7 +28,7 @@ func fresh() -> void:
 	if main: main.queue_free(); paused = false; await frames()
 	SaveGame.path = "user://test_defects.json"; _wipe(); SaveGame.load_all(); main = Main.new(); root.add_child(main); await frames(); log.n = 0
 func _go() -> void:
-	await _touch(); await _effects(); await _saves(); await _hide(); await _streak(); await _store(); _backups(); _versions(); _cut_codes(); await _coach(); await _call(); await _copy(); await _back()
+	await _touch(); await _through(); await _effects(); await _saves(); await _hide(); await _streak(); await _store(); _backups(); _versions(); _cut_codes(); await _coach(); await _call(); await _copy(); await _back()
 	OS.remove_logger(log); print("app_defects: %d passed, %d failed" % [passed, fails]); quit(1 if fails else 0)
 
 # ---------------------------------------------------------------- 0 the switch for effects holds from the first moment of a match, for the fireworks by the lake too
@@ -54,6 +54,19 @@ func _touch() -> void:
 	finger("skill", true); finger("skill", false); ok(main.input.skill_q != 0, "a tap on the skill button with the ball still works"); main.input.skill_q = 0; clean("1 touch")
 
 # ---------------------------------------------------------------- 2 saves
+## A man behind a button is seen through it (CR-042): the fill goes, the ring and the word stay.
+func _through() -> void:
+	await fresh(); main.start_match({"kind": "quick", "home": ["lok", "imani", "bao"], "away": ["mika", "rocco", "chiu"], "level": 0, "time": 300, "target": 21, "court": "macau", "seed": 1}); main.run.set_physics_process(false); await frames(3); var t := main.touch
+	t.visible = true; t.mode = "ball"; main.set_process(false); main.set_physics_process(false); main.view.set_process(false); t.behind.clear()
+	var c := main.view.chars; for i in c.size(): c[i].position = Vector3(-5, 0, -1)
+	for i in 40: t.see(main.view.cam, c, 1.0 / 60.0)
+	ok(t.behind.get("shoot", 0.0) < 0.02 and t.behind.get("pass", 0.0) < 0.02, "through: nobody there, the buttons are as they were", str(t.behind))
+	var ray: Vector3 = main.view.cam.project_ray_normal(t.spots()["pass"][0]); var o: Vector3 = main.view.cam.project_ray_origin(t.spots()["pass"][0]); var k := (0.9 - o.y) / ray.y; c[1].position = Vector3(o.x + ray.x * k, 0, o.z + ray.z * k)
+	for i in 20: t.see(main.view.cam, c, 1.0 / 60.0)
+	ok(t.behind.get("pass", 0.0) > 0.9, "through: a man behind PASS is seen through it within a third of a second", str(t.behind)); ok(t.behind.get("ult", 0.0) < 0.02, "through: the other buttons stay as they were", str(t.behind))
+	c[1].visible = false; for i in 40: t.see(main.view.cam, c, 1.0 / 60.0)
+	ok(t.behind.get("pass", 0.0) < 0.05, "through: and it comes back when he is gone", str(t.behind)); clean("through")
+
 func over(base: Dictionary, ch: Dictionary) -> Dictionary:
 	var d := base.duplicate(true)
 	for k: String in ch:

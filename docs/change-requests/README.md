@@ -53,3 +53,4 @@ R1 原文保存在 commit `736e7ed`。以下同樣全部 **PROPOSED**。
 | CR-039 | [電腦球員不再急推急煞](CR-039-CALM-LEGS.md)（狀態：已實作，rc.19，待 Owner 確認） | AI、ANIM-003 | 在模擬中限制所有人的發力：會改變玩家手感 | 電腦球員的走位；平衡和難度要重新量度 | 新增 `tests/calm.gd`（S1、S2），原有標準不變 |
 | CR-040 | [側滑步、斜行和後退](CR-040-SIDE-STEPS.md)（狀態：已實作，rc.20，待 Owner 確認） | ANIM-003 | 加快播放錄製片段：步頻太高而且腳會滑 | 只改畫面，不改模擬 | 新增 `tests/steps.gd` 的 B4 和 `tests/move_feet.gd`，原有標準不變 |
 | CR-041 | [傳球的手臂和急停](CR-041-PASSES.md)（狀態：已實作，rc.21，待 Owner 確認） | ANIM-003 | 改模擬中的出手點：平衡和難度要重新量度 | 只改畫面，不改模擬 | 新增 `tests/passes.gd`（P1–P4），原有標準不變 |
+| CR-042 | [看得到按鍵後面的人；起步和轉向站得穩](CR-042-SEE-AND-STAND.md)（狀態：已實作，rc.22，待 Owner 確認） | INPUT、ANIM-003 | 移動鏡頭或縮小按鍵：角色會變小、按鍵更難按中 | 只改畫面 | 新增 `tests/steps.gd` 的 B5、B6 和 `tests/app_defects.gd` 的透視檢查，原有標準不變 |

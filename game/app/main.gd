@@ -139,6 +139,7 @@ func _process(dt: float) -> void:
 	if demo and run and run.sim.phase == MatchSim.Phase.OVER: _demo()
 	if not demo and input.device == "touch" and not touch.visible: touch.visible = true
 	elif not demo and input.device != "touch" and touch.visible and not DisplayServer.is_touchscreen_available(): touch.visible = false
+	if run and not demo and touch.visible and not paused: touch.see(view.cam, view.chars, dt)
 	if over_t >= 0.0 and not paused:
 		over_t += dt
 		if over_t > 3.2: over_t = -1.0; hud.visible = false; touch.visible = false; var res := Records.finish(cfg, run.sim, run.rec); res["tape"] = tape.findings(); _after(res)
