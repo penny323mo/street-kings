@@ -33,6 +33,13 @@ static func _handler(ai: AIDirector, m: MatchSim, q: AIDirector.Mind, p: PlayerS
 				if Court.beyond_arc(t.pos) > 0.0 and ai.pass_safety(m, p, t) > 0.85: q.plan = {"k": "pass", "to": t.id, "kind": 0, "t0": m.tick}; return
 		return
 	if p.energy >= Ult.FULL and _ult(ai, m, p): it.ult = true; q.next = m.tick + 1; return
+	if m.n > 1 and m.tick % 5 == p.id % 5 and not p.busy() and q.plan.k in ["hold", "drive"]:          # head up: somebody is cutting to the ring with nobody on him (CR-028 F1)
+		var up := Moves.oop_man(m, p)
+		if up < 0: q.saw = 0
+		elif q.saw == 0: q.saw = m.tick + q.react
+		elif m.tick >= q.saw:
+			q.saw = m.tick + 90
+			if ai.rng.randf() < 0.10 + 0.50 * float(q.L.craft): q.plan = {"k": "pass", "to": up, "kind": 3, "t0": m.tick}; it.pass_ball = not p.prev_pass; it.pass_to = up; it.pass_kind = 3; return
 	if m.tick >= q.next and not p.busy():
 		q.next = m.tick + int(q.L.think)
 		_decide(ai, m, q, p)
@@ -189,6 +196,8 @@ static func _decide(ai: AIDirector, m: MatchSim, q: AIDirector.Mind, p: PlayerSi
 		tv = maxf(tv, cv * float(q.L.move))
 		if t.calling > 0: tv += 0.10
 		if t.id == m.human_id: tv += 0.07
+		var up := Passing.chance(m, p, t)                  # high to the ring, for him to finish in the air (CR-028 F1)
+		if up > 0.30 and ai.rng.randf() < 0.25 + 0.75 * float(q.L.craft): opts.append({"k": "pass", "to": t.id, "kind": 3, "u": up * 2.0 - (1.0 - up) * 0.75 + 0.10 * pers.pass})
 		opts.append({"k": "pass", "to": t.id, "kind": kind, "u": safe * tv - (1.0 - safe) * 1.0 + 0.07 * pers.pass})
 	opts.append({"k": "hold", "u": cv * ((0.97 if can_drive else 0.70) - 0.07 * clampf(held - 1.2, 0.0, 3.0))})      # a ball that does not move lets the defence set itself
 	var tac: int = ai.tactic[p.team][0]

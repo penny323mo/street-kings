@@ -40,12 +40,15 @@ func _on(e: Dictionary) -> void:
 			bump[e.team] = 1.0
 			if e.has("loose"): pop(Tx.s("pop.basket"), "", Kit.TEAM[e.team]); return
 			var sub := Tx.s("pop.scorer", [_name(e.who), e.pts]) if e.assist < 0 else Tx.s("pop.assist", [_name(e.who), e.pts, _name(e.assist)])
-			if e.kind == PlayerSim.Act.DUNK: pop(Tx.s("pop.dunk"), sub, Kit.TEAM[e.team], true)
+			if e.get("oop", false): pop(Tx.s("pop.oop"), sub, Kit.GOLD, true, 1.8)
+			elif e.get("put", false): pop(Tx.s("pop.put_dunk") if e.kind == PlayerSim.Act.DUNK else Tx.s("pop.tip_in"), sub, Kit.TEAM[e.team], e.kind == PlayerSim.Act.DUNK)
+			elif e.get("st", "") == "hook": pop(Tx.s("pop.hook"), sub, Kit.TEAM[e.team])
+			elif e.kind == PlayerSim.Act.DUNK: pop(Tx.s("pop.dunk"), sub, Kit.TEAM[e.team], true)
 			elif e.pts >= 3: pop(Tx.s("pop.three"), sub, Kit.TEAM[e.team], true)
 			elif e.kind == PlayerSim.Act.LAYUP: pop(Tx.s("pop.clutch") if e.get("clutch", false) else Tx.s("pop.layup"), sub, Kit.TEAM[e.team])
 			else: pop(Tx.s("pop.swish") if e.swish else Tx.s("pop.basket"), sub, Kit.TEAM[e.team])
 		"SHOT": if e.who == me: timing = {"t": 0.0, "tc": e.tc, "ms": e.ms, "c": e.c, "far": run.sim.shot.get("d", 0.0) > 7.4, "weak": e.tc != 0 and e.get("rate", 99.0) < 65.0}
-		"BLOCK": pop(Tx.s("pop.block"), _name(e.who), Kit.TEAM[s.players[e.who].team], true, 1.1)
+		"BLOCK": pop(Tx.s("pop.pin") if e.get("st", "") == "pin" else Tx.s("pop.grab") if e.get("st", "") == "grab" else Tx.s("pop.block"), _name(e.who), Kit.TEAM[s.players[e.who].team], true, 1.1)
 		"MOVE": if e.who == me and e.get("chain", 1) >= 2: _tag(me, (Tx.s("tag_.combo", [e.chain]) if not e.get("sig", false) else Tx.s("move." + PlayerSim.Act.keys()[e.act]) + "  " + Tx.s("tag_.combo", [e.chain])), Kit.GOLD)
 		"ULT": cut = {"t": 0.0, "d": 0.95 if e.who == me else 0.70, "text": Tx.s("ult." + e.kind), "sub": _name(e.who), "col": Fx.ULT_COL[e.kind]}; pops.clear()
 		"ENERGY_FULL": if e.who == me: _tag(me, Tx.s("tag_.full"), Kit.GOLD)

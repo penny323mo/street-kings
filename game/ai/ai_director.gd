@@ -26,6 +26,8 @@ class Mind:
 	var sees := {}                      # opponent id -> [act, tick first seen]
 	var man := -1
 	var stays := false                  # leaves the board to the others for this shot (plan_shot: which one)
+	var saw := 0                        # when he will have noticed a team-mate on his way up to the ring; 0 = there is none
+	var tip := false                    # this time he keeps the button down and touches the miss back in
 	var plan_shot := -1
 	var why: Array = []                 # options of the last decision with their values, for the development view
 	var chem := 0                       # team-mates of the human react faster with chemistry, 0..3

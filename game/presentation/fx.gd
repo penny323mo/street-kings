@@ -90,8 +90,12 @@ func event(e: Dictionary, sim: MatchSim) -> void:
 	match e.type:
 		"PASS":                                              # the ball leaves both hands: a cone of air and a ribbon in the colour of the team
 			var d := bv.normalized(); var s := d.cross(Vector3.UP).normalized(); halo(b, Color.WHITE, 0.27, 0.15); for i in 8: var a := TAU * i / 8.0; var o := (s * cos(a) + s.cross(d) * sin(a)); line(b + o * 0.13 - d * 0.1, d * 0.20 + o * 0.05, d * 4.2 + o * 0.9, 0.016, Color.WHITE if i % 2 else team, 0.22)
+			var st: String = e.get("st", "")
+			if st in ["behind", "nolook"]: slash(b, 0.50, Color(Kit.GOLD, 0.85), st == "behind", 0.28); pop.add(Pop.K.GLINT, b, 0.08, 0.34, 0.24, Kit.GOLD, Vector3.ZERO, 0.0, false, 0.0)          # a fancy one shows it
+			if st == "oop": ribbon(Color(Kit.GOLD, 0.78), 0.13, 30, 2.4); rays(b, 10, 0.16, 0.24, 3.2, 0.02, [Kit.GOLD, Color.WHITE], 0.26); return
 			ribbon(Color(team.lerp(Color.WHITE, 0.45), 0.72), 0.10 if e.kind == 1 else 0.08, 20 if e.kind == 1 else 13, 2.0)
 		"CATCH":
+			if e.get("st", "") == "oop": pop.add(Pop.K.RING, b, 0.95, 0.18, 0.24, Kit.GOLD); bang(b, 0.44, Color.WHITE, 0.22); rays(b, 14, 0.22, 0.30, 4.6, 0.024, [Kit.GOLD, Color.WHITE, team], 0.28); glow(b, 0.9, Color(1.0, 0.84, 0.4, 0.8), 0.3); ribbon(Color(Kit.GOLD, 0.7), 0.10, 16, 0.5); return
 			var good: bool = e.get("feed", 0.0) > 0.55; var c := Kit.GOLD if good else Color.WHITE; tr_left = 0.0; pop.add(Pop.K.GLINT, b, 0.10, 0.30, 0.20, c, Vector3.ZERO, 0.0, false, 0.0); halo(b, Color(c, 0.9), 0.42 if good else 0.30, 0.22, 0.5)
 			var d := bv.normalized(); for i in 5: line(b - d * 0.25 + Vector3(randf_range(-0.12, 0.12), randf_range(-0.12, 0.12), 0), d * 0.16, -d * 1.2, 0.012, Color(c, 0.8), 0.18)
 		"SHOT":
@@ -102,6 +106,10 @@ func event(e: Dictionary, sim: MatchSim) -> void:
 			for i in 6: line(b + Vector3(randf_range(-0.14, 0.14), -0.25, randf_range(-0.14, 0.14)), Vector3(0, 0.18, 0), Vector3(0, 2.6, 0), 0.012, Color(1, 1, 1, 0.8) if i % 2 or hot <= 0.0 else Kit.GOLD, 0.24)
 			if hot > 0.0: glow(b, 0.7, Color(1, 0.8, 0.35, 0.8), 0.3); pop.add(Pop.K.GLINT, b, 0.12, 0.55, 0.28, Kit.GOLD, Vector3.ZERO, 0.0, false, 0.0)
 		"BLOCK":                                             # the loudest thing a defender can do
+			var st: String = e.get("st", "swat")
+			if st == "pin":                                  # slammed against the glass
+				var g := Vector3(b.x, b.y, Court.BOARD_Z + 0.03); bang(g, 0.85, Color.WHITE, 0.36); halo(g, Kit.TEAL, 1.25, 0.34); rays(g, 22, 0.25, 0.34, 6.0, 0.028, [Color.WHITE, Kit.TEAL, Kit.MIST], 0.30); burst(g, Color.WHITE, 16, 4.2, 0.06); tr_left = 0.0; lines_to(g, 0.55, 0.26); return
+			if st == "grab": pop.add(Pop.K.RING, b, 1.10, 0.16, 0.30, Kit.RED); bang(b, 0.52, Kit.GOLD, 0.28); rays(b, 14, 0.6, 0.30, -3.4, 0.026, [Color.WHITE, Kit.RED], 0.24); tr_left = 0.0; lines_to(b, 0.45, 0.22); return          # everything goes into the hands
 			bang(b, 0.72, Kit.RED, 0.34); rays(b, 18, 0.25, 0.32, 6.5, 0.028, [Color.WHITE, Kit.RED, Kit.GOLD], 0.26); halo(b, Color.WHITE, 1.15, 0.30); burst(b, Kit.GOLD, 12, 5.0, 0.06); ribbon(Color(1.0, 0.30, 0.22, 0.7), 0.12, 18, 0.7); lines_to(b, 0.50, 0.24)
 		"STEAL": slash(b, 0.62, team, false, 0.30); slash(b, 0.44, Color.WHITE, false, 0.24); burst(b, Kit.MIST, 9, 3.4, 0.05); dust(at, 4, 1.6, 0.18)
 		"DEFLECT": pop.add(Pop.K.GLINT, b, 0.10, 0.36, 0.20, Color.WHITE, Vector3.ZERO, 0.0, false, 0.0); burst(b, Kit.MIST, 7, 3.0, 0.05); tr_left = 0.0
@@ -119,6 +127,7 @@ func event(e: Dictionary, sim: MatchSim) -> void:
 			var k: int = e.get("chain", 1); var c: Color = [Color.WHITE, Kit.MIST, Kit.TEAL, Kit.GOLD][clampi(k - 1, 0, 3)]; var hand := float(sim.db.get("hand", 1)); slash(at + Vector3(0, 0.02, 0), 0.62 + 0.10 * k, Color(c, 0.80), true, 0.34, who.face + PI * 0.5 * hand); dust(at, 3 + k, 1.6, 0.17); ribbon(Color(c, 0.62), 0.085, 14, 0.42)
 			if k >= 2: ring(at, c, 0.45 + 0.15 * k)
 			if e.get("sig", false): rays(at + Vector3(0, 1.0, 0), 14, 0.5, 0.26, 3.6, 0.022, [c, Color.WHITE], 0.26); glow(at + Vector3(0, 0.9, 0), 0.9, Color(c, 0.6), 0.3)
+		"PUTBACK": halo(b, Kit.ORANGE, 0.55, 0.24); rays(b, 10, 0.16, 0.22, 3.4, 0.02, [Kit.ORANGE, Color.WHITE], 0.22); ribbon(Color(Kit.ORANGE, 0.6), 0.09, 12, 0.8)
 		"TAKEOFF": dust(at, 7, 1.9, 0.22); pop.add(Pop.K.SHOCK, at, 0.15, 0.60, 0.32, Color(1, 1, 1, 0.55), Vector3.ZERO, 0.0, true); ribbon(Color(team.lerp(Color.WHITE, 0.4), 0.55), 0.08, 14, 1.2); for i in 6: line(at + Vector3(randf_range(-0.25, 0.25), 0.3, randf_range(-0.25, 0.25)), Vector3(0, 0.26, 0), Vector3(0, 2.4, 0), 0.014, Color(1, 1, 1, 0.55), 0.26)
 		"DUNK": dunk_fx(who != null and who.ult > 0)
 		"BASKET":

@@ -14,7 +14,7 @@ var beat := 0.0                                            # how loud the crowd 
 var clock := 0.0
 var led_t := 9.0
 var spots: Array = []                                      # heads of the crowd: a phone flashes there after a great play
-const SAYS := {"DUNK": 1, "THREE": 2, "BLOCK": 3, "STEAL": 4, "ANKLES": 5, "ULT": 6, "GAME_OVER": 7}
+const SAYS := {"DUNK": 1, "THREE": 2, "BLOCK": 3, "STEAL": 4, "ANKLES": 5, "ULT": 6, "GAME_OVER": 7, "OOP": 8}
 
 static func _mesh(path: String) -> Dictionary:
 	var b := FileAccess.get_file_as_bytes(path); assert(b.slice(0, 4).get_string_from_ascii() == "STG1")
@@ -67,8 +67,9 @@ func event(e: Dictionary) -> void:
 	match k:
 		"BASKET": v = 1.0 if e.get("kind", 0) == PlayerSim.Act.DUNK or e.pts >= 3 else 0.5; k = "THREE" if e.pts >= 3 else ""
 		"GAME_OVER": v = 1.0
+		"CATCH": if e.get("st", "") == "oop": v = 0.75; k = "OOP"
 		"BLOCK", "ANKLES": v = 0.8
-		"DUNK": v = 0.9
+		"DUNK": v = 1.0 if led_t < 0.6 else 0.9; k = "" if led_t < 0.6 else k          # the board has just said what kind of a dunk this is
 		"STEAL": v = 0.35
 		"ULT": v = 0.45
 	if v > 0.0: cheer(v)

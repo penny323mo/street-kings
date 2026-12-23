@@ -77,7 +77,8 @@ func _event(e: Dictionary) -> void:
 		"DUNK": hoop.pull(1.0); hoop.splash("dunk", Vector3(0, 0, 1)); shake = 0.24; lean_in(1.0); run.hold = maxi(run.hold, 4)
 		"ULT": focus = e.who; run.hold = 40 if run.human == e.who else 26; shake = 0.20 if e.kind == "quake" else 0.05; chars[e.who].expression(1)
 		"ANKLES": shake = maxf(shake, 0.05)
-		"BLOCK": shake = maxf(shake, 0.12); run.hold = maxi(run.hold, 4)
+		"BLOCK": shake = maxf(shake, 0.18 if e.get("st", "") == "pin" else 0.12); run.hold = maxi(run.hold, 4)
+		"CATCH": if e.get("st", "") == "oop": lean_in(0.7); run.hold = maxi(run.hold, 3)          # a breath before the slam
 		"STEAL": shake = maxf(shake, 0.04); run.hold = maxi(run.hold, 2)
 		"BASKET":
 			var team: int = e.team; hoop.light(Kit.TEAL if team == 0 else Kit.RED)

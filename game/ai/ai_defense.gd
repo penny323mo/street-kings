@@ -198,6 +198,7 @@ static func _stays_out(ai: AIDirector, m: MatchSim, q: AIDirector.Mind, p: Playe
 
 ## Shot in the air, rebound or loose ball: box out first, then one or two players go (docs/08 §5).
 static func scramble(ai: AIDirector, m: MatchSim, q: AIDirector.Mind, p: PlayerSim, it: Intent) -> void:
+	if p.act == Act.REBOUND and p.team == m.offense and q.tip: it.shoot = true; return          # up there for a tip-in
 	q.plan = {"k": "idle"}
 	var land: Vector2 = ai.land + Vector2(q.err.x, q.err.y) * (q.L.land_err / maxf(q.L.pos_err, 0.1)) * (0.6 if m.bstate == B.SHOT else 0.35)
 	var ball2 := Court.flat(m.ball.pos)
@@ -222,7 +223,7 @@ static func scramble(ai: AIDirector, m: MatchSim, q: AIDirector.Mind, p: PlayerS
 		if m.bstate == B.REBOUND and m.ball.vel.y < 1.0 and p.act == Act.NONE and not p.air and ball2.distance_to(p.pos) < 0.95:
 			var th := sqrt(2.0 * p.hop_h() / Court.G) * 0.8 + PlayerSim.LOAD * Court.TICK
 			var yb := m.ball.pos.y + m.ball.vel.y * th - 0.5 * Court.G * th * th
-			if yb < p.grab + p.hop_h() * 0.95 and yb > p.grab - 0.25: it.shoot = not p.prev_shoot
+			if yb < p.grab + p.hop_h() * 0.95 and yb > p.grab - 0.25: it.shoot = not p.prev_shoot; q.tip = ai.rng.randf() < 0.30 + 0.55 * float(q.L.craft)
 	elif p.team == m.offense: ai.steer(p, it, Vector2(p.pos.x * 0.6, 6.4), false, 0.5)          # get back
 	else:
 		var a := m.players[q.man]

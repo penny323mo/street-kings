@@ -113,6 +113,8 @@ func _process(dt: float) -> void:
 
 var quiet := false                         # nothing drawn while the picture holds for a signature move; fingers still count
 var finish := "shot"                       # what SHOOT does right now (Moves.finish_kind), or "clutch" in the air
+var oop := false                          # PASS is a high one to a man on his way up to the ring
+var put := false                          # the jump would end in a tip-in: press again
 var euro := false                          # SKILL is a euro step right now
 var energy := 0.0                          # 0..1
 var ult_left := 0.0                        # 0..1 of the running signature move
@@ -130,10 +132,12 @@ func _draw() -> void:
 		if t == "": continue
 		if t == "shoot": t = FINISH[finish]
 		elif t == "skill" and euro: t = "euro"
+		elif t == "pass" and oop: t = "oop"
+		elif t == "board" and put: t = "put"
 		if k == "ult": _ult(s[k][0], s[k][1]); continue
-		var c: Vector2 = s[k][0]; var r: float = s[k][1]; var p := on(k) or owner_input != null and owner_input.waits(k); var col := (Kit.RED if t in ["dunk", "clutch"] else Kit.ORANGE) if k == "shoot" else (Kit.TEAL if k == "pass" else Kit.INK)
+		var c: Vector2 = s[k][0]; var r: float = s[k][1]; var p := on(k) or owner_input != null and owner_input.waits(k); var col := (Kit.RED if t in ["dunk", "clutch"] else Kit.ORANGE) if k == "shoot" else (Kit.GOLD if t == "oop" else Kit.TEAL if k == "pass" else Kit.INK)
 		if p: r *= 0.93
-		draw_circle(c, r, Color(col, minf(1.0, alpha * (1.5 if t in ["dunk", "clutch", "layup", "euro"] else (1.25 if p else 0.85))))); draw_arc(c, r, 0, TAU, 40, Color(Kit.GOLD if p else Kit.MIST, minf(1.0, alpha * 1.3)), 0.35 * u, true)
+		draw_circle(c, r, Color(col, minf(1.0, alpha * (1.5 if t in ["dunk", "clutch", "layup", "euro", "oop", "put"] else (1.25 if p else 0.85))))); draw_arc(c, r, 0, TAU, 40, Color(Kit.GOLD if p else Kit.MIST, minf(1.0, alpha * 1.3)), 0.35 * u, true)
 		if flash.get(k, 0.0) > 0.0: draw_arc(c, r + (1.0 - flash[k]) * 4.0 * u, 0, TAU, 40, Color(Kit.GOLD, flash[k]), 0.5 * u, true)
 		Kit.text(self, Tx.s("touch." + t), c, int(r * 0.52), Color(Kit.MIST, 0.95), null, 1, 0, Kit.INK, r * 1.7)
 ## The signature move: a ring that fills with energy, bright when it is ready, and runs down while the move lasts.

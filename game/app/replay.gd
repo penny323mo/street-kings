@@ -24,7 +24,8 @@ func note(e: Dictionary, s: MatchSim) -> void:
 	match e.type:
 		"BASKET":
 			if e.has("loose") or e.who < 0: return
-			if e.get("kind", 0) == PlayerSim.Act.DUNK: v = 5.0; k = "dunk"
+			if e.get("oop", false): v = 6.0; k = "oop"
+			elif e.get("kind", 0) == PlayerSim.Act.DUNK: v = 5.0; k = "dunk"
 			elif e.pts >= 3: v = 3.0; k = "three"
 			elif e.get("assist", -1) >= 0: v = 1.6; k = "assist"
 			else: v = 1.0; k = "basket"

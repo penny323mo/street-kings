@@ -42,7 +42,10 @@ func leg(an: Animator, k: int, dt: float) -> void:
 		if i == 0 and knee_l[k] != Vector3.INF and a.y - an.model.global_position.y > an.model.ankle + 0.03:          # a thigh swings at most 20 rad/s: the foot in the air follows it
 			var t0: Vector3 = (yaw * (knee_l[k] as Vector3)).normalized(); var t1 := (kn - h).normalized(); var by := t0.angle_to(t1)
 			if by > 20.0 * dt and by < 3.0:
-				kn = h + t0.slerp(t1, 20.0 * dt / by) * la; a = kn + (a - kn).normalized() * lb; u = (a - h).normalized(); var e2 := kn - h; e2 -= u * e2.dot(u)
+				var high := a.y; kn = h + t0.slerp(t1, 20.0 * dt / by) * la; a = kn + (a - kn).normalized() * lb
+				if a.y < high and Vector2(a.x - kn.x, a.z - kn.z).length() > 0.02:          # the shin folds instead: a foot that is off the floor does not scrape over it
+					var ny := clampf((high - kn.y) / lb, -1.0, 1.0); var hz := Vector2(a.x - kn.x, a.z - kn.z).normalized() * sqrt(1.0 - ny * ny); a = kn + Vector3(hz.x, ny, hz.y) * lb
+				u = (a - h).normalized(); var e2 := kn - h; e2 -= u * e2.dot(u)
 				if e2.length() > 0.02: bend = e2.normalized(); axis = (-u).cross(bend).normalized()
 		gp[l + 1] = kn; gp[l + 2] = a; g[l] = _frame(axis, (h - kn).normalized()); g[l + 1] = _frame(axis, (kn - a).normalized())
 		if i == 2: break

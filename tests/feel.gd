@@ -107,7 +107,7 @@ func _hands() -> void:
 			run.tick(); v._process(1.0 / 60.0)
 			for p in m.players:
 				var an: Animator = v.anims[p.id]; got[p.id] = got.get(p.id, 0) + 1 if m.owner == p.id else 0; var fw := Vector3(sin(p.face), 0, cos(p.face))
-				if m.owner == p.id and got[p.id] > 4 and m.bstate == MatchSim.B.HELD: held += 1; var o := m.ball.pos - Vector3(p.pos.x, p.y, p.pos.y); head += int(o.y < p.data.height + 0.1 and o.dot(fw) < -0.05)
+				if m.owner == p.id and got[p.id] > 4 and m.bstate == MatchSim.B.HELD and not (p.act == PlayerSim.Act.PASS and p.info.get("st", "") == "behind"): held += 1; var o := m.ball.pos - Vector3(p.pos.x, p.y, p.pos.y); head += int(o.y < p.data.height + 0.1 and o.dot(fw) < -0.05)
 				if not (m.bstate == MatchSim.B.PASS and m.passing.get("to", -1) == p.id or got[p.id] in range(1, 13) or an.claim > 0.1 and m.owner < 0): continue
 				for k in 2:
 					if an.ik_w[k] < 0.5: continue
