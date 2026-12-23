@@ -192,8 +192,13 @@ func _pops() -> void:
 	if hint != "": y += 40
 	for p in pops:
 		var a := clampf(p.t * 9.0, 0.0, 1.0) * clampf((p.d - p.t) * 5.0, 0.0, 1.0); var z: int = int((50 if p.big else 32) * big_text * (1.0 + 0.35 * maxf(0.0, 1.0 - p.t * 8.0)))
-		var w := Kit.bold.get_string_size(p.text, HORIZONTAL_ALIGNMENT_LEFT, -1, z).x + 70; var c := _in(Vector2(size.x * 0.765, y), maxf(w, Kit.width(p.sub, 18)), 0.5) + Vector2((1.0 - a) * 40, 0)
-		if p.big: Kit.panel(self, Rect2(c.x - w / 2, c.y - z * 0.62, w, z * 1.24), Color(Kit.INK, 0.72 * a), 0.3); Kit.panel(self, Rect2(c.x - w / 2, c.y + z * 0.62, w * 0.9, 5), Color(p.col, a), 0.3)
-		Kit.text(self, p.text, c, z, Color(p.col if p.big else Color.WHITE, a), null, 1, 0 if p.big else 8, Color(Kit.INK, a))
-		if p.sub != "": Kit.text(self, p.sub, c + Vector2(0, z * 0.62 + 22), 18, Color(Kit.MIST, a), null, 1, 6, Color(Kit.INK, a))
-		y += z * 1.3 + 40
+		# who did it and for which side has to be read in a glance, over any street: solid plates, the side's colour behind the word, the names on dark
+		var w := Kit.width(p.text, z) + z * 1.5; var sz := int(22 * minf(big_text, 1.2)); var sw := Kit.width(p.sub, sz) + 44 if p.sub != "" else 0.0
+		var c := _in(Vector2(size.x * 0.765, y), maxf(w, sw) + 12, 0.5) + Vector2((1.0 - a) * 40, 0); var h := z * (1.24 if p.big else 1.3)
+		Kit.panel(self, Rect2(c.x - w / 2 + 5, c.y - h / 2 + 5, w, h), Color(Kit.INK, 0.55 * a), 0.3)
+		Kit.panel(self, Rect2(c.x - w / 2, c.y - h / 2, w, h), Color(p.col if p.big else Kit.INK, 0.96 * a if p.big else 0.88 * a), 0.3)
+		if not p.big: Kit.panel(self, Rect2(c.x - w / 2, c.y + h / 2 - 5, w * 0.96, 5), Color(p.col, a), 0.3)
+		Kit.text(self, p.text, c, z, Color(Color.WHITE, a), null, 1, 10 if p.big else 0, Color(Kit.INK, a))
+		if p.sub != "":
+			var r := Rect2(c.x - sw / 2, c.y + h / 2 + 3, sw, sz * 1.5); Kit.panel(self, r, Color(Kit.INK, 0.88 * a), 0.3); Kit.text(self, p.sub, r.get_center(), sz, Color(Kit.MIST, a))
+		y += h + (sz * 1.5 if p.sub != "" else 0.0) + 16
