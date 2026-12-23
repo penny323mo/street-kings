@@ -37,5 +37,5 @@ if [ "$1" = "--long" ]; then
 fi
 bad=0; for f in "$L"/*.rc; do n=$(basename "$f" .rc); r=$(cat "$f"); s=PASS
   grep -qE 'SCRIPT ERROR|Parse Error' "$L/$n.log" && r=1            # a script error must never hide behind exit 0
-  [ "$r" = 0 ] || { s=FAIL; bad=1; }; printf '%-8s %s  %s\n' "$n" "$s" "$(grep -E '^((PASS|FAIL) open|unit|accept|accept_sim|feel|basics|play_depth|leak:|quality|l10n|app_defects|features|rules|balance|mutants|flow|anim|assets|docs|web|matches|L4 beats L0)|failed|PASS' "$L/$n.log" | tail -1 | cut -c1-110)"; done
+  [ "$r" = 0 ] || { s=FAIL; bad=1; }; printf '%-8s %s  %s\n' "$n" "$s" "$(grep -E '^((PASS|FAIL) open|unit|accept|accept_sim|feel|basics|play_depth|leak:|quality|l10n|app_defects|features|rules|balance|mutants|flow|anim|anatomy|assets|docs|web|matches|L4 beats L0)|failed|PASS' "$L/$n.log" | tail -1 | cut -c1-110)"; done
 exit $bad
