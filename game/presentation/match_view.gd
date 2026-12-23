@@ -137,10 +137,15 @@ func _camera(bp: Vector3, dt: float) -> void:
 		var back := 8.6 * clampf(1.9 / asp, 0.92, 1.9)
 		var want := Vector3(fx_ * 0.70, 4.6, fz * 0.80 + back + 0.95); var lk := Vector3(fx_ * 0.84, 1.40, fz * 0.62 - 0.4)
 		if run.human >= 0:                                     # neither my shoes nor the man with the ball leave the picture
-			var seen: Array[Vector3] = [me]; if sim.owner >= 0 or not sim.passing.is_empty(): seen.append(Vector3(bp.x, 0, minf(bp.z, 11.0)))
+			var seen: Array[Vector3] = [me]; seen.append(Vector3(clampf(bp.x, -8.0, 8.0), 0, minf(bp.z, 11.0)))
 			for q in seen: want.z = maxf(want.z, q.z + absf(q.x - want.x) / (tan(deg_to_rad(FOV * 0.5)) * asp * 0.74))
 			var low := atan((want.y - lk.y) / maxf(want.z - lk.z, 1.0)) + deg_to_rad(FOV * 0.5); var need := maxf(me.z, seen[-1].z) + 0.75 + want.y / tan(minf(low, 1.4))
 			if want.z < need: lk.z += (need - want.z) * 0.55; want.z = need
+			var wide := want.z                                 # the men I can pass to stay in it as well, as long as that does not make everybody small (CR-024)
+			for i in chars.size():
+				if i == run.human or sim.players[i].team != sim.players[run.human].team: continue
+				var q := chars[i].position; wide = maxf(wide, maxf(q.z + absf(q.x - want.x) / (tan(deg_to_rad(FOV * 0.5)) * asp * 0.88), q.z + 0.35 + want.y / tan(minf(low, 1.4))))
+			var more := minf(wide - want.z, 2.6); lk.z += more * 0.55; want.z += more
 		cam_pos = cam_pos.lerp(want, 1.0 - exp(-dt * 3.4)); cam_look = cam_look.lerp(lk, 1.0 - exp(-dt * 4.2))
 	if focus >= 0 and cine.is_empty():                       # cut to the face, low and close; the match camera has not moved
 		var w := chars[focus]; var f := w.rotation.y + 0.35; var c := w.position + Vector3(0, w.height * 0.72, 0); cam.fov = 38.0
