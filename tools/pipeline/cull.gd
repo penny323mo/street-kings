@@ -12,9 +12,9 @@ func _go() -> void:
 	for k: String in ["solid", "back", "paving"]:
 		if not m.has(k): continue
 		var a: Array = (m[k] as ArrayMesh).surface_get_arrays(0); var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]; var ix: PackedInt32Array = a[Mesh.ARRAY_INDEX]; var p := PackedVector3Array(); var c := PackedColorArray(); first[k] = n
-		for i in ix.size(): p.append(v[ix[i]]); var q := n + i / 3; c.append(Color8(128 + (q & 31) * 4, 128 + (q >> 5 & 31) * 4, 128 + (q >> 10) * 4))          # bright only: the dark levels do not come back from a viewport as they were sent
+		for i in ix.size(): p.append(v[ix[i]]); var q := n + i / 3; c.append(Color8(128 + (q & 63) * 2, 128 + (q >> 6 & 63) * 2, 128 + (q >> 12) * 2))          # bright only: the dark levels do not come back from a viewport as they were sent
 		n += ix.size() / 3; var b := []; b.resize(Mesh.ARRAY_MAX); b[Mesh.ARRAY_VERTEX] = p; b[Mesh.ARRAY_COLOR] = c; var am := ArrayMesh.new(); am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, b); var mi := MeshInstance3D.new(); mi.mesh = am; mi.material_override = mat; vp.add_child(mi)
-	assert(n <= 32768, "more triangles than colours")
+	assert(n <= 262144, "more triangles than colours")
 	var cam := Camera3D.new(); cam.fov = 90; cam.near = 0.05; cam.far = 240; vp.add_child(cam); cam.current = true; var out := FileAccess.open(arg[1], FileAccess.WRITE); out.store_line(JSON.stringify(first.merged({"end": n}))); var shots := 0
 	var views := []          # [from, yaw, fov]: all round from the court, and finer to the front from where the match is seen
 	for y: float in [0.6, 1.9, 4.5]:

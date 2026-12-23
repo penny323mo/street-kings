@@ -1,7 +1,7 @@
 """The free court on Avenida Panoramica do Lago Sai Van at night (CR-030): green steel trusses, timber tables, the lake,
 Macau Tower on the far bank and the arched pylons of Sai Van Bridge. Distances are shortened so that both fit the picture of play."""
 import numpy as np
-from tapseac import benches, ground, net, flatq, banyan, plate, flats, GREEN
+from tapseac import benches, ground, net, flatq, banyan, plate, flats, GREEN, PLASTER, LEAVES, WOOD
 YAW = 1.02
 def macau_tower(E, m, V, x, z, y0, H):
     h = E.hexc; L, D = h('#e4def2'), h('#9a92bd'); Y = lambda q: y0 + H * q; R = [(0, .125), (.10, .085), (.25, .058), (.45, .046), (.62, .050)]
@@ -28,12 +28,22 @@ def bridge(E, m, V, off, yaw):                                              # bu
     m.move(k, yaw, off)
 def truss(E, m, L, H):                                                      # steel frame, x 0..L: posts, two rails, a V in every field
     c = E.hexc('#2c7a5a'); n = max(1, round(L / 2.4)); w = L / n; h2 = H * .52
-    for i in range(n + 1): m.box((i * w - .07, 0, -.07), (i * w + .07, H, .07), c, 'xXzZ')
-    for y in (.12, h2, H): m.box((0, y - .05, -.05), (L, y + .05, .05), c * 1.08, 'yYzZ')
+    for i in range(n + 1):                                                  # round posts: a foot plate with its bolts, a collar at every rail, a cap
+        x = i * w; m.cyl((x, 0, 0), (x, H, 0), .075, .068, c, 8); m.box((x - .17, 0, -.17), (x + .17, .035, .17), c * .85, 'xXYzZ'); m.cyl((x, .035, 0), (x, .12, 0), .115, .078, c * .92, 8); m.cyl((x, H, 0), (x, H + .06, 0), .085, .02, c * 1.05, 8)
+        for a in (-.12, .12): [m.cyl((x + a, .035, b), (x + a, .06, b), .02, .02, E.hexc('#8d9793'), 5) for b in (-.12, .12)]
+        for y in (h2, H - .06): m.cyl((x, y - .07, 0), (x, y + .07, 0), .092, .092, c * 1.10, 8)
+    for y in (.12, h2, H - .06): m.cyl((0, y, 0), (L, y, 0), .048, .048, c * 1.08, 7)
     for i in range(n): [m.cyl((i * w + (0 if s > 0 else w), h2, 0), (i * w + w / 2, H, 0), .035, .035, c * .92, 4) for s in (-1, 1)]
-def table(E, m, x, z, yaw=0.):
-    h = E.hexc; k = len(m.v); T, S = h('#b06a44'), h('#1f5c46'); m.box((-.75, .70, -.36), (.75, .78, .36), T, 'xXYyzZ'); m.box((-.08, 0, -.08), (.08, .70, .08), S, 'xXzZ')
-    for s in (-1, 1): m.box((-.62, .40, s * .82 - .18), (.62, .47, s * .82 + .18), T * .94, 'xXYyzZ'); [m.box((q - .05, 0, s * .82 - .05), (q + .05, .40, s * .82 + .05), S, 'xXzZ') for q in (-.4, .4)]
+def table(E, m, x, z, yaw=0.):                                               # planks on a bent steel frame, a bench at either side
+    h = E.hexc; k = len(m.v); T, S = h('#b06a44'), h('#1f5c46')
+    def planks(z0, z1, y, n, c, l):
+        w = (z1 - z0) / n
+        with m.of(WOOD): [m.box((-l + .01 * (i % 2), y - .05, z0 + i * w + .009), (l - .01 * ((i + 1) % 2), y, z0 + (i + 1) * w - .009), c * (.94 + .05 * ((i * 2 + n) % 3)), 'xXYyzZ') for i in range(n)]
+    planks(-.37, .37, .78, 4, T, .78)
+    for s in (-1, 1): planks(s * .82 - .19, s * .82 + .19, .47, 2, T * .96, .74)
+    for u in (-.48, .48):
+        P = [(u, .42, -.94), (u, .36, -.62), (u, .30, -.30), (u, .30, .30), (u, .36, .62), (u, .42, .94)]; [m.cyl(a, b, .032, .032, S, 7) for a, b in zip(P, P[1:])]
+        for s in (-1, 1): m.cyl((u, .30, s * .24), (u, .73, s * .30), .032, .032, S, 7); m.cyl((u, .03, s * .62), (u, .36, s * .60), .032, .032, S, 7); m.cyl((u, 0, s * .62), (u, .03, s * .62), .075, .065, S * .8, 8); m.box((u - .035, .705, s * .33 - .04), (u + .035, .73, s * .33 + .04), S, 'xXyzZ')
     m.move(k, yaw, (x, 0, z))
 def firework(E, V, at, R, cols, phase, r, n=44):                            # one shell; live.gdshader opens it after a great play
     at = np.array(at, 'f4')
@@ -43,7 +53,7 @@ def firework(E, V, at, R, cols, phase, r, n=44):                            # on
 def build(E):
     h = E.hexc; r = np.random.default_rng(31); th = dict(sun=E.SUN, light=np.array([.90, .91, .98]), shade=np.array([.32, .37, .55]), haze=h('#1d4468'), haze_d=110, haze_k=.55, glow=.5, shutters=[h('#2f6b4f')], arcade=[(.98, .74, .40)])
     m = E.Mesh(th); m.signs = E.Mesh(th); sg = E.Signs(); W, F, C, V, SEA = (E.Mesh(th) for _ in range(5)); L = np.pi / 2; q = np.random.default_rng(78)
-    W.quad((-45, -.02, 30), (45, -.02, 30), (45, -.02, -7.9), (-45, -.02, -7.9), (1, 1, 1), [(-15, 10), (15, 10), (15, -2.63), (-15, -2.63)]); m.box((-45, -2, -8.3), (45, .10, -7.9), h('#8f9499'), 'YZz'); SEA.quad((-140, -1.4, -8.2), (140, -1.4, -8.2), (140, -1.4, -120), (-140, -1.4, -120), h('#142a4f'), lit=False)
+    W.quad((-45, -.02, 30), (45, -.02, 30), (45, -.02, -7.9), (-45, -.02, -7.9), (1, 1, 1), [(-15, 10), (15, 10), (15, -2.63), (-15, -2.63)]); m.mat = PLASTER; m.box((-45, -2, -8.3), (45, .10, -7.9), h('#8f9499'), 'YZz'); m.mat = 0; SEA.quad((-140, -1.4, -8.2), (140, -1.4, -8.2), (140, -1.4, -120), (-140, -1.4, -120), h('#142a4f'), lit=False)
     # the far bank: trees and lamps, the hall beside the tower, the city low behind them
     m.box((-140, -1.4, -64), (13, -.5, -60), h('#5b5348'), 'YZ', lit=False)
     for i in range(27): x = -64 + i * 2.9; m.blob((x, .5, -62.5), (2.0, r.uniform(1.0, 2.0), 1.2), h('#1d3f3c') * r.uniform(.8, 1.25), i, 6, 3); m.blob((x + 1.2, .25, -59.8), (.16, .16, .16), h('#ffd88a'), 0, 5, 3)
@@ -56,10 +66,10 @@ def build(E):
     # the court's steel: tall at the sides, low in front of the lake
     for yaw, off, l, H in ((L, (-9.9, 0, 12.4), 16.4, 5.0), (-L, (9.9, 0, -4.0), 16.4, 5.0)): k = len(m.v); truss(E, m, l, H); m.move(k, yaw, off); k, kf = net(E, m, F, l, .12, H); m.move(k, yaw, off); F.move(kf, yaw, off)
     k = len(m.v); truss(E, m, 19.8, 2.5); m.move(k, 0, (-9.9, 0, -4.0)); k, kf = net(E, m, F, 19.8, .12, 2.5); m.move(k, 0, (-9.9, 0, -4.0)); F.move(kf, 0, (-9.9, 0, -4.0))
-    for x in np.arange(-26, 26, 1.9): m.box((x - .05, 0, -7.75), (x + .05, 1.05, -7.65), h('#2c7a5a'), 'xXzZ'); m.cyl((x, .15, -7.7), (x + 1.9, .95, -7.7), .025, .025, h('#256a4e'), 4); m.cyl((x, .95, -7.7), (x + 1.9, .15, -7.7), .025, .025, h('#256a4e'), 4)
-    m.box((-26, 1.02, -7.77), (26, 1.12, -7.63), h('#2f8461'), 'yYZz')
+    for x in np.arange(-26, 26, 1.9): m.cyl((x, 0, -7.7), (x, 1.03, -7.7), .048, .042, h('#2c7a5a'), 7); m.cyl((x, 0, -7.7), (x, .06, -7.7), .09, .07, h('#256a4e'), 7); m.cyl((x, .15, -7.7), (x + 1.9, .95, -7.7), .025, .025, h('#256a4e'), 4); m.cyl((x, .95, -7.7), (x + 1.9, .15, -7.7), .025, .025, h('#256a4e'), 4)
+    m.cyl((-26, 1.06, -7.7), (26, 1.06, -7.7), .055, .055, h('#2f8461'), 8)
     for x, z in ((-6.6, -5.9), (-2.6, -5.9), (2.4, -5.9), (6.4, -5.9), (-12.4, 2.2), (-12.4, 6.6), (12.6, 1.6), (12.6, 6.0)): table(E, m, x, z, 0 if abs(x) < 9 else L); k = len(m.v); ground(m, -1.0, 1.0, .9, -.9); m.v[k][:, 0] += x; m.v[k][:, 2] += z
-    for x, z in ((-8.6, -6.9), (0.2, -6.9), (8.8, -6.9), (-13.4, 4.4), (13.6, 4.0)): m.cyl((x, 0, z), (x, 3.7, z), .06, .05, h('#39424a'), 6); m.cyl((x, 3.66, z), (x, 3.86, z), .12, .42, h('#ffe7b0'), 10, lit=False); m.cyl((x, 3.86, z), (x, 4.02, z), .46, .10, h('#39424a'), 10)
+    for x, z in ((-8.6, -6.9), (0.2, -6.9), (8.8, -6.9), (-13.4, 4.4), (13.6, 4.0)): m.cyl((x, 0, z), (x, .32, z), .12, .09, h('#39424a'), 9); m.cyl((x, .32, z), (x, .40, z), .10, .06, h('#4a555e'), 9); m.cyl((x, .40, z), (x, 3.7, z), .055, .045, h('#39424a'), 7); m.cyl((x, 3.50, z), (x, 3.58, z), .07, .07, h('#4a555e'), 7); m.cyl((x, 3.66, z), (x, 3.86, z), .12, .42, h('#ffe7b0'), 10, lit=False); m.cyl((x, 3.86, z), (x, 4.02, z), .46, .10, h('#39424a'), 10)
     for x, z, sd in ((-10.4, -4.6, 1), (10.4, -4.6, -1)): m.cyl((x, 0, z), (x, 7.6, z), .11, .08, h('#7f8a90'), 7); m.box((x - .9, 7.5, z - .1), (x + .9, 8.3, z + .1), h('#3a454c'), 'xXyYzZ'); [flatq(m, x - .8 + i * .56, x - .34 + i * .56, 7.60, 8.20, z + .12, (1, .98, .90), lit=False) for i in range(3)]
     p = plate(sg, E, '西灣湖景大馬路', ['AVENIDA PANORÂMICA', 'DO LAGO SAI VAN'], 'tile'); E.sign(m.signs, p, (-9.2, 1.42, -3.86), (-7.1, 1.42, -3.86), (-7.1, 2.37, -3.86), (-9.2, 2.37, -3.86)); m.box((-9.25, 1.38, -3.93), (-7.05, 2.41, -3.87), h('#dcd6c8'), 'xXYyZ')
     for i, (x, z, H, R) in enumerate(((-15.4, -4.6, 7.0, 3.4), (-16.0, 6.5, 6.6, 3.2), (14.6, -6.0, 5.2, 2.4))): k = len(V.v); banyan(E, V, x, z, H, R, r, 1. if i == 0 else .6); V.tag(k, E.TREE, i * .37, lambda v: v[:, 1] / 9, (x, 0, z))

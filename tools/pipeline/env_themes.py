@@ -7,9 +7,9 @@ def rider(E, m, z, way, speed, phase, col, r):                            # a sc
 def tex(E, name, f):                                                     # small tileable ground texture
     from PIL import Image
     n = 512; g = np.random.default_rng(5); y, x = np.mgrid[0:n, 0:n] / n; c = f(x, y, g) * (1 + g.normal(0, .025, (n, n)))[..., None]; Image.fromarray(c.clip(0, 255).astype('u1')).save(E.G + f'env/{name}.jpg', quality=88)
-def fan(E, m, x, y, z, ph):                                               # three blades that turn behind the grille
+def fan(E, m, x, y, z, ph, f=1.):                                               # three blades that turn behind the grille
     k = len(m.v)
-    for i in range(3): a = i * 2.094; c, s = np.cos(a), np.sin(a); p = [(-.045, .03), (.045, .03), (.10, .26), (-.03, .27)]; m.quad(*[(x + u * c - w * s, y + u * s + w * c, z) for u, w in p], E.hexc('#c9d2d8'))
+    for i in range(3): a = i * 2.094; c, s = np.cos(a), np.sin(a); p = [(-.045, .03), (.045, .03), (.10, .26), (-.03, .27)]; m.quad(*[(x + (u * c - w * s) * f, y + (u * s + w * c) * f, z) for u, w in p], E.hexc('#c9d2d8'))
     m.tag(k, E.SPIN, ph * .3, .6, (x, y, z))
 import tapseac, saivan, guia
 ALL = {'macau': tapseac.build, 'harbor': saivan.build, 'rooftop': guia.build}

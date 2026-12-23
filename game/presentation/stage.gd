@@ -61,7 +61,7 @@ func build(id := "macau") -> Stage:
 	var f := _inst(pl, _sm("ground", g.merged({"tex": load("res://assets/env/court_%s.jpg" % id), "gloss": C.gloss, "wet": C.wet}))); f.position = Vector3(0, 0, 4.2)
 	var s := SphereMesh.new(); s.radius = 110; s.height = 220; s.radial_segments = 32; s.rings = 16; var sky := _inst(s, _sm("sky", {"top": C.top, "mid": C.mid, "low": C.low, "cloud": C.cloud, "stars": C.stars})); sky.position.y = -4.0; (sky.material_override as Material).render_priority = -10
 	var m := _mesh("res://assets/env/%s.stg" % id)
-	_inst(m.solid, _sm("env")); back = _inst(m.back, _sm("env")); process_priority = 10          # after the camera has moved
+	var walls := _sm("env", {"detail": load("res://assets/env/detail.png")}); _inst(m.solid, walls); back = _inst(m.back, walls); process_priority = 10          # after the camera has moved
 	crowd_mat = _sm("crowd", {"folk": load("res://assets/env/folk.png"), "lit": C.lit, "shade": C.shade, "rim_col": C.rim}); live_mat = _sm("live"); spots = m.spots
 	crowd_ix = m.get("crowd_lo", PackedInt32Array()); add_to_group("stage")
 	for k: Array in [["crowd", crowd_mat], ["live", live_mat]]:
