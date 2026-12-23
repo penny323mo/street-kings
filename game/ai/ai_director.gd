@@ -2,8 +2,8 @@ class_name AIDirector
 extends RefCounted
 ## Produces an Intent for every player that is not human. Level changes perception, reaction, choice and timing only (docs/08 §6).
 ## worth: points he expects from a possession with a full clock, so what a shot must promise to be taken early; move: how readily he gives the ball on instead of keeping it (CR-022)
-## The player's own team-mates never play below this level, however easy the opponents are: a match is lost by the player, not by his friends (CR-029 A5).
-static func mate(level: int) -> int: return maxi(3, level)
+## The player's own team-mates are two levels better than the opponents, and never below the fourth level: a match is lost by the player, not by his friends (CR-029 A5).
+static func mate(level: int) -> int: return clampi(level + 2, 3, LEVELS.size() - 1)
 const LEVELS := [
 	{"react": [600, 860], "think": 24, "pos_err": 1.3, "land_err": 1.5, "temp": 1.0, "time_ms": 100.0, "craft": 0.05, "help": 0.05, "bite": 0.95, "lapse": 0.79, "dawdle": 0.76, "worth": 1.25, "move": 0.9, "stay": 0.05},
 	{"react": [484, 696], "think": 19, "pos_err": 1.011, "land_err": 1.179, "temp": 0.695, "time_ms": 82.192, "craft": 0.153, "help": 0.222, "bite": 0.795, "lapse": 0.639, "dawdle": 0.495, "worth": 1.25, "move": 0.9, "stay": 0.155},
