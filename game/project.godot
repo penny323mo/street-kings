@@ -33,3 +33,9 @@ pointing/emulate_mouse_from_touch=true
 
 [audio]
 driver/mix_rate.web=44100
+
+[shader_globals]
+fine={
+"type": "float",
+"value": 1.0
+}

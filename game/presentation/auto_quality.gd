@@ -104,3 +104,4 @@ func show_rung() -> void:
 func extras() -> void:
 	for c in chars: c.outline(rung > 1)
 	for s in get_tree().get_nodes_in_group("sun"): (s as DirectionalLight3D).shadow_enabled = rung > 0
+	RenderingServer.global_shader_parameter_set("fine", 1.0 if rung >= 3 else 0.0)          # grit and puddles of the floor (CR-028)

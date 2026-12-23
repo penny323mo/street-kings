@@ -73,13 +73,13 @@ func ball_skin(id: String) -> void:
 func _event(e: Dictionary) -> void:
 	fx.event(e, run.sim); show_ult.event(e, run.sim)
 	match e.type:
-		"RIM", "BOARD": hoop.hit(e.get("v", 1.0))
+		"RIM", "BOARD": hoop.hit(e.get("v", 1.0), e.type == "BOARD")
 		"DUNK": hoop.pull(1.0); hoop.splash("dunk", Vector3(0, 0, 1)); shake = 0.24; lean_in(1.0); run.hold = maxi(run.hold, 4)
 		"ULT": focus = e.who; run.hold = 40 if run.human == e.who else 26; shake = 0.20 if e.kind == "quake" else 0.05; chars[e.who].expression(1)
 		"ANKLES": shake = maxf(shake, 0.05)
 		"BLOCK": shake = maxf(shake, 0.07)
 		"BASKET":
-			var team: int = e.team
+			var team: int = e.team; hoop.light(Kit.TEAL if team == 0 else Kit.RED)
 			if not e.has("loose"):
 				var v := run.sim.ball.vel; var lay: bool = e.kind == PlayerSim.Act.LAYUP; hoop.splash("layup" if lay else (("three" if e.pts >= 3 else "swish") if e.swish else "rim"), Vector3(v.x, 0, v.z) * 0.35)
 				lean_in(0.4 if lay else 0.6); show_close("layup" if lay else (("three" if e.pts >= 3 else "swish") if e.swish else "rim"))
@@ -111,7 +111,7 @@ func _process(dt: float) -> void:
 	elif sim.bstate == MatchSim.B.DRIBBLE: ball_rot = (Basis(Vector3(cos(sim.players[sim.owner].face), 0, -sin(sim.players[sim.owner].face)), 6.0 * dt) * ball_rot).orthonormalized()
 	ball.basis = ball_rot
 	ball_shadow.position = Vector3(bp.x, 0.014, bp.z); ball_shadow.scale = Vector3.ONE * clampf(1.25 - bp.y * 0.22, 0.45, 1.2)
-	hoop.step(bp, v if sim.owner < 0 else Vector3.ZERO, dt)
+	hoop.step(bp, v if sim.owner < 0 else Vector3.ZERO, dt); hoop.show_time(sim.shot_clock, sim.use_shot_clock, sim.clock, dt)
 	_camera(bp, dt)
 	aura_t += dt; close_t += dt
 	warming -= 1
