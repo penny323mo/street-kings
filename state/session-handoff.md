@@ -6,8 +6,9 @@
 `docs/24-QUALITY-PLAN.md` 的發佈閘每一版都要做：手機尺寸、真觸控（手指編號用負數）、每個模式、逐格看改過的動作。rc.8 的這個步驟捉到四個當時自動測試沒有涵蓋的問題（現已加入測試，步數文字除外）：持球者走出畫面、連招字樣重疊、單人時有兩個沒有用的按鈕、教學步數寫錯。
 
 ## 下一個可執行動作
-1. rc.14（CR-029、CR-030）是最新候選版。下一步見 `next-actions.md` 的次序。`../wt-13` 是 rc.14 的 worktree，合併後可移除。
+1. rc.14（CR-029、CR-030）是最新候選版。下一步見 `next-actions.md` 的次序。`../wt-13` 是 rc.15 的 worktree（分支 `feat/rc15`）。
    - 球場來自真實地點：`tools/pipeline/tapseac.py`（塔石）、`saivan.py`（西灣湖）、`guia.py`（松山）；改場景先看 CR-030 的史料表，不可加虛構招牌或地畫。
+   - 改場景後執行 `PY=<有 numpy、Pillow 的 python> tools/pipeline/court.sh macau harbor rooftop`：建造，再剔走沒有鏡頭看得到的三角形（CR-033）。只執行 `env.py` 會超出三角形上限，`tests/spectacle.gd` 會失敗。
    - 會動的物件（`live.gdshader`）：時間只可以乘常數，見 KI-53；改完要跑 `tests/shot_live.gd`。
 2. 改過 sim 或 AI 後，以凍結副本重跑 `balance.py matches=600`、`ai_ladder.py matches=800 near`、`accept_ai.py matches=2000`（合共約 15–20 分鐘）；`accept_ai.py` 會用環境變數 `GODOT`。改過傳球、干擾或防守跑動，要重新核對 `docs/08` §3.1 的擬合。
 3. 等 Owner：rc.14 三個球場像不像真的、橫線是否消失、手感及 A20 手機幀率（KI-29）；「商店」指哪個畫面；120 FPS 要原生 App（KI-31）。
@@ -25,7 +26,7 @@
 見 `next-actions.md`。驗證狀態見 `docs/23-VERIFICATION-STATUS.md`，缺陷見 `known-issues.md`。
 
 ## 工作副本
-沒有進行中的並行工作。`../wt-sim`、`../wt-feel` 已移除；`../wt-ai`（`swarm/ai`）保留在本機，不可推送。
+`../wt-13`（`feat/rc15`）進行中。`../wt-sim`、`../wt-feel` 已移除；`../wt-ai`（`swarm/ai`）保留在本機，不可推送。
 
 匯報規則見 `docs/governance/AMENDMENT-003-PROGRESS-REPORTING.md`；上次及下次時間在 `state/progress.json`。
 
