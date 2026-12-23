@@ -40,6 +40,10 @@ def body(sp):
         rad = q - np.outer(al, d); mu = muscle(k, al / np.linalg.norm(c - a), rad, p.get('mus', 1.0))
         out += W[:, [b]] * (a2 + rad * t * mu[:, None] + np.outer(al * (r if k not in ('hand', 'foot', 'toe', 'head') else p.get(k, 1.0)), d))
     N = {k: x + [0, SOLE, 0] for k, x in N.items()}; out[:, 1] += SOLE
+    # below the armpit the side of the trunk belongs to the chest, not to the arm: otherwise a raised arm drags a flap of skin out of the shirt (KI-30)
+    low = np.clip((N['uarm'][1] - .03 - out[:, 1]) / .05, 0, 1)
+    for s in 'LR':
+        A3 = [BI[n + s] for n in ('uarm', 'farm', 'hand')]; wa = W[:, A3].sum(1); k = np.clip((wa - .35) / (.85 - .35), 0, 1); k = 1 - low * (1 - k * k * (3 - 2 * k)); W[:, BI['chest']] += wa * (1 - k); W[:, A3] *= k[:, None]
     return Part(out, tri, W), N
 
 def joints(N):
@@ -105,6 +109,7 @@ def build(id_, sp):
             for e0, e1 in ((0, 1), (1, 2), (2, 0)): np.add.at(acc, q.t[:, e0], fld[q.t[:, e1]]); np.add.at(cnt, q.t[:, e0], 1); np.add.at(acc, q.t[:, e1], fld[q.t[:, e0]]); np.add.at(cnt, q.t[:, e1], 1)
             fld = .4 * fld + .6 * acc / np.maximum(cnt, 1)
         q = q.clip(fld)          # no cloth down the arm
+        lowc = np.clip((N['uarm'][1] - .05 - q.v[:, 1]) / .05, 0, 1); q.w = q.w.copy(); wa = q.w[:, ARM].sum(1); q.w[:, BI['chest']] += wa * lowc; q.w[:, ARM] *= (1 - lowc)[:, None]          # and below the armpit the cloth stays with the trunk
     else: q = q.keep((shoulder(q, arm_cut + .25) > 0)[q.t].all(1)); q = q.clip(shoulder(q, arm_cut))
     nx, ny, nz = q.v.T; neck_r = np.sqrt((nx / sp['collar'][0]) ** 2 + ((ny - N['neck'][1] - .02) / sp['collar'][1]) ** 2) - 1; q = q.clip(np.where(nz > N['neck'][2] - .02, neck_r, 1.0)); q = q.clip(q.v[:, 1] - hem2)
     yy = q.v[:, 1]; dn = np.clip((N['chest'][1] - yy) / (N['chest'][1] - hem2), 0, 1); a_ = shoulder(q, 0) < 0; q = grow(q, .010 + sp['shirt_loose'] * dn + np.where(a_, sp['sleeve_loose'], 0)); P += split_uv(q, None, 0, .72, N['neck'][1] + .06, hem2)

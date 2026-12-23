@@ -58,7 +58,7 @@ static func _around(c: Dictionary, p: PlayerSim, s: Vector2, spot: Vector2) -> V
 ## Where the screener's defender stands until his partner is back in front of the ball.
 static func _big_spot(c: Dictionary, s: Vector2, hp: Vector2) -> Vector2:
 	match c.k:
-		"DROP": return (hp.normalized() * clampf(hp.length() - 2.0, 1.4, 3.3)).lerp(s, 0.18)
+		"DROP": return (hp.normalized() * clampf(hp.length() - 1.6, 1.0, 3.3)).lerp(s, 0.18 * clampf((hp.length() - 3.0) / 2.0, 0.0, 1.0))
 		"UNDER": return s - s.normalized() * 1.65
 	return s - s.normalized() * 0.75 + (hp - s).limit_length(0.45)
 
@@ -138,13 +138,15 @@ static func _off_ball(ai: AIDirector, m: MatchSim, q: AIDirector.Mind, p: Player
 	# help: the ball handler has beaten his man and nobody closer can stop him
 	var guard := _man_of(ai, m, h.id)
 	var hd := hp.length()
+	# where the ball will be when he gets there: who runs to where it was is passed. A driver ends at the hoop whatever way he starts, so only his way in is run ahead (CR-024)
+	var inward := maxf(hv.dot(-hp / maxf(hd, 0.1)), 0.0); var soon := hp + hv * (lag / 60.0) * Vector2(0.5, 1.0); soon *= clampf(1.0 - inward * 0.40 * float(q.L.help) / maxf(hd, 0.1), 0.3, 1.0)
 	var beaten: bool = guard != null and guard.pos.length() > hd - 0.1 and guard.pos.distance_to(h.pos) > 0.5 or guard != null and guard.act == Act.STUMBLE
 	if hv.dot(-hp.normalized()) > 1.6: q.plan["drive_t"] = m.tick
 	var stopped: bool = m.tick - q.plan.get("drive_t", -999) > 24 + q.react          # the drive is over: back to your own man
 	var driving := hd < 6.4 and not stopped
 	var helping := false
 	if beaten and driving and hd < 6.4 and m.cleared:
-		var stop := hp * clampf(1.0 - 1.5 / maxf(hd, 0.1), 0.25, 0.7)
+		var stop := soon * clampf(1.0 - 1.3 / maxf(soon.length(), 0.1), 0.35, 0.7)
 		var closer := false
 		for t in m.mates(p):
 			if t != guard and t.pos.distance_to(stop) < p.pos.distance_to(stop) - 0.2: closer = true
@@ -154,7 +156,7 @@ static func _off_ball(ai: AIDirector, m: MatchSim, q: AIDirector.Mind, p: Player
 	var c: Dictionary = ai.cover[p.team]
 	if not helping and not c.is_empty() and c.big == p.id and not c.k in ["SWITCH", "DONE"]:
 		if guard != null and m.tick > c.t0 + 30 and guard.pos.length() < hd - 0.4 and guard.pos.distance_to(hp) < 1.6 and h.pos.distance_to(a.pos) > 1.6: _settle(m, c)
-		else: spot = _big_spot(c, ap, hp)
+		else: spot = _big_spot(c, ap, soon if c.k == "DROP" else hp)
 	var far := p.pos.distance_to(spot)
 	ai.steer(p, it, spot, far > 1.2 or helping, 0.15)
 	if not helping: ai.avoid(m, p, it)

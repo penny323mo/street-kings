@@ -202,6 +202,21 @@ func watch_screen(k: String, seed_: int, side: float) -> String:
 	if under > 0: return "UNDER"
 	return "DROP" if sag > 1.4 else "OVER"
 
+## CR-024: he runs off the screen and goes all the way. When he is 3 m from the hoop, does the big man stand between him and it (within 1 m of the straight way)? "" when he never gets there.
+func rim_guarded(k: String, seed_: int, side: float, level: int) -> String:
+	var g := screen_stage(k, seed_, side, level); var m: MatchSim = g.m; var h := m.players[0]; var s := m.players[2]; var big := m.players[5]; var pick := Vector2.ZERO; var set_at := -1; var used := false
+	for i in 400:
+		g.ai.think(m, g.its); var it: Intent = g.its[0]; it.clear()
+		if set_at < 0 and s.screening and s.screen_set > 12: set_at = m.tick; pick = s.pos
+		if set_at >= 0:
+			if (h.pos.x - pick.x) * side > 0.45: used = true
+			it.sprint = true; it.move = ((pick + pick.normalized() * 0.35 + Vector2(0.75 * side, 0) - h.pos) if not used else -h.pos + Vector2(0.5 * side, 0)).normalized()
+		m.step(g.its); m.events.clear()
+		if m.phase != MatchSim.Phase.LIVE or m.owner != 0: return ""
+		if used and h.pos.length() < 3.0:
+			var t := clampf((big.pos - h.pos).dot(-h.pos) / h.pos.length_squared(), 0.0, 1.0); return "yes" if t > 0.05 and (h.pos * (1.0 - t)).distance_to(big.pos) < 1.0 else "no"
+	return ""
+
 ## What the attack does next, by itself: the first thing the ball handler commits to within 1.5 s of using the screen.
 ## Coaching rules: they go under - shoot; they switch - attack the mismatch, off the dribble or by feeding the roller; the big drops - use the space in front of him for a shot;
 ## they chase over the top - the defender is behind, so go downhill or hit the roller.
@@ -233,6 +248,12 @@ func _screens() -> void:
 		var got := {}
 		for i in 40: var w := watch_screen(k, 300 + i, 1.0 if i % 2 else -1.0); got[w] = got.get(w, 0) + 1
 		worst = minf(worst, got.get(k, 0) / 40.0); said += "%s %d/40 %s  " % [k, got.get(k, 0), got]
+	var there := []; var seen := []
+	for lv in [1, 2, 3, 4]:
+		var y := 0; var n := 0
+		for i in 60: var w := rim_guarded("DROP", 900 + i, 1.0 if i % 2 else -1.0, lv); n += int(w != ""); y += int(w == "yes")
+		there.append(100.0 * y / maxi(n, 1)); seen.append(n)
+	line(there[1] >= 60.0 and there[2] >= 70.0 and there[3] >= 70.0 and seen.min() >= 30, "REQ-AI-005c", "a big man who drops is between the driver and the hoop when the driver is 3 m away, L2 to L5: %s %% of %s drives (need 60 at L3, 70 above; L2 measured only)" % [there.map(func(x: float) -> int: return roundi(x)), seen])
 	var least := 1.0; var next := ""; var short := []
 	for k: String in ANSWERS:
 		var got := {}; var good := 0; var runs_ := 0; var two := 0

@@ -18,7 +18,7 @@ for f in files:
 if '--write' in sys.argv: json.dump(now, open(M, 'w'), indent=1, ensure_ascii=False); print('wrote', len(now))
 was = json.load(open(M)) if os.path.exists(M) else {}
 for f in sorted(set(now) | set(was)): ok(now.get(f) == was.get(f), f'{f}: differs from the manifest (run --write after a deliberate change)')
-sk = None; tot = 0
+sk = None; tot = 0; info = []
 for f in files:
     if not f.endswith('.skm'): continue
     b = open(f'{A}/{f}', 'rb').read(); ok(b[:4] == b'SKM1', f + ': magic'); n = struct.unpack('<I', b[4:8])[0]; h = json.loads(b[8:8 + n]); o = 8 + n; tri = sum(s['ni'] for s in h['surfaces']) // 3; tot += tri
@@ -26,8 +26,15 @@ for f in files:
     for s in h['surfaces']:
         w = struct.unpack(f'<{s["nv"] * 4}f', b[o + s['w']:o + s['w'] + s['nv'] * 16]); bi = struct.unpack(f'<{s["nv"] * 4}i', b[o + s['b']:o + s['b'] + s['nv'] * 16]); ix = struct.unpack(f'<{s["ni"]}i', b[o + s['i']:o + s['i'] + s['ni'] * 4])
         ok(all(abs(sum(w[k:k + 4]) - 1) < .01 for k in range(0, len(w), 4)), f + ': weights do not add up to 1'); ok(0 <= min(bi) and max(bi) < 23, f + ': bone index'); ok(0 <= min(ix) and max(ix) < s['nv'], f + ': vertex index')
+    # KI-30: the side of the trunk below the armpit belongs to the chest; when it hangs on the arm, a raised arm pulls a flap of skin out of the shirt
+    B = h['bones']; arm = {B.index(x + y) for x in ('uarm', 'farm', 'hand') for y in 'LR'}; J = h['bind'][B.index('uarmL')][9:12]; half = side = 0
+    for s in h['surfaces']:
+        v = struct.unpack(f'<{s["nv"] * 3}f', b[o + s['v']:o + s['v'] + s['nv'] * 12]); w = struct.unpack(f'<{s["nv"] * 4}f', b[o + s['w']:o + s['w'] + s['nv'] * 16]); bi = struct.unpack(f'<{s["nv"] * 4}i', b[o + s['b']:o + s['b'] + s['nv'] * 16])
+        for k in range(s['nv']):
+            if J[1] - .20 < v[3 * k + 1] < J[1] - .09 and abs(v[3 * k]) < J[0] + .02: side += 1; half += .2 < sum(w[4 * k + j] for j in range(4) if bi[4 * k + j] in arm) < .8
+    ok(half <= (.25 if f[6:-4] in ('lok', 'chiu') else .12) * side, f'{f}: {half} of {side} points below the armpit hang half on the arm'); info.append(f'{f[6:-4]} {half}/{side}')
 c = json.load(open(A + '/anim/clips.json'))['clips']; q = open(A + '/anim/clips.bin', 'rb').read(); need = {'idle', 'ready', 'low', 'walk', 'jog', 'run', 'walk_b', 'walk_l', 'walk_r', 'slide_l', 'slide_r', 'shot', 'layup', 'jump', 'spin_l', 'spin_r', 'fake', 'jab', 'stumble', 'wave'}
 ok(need <= set(c), f'clips missing: {need - set(c)}')
 for k, m in c.items(): ok(m['off'] * 2 + m['frames'] * (6 + 19 * 8) <= len(q), f'clip {k} runs past the end of the file')
 ok(sum(x['size'] for x in now.values()) < 25e6, 'shipped assets over 25 MB')
-print(*bad, sep='\n'); print(f'assets: {len(files)} files, {tot} character triangles, {sum(x["size"] for x in now.values()) / 1e6:.1f} MB, {len(bad)} problems'); sys.exit(1 if bad else 0)
+print('points below the armpit half on the arm:', *info); print(*bad, sep='\n'); print(f'assets: {len(files)} files, {tot} character triangles, {sum(x["size"] for x in now.values()) / 1e6:.1f} MB, {len(bad)} problems'); sys.exit(1 if bad else 0)
