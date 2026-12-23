@@ -51,6 +51,6 @@ def build(E):
     S = [(x + r.normal(0, .06), 0, -4.72, r.normal(0, .15), True) for x in (-5.2, -4.6, -3.5, 2.0, 3.0, 3.6)] + [(x, 0, z + r.normal(0, .08), r.normal(0, .2), False) for x, z in ((-7.6, -4.5), (-6.9, -5.1), (-2.1, -5.3), (-1.4, -4.7), (4.9, -4.6), (5.5, -5.2), (7.9, -4.7))]
     for sd in (-1, 1): S += [(sd * (10.2 + (i % 2) * .7), 0, z + r.normal(0, .1), -sd * L + r.normal(0, .2), False) for i, z in enumerate(np.linspace(-2.2, 8, 7))]
     k = E.Mesh(th); E.sign(m.signs, sg.add('8', 90, 90, '#d9d5c8', '#5c6a66', glow=False), (7.15, 2.25, -5.35), (7.55, 2.25, -5.35), (7.55, 2.65, -5.35), (7.15, 2.65, -5.35))           # eighth floor, over the door
-    E.crowd(C, S, r); E.write('rooftop', dict(solid=m.pack(), paving=W.pack(), signs=m.signs.pack(), fence=F.pack(), crowd=C.pack(), live=V.pack()), sg, C.spots)
+    import back; E.crowd(C, S, r); B = back.rooftop(E, m, F, th, np.random.default_rng(91)); E.write('rooftop', dict(solid=m.pack(), back=B.pack(), paving=W.pack(), signs=m.signs.pack(), fence=F.pack(), crowd=C.pack(), live=V.pack()), sg, C.spots)
     from env_themes import tex
     tex(E, 'tiles', lambda x, y, g: np.where(((x * 8) % 1 < .03) | ((y * 8) % 1 < .03), 146., 178.)[..., None] * np.array([1.0, .90, .82]) * (1 + .05 * np.kron(g.normal(0, 1, (8, 8)), np.ones((64, 64))))[..., None])

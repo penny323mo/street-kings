@@ -76,9 +76,10 @@ func dunk_fx(big: bool) -> void:                             # everything at onc
 	for i in 18: pop.add(Pop.K.GLINT, RIM + Vector3(randf_range(-0.2, 0.2), 0, randf_range(-0.2, 0.2)), 0.06, 0.02, randf_range(0.5, 0.9), Kit.GOLD if i % 2 else Color.WHITE, Vector3(randfn(0, 2.0), randf_range(0.5, 3.5), randfn(0, 2.0)), 9.8)
 	dust(Vector3(0, 0, 0.4), 12, 3.4, 0.34); lines_to(RIM, 0.75 if big else 0.55, 0.34 if big else 0.26)
 	if big: rays(RIM, 24, 0.8, 0.9, 13.0, 0.05, [Kit.GOLD, Kit.RED], 0.42); confetti(RIM, 40)
+var lens := 0.0                                             # where the close-up of a signature move is taken from: no light between it and the face
 func ult_fx(at: Vector3, kind: String) -> void:
 	var c: Color = ULT_COL[kind]; var f := Vector3(at.x, 0.03, at.z)
-	for i in 26: var a := TAU * i / 26.0; var r := randf_range(0.35, 0.75); line(f + Vector3(cos(a) * r, 0.2, sin(a) * r), Vector3(0, randf_range(0.25, 0.6), 0), Vector3(0, randf_range(3.5, 8.0), 0), 0.014, c if i % 3 else Color.WHITE, randf_range(0.35, 0.6), randf() * 0.12)
+	for i in 40: var a := TAU * i / 40.0; var r := randf_range(0.35, 0.75); if sin(a + lens) < 0.25: line(f + Vector3(cos(a) * r, 0.2, sin(a) * r), Vector3(0, randf_range(0.25, 0.6), 0), Vector3(0, randf_range(3.5, 8.0), 0), 0.014, c if i % 3 else Color.WHITE, randf_range(0.35, 0.6), randf() * 0.12)
 	ring(f, c, Ult.QUAKE_R if kind == "quake" else 1.7); ring(f, Color.WHITE, 1.0); rays(f + Vector3(0, 1.1, 0), 26, 0.7, 0.6, 7.0, 0.024, [c, Color.WHITE], 0.45); glow(f + Vector3(0, 1.0, 0), 1.5, Color(c, 0.8), 0.5); dust(f, 10, 3.0, 0.28)
 	if kind == "quake": dust(f, 18, 5.0, 0.42); ring(f, Kit.ORANGE, 2.2)
 func aura(at: Vector3, kind: String) -> void:                # a signature move is running

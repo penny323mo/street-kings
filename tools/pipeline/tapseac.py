@@ -216,7 +216,7 @@ def build(E):
         for j in range(4):
             if r.random() < .80: S.append((10.22 + .82 * i, .42 * i, -1.2 + j * 2.6 + .5 * (i % 2) + r.normal(0, .2), -L + r.normal(0, .16), True))
     S += [(-10.9 - .7 * (i % 2), 0, -2.5 + i * 1.6 + r.normal(0, .15), L + r.normal(0, .2), False) for i in range(6)]
-    E.crowd(C, S, r); E.write('macau', dict(solid=m.pack(), paving=W.pack(), signs=m.signs.pack(), fence=F.pack(), crowd=C.pack(), live=V.pack()), sg, C.spots)
+    import back; E.crowd(C, S, r); B = back.macau(E, m, F, th, np.random.default_rng(91)); E.write('macau', dict(solid=m.pack(), back=B.pack(), paving=W.pack(), signs=m.signs.pack(), fence=F.pack(), crowd=C.pack(), live=V.pack()), sg, C.spots)
     from env_themes import tex
     def slab(x, y, g):                                                      # trowelled concrete, joints 1.5 m apart
         n = x.shape[0]; b = np.asarray(Image.fromarray((g.random((9, 9)) * 255).astype('u1')).resize((n, n), Image.BICUBIC)).astype('f4') / 255 - .5; j = (np.minimum(x * 2 % 1, 1 - x * 2 % 1) < .008) | (np.minimum(y * 2 % 1, 1 - y * 2 % 1) < .008); return np.where(j, 128., 160.)[..., None] * np.array([1.0, .965, .90]) * (1 + .10 * b)[..., None]

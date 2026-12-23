@@ -1,6 +1,7 @@
 class_name UltShow
 extends RefCounted
 ## What the signature moves look like while they run (CR-026 R9). Each has a picture of its own that shows what it does; the after-images are in ghosts.gd.
+var close := -1                          # whose face fills the picture: nothing is drawn in front of it
 var fx: Fx
 var t := 0.0
 var beat := 0.0
@@ -48,9 +49,9 @@ func step(sim: MatchSim, chars: Array[CharModel], ball: Vector3, dt: float) -> v
 		var c := chars[p.id]; var at := c.global_position; var f := Vector3(sin(c.rotation.y), 0, cos(c.rotation.y)); var r := Vector3(-f.z, 0, f.x); var col: Color = Fx.ULT_COL[Ult.kind(p)]
 		match Ult.kind(p):
 			"rain":                                     # the ball glows in his hands: the next one drops
-				if tick and sim.owner == p.id: var a := t * 9.0; for i in 2: a += PI * i; fx.line(ball + Vector3(cos(a) * 0.32, 0.05, sin(a) * 0.32), Vector3(-sin(a), 0.4, cos(a)) * 0.17, Vector3(0, 0.6, 0), 0.022, col if i else Color.WHITE, 0.45)
+				if tick and sim.owner == p.id and close != p.id: var a := t * 9.0; for i in 2: a += PI * i; fx.line(ball + Vector3(cos(a) * 0.32, 0.05, sin(a) * 0.32), Vector3(-sin(a), 0.4, cos(a)) * 0.17, Vector3(0, 0.6, 0), 0.022, col if i else Color.WHITE, 0.45)
 			"bull":                                     # a wedge of air in front of the shoulders
-				if tick and p.vel.length() > 2.5:
+				if tick and p.vel.length() > 2.5 and close != p.id:
 					for i in 6: var s := 1.0 if i % 2 else -1.0; var y := 0.45 + 0.5 * (i / 2); fx.line(at + f * 0.55 + r * s * 0.30 + Vector3(0, y, 0), (r * s * 0.8 - f).normalized() * 0.62, -f * 2.6 + r * s * 1.6, 0.085, col if i % 3 else Color.WHITE, 0.32)
 					fx.burst(Vector3(at.x, 0.06, at.z), Color(0.9, 0.55, 0.35, 0.6), 2, 1.4, 0.12, 0.2, 0.35)
 			"sky":                                      # wings: folded while he runs, spread in the air

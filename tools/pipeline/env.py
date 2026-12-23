@@ -1,5 +1,5 @@
 """Builds the street environments: static geometry with baked vertex light, a sign atlas and a low-poly crowd.
-Output: game/assets/env/<id>.stg (header JSON + arrays), <id>_signs.png. Usage: env.py [id ...]"""
+Output: game/assets/env/<id>.stg (header JSON + arrays), <id>_signs.png. Usage: env.py [id ...], then env.py cull <id> <pictures of cull.gd> (court.sh does both)"""
 import numpy as np, json, os, sys, struct
 from PIL import Image, ImageDraw, ImageFont, ImageFilter
 D = os.path.dirname(os.path.abspath(__file__)); G = D + '/../../game/assets/'; FONT = D + '/../../../source-assets/fonts/notosanstc/NotoSansTC[wght].ttf'
@@ -77,10 +77,28 @@ def write(id_, surf, sg, spots=()):
     for k, p in surf.items():
         q = dict(nv=len(p['v']), ni=len(p['i']))
         for a, t in (('v', '<f4'), ('n', '<f4'), ('uv', '<f4'), ('x', '<f4')):
-            if a not in p or a == 'n' and k in ('solid', 'crowd', 'live'): continue          # their light is baked into the colours: no shader reads a normal there
+            if a not in p or a == 'n' and k in ('solid', 'back', 'crowd', 'live'): continue          # their light is baked into the colours: no shader reads a normal there
             q[a] = len(b); b += p[a].astype(t).tobytes()
         q['c'] = len(b); b += np.c_[(p['c'] * 255).round().astype('u1'), np.full(len(p['c']), 255, 'u1')].tobytes(); q['i'] = len(b); b += p['i'].astype('<i4').tobytes(); H['surfaces'][k] = q; assert np.isfinite(p['v']).all()
     h = json.dumps(H).encode(); h += b' ' * (-len(h) % 4); open(G + f'env/{id_}.stg', 'wb').write(b'STG1' + struct.pack('<I', len(h)) + h + b); sg.im.save(G + f'env/{id_}_signs.png'); print(id_, {k: v['ni'] // 3 for k, v in H['surfaces'].items()}, len(b) // 1024, 'KB')
+def cull(id_, pics, W=1600):                                             # CR-033: takes the triangles away that no camera can see; pics: what cull.gd wrote
+    p = G + f'env/{id_}.stg'; b = open(p, 'rb').read(); n = struct.unpack('<I', b[4:8])[0]; H = json.loads(b[8:8 + n]); o = 8 + n
+    with open(pics, 'rb') as f: first = json.loads(f.readline()); at = f.tell()
+    M = np.memmap(pics, 'u1', 'r', at); k = W * W * 3; assert len(M) % k == 0; seen = np.zeros(first['end'] + 1, bool)
+    for j in range(len(M) // k): q = M[j * k:(j + 1) * k].reshape(-1, 3); q = q[q[:, 0] > 100].astype('i4'); d = np.round((q - 128) / 4).astype('i4'); assert np.abs(q - 128 - d * 4).max() < 2, 'a colour between two numbers'; c = d[:, 0] | d[:, 1] << 5 | d[:, 2] << 10; assert c.max() < first['end'], 'a colour that is no triangle'; seen[c] = True
+    assert seen[first['paving']:first['end']].all() and seen.sum() > 2000, 'the ground is not where it should be: the numbers did not come through unchanged'
+    W_ = {'v': ('<f4', 3), 'n': ('<f4', 3), 'uv': ('<f4', 2), 'x': ('<f4', 3), 'c': ('u1', 4)}; out = bytearray(); was = {}
+    for s, h in H['surfaces'].items():
+        A = {a: np.frombuffer(b, t, h['nv'] * w, o + h[a]).reshape(-1, w) for a, (t, w) in W_.items() if a in h}; I = np.frombuffer(b, '<i4', h['ni'], o + h['i']).reshape(-1, 3); was[s] = len(I)
+        if s in ('solid', 'back'):
+            keep = seen[first[s]:first[s] + len(I)].copy(); V = A['v'][I]; N = np.cross(V[:, 1] - V[:, 0], V[:, 2] - V[:, 0]); N /= np.maximum(np.linalg.norm(N, axis=1, keepdims=True), 1e-9)
+            pair = ((I[:-1, :, None] == I[1:, None, :]).any(2).sum(1) == 2) & ((N[:-1] * N[1:]).sum(1) > .999); keep[:-1] |= pair & keep[1:]; keep[1:] |= pair & keep[:-1]          # both halves of a wall or none
+            I = I[keep]; u, I = np.unique(I, return_inverse=True); I = I.reshape(-1, 3); A = {a: x[u] for a, x in A.items()}
+        q = dict(nv=len(A['v']), ni=I.size)
+        for a, x in A.items(): q[a] = len(out); out += x.tobytes()
+        q['i'] = len(out); out += I.astype('<i4').tobytes(); H['surfaces'][s] = q
+    h = json.dumps(H).encode(); h += b' ' * (-len(h) % 4); open(p, 'wb').write(b'STG1' + struct.pack('<I', len(h)) + h + out); now = {s: q['ni'] // 3 for s, q in H['surfaces'].items()}
+    print(id_, 'culled', {s: f'{was[s]} -> {now[s]}' for s in now if was[s] != now[s]}, 'all', sum(now.values()), len(out) // 1024, 'KB')
 # ------------------------------------------------------------------ things that move (one mesh, moved by live.gdshader)
 TREE, CLOTH, HANG, CROSS, BIRD, SPIN, BLINK, LEAF, FLAG, SHELL = range(1, 11)
 def bird(m, col, phase, at, big=1.):                                  # at: middle of its circle; it flies along +x of its own mesh
@@ -104,4 +122,5 @@ def pennants(m, a, b, n, cols, sag=.35, size=.42, phase=0.):           # little 
 SUN = np.array([.585, .616, .527])
 import people, env_themes
 if __name__ == '__main__':
-    for k in sys.argv[1:] or env_themes.ALL: env_themes.ALL[k](sys.modules['__main__'])
+    if sys.argv[1:2] == ['cull']: cull(*sys.argv[2:4])
+    else: [env_themes.ALL[k](sys.modules['__main__']) for k in sys.argv[1:] or env_themes.ALL]

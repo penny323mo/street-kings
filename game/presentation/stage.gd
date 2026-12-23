@@ -11,6 +11,8 @@ var crowd_mat: ShaderMaterial
 var live_mat: ShaderMaterial
 var beat := 0.0                                            # how loud the crowd is, 0..1
 var clock := 0.0
+var back: MeshInstance3D                                   # the fourth side (CR-033). Behind the match camera; on a narrow screen that one goes back through the wall, so from there it is not shown
+const BACK_Z := 17.5
 var show := 99.0                                          # seconds since the last fireworks over the lake
 var party := true                                          # the switch for effects
 var spots: Array = []                                      # heads of the crowd: a phone flashes there after a great play
@@ -54,7 +56,8 @@ func build(id := "macau") -> Stage:
 	var f := _inst(pl, _sm("ground", g.merged({"tex": load("res://assets/env/court_%s.jpg" % id), "gloss": C.gloss, "wet": C.wet}))); f.position = Vector3(0, 0, 4.2)
 	var s := SphereMesh.new(); s.radius = 110; s.height = 220; s.radial_segments = 32; s.rings = 16; var sky := _inst(s, _sm("sky", {"top": C.top, "mid": C.mid, "low": C.low, "cloud": C.cloud, "stars": C.stars})); sky.position.y = -4.0; (sky.material_override as Material).render_priority = -10
 	var m := _mesh("res://assets/env/%s.stg" % id)
-	_inst(m.solid, _sm("env")); crowd_mat = _sm("crowd"); live_mat = _sm("live"); spots = m.spots
+	_inst(m.solid, _sm("env")); back = _inst(m.back, _sm("env")); process_priority = 10          # after the camera has moved
+	crowd_mat = _sm("crowd"); live_mat = _sm("live"); spots = m.spots
 	for k: Array in [["crowd", crowd_mat], ["live", live_mat]]:
 		if m.has(k[0]): _inst(m[k[0]], k[1]).custom_aabb = AABB(Vector3(-160, -5, -120), Vector3(320, 60, 160)) if k[0] == "live" else AABB()
 	if m.has("water"): _inst(m.water, _sm("water", {"pano": g.pano}))
@@ -81,4 +84,5 @@ func event(e: Dictionary) -> void:
 func _process(dt: float) -> void:
 	beat = maxf(beat * exp(-dt * 0.75), 0.0 if burning.is_empty() else 0.55); clock += dt; show += dt
 	if crowd_mat == null: return
+	var cam := get_viewport().get_camera_3d(); back.visible = cam != null and cam.global_position.z < BACK_Z
 	crowd_mat.set_shader_parameter("beat", beat); crowd_mat.set_shader_parameter("idle", clock); live_mat.set_shader_parameter("now", clock); live_mat.set_shader_parameter("gust", beat); live_mat.set_shader_parameter("show", show)

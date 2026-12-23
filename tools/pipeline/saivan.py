@@ -71,6 +71,6 @@ def build(E):
     for at, R, cols, ph in (((1.6, 6.3, -56), 2.2, ['#ffd873', '#fff3cf'], .0), ((-5.0, 5.6, -57), 1.8, ['#ff7d6e', '#ffc2a0'], .28), ((7.6, 5.7, -57), 1.8, ['#7fe3d6', '#dffcf4'], .50), ((-1.4, 4.6, -58), 1.4, ['#b79cff', '#efe6ff'], .72)): firework(E, V, at, R, cols, ph, q)
     S = [(x + dx, 0, -5.02, r.normal(0, .12), True) for x in (-6.6, -2.6, 2.4, 6.4) for dx in (-.34, .34) if r.random() < .9]; S += [(x + r.normal(0, .15), 0, -4.55, r.normal(0, .15), False) for x in (-8.6, -4.7, -.9, 1.0, 4.4, 8.2)]
     for sd in (-1, 1): S += [(sd * (10.6 + .6 * (i % 2)), 0, -2.4 + i * 1.45 + r.normal(0, .12), -sd * L + r.normal(0, .2), False) for i in range(7)]; S += [(sd * 11.75, 0, z, -sd * L, True) for z in (1.9, 2.5, 6.3)]
-    E.crowd(C, S, r); E.write('harbor', dict(solid=m.pack(), paving=W.pack(), signs=m.signs.pack(), fence=F.pack(), crowd=C.pack(), live=V.pack(), water=SEA.pack()), sg, C.spots)
+    import back; E.crowd(C, S, r); B = back.harbor(E, m, F, th, np.random.default_rng(91)); E.write('harbor', dict(solid=m.pack(), back=B.pack(), paving=W.pack(), signs=m.signs.pack(), fence=F.pack(), crowd=C.pack(), live=V.pack(), water=SEA.pack()), sg, C.spots)
     from env_themes import tex
     tex(E, 'deck', lambda x, y, g: np.where(((x * 4) % 1 < .012) | ((y * 4) % 1 < .012), 74., 122.)[..., None] * np.array([.95, .98, 1.02]) * (1 + .05 * np.kron(g.normal(0, 1, (4, 4)), np.ones((128, 128))))[..., None])

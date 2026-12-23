@@ -44,3 +44,4 @@ R1 原文保存在 commit `736e7ed`。以下同樣全部 **PROPOSED**。
 | CR-030 | [三個球場：由澳門真實地點重新設計](CR-030-TAP-SEAC.md)（狀態：已實作，Owner 驗收 PENDING） | ART、FX、UI | 只刪地畫、保留拼湊街景：仍然不像任何真實地方 | 三個球場的地面、全部場景、名稱及籃架配色，四個生涯關名 | `court_tex.py` 建置檢查；`spectacle` 加入 T3；取代 CR-028 的地畫及所有跑馬燈 |
 | CR-031 | [場邊觀眾重做](CR-031-CROWD.md)（狀態：已實作，Owner 觀感 PENDING） | ART | 只加細舊模型的格網：面數上升，衫腳仍然爛開、仍然沒有五官 | 全部觀眾、電單車騎士 | `spectacle` 加入身體完整性檢查；取代 CR-028 的觀眾模型 |
 | CR-032 | [重播鏡頭會避開擋路的人](CR-032-REPLAY-CAMERA.md)（狀態：已實作，Owner 觀感 PENDING） | CAM、UI | 播放中途切換角度：畫面跳動，看不清動作 | 重播的起始角度及高度 | `arc` 加入 R1、R2 |
+| CR-033 | [球場的第四面、大招特寫、天空接縫](CR-033-FOURTH-SIDE.md)（狀態：已實作，Owner 觀感 PENDING） | ART、CAM、PERF | 剔走三角形後出現破洞；窄畫面時圍牆擋住比賽 | 特寫鏡頭、三個球場的網格 | `spectacle` 加入 R1 至 R6 |
