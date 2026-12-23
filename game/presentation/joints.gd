@@ -14,12 +14,15 @@ var trunk := [Vector3.ZERO, Vector3.ZERO, Quaternion.IDENTITY, 0.1, 0.05, Quater
 var knee_a := [0.0, 0.0]
 var knee_on := false
 var knee_l := [Vector3.INF, Vector3.INF]              # knee from the hip, last shown, turned with the body
+var shin_l := [Vector3.INF, Vector3.INF]              # the way the shin pointed, the same
+const SHIN := 22.0                                    # rad/s: a knee in a sprint opens at 20 to 25
 var arm_z := [Vector3.ZERO, Vector3.ZERO]             # the way the forearm folds, seen from the chest
 var arm_u := [Vector3.ZERO, Vector3.ZERO]
 var swivel := [0.0, 0.0]
 var twist := [0.0, 0.0]
 var top := 9.0                                       # the fastest a hand travels past the body, m/s; a throw is quicker
 var hand_l := [Vector3.INF, Vector3.INF]              # hand from the hips, last shown, turned with the body
+var elbow_l := [Vector3.INF, Vector3.INF]             # and the elbow
 
 static func _frame(x: Vector3, y: Vector3) -> Quaternion: return Basis(x, y, x.cross(y)).orthonormalized().get_rotation_quaternion()
 
@@ -47,15 +50,28 @@ func leg(an: Animator, k: int, dt: float) -> void:
 					var ny := clampf((high - kn.y) / lb, -1.0, 1.0); var hz := Vector2(a.x - kn.x, a.z - kn.z).normalized() * sqrt(1.0 - ny * ny); a = kn + Vector3(hz.x, ny, hz.y) * lb
 				u = (a - h).normalized(); var e2 := kn - h; e2 -= u * e2.dot(u)
 				if e2.length() > 0.02: bend = e2.normalized(); axis = (-u).cross(bend).normalized()
+		if i == 0 and shin_l[k] != Vector3.INF:          # nor does the shin turn over in one frame when the foot passes under the hip (CR-047)
+			var s0: Vector3 = yaw * (shin_l[k] as Vector3); var s1 := (a - kn).normalized(); var go := s0.angle_to(s1); var lo := an.model.ankle
+			if go > SHIN * dt and go < 3.1 and (a.y > lo + 0.03 or kn.y + s0.y * lb > lo + 0.05):
+				var s2 := s0.slerp(s1, SHIN * dt / go).normalized(); var th := (kn - h).normalized(); var fold_ := s2 - th * s2.dot(th)
+				if fold_.dot(_neutral(g[0], th)) > 0.0: s2 = (s2 - _neutral(g[0], th) * fold_.dot(_neutral(g[0], th))).normalized()          # a knee does not bend forwards
+				a = kn + s2 * lb
+				if a.y < lo + 0.03 and kn.y - lo - 0.03 < lb:          # still on its way: over the floor, not along it
+					var ny := clampf((lo + 0.03 - kn.y) / lb, -1.0, 1.0); var hz := Vector2(a.x - kn.x, a.z - kn.z); hz = (hz.normalized() if hz.length() > 0.02 else Vector2(sin(an.face_now), cos(an.face_now)) * -1.0) * sqrt(1.0 - ny * ny); a = kn + Vector3(hz.x, ny, hz.y) * lb
+				u = (a - h).normalized(); var e3 := kn - h; e3 -= u * e3.dot(u)
+				if e3.length() > 0.02: bend = e3.normalized(); axis = (-u).cross(bend).normalized()
 		gp[l + 1] = kn; gp[l + 2] = a; g[l] = _frame(axis, (h - kn).normalized()); g[l + 1] = _frame(axis, (kn - a).normalized())
 		if i == 5: break
 		var t := g[l + 1].inverse() * (fq * Vector3(0, 0, 1)); var up := asin(clampf(t.y, -1.0, 1.0)) - DORSI
 		if up <= 0.002: break
+		if a.y > an.model.ankle + 0.05:          # a foot in the air turns at the ankle, the leg stays as it is (CR-047)
+			var fr := Quaternion(axis, (atan2(t.y, t.z) if t.y > 0.0 else asin(clampf(t.y, -1.0, 1.0))) - DORSI) * fq          # past a right angle the sine comes down again
+			if a.y + (fr * an.rest[19 + k]).y > 0.02: fq = fr; break
 		var ball := a + fq * an.rest[19 + k]; fq = Quaternion(axis, up) * fq; a = ball - fq * an.rest[19 + k]          # the heel comes up, the ball of the foot stays
 	var down := -1.02 - asin(clampf((g[l + 1].inverse() * (fq * Vector3(0, 0, 1))).y, -1.0, 1.0)); if down > 0.0: fq = Quaternion(axis, -down) * fq          # toes point down 58 degrees at most
 	var o := g[l + 1].inverse() * fq * Vector3(0, 0, 1); var ya := atan2(o.x * s, o.z)
 	if o.y < 0.93 and (ya > TOE_OUT or ya < TOE_IN): fq = Quaternion(g[l + 1] * Vector3.UP, (clampf(ya, TOE_IN, TOE_OUT) - ya) * s) * fq
-	g[l + 2] = fq; knee_l[k] = yaw.inverse() * (gp[l + 1] - h)
+	g[l + 2] = fq; knee_l[k] = yaw.inverse() * (gp[l + 1] - h); shin_l[k] = yaw.inverse() * (gp[l + 2] - gp[l + 1]).normalized()
 
 ## Where a knee points when the thigh goes along u and nothing is turned.
 static func _neutral(pel: Quaternion, u: Vector3) -> Vector3:
@@ -100,7 +116,11 @@ func arm(an: Animator, k: int, dt: float, hold: bool) -> void:
 					if b < best - 0.01: best = b; want = q * i * 0.2
 				if best <= 0.0: break
 		swivel[k] = move_toward(turn0, want, dt * 28.0)
+		var e0 := e
 		if absf(swivel[k]) > 0.001: e = e.rotated(u, swivel[k])
+		if elbow_l[k] != Vector3.INF and la * sa > 0.03:          # it goes round from where it was seen last, no faster than a hand: with the hand near the shoulder the way to fold turns over at once (CR-047)
+			var o := gp[0] + yaw * (elbow_l[k] as Vector3) - sh; o -= u * o.dot(u)
+			if o.length() > 0.03: o = o.normalized(); var most := maxf(top, 9.0) * dt / (la * sa); e = o.rotated(u, clampf(o.signed_angle_to(e, u), -most, most))
 		var el := sh + u * la * ca + e * la * sa; var ua := (el - sh).normalized(); var fa := (w - el).normalized()
 		# the fold of the elbow; for a straight arm there is none, then it is carried along and gives way to the hand
 		var z := fa - ua * fa.dot(ua); var bent := smoothstep(0.12, 0.45, z.length())
@@ -123,10 +143,10 @@ func arm(an: Animator, k: int, dt: float, hold: bool) -> void:
 		if not hold or pass_ == 2 or hand.angle_to(hq) < 0.02: break
 		# the palm stays on the ball although the hand could not turn as far as it was asked to
 		var ball := w + hq * Vector3(0.085 * hs * s, -(Court.R + 0.012), 0); gp[a + 2] = ball - hand * Vector3(0.085 * hs * s, -(Court.R + 0.012), 0)
-		hq = hand; if absf(swivel[k]) > 0.001: gp[a + 1] = sh + u * la * ca + e.rotated(u, -swivel[k]) * la * sa          # the next pass turns it again
+		hq = hand; gp[a + 1] = sh + u * la * ca + e0 * la * sa          # the next pass turns it again
 
 func _seen(an: Animator, k: int) -> void:
-	hand_l[k] = Quaternion(Vector3.UP, -an.face_now) * (an.gp[8 if k == 0 else 12] - an.gp[0])
+	var q := Quaternion(Vector3.UP, -an.face_now); hand_l[k] = q * (an.gp[8 if k == 0 else 12] - an.gp[0]); elbow_l[k] = q * (an.gp[7 if k == 0 else 11] - an.gp[0])
 
 func _bad(inv: Quaternion, mir: Vector3, u: Vector3, e: Vector3, ca: float, sa: float, la: float, sh: Vector3, w: Vector3) -> float:
 	var ua := u * ca + e * sa; var fa := (w - sh - ua * la).normalized(); var be := fa - ua * fa.dot(ua)
@@ -165,5 +185,19 @@ func _apart(an: Animator) -> void:
 
 func solve(an: Animator, dt: float, hold: Array) -> void:
 	var hs := an.model.height / 1.85; trunk = [an.gp[0], an.gp[3], an.g[2], CLEAR * hs, 0.05 * hs, an.g[1], an.gp[2].y]; _apart(an)
-	for k in 2: leg(an, k, dt); arm(an, k, dt, hold[k]); _seen(an, k)
+	for k in 2: leg(an, k, dt)
+	_shins(an, hs)
+	for k in 2: arm(an, k, dt, hold[k]); _seen(an, k)
 	knee_on = true
+
+## The limits on speed can bring two shins together again that were kept apart before: the leg that is off the floor swings out from the hip by what is lacking (CR-047).
+func _shins(an: Animator, hs: float) -> void:
+	var gp := an.gp; var g := an.g; var gap := 9.0; var at := Vector3.ZERO
+	for i in 5:
+		var t := i * 0.25; var q := gp[14].lerp(gp[15], t); var d := Animator._near(q, gp[17], gp[18]); if d < gap: gap = d; at = q
+		q = gp[17].lerp(gp[18], t); d = Animator._near(q, gp[14], gp[15]); if d < gap: gap = d; at = q
+	var k: int = 0 if gp[15].y > gp[18].y else 1; var l := 13 if k == 0 else 16; var lack := 0.082 * hs - gap; var up := smoothstep(0.01, 0.05, gp[l + 2].y - an.model.ankle)
+	if lack <= 0.0 or up <= 0.0: return
+	var q := Quaternion(g[0] * Vector3(0, 0, 1), minf(lack * 1.15 / maxf(at.distance_to(gp[l]), 0.25), 0.16) * up * (1.0 if k == 0 else -1.0))
+	for i in [1, 2]: gp[l + i] = gp[l] + q * (gp[l + i] - gp[l])
+	for i in 3: g[l + i] = q * g[l + i]

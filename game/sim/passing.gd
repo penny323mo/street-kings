@@ -30,7 +30,7 @@ static func choose(m: MatchSim, p: PlayerSim, to: PlayerSim, kind: int) -> Strin
 
 static func ready(m: MatchSim, p: PlayerSim) -> void:
 	var to := m.players[p.info.to]; var st := choose(m, p, to, p.info.kind); var r := (to.pos - p.pos).dot(p.right())
-	p.info["st"] = st; p.info["s"] = 1.0 if r >= 0.0 else -1.0; p.info["rel"] = TICKS.get(st, 7); p.act_len = int(p.info.rel) + 11
+	p.info["st"] = st; p.info["s"] = 1.0 if r >= 0.0 else -1.0; p.info["rel"] = TICKS.get(st, 7) + (3 if st == "over" and m.bstate == MatchSim.B.DRIBBLE else 0); p.act_len = int(p.info.rel) + 11
 
 ## The way he faces while he throws: at the man, half towards him, or anywhere but at him.
 static func look(m: MatchSim, p: PlayerSim) -> float:
@@ -40,7 +40,7 @@ static func look(m: MatchSim, p: PlayerSim) -> float:
 static func hold(p: PlayerSim, u: float) -> Vector3:
 	var h: float = p.data.height; var s: float = p.info.get("s", 1.0)
 	match p.info.get("st", "chest"):
-		"over": return Vector3(0.0, h * 0.99, lerpf(0.34, 0.38, u))
+		"over": return Vector3(0.0, h * 0.99, lerpf(0.27, 0.31, u))
 		"one": return Vector3(lerpf(0.04, 0.32, u * u) * s, h * 0.66, lerpf(0.30, 0.42, u))
 		"nolook": return Vector3(lerpf(0.06, 0.45, u) * s, h * 0.63, lerpf(0.33, 0.28, u))
 		"behind": var a := round_back(p, u); return Vector3(sin(a) * lerpf(0.38, 0.34, u), h * lerpf(0.55, 0.50, u), cos(a) * lerpf(0.38, 0.34, u))          # round the back, away from the man in front

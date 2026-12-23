@@ -234,7 +234,7 @@ static func _ready(m: MatchSim, p: PlayerSim) -> void:
 		p.info["feet"] = p.pos
 		_choose_finish(m, p)
 		if p.act == Act.SHOT: p.info["fresh"] = m.bstate == B.HELD and not m.dribble_used; m.bstate = B.HELD; m.dribble_used = true; m.hold_blend = _gather(m, p)
-	elif p.act == Act.PASS: Passing.ready(m, p); m.bstate = B.HELD; m.dribble_used = true; m.hold_blend = 9 if p.info.st == "over" else 6
+	elif p.act == Act.PASS: Passing.ready(m, p); m.bstate = B.HELD; m.dribble_used = true; m.hold_blend = int(p.info.rel) - 1 if p.info.st == "over" else 6
 	elif p.act in PlayerSim.DRIBBLES: _launch_move(m, p)
 
 # ---------------------------------------------------------------- finishing
