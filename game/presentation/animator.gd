@@ -251,8 +251,8 @@ func _weigh(m: MatchSim, p: PlayerSim, face: float, dt: float, has: bool) -> voi
 	if p.air: sink = 0.0; sink_v = 0.0
 	var f := Vector2(sin(face), cos(face)); tip_l = Vector2(tip.dot(Vector2(-f.y, f.x)), tip.dot(f))
 
-## Two bodies cannot be in one place (CR-035 W9). The feet are kept apart by the simulation, but two men who both lean forward meet with chests and heads: there each gives way at the waist, the lighter one more,
-## and comes back when there is space again. Works on what was drawn last, so it takes a few frames, like a man who feels the other one.
+## Two bodies cannot be in one place (CR-035 W9). The feet are kept apart by the simulation, but two men who both lean forward meet with chests and heads: there each gives way at the waist, the lighter one more
+## (a man who is falling cannot: the other one does it all, CR-043), and comes back when there is space again. Works on what was drawn last, so it takes a few frames, like a man who feels the other one.
 var room := Vector2.ZERO                    # how far his trunk gives way, over the floor, rad
 const HEAD := 0.105
 static func thick(p: PlayerSim) -> float: return 0.135 + 0.0004 * p.mass
@@ -262,8 +262,8 @@ static func make_room(an: Array, ps: Array, dt: float) -> void:
 	for i in n:
 		for j in range(i + 1, n):
 			var p: PlayerSim = ps[i]; var q: PlayerSim = ps[j]; var x: Animator = an[i]; var y: Animator = an[j]; var u := q.pos - p.pos
-			if u.length_squared() > 2.0 or x.gp.is_empty() or y.gp.is_empty() or p.act == Act.FALL or q.act == Act.FALL: continue
-			u = u.normalized() if u.length() > 0.01 else Vector2.RIGHT; var near := clampf((p.vel - q.vel).dot(u) * 0.05, 0.0, 0.16)          # he sees him come and braces
+			if u.length_squared() > 2.0 or x.gp.is_empty() or y.gp.is_empty() or p.act == Act.FALL and q.act == Act.FALL: continue
+			u = u.normalized() if u.length() > 0.01 else Vector2.RIGHT; var near := clampf((p.vel - q.vel).dot(u) * 0.075, 0.0, 0.22)          # he sees him come and braces
 			for turn in 2:
 				var a: Animator = x if turn == 0 else y; var b: Animator = y if turn == 0 else x; var pa: PlayerSim = p if turn == 0 else q; var pb: PlayerSim = q if turn == 0 else p; var ia := i if turn == 0 else j; var ib := j if turn == 0 else i; var d := u if turn == 0 else -u
 				for k in [2, 3, 4]:
@@ -278,12 +278,12 @@ static func make_room(an: Array, ps: Array, dt: float) -> void:
 					if absf(lat) >= r: continue
 					var miss := sqrt(r * r - lat * lat) - rel.dot(d) + near
 					if miss <= 0.0: space[ia] = minf(space[ia], -miss); space[ib] = minf(space[ib], -miss); continue
-					var wa := pb.mass / (pa.mass + pb.mass); var ta := -d * miss * wa / maxf(h - a.gp[0].y, 0.22); var tb := d * miss * (1.0 - wa) / maxf(h - b.gp[0].y, 0.22)
+					var wa := 0.0 if pa.act == Act.FALL else (1.0 if pb.act == Act.FALL else pb.mass / (pa.mass + pb.mass)); var ta := -d * miss * wa / maxf(h - a.gp[0].y, 0.22); var tb := d * miss * (1.0 - wa) / maxf(h - b.gp[0].y, 0.22)
 					if ta.length() > push[ia].length(): push[ia] = ta
 					if tb.length() > push[ib].length(): push[ib] = tb
 	for i in n:
 		var a: Animator = an[i]
-		if push[i] != Vector2.ZERO: a.room = (a.room + push[i] * (1.0 - exp(-dt * lerpf(32.0, 90.0, smoothstep(0.06, 0.20, push[i].length()))))).limit_length(0.75)
+		if push[i] != Vector2.ZERO: a.room = (a.room + push[i] * (1.0 - exp(-dt * lerpf(36.0, 150.0, smoothstep(0.05, 0.16, push[i].length()))))).limit_length(0.75)
 		else: a.room = a.room.move_toward(Vector2.ZERO, dt * clampf((space[i] - 0.01) * 9.0, 0.0, 2.2))
 
 func _body(m: MatchSim, p: PlayerSim, pos: Vector3, face: float, ball: Vector3, dt: float, has: bool) -> void:
