@@ -21,10 +21,11 @@ static func _mesh(path: String) -> Dictionary:
 	var n := b.decode_u32(4); var hd: Dictionary = JSON.parse_string(b.slice(8, 8 + n).get_string_from_utf8()); var o := 8 + n; var out := {}
 	for k: String in hd.surfaces:
 		var s: Dictionary = hd.surfaces[k]; var nv := int(s.nv); var a := []; a.resize(Mesh.ARRAY_MAX)
-		a[Mesh.ARRAY_VERTEX] = b.slice(o + int(s.v), o + int(s.v) + nv * 12).to_vector3_array(); a[Mesh.ARRAY_NORMAL] = b.slice(o + int(s.n), o + int(s.n) + nv * 12).to_vector3_array(); a[Mesh.ARRAY_TEX_UV] = b.slice(o + int(s.uv), o + int(s.uv) + nv * 8).to_vector2_array()
+		a[Mesh.ARRAY_VERTEX] = b.slice(o + int(s.v), o + int(s.v) + nv * 12).to_vector3_array(); a[Mesh.ARRAY_TEX_UV] = b.slice(o + int(s.uv), o + int(s.uv) + nv * 8).to_vector2_array()
 		var c := PackedColorArray(); c.resize(nv); var q := o + int(s.c)
 		for i in nv: c[i] = Color8(b[q + i * 4], b[q + i * 4 + 1], b[q + i * 4 + 2])
 		a[Mesh.ARRAY_COLOR] = c; a[Mesh.ARRAY_INDEX] = b.slice(o + int(s.i), o + int(s.i) + int(s.ni) * 4).to_int32_array()
+		if s.has("n"): a[Mesh.ARRAY_NORMAL] = b.slice(o + int(s.n), o + int(s.n) + nv * 12).to_vector3_array()
 		var how := 0
 		if s.has("x"): a[Mesh.ARRAY_CUSTOM0] = b.slice(o + int(s.x), o + int(s.x) + nv * 12).to_float32_array(); how = Mesh.ARRAY_CUSTOM_RGB_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT
 		var m := ArrayMesh.new(); m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a, [], {}, how); out[k] = m

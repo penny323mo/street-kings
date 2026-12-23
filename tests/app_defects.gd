@@ -28,9 +28,16 @@ func fresh() -> void:
 	if main: main.queue_free(); paused = false; await frames()
 	SaveGame.path = "user://test_defects.json"; _wipe(); SaveGame.load_all(); main = Main.new(); root.add_child(main); await frames(); log.n = 0
 func _go() -> void:
-	await _touch(); await _saves(); await _hide(); await _streak(); await _store(); _backups(); _versions(); _cut_codes(); await _coach(); await _call(); await _copy(); await _back()
+	await _touch(); await _effects(); await _saves(); await _hide(); await _streak(); await _store(); _backups(); _versions(); _cut_codes(); await _coach(); await _call(); await _copy(); await _back()
 	OS.remove_logger(log); print("app_defects: %d passed, %d failed" % [passed, fails]); quit(1 if fails else 0)
 
+# ---------------------------------------------------------------- 0 the switch for effects holds from the first moment of a match, for the fireworks by the lake too
+func _effects() -> void:
+	for on: bool in [false, true]:
+		await fresh(); SaveGame.data.settings.fx = on; main.start_match({"kind": "quick", "home": ["lok"], "away": ["mika"], "level": 0, "time": 300, "target": 21, "court": "harbor", "seed": 1}); main.run.set_physics_process(false); main.set_physics_process(false)
+		main.stage.event({"type": "GAME_OVER"}); ok(main.view.fx.on == on and (main.stage.show < 1.0) == on, "0 effects %s: fireworks %s" % [on, main.stage.show < 1.0])
+		SaveGame.data.settings.fx = not on; main.apply_settings(); ok(main.stage.party != on, "0 the switch works during a match")
+	SaveGame.data.settings.fx = true; clean("0 effects")
 # ---------------------------------------------------------------- 1 touch
 func finger(b: String, down: bool, id := 3) -> void: var e := InputEventScreenTouch.new(); e.index = id; e.position = main.touch.spots()[b][0]; e.pressed = down; main.touch._input(e)
 func passes() -> bool: var it := Intent.new(); main.touch.fill(it, Vector2.ZERO, main.input); return it.pass_ball

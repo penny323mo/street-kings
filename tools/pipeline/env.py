@@ -122,7 +122,7 @@ def write(id_, surf, sg, spots=()):
     for k, p in surf.items():
         q = dict(nv=len(p['v']), ni=len(p['i']))
         for a, t in (('v', '<f4'), ('n', '<f4'), ('uv', '<f4'), ('x', '<f4')):
-            if a not in p: continue
+            if a not in p or a == 'n' and k in ('solid', 'crowd', 'live'): continue          # their light is baked into the colours: no shader reads a normal there
             q[a] = len(b); b += p[a].astype(t).tobytes()
         q['c'] = len(b); b += np.c_[(p['c'] * 255).round().astype('u1'), np.full(len(p['c']), 255, 'u1')].tobytes(); q['i'] = len(b); b += p['i'].astype('<i4').tobytes(); H['surfaces'][k] = q; assert np.isfinite(p['v']).all()
     h = json.dumps(H).encode(); h += b' ' * (-len(h) % 4); open(G + f'env/{id_}.stg', 'wb').write(b'STG1' + struct.pack('<I', len(h)) + h + b); sg.im.save(G + f'env/{id_}_signs.png'); print(id_, {k: v['ni'] // 3 for k, v in H['surfaces'].items()}, len(b) // 1024, 'KB')
