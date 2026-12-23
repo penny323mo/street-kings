@@ -47,7 +47,7 @@ var orbit := -1.0                        # >= 0 shows the winner
 var thumb := 0.0                         # where the buttons are: 1 right, -1 left, 0 none on the screen
 var orbit_in := -1.0                     # that long until it does: a winning basket is seen first
 var ball_rot := Basis.IDENTITY
-var cine := {}                           # highlight being replayed: {tick, who}
+var cine := {}                           # highlight being replayed: {tick, who, side: where its camera begins}
 var cine_t := 0.0
 var auto := AutoQuality.new()            # lowers the picture when frames stay late
 
@@ -142,8 +142,7 @@ func _camera(bp: Vector3, dt: float) -> void:
 	cam.fov = lerpf(cam.fov, FOV - 18.0 * lean, 1.0 - exp(-dt * 30.0))
 	if orbit_in >= 0.0: orbit_in -= dt; if orbit_in < 0.0: orbit = 0.0
 	if not cine.is_empty():                                  # low replay camera that swings around the play
-		cine_t += dt; var w := chars[cine.who].position; var c := Vector3(lerpf(w.x, bp.x, 0.4), 0, lerpf(w.z, bp.z, 0.4)); var an: float = (0.95 if int(cine.tick) % 2 else -0.95) * (1.0 - 0.10 * cine_t)
-		var at := c + Vector3(sin(an) * 5.4, 1.35, cos(an) * 5.4); var lk := Vector3(c.x, lerpf(1.3, clampf(bp.y, 0.8, 3.2), 0.5), c.z); at.z = maxf(at.z, -1.0)
+		cine_t += dt; var line := Replay.camera(chars[cine.who].position, bp, cine.get("side", [0.95 if int(cine.tick) % 2 else -0.95, 0.0])[0], cine_t, cine.get("side", [0.0, 0.0])[1]); var at: Vector3 = line[0]; var lk: Vector3 = line[1]
 		if cine_t <= dt * 1.5: cam_pos = at; cam_look = lk
 		cam_pos = cam_pos.lerp(at, 1.0 - exp(-dt * 4.0)); cam_look = cam_look.lerp(lk, 1.0 - exp(-dt * 7.0))
 	elif orbit >= 0.0:

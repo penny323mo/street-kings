@@ -67,7 +67,7 @@ func _finale() -> void:
 		ok(is_equal_approx(Engine.time_scale, 1.0), "B3 time runs normally again")
 	var keep := main.run.rec; keep.marks.append({"tick": 200, "v": 9.0, "k": "basket", "win": true, "who": 0}); main.play_highlights(keep, main.screens.ctx, "macau", [keep.marks[-1]]); await process_frame; ok(main.screens.current == "clip", "B3 a replay is on the screen")
 	main.start_match({"kind": "quick", "home": ["lok"], "away": ["mika"], "level": 1, "court": "macau", "rules": RuleSet.make("street")}); await process_frame; ok(main.show_rec == null and not main.demo and main.run.play_until < 0 and main.run.sim.n == 1, "B3 a new match can start from there")
-	await _advice(); await _camera(); await _guard()
+	await _advice(); await _camera(); await _replays(); _guard()
 	main.free(); DirAccess.remove_absolute(ProjectSettings.globalize_path(SaveGame.path))
 	for x: String in SaveGame.COPIES: if FileAccess.file_exists(SaveGame.path + x): DirAccess.remove_absolute(ProjectSettings.globalize_path(SaveGame.path + x))
 
@@ -94,6 +94,20 @@ func _camera() -> void:
 	SaveGame.data.settings.flip = false
 
 # ---------------------------------------------------------------- A6
+## CR-032: nobody stands between the camera and the man of a highlight. Six matches, their six best moments each; what is hidden from the usual side and from the chosen one.
+func _replays() -> void:
+	var usual := []; var chosen := []; var moved := 0; var gone := 0
+	for sd in 6:
+		var run := MatchRunner.new(); root.add_child(run); run.set_physics_process(false); var o := [0, 3, 5, 1, 2, 4]; run.start(o.slice(0, 3).map(func(i: int) -> Dictionary: return Roster.LIST[i]), o.slice(3).map(func(i: int) -> Dictionary: return Roster.LIST[i]), [3, 3, 3, 3, 3, 3], 70 + sd, {"target": 11})
+		while run.sim.phase != MatchSim.Phase.OVER and run.sim.tick < 20000: run.tick()
+		for i in 60: run.tick()
+		var again := run.rec.sim_at(run.sim.tick / 2 / Replay.STEP * Replay.STEP); for p in again.players: gone += int(run.rec._at(again.tick, 1 + p.id).distance_to(Vector3(p.pos.x, p.y, p.pos.y)) > 0.01)
+		for m: Dictionary in run.rec.best(6): var side := run.rec.best_side(m); usual.append(run.rec.hidden(m, 0.95 if int(m.tick) % 2 else -0.95)); chosen.append(run.rec.hidden(m, side[0], side[1])); moved += int(usual[-1] != chosen[-1])
+		run.free()
+	var mean := func(a: Array) -> float: return a.reduce(func(x: float, y: float) -> float: return x + y, 0.0) / a.size()
+	ok(gone == 0, "R1 the noted places are those of the replay", "%d wrong" % gone)
+	ok(usual.size() >= 24 and mean.call(chosen) <= 0.12 and chosen.max() <= 0.45, "R2 the man of a replay is in the open", "hidden %.0f %% of the time, worst %.0f %% (from the usual side %.0f and %.0f), %d of %d moved" % [100.0 * mean.call(chosen), 100.0 * chosen.max(), 100.0 * mean.call(usual), 100.0 * usual.max(), moved, usual.size()])
+
 ## An attacker with the ball plays against the player's man for eight seconds, through the real input: GUARD held, nothing pressed, or the stick pushed as well.
 func _guard() -> void:
 	var share := {}; var gap := {}

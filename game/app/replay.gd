@@ -6,10 +6,11 @@ var setup := {}                            # home, away, seed, opts
 var log := PackedFloat64Array()
 var n := 0
 var ticks := 0
+var path := PackedFloat32Array()           # every sixth tick: the ball, then x, height and z of everybody; tells the camera of a replay who stands in its way
 var marks: Array = []                      # {tick, v: weight, k: key of its name in text.gd (mark.*), win, who}
 
 func begin(home: Array, away: Array, seed_: int, opts: Dictionary) -> void:
-	setup = {"home": home.duplicate(true), "away": away.duplicate(true), "seed": seed_, "opts": opts.duplicate()}; n = home.size() + away.size(); log.clear(); marks.clear(); ticks = 0
+	setup = {"home": home.duplicate(true), "away": away.duplicate(true), "seed": seed_, "opts": opts.duplicate()}; n = home.size() + away.size(); log.clear(); path.clear(); marks.clear(); ticks = 0
 func record(its: Array) -> void:
 	for it: Intent in its:
 		var b := int(it.sprint) | int(it.shoot) << 1 | int(it.pass_ball) << 2 | int(it.guard) << 3 | int(it.call_screen) << 4 | int(it.alert) << 5 | int(it.ult) << 6
@@ -19,6 +20,37 @@ func intents(t: int, its: Array) -> void:                       # t counts from 
 	for i in n:
 		var o := (t * n + i) * W; var it: Intent = its[i]; var b := int(log[o + 2]); it.move = Vector2(log[o], log[o + 1]); it.sprint = b & 1; it.shoot = b & 2; it.pass_ball = b & 4; it.guard = b & 8; it.call_screen = b & 16; it.alert = b & 32; it.ult = b & 64
 		it.pass_kind = int(log[o + 3]); it.pass_to = int(log[o + 4]); it.skill = int(log[o + 5]); it.sub_ms = log[o + 6]
+const STEP := 6
+func trace(s: MatchSim) -> void:
+	if s.tick % STEP: return
+	var row := PackedFloat32Array([s.ball.pos.x, s.ball.pos.y, s.ball.pos.z]); for p in s.players: row.append_array([p.pos.x, p.y, p.pos.y])
+	while path.size() <= s.tick / STEP * row.size(): path.append_array(row)
+func _at(tick: int, i: int) -> Vector3: var o := (clampi(tick / STEP, 0, path.size() / (3 + 3 * n) - 1) * (1 + n) + i) * 3; return Vector3(path[o], path[o + 1], path[o + 2])          # 0 the ball, then the players
+const SIDES := [0.95, -0.95, 0.60, -0.60, 1.25, -1.25, 0.28, -0.28]
+## Where the camera of a replay stands and looks, seconds after the clip began; `side`: the angle it starts from, `rise`: how much higher than usual, to look over somebody. match_view.gd follows the same line.
+static func camera(who: Vector3, ball: Vector3, side: float, sec: float, rise := 0.0) -> Array:
+	var c := Vector3(lerpf(who.x, ball.x, 0.4), 0, lerpf(who.z, ball.z, 0.4)); var an := side * (1.0 - 0.10 * sec); var at := c + Vector3(sin(an) * 5.4, 1.35 + rise, cos(an) * 5.4); at.z = maxf(at.z, -1.0); return [at, Vector3(c.x, lerpf(1.3, clampf(ball.y, 0.8, 3.2), 0.5), c.z)]
+## How much of the man of a highlight is hidden from that side: 0 nothing. The moment itself counts most, somebody close to the camera hides everything.
+func hidden(m: Dictionary, side: float, rise := 0.0) -> float:
+	var sum := 0.0; var all := 0.0
+	for t in range(-110, 50, STEP):
+		var tick: int = m.tick + t; var who := _at(tick, 1 + m.who); var cam: Vector3 = camera(who, _at(tick, 0), side, (t + 135) / 60.0, rise)[0]; var w := 5.0 if absi(t) <= 24 else 1.0; all += w
+		var way := who + Vector3(0, 1.0, 0) - cam; var l := way.length(); var worst := 0.0
+		for i in n:
+			if i == int(m.who): continue
+			var d := _at(tick, 1 + i) + Vector3(0, 1.0, 0) - cam; var along := d.dot(way) / l; var off := Vector2(d.x, d.z).distance_to(Vector2(way.x, way.z) * along / l)
+			if cam.y + way.y * along / l > cam.y + d.y + 0.95: continue          # over his head
+			if along > 0.2 and along < l - 0.45: worst = maxf(worst, clampf((0.62 - off) / 0.30, 0.0, 1.0)); if along < 2.4: worst = maxf(worst, clampf((1.5 - off) / 0.5, 0.0, 1.0))
+		sum += w * worst
+	return sum / all
+## -> [side, rise] with the clearest view; the usual one when there is little to win.
+func best_side(m: Dictionary) -> Array:
+	var out := [SIDES[0] if int(m.tick) % 2 else SIDES[1], 0.0]
+	if path.is_empty() or not m.has("who"): return out
+	var low := hidden(m, out[0]) - 0.04
+	for up: float in [0.0, 1.5]:
+		for s: float in SIDES: var h := hidden(m, s, up) + 0.03 * up; if h < low - 0.005: low = h; out = [s, up]
+	return out
 func note(e: Dictionary, s: MatchSim) -> void:
 	var v := 0.0; var k := ""; var win := false
 	match e.type:
