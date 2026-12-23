@@ -10,6 +10,7 @@ var hit_board := false
 var hit_floor := false
 var hit_speed := 0.0
 var invalid := false
+var netted := false                # a basket: the cords hold the ball until it has dropped out of them
 
 static func d_rim(p: Vector3) -> float:
 	var r := sqrt(p.x * p.x + p.z * p.z) - Court.RIM_C
@@ -49,7 +50,11 @@ func _rub(n: Vector3, blow: float, mu: float) -> void:
 	vel += n * blow
 	if l > 1e-4: var dv := -slip * minf(GRIP, mu * blow / l); vel += dv; rot -= n.cross(dv) * 1.5 / Court.R
 
+const NET_END := 2.62; const CORDS := 11.0
 func step(dt: float) -> void:
+	if netted:
+		if pos.y < NET_END or pos.y > Court.HOOP_Y + 0.1 or Vector2(pos.x, pos.z).length() > 0.3: netted = false
+		else: var f := exp(-CORDS * dt); vel = Vector3(vel.x * f, -0.4 + (vel.y + 0.4) * f, vel.z * f)          # a slam is braked, a soft one slips through
 	var left := dt
 	var it := 0
 	while left > 1e-7:

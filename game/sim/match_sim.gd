@@ -200,7 +200,7 @@ func violation(why: String) -> void:
 func dead(_why: String) -> void:
 	if clock_pending: _end_period(); return            # the last play is over
 	if last_play and next_offense != offense: _end_period(); return
-	phase = Phase.DEAD; phase_t = 0; shot_pending = false
+	phase = Phase.DEAD; phase_t = 0; shot_pending = false; picker = -1; tossed = false
 	if _drop(): pass
 	elif bstate != B.SCORING: bstate = B.DEAD
 	owner = -1; passing = {}; _pick_wings()
@@ -247,15 +247,61 @@ func foul(by: PlayerSim, on: PlayerSim, _shooting := false) -> void:
 		call_point()
 	dead("FOUL")
 
+## Play has stopped: the nearest man goes for the ball, takes it out of the air or off the floor and throws it out to whoever starts the next attack. It never flies there by itself (CR-038).
+var picker := -1
+var tossed := false
+const THROW := 34                        # ticks after the whistle before he throws: the net and the cheer first
+const FETCH_MAX := 45                    # ticks of the check after which it is thrown from where it is
+func _fetch() -> void:
+	if owner < 0 and (picker < 0 and phase_t >= 2 or phase_t % 8 == 7):          # looked at again until somebody has it: the best man may have been in the air
+		var best := 99.0; var h := handler(next_offense if phase == Phase.DEAD else offense); var who := -1; var at := Court.flat(ball.pos + ball.vel * 0.25)
+		for p in players:
+			if p == h or p.air or p.busy(): continue
+			var d := p.pos.distance_to(at) + at.distance_to(check_spot(p)) * 0.5 + (2.0 if matchup(p) == h else 0.0) - (1.5 if p.id == picker else 0.0)          # near the ball, and with little to walk afterwards; not the man who has to guard the start
+			if d < best: best = d; who = p.id
+		if who >= 0: picker = who
+	if picker < 0: return
+	var q := players[picker]
+	if owner == picker:
+		var to := BallPlay.hold_point(q)
+		if hold_blend > 0: hold_blend -= 1; to = BallPlay._bring_in(self, q, to, 1.0 / (hold_blend + 1.0))
+		ball.pos = to; ball.vel = Vector3.ZERO
+	elif not q.busy() and not q.air and q.pos.distance_to(Court.flat(ball.pos)) < 0.75 + ball.vel.length() * 0.03 and ball.pos.y > 0.15 and ball.pos.y < q.data.height + 0.25:
+		owner = picker; last_touch = picker; bstate = B.DEAD; hold_blend = 6; ball.netted = false
+
+## The ball from the floor to the hands of the man who starts: fetched, thrown, held. Runs through the end of one play and the check of the next.
+func _bring() -> void:
+	var h := handler(next_offense if phase == Phase.DEAD else offense); var hold := BallPlay.hold_point(h)
+	if not tossed:
+		if tick > 5: _fetch()
+		if owner >= 0 and hold_blend == 0 and not h.busy() and not h.air and phase_t + (0 if phase == Phase.DEAD else DEAD_TICKS) >= THROW or phase == Phase.CHECK and (picker < 0 and (tick < 5 or players.size() == 1 or phase_t > 30) or phase_t > FETCH_MAX):
+			tossed = true; owner = -1; info_toss = {"from": ball.pos, "t": 0, "T": clampi(roundi(ball.pos.distance_to(hold) * 4.4), 14, TOSS), "arc": minf(ball.pos.distance_to(hold) * 0.12, 0.7)}
+		return
+	if owner != h.id:
+		info_toss.t += 1
+		var u: float = float(info_toss.t) / info_toss.T; var a: Vector3 = info_toss.from
+		ball.pos = a.lerp(hold, u) + Vector3.UP * 4.0 * float(info_toss.arc) * u * (1.0 - u)
+		if u >= 1.0: owner = h.id; possession += 1; bstate = B.HELD; last_touch = h.id
+	else: ball.pos = hold
+	ball.vel = Vector3.ZERO
+
+## Where the man who fetches it wants to go: beside the ball, not on top of it. When he has it he turns to the man he throws it to.
+func _fetch_walk(p: PlayerSim) -> void:
+	if owner == p.id: p.motor(_walk_to(p, check_spot(p), p.vmax * 0.6), Court.yaw(handler(next_offense if phase == Phase.DEAD else offense).pos - p.pos), 10.0); return
+	var at := Court.flat(ball.pos + ball.vel * 0.2); var gap := at - p.pos; var l := gap.length()
+	p.motor(gap / l * minf(p.vmax, maxf(l - 0.40, 0.0) * 6.0) if l > 0.45 else Vector2.ZERO, Court.yaw(gap) if l > 0.05 else p.face, 9.0)
+
 func _dead() -> void:
+	if phase == Phase.DEAD: _bring()
 	for p in players:
 		if p.act == PlayerSim.Act.CELEBRATE: p.motor(Vector2.ZERO, p.face); p.t += 1; continue
 		if p.busy() or p.air: Moves.update(self, p); continue
+		if p.id == picker and phase == Phase.DEAD and not tossed: _fetch_walk(p); continue
 		var want := Vector2.ZERO
-		if phase == Phase.DEAD and phase_t > 6: want = _walk_to(p, check_spot(p), p.vmax * 0.9)
+		if phase == Phase.DEAD and phase_t > 6: want = _walk_to(p, check_spot(p), p.vmax)
 		p.motor(want, Court.yaw(want) if want.length() > 0.5 else p.face, 8.0)
 	_separate()
-	_loose_physics()
+	if owner < 0 and not tossed: _loose_physics()
 	if phase == Phase.DEAD and phase_t >= DEAD_TICKS: _begin_check()
 
 func _loose_physics() -> void:
@@ -283,14 +329,17 @@ func _begin_check() -> void:
 	for p in players:
 		Moves.lost_ball(self, p); p.slow = 0; p.stamina = minf(100.0, p.stamina + 15.0)
 	var h := handler(offense)
-	shot = {}; passing = {}; bstate = B.DEAD; owner = -1; clock_pending = false; shot_pending = false
-	info_toss = {"from": ball.pos, "t": 0, "T": TOSS}
+	shot = {}; passing = {}; clock_pending = false; shot_pending = false
+	if owner != handler(offense).id: bstate = B.DEAD
+	if owner < 0 and picker < 0: tossed = false
 	emit("CHECK", h.id)
 
 func _check() -> void:
 	var h := handler(offense)
 	var ready := phase_t > 32
+	_bring()
 	for p in players:
+		if p.id == picker and not tossed and not p.busy() and not p.air: _fetch_walk(p); ready = false; continue
 		var to := check_spot(p)
 		if p.busy() or p.air: Moves.update(self, p); ready = false; continue
 		var want := _walk_to(p, to, p.vmax)
@@ -298,16 +347,7 @@ func _check() -> void:
 		p.motor(want, look, 10.0)
 		if p.pos.distance_to(to) > ((1.2 if Court.beyond_arc(p.pos) > 0.2 else 0.3) if p == h else (1.8 if matchup(p) == h else 2.4)): ready = false      # the handler is behind the line; the others come from the basket side and may still be on their last steps
 	_separate()
-	# the ball is tossed to the handler and held
-	var hold := BallPlay.hold_point(h)
-	if owner != h.id:
-		info_toss.t += 1
-		var u: float = float(info_toss.t) / info_toss.T
-		var a: Vector3 = info_toss.from
-		ball.pos = a.lerp(hold, u) + Vector3.UP * 4.0 * 0.7 * u * (1.0 - u)
-		if u >= 1.0: owner = h.id; possession += 1; bstate = B.HELD; last_touch = h.id
-	else: ball.pos = hold
-	ball.vel = Vector3.ZERO
+	if owner < 0 and not tossed: _loose_physics()
 	if (ready or phase_t > CHECK_MAX) and owner == h.id:
 		if phase_t > CHECK_MAX: emit("CHECK_TIMEOUT")
 		BallPlay.give(self, h)

@@ -170,7 +170,7 @@ static func set_free(m: MatchSim, st: int, v: Vector3) -> void:
 	m.from_shot = st == B.SHOT
 	m.bstate = st; m.owner = -1; m.ball.vel = v; m.ball.rot = Shooting.back(v, -3.0); m.db = {}; m.free_age = 0
 	m.ball.hit_rim = false; m.ball.hit_board = false; m.ball.hit_floor = false; m.ball.hit_speed = 0.0
-	m.ball.gate.reset(m.ball.pos)
+	m.ball.netted = false; m.ball.gate.reset(m.ball.pos)
 
 static func knock_loose(m: MatchSim, by: PlayerSim, v: Vector3, lock := 24) -> void:
 	if m.owner >= 0:
@@ -346,7 +346,7 @@ static func _sounds(m: MatchSim) -> void:
 
 static func _basket(m: MatchSim) -> void:
 	m.ball.gate.scored = false
-	m.ball.vel.x *= 0.5; m.ball.vel.z *= 0.5; m.ball.vel.y *= 0.55     # net
+	m.ball.vel.x *= 0.5; m.ball.vel.z *= 0.5; m.ball.vel.y *= 0.55; m.ball.netted = true     # net
 	var s := m.shot
 	if not m.cleared: m.violation("CLEAR"); return          # knocked or thrown in before the ball was taken out: no points
 	if s.is_empty():                    # loose ball in: two points for the attack, whoever touched it last
