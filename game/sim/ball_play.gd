@@ -12,17 +12,17 @@ static func hold_point(p: PlayerSim) -> Vector3:
 	match p.act:
 		Act.SHOT:
 			var last := Moves.ideal(p); var u := smoothstep(1.0, last - 9.0, p.t); var push := smoothstep(last - 8.0, last + 0.0, p.t)          # to the forehead with a bent elbow, then the arm sends it off
-			o = Vector3(0.10, lerpf(lerpf(h * 0.60, h * 1.03, u), p.reach - 0.13, push), lerpf(0.36, 0.23, u) + 0.05 * sin(PI * minf(u, 1.0)))
+			o = Vector3(0.10, lerpf(lerpf(h * 0.60, h * 1.03, u), p.reach - 0.20, push), lerpf(0.36, 0.23, u) + 0.05 * sin(PI * minf(u, 1.0)))
 		Act.PUMP:
 			var w := clampf(p.t / float(p.act_len), 0.0, 1.0); var u := smoothstep(0.0, 0.45, w) * smoothstep(1.0, 0.50, w)
 			o = Vector3(0.10, lerpf(h * 0.60, h * 0.92, u), 0.36 + 0.08 * sin(u * PI))         # up to the forehead in a small arc away from the shoulder
 		Act.LAYUP:
 			var u := clampf((p.t - p.info.takeoff + 6) / float(p.info.rel - p.info.takeoff + 6), 0.0, 1.0); u = u * u * (3.0 - 2.0 * u)
 			var s: float = p.info.side
-			o = Vector3(lerpf(0.22, 0.12, u) * s, lerpf(h * 0.55, p.reach - 0.06, u), lerpf(0.30, 0.34, u))
+			o = Vector3(lerpf(0.22, 0.12, u) * s, lerpf(h * 0.55, p.reach - 0.29, u), lerpf(0.30, 0.27, u))
 			if p.info.has("ct"):                      # brought down past the defender's hand and up again on the other side
-				var len_ := float(maxi(p.info.rel - p.info.ct, 1)); u = clampf((p.t - p.info.ct) / len_, 0.0, 1.0); var low := lerpf(minf(p.info.ch, p.reach - 0.3), h * 0.66, clampf((len_ - 5.0) / 14.0, 0.15, 0.68))          # little time: a small dip
-				o = Vector3(lerpf(p.info.cx, 0.20 * s, smoothstep(0.0, 0.85, u)), lerpf(p.info.ch, low, smoothstep(0.0, 0.45, u)) if u < 0.45 else lerpf(low, p.reach - 0.06, smoothstep(0.45, 1.0, u)), lerpf(p.info.cz, 0.34, smoothstep(0.0, 0.5, u)) + 0.06 * sin(u * PI))
+				var len_ := float(maxi(p.info.rel - p.info.ct, 1)); u = clampf((p.t - p.info.ct) / len_, 0.0, 1.0); var low := lerpf(minf(p.info.ch, p.reach - 0.45), h * 0.66, clampf((len_ - 5.0) / 14.0, 0.15, 0.68))          # little time: a small dip
+				o = Vector3(lerpf(p.info.cx, 0.20 * s, smoothstep(0.0, 0.85, u)), lerpf(p.info.ch, low, smoothstep(0.0, 0.45, u)) if u < 0.45 else lerpf(low, p.reach - 0.29, smoothstep(0.45, 1.0, u)), lerpf(p.info.cz, 0.27, smoothstep(0.0, 0.5, u)) + 0.06 * sin(u * PI))
 		Act.DUNK:
 			var u := clampf((p.t - p.info.takeoff + 7) / float(p.info.slam - p.info.takeoff + 5), 0.0, 1.0)
 			var s: float = p.info.side
@@ -441,8 +441,11 @@ static func _pass_flight(m: MatchSim, start: Vector3) -> void:
 static func can_reach(m: MatchSim, p: PlayerSim) -> bool:
 	if m.fumble_lock.get(p.id, 0) > m.tick or p.act in [Act.STUMBLE, Act.FALL, Act.CELEBRATE]: return false
 	var bp := m.ball.pos
-	if bp.y > p.grab + p.y + 0.06: return false
-	return Court.flat(bp).distance_to(p.pos + p.fwd() * 0.15) < (0.62 if bp.y > 1.0 else 0.72)
+	var far := Court.flat(bp).distance_to(p.pos + p.fwd() * 0.15)
+	if bp.y <= p.y + p.shoulder(): return far < (0.62 if bp.y > 1.0 else 0.72)
+	# above the shoulder an arm is as long as it is: the higher the ball, the nearer it must be. More than that drew men who were lifted to the ball (CR-025)
+	var up := bp.y - p.y - p.shoulder(); var arm := p.grab - p.shoulder() + 0.02
+	return up < arm and far < minf(sqrt(arm * arm - up * up) + 0.10, 0.62)
 
 static func _claims(m: MatchSim) -> void:
 	if m.bstate == B.PASS: return

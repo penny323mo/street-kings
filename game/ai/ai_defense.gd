@@ -116,7 +116,7 @@ static func _on_ball(ai: AIDirector, m: MatchSim, q: AIDirector.Mind, p: PlayerS
 		it.guard = true
 		if p.act == Act.NONE and not p.intent.shoot and near < 1.75 and not q.plan.get("jumped", -1) == m.possession:
 			var bite: float = 1.0 if act != Act.PUMP else q.L.bite
-			var ready: bool = h.act == Act.SHOT and h.t > 8 or h.act in [Act.LAYUP, Act.DUNK] and h.t > h.info.takeoff - 5 or act == Act.PUMP
+			var ready: bool = h.act == Act.SHOT and h.t > 4 or h.act in [Act.LAYUP, Act.DUNK] and h.t > h.info.takeoff - 9 or act == Act.PUMP
 			if ready and ai.rng.randf() < bite * clampf(-0.06 + p.data.block * 0.0060, 0.08, 0.55) * (0.5 if near > 1.3 else 1.0): it.shoot = true
 			if ready: q.plan["jumped"] = m.possession
 	elif m.tick % 6 == p.id and near < 1.25 and p.act == Act.NONE:
@@ -163,7 +163,7 @@ static func _off_ball(ai: AIDirector, m: MatchSim, q: AIDirector.Mind, p: Player
 	it.guard = far < 1.4 and not helping
 	if helping and p.pos.distance_to(h.pos) < 1.7:
 		it.guard = true
-		if ai.knows(m, q, h.id) in [Act.LAYUP, Act.DUNK] and p.act == Act.NONE and q.plan.get("jumped", -1) != m.possession and h.t > h.info.get("takeoff", 0) - 4:
+		if ai.knows(m, q, h.id) in [Act.LAYUP, Act.DUNK] and p.act == Act.NONE and q.plan.get("jumped", -1) != m.possession and h.t > h.info.get("takeoff", 0) - 8:
 			q.plan["jumped"] = m.possession
 			if ai.rng.randf() < -0.05 + p.data.block * 0.0065: it.shoot = true
 
@@ -220,9 +220,9 @@ static func scramble(ai: AIDirector, m: MatchSim, q: AIDirector.Mind, p: PlayerS
 		it.guard = m.bstate == B.SHOT
 		# jump when the ball can be met near the top
 		if m.bstate == B.REBOUND and m.ball.vel.y < 1.0 and p.act == Act.NONE and not p.air and ball2.distance_to(p.pos) < 0.95:
-			var th := sqrt(2.0 * p.jump_h / Court.G) * 0.8 + 0.07
+			var th := sqrt(2.0 * p.hop_h() / Court.G) * 0.8 + PlayerSim.LOAD * Court.TICK
 			var yb := m.ball.pos.y + m.ball.vel.y * th - 0.5 * Court.G * th * th
-			if yb < p.grab + p.jump_h * 0.95 and yb > p.grab - 0.25: it.shoot = not p.prev_shoot
+			if yb < p.grab + p.hop_h() * 0.95 and yb > p.grab - 0.25: it.shoot = not p.prev_shoot
 	elif p.team == m.offense: ai.steer(p, it, Vector2(p.pos.x * 0.6, 6.4), false, 0.5)          # get back
 	else:
 		var a := m.players[q.man]

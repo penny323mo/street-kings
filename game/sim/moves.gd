@@ -137,9 +137,9 @@ static func update(m: MatchSim, p: PlayerSim) -> void:
 		Act.STEAL: _steal(m, p)
 		Act.BLOCK, Act.REBOUND:
 			var look := Court.yaw(Court.flat(m.ball.pos) - p.pos)
-			p.motor(p.intent.move * 2.5 if not p.air else p.vel, look)
-			if p.t == (5 if p.act == Act.BLOCK else 4): p.jump(p.jump_h)
-			if p.t > 8 and not p.air: p.start(Act.LAND)
+			p.motor(p.intent.move * 2.2 if not p.air else p.vel, look)
+			if p.t == PlayerSim.LOAD: p.jump(p.hop_h())
+			if p.t > PlayerSim.LOAD + 4 and not p.air: p.start(Act.LAND)
 			return
 		Act.STUMBLE, Act.FALL: p.motor(p.vel * 0.90, p.face)
 		Act.CATCH: _locomotion(m, p, has)
