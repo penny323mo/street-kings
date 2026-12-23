@@ -155,8 +155,9 @@ func _s_tutorial_done() -> void:
 
 func _s_results() -> void:
 	var r: Dictionary = ctx; var a := area(); var won: bool = r.won
-	lab(Tx.s("res.win") if won else Tx.s("res.loss"), a.position + Vector2(24, 0), 62, Kit.GOLD if won else Kit.GREY, Kit.bold); lab("%d – %d" % [r.score[0], r.score[1]], a.position + Vector2(190, 2), 62, Color.WHITE, Kit.num)
-	lab(Tx.s("why." + r.why), a.position + Vector2(400, 34), 20)
+	var sx := maxf(190.0, 48.0 + Kit.width(Tx.s("res.win") if won else Tx.s("res.loss"), 62, Kit.bold))          # the score stands clear of the word in every language
+	lab(Tx.s("res.win") if won else Tx.s("res.loss"), a.position + Vector2(24, 0), 62, Kit.GOLD if won else Kit.GREY, Kit.bold); lab("%d – %d" % [r.score[0], r.score[1]], a.position + Vector2(sx, 2), 62, Color.WHITE, Kit.num)
+	lab(Tx.s("why." + r.why), a.position + Vector2(sx + 210.0, 34), 20)
 	var t := Control.new(); t.mouse_filter = MOUSE_FILTER_IGNORE; add(t, a.position + Vector2(16, 96)); t.draw.connect(_table.bind(t, r))
 	char_view = CharView.new(Vector2(330, 500)); add(char_view, Vector2(a.end.x - 330, a.position.y + 40)); char_view.size = Vector2(330, 500); char_view.show_char(r.ids[r.mvp], true)
 	lab(Tx.s("res.mvp", [Roster.title(r.ids[r.mvp])]), Vector2(a.end.x - 300, a.position.y + 8), 22, Kit.GOLD, Kit.bold)

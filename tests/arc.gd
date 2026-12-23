@@ -67,7 +67,7 @@ func _finale() -> void:
 		ok(is_equal_approx(Engine.time_scale, 1.0), "B3 time runs normally again")
 	var keep := main.run.rec; keep.marks.append({"tick": 200, "v": 9.0, "k": "basket", "win": true, "who": 0}); main.play_highlights(keep, main.screens.ctx, "macau", [keep.marks[-1]]); await process_frame; ok(main.screens.current == "clip", "B3 a replay is on the screen")
 	main.start_match({"kind": "quick", "home": ["lok"], "away": ["mika"], "level": 1, "court": "macau", "rules": RuleSet.make("street")}); await process_frame; ok(main.show_rec == null and not main.demo and main.run.play_until < 0 and main.run.sim.n == 1, "B3 a new match can start from there")
-	await _camera(); await _guard()
+	await _advice(); await _camera(); await _guard()
 	main.free(); DirAccess.remove_absolute(ProjectSettings.globalize_path(SaveGame.path))
 	for x: String in SaveGame.COPIES: if FileAccess.file_exists(SaveGame.path + x): DirAccess.remove_absolute(ProjectSettings.globalize_path(SaveGame.path + x))
 
@@ -113,3 +113,16 @@ func _guard() -> void:
 	main.touch.stick_id = 3; main.touch.stick_v = Vector2(-1, 0); it.clear(); inp.fill(it); ok(it.move.x < -0.9, "A6 a push of the stick takes over at once", str(it.move)); main.touch.stick_id = TouchControls.NONE; main.touch.stick_v = Vector2.ZERO
 	main.touch.held = {}; it.clear(); inp.fill(it); ok(it.move == Vector2.ZERO, "A6 without GUARD nothing moves by itself")
 	inp.man = null; main.touch.held = {5: {"b": "skill", "o": Vector2.ZERO, "p": Vector2.ZERO, "used": false, "ball": false}}; it.clear(); inp.fill(it); ok(it.move == Vector2.ZERO, "A6 nor when he has nobody to guard"); main.touch.held = {}; main.set_physics_process(true)
+
+# ---------------------------------------------------------------- A7
+func _advice() -> void:
+	var play := func(lv: int, res: String, kind := "quick") -> int:
+		SaveGame.data.totals = SaveGame.DEFAULTS.totals.duplicate(true); var c := {"kind": kind, "level": lv, "home": ["lok"], "away": ["mika"], "stage": 0}
+		for x in res: var m := MatchSim.new(); m.setup([Roster.LIST[0]], [Roster.LIST[1]], 1, {}); m.score = [21, 3] if x == "W" else [3, 21]; m.finish("TARGET"); Records.finish(c, m)
+		return Records.advice(c)
+	ok(play.call(2, "L") == 2 and play.call(2, "LL") == 1 and play.call(2, "LWL") == 2 and play.call(0, "LLLL") == 0, "A7 one level down after two defeats in a row, never below the first")
+	ok(play.call(2, "WW") == 2 and play.call(2, "WWW") == 3 and play.call(2, "WWLW") == 2 and play.call(4, "WWWWW") == 4, "A7 one up after three wins in a row, never above the last")
+	ok(play.call(1, "LL", "career") == 1, "A7 only in a quick match"); play.call(3, "LL"); ok(Records.advice({"kind": "quick", "level": 1}) == 1, "A7 another level starts to count afresh")
+	play.call(2, "LL"); var cfg := {"kind": "quick", "level": 2, "mate_level": 3, "home": ["lok"], "away": ["mika"], "court": "macau", "rules": RuleSet.make("street")}; main.start_match(cfg); await process_frame; main.run.sim.score = [0, 21]; main.run.sim.finish("TARGET"); var res := Records.finish(cfg, main.run.sim, main.run.rec); main.screens.go("results", res); await process_frame
+	var b: Array = main.screens.box.get_children().filter(func(n: Node) -> bool: return n is SlantButton and n.label == Tx.s("res.easier", [Tx.s("level.1")])); ok(b.size() == 1, "A7 the result offers it")
+	if b.size() == 1: b[0].pressed.emit(); await process_frame; ok(main.screens.current == "none" and not main.demo and main.cfg.level == 1 and SaveGame.data.settings.level == 1 and main.run.ai.minds[1].level == 1 and main.run.ai.minds[0].level == 3, "A7 one press starts a match on that level")

@@ -157,6 +157,8 @@ const TABLE := {
 	"col.stl": ["抄截", "STL"],
 	"col.blk": ["封阻", "BLK"],
 	"col.tov": ["失誤", "TO"],
+	"res.easier": ["轉「{0}」再打", "Try {0}"],
+	"res.harder": ["挑戰「{0}」", "Go up: {0}"],
 	"res.again": ["再打一場", "Play again"],
 	"res.map": ["返回地圖", "Back to map"],
 	"res.card": ["選街頭卡", "Pick a card"],

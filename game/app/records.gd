@@ -6,10 +6,18 @@ static func finish(cfg: Dictionary, s: MatchSim, rec: Replay = null) -> Dictiona
 	for k: String in ["pts", "fgm", "fga", "tpm", "tpa", "reb", "ast", "stl", "blk", "tov", "dunk", "perfect"]: t[k] += st[k]
 	t.best_pts = maxi(t.best_pts, st.pts); t.streak = t.streak + 1 if won else 0; t.best_streak = maxi(t.best_streak, t.streak)
 	var r := {"cfg": cfg, "won": won, "score": s.score.duplicate(), "stats": s.stats.duplicate(true), "ids": s.players.map(func(p: PlayerSim) -> String: return p.data.id), "teams": s.players.map(func(p: PlayerSim) -> int: return p.team), "mvp": mvp(s), "why": s.over_reason, "rec": rec, "lines": Career.settle(cfg, s)}
+	if cfg.kind == "quick":                       # matches in a row on this level, for the advice on the result screen (CR-029 A7)
+		if t.row_level != cfg.level: t.row_level = cfg.level; t.row_won = 0; t.row_lost = 0
+		t.row_won = t.row_won + 1 if won else 0; t.row_lost = 0 if won else t.row_lost + 1
 	if cfg.kind == "htc":
 		if won: cfg.run.streak += 1; SaveGame.data.htc.best = maxi(SaveGame.data.htc.best, cfg.run.streak)
 		else: cfg.run["over"] = true
 	SaveGame.store(); return r
+## The level a player should try next: one down after two defeats in a row, one up after three wins in a row, otherwise the same (CR-029 A7).
+static func advice(cfg: Dictionary) -> int:
+	var t: Dictionary = SaveGame.data.totals; var lv: int = cfg.get("level", 0)
+	if cfg.get("kind", "") != "quick" or t.row_level != lv: return lv
+	return maxi(lv - 1, 0) if t.row_lost >= 2 else (mini(lv + 1, AIDirector.LEVELS.size() - 1) if t.row_won >= 3 else lv)
 ## Leaving a hold-the-court match, or starting it again, is a defeat: the run ends and nothing is earned.
 static func forfeit(cfg: Dictionary) -> bool:
 	if cfg.get("kind", "") != "htc" or cfg.run.get("over", false): return false
