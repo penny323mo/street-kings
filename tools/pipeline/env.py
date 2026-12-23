@@ -1,6 +1,6 @@
 """Builds the street environments: static geometry with baked vertex light, a sign atlas and a low-poly crowd.
 Output: game/assets/env/<id>.stg (header JSON + arrays), <id>_signs.png. Usage: env.py [id ...]"""
-import numpy as np, json, os, sys, struct, colorsys
+import numpy as np, json, os, sys, struct
 from PIL import Image, ImageDraw, ImageFont, ImageFilter
 D = os.path.dirname(os.path.abspath(__file__)); G = D + '/../../game/assets/'; FONT = D + '/../../../source-assets/fonts/notosanstc/NotoSansTC[wght].ttf'
 hexc = lambda h: np.array([int(h[i:i + 2], 16) / 255 for i in (1, 3, 5)])
@@ -64,58 +64,13 @@ def tower(m, x, z, w, d, h, col, r, lit):
 def scooter(m, x, z, yaw, col):
     k = len(m.v); d = np.array([.13, .14, .17]); [m.cyl((-.05, .25, q), (.05, .25, q), .25, .25, d, 12) for q in (-.62, .62)]; m.box((-.17, .30, -.55), (.17, .72, .12), col, 'xXYzZ'); m.box((-.15, .72, -.62), (.15, .84, .10), d, 'xXYzZ'); m.box((-.16, .24, .1), (.16, .33, .5), col * .8, 'xXYzZ'); m.quad((-.2, .3, .46), (.2, .3, .46), (.16, 1.0, .56), (-.16, 1.0, .56), col); m.quad((.2, .3, .45), (-.2, .3, .45), (-.16, 1.0, .55), (.16, 1.0, .55), col); m.cyl((-.32, 1.08, .5), (.32, 1.08, .5), .02, .02, d, 5); m.cyl((0, .9, .60), (0, .9, .68), .09, .09, (1, .95, .8), 8); m.move(k, yaw, (x, 0, z))
 
-# ------------------------------------------------------------------ crowd: posed, clustered copies of the player models
-_cl = None
-def clip(name, u):
-    global _cl
-    if _cl is None: _cl = (json.load(open(G + 'anim/clips.json')), np.fromfile(G + 'anim/clips.bin', '<i2'))
-    c = _cl[0]['clips'][name]; f = int(u * (c['frames'] - 1)); a = _cl[1][int(c['off']) + f * 79:][:79].astype('f4'); return a[:3] / 8192, a[3:].reshape(19, 4) / 32767
-def qm(q): x, y, z, w = q / np.linalg.norm(q); return np.array([[1 - 2 * (y * y + z * z), 2 * (x * y - z * w), 2 * (x * z + y * w)], [2 * (x * y + z * w), 1 - 2 * (x * x + z * z), 2 * (y * z - x * w)], [2 * (x * z - y * w), 2 * (y * z + x * w), 1 - 2 * (x * x + y * y)]])
-_sk = {}
-def turn_to(R, v, d):                                               # the smallest turn of R that makes its bone v point along d
-    a = R @ v; a /= np.linalg.norm(a); d = np.array(d, 'f4'); d /= np.linalg.norm(d); x = np.cross(a, d); c = float(a @ d); K = np.array([[0, -x[2], x[1]], [x[2], 0, -x[0]], [-x[1], x[0], 0]]); return (np.eye(3) + K + K @ K / max(1 + c, 1e-3)) @ R
-CHEER = [dict(uarmL=(.42, .85, .22), farmL=(.10, .97, .15), uarmR=(-.42, .85, .22), farmR=(-.10, .97, .15)), dict(uarmR=(-.30, .85, .35), farmR=(.05, .98, .1), uarmL=(.45, -.45, .5), farmL=(-.25, .75, .6)), dict(uarmL=(.50, .15, .75), farmL=(-.55, .70, .35), uarmR=(-.50, .15, .75), farmR=(.55, .70, .35))]     # both arms up, a fist, hands to the head
-SIT = dict(thighL=(.16, -.06, 1), shinL=(.02, -1, .06), thighR=(-.16, -.06, 1), shinR=(-.02, -1, .10))
-def person(id_, name, u, hue, cell=.092, sit=False):
-    if id_ not in _sk:
-        b = open(G + f'chars/{id_}.skm', 'rb').read(); n = struct.unpack('<I', b[4:8])[0]; hd = json.loads(b[8:8 + n]); S = []
-        for k, s in enumerate(hd['surfaces']):
-            o = 8 + n; nv = int(s['nv']); A = lambda key, t, w, cnt: np.frombuffer(b, t, cnt * w, o + int(s[key])).reshape(cnt, w); im = np.asarray(Image.open(G + f'chars/{id_}{"_face" if k else ""}.png').convert('RGB')); uv = A('uv', '<f4', 2, nv); px = im[(uv[:, 1] % 1 * (im.shape[0] - 1)).astype(int), (uv[:, 0] % 1 * (im.shape[1] - 1)).astype(int)] / 255.; S.append((A('v', '<f4', 3, nv), A('n', '<f4', 3, nv), A('b', '<i4', 4, nv), A('w', '<f4', 4, nv), np.frombuffer(b, '<i4', int(s['ni']), o + int(s['i'])).reshape(-1, 3), px))
-        _sk[id_] = (hd, S)
-    hd, S = _sk[id_]; h, q = clip(name, u); par = [int(x) for x in hd['parents']]; rest = np.array(hd['rest'], 'f4'); N = len(par); R = [None] * N; P = [None] * N
-    cb = _cl[0]['bones']; R2 = [None] * N; P2 = [None] * N; aim = CHEER[int(hue * 1e4) % 3]; child = {hd['bones'][par[i]]: rest[i] for i in range(N) if par[i] >= 0 and hd['bones'][i][:4] in ('farm', 'hand', 'shin', 'foot')}
-    for i in range(N):
-        nm = hd['bones'][i]; r = qm(q[cb.index(nm)]) if nm in cb else np.eye(3)
-        if par[i] < 0: R[i] = r; P[i] = h * hd['hip']; R2[i], P2[i] = R[i], P[i]
-        else:
-            R[i] = R[par[i]] @ r; P[i] = P[par[i]] + R[par[i]] @ rest[i]; R2[i] = R2[par[i]] @ r; R[i], R2[i] = (turn_to(q_, child[nm], SIT[nm]) for q_ in (R[i], R2[i])) if sit and nm in SIT else (R[i], R2[i]); P2[i] = P2[par[i]] + R2[par[i]] @ rest[i]
-            if nm in aim: R2[i] = turn_to(R2[i], child[nm], aim[nm])
-    V, V2, Nn, C, I, k = [], [], [], [], [], 0
-    for v, nn, b, w, i, px in S:
-        o = np.zeros_like(v); o2 = np.zeros_like(v); on = np.zeros_like(v)
-        for j in range(4):
-            for bi in np.unique(b[:, j]):
-                s = b[:, j] == bi; B = np.array(hd['bind'][bi]); B0 = B[:9].reshape(3, 3).T; t = B[9:]; M = R[bi] @ B0.T; o[s] += w[s, j:j + 1] * ((v[s] - t) @ M.T + P[bi]); o2[s] += w[s, j:j + 1] * ((v[s] - t) @ (R2[bi] @ B0.T).T + P2[bi]); on[s] += w[s, j:j + 1] * (nn[s] @ M.T)
-        V.append(o); V2.append(o2 - o); Nn.append(on); C.append(px); I.append(i + k); k += len(v)
-    v, nn, c, i = np.vstack(V), np.vstack(Nn), np.vstack(C).copy(), np.vstack(I)
-    names = np.array(hd['bones']); dom = names[np.concatenate([b[np.arange(len(b)), w.argmax(1)] for _, _, b, w, _, _ in S])]; g = np.random.default_rng(int(hue * 1e6)); pick = lambda *h: hexc(h[g.integers(len(h))])
-    skin, hair = pick('#f0c3a0', '#d99b72', '#b9774f', '#7d4a31'), pick('#23202b', '#3a2a26', '#59402f', '#8a8790'); shirt = pick('#f2efe6', '#e0483e', '#3f7fd1', '#f4c542', '#1fb5a8', '#8a62c9', '#f08a4b', '#33415c', '#e88fb0'); legs = pick('#27304a', '#5b6b8c', '#8b7355', '#2c2c34', '#c9b99a'); foot = pick('#e6e2d8', '#2a2a30', '#5a5148', '#e6e2d8', '#8f3f38')
-    part = np.array([x.rstrip('LR') for x in dom]); hs = np.array([colorsys.rgb_to_hsv(*x) for x in c]); face = (hs[:, 0] < .12) & (hs[:, 2] > .30) & (hs[:, 1] < .78); c[:] = skin
-    c[np.isin(part, ['spine', 'chest', 'clav', 'uarm'])] = shirt; c[np.isin(part, ['hips', 'thigh'])] = legs; c[np.isin(part, ['foot', 'toe'])] = foot; c[np.isin(part, ['tail1', 'tail2'])] = hair; c[(part == 'head') & ~face] = hair
-    if g.random() < .5: c[part == 'shin'] = legs
-    thin = np.isin(part, ['shin', 'foot', 'toe', 'farm', 'hand']); grid = np.where(thin, min(cell, .080), cell)[:, None] * np.ones(3); grid[part == 'shin'] = (.046, .17, .046); key = np.floor(v / grid + 500).astype('i8'); key = key[:, 0] * 10 ** 8 + key[:, 1] * 10 ** 4 + key[:, 2] + thin * 10 ** 13;          # ankles and wrists need the finer grid or they vanish
-    _, first, inv = np.unique(key, return_index=True, return_inverse=True); inv = inv.ravel(); m = len(first); cnt = np.bincount(inv, minlength=m)[:, None]
-    f = lambda a: np.stack([np.bincount(inv, a[:, j], m) for j in range(3)], 1) / cnt
-    dv = f(np.vstack(V2)); nv, n2 = f(v), f(nn); n2 /= np.maximum(np.linalg.norm(n2, axis=1, keepdims=True), 1e-6); out = np.lexsort((-(v * n2[inv]).sum(1), inv)); c2 = c[out[np.unique(inv[out], return_index=True)[1]]]; nv += n2 * .012;   # colour of the outermost layer (shirt, not skin)
-    t = inv[i]; t = t[(t[:, 0] != t[:, 1]) & (t[:, 1] != t[:, 2]) & (t[:, 0] != t[:, 2])]; t = np.unique(np.sort(t, 1), axis=0, return_index=True)[1]; ti = inv[i]; ti = ti[(ti[:, 0] != ti[:, 1]) & (ti[:, 1] != ti[:, 2]) & (ti[:, 0] != ti[:, 2])][t]
-    # one flat colour for every triangle, like the players: a shirt ends in an edge, it does not melt into the arm
-    pal, w = np.unique((c2 * 255).round().astype('i4'), axis=0, return_inverse=True); w = w.ravel()[ti]; w = np.where((w[:, 1] == w[:, 2]), w[:, 1], w[:, 0]); pair, idx = np.unique(np.c_[ti.ravel(), np.repeat(w, 3)], axis=0, return_inverse=True); ti = idx.reshape(-1, 3); k = pair[:, 0]
-    nv, n2, dv, c2 = nv[k], n2[k], dv[k], pal[pair[:, 1]] / 255.
-    nv[:, 1] -= nv[:, 1].min(); return nv, n2, c2, ti, dv
-def crowd(m, spots, r, cell=.092):
-    ids = ['lok', 'mika', 'rocco', 'imani', 'chiu', 'bao']; m.spots = getattr(m, 'spots', [])
+# ------------------------------------------------------------------ crowd (people.py)
+def crowd(m, spots, r):
+    """spots: x, y, z, yaw, sits. uv: who (+1 when he sits), 64ths of a metre over his own floor + how lively he is."""
+    m.spots = getattr(m, 'spots', [])
     for k, (x, y, z, yaw, *sit) in enumerate(spots):
-        nm, u = [('wave', .5), ('ready', .3), ('idle', .5), ('wave', .35), ('idle', .1), ('ready', .7)][r.integers(6)]; v, n, c, t, dv = person(ids[r.integers(6)], nm, u, .13 + .74 * r.random(), cell, any(sit)); s = .90 + .08 * r.random(); k0 = len(m.v); m.tri(v * s * np.array([1, .93, 1]), n, t, c, np.tile([k * .618 % 1, .4 + .6 * r.random()], (len(v), 1))); m.move(k0, yaw, (x, y, z)); m.x[k0] = (dv * s * np.array([1, .93, 1]) @ np.array([[np.cos(yaw), 0, -np.sin(yaw)], [0, 1, 0], [np.sin(yaw), 0, np.cos(yaw)]])).astype('f4'); m.spots.append([round(float(q), 2) for q in (x, (1.30 if any(sit) else 1.72) * s + y, z)])
+        v, n, t, c, d, top = people.person(np.random.default_rng(int(r.integers(1 << 30))), any(sit)); R = np.array([[np.cos(yaw), 0, np.sin(yaw)], [0, 1, 0], [-np.sin(yaw), 0, np.cos(yaw)]], 'f4')
+        k0 = len(m.v); m.tri(v @ R.T + np.array([x, y, z], 'f4'), n @ R.T, t, c, np.c_[np.full(len(v), k * .618 % 1 * .999 + any(sit)), np.floor(np.clip(v[:, 1], 0, 2) * 64) + (.4 + .59 * r.random())]); m.x[k0] = d @ R.T; m.spots.append([round(float(q), 2) for q in (x, y + top, z)])
 
 def write(id_, surf, sg, spots=()):
     b = bytearray(); H = {'surfaces': {}, 'spots': list(spots)}
@@ -147,6 +102,6 @@ def pennants(m, a, b, n, cols, sag=.35, size=.42, phase=0.):           # little 
         t = (i + .5) / n; p = at(t); k = len(m.v); m.cyl(at(i / n), at((i + 1) / n), .010, .010, (.2, .2, .24), 3); m.tag(k, CLOTH, phase, 0., f)
         k = len(m.v); m.tri([p - u * size * .42, p + u * size * .42, p - np.array([0, size, 0])], [f] * 3, [[0, 1, 2]], hexc(cols[i % len(cols)])); m.tag(k, CLOTH, phase + i * .13, lambda v: (p[1] - v[:, 1]) / size, f)
 SUN = np.array([.585, .616, .527])
-import env_themes
+import people, env_themes
 if __name__ == '__main__':
     for k in sys.argv[1:] or env_themes.ALL: env_themes.ALL[k](sys.modules['__main__'])

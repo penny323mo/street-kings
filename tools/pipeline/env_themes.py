@@ -1,7 +1,9 @@
 """Pieces shared by the courts, and the list of them. A court is designed from a real place in Macau (CR-030)."""
 import numpy as np
+import people
 def rider(E, m, z, way, speed, phase, col, r):                            # a scooter with somebody on it, rides through the street for ever
-    k = len(m.v); E.scooter(m, 0, 0, np.pi / 2 * way, col); v, n, c, t, _ = E.person(['lok', 'mika', 'bao'][r.integers(3)], 'low', .4, r.random(), .125); m.tri(v * .86 + np.array([0, .30, -.12]), n, t, c); m.move(len(m.v) - 1, np.pi / 2 * way, (0, 0, 0)); m.move(k, 0, (0, 0, z)); m.tag(k, E.CROSS, phase, 0., (34, speed * way, .012))
+    k = len(m.v); a = np.pi / 2 * way; r.integers(3); v, n, t, c, _, _ = people.person(np.random.default_rng(int(r.random() * 1e9)), rider=True); R = np.array([[np.cos(a), 0, np.sin(a)], [0, 1, 0], [-np.sin(a), 0, np.cos(a)]])
+    E.scooter(m, 0, 0, a, col); m.tri(v @ R.T, n @ R.T, t, c); m.move(k, 0, (0, 0, z)); m.tag(k, E.CROSS, phase, 0., (34, speed * way, .012))
 def tex(E, name, f):                                                     # small tileable ground texture
     from PIL import Image
     n = 512; g = np.random.default_rng(5); y, x = np.mgrid[0:n, 0:n] / n; c = f(x, y, g) * (1 + g.normal(0, .025, (n, n)))[..., None]; Image.fromarray(c.clip(0, 255).astype('u1')).save(E.G + f'env/{name}.jpg', quality=88)

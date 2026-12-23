@@ -67,8 +67,16 @@ func _place() -> void:
 		var a: Array = (m.live as ArrayMesh).surface_get_arrays(0); for uv: Vector2 in a[Mesh.ARRAY_TEX_UV]: kinds[int(uv.y + 0.001)] = true
 		kinds.erase(0); ok(kinds.size() >= 4, "%s: only %s move" % [id, kinds.keys()]); ok(not kinds.keys().any(func(k: int) -> bool: return k > 10), "%s: unknown movement %s" % [id, kinds.keys()])
 		var c: Array = (m.crowd as ArrayMesh).surface_get_arrays(0); var who := {}; var cu: PackedFloat32Array = c[Mesh.ARRAY_CUSTOM0]; var uvs: PackedVector2Array = c[Mesh.ARRAY_TEX_UV]
-		for i in uvs.size(): var d := Vector3(cu[i * 3], cu[i * 3 + 1], cu[i * 3 + 2]).length(); who[uvs[i]] = maxf(who.get(uvs[i], 0.0), d)
+		for i in uvs.size(): var d := Vector3(cu[i * 3], cu[i * 3 + 1], cu[i * 3 + 2]).length(); who[uvs[i].x] = maxf(who.get(uvs[i].x, 0.0), d)
 		ok(who.size() == st.spots.size() and who.size() >= 25, "%s: %d people, %d heads known" % [id, who.size(), st.spots.size()]); ok(who.values().min() > 0.35 and who.values().max() < 2.2, "%s: a hand travels %.2f to %.2f m to the second pose" % [id, who.values().min(), who.values().max()])
+		# CR-031: a body is whole: no long torn triangle, soles on the floor he stands or sits over, all of one person in one place
+		var cv: PackedVector3Array = c[Mesh.ARRAY_VERTEX]; var ci: PackedInt32Array = c[Mesh.ARRAY_INDEX]; var longest := 0.0; var mixed := 0; var sole := {}; var tris := {}; var box := {}
+		for t in range(0, ci.size(), 3):
+			tris[uvs[ci[t]].x] = tris.get(uvs[ci[t]].x, 0) + 1
+			for e in 3: longest = maxf(longest, cv[ci[t + e]].distance_to(cv[ci[t + (e + 1) % 3]])); mixed += int(uvs[ci[t + e]].x != uvs[ci[t]].x)
+		for i in cv.size(): var w := uvs[i].x; sole[w] = minf(sole.get(w, 9.0), floorf(uvs[i].y) / 64.0); var bb: AABB = box.get(w, AABB(cv[i], Vector3.ZERO)); box[w] = bb.expand(cv[i])
+		ok(longest < 0.42 and mixed == 0, "%s: a triangle of a body %.2f m long, %d between two people" % [id, longest, mixed]); ok(tris.values().min() >= 500 and tris.values().max() <= 900, "%s: %d to %d triangles a person" % [id, tris.values().min(), tris.values().max()])
+		ok(sole.values().max() <= 0.30 and box.values().all(func(b: AABB) -> bool: return b.size.y > 0.75 and b.size.y < 2.0 and maxf(b.size.x, b.size.z) < 1.1), "%s: feet up to %.2f m over the floor" % [id, sole.values().max()])
 		for q: Array in [[{"type": "BASKET", "pts": 3, "kind": PlayerSim.Act.SHOT}, true, 0.9], [{"type": "BASKET", "pts": 2, "kind": PlayerSim.Act.LAYUP}, false, 0.4], [{"type": "BLOCK"}, false, 0.7], [{"type": "GAME_OVER"}, true, 0.9]]:
 			st.beat = 0.0; st.show = 9.0; st.event(q[0]); ok((st.show == 0.0) == q[1] and st.beat >= q[2], "%s: %s gives fireworks %s, noise %.2f" % [id, q[0], st.show == 0.0, st.beat])
 		for i in 200: st._process(1.0 / 60.0)
