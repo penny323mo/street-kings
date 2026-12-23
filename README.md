@@ -1,6 +1,6 @@
 # Project Street Kings（街頭王者）
 
-原創 3D 動漫風 3v3 街頭籃球遊戲，離線單機。版本 `1.0.0-rc.9`；候選版，未經 Owner 最終驗收。
+原創 3D 動漫風 3v3 街頭籃球遊戲，離線單機。版本 `1.0.0-rc.10`；候選版，未經 Owner 最終驗收。
 
 **試玩：** <https://penny323mo.github.io/street-kings/>（手機請打橫）
 
