@@ -1,12 +1,12 @@
 # 工作交接
 
-更新：2026-12-24｜框架：Amendment 002（自主連續執行）｜分支：`main`｜版本 `1.0.0-rc.20`
+更新：2026-12-24｜框架：Amendment 002（自主連續執行）｜分支：`main`｜版本 `1.0.0-rc.21`
 
 ## 必守：發佈前先自己玩
 `docs/24-QUALITY-PLAN.md` 的發佈閘每一版都要做：手機尺寸、真觸控（手指編號用負數）、每個模式、逐格看改過的動作。rc.8 的這個步驟捉到四個當時自動測試沒有涵蓋的問題（現已加入測試，步數文字除外）：持球者走出畫面、連招字樣重疊、單人時有兩個沒有用的按鈕、教學步數寫錯。
 
 ## 下一個可執行動作
-1. rc.20（CR-040：側滑步、斜行和後退，`slide.gd`）是最新候選版，2026-12-24 上線；之前的 rc.19 是 CR-039（電腦球員不再急推急煞）。腳步分三套：`stepper.gd`（站立、慢行）、`gait.gd`（向前跑）、`slide.gd`（其他方向）。下一步見 `next-actions.md` 的次序。`../wt-13` 是下一版的 worktree。Owner 指示：改好先上線，長時間量度在上線後做（`docs/24` 發佈閘）。
+1. rc.21（CR-041：傳球的手臂和急停）是最新候選版，2026-12-24 上線；rc.20 是 CR-040（側滑步、斜行和後退，`slide.gd`），rc.19 是 CR-039（電腦球員不再急推急煞）。腳步分三套：`stepper.gd`（站立、慢行）、`gait.gd`（向前跑）、`slide.gd`（其他方向）。下一步見 `next-actions.md` 的次序。`../wt-13` 是下一版的 worktree。Owner 指示：改好先上線，長時間量度在上線後做（`docs/24` 發佈閘）。
    - 球場來自真實地點：`tools/pipeline/tapseac.py`（塔石）、`saivan.py`（西灣湖）、`guia.py`（松山）；改場景先看 CR-030 的史料表，不可加虛構招牌或地畫。
    - 改場景後執行 `PY=<有 numpy、Pillow 的 python> tools/pipeline/court.sh macau harbor rooftop`：建造，再剔走沒有鏡頭看得到的三角形（CR-033）。只執行 `env.py` 會超出三角形上限，`tests/spectacle.gd` 會失敗。
    - 球員由 `tools/pipeline/build_chars.py <id>` 建造，鞋和滾邊在 `gear.py`；改後要 `--import`、`tests/assets.py --write`、`tests/gear.py`，並看近鏡圖。每人上限 14,000 個三角形。

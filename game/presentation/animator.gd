@@ -221,7 +221,7 @@ func update(m: MatchSim, p: PlayerSim, pos: Vector3, face: float, ball: Vector3,
 
 ## Weight (CR-035). Whoever changes his speed has to lean: the floor pushes at the feet, the mass sits at the hips, and he stays up only at atan(a / g). The whole body turns about the hips, so
 ## at a start the feet push from behind, in a stop they brake in front, in a turn they stand outside, and a shove throws him off line. A spring carries it: weight comes late and settles.
-const LEAN := 0.74                          # share of atan(a / g) the legs take; the rest is bent hips and arms
+const LEAN := 0.78                          # share of atan(a / g) the legs take; the rest is bent hips and arms
 const SPRING := 15.0; const DAMP := 0.72
 var acc := Vector2.ZERO                     # m/s2 of the last tick
 var acc_v := Vector2.ZERO
@@ -441,7 +441,8 @@ func _feet(p: PlayerSim, pos: Vector3, dt: float) -> void:
 		var gains := acc.dot(p.vel) / maxf(sp, 0.3); var shift := tip * model.hip * lerpf(0.25, 1.0, smoothstep(3.0, 8.0, gains))
 		if gains <= 0.0: shift = (tip * model.hip * 0.9).limit_length(_stop(sp) + 0.08)
 		steps.wide = lerpf(0.13, 0.20, clampf(crouch, 0.0, 1.0)) * model.height / 1.85
-		steps.follow(sole, toes, c_ - shift, Vector2(pos.x, pos.z), Vector2(fw.x, fw.z), Vector2(rt.x, rt.z), p.vel, pos.y + model.ankle, dt)
+		steps.split = Vector2.ZERO if gains > 0.0 or shift.length() < 0.06 else -shift * 0.45          # he stops with one foot in front of the other, not on both as if he sat down
+		steps.follow(sole, toes, c_ - shift * (1.0 if gains > 0.0 else 0.75), Vector2(pos.x, pos.z), Vector2(fw.x, fw.z), Vector2(rt.x, rt.z), p.vel, pos.y + model.ankle, dt)
 		for k in 2: sole[k] = steps.at[k]; foot_pin[k] = Vector3.INF; foot_off[k] = Vector3.ZERO; foot_lift[k] = 0.0; foot_cool[k] = 0.0
 	elif steps.on: steps.on = false; was_move = not foot.on
 	var ahead := p.vel.dot(Vector2(fw.x, fw.z)) / maxf(sp, 0.01); var go: bool = key == "loco" and not steps.on and not foot.on and sp > 1.2 and ahead > (0.55 if gait.on else 0.72)
@@ -588,6 +589,8 @@ func _arms(m: MatchSim, p: PlayerSim, pos: Vector3, face: float, ball: Vector3, 
 	if has and m.bstate == MatchSim.B.DRIBBLE: hold_t = 0.0; drib = m.db.hand
 	else: hold_t += dt
 	round_ = p.act == Act.PASS and p.info.get("st", "") == "behind"
+	if p.act != Act.PASS or has: pass_d = Vector3.ZERO
+	elif pass_d == Vector3.ZERO and m.bstate == MatchSim.B.PASS: pass_d = m.ball.vel.normalized()
 	pole.fill(Vector3(0.90, -0.25, 0.20) if p.act == Act.DUNK and p.t > p.info.takeoff else HANG)
 	if not p.air and (ball.y - pos.y > p.data.height * 0.70) and (p.act == Act.CATCH and has or m.passing.get("to", -1) == p.id and m.bstate == MatchSim.B.PASS): pole.fill(Vector3(0.75, -0.35, 0.60))          # a high ball is taken with the elbows in front of the face, not behind the ears
 	for k in 2:                                           # 0 left, 1 right
@@ -638,8 +641,8 @@ func _arms(m: MatchSim, p: PlayerSim, pos: Vector3, face: float, ball: Vector3, 
 		elif p.act == Act.LAYUP and p.info.get("lost", false) and p.air: w = 0.7 * smoothstep(20.0, 6.0, p.t - p.info.rel) if sg == p.info.side or p.info.get("st", "") == "power" else 0.0; c = pos + fw * 0.40 + rt * 0.14 * sg + Vector3.UP * p.reach; n = (Vector3.UP + fw * 0.4).normalized(); f = (fw + Vector3.UP * 0.4).normalized()
 		elif p.act == Act.DUNK and p.info.has("hang"):
 			w = 1.0 if p.info.get("two", false) or sg == p.info.side else 0.0; c = Vector3(0, Court.HOOP_Y, 0) - fw * 0.225 + rt * 0.09 * sg; n = (fw + Vector3.DOWN * 0.3).normalized(); f = (Vector3.UP * 0.8 + fw * 0.6).normalized(); cr = 1.1; fast = 60.0
-		elif p.act == Act.PASS and p.t >= p.info.get("rel", 7) and p.info.get("st", "chest") != "chest": var h_ := _pass_after(p, sg, pos, fw, rt); w = h_[0]; c = h_[1]; n = h_[2]; f = h_[3]; pole[k] = Vector3(0.90, 0.20, -0.40) if p.info.st == "behind" else pole[k]
-		elif p.act == Act.PASS and p.t >= p.info.get("rel", 7): w = 0.85; c = pos + fw * 0.62 + rt * 0.16 * sg + Vector3.UP * p.data.height * 0.76; n = (fw * 0.6 - rt * sg * 0.3 + Vector3.DOWN * 0.5).normalized(); f = (fw + Vector3.DOWN * 0.1).normalized()
+		elif p.act == Act.PASS and p.t >= p.info.get("rel", 7) and (p.info.get("st", "chest") in ["chest", "over"] or p.info.st in ["one", "nolook"] and sg == p.info.get("s", 1.0)): var h_ := _throw(p, a, sg, rt, hs); w = h_[0]; c = h_[1]; n = h_[2]; f = h_[3]; fast = 38.0 if p.info.get("st", "chest") in ["chest", "over"] else 90.0
+		elif p.act == Act.PASS and p.t >= p.info.get("rel", 7): var h_ := _pass_after(p, sg, pos, fw, rt); w = h_[0]; c = h_[1]; n = h_[2]; f = h_[3]; pole[k] = Vector3(0.90, 0.20, -0.40) if p.info.st == "behind" else pole[k]
 		elif p.act == Act.BLOCK and p.info.get("st", "") == "swat" and k == 1:          # through the ball, across and down
 			var v := clampf((p.t + al - p.info.hit) / 9.0, 0.0, 1.0); w = 1.0 - 0.4 * smoothstep(0.7, 1.0, v); c = pos + fw * lerpf(0.34, 0.50, v) - rt * lerpf(-0.08, 0.42, v) + Vector3.UP * (p.reach - 0.62 * v * v); n = (fw * 0.6 - rt * v + Vector3.DOWN * 0.5 * v).normalized(); f = (Vector3.UP * (1.0 - v) + fw * 0.7 * v - rt * 0.5 * v + Vector3.UP * 0.1).normalized()
 		elif p.act == Act.BLOCK and p.info.get("st", "") == "pin" and p.t - p.info.hit < 14: w = 1.0 if k == 1 else 0.7; c = pos + fw * 0.46 + rt * 0.13 * sg + Vector3.UP * (p.reach - (0.02 if k == 1 else 0.20)); n = fw; f = (Vector3.UP + rt * 0.15 * sg).normalized()          # flat against the glass
@@ -727,19 +730,17 @@ func _pass_hand(p: PlayerSim, k: int, sg: float, fw: Vector3, rt: Vector3) -> Ar
 			pole[k] = (pole[k] as Vector3).lerp(Vector3(0.90, 0.20, -0.40), v); return [1.0, n.slerp((on * 0.55 - out * 0.65).normalized(), v).normalized(), f.slerp((on * 0.8 + Vector3.DOWN * 0.45).normalized(), v).normalized()]
 	return [1.0, n, f]
 
-## And after it: every pass is followed through in its own direction. [weight, place, palm, fingers]
+## And after it (CR-041): the arm that threw goes out after the ball, stays there for a moment and comes down. [weight, place, palm, fingers]
+var pass_d := Vector3.ZERO                  # the way the ball left his hands
+func _throw(p: PlayerSim, a: int, sg: float, rt: Vector3, hs: float) -> Array:
+	var v := clampf((p.t + al - p.info.get("rel", 7)) / 11.0, 0.0, 1.0); var d := pass_d if pass_d != Vector3.ZERO else g[2] * Vector3.BACK; var low := smoothstep(0.62, 1.0, v); d = (d + Vector3.DOWN * 0.5 * low).normalized()
+	var arm := rest[a + 1].length() + rest[a + 2].length(); return [0.97 * (1.0 - 0.45 * low), gp[a] + d * arm * 0.99 + d * 0.085 * hs - rt * sg * 0.03, (Vector3.DOWN * 0.75 + rt * sg * 0.30 + d * 0.30).normalized(), d]
+
+## The other arm, and the one that went round his back.
 func _pass_after(p: PlayerSim, sg: float, pos: Vector3, fw: Vector3, rt: Vector3) -> Array:
-	var v := clampf((p.t + al - p.info.rel) / 11.0, 0.0, 1.0); var s: float = p.info.get("s", 1.0); var h: float = p.data.height
-	match p.info.st:
-		"over": return [0.9 * (1.0 - 0.5 * smoothstep(0.6, 1.0, v)), pos + fw * 0.58 + rt * 0.15 * sg + Vector3.UP * h * lerpf(1.0, 0.84, v), (fw * 0.6 + Vector3.DOWN * 0.6).normalized(), (fw + Vector3.UP * 0.15).normalized()]
-		"one":
-			var to := (fw * 0.85 + rt * s * 0.55).normalized()
-			if sg == s: return [0.95 * (1.0 - smoothstep(0.55, 1.0, v)), pos + to * 0.66 + rt * s * 0.10 + Vector3.UP * h * 0.75, (to * 0.4 + Vector3.DOWN).normalized(), to]
-			return [0.0, pos, fw, Vector3.UP]
-		"nolook":
-			var side := rt * s; if sg != s: return [0.9 * (1.0 - smoothstep(0.55, 1.0, v)), pos + side * 0.36 + fw * 0.30 + Vector3.UP * h * 0.66, (side * 0.4 + Vector3.DOWN).normalized(), side]
-			return [0.8 * (1.0 - smoothstep(0.45, 1.0, v)), pos + side * 0.66 + fw * 0.12 + Vector3.UP * h * 0.66, (side * 0.4 + Vector3.DOWN * 0.8).normalized(), side]
-	if sg == s: return [0.0, pos, fw, Vector3.UP]
+	var v := clampf((p.t + al - p.info.rel) / 11.0, 0.0, 1.0); var s: float = p.info.get("s", 1.0); var h: float = p.data.height; var side := rt * s
+	if p.info.st == "nolook": return [0.9 * (1.0 - smoothstep(0.55, 1.0, v)), pos + side * 0.36 + fw * 0.30 + Vector3.UP * h * 0.66, (side * 0.4 + Vector3.DOWN).normalized(), side]
+	if p.info.st != "behind" or sg == s: return [0.0, pos, fw, Vector3.UP]
 	return [0.95 * (1.0 - smoothstep(0.15, 0.7, v)), pos - fw * 0.33 + rt * s * 0.12 + Vector3.UP * h * 0.50, (fw * 0.6 + rt * s * 0.4).normalized(), (rt * s * 0.9 + Vector3.DOWN * 0.3).normalized()]
 
 func _write(dt: float) -> void:

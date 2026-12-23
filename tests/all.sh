@@ -14,6 +14,7 @@ part physics "$G" --headless --path game -s ../tests/physics.gd
 part after_basket "$G" --headless --path game -s ../tests/after_basket.gd
 part steps "$G" --headless --path game -s ../tests/steps.gd
 part move_feet "$G" --headless --path game -s ../tests/move_feet.gd
+part passes "$G" --headless --path game -s ../tests/passes.gd
 part calm "$G" --headless --path game -s ../tests/calm.gd
 part weight "$G" --headless --path game -s ../tests/weight.gd
 part l10n "$G" --headless --path game -s ../tests/l10n.gd
