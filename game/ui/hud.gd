@@ -120,6 +120,9 @@ func _score() -> void:
 			var a := clampf(tip_t * 4.0, 0.0, 1.0) * clampf((12.0 - tip_t) * 2.0, 0.0, 1.0); var w := minf(Kit.width(tip, 20) + 60.0, Kit.safe(self).size.x); var q := Rect2(c - w / 2, y + 56, w, 42)
 			Kit.panel(self, q, Color(Kit.INK, 0.86 * a), 0.18); Kit.text(self, tip, q.get_center(), 20, Color(Kit.MIST, a), null, 1, 0, Kit.INK, w - 40.0)
 	if training: return
+	if tip != "" and tip_t < 5.0:                          # a word of advice in the free corner, over nobody
+		var ta := clampf(tip_t * 4.0, 0.0, 1.0) * clampf((5.0 - tip_t) * 2.0, 0.0, 1.0); var tw := minf(Kit.width(tip, 20) + 50.0, c - 40.0 - Kit.safe(self).position.x); var tr := Rect2(Kit.safe(self).position.x + 8, y + 62, tw, 40)
+		Kit.panel(self, tr, Color(Kit.INK, 0.90 * ta), 0.18); Kit.panel(self, Rect2(tr.position, Vector2(12, 40)), Color(Kit.GOLD, ta), 0.18); Kit.text(self, tip, tr.get_center() + Vector2(4, 0), 20, Color(Kit.MIST, ta), null, 1, 0, Kit.INK, tw - 36.0)
 	for t in 2:
 		var sg := -1.0 if t == 0 else 1.0; var r := Rect2(c + (-268.0 if t == 0 else 62.0), y, 206, 50)
 		Kit.panel(self, r, Color(Kit.INK, 0.95), 0.25 * -sg if false else 0.25); Kit.panel(self, Rect2(r.position + Vector2(0 if t == 0 else 196, 0), Vector2(22 if t == 0 else 10, 50)), Kit.TEAM[t], 0.25)

@@ -94,7 +94,7 @@ func start_match(c: Dictionary) -> void:
 	sound.bind(run); sound.play_music("game"); sound.ambience(true)
 	hud.bind(run, view); hud.visible = true; hud.training = c.kind in ["practice", "tutorial"]; hud.names = team_names(c)
 	touch.visible = DisplayServer.is_touchscreen_available() or OS.has_feature("mobile"); touch.solo = run.sim.n < 2; touch.court = run.sim.free
-	if run.sim.free: hud.tip = Tx.s("practice.tip." + input.device); hud.tip_t = 0.0
+	hud.tip = Tx.s("practice.tip." + input.device) if run.sim.free else ""; hud.tip_t = 0.0
 	if c.kind == "tutorial": coach = Coach.new(); coach.setup(self); world.add_child(coach)
 	screens.go("none")
 
@@ -127,7 +127,7 @@ func _physics_process(_d: float) -> void:
 	input.man = s.players[run.ai.minds[0].man] if touch.mode == "def" and s.phase == MatchSim.Phase.LIVE and not run.ai.minds.is_empty() else null; input.on_ball = input.man != null and s.owner == input.man.id
 	if input.man != null and not SaveGame.data.flags.guard and not demo:          # told once, and only until it has been used
 		if input.sliding: SaveGame.data.flags.guard = true
-		elif s.tick % 1500 == 0 or guard_told == 0: guard_told += 1; screens.toast(Tx.s("tip.guard"), 5.0)
+		elif s.tick % 1500 == 0 or guard_told == 0: guard_told += 1; hud.tip = Tx.s("tip.guard"); hud.tip_t = 0.0
 ## What the buttons are for. A ball in the air is a pass only while it is one: the memory of the last pass (MatchSim.passing) outlives the catch and took the JUMP button away after a catch and shoot (CR-025).
 static func role(s: MatchSim) -> String:
 	return "ball" if s.owner == 0 else ("loose" if s.owner < 0 and s.bstate != MatchSim.B.PASS else ("mate" if s.owner >= 0 and s.players[s.owner].team == 0 or s.owner < 0 and s.offense == 0 else "def"))
