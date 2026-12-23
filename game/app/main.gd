@@ -102,10 +102,8 @@ static func team_names(c: Dictionary) -> Array:
 	return [Tx.s("hud.us"), Tx.s("hud.them")]
 
 func _on(e: Dictionary) -> void:
-	match e.type:
-		"GAME_OVER": stage.cheer(1.0); if not demo: over_t = 0.0
-		"BASKET": stage.cheer(0.9 if e.get("kind", 0) == PlayerSim.Act.DUNK or e.pts >= 3 else 0.45)
-		"BLOCK", "ANKLES": stage.cheer(0.6)
+	stage.event(e); if stage.beat > 0.75 and e.type in ["BASKET", "BLOCK", "ANKLES", "GAME_OVER"]: view.fx.flashes(stage.spots, 12)
+	if e.type == "GAME_OVER" and not demo: over_t = 0.0
 
 func _physics_process(_d: float) -> void:
 	if run == null or demo: return

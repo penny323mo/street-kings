@@ -9,6 +9,7 @@ func _go() -> void:
 	var only := OS.get_cmdline_user_args(); await process_frame
 	if only.is_empty() or "hoop" in only: await _hoop()
 	if only.is_empty() or "fx" in only: await _fx()
+	if only.is_empty() or "place" in only: await _place()
 	print("spectacle: %d checks, %d failed" % [n_ok + n_bad, n_bad]); quit(1 if n_bad else 0)
 
 func _hoop() -> void:
@@ -49,3 +50,20 @@ func _fx() -> void:
 	for i in 3600: run.tick(); var b := p.born; v._process(1.0 / 60.0); stamps.append(p.born)
 	for i in range(100, stamps.size()): busy = maxi(busy, stamps[i] - stamps[i - 100])
 	ok(busy < Pop.N, "%d effects were born within the longest life of 1.6 s, the pool holds %d" % [busy, Pop.N]); p.step(5.0); ok(not p.visible, "dead effects are still drawn"); print("effects: biggest action %d pieces, busiest 1.6 s %d of %d" % [most, busy, Pop.N]); v.free(); run.free()
+
+## C1/C2: at least five kinds of things move round every court, all in one mesh; everybody in the crowd has a second pose; the board answers what happened. E1: glow only on the highest level and only at night.
+func _place() -> void:
+	for id: String in Stage.COURTS:
+		var st := Stage.new().build(id); root.add_child(st); await process_frame; var kinds := {}; var m := Stage._mesh("res://assets/env/%s.stg" % id)
+		var a: Array = (m.live as ArrayMesh).surface_get_arrays(0); for uv: Vector2 in a[Mesh.ARRAY_TEX_UV]: kinds[int(uv.y + 0.001)] = true
+		kinds.erase(0); ok(kinds.size() >= 4, "%s: only %s move" % [id, kinds.keys()]); ok(not kinds.keys().any(func(k: int) -> bool: return k > 9), "%s: unknown movement %s" % [id, kinds.keys()])
+		var c: Array = (m.crowd as ArrayMesh).surface_get_arrays(0); var who := {}; var cu: PackedFloat32Array = c[Mesh.ARRAY_CUSTOM0]; var uvs: PackedVector2Array = c[Mesh.ARRAY_TEX_UV]
+		for i in uvs.size(): var d := Vector3(cu[i * 3], cu[i * 3 + 1], cu[i * 3 + 2]).length(); who[uvs[i]] = maxf(who.get(uvs[i], 0.0), d)
+		ok(who.size() == st.spots.size() and who.size() >= 25, "%s: %d people, %d heads known" % [id, who.size(), st.spots.size()]); ok(who.values().min() > 0.35 and who.values().max() < 2.2, "%s: a hand travels %.2f to %.2f m to the second pose" % [id, who.values().min(), who.values().max()])
+		for q: Array in [[{"type": "BASKET", "pts": 3, "kind": PlayerSim.Act.SHOT}, 2.0, 0.9], [{"type": "BASKET", "pts": 2, "kind": PlayerSim.Act.LAYUP}, 0.0, 0.4], [{"type": "BLOCK"}, 3.0, 0.7], [{"type": "GAME_OVER"}, 7.0, 0.9]]:
+			st.beat = 0.0; st.led_t = 9.0; st.led_mat.set_shader_parameter("row", 0.0); st.event(q[0]); ok(st.led_mat.get_shader_parameter("row") == q[1] and st.beat >= q[2], "%s: %s gives row %s, noise %.2f" % [id, q[0], st.led_mat.get_shader_parameter("row"), st.beat])
+		for i in 200: st._process(1.0 / 60.0)
+		ok(st.led_mat.get_shader_parameter("row") == 0.0 and st.beat < 0.15, "%s: quiet again after three seconds" % id)
+		var q := AutoQuality.new(); root.add_child(q); q.set_process(false); var glow := []; var was := AutoQuality.rung
+		for r in 5: AutoQuality.rung = r; q.extras(); glow.append(get_nodes_in_group("air").any(func(w: Node) -> bool: return (w as WorldEnvironment).environment.glow_enabled))
+		AutoQuality.rung = was; ok(glow == [false, false, false, false, id == "harbor"], "%s: glow by level %s" % [id, glow]); q.free(); st.free()

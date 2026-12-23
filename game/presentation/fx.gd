@@ -50,6 +50,9 @@ func glow(at: Vector3, r: float, c: Color, life := 0.3) -> void: if on: pop.add(
 func confetti(at: Vector3, n := 30) -> void:
 	if not on: return
 	for i in n: pop.add(Pop.K.PAPER, at, 0.055, 0.055, randf_range(0.9, 1.6), [Kit.GOLD, Kit.TEAL, Kit.ORANGE, Kit.MIST][i % 4], Vector3(randfn(0.0, 2.2), randf_range(1.5, 5.0), randfn(0.0, 2.2)), 5.0)
+func flashes(spots: Array, n: int) -> void:                   # telephones in the crowd
+	if not on or spots.is_empty(): return
+	for i in n: var p: Vector3 = spots.pick_random() + Vector3(randf_range(-0.2, 0.2), 0.12, 0.0); var w := randf() * 1.3; pop.add(Pop.K.GLINT, p, 0.10, 0.46, 0.17, Color.WHITE, Vector3.ZERO, 0.0, false, 0.0, w); pop.add(Pop.K.GLOW, p, 0.55, 0.55, 0.20, Color(0.92, 0.96, 1.0, 0.8), Vector3.ZERO, 0.0, false, 0.0, w)
 func lines_to(at: Vector3, power: float, secs: float, c := Color.WHITE) -> void:              # focus lines towards a place on the court
 	if not on or not is_inside_tree(): return
 	var cam := get_viewport().get_camera_3d(); if cam and not cam.is_position_behind(at): focus.show_at(cam.unproject_position(at) / get_viewport().get_visible_rect().size, power, secs, c)

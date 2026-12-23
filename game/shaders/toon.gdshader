@@ -5,7 +5,7 @@ uniform vec2 cell = vec2(0.0);
 uniform vec3 shade_tint : source_color = vec3(0.62, 0.50, 0.66);
 uniform vec3 ambient : source_color = vec3(0.16, 0.15, 0.21);
 uniform vec3 rim_col : source_color = vec3(1.0, 0.78, 0.55);
-uniform float rim_amount = 0.35;
+uniform float rim_amount = 0.35;                 // light of the place on the edge of the body, stronger from above
 uniform vec4 flash : source_color = vec4(1.0, 1.0, 1.0, 0.0);
 uniform float cast = 1.0;                         // 0 on the face: hair would throw a ragged stain on the forehead
 uniform vec3 kit = vec3(0.0, 1.0, 1.0);          // hue turn, saturation, value: printed cloth only (upper 3/4 of the atlas)
@@ -22,7 +22,7 @@ void fragment() {
 	if (!FRONT_FACING) NORMAL = -NORMAL;
 	ROUGHNESS = 1.0; SPECULAR = 0.0;
 	float f = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 3.0);
-	EMISSION = ALBEDO * ambient + rim_col * smoothstep(0.35, 0.6, f) * rim_amount * 0.35 * clamp(NORMAL.y + 0.55, 0.0, 1.0);
+	EMISSION = ALBEDO * ambient + rim_col * smoothstep(0.30, 0.42, f) * rim_amount * clamp(NORMAL.y * 0.8 + abs(NORMAL.x) * 0.35 + 0.15, 0.0, 1.0) * (0.35 + 0.65 * ALBEDO);
 }
 void light() {
 	float d = dot(NORMAL, LIGHT);

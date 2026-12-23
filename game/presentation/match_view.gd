@@ -58,7 +58,7 @@ func setup(r: MatchRunner) -> void:
 	run = r
 	add_child(hoop); add_child(fx); add_child(ghosts); show_ult.fx = fx
 	for p in r.sim.players:
-		var c := CharModel.new().build(p.data.id); add_child(c); chars.append(c); anims.append(Animator.new(c))
+		var c := CharModel.new().build(p.data.id); add_child(c); chars.append(c); anims.append(Animator.new(c)); c.rim(Stage.COURTS[Stage.now].rim, 0.75)
 		var b := blob(0.42); add_child(b); rings.append(b)
 	var s := SphereMesh.new(); s.radius = Court.R; s.height = Court.R * 2; s.radial_segments = 24; s.rings = 12; ball.mesh = s
 	var m := ShaderMaterial.new(); m.shader = preload("res://shaders/ball.gdshader"); ball.material_override = m; add_child(ball)
