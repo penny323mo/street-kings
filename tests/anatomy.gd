@@ -59,6 +59,20 @@ func look(an: Animator, p: PlayerSim, has: bool, ball: Vector3) -> void:
 	for i in 5: var q := gp[14].lerp(gp[15], i * 0.25); gap = minf(gap, q.distance_to(seg(q, gp[17], gp[18]))); q = gp[17].lerp(gp[18], i * 0.25); gap = minf(gap, q.distance_to(seg(q, gp[14], gp[15])))
 	put("in_shins_cm", act, maxf(0.085 * hs - gap, 0.0) * 100.0, who)
 func _initialize() -> void: _go.call_deferred()
+## Every dribble move by every player, on its own, into a jump shot and into a lay-up: some of them come up only a few times an hour in a match (CR-029 D3).
+func _moves() -> void:
+	for who in 6:
+		for a: int in PlayerSim.DRIBBLES:
+			for end in 3:
+				var run := MatchRunner.new(); root.add_child(run); run.set_physics_process(false); run.start([Roster.LIST[who]], [Roster.LIST[(who + 1) % 6]], [3, 3], 60 + who); run.fixed_alpha = 1.0; var v := MatchView.new(); root.add_child(v); v.setup(run); v.set_process(false)
+				var m := run.sim; var p := m.players[0]; var its := [Intent.new(), Intent.new()]
+				while m.phase != MatchSim.Phase.LIVE: m.step(its)
+				m.players[1].pos = Vector2(-6.8, 9.0); m.players[1].was = m.players[1].pos; p.pos = Vector2(1.2 - who * 0.4, 6.2 if end == 2 else 7.6); p.was = p.pos; p.vel = Vector2.ZERO; p.act = 0; p.info = {}; p.face = Court.yaw(-p.pos); m.owner = 0; BallPlay.give(m, p); m.cleared = true; m.ball.pos = BallPlay.hold_point(p); m.hold_blend = 0; m.use_shot_clock = false
+				for i in 150:
+					its[0].move = -p.pos.normalized() * ([0.6, 0.5, 1.0][end] if i < 60 or end != 1 else 0.0); if i == 40 + who * 3: p.last_moves = {}; Moves._begin(m, p, {"k": "skill", "act": a})
+					its[0].shoot = end > 0 and p.act != PlayerSim.Act.LAND and (p.act == a and Moves.move_done(p) or p.act == PlayerSim.Act.SHOT and p.t < Moves.ideal(p)); m.step(its); v._process(1.0 / 60.0); m.events.clear()
+					if i >= 40: look(v.anims[0], p, m.owner == 0 and m.bstate == MatchSim.B.DRIBBLE, v.ball.position if m.owner == 0 else Vector3.INF)
+				v.free(); run.free()
 func _go() -> void:
 	var secs := 300; var sd := 5
 	for x in OS.get_cmdline_user_args():
@@ -67,6 +81,8 @@ func _go() -> void:
 		if k == "seed": sd = int(v)
 		if k == "act": only = v
 		if k == "raw": raw = true
+		if k == "moves": secs = 0
+	if secs == 0: _moves()
 	var left := secs * 60
 	while left > 0:
 		var run := MatchRunner.new(); root.add_child(run); run.set_physics_process(false); var o := [0, 3, 5, 1, 2, 4]; var h := []; var w := []

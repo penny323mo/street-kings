@@ -207,10 +207,10 @@ func update(m: MatchSim, p: PlayerSim, pos: Vector3, face: float, ball: Vector3,
 	face_now = face; _fk(pos, face)
 	fdt = dt; stretch *= exp(-dt * (2.0 if has and p.air else 9.0))
 	for i in NB: gp[i] += stretch
-	_feet(p, pos, dt)
+	_feet(p, pos, dt); _apart(p, dt)
 	hip_seen = gp[0].y - pos.y; _arms(m, p, pos, face, ball, dt, has)
 	for i in 2: holds[i] = has and ik_w[i] > 0.85 and (m.bstate != MatchSim.B.DRIBBLE or gp[8 if i == 0 else 12].distance_to(ball) < 0.34)
-	joints.top = 13.5 if p.act in [Act.PASS, Act.CATCH, Act.BLOCK, Act.LAND] else 7.8 if p.act == Act.LAYUP else 8.4; joints.front = move_toward(joints.front, 0.06 if p.act == Act.REBOUND else -0.03, dt * 1.5); joints.solve(self, dt, holds)
+	joints.top = 13.5 if p.act in [Act.PASS, Act.CATCH, Act.BLOCK, Act.LAND] or p.act == Act.SHOT and p.t < 6 else 7.8 if p.act == Act.LAYUP else 8.4; joints.front = move_toward(joints.front, 0.06 if p.act == Act.REBOUND else -0.03, dt * 1.5); joints.solve(self, dt, holds)
 	var deep := joints.ball_in(ball) if has else -0.04          # a man with the ball at his chest stands up behind it
 	upright = clampf(upright + minf(deep * 170.0, 9.0) * dt, 0.0, 0.95) if deep > 0.0 else upright * exp(-dt * (6.0 if not has else 2.0 if deep <= -0.039 else 0.0))
 	if p.act == Act.PASS: var bow := asin(clampf((g[2] * Vector3.UP).dot(Vector3(sin(face), 0, cos(face))), -1.0, 1.0)); upright = clampf(upright + clampf(bow - 0.38, 0.0, 0.10) * 90.0 * dt, 0.0, 0.95)          # nobody passes with his nose on the floor
@@ -286,6 +286,7 @@ func _flight(p: PlayerSim, dt: float) -> void:
 func _fk(pos: Vector3, face: float) -> void:
 	var bk := pose[1] * pose[2] * Vector3.UP; var bw := atan2(bk.z, bk.y); if bw < -0.48: pose[1] = Quaternion(Vector3.RIGHT, -0.48 - bw) * pose[1]          # nobody leans back more than 27 degrees from his hips
 	var bq := pose[1] * pose[2]; var bt := wrapf(2.0 * atan2(bq.y, bq.w), -PI, PI); if absf(bt) > 0.85: pose[1] = Quaternion(Vector3.UP, clampf(bt, -0.85, 0.85) - bt) * pose[1]          # nor turns his chest more than 49 degrees on them
+	var bs := pose[1] * pose[2] * Vector3.UP; var bl := atan2(bs.x, bs.y); if absf(bl) > 0.58: pose[1] = Quaternion(Vector3.BACK, bl - clampf(bl, -0.58, 0.58)) * pose[1]          # nor leans more than 33 degrees to the side
 	var root := Quaternion(Vector3.UP, face)
 	g[0] = root * pose[0]; gp[0] = pos + root * hips
 	for i in range(1, NB):
@@ -389,6 +390,13 @@ func _feet(p: PlayerSim, pos: Vector3, dt: float) -> void:
 		var hop := minf(slip * 1.6, 0.07) if slip > 0.008 else 0.0; foot_lift[k] = lerpf(foot_lift[k], hop, 0.85 if hop > foot_lift[k] else 1.0 - exp(-dt * 24.0)); foot_last[k] = at       # a foot that travels is off the floor
 		at.y += maxf(foot_lift[k] - y, 0.0)
 		if o.length() > 0.003 or absf(sq) > 0.002 or foot_lift[k] > 0.003: _ik(L_LEG if k == 0 else R_LEG, at, 1.0, Vector3.DOWN)
+
+## The recorded pivot of a spin takes one foot through the other knee, at the crossing and again when he steps out: there both feet go a little wider.
+var part := 0.0
+func _apart(p: PlayerSim, dt: float) -> void:
+	var t := p.t + al; var want := maxf(smoothstep(-1.0, 3.0, t) * smoothstep(13.0, 10.0, t), smoothstep(25.0, 28.0, t)) if p.act == Act.SPIN else 0.0
+	part = move_toward(part, want, dt * 20.0)
+	if part > 0.01: for k in 2: _ik(L_LEG if k == 0 else R_LEG, gp[15 if k == 0 else 18] + g[0] * Vector3.RIGHT * (0.13 if k == 0 else -0.13) * part * model.height / 1.85, 1.0, Vector3.DOWN)
 
 ## Two-bone reach for bones a, a+1 with the end at a+2; keeps the bend plane of the motion.
 func _ik(a: int, target: Vector3, w: float, axis: Vector3) -> void:
@@ -516,7 +524,7 @@ func _arms(m: MatchSim, p: PlayerSim, pos: Vector3, face: float, ball: Vector3, 
 		elif p.calling > 0 and m.offense == p.team and k == 1: free = true; w = 1.0; f = (Vector3.UP + fw * 0.34 + rt * 0.10 * sg).normalized(); c = _above(a, f, hs); n = fw; fast = 11.0
 		elif p.act == Act.CELEBRATE and sty.cele > 0:
 			var beat := sin(p.t * 0.21 + k * PI * (1.0 if sty.cele == 1 else 0.0)); w = 1.0; c = pos + fw * 0.18 + rt * 0.26 * sg + Vector3.UP * (p.reach - 0.30 + 0.12 * beat); n = fw; f = Vector3.UP; cr = 1.4
-		if has and m.bstate != MatchSim.B.DRIBBLE and p.act != Act.SHOT and not (p.air and p.act in [Act.LAYUP, Act.DUNK]):          # a ball that is still down at the knee is picked up with the fingers along the arm, not with a folded wrist
+		if has and m.bstate != MatchSim.B.DRIBBLE and (p.act != Act.SHOT or p.t < 7) and not (p.air and p.act in [Act.LAYUP, Act.DUNK]):          # a ball that is still down at the knee is picked up with the fingers along the arm, not with a folded wrist
 			var ln := c - gp[a]; f = f.lerp(ln.normalized(), smoothstep(0.72, 0.98, ln.length() / (rest[a + 1].length() + rest[a + 2].length() + 0.05)))
 		n = n.normalized()
 		if p.act in [Act.LAYUP, Act.DUNK] and has and ik_w[k] > 0.5:                 # the hand rolls round the ball to its new place, about 8 ticks for a quarter turn
