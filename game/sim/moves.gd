@@ -437,7 +437,7 @@ static func _launch_move(m: MatchSim, p: PlayerSim) -> void:
 	var hand: int = d.hand
 	var a: int = p.act; var fresh: bool = m.tick - p.chain_at > CHAIN_GAP
 	if fresh or p.chain >= 4: p.chain = 1
-	elif a != p.chain_last or p.info.get("sig", false): p.chain = mini(p.chain + 1, 4); Ult.gain(m, p, 3.0)
+	elif a != p.chain_last or p.info.get("sig", false): p.chain = mini(p.chain + 1, 4); Ult.gain(m, p, 3.0); if p.chain >= 3: Hype.add(m, p, "chain")
 	p.chain_last = a; p.chain_at = m.tick; p.info["chain"] = p.chain
 	p.info["f0"] = p.face; p.info["side"] = hand if a == Act.INOUT else -hand
 	if a == Act.POST: p.info["f0"] = Court.yaw(-p.pos)
@@ -534,7 +534,7 @@ static func _break(m: MatchSim, p: PlayerSim, o: PlayerSim) -> void:
 	if not down and not Ult.on(p, "phantom") and x > lerpf(0.35, 0.85, big): o.broke = m.tick; o.slow = maxi(o.slow, 10); return          # he saves it with one long step
 	o.broke = m.tick; o.stumbled = m.possession; o.start(Act.FALL if down else Act.STUMBLE)
 	if down: o.vel = -p.fwd() * -0.9
-	m.emit("ANKLES", p.id, {"on": o.id, "down": down}); Ult.gain(m, p, 26.0 if down else 18.0)
+	m.emit("ANKLES", p.id, {"on": o.id, "down": down}); Ult.gain(m, p, 26.0 if down else 18.0); Hype.add(m, p, "ankles"); m.broke[p.id] = m.tick
 ## 0..1: how much heavier the defender is than the man who dances in front of him. A centre has a hard time with a guard, a guard with a guard has not.
 static func heavy(p: PlayerSim, o: PlayerSim) -> float: return clampf((o.mass - p.mass - 8.0) / 34.0, 0.0, 1.0)
 const FALL_BIG := 0.075; const FALL_EVEN := 0.01          # a man on the floor is a highlight, not a tactic
@@ -557,7 +557,7 @@ static func _steal(m: MatchSim, p: PlayerSim) -> void:
 	var ball_side := (Court.flat(m.ball.pos) - o.pos).dot(to_me)
 	if ball_side < 0.05: chance *= 0.35                    # the body shields the ball
 	if m.rng.randf() < clampf(chance, 0.03, 0.75):
-		m.stats[p.id].stl += 1; m.stats[o.id].tov += 1; Ult.gain(m, p, 22.0)
+		m.stats[p.id].stl += 1; m.stats[o.id].tov += 1; Ult.gain(m, p, 22.0); Hype.lost(m, o.team); Hype.add(m, p, "steal"); Hype.stop(m, p)
 		m.emit("STEAL", p.id, {"on": o.id})
 		if m.rng.randf() < 0.45: m.fumble_lock[o.id] = m.tick + 24; lost_ball(m, o); o.finish(); BallPlay.gain(m, p, "STEAL")
 		else:

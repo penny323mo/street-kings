@@ -351,7 +351,8 @@ static func _count(m: MatchSim, s: Dictionary) -> void:
 	if s.kind == Act.DUNK: m.stats[by].dunk += 1
 	if s.assist >= 0: m.stats[s.assist].ast += 1
 	if s.has("foul"): m.fouls[m.players[s.foul].team] += 1; m.emit("AND_ONE", by, {"by": s.foul})
-	m.scored(s.pts + (1 if s.has("foul") else 0), by, {"swish": not s.rim, "kind": s.kind, "and1": int(s.has("foul")), "assist": s.assist, "d": s.d, "tc": s.tc, "c": s.c, "clutch": s.get("clutch", false), "st": s.get("st", ""), "oop": s.get("oop", false), "put": s.get("put", false)})
+	var worth := Hype.points(m, s); Hype.basket(m, s)
+	m.scored(worth + (1 if s.has("foul") else 0), by, {"three": s.pts == 3, "style": m.house == "flash" and Hype.stylish(m, s), "swish": not s.rim, "kind": s.kind, "and1": int(s.has("foul")), "assist": s.assist, "d": s.d, "tc": s.tc, "c": s.c, "clutch": s.get("clutch", false), "st": s.get("st", ""), "oop": s.get("oop", false), "put": s.get("put", false)})
 
 ## A shooting foul waits for the result: a miss gives the ball back, a make adds one point.
 static func resolve_foul(m: MatchSim) -> bool:
@@ -397,7 +398,7 @@ static func _do_block(m: MatchSim, o: PlayerSim, on: int) -> void:
 	m.shot = {}
 	set_free(m, B.BLOCKED, Vector3(side.x * 0.3, clampf((maxf(at.y, 3.06) - at.y) / tb + 0.5 * Court.G * tb, 0.0, 3.0), -4.6) if st == "pin" else Vector3(v.x, m.rng.randf_range(0.2, 2.2), v.y))
 	if o.act == Act.BLOCK: o.info["st"] = st; o.info["hit"] = o.t
-	m.emit("BLOCK", o.id, {"on": on, "st": st})
+	m.emit("BLOCK", o.id, {"on": on, "st": st}); Hype.add(m, o, st); Hype.stop(m, o)
 	if m.shot_pending: m.violation("SHOT_CLOCK"); return
 	if st == "grab" and not m.clock_pending: gain(m, o, "BLOCK")
 
@@ -461,7 +462,7 @@ static func _pass_flight(m: MatchSim, start: Vector3) -> void:
 		return
 	if best != null:
 		if f.distance_to(best.pos) < br * 0.62 or best.act == Act.STEAL:
-			m.stats[best.id].stl += 1; m.stats[q.by].tov += 1; Ult.gain(m, best, 22.0)
+			m.stats[best.id].stl += 1; m.stats[q.by].tov += 1; Ult.gain(m, best, 22.0); Hype.lost(m, m.players[q.by].team); Hype.add(m, best, "steal"); Hype.stop(m, best)
 			gain(m, best, "INTERCEPT"); return
 		m.last_touch = best.id
 		var v := m.ball.vel * 0.25 + Vector3(m.rng.randf_range(-2, 2), 1.5, m.rng.randf_range(-2, 2))

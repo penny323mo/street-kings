@@ -14,7 +14,8 @@ var beat := 0.0                                            # how loud the crowd 
 var clock := 0.0
 var led_t := 9.0
 var spots: Array = []                                      # heads of the crowd: a phone flashes there after a great play
-const SAYS := {"DUNK": 1, "THREE": 2, "BLOCK": 3, "STEAL": 4, "ANKLES": 5, "ULT": 6, "GAME_OVER": 7, "OOP": 8}
+const SAYS := {"DUNK": 1, "THREE": 2, "BLOCK": 3, "STEAL": 4, "ANKLES": 5, "ULT": 6, "GAME_OVER": 7, "OOP": 8, "FIRE": 9}
+var burning := {}                            # teams that are on fire: nobody sits down (Hype)
 
 static func _mesh(path: String) -> Dictionary:
 	var b := FileAccess.get_file_as_bytes(path); assert(b.slice(0, 4).get_string_from_ascii() == "STG1")
@@ -65,17 +66,19 @@ func cheer(v: float) -> void: beat = maxf(beat, v)
 func event(e: Dictionary) -> void:
 	var k: String = e.type; var v := 0.0
 	match k:
-		"BASKET": v = 1.0 if e.get("kind", 0) == PlayerSim.Act.DUNK or e.pts >= 3 else 0.5; k = "THREE" if e.pts >= 3 else ""
+		"BASKET": v = 1.0 if e.get("kind", 0) == PlayerSim.Act.DUNK or Hype.is_three(e) else 0.5; k = "THREE" if Hype.is_three(e) else ""
 		"GAME_OVER": v = 1.0
 		"CATCH": if e.get("st", "") == "oop": v = 0.75; k = "OOP"
 		"BLOCK", "ANKLES": v = 0.8
 		"DUNK": v = 1.0 if led_t < 0.6 else 0.9; k = "" if led_t < 0.6 else k          # the board has just said what kind of a dunk this is
 		"STEAL": v = 0.35
 		"ULT": v = 0.45
+		"FIRE": v = 1.0; burning[e.team] = true
+		"FIRE_END": burning.erase(e.team)
 	if v > 0.0: cheer(v)
 	if SAYS.has(k) and led_mat: led_t = 0.0; led_mat.set_shader_parameter("row", float(SAYS[k]))
 func _process(dt: float) -> void:
-	beat *= exp(-dt * 0.75); clock += dt; led_t += dt
+	beat = maxf(beat * exp(-dt * 0.75), 0.0 if burning.is_empty() else 0.55); clock += dt; led_t += dt
 	if crowd_mat == null: return
 	crowd_mat.set_shader_parameter("beat", beat); crowd_mat.set_shader_parameter("idle", clock); live_mat.set_shader_parameter("gust", beat); led_mat.set_shader_parameter("since", led_t)
 	if led_t > 2.4 and led_t - dt <= 2.4: led_mat.set_shader_parameter("row", 0.0)

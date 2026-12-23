@@ -11,7 +11,7 @@ static func unstoppable(p: PlayerSim) -> bool: return p.ult > 0 and (kind(p) in 
 
 static func gain(m: MatchSim, p: PlayerSim, v: float) -> void:
 	if p.ult > 0 or p.energy >= FULL: return
-	p.energy = minf(FULL, p.energy + v)
+	p.energy = minf(FULL, p.energy + v * (Hype.ENERGY if m.fire[p.team] > 0 else 1.0))
 	if p.energy >= FULL: m.emit("ENERGY_FULL", p.id)
 
 static func ready(m: MatchSim, p: PlayerSim) -> bool: return p.energy >= FULL and p.ult == 0 and m.owner == p.id and m.phase == MatchSim.Phase.LIVE and not p.air

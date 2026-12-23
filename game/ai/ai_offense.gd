@@ -154,7 +154,7 @@ static func _lane(ai: AIDirector, m: MatchSim, p: PlayerSim, side: float) -> Dic
 ## What going to the basket on that side is worth, for the man with the ball or for one who is about to get it.
 static func _drive_value(ai: AIDirector, m: MatchSim, q: AIDirector.Mind, p: PlayerSim, side: float, cv: float, holder := true) -> float:
 	var l := _lane(ai, m, p, side)
-	var rim := 2.0 * clampf(0.92 - lerpf(0.62, 0.36, q.L.craft) * l.help - 0.0025 * (80 - p.data.layup) + (0.05 if Moves.can_dunk(p) else 0.0), 0.1, 0.96) + 0.10
+	var rim := Hype.likely(m, false, true) * clampf(0.92 - lerpf(0.62, 0.36, q.L.craft) * l.help - 0.0025 * (80 - p.data.layup) + (0.05 if Moves.can_dunk(p) else 0.0), 0.1, 0.96) + 0.10
 	var kick := 0.0
 	if holder: for t in m.mates(p): kick = maxf(kick, ai.shot_value(m, ai.minds[t.id], t, t.pos, 0.10, true) * 0.80)
 	var good := lerpf(rim, maxf(rim, kick), 0.6 * l.help)
@@ -173,7 +173,7 @@ static func _decide(ai: AIDirector, m: MatchSim, q: AIDirector.Mind, p: PlayerSi
 	var cv := clock_value(m, q)
 	var held := (m.tick - ai.since) / 60.0 if m.n > 1 else 0.0          # how long he has had the ball
 	var sv := ai.shot_value(m, q, p, p.pos, c)
-	if Ult.on(p, "rain") or p.mark > 0: sv = maxf(sv, (3.0 if Court.is_three(p.pos) else 2.0) * lerpf(0.9, 0.6, c))
+	if Ult.on(p, "rain") or p.mark > 0: sv = maxf(sv, Hype.likely(m, Court.is_three(p.pos), false) * lerpf(0.9, 0.6, c))
 	# a foot inside the arc with room: a step back makes the same shot worth three (CR-026)
 	var line := false
 	if d > 5.7 and d < 7.2 and not Court.is_three(p.pos) and m.bstate == B.DRIBBLE and p.stamina > 25.0 and c < 0.45 and m.shot_clock > 1.5:
@@ -197,7 +197,7 @@ static func _decide(ai: AIDirector, m: MatchSim, q: AIDirector.Mind, p: PlayerSi
 		if t.calling > 0: tv += 0.10
 		if t.id == m.human_id: tv += 0.07
 		var up := Passing.chance(m, p, t)                  # high to the ring, for him to finish in the air (CR-028 F1)
-		if up > 0.30 and ai.rng.randf() < 0.25 + 0.75 * float(q.L.craft): opts.append({"k": "pass", "to": t.id, "kind": 3, "u": up * 2.0 - (1.0 - up) * 0.75 + 0.10 * pers.pass})
+		if up > 0.30 and ai.rng.randf() < 0.25 + 0.75 * float(q.L.craft): opts.append({"k": "pass", "to": t.id, "kind": 3, "u": up * (Hype.base(m, false, true) + float(m.house == "flash")) - (1.0 - up) * 0.75 + 0.10 * pers.pass})
 		opts.append({"k": "pass", "to": t.id, "kind": kind, "u": safe * tv - (1.0 - safe) * 1.0 + 0.07 * pers.pass})
 	opts.append({"k": "hold", "u": cv * ((0.97 if can_drive else 0.70) - 0.07 * clampf(held - 1.2, 0.0, 3.0))})      # a ball that does not move lets the defence set itself
 	var tac: int = ai.tactic[p.team][0]
@@ -284,6 +284,7 @@ static func _space(ai: AIDirector, m: MatchSim, q: AIDirector.Mind, p: PlayerSim
 		var r: float = p.data.three if Court.is_three(s) else p.data.mid * 0.72
 		var big: bool = p.data.three < 62
 		if s.length() < 3.2: r = 78.0 if big and not driving else 38.0
+		r *= 1.0 + 0.15 * Hype.lean(m) * (1.0 if Court.is_three(s) else -1.0)          # the rule of the day pays outside or at the ring
 		var u := r * 0.012 - p.pos.distance_to(s) * 0.075
 		var dh := h.pos.distance_to(s)
 		if dh < 3.6: u -= (3.6 - dh) * 0.5

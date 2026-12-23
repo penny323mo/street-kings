@@ -83,8 +83,8 @@ func _event(e: Dictionary) -> void:
 		"BASKET":
 			var team: int = e.team; hoop.light(Kit.TEAL if team == 0 else Kit.RED)
 			if not e.has("loose"):
-				var v := run.sim.ball.vel; var lay: bool = e.kind == PlayerSim.Act.LAYUP; hoop.splash("layup" if lay else (("three" if e.pts >= 3 else "swish") if e.swish else "rim"), Vector3(v.x, 0, v.z) * 0.35)
-				lean_in(0.4 if lay else 0.6); show_close("layup" if lay else (("three" if e.pts >= 3 else "swish") if e.swish else "rim"))
+				var v := run.sim.ball.vel; var lay: bool = e.kind == PlayerSim.Act.LAYUP; hoop.splash("layup" if lay else (("three" if Hype.is_three(e) else "swish") if e.swish else "rim"), Vector3(v.x, 0, v.z) * 0.35)
+				lean_in(0.4 if lay else 0.6); show_close("layup" if lay else (("three" if Hype.is_three(e) else "swish") if e.swish else "rim"))
 			else: hoop.splash("rim")
 			for i in chars.size():
 				chars[i].expression(1 if run.sim.players[i].team == team else 2)
@@ -118,7 +118,11 @@ func _process(dt: float) -> void:
 	aura_t += dt; close_t += dt
 	warming -= 1
 	if close_t > CLOSE_LEN and warming <= 0 and close.render_target_update_mode != SubViewport.UPDATE_DISABLED: close.render_target_update_mode = SubViewport.UPDATE_DISABLED
-	if aura_t > 0.035: aura_t = 0.0; for p in sim.players: if p.ult > 0: fx.aura(chars[p.id].position, Ult.kind(p))
+	if aura_t > 0.035:
+		aura_t = 0.0
+		for p in sim.players:
+			if p.ult > 0: fx.aura(chars[p.id].position, Ult.kind(p))
+			elif sim.fire[p.team] > 0 and fx.on: fx.flame(chars[p.id].position)
 	ghosts.on = fx.on; ghosts.follow(sim, chars, dt); ghosts.step(dt); show_ult.step(sim, chars, bp, dt)
 	fx.bodies(sim, chars, dt); fx.step(bp, cam, dt)
 

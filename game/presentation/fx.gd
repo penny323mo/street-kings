@@ -82,6 +82,10 @@ func ult_fx(at: Vector3, kind: String) -> void:
 func aura(at: Vector3, kind: String) -> void:                # a signature move is running
 	var a := randf() * TAU; line(at + Vector3(cos(a) * 0.42, 0.15, sin(a) * 0.42), Vector3(0, 0.16, 0), Vector3(0, randf_range(1.2, 2.6), 0), 0.016, ULT_COL[kind], 0.5)
 
+func flame(at: Vector3) -> void:                            # small flames that rise round the feet of a team on fire
+	var a := randf() * TAU; var r := randf_range(0.20, 0.44); var d := Vector3(cos(a), 0, sin(a)); var c: Color = [Kit.GOLD, Kit.ORANGE, Kit.ORANGE, Kit.RED].pick_random()
+	line(at + d * r + Vector3(0, 0.05, 0), Vector3(0, randf_range(0.10, 0.22), 0) - d * 0.05, Vector3(0, randf_range(0.5, 1.3), 0) - d * 0.35, randf_range(0.030, 0.055), c, randf_range(0.28, 0.46)); pop.add(Pop.K.GLINT, at + d * r * 0.8 + Vector3(0, 0.25, 0), 0.07, 0.02, 0.6, Kit.GOLD, Vector3(-d.x * 0.3, randf_range(1.2, 2.2), -d.z * 0.3), 0.0)
+
 # ---------------------------------------------------------------- what happens on the court
 func event(e: Dictionary, sim: MatchSim) -> void:
 	var b := sim.ball.pos; var who: PlayerSim = sim.players[e.who] if e.get("who", -1) >= 0 else null; var at := Vector3(who.pos.x, 0.03, who.pos.y) if who else Vector3.ZERO; var team: Color = Kit.TEAM[who.team] if who else Kit.MIST; var bv := sim.ball.vel
@@ -133,14 +137,18 @@ func event(e: Dictionary, sim: MatchSim) -> void:
 		"BASKET":
 			if e.has("loose") or e.get("kind", 0) == PlayerSim.Act.DUNK: pass
 			elif e.get("kind", 0) == PlayerSim.Act.LAYUP: layup_fx(e.get("clutch", false))
-			elif e.swish: swish_fx(e.pts >= 3)
-			else: rim_fx(); if e.pts >= 3: confetti(RIM)
+			elif e.swish: swish_fx(Hype.is_three(e))
+			else: rim_fx(); if Hype.is_three(e): confetti(RIM)
 		"BUMP", "SHOVE":
 			var o: PlayerSim = sim.players[e.with if e.has("with") else e.on]; var v: float = e.get("v", 3.0); var m := Vector3((who.pos.x + o.pos.x) * 0.5, 1.10 + (who.y + o.y) * 0.5, (who.pos.y + o.pos.y) * 0.5); if v > 2.6: bang(m, clampf(0.12 + 0.05 * v, 0.2, 0.46), Color(1.0, 0.95, 0.84, 0.92), 0.22); burst(m, Kit.MIST, 5, 2.2, 0.05)
 			dust(Vector3(o.pos.x, 0, o.pos.y), 3, 1.4, 0.15)
 		"ANKLES":
 			var o: PlayerSim = sim.players[e.on]; var q := Vector3(o.pos.x, 0.03, o.pos.y); dust(q, 9, 2.4, 0.26); slash(q, 0.8, Kit.GOLD, true, 0.4); rays(q + Vector3(0, 1.0, 0), 12, 0.45, 0.22, 3.0, 0.022, [Kit.GOLD], 0.3)
 			for i in 5: var a := TAU * i / 5.0; pop.add(Pop.K.GLINT, q + Vector3(cos(a) * 0.30, o.data.height + 0.05, sin(a) * 0.30), 0.09, 0.05, 0.8, Kit.GOLD, Vector3(-sin(a), 0.15, cos(a)) * 1.1, 0.0)
+		"FIRE":                                              # the whole team burns
+			for p in sim.players: if p.team == e.team: var q := Vector3(p.pos.x, 0.03, p.pos.y); ring(q, Kit.ORANGE, 1.3); rays(q + Vector3(0, 1.0, 0), 14, 0.4, 0.34, 4.2, 0.026, [Kit.GOLD, Kit.ORANGE, Color.WHITE], 0.36); burst(q + Vector3(0, 0.4, 0), Kit.GOLD, 10, 3.4, 0.06, 0.9, 0.7)
+			confetti(RIM, 40); lines_to(at + Vector3(0, 1.2, 0), 0.6, 0.5, Kit.GOLD)
+		"STOP_POINT": halo(at + Vector3(0, 1.4, 0), Kit.GOLD, 0.8, 0.34); rays(at + Vector3(0, 1.4, 0), 10, 0.35, 0.22, 3.0, 0.02, [Kit.GOLD, Color.WHITE], 0.26)
 		"CLUTCH": slash(b, 0.55, Kit.TEAL, false, 0.34); rays(b, 10, 0.16, 0.16, 2.4, 0.016, [Kit.TEAL, Color.WHITE], 0.24)
 		"EURO": dust(at, 7, 2.2, 0.20); slash(at, 0.7, Color(1, 1, 1, 0.7), true, 0.3)
 		"ULT": ult_fx(at, e.kind); lines_to(at + Vector3(0, 1.2, 0), 0.7, 0.5, (ULT_COL[e.kind] as Color).lerp(Color.WHITE, 0.4))

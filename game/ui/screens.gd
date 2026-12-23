@@ -109,7 +109,9 @@ func _s_setup() -> void:
 	ry += 8; pick(Tx.s("level"), rx, ry, Tx.row("level.", range(LEVELS)), SaveGame.data.settings.level, func(i: int) -> void: SaveGame.data.settings.level = i); ry += 60
 	ry -= 6; var tm := RuleSet.TIMES; pick(Tx.s("setup.time"), rx, ry, tm.map(func(t: int) -> String: return Tx.s("minutes", [t / 60])), maxi(tm.find(int(L.time)), 0), func(i: int) -> void: L.time = tm[i]); ry += 60
 	var tg := RuleSet.TARGETS; pick(Tx.s("setup.target"), rx, ry, tg.map(func(t: int) -> String: return Tx.s("setup.target_n", [t])), maxi(tg.find(int(L.target)), 0), func(i: int) -> void: L.target = tg[i]); ry += 60
-	pick(Tx.s("setup.ratings"), rx, ry, [Tx.s("setup.trained"), Tx.s("setup.standard")], int(L.std), func(i: int) -> void: L.std = i == 1)
+	pick(Tx.s("setup.ratings"), rx, ry, [Tx.s("setup.trained"), Tx.s("setup.standard")], int(L.std), func(i: int) -> void: L.std = i == 1); ry += 60
+	var hd := Tx.s("house_d." + _house(L.house)); var hl := lab(hd, Vector2(x, a.position.y + 590), 18, Kit.GOLD)
+	pick(Tx.s("setup.house"), rx, ry, Hype.HOUSE.map(func(h: String) -> String: return Tx.s("house." + _house(h))), maxi(Hype.HOUSE.find(L.house), 0), func(i: int) -> void: L.house = Hype.HOUSE[i]; hl.text = Tx.s("house_d." + _house(L.house)))
 	var fy := a.position.y + 474; var open: Array = Stage.COURTS.keys().filter(Career.court_open); var cn := open.map(func(c: String) -> String: return Tx.s("court." + c))
 	pick(Tx.s("setup.court"), x, fy, cn, maxi(open.find(L.court), 0), func(k: int) -> void: L.court = open[k], 260); pick(Tx.s("tactic.off"), x + 270, fy, Tx.row("off.", range(3)), int(L.off), func(k: int) -> void: L.off = k, 250)
 	if L.mode > 1:
@@ -129,13 +131,14 @@ func pick(name_: String, x: float, y: float, opts: Array, i: int, cb: Callable, 
 	b = btn(opts[st.i] + Tx.s("gap") + "▶", Vector2(x + lw, y), func() -> void: st.i = (st.i + 1) % opts.size(); b_set(st, opts); cb.call(st.i), Vector2(w - lw, 50)); b.fsize = 20; st.b = b; return b
 func b_set(st: Dictionary, opts: Array) -> void: st.b.label = opts[st.i] + Tx.s("gap") + "▶"; st.b.queue_redraw()
 
+static func _house(h: String) -> String: return h if h != "" else "std"
 func quick() -> void:
 	var L: Dictionary = SaveGame.data.last; var t := mates_for(L.me, L.mode); var home: Array = t.home; var away: Array = t.away
 	if L.mates.size() == int(L.mode) - 1 and not L.me in L.mates and L.mode > 1:
 		home = [L.me] + L.mates; away = Roster.LIST.map(func(c: Dictionary) -> String: return c.id).filter(func(i: String) -> bool: return not i in home); away.shuffle(); away = away.slice(0, home.size())
 	if not Career.court_open(L.court): L.court = "macau"
 	SaveGame.store()
-	main.start_match({"kind": "quick", "home": home, "away": away, "level": SaveGame.data.settings.level, "mate_level": maxi(2, SaveGame.data.settings.level), "rules": RuleSet.make("street", {"time": L.time, "target": L.target}), "court": L.court})
+	main.start_match({"kind": "quick", "home": home, "away": away, "level": SaveGame.data.settings.level, "mate_level": maxi(2, SaveGame.data.settings.level), "rules": RuleSet.make("street", {"time": L.time, "target": L.target, "house": L.house}), "court": L.court})
 func practice() -> void: main.start_match({"kind": "practice", "home": [SaveGame.data.last.me, "mika" if SaveGame.data.last.me != "mika" else "lok"], "away": [], "level": 1, "rules": RuleSet.make("court"), "court": SaveGame.data.last.court})
 func tutorial() -> void: main.start_match({"kind": "tutorial", "home": [SaveGame.data.last.me, "imani" if SaveGame.data.last.me != "imani" else "rocco"], "away": [], "level": 1, "rules": RuleSet.make("practice"), "court": SaveGame.data.last.court})
 
