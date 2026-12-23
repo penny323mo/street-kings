@@ -67,7 +67,7 @@ static func dunk_hold(p: PlayerSim, u: float) -> Vector3:
 	var s: float = p.info.side; var h: float = p.data.height; var top := p.reach + 0.04; var out := lerpf(0.26, 0.42, smoothstep(0.55, 1.0, u))
 	match p.info.get("st", "one"):
 		"tomahawk":                                    # up early, behind the head, then over the top
-			var up := smoothstep(0.0, 0.50, u); var back := smoothstep(0.25, 0.55, u) * smoothstep(0.98, 0.66, u)
+			var up := smoothstep(0.0, 0.60, u); var back := smoothstep(0.25, 0.62, u) * smoothstep(0.98, 0.66, u)
 			return Vector3(lerpf(0.26, 0.10, up) * s, lerpf(h * 0.55, top - 0.02, up) - 0.16 * back, lerpf(0.26, 0.42, smoothstep(0.55, 1.0, u)) - 0.50 * back)
 		"windmill":                                    # one full circle round the shoulder: down, back, over, through
 			var sh := h * 0.83; var a := lerpf(-0.55, -TAU + 0.95, smoothstep(0.02, 0.90, u)); var r := lerpf(0.42, 0.56, smoothstep(0.0, 0.4, u))

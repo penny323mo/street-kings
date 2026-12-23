@@ -230,7 +230,7 @@ func _body(m: MatchSim, p: PlayerSim, pos: Vector3, face: float, ball: Vector3, 
 	twist = lerpf(twist, clampf(to_ball, -0.95, 0.95) * (1.0 if taking else claim), 1.0 - exp(-dt * 13.0))          # the chest turns to the ball, so the arms do not have to go behind it
 	pose[1] = Quaternion(Vector3.UP, twist) * Quaternion(Vector3(1, 0, 0), scoop * 0.75) * tilt * pose[1]
 	var dn := floored(p, al); if dn > 0.0: pose[0] = pose[0].slerp(Quaternion.IDENTITY, dn * 0.8); pose[1] = pose[1].slerp(Quaternion(Vector3(1, 0, 0), -0.55), dn); pose[2] = pose[2].slerp(Quaternion(Vector3(1, 0, 0), 0.25), dn)
-	knees_w = move_toward(knees_w, 1.0 if p.act == Act.FALL else 0.0, dt * (6.5 if p.act == Act.FALL else 5.0))
+	knees_w = move_toward(knees_w, 1.0 if p.act == Act.FALL else 0.0, dt * (8.0 if p.act == Act.FALL else 5.0))
 	if knees_w > 0.0:                                      # knees point up and forward all the way: the leg solver only sets how far
 		var kn := smoothstep(0.0, 1.0, knees_w)
 		for k in 2: var b: int = L_LEG if k == 0 else R_LEG; pose[b] = pose[b].slerp(Quaternion(Vector3(1, 0, 0), -lerpf(0.35, 1.45, dn)) * Quaternion(Vector3(0, 0, 1), -0.16 if k == 0 else 0.16), kn); pose[b + 1] = pose[b + 1].slerp(Quaternion(Vector3(1, 0, 0), lerpf(0.60, 1.55, dn)), kn)
@@ -276,7 +276,7 @@ func _fk(pos: Vector3, face: float) -> void:
 ## Knocked off his feet by a dribble move: he sits down hard, hands behind him, stays there for a moment and gets up (CR-026 R4). 0 = standing, 1 = on the floor.
 static func floored(p: PlayerSim, al_: float) -> float:
 	if p.act != Act.FALL: return 0.0
-	var t := p.t + al_; return smoothstep(3.0, 15.0, t) * (1.0 - smoothstep(37.0, 63.0, t))
+	var t := p.t + al_; return smoothstep(2.0, 18.0, t) * (1.0 - smoothstep(37.0, 63.0, t))
 
 ## Keep the soles on the ground: shift the hips so the lower foot touches, then bend the leg that would sink.
 var foot := Footwork.new()
@@ -287,6 +287,7 @@ var ride := -1.0                             # height of the hips over the floor
 var air_gap := 0.0
 var fall_step := [false, false]
 var knees_w := 0.0
+var knee := [Vector3.ZERO, Vector3.ZERO]          # the way each knee pointed in the last frame, seen from the hips
 var hip_seen := 0.9                          # height of the hips over the floor in the last frame
 func _feet(p: PlayerSim, pos: Vector3, dt: float) -> void:
 	var dn := floored(p, al)
@@ -374,6 +375,12 @@ func _ik(a: int, target: Vector3, w: float, axis: Vector3) -> void:
 	var bend := (e - s) - u * (e - s).dot(u)
 	if bend.length() < 0.004: bend = g[a] * Vector3(0, 0, -1) if axis != Vector3.DOWN else g[a] * Vector3(0, 0, 1)
 	bend = (bend - u * bend.dot(u)).normalized()
+	if axis == Vector3.DOWN:                              # in a fall the knees come round at the speed of a leg, they never flip over
+		var k0: int = 0 if a == L_LEG else 1; var side_ := g[0].inverse() * bend
+		if knees_w > 0.0 and knee[k0] != Vector3.ZERO:
+			var o_: Vector3 = g[0] * (knee[k0] as Vector3); o_ -= u * o_.dot(u)
+			if o_.length() > 0.1: o_ = o_.normalized(); bend = o_.rotated(u, clampf(o_.signed_angle_to(bend, u), -fdt * 9.0, fdt * 9.0)); side_ = g[0].inverse() * bend
+		knee[k0] = side_
 	if axis != Vector3.DOWN:                              # elbows swing round, they never flip
 		var e0: int = 0 if a < R_ARM else 1; var root := g[0]; var was: Vector3 = root * (elbow[e0] as Vector3)
 		var out: Vector3 = root * ((pole[e0] as Vector3) * Vector3(1.0 if e0 == 0 else -1.0, 1.0, 1.0)); out -= u * out.dot(u); bend = bend.lerp((bend * 0.35 + out).normalized(), smoothstep(0.0, 0.8, w)).normalized()

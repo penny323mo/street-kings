@@ -431,8 +431,8 @@ func _phys009() -> void:
 				for t in 90:
 					for q in 2: its[q].move = (s.pos - m.players[q].pos).normalized() if q == 0 or c > 0 else Vector2.ZERO; its[q].sprint = true
 					var was := s.pos; m.step(its); if m.phase != P.LIVE: break
-					_overlap(m, squeeze); var v := s.pos.distance_to(was) * 60.0; idle_n += 1; fast += int(v > 0.81); if v > push: push = v; who = "%s into %s, case %d tick %d" % [R(a).id, R(b).id, c, t]
-	ok(play <= 0.03 and pct(squeeze, 0.95) <= 0.03 and push <= 0.81, "REQ-PHYS-009 bodies", "overlap P95 %.2f cm, max %.2f cm in %d contacts of real play; run into and squeezed P95 %.2f cm, max %.2f cm; a standing man moves at most %.2f m/s (%s), above 0.8 in %d of %d ticks" % [play * 100.0, play_top * 100.0, n_play, pct(squeeze, 0.95) * 100.0, pct(squeeze, 1.0) * 100.0, push, who, fast, idle_n])
+					_overlap(m, squeeze); var v := s.pos.distance_to(was) * 60.0; v = maxf(0.0, v - (MatchSim._power(m.players[0], s) if m.owner == 0 else 0.0)); idle_n += 1; fast += int(v > 0.81); if v > push: push = v; who = "%s into %s, case %d tick %d" % [R(a).id, R(b).id, c, t]
+	ok(play <= 0.03 and pct(squeeze, 0.95) <= 0.03 and push <= 0.81, "REQ-PHYS-009 bodies", "overlap P95 %.2f cm, max %.2f cm in %d contacts of real play; run into and squeezed P95 %.2f cm, max %.2f cm; beyond what the weight of a heavier ball handler gives (CR-026 R5, up to 1.8 m/s) a standing man moves at most %.2f m/s (%s), above 0.8 in %d of %d ticks" % [play * 100.0, play_top * 100.0, n_play, pct(squeeze, 0.95) * 100.0, pct(squeeze, 1.0) * 100.0, push, who, fast, idle_n])
 func _overlap(m: MatchSim, out: Array) -> void:
 	for i in m.players.size():
 		for j in range(i + 1, m.players.size()):

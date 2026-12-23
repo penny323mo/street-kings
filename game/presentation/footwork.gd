@@ -7,7 +7,7 @@ const Act := PlayerSim.Act
 const M := {
 	Act.CROSS: {"trunk": [[0.0, -0.10, 0.20, -0.10, 0.10, 0.0], [0.28, -0.42, 0.42, -0.30, 0.26, -0.16], [0.62, 0.40, 0.44, 0.24, 0.24, 0.14], [1.0, 0.10, 0.25, 0.05, 0.10, 0.0]],
 		"steps": [[-1, 0.0, 0.32, -0.42, 0.12, 0.07], [1, 0.32, 0.74, 0.42, 0.20, 0.09]]},
-	Act.LEGS: {"trunk": [[0.0, 0.0, 0.25, 0.0, 0.12, 0.0], [0.35, -0.50, 0.58, -0.06, 0.24, 0.0], [0.70, 0.45, 0.52, 0.06, 0.22, 0.0], [1.0, 0.0, 0.28, 0.0, 0.10, 0.0]],
+	Act.LEGS: {"trunk": [[0.0, 0.0, 0.25, 0.0, 0.12, 0.0], [0.35, -0.44, 0.54, -0.06, 0.24, 0.0], [0.70, 0.40, 0.50, 0.06, 0.22, 0.0], [1.0, 0.0, 0.28, 0.0, 0.10, 0.0]],
 		"steps": [[1, 0.0, 0.30, 0.20, 0.44, 0.10], [-1, 0.05, 0.36, -0.22, -0.30, 0.05], [1, 0.76, 1.0, 0.22, 0.08, 0.06]]},
 	Act.BEHIND: {"trunk": [[0.0, 0.0, 0.14, 0.0, 0.08, 0.0], [0.35, -0.62, 0.10, -0.20, 0.14, -0.10], [0.70, 0.55, 0.20, 0.26, 0.16, 0.12], [1.0, 0.12, 0.24, 0.04, 0.10, 0.0]],
 		"steps": [[-1, 0.0, 0.30, -0.20, 0.36, 0.09], [1, 0.40, 0.74, 0.42, 0.30, 0.09]]},
@@ -54,7 +54,7 @@ func follow(p: PlayerSim, alpha: float, dt: float) -> void:
 	var k: Array = M[act].trunk; var i := 0
 	while i < k.size() - 2 and u > k[i + 1][0]: i += 1
 	var f := smoothstep(0.0, 1.0, clampf((u - k[i][0]) / maxf(k[i + 1][0] - k[i][0], 0.01), 0.0, 1.0))
-	for j in 5: var want: float = lerpf(k[i][j + 1], k[i + 1][j + 1], f) * (side if j in [0, 2, 4] else 1.0) * (BIG[j] as float); trunk[j] = lerpf(trunk[j], want, 1.0 - exp(-dt * 34.0))          # one move flows into the next
+	for j in 5: var want: float = lerpf(k[i][j + 1], k[i + 1][j + 1], f) * (side if j in [0, 2, 4] else 1.0) * (BIG[j] as float); trunk[j] = lerpf(trunk[j], want, 1.0 - exp(-dt * 24.0))          # one move flows into the next
 
 ## Where ankle k (0 left, 1 right) belongs. now: where the clip has it.
 func ankle(k: int, now: Vector3, pos: Vector3, fw: Vector3, rt: Vector3, vel: Vector3, floor_y: float, dt: float, ticks: float) -> Vector3:

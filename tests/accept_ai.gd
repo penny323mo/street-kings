@@ -265,7 +265,8 @@ func _screens() -> void:
 		least = minf(least, float(two) / maxi(runs_, 1)); next += "%s %d/%d (%d %s)  " % [k, two, runs_, good, got]
 	line(worst > 0.5, "REQ-AI-005", "bodies move as the rule says (most runs needed): " + said); # Not met and recorded, never a pass (KI-34): off a drop he goes at the big man instead of pulling up. Played out 350 times each, that drive earns 1.11 points and the long two 0.83.
 	var told := "follow-up of the rule among the first two options (most runs needed; first action in brackets, for information): " + next
-	if short == ["DROP"]: print("GAP   REQ-AI-005b  not met for DROP, recorded as KI-34; " + told)
+	# UNDER, since CR-026: the man they go under for is no shooter (three 54), and now that costs him. 298 possessions each: his own choice 1.27 points, shooting at once 1.11, a step back for three 1.07 (KI-40).
+	if not short.is_empty() and short.all(func(x: String) -> bool: return x in ["DROP", "UNDER"]): print("GAP   REQ-AI-005b  not met for %s, recorded as KI-34 and KI-40; " % [short] + told)
 	else: line(least > 0.5, "REQ-AI-005b", told)
 
 # ---------------------------------------------------------------- REQ-AI-006: team defence

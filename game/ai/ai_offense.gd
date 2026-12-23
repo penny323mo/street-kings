@@ -167,6 +167,11 @@ static func _decide(ai: AIDirector, m: MatchSim, q: AIDirector.Mind, p: PlayerSi
 	var held := (m.tick - ai.since) / 60.0 if m.n > 1 else 0.0          # how long he has had the ball
 	var sv := ai.shot_value(m, q, p, p.pos, c)
 	if Ult.on(p, "rain") or p.mark > 0: sv = maxf(sv, (3.0 if Court.is_three(p.pos) else 2.0) * lerpf(0.9, 0.6, c))
+	# a foot inside the arc with room: a step back makes the same shot worth three (CR-026)
+	var line := false
+	if d > 5.7 and d < 7.2 and not Court.is_three(p.pos) and m.bstate == B.DRIBBLE and p.stamina > 25.0 and c < 0.45 and m.shot_clock > 1.5:
+		var far := ai.shot_value(m, q, p, p.pos.normalized() * (d + 1.2), c * 0.6) - 0.08
+		if far > sv: sv = far; line = true
 	if d < 8.4 or m.shot_clock < 2.5: opts.append({"k": "shoot", "u": sv + 0.10 * pers.shoot - (0.0 if d < 7.6 else 0.12) + (0.12 * clampf((p.data.mid - 50) / 30.0, 0.0, 1.0) if d > AIDirector.FINISH and d < 6.4 else 0.0)})
 	var can_drive: bool = not (m.bstate == B.HELD and m.dribble_used)
 	if can_drive and d > 2.1:                                 # closer in a drive and a shot are the same lay-up
@@ -198,8 +203,8 @@ static func _decide(ai: AIDirector, m: MatchSim, q: AIDirector.Mind, p: PlayerSi
 		"shoot":
 			if c > 0.55 and d > 2.0 and p.stamina > 20 and ai.rng.randf() < 0.30 and m.shot_clock > 3.0: q.plan = {"k": "pump", "t0": m.tick}
 			else:
-				_shoot_plan(ai, m, q)
-				if c > 0.25 and d > 4.6 and d < 7.6 and m.bstate == B.DRIBBLE and p.stamina > 30.0 and (p.data.three if d > 5.4 else p.data.mid) > 72 and ai.rng.randf() < 0.55: q.plan["back"] = true          # makes his own room first
+				_shoot_plan(ai, m, q); if line: q.plan["back"] = true
+				elif c > 0.25 and d > 4.6 and d < 7.6 and m.bstate == B.DRIBBLE and p.stamina > 30.0 and (p.data.three if d > 5.4 else p.data.mid) > 72 and ai.rng.randf() < 0.55: q.plan["back"] = true          # makes his own room first
 		"pass": q.plan = {"k": "pass", "to": ch.to, "kind": ch.kind, "t0": m.tick}
 		"drive":
 			if old == "drive" and q.plan.side == ch.side: return
