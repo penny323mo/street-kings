@@ -39,6 +39,7 @@ func show_close(k: String) -> void:
 	close_k = k; close_t = 0.0; close.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 var ghosts := Ghosts.new()
 var show_ult := UltShow.new()
+var ball_off := Vector3.ZERO               # shown ball against the simulated one, while it is held
 var focus := -1                          # player in close-up while a signature move starts
 var aura_t := 0.0
 const FOV := 42.0
@@ -92,7 +93,10 @@ func _event(e: Dictionary) -> void:
 func _process(dt: float) -> void:
 	if run == null or run.before.is_empty(): return
 	var a := run.alpha(); var sim := run.sim
-	var bp := run.ball_at(a)
+	var bp := run.ball_at(a); var off := Vector3.ZERO
+	if sim.owner >= 0 and sim.bstate != MatchSim.B.DRIBBLE:          # a ball on its way to the chest goes round it, not into it
+		var gone := run.pos_of(sim.owner, a) - chars[sim.owner].position; off = (anims[sim.owner].joints.beside(bp - gone) + gone - bp).limit_length(0.26)
+	ball_off = ball_off.lerp(off, 1.0 - exp(-dt * (90.0 if off.length() > ball_off.length() else 14.0))); bp += ball_off
 	for i in chars.size():
 		var p := sim.players[i]; var at := run.pos_of(i, a); var f := run.face_of(i, a)
 		chars[i].position = at; chars[i].rotation.y = f

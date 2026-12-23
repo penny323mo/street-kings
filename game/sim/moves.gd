@@ -173,8 +173,8 @@ static func _lunge(m: MatchSim, p: PlayerSim) -> Vector2:
 	if at == Vector2.INF: return free
 	var way := at - p.pos
 	if p.intent.move.length() > 0.3 and p.intent.move.dot(way.normalized()) < -0.35: return free
-	var fly := way / LUNGE_T; var run := p.vel.dot(way.normalized())          # who comes running with SPRINT held cannot stop in the air: he flies into the shooter, and that is a foul
-	if p.intent.sprint and run > 2.6 and m.owner >= 0: return way.normalized() * maxf(fly.length(), run * 0.8)
+	var fly := way / LUNGE_T; var dir := way.normalized(); var run := p.vel.dot(dir)
+	if p.intent.sprint and run > 1.2 and m.owner >= 0 and m.players[m.owner].act == Act.SHOT: return dir * maxf(maxf((way.length() + 0.35) / LUNGE_T, run * 0.9), 2.8)          # a close-out at full speed does not stop in the air: he flies into the shooter, and that may be a foul
 	return fly.limit_length(most)
 
 static func _locomotion(m: MatchSim, p: PlayerSim, has: bool) -> void:

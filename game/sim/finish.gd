@@ -73,7 +73,7 @@ static func dunk_hold(p: PlayerSim, u: float) -> Vector3:
 			var sh := h * 0.83; var a := lerpf(-0.55, -TAU + 0.95, smoothstep(0.02, 0.90, u)); var r := lerpf(0.42, 0.56, smoothstep(0.0, 0.4, u))
 			var c := Vector3(0.27 * s, sh + sin(a) * r, cos(a) * r); return c.lerp(Vector3(0.05 * s, top, 0.42), smoothstep(0.78, 1.0, u))
 		"pump":                                        # up, down to the belt, up again
-			var y := lerpf(h * 0.62, h * 0.96, smoothstep(0.0, 0.32, u)); y = lerpf(y, h * 0.74, smoothstep(0.26, 0.56, u)); y = lerpf(y, top, smoothstep(0.46, 1.0, u)); return Vector3(0.0, y, lerpf(0.30, 0.42, smoothstep(0.6, 1.0, u)))
+			var y := lerpf(h * 0.62, h * 0.96, smoothstep(0.0, 0.32, u)); y = lerpf(y, h * 0.74, smoothstep(0.26, 0.56, u)); y = lerpf(y, top, smoothstep(0.46, 1.0, u)); return Vector3(0.0, y, lerpf(0.30, 0.42, smoothstep(0.6, 1.0, u)) + 0.09 * smoothstep(0.20, 0.42, u) * smoothstep(0.80, 0.58, u))
 		"spin360": var r := smoothstep(0.48, 0.96, u); return Vector3(0.0, lerpf(h * 0.60, top, r), lerpf(0.29, 0.42, r))
 		"reverse": var r := smoothstep(0.10, 0.80, u); return Vector3(0.0, lerpf(h * 0.58, top, r), lerpf(0.30, 0.12, r) - 0.40 * smoothstep(0.62, 0.95, u))
 		"two": var r := smoothstep(0.0, 0.70, u); return Vector3(0.0, lerpf(h * 0.55, top - 0.02, r), out - 0.22 * smoothstep(0.35, 0.62, u) * smoothstep(1.0, 0.70, u))

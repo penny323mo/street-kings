@@ -19,6 +19,7 @@ part rules "$G" --headless --path game -s ../tests/rules.gd
 part flow "$G" --headless --path game -s ../tests/flow.gd
 part basics "$G" --headless --path game -s ../tests/basics.gd
 part anim "$G" --headless --path game -s ../tests/anim_contact.gd
+part anatomy python3 tests/anatomy.py
 part feel "$G" --headless --path game -s ../tests/feel.gd
 for n in 1 2 3 4 5; do part depth$n "$G" --headless --path game -s ../tests/play_depth.gd -- $n; done
 part accsim "$G" --headless --path game -s ../tests/accept_sim.gd -- only=core004,core008,phys005,phys008,phys009,phys010,input004,anim007,anim008,pad,pause,tov,lastfoul

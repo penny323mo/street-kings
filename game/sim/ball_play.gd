@@ -19,9 +19,9 @@ static func hold_point(p: PlayerSim) -> Vector3:
 		Act.LAYUP:
 			var u := clampf((p.t - p.info.takeoff + 6) / float(p.info.rel - p.info.takeoff + 6), 0.0, 1.0)
 			var s: float = p.info.side
-			o = Finish.lay_hold(p, u); var sh := Vector3(0.0 if p.info.get("st", "") == "power" else 0.17 * s, h * 0.80, 0.02); o = sh + (o - sh).limit_length(p.reach - 0.36 - h * 0.80)          # as far as the arm is long
+			o = Finish.lay_hold(p, u); var sh := Vector3(0.0 if p.info.get("st", "") == "power" else 0.17 * s, h * 0.80, 0.02); o = sh + (o - sh).limit_length(p.reach - 0.42 - h * 0.80)          # as far as the arm is long
 			if p.info.has("ct"):                      # brought down past the defender's hand and up again on the other side
-				var len_ := float(maxi(p.info.rel - p.info.ct, 1)); u = clampf((p.t - p.info.ct) / len_, 0.0, 1.0); var low := lerpf(minf(p.info.ch, p.reach - 0.45), h * 0.66, clampf((len_ - 5.0) / 14.0, 0.15, 0.68))          # little time: a small dip
+				var len_ := float(maxi(p.info.rel - p.info.ct, 1)); u = clampf((p.t - p.info.ct) / len_, 0.0, 1.0); var low := lerpf(minf(p.info.ch, p.reach - 0.45), h * 0.66, clampf((len_ - 5.0) / 14.0, 0.12, 0.34))          # little time: a small dip
 				o = Vector3(lerpf(p.info.cx, 0.20 * s, smoothstep(0.0, 0.85, u)), lerpf(p.info.ch, low, smoothstep(0.0, 0.45, u)) if u < 0.45 else lerpf(low, p.reach - 0.29, smoothstep(0.45, 1.0, u)), lerpf(p.info.cz, 0.27, smoothstep(0.0, 0.5, u)) + 0.06 * sin(u * PI))
 		Act.DUNK:
 			var u := clampf((p.t - p.info.takeoff + 7) / float(p.info.slam - p.info.takeoff + 5), 0.0, 1.0)
