@@ -14,7 +14,7 @@ func _initialize() -> void:
 func _clean() -> void:
 	for x: String in ["", ".bak", ".bak2", ".tmp"]: if FileAccess.file_exists(SaveGame.path + x): DirAccess.remove_absolute(ProjectSettings.globalize_path(SaveGame.path + x))
 func _go() -> void:
-	_shots(); _roll(); await _net(); await _warmed(); _runners(); _hands(); _raised(); _dribble(); _framed(); _carry(); await _quality()
+	_shots(); _roll(); await _net(); await _warmed(); _runners(); _hands(); _raised(); _dribble(); _framed(); _in_view(); _carry(); await _quality()
 	_clean(); print("feel: %d checks, %d failed" % [done, fails]); quit(1 if fails else 0)
 
 ## Plays until the player dribbles outside, then presses. c: sprint, skill, tick of the press, ticks held, swipe down. Returns [first outcome, ticks from press to it].
@@ -143,6 +143,9 @@ func _raised() -> void:
 func _framed() -> void:
 	var run := MatchRunner.new(); root.add_child(run); run.set_physics_process(false); run.start(Roster.LIST.slice(0, 3), Roster.LIST.slice(3, 6), [3, 3, 3, 3, 3, 3], 5, {"human": 0, "first": 1}); run.fixed_alpha = 1.0
 	var view := MatchView.new(); root.add_child(view); view.setup(run); view.set_process(false); var m := run.sim; for i in 200: run.tick()
+	for i in 600:
+		if m.owner >= 0: break
+		run.tick()          # somebody has to hold the ball: with the new play it may be in the air just then
 	var n := 0; var out := []; var size := view.cam.get_viewport().get_visible_rect().size
 	for me: Vector2 in [Vector2(0, 0.4), Vector2(-6, 0.6), Vector2(6, 1.0), Vector2(0, 5), Vector2(-5, 6), Vector2(3, 9)]:
 		for at: Vector2 in [Vector2(0, 8.5), Vector2(-6.2, 7.5), Vector2(6.2, 7.5), Vector2(-6.8, 1), Vector2(6.8, 1), Vector2(0, 3), Vector2(3.5, 10.0)]:
@@ -155,6 +158,29 @@ func _framed() -> void:
 					var s := view.cam.unproject_position(Vector3(q.x, y, q.y)) / size
 					if s.x < 0.03 or s.x > 0.97 or s.y > 1.0 or s.y < 0.0: out.append("me %s ball %s: %s at %.2f %.2f" % [me, at, "me" if q == me else "ball", s.x, s.y]); break
 	ok(n == 42 and out.is_empty(), "the man with the ball stays in the picture", "%d places, out of it: %s" % [n, out.slice(0, 6)]); run.free(); view.free()
+## In real play, on a phone and on a folding phone: I and the ball are always in the picture, the men I can pass to nearly always, and the camera does not jerk to do it (CR-024).
+func _in_view() -> void:
+	for size: Vector2i in [Vector2i(844, 390), Vector2i(951, 669)]:
+		var sv := SubViewport.new(); sv.size = size; root.add_child(sv); var n := 0; var me := 0; var ball := 0; var mate := 0; var tall := []; var jerk := []
+		for s in 4:
+			var run := MatchRunner.new(); sv.add_child(run); run.set_physics_process(false); var l := Roster.LIST.duplicate(); l.sort_custom(func(x: Dictionary, y: Dictionary) -> bool: return hash([x.id, s]) < hash([y.id, s])); run.start(l.slice(0, 3), l.slice(3, 6), [3, 3, 3, 3, 3, 3], 100 + s); run.fixed_alpha = 1.0
+			var view := MatchView.new(); sv.add_child(view); view.setup(run); view.set_process(false); view.cam.current = true; var m := run.sim; var c0 := Vector3.ZERO; var v0 := Vector3.ZERO; var live := 0
+			for t in 60 * 80:
+				run.tick(); if t % 2: continue
+				for i in 6: view.chars[i].position = Vector3(m.players[i].pos.x, 0, m.players[i].pos.y)
+				var bp := m.ball.pos if m.owner < 0 else Vector3(m.players[m.owner].pos.x, 1.0, m.players[m.owner].pos.y)
+				run.hold = 0; view.focus = -1; view.cine = {}; view.punch = 0.0; view.shake = 0.0; run.human = 0; view._camera(bp, 1.0 / 30.0); run.human = -1
+				var v := (view.cam_pos - c0) * 30.0; live = live + 1 if m.phase == MatchSim.Phase.LIVE else 0
+				if live > 3: jerk.append((v - v0).length() * 30.0)
+				c0 = view.cam_pos; v0 = v; if live == 0: continue
+				var out := func(p: Vector3) -> int: var q := view.cam.unproject_position(p) / Vector2(size); return int(view.cam.is_position_behind(p) or q.x < 0.02 or q.x > 0.98 or q.y < 0.0 or q.y > 0.99)
+				var p0 := view.chars[0].position; n += 1; ball += out.call(bp); me += out.call(p0 + Vector3.UP)
+				for i in [1, 2]: mate += out.call(view.chars[i].position + Vector3.UP)
+				tall.append(absf(view.cam.unproject_position(p0).y - view.cam.unproject_position(p0 + Vector3(0, 1.85, 0)).y) / size.y)
+			run.free(); view.free()
+		tall.sort(); jerk.sort(); var pc := 100.0 / maxi(n, 1)
+		ok(n > 2000 and me * pc < 0.2 and ball * pc < 0.5 and mate * pc / 2 < 5.0, "%d x %d: the game stays in the picture" % [size.x, size.y], "out of it: me %.1f %%, ball %.1f %%, team-mates %.1f %%" % [me * pc, ball * pc, mate * pc / 2])
+		ok(tall[tall.size() / 20] >= 0.11, "and nobody gets too small", "I am %.0f %% of the height, %.0f %% at P5; camera acceleration P95 %.1f m/s2" % [100 * tall[tall.size() / 2], 100 * tall[tall.size() / 20], jerk[jerk.size() * 95 / 100]]); sv.free()
 ## The hand works with the ball (KI-29): it pushes it down, follows through and comes up again to meet it.
 func _dribble() -> void:
 	for who: String in ["lok", "imani", "bao"]:

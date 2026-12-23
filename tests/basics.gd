@@ -21,13 +21,13 @@ func _alone(quick: Dictionary) -> void:
 		var out := {}; var pressed := {}
 		for mode: String in ["ball", "def"]:
 			main.touch.mode = mode; var up := []; var got := []
-			for k: String in TouchControls.NAMES:
+			for k: String in main.touch.spots():
 				if main.touch.label(k) != "": up.append(k)
 				main.touch.let_go(); put(5, main.touch.spots()[k][0], true); for h: Dictionary in main.touch.held.values(): got.append(h.b)
 				put(5, main.touch.spots()[k][0], false)
 			main.touch.let_go(); out[mode] = up; pressed[mode] = got
-		var mates: bool = m[0] == "3v3"
-		ok(out.ball.has("pass") == mates and out.ball.has("call") == mates and pressed.ball.has("pass") == mates and pressed.ball.has("call") == mates and out.ball.has("shoot") and out.ball.has("skill") and out.def.has("pass") and pressed.def.has("pass"), "every button has a use: " + m[0], str(out))
+		var mates: bool = m[0] == "3v3"; var pass_: bool = mates or m[0] == "practice"          # the practice court has a partner to pass to, but nobody to set a pick against (CR-025)
+		ok(out.ball.has("pass") == pass_ and out.ball.has("call") == mates and pressed.ball.has("pass") == pass_ and pressed.ball.has("call") == mates and out.ball.has("shoot") and out.ball.has("skill") and out.def.has("pass") and pressed.def.has("pass"), "every button has a use: " + m[0], str(out))
 func _go() -> void:
 	SaveGame.path = "user://test_basics_%d.json" % OS.get_process_id(); SaveGame.load_all(); root.size = Vector2i(1280, 720); main = Main.new(); root.add_child(main); for i in 4: await process_frame
 	var quick := TEAMS.duplicate(); quick["kind"] = "quick"

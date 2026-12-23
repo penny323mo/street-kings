@@ -9,6 +9,9 @@
 | `accept.gd` | `docs/02` 可自動量度的驗收標準；`GAP` 表示未達標而已登記在 known-issues，不算通過 |
 | `accept.py` | 45 格命中率（90 萬球）、100 萬球穿透測試 |
 | `rules.gd` | 獨立裁判：只看公開狀態，重新推算比分、時鐘、clear、反應時間、球的連續性 |
+| `physics.gd` | 騰空路徑、起跳屈膝、滯空時間、球的重力、三分角度、傳球速度（CR-025） |
+| `free_court.gd` | 練習場：入球不停波、執波、陪練（CR-025） |
+| `realism.gd` | 能力、身材、防守、跌倒、擋拆選擇、終結動作、大招、邊線（CR-026）；分兩部分並行，`-- body`、`-- shots` |
 | `features.gd` | 自創球員、存檔碼、投籃輔助、賽後拆解、可重跑檔案、AI 讀習慣 |
 | `leak.gd` | 連續 60 場開關，物件及記憶體不可持續增加 |
 | `webkit_match.cjs` | 桌面 WebKit 以觸控事件打完一場（人手執行，要看截圖；不是 iPhone） |
@@ -20,6 +23,7 @@
 | `quality.gd` | 自動畫質：以模擬幀時間測試升降（不是真機量度） |
 | `flow.gd` | 真實 UI：所有畫面、所有角色進入所有模式、整場比賽 |
 | `anim_contact.gd` | 1,500 秒比賽的腳滑、觸球、關節跳動 |
+| `anatomy.py`、`anatomy.gd` | 逐幀檢查關節角度、手臂及球有沒有穿過身體（CR-027）；四個種子並行，`seconds=` 設定每個種子的秒數 |
 | `accept_ai.py`、`accept_ai.gd` | 電腦判斷、擋拆、協防、性格、默契及花式攻防的驗收（SIMULATED）；各部分並行，`matches=` 設定 006 場數 |
 | `sim_stats.py`、`ai_ladder.py`、`balance.py` | AI 對 AI：完場率、難度階梯、分隊及戰術平衡（SIMULATED） |
 | `mutants.py` | 在副本植入缺陷，確認測試會捉到 |

@@ -16,7 +16,9 @@ var shake := 0.0
 var shake_scale := 1.0
 var punch := 0.0                         # how far the camera goes in on a basket, 0..1; the ball is dead then, so nobody loses sight of his player in play
 var punch_t := 9.0
-func lean_in(k: float) -> void: if punch_t > 0.5 or k > punch: punch = k; punch_t = 0.0
+func lean_in(k: float) -> void:
+	if run.sim.free: return                  # play goes on there: the camera stays with the player
+	if punch_t > 0.5 or k > punch: punch = k; punch_t = 0.0
 const CLOSE := 2                         # render layer of ring, net, ball and sparks: all the close-up shows
 var close := SubViewport.new()           # the net close-up, drawn by the HUD for a second after a basket
 var close_t := 9.0
@@ -35,6 +37,9 @@ func _warm() -> void:
 func show_close(k: String) -> void:
 	if not fx.on or not cine.is_empty(): return
 	close_k = k; close_t = 0.0; close.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+var ghosts := Ghosts.new()
+var show_ult := UltShow.new()
+var ball_off := Vector3.ZERO               # shown ball against the simulated one, while it is held
 var focus := -1                          # player in close-up while a signature move starts
 var aura_t := 0.0
 const FOV := 42.0
@@ -51,7 +56,7 @@ static func blob(r: float, a := 0.42) -> MeshInstance3D:
 
 func setup(r: MatchRunner) -> void:
 	run = r
-	add_child(hoop); add_child(fx)
+	add_child(hoop); add_child(fx); add_child(ghosts); show_ult.fx = fx
 	for p in r.sim.players:
 		var c := CharModel.new().build(p.data.id); add_child(c); chars.append(c); anims.append(Animator.new(c))
 		var b := blob(0.42); add_child(b); rings.append(b)
@@ -66,7 +71,7 @@ func ball_skin(id: String) -> void:
 	for b: Dictionary in Career.BALLS: if b.id == id: var m: ShaderMaterial = ball.material_override; m.set_shader_parameter("base", Color(b.a)); m.set_shader_parameter("line", Color(b.b))
 
 func _event(e: Dictionary) -> void:
-	fx.event(e, run.sim)
+	fx.event(e, run.sim); show_ult.event(e, run.sim)
 	match e.type:
 		"RIM", "BOARD": hoop.hit(e.get("v", 1.0))
 		"DUNK": hoop.pull(1.0); hoop.splash("dunk", Vector3(0, 0, 1)); shake = 0.24; lean_in(1.0); run.hold = maxi(run.hold, 4)
@@ -88,7 +93,10 @@ func _event(e: Dictionary) -> void:
 func _process(dt: float) -> void:
 	if run == null or run.before.is_empty(): return
 	var a := run.alpha(); var sim := run.sim
-	var bp := run.ball_at(a)
+	var bp := run.ball_at(a); var off := Vector3.ZERO
+	if sim.owner >= 0 and sim.bstate != MatchSim.B.DRIBBLE:          # a ball on its way to the chest goes round it, not into it
+		var gone := run.pos_of(sim.owner, a) - chars[sim.owner].position; off = (anims[sim.owner].joints.beside(bp - gone) + gone - bp).limit_length(0.26)
+	ball_off = ball_off.lerp(off, 1.0 - exp(-dt * (90.0 if off.length() > ball_off.length() else 14.0))); bp += ball_off
 	for i in chars.size():
 		var p := sim.players[i]; var at := run.pos_of(i, a); var f := run.face_of(i, a)
 		chars[i].position = at; chars[i].rotation.y = f
@@ -109,6 +117,7 @@ func _process(dt: float) -> void:
 	warming -= 1
 	if close_t > CLOSE_LEN and warming <= 0 and close.render_target_update_mode != SubViewport.UPDATE_DISABLED: close.render_target_update_mode = SubViewport.UPDATE_DISABLED
 	if aura_t > 0.035: aura_t = 0.0; for p in sim.players: if p.ult > 0: fx.aura(chars[p.id].position, Ult.kind(p))
+	ghosts.on = fx.on; ghosts.follow(sim, chars, dt); ghosts.step(dt); show_ult.step(sim, chars, bp, dt)
 	fx.step(bp, cam, dt)
 
 func _camera(bp: Vector3, dt: float) -> void:
@@ -137,10 +146,15 @@ func _camera(bp: Vector3, dt: float) -> void:
 		var back := 8.6 * clampf(1.9 / asp, 0.92, 1.9)
 		var want := Vector3(fx_ * 0.70, 4.6, fz * 0.80 + back + 0.95); var lk := Vector3(fx_ * 0.84, 1.40, fz * 0.62 - 0.4)
 		if run.human >= 0:                                     # neither my shoes nor the man with the ball leave the picture
-			var seen: Array[Vector3] = [me]; if sim.owner >= 0 or not sim.passing.is_empty(): seen.append(Vector3(bp.x, 0, minf(bp.z, 11.0)))
+			var seen: Array[Vector3] = [me]; seen.append(Vector3(clampf(bp.x, -8.0, 8.0), 0, minf(bp.z, 11.0)))
 			for q in seen: want.z = maxf(want.z, q.z + absf(q.x - want.x) / (tan(deg_to_rad(FOV * 0.5)) * asp * 0.74))
 			var low := atan((want.y - lk.y) / maxf(want.z - lk.z, 1.0)) + deg_to_rad(FOV * 0.5); var need := maxf(me.z, seen[-1].z) + 0.75 + want.y / tan(minf(low, 1.4))
 			if want.z < need: lk.z += (need - want.z) * 0.55; want.z = need
+			var wide := want.z                                 # the men I can pass to stay in it as well, as long as that does not make everybody small (CR-024)
+			for i in chars.size():
+				if sim.free or i == run.human or sim.players[i].team != sim.players[run.human].team: continue
+				var q := chars[i].position; wide = maxf(wide, maxf(q.z + absf(q.x - want.x) / (tan(deg_to_rad(FOV * 0.5)) * asp * 0.88), q.z + 0.35 + want.y / tan(minf(low, 1.4))))
+			var more := minf(wide - want.z, 2.6); lk.z += more * 0.55; want.z += more
 		cam_pos = cam_pos.lerp(want, 1.0 - exp(-dt * 3.4)); cam_look = cam_look.lerp(lk, 1.0 - exp(-dt * 4.2))
 	if focus >= 0 and cine.is_empty():                       # cut to the face, low and close; the match camera has not moved
 		var w := chars[focus]; var f := w.rotation.y + 0.35; var c := w.position + Vector3(0, w.height * 0.72, 0); cam.fov = 38.0

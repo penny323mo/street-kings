@@ -122,9 +122,10 @@ func _passes() -> void:                                  # REQ-PHYS-007 and -004
 
 func _touch() -> void:                                   # REQ-INPUT-006: every size, both hands: buttons on the screen, apart, and each does its job
 	root.size = Vector2i(1280, 720); var bad := []; var n := 0
-	for flip in [false, true]:
-		for size: float in [0.8, 1.0, 1.3]:
-			var t := TouchControls.new(); var pi := PlayerInput.new(); root.add_child(pi); root.add_child(t); t.flip = flip; t.size_k = size; t.owner_input = pi; t.mode = "ball"; await process_frame
+	for v2 in 12:          # the second six with a screen set: one more button (CR-026 R6)
+		var flip: bool = v2 % 2 == 1
+		for size: float in [[0.8, 1.0, 1.3][v2 / 2 % 3]]:
+			var t := TouchControls.new(); var pi := PlayerInput.new(); root.add_child(pi); root.add_child(t); t.flip = flip; t.size_k = size; t.owner_input = pi; t.mode = "ball"; t.pick = v2 >= 6; await process_frame
 			var s := t.spots(); var v := t.get_viewport_rect(); var ks: Array = s.keys()
 			for k: String in ks:
 				n += 1; var c: Vector2 = s[k][0]; var rad: float = s[k][1]
@@ -134,4 +135,4 @@ func _touch() -> void:                                   # REQ-INPUT-006: every 
 				e = InputEventScreenTouch.new(); e.index = 3; e.position = c; e.pressed = false; t._input(e); if t.on(k): bad.append("%s stuck" % k)
 			var e2 := InputEventScreenTouch.new(); e2.index = 1; e2.position = Vector2(v.size.x * (0.85 if flip else 0.15), v.size.y * 0.75); e2.pressed = true; t._input(e2); if t.stick_id != 1: bad.append("no stick %s %.1f" % [flip, size])
 			t.queue_free(); pi.queue_free()
-	ok(bad.is_empty() and n == 36, "INPUT-006 touch layout, mirrored and 80 to 130 %", str(bad))
+	ok(bad.is_empty() and n == 36 + 42, "INPUT-006 touch layout, mirrored and 80 to 130 %", str(bad))

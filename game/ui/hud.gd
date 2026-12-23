@@ -12,6 +12,8 @@ var bump := [0.0, 0.0]
 var show_timing := true
 var training := false
 var hint := ""
+var tip := ""                              # the free court: how to get the ball back, until it has been read
+var tip_t := 0.0
 var hint_done := 0.0
 var perf := ""                             # second line of the FPS display, renewed once a second
 var perf_at := 0
@@ -42,7 +44,7 @@ func _on(e: Dictionary) -> void:
 			elif e.pts >= 3: pop(Tx.s("pop.three"), sub, Kit.TEAM[e.team], true)
 			elif e.kind == PlayerSim.Act.LAYUP: pop(Tx.s("pop.clutch") if e.get("clutch", false) else Tx.s("pop.layup"), sub, Kit.TEAM[e.team])
 			else: pop(Tx.s("pop.swish") if e.swish else Tx.s("pop.basket"), sub, Kit.TEAM[e.team])
-		"SHOT": if e.who == me: timing = {"t": 0.0, "tc": e.tc, "ms": e.ms, "c": e.c, "far": run.sim.shot.get("d", 0.0) > 7.4}
+		"SHOT": if e.who == me: timing = {"t": 0.0, "tc": e.tc, "ms": e.ms, "c": e.c, "far": run.sim.shot.get("d", 0.0) > 7.4, "weak": e.tc != 0 and e.get("rate", 99.0) < 65.0}
 		"BLOCK": pop(Tx.s("pop.block"), _name(e.who), Kit.TEAM[s.players[e.who].team], true, 1.1)
 		"MOVE": if e.who == me and e.get("chain", 1) >= 2: _tag(me, (Tx.s("tag_.combo", [e.chain]) if not e.get("sig", false) else Tx.s("move." + PlayerSim.Act.keys()[e.act]) + "  " + Tx.s("tag_.combo", [e.chain])), Kit.GOLD)
 		"ULT": cut = {"t": 0.0, "d": 0.95 if e.who == me else 0.70, "text": Tx.s("ult." + e.kind), "sub": _name(e.who), "col": Fx.ULT_COL[e.kind]}; pops.clear()
@@ -68,6 +70,7 @@ func _on(e: Dictionary) -> void:
 		"SCREEN_CALL": _tag(e.who, Tx.s("tag_.screen"), Kit.MIST)
 
 func _process(dt: float) -> void:
+	tip_t += dt
 	for p in pops: p.t += dt
 	pops = pops.filter(func(p: Dictionary) -> bool: return p.t < p.d)
 	for t in tags: t.t += dt
@@ -101,6 +104,12 @@ func _draw() -> void:
 
 func _score() -> void:
 	var m := run.sim; var c := size.x / 2; var y := Kit.safe(self).position.y
+	if training and m.free:
+		var st: Dictionary = m.stats[0]; var b := Rect2(c - 120, y, 240, 46); Kit.panel(self, b, Color(Kit.INK, 0.88), 0.25); Kit.panel(self, Rect2(b.position, Vector2(14, 46)), Kit.TEAL, 0.25)
+		Kit.text(self, Tx.s("practice.made", [st.fgm, st.fga]), b.get_center() + Vector2(4, 0), 24, Kit.MIST, null, 1, 0, Kit.INK, 200.0)
+		if tip != "" and tip_t < 12.0:
+			var a := clampf(tip_t * 4.0, 0.0, 1.0) * clampf((12.0 - tip_t) * 2.0, 0.0, 1.0); var w := minf(Kit.width(tip, 20) + 60.0, Kit.safe(self).size.x); var q := Rect2(c - w / 2, y + 56, w, 42)
+			Kit.panel(self, q, Color(Kit.INK, 0.86 * a), 0.18); Kit.text(self, tip, q.get_center(), 20, Color(Kit.MIST, a), null, 1, 0, Kit.INK, w - 40.0)
 	if training: return
 	for t in 2:
 		var sg := -1.0 if t == 0 else 1.0; var r := Rect2(c + (-268.0 if t == 0 else 62.0), y, 206, 50)
@@ -139,7 +148,7 @@ func _markers() -> void:
 		var at := cam.unproject_position(view.chars[run.human].position + Vector3(0, view.chars[run.human].height * 0.6, 0)) + Vector2(92, -30 - 26 * timing.t); var tc: int = timing.tc
 		var s: String = [Tx.s("shot.perfect"), Tx.s("shot.good"), Tx.s("shot.early") if timing.ms < 0 else Tx.s("shot.late")][tc]; at = _in(at, maxf(Kit.width(s, int(26 * big_text)), 90.0), 0.0); var c: Color = [Kit.GOLD, Kit.MIST, Color("ff8a78")][tc]; Kit.text(self, s, at, int((26 if tc == 0 else 21) * big_text), Color(c, minf(1.0, (1.1 - timing.t) * 4.0)), null, 0, 7)
 		if tc == 1: Kit.text(self, Tx.s("shot.bit_early") if timing.ms < -2 else (Tx.s("shot.bit_late") if timing.ms > 2 else ""), at + Vector2(0, 24), 15, Color(Kit.MIST, minf(1.0, (1.1 - timing.t) * 4.0)), null, 0, 5)
-		if timing.c > 0.3 or timing.far: Kit.text(self, Tx.s("shot.contest") if timing.c > 0.3 else Tx.s("shot.far"), at + Vector2(0, 24 if tc != 1 else 44), 15, Color(Kit.MIST, minf(1.0, (1.1 - timing.t) * 4.0)), null, 0, 5)
+		if timing.c > 0.3 or timing.far or timing.weak: Kit.text(self, Tx.s("shot.contest") if timing.c > 0.3 else (Tx.s("shot.weak") if timing.weak else Tx.s("shot.far")), at + Vector2(0, 24 if tc != 1 else 44), 15, Color(Kit.MIST, minf(1.0, (1.1 - timing.t) * 4.0)), null, 0, 5)
 
 ## Keeps a text of width w inside the safe area. k: how much of it lies left of the point.
 func _in(at: Vector2, w: float, k: float) -> Vector2:
@@ -192,8 +201,13 @@ func _pops() -> void:
 	if hint != "": y += 40
 	for p in pops:
 		var a := clampf(p.t * 9.0, 0.0, 1.0) * clampf((p.d - p.t) * 5.0, 0.0, 1.0); var z: int = int((50 if p.big else 32) * big_text * (1.0 + 0.35 * maxf(0.0, 1.0 - p.t * 8.0)))
-		var w := Kit.bold.get_string_size(p.text, HORIZONTAL_ALIGNMENT_LEFT, -1, z).x + 70; var c := _in(Vector2(size.x * 0.765, y), maxf(w, Kit.width(p.sub, 18)), 0.5) + Vector2((1.0 - a) * 40, 0)
-		if p.big: Kit.panel(self, Rect2(c.x - w / 2, c.y - z * 0.62, w, z * 1.24), Color(Kit.INK, 0.72 * a), 0.3); Kit.panel(self, Rect2(c.x - w / 2, c.y + z * 0.62, w * 0.9, 5), Color(p.col, a), 0.3)
-		Kit.text(self, p.text, c, z, Color(p.col if p.big else Color.WHITE, a), null, 1, 0 if p.big else 8, Color(Kit.INK, a))
-		if p.sub != "": Kit.text(self, p.sub, c + Vector2(0, z * 0.62 + 22), 18, Color(Kit.MIST, a), null, 1, 6, Color(Kit.INK, a))
-		y += z * 1.3 + 40
+		# who did it and for which side has to be read in a glance, over any street: solid plates, the side's colour behind the word, the names on dark
+		var w := Kit.width(p.text, z) + z * 1.5; var sz := int(22 * minf(big_text, 1.2)); var sw := Kit.width(p.sub, sz) + 44 if p.sub != "" else 0.0
+		var c := _in(Vector2(size.x * 0.765, y), maxf(w, sw) + 12, 0.5) + Vector2((1.0 - a) * 40, 0); var h := z * (1.24 if p.big else 1.3)
+		Kit.panel(self, Rect2(c.x - w / 2 + 5, c.y - h / 2 + 5, w, h), Color(Kit.INK, 0.55 * a), 0.3)
+		Kit.panel(self, Rect2(c.x - w / 2, c.y - h / 2, w, h), Color(p.col if p.big else Kit.INK, 0.96 * a if p.big else 0.88 * a), 0.3)
+		if not p.big: Kit.panel(self, Rect2(c.x - w / 2, c.y + h / 2 - 5, w * 0.96, 5), Color(p.col, a), 0.3)
+		Kit.text(self, p.text, c, z, Color(Color.WHITE, a), null, 1, 10 if p.big else 0, Color(Kit.INK, a))
+		if p.sub != "":
+			var r := Rect2(c.x - sw / 2, c.y + h / 2 + 3, sw, sz * 1.5); Kit.panel(self, r, Color(Kit.INK, 0.88 * a), 0.3); Kit.text(self, p.sub, r.get_center(), sz, Color(Kit.MIST, a))
+		y += h + (sz * 1.5 if p.sub != "" else 0.0) + 16

@@ -59,8 +59,9 @@ static func _start_shot(ai: AIDirector, m: MatchSim, q: AIDirector.Mind, _p: Pla
 static func _finish_plan(ai: AIDirector, m: MatchSim, q: AIDirector.Mind, p: PlayerSim, it: Intent) -> bool:
 	match q.plan.k:
 		"shoot":
-			if m.tick - q.plan.t0 > 6 and not p.act in [Act.SHOT, Act.LAYUP, Act.DUNK]: q.plan = {"k": "hold"}; return false
+			if m.tick - q.plan.t0 > (30 if q.plan.get("back", false) else 6) and not p.act in [Act.SHOT, Act.LAYUP, Act.DUNK]: q.plan = {"k": "hold"}; return false
 			it.shoot = true
+			if q.plan.get("back", false) and p.act != Act.SHOT: it.move = p.pos.normalized(); return true
 			if p.pos.length() < 4.4 or Ult.on(p, "sky"): it.move = -p.pos.normalized(); it.sprint = true
 			if p.act in [Act.LAYUP, Act.DUNK]: _in_finish(ai, m, q, p, it)
 			if p.act == Act.SHOT and not p.info.get("wait", false):
@@ -166,6 +167,11 @@ static func _decide(ai: AIDirector, m: MatchSim, q: AIDirector.Mind, p: PlayerSi
 	var held := (m.tick - ai.since) / 60.0 if m.n > 1 else 0.0          # how long he has had the ball
 	var sv := ai.shot_value(m, q, p, p.pos, c)
 	if Ult.on(p, "rain") or p.mark > 0: sv = maxf(sv, (3.0 if Court.is_three(p.pos) else 2.0) * lerpf(0.9, 0.6, c))
+	# a foot inside the arc with room: a step back makes the same shot worth three (CR-026)
+	var line := false
+	if d > 5.7 and d < 7.2 and not Court.is_three(p.pos) and m.bstate == B.DRIBBLE and p.stamina > 25.0 and c < 0.45 and m.shot_clock > 1.5:
+		var far := ai.shot_value(m, q, p, p.pos.normalized() * (d + 1.2), c * 0.6) - 0.08
+		if far > sv: sv = far; line = true
 	if d < 8.4 or m.shot_clock < 2.5: opts.append({"k": "shoot", "u": sv + 0.10 * pers.shoot - (0.0 if d < 7.6 else 0.12) + (0.12 * clampf((p.data.mid - 50) / 30.0, 0.0, 1.0) if d > AIDirector.FINISH and d < 6.4 else 0.0)})
 	var can_drive: bool = not (m.bstate == B.HELD and m.dribble_used)
 	if can_drive and d > 2.1:                                 # closer in a drive and a shot are the same lay-up
@@ -196,7 +202,9 @@ static func _decide(ai: AIDirector, m: MatchSim, q: AIDirector.Mind, p: PlayerSi
 	match ch.k:
 		"shoot":
 			if c > 0.55 and d > 2.0 and p.stamina > 20 and ai.rng.randf() < 0.30 and m.shot_clock > 3.0: q.plan = {"k": "pump", "t0": m.tick}
-			else: _shoot_plan(ai, m, q)
+			else:
+				_shoot_plan(ai, m, q); if line: q.plan["back"] = true
+				elif c > 0.25 and d > 4.6 and d < 7.6 and m.bstate == B.DRIBBLE and p.stamina > 30.0 and (p.data.three if d > 5.4 else p.data.mid) > 72 and ai.rng.randf() < 0.55: q.plan["back"] = true          # makes his own room first
 		"pass": q.plan = {"k": "pass", "to": ch.to, "kind": ch.kind, "t0": m.tick}
 		"drive":
 			if old == "drive" and q.plan.side == ch.side: return
@@ -303,11 +311,16 @@ static func _screen(ai: AIDirector, m: MatchSim, q: AIDirector.Mind, p: PlayerSi
 		return true
 	if pl.stage == 1:
 		it.guard = true
-		if m.tick - pl.set > 44 or h.pos.distance_to(p.pos) < 1.0 and m.tick - pl.set > 14: pl.stage = 2; pl["roll"] = m.tick
+		var go: int = pl.get("go", 0); var mine: bool = pl.get("asked", false)          # called by the player: he waits longer for the word, and leaves on it
+		if go > 0 and m.tick - pl.set > 5 or m.tick - pl.set > (80 if mine else 44) or not mine and h.pos.distance_to(p.pos) < 1.0 and m.tick - pl.set > 14: pl.stage = 2; pl["roll"] = m.tick
 		return true
-	var pop: bool = p.data.three > 68
-	var to := Vector2(clampf(p.pos.x, -1.2, 1.2), 1.1) if not pop else Court.dir(atan2(p.pos.x, p.pos.y) + 0.5 * pl.side) * 7.2
+	var pop: bool = p.data.three > 68 if pl.get("go", 0) == 0 else pl.go == 2
+	if pl.get("to_k", -1) != int(pop):                       # one place, chosen when he leaves: worked out anew every tick it ran away from him along the arc (CR-026)
+		pl["to_k"] = int(pop); pl["to"] = Vector2(clampf(p.pos.x, -1.2, 1.2), 1.1) if not pop else Court.dir(clampf(atan2(p.pos.x, p.pos.y) + 0.45 * pl.side, -1.25, 1.25)) * 7.3; pl.roll = m.tick
+	var to: Vector2 = pl.to
 	ai.steer(p, it, to, true); ai.avoid(m, p, it); p.calling = maxi(p.calling, 2)
 	q.goal = to
-	if p.pos.distance_to(to) < 0.5 or m.tick - pl.roll > 100: ai.play[p.team] = {}
+	if p.pos.distance_to(to) < 0.5 or m.tick - pl.roll > 100:
+		ai.play[p.team] = {}
+		if pl.get("go", 0) > 0: q.next = m.tick + 90          # told to be there: he stays and waits for the ball
 	return true

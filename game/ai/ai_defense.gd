@@ -58,7 +58,7 @@ static func _around(c: Dictionary, p: PlayerSim, s: Vector2, spot: Vector2) -> V
 ## Where the screener's defender stands until his partner is back in front of the ball.
 static func _big_spot(c: Dictionary, s: Vector2, hp: Vector2) -> Vector2:
 	match c.k:
-		"DROP": return (hp.normalized() * clampf(hp.length() - 2.0, 1.4, 3.3)).lerp(s, 0.18)
+		"DROP": return (hp.normalized() * clampf(hp.length() - 1.6, 1.0, 3.3)).lerp(s, 0.18 * clampf((hp.length() - 3.0) / 2.0, 0.0, 1.0))
 		"UNDER": return s - s.normalized() * 1.65
 	return s - s.normalized() * 0.75 + (hp - s).limit_length(0.45)
 
@@ -114,10 +114,10 @@ static func _on_ball(ai: AIDirector, m: MatchSim, q: AIDirector.Mind, p: PlayerS
 	# contest or jump
 	if act in [Act.SHOT, Act.LAYUP, Act.DUNK] or act == Act.PUMP and ai.rng.randf() < 0.02:
 		it.guard = true
-		if p.act == Act.NONE and not p.intent.shoot and near < 1.75 and not q.plan.get("jumped", -1) == m.possession:
+		if p.act == Act.NONE and not p.intent.shoot and near < (2.5 if act == Act.SHOT and h.pos.length() > 4.0 else 1.75) and not q.plan.get("jumped", -1) == m.possession:
 			var bite: float = 1.0 if act != Act.PUMP else q.L.bite
-			var ready: bool = h.act == Act.SHOT and h.t > 8 or h.act in [Act.LAYUP, Act.DUNK] and h.t > h.info.takeoff - 5 or act == Act.PUMP
-			if ready and ai.rng.randf() < bite * clampf(-0.06 + p.data.block * 0.0060, 0.08, 0.55) * (0.5 if near > 1.3 else 1.0): it.shoot = true
+			var ready: bool = h.act == Act.SHOT and h.t > 4 or h.act in [Act.LAYUP, Act.DUNK] and h.t > h.info.takeoff - 9 or act == Act.PUMP
+			if ready and ai.rng.randf() < bite * clampf(-0.06 + p.data.block * 0.0060, 0.08, 0.55) * (0.5 if near > 1.3 else 1.0) + (0.55 * float(q.L.help) if act == Act.SHOT and near > 1.1 else 0.0): it.shoot = true          # too far to touch it: he flies at him with a hand up
 			if ready: q.plan["jumped"] = m.possession
 	elif m.tick % 6 == p.id and near < 1.25 and p.act == Act.NONE:
 		var chance: float = 0.012 + 0.018 * (p.data.steal - 50) / 40.0 + 0.012 * p.data.ai.gamble
@@ -138,13 +138,15 @@ static func _off_ball(ai: AIDirector, m: MatchSim, q: AIDirector.Mind, p: Player
 	# help: the ball handler has beaten his man and nobody closer can stop him
 	var guard := _man_of(ai, m, h.id)
 	var hd := hp.length()
+	# where the ball will be when he gets there: who runs to where it was is passed. A driver ends at the hoop whatever way he starts, so only his way in is run ahead (CR-024)
+	var inward := maxf(hv.dot(-hp / maxf(hd, 0.1)), 0.0); var soon := hp + hv * (lag / 60.0) * Vector2(0.5, 1.0); soon *= clampf(1.0 - inward * 0.40 * float(q.L.help) / maxf(hd, 0.1), 0.3, 1.0)
 	var beaten: bool = guard != null and guard.pos.length() > hd - 0.1 and guard.pos.distance_to(h.pos) > 0.5 or guard != null and guard.act == Act.STUMBLE
 	if hv.dot(-hp.normalized()) > 1.6: q.plan["drive_t"] = m.tick
 	var stopped: bool = m.tick - q.plan.get("drive_t", -999) > 24 + q.react          # the drive is over: back to your own man
 	var driving := hd < 6.4 and not stopped
 	var helping := false
 	if beaten and driving and hd < 6.4 and m.cleared:
-		var stop := hp * clampf(1.0 - 1.5 / maxf(hd, 0.1), 0.25, 0.7)
+		var stop := soon * clampf(1.0 - 1.3 / maxf(soon.length(), 0.1), 0.35, 0.7)
 		var closer := false
 		for t in m.mates(p):
 			if t != guard and t.pos.distance_to(stop) < p.pos.distance_to(stop) - 0.2: closer = true
@@ -154,14 +156,14 @@ static func _off_ball(ai: AIDirector, m: MatchSim, q: AIDirector.Mind, p: Player
 	var c: Dictionary = ai.cover[p.team]
 	if not helping and not c.is_empty() and c.big == p.id and not c.k in ["SWITCH", "DONE"]:
 		if guard != null and m.tick > c.t0 + 30 and guard.pos.length() < hd - 0.4 and guard.pos.distance_to(hp) < 1.6 and h.pos.distance_to(a.pos) > 1.6: _settle(m, c)
-		else: spot = _big_spot(c, ap, hp)
+		else: spot = _big_spot(c, ap, soon if c.k == "DROP" else hp)
 	var far := p.pos.distance_to(spot)
 	ai.steer(p, it, spot, far > 1.2 or helping, 0.15)
 	if not helping: ai.avoid(m, p, it)
 	it.guard = far < 1.4 and not helping
 	if helping and p.pos.distance_to(h.pos) < 1.7:
 		it.guard = true
-		if ai.knows(m, q, h.id) in [Act.LAYUP, Act.DUNK] and p.act == Act.NONE and q.plan.get("jumped", -1) != m.possession and h.t > h.info.get("takeoff", 0) - 4:
+		if ai.knows(m, q, h.id) in [Act.LAYUP, Act.DUNK] and p.act == Act.NONE and q.plan.get("jumped", -1) != m.possession and h.t > h.info.get("takeoff", 0) - 8:
 			q.plan["jumped"] = m.possession
 			if ai.rng.randf() < -0.05 + p.data.block * 0.0065: it.shoot = true
 
@@ -218,9 +220,9 @@ static func scramble(ai: AIDirector, m: MatchSim, q: AIDirector.Mind, p: PlayerS
 		it.guard = m.bstate == B.SHOT
 		# jump when the ball can be met near the top
 		if m.bstate == B.REBOUND and m.ball.vel.y < 1.0 and p.act == Act.NONE and not p.air and ball2.distance_to(p.pos) < 0.95:
-			var th := sqrt(2.0 * p.jump_h / Court.G) * 0.8 + 0.07
+			var th := sqrt(2.0 * p.hop_h() / Court.G) * 0.8 + PlayerSim.LOAD * Court.TICK
 			var yb := m.ball.pos.y + m.ball.vel.y * th - 0.5 * Court.G * th * th
-			if yb < p.grab + p.jump_h * 0.95 and yb > p.grab - 0.25: it.shoot = not p.prev_shoot
+			if yb < p.grab + p.hop_h() * 0.95 and yb > p.grab - 0.25: it.shoot = not p.prev_shoot
 	elif p.team == m.offense: ai.steer(p, it, Vector2(p.pos.x * 0.6, 6.4), false, 0.5)          # get back
 	else:
 		var a := m.players[q.man]

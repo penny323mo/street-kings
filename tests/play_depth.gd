@@ -65,7 +65,9 @@ func _finishes() -> void:
 	var wall := {}
 	for who in 6: wall[Roster.LIST[who].id] = drive(who, true, 3.0, 0.0, Vector2(0.1, 1.5)).act
 	ok(wall.lok != Act.DUNK and wall.mika != Act.DUNK, "a weak dunker does not jump over a big man in the lane", str(wall))
-	var m := duel(0, 5, Vector2(0, 3.4), Vector2(0, -5), Vector2(-7, 9)); m.players[0].intent.sprint = true; m.players[0].intent.move = Vector2(0, -1); var a := Moves.finish_kind(m, m.players[0]); m.players[0].intent.sprint = false; m.players[0].ran_at = -999; var b := Moves.finish_kind(m, m.players[0]); m.players[0].pos = Vector2(0, 7.2); ok(a == "dunk" and b == "layup" and Moves.finish_kind(m, m.players[0]) == "shot", "the button can say beforehand what it will do", "%s %s" % [a, b])
+	# CR-026 R3: only a real dunker is promised a dunk from a standstill; a guard has to be on the run
+	var g := duel(0, 5, Vector2(0, 3.4), Vector2.ZERO, Vector2(-7, 9)); g.players[0].intent.sprint = true; g.players[0].intent.move = Vector2(0, -1); ok(Moves.finish_kind(g, g.players[0]) != "dunk", "a guard who stands still is not promised a dunk", Moves.finish_kind(g, g.players[0]))
+	var m := duel(3, 5, Vector2(0, 3.4), Vector2(0, -5), Vector2(-7, 9)); m.players[0].intent.sprint = true; m.players[0].intent.move = Vector2(0, -1); var a := Moves.finish_kind(m, m.players[0]); m.players[0].intent.sprint = false; m.players[0].ran_at = -999; var b := Moves.finish_kind(m, m.players[0]); m.players[0].pos = Vector2(0, 7.2); ok(a == "dunk" and b == "layup" and Moves.finish_kind(m, m.players[0]) == "shot", "the button can say beforehand what it will do", "%s %s" % [a, b])
 
 func _air() -> void:                                          # second press in the air, euro step
 	var n := 0; var ct := 0; var made := 0; var plain := [0, 0, 0]; var sw := [0, 0, 0]

@@ -6,6 +6,7 @@ var sim := MatchSim.new()
 var ai := AIDirector.new()
 var intents: Array = []
 var human := -1
+var helper := Rebounder.new()              # only on the free court
 var human_input: Callable                   # fills the human player's Intent every tick
 var running := false
 var rec := Replay.new()
@@ -62,14 +63,21 @@ func tick() -> void:
 	if before_tick.is_valid(): before_tick.call()
 	var skip := []
 	if human >= 0: skip = [human]
+	if sim.free: for p in sim.players: if p.id != human: skip.append(p.id)
 	ai.think(sim, intents, skip)
+	if sim.free: for p in sim.players: if p.id != human: helper.fill(ai, sim, p, sim.players[maxi(human, 0)], intents[p.id])
 	if human >= 0:
 		var it: Intent = intents[human]
 		it.clear()
 		if human_input.is_valid(): human_input.call(it)
-		if it.call_screen and sim.owner == human and sim.n > 1 and ai.play[sim.players[human].team].is_empty(): AIOffense.call_screen(ai, sim, sim.players[human])
+		if it.call_screen and not sim.free and sim.owner == human and sim.n > 1 and ai.play[sim.players[human].team].is_empty(): AIOffense.call_screen(ai, sim, sim.players[human]); ai.play[sim.players[human].team]["asked"] = true
+		elif it.screen_go > 0 and picking(): ai.play[sim.players[human].team]["go"] = it.screen_go; sim.emit("SCREEN_GO", ai.play[sim.players[human].team].by, {"go": it.screen_go})
 	rec.record(intents); _step()
 
+## A team-mate is setting a screen for the player: he may be told where to go afterwards.
+func picking() -> bool:
+	if human < 0 or sim.owner != human: return false
+	var pl: Dictionary = ai.play[sim.players[human].team]; return not pl.is_empty() and pl.get("k", "") == "screen" and pl["for"] == human
 func _step() -> void:
 	sim.step(intents)
 	ball_now = sim.ball.pos

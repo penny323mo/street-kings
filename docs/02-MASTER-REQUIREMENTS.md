@@ -419,7 +419,7 @@ R1、R2 改動見 `change-requests/README.md`；v0.1 原文保存在 tag `phase0
 | Functional spec | 加速、煞停、重心、capsule 分離與推擠；詳見 `07 §8` |
 | Non-functional | 輸入 ≤ 1 tick 生效 |
 | Edge cases | 三人擠壓；邊線 |
-| Acceptance criteria | 穿透 P95 ≤ 3 cm；無 > 0.8 m/s 非動作推移 |
+| Acceptance criteria | 穿透 P95 ≤ 3 cm；無 > 0.8 m/s 非動作推移；CR-026 起，持球者較重時可按體重及力量差多推最多 1.8 m/s |
 | Test case | TC-PHYS-009 |
 | Verification | 單元、模擬 |
 | Evidence | E1、E4 |
