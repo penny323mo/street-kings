@@ -54,7 +54,7 @@ func _run() -> void:
 			for i in 30: run.tick(); view._process(1.0 / 60.0)
 			p.act = 0; p.face = 0.0; var was := [Vector3.ZERO, Vector3.ZERO]; var up := [true, true]; var high := [true, true]; var steps := 0; var none := 0; var sl := []
 			for i in 1260:
-				p.vel = p.fwd() * sp; p.pos += p.vel / 60.0; an.update(run.sim, p, Vector3(p.pos.x, 0, p.pos.y), p.face, Vector3(0, 3, 20), 0.0, 1.0 / 60.0); var n := 0
+				run.sim.tick += 1; p.vel = p.fwd() * sp; p.pos += p.vel / 60.0; an.update(run.sim, p, Vector3(p.pos.x, 0, p.pos.y), p.face, Vector3(0, 3, 20), 0.0, 1.0 / 60.0); var n := 0
 				for k in 2:
 					var f: int = 15 if k == 0 else 18; var heel: Vector3 = an.gp[f] + an.g[f] * Vector3(0, -an.model.ankle, -0.05); var ball: Vector3 = an.gp[f] + an.g[f] * Vector3(0, -an.model.ankle, 0.13); var q := ball if ball.y < heel.y else heel
 					if i >= 60:
