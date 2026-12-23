@@ -220,7 +220,7 @@ func update(m: MatchSim, p: PlayerSim, pos: Vector3, face: float, ball: Vector3,
 
 ## Weight (CR-035). Whoever changes his speed has to lean: the floor pushes at the feet, the mass sits at the hips, and he stays up only at atan(a / g). The whole body turns about the hips, so
 ## at a start the feet push from behind, in a stop they brake in front, in a turn they stand outside, and a shove throws him off line. A spring carries it: weight comes late and settles.
-const LEAN := 0.67                          # share of atan(a / g) the legs take; the rest is bent hips and arms
+const LEAN := 0.74                          # share of atan(a / g) the legs take; the rest is bent hips and arms
 const SPRING := 15.0; const DAMP := 0.72
 var acc := Vector2.ZERO                     # m/s2 of the last tick
 var acc_v := Vector2.ZERO
@@ -478,13 +478,13 @@ func _feet(p: PlayerSim, pos: Vector3, dt: float) -> void:
 	var hd := gp[0].y - pos.y; if ride < 0.0: ride = hip_seen
 	var spring: bool = p.act in [Act.SHOT, Act.LAYUP, Act.DUNK, Act.BLOCK, Act.REBOUND, Act.LAND, Act.PASS]
 	var push := p.act in [Act.BLOCK, Act.REBOUND, Act.SHOT, Act.LAYUP, Act.DUNK]          # the legs straighten as fast as the body leaves the floor
-	ride += clampf((hd - ride) * (1.0 - exp(-dt * (60.0 if push else 30.0 if spring or gait.on else 15.0))), -dt * (3.2 if spring else 1.4), dt * (4.4 if push else 3.2 if spring else 1.4))
+	ride += clampf((hd - ride) * (1.0 - exp(-dt * (60.0 if push else 30.0 if spring or gait.on else 15.0))), -dt * (3.2 if spring else 1.4), dt * (4.4 if push else 3.2 if spring else 0.45 if p.stance and p.act == Act.NONE else 1.4))          # in a guard he stays down once he is down
 	var leg_ := (rest[14].length() + rest[15].length()) * 0.99; var was_ride := ride
 	for k in 2:                                           # not higher than a planted leg is long
 		var j: int = 13 if k == 0 else 16; var ft: Vector3 = sole[k]
 		if ft.y - pos.y - model.ankle < 0.02: ride = minf(ride, ft.y - pos.y + sqrt(maxf(leg_ * leg_ - Vector2(ft.x - gp[j].x, ft.z - gp[j].z).length_squared(), 0.09)) + gp[0].y - gp[j].y)
-	if gait.on: ride = maxf(ride, maxf(minf(was_ride, hd - 0.06), was_ride - dt * 2.4))          # a runner takes the foot off, he does not sit down
-	elif steps.on: ride = maxf(ride, was_ride - dt * 1.8)
+	if gait.on: ride = maxf(ride, maxf(minf(was_ride, hd - (0.18 if p.act == Act.STEAL else 0.06)), was_ride - dt * 2.4))          # a runner takes the foot off, he does not sit down
+	elif steps.on: ride = maxf(ride, was_ride - dt * (3.2 if p.act == Act.STEAL else 1.8))
 	if not p.act in [Act.LAYUP, Act.DUNK]: gather = 0.0
 	elif gather <= 0.0: gather = hip_seen
 	if gather > 0.0 and gather < model.hip * 0.92 and not p.air: ride = maxf(ride, gather - 0.10)          # out of a dribble move he is low already: he loads his legs, he does not sit down

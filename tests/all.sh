@@ -3,7 +3,8 @@
 # Exit 1 when any part fails. Logs: ../builds/test-logs/
 cd "$(dirname "$0")/.." || exit 2
 G="${GODOT:-$PWD/../tools/godot/Godot.app/Contents/MacOS/Godot}"; L="$PWD/../builds/test-logs"; mkdir -p "$L"; rm -f "$L"/*.log "$L"/*.rc
-part() { n=$1; shift; ( "$@" >"$L/$n.log" 2>&1; echo $? >"$L/$n.rc" ) & }
+# at most 14 at a time: with everything started at once the long simulations ran out of their 170 s although nothing was wrong with them
+part() { n=$1; shift; while [ "$(jobs -r | wc -l)" -ge 14 ]; do sleep 0.2; done; ( "$@" >"$L/$n.log" 2>&1; echo $? >"$L/$n.rc" ) & }
 tools/gdcheck.sh || exit 1
 part unit "$G" --headless --path game -s ../tests/unit.gd
 part accept "$G" --headless --path game -s ../tests/accept.gd
@@ -12,6 +13,7 @@ for n in body shots; do part real_$n "$G" --headless --path game -s ../tests/rea
 part physics "$G" --headless --path game -s ../tests/physics.gd
 part after_basket "$G" --headless --path game -s ../tests/after_basket.gd
 part steps "$G" --headless --path game -s ../tests/steps.gd
+part calm "$G" --headless --path game -s ../tests/calm.gd
 part weight "$G" --headless --path game -s ../tests/weight.gd
 part l10n "$G" --headless --path game -s ../tests/l10n.gd
 part appdef "$G" --headless --path game -s ../tests/app_defects.gd

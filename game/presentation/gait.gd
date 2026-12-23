@@ -64,7 +64,9 @@ func follow(sole: Array, clip: Array[Quaternion], phase: float, pos: Vector3, v:
 		if down[k] or off[k] == Vector3.INF: down[k] = false; var r0: Vector3 = sole[k]; r0.y = pos.y + ah + (r0.y - pos.y - ah) * KICK; off[k] = at[k] - r0; lift[k] = rot[k]; from[k] = minf(u * d, d + 0.85 * (1.0 - d))
 		var w := clampf((u * d - from[k]) / (1.0 - from[k]), 0.0, 1.0); var c: Vector3 = clip_on[k] if clip_on[k] != Vector3.INF else dir * 0.28 + rt * sg * wide + Vector3.UP * (ah + 0.05)
 		var to := _stand(land, touch, pos.y, ah) - pos - c
-		var raw: Vector3 = sole[k]; raw.y = pos.y + ah + (raw.y - pos.y - ah) * KICK; at[k] = raw + (off[k] as Vector3).lerp(to, smoothstep(0.0, 1.0, w)); at[k].y = maxf(at[k].y, pos.y + ah + 0.05 * sin(PI * w)); at[k] += rt * sg * 0.045 * height / 1.85 * sin(PI * w)          # it swings round the other leg, not through it
+		var raw: Vector3 = sole[k]; raw.y = pos.y + ah + (raw.y - pos.y - ah) * KICK; at[k] = raw + (off[k] as Vector3).lerp(to, smoothstep(0.0, 1.0, w)); at[k].y = maxf(at[k].y, pos.y + ah + maxf(0.05 * sin(PI * w), 0.018 * smoothstep(0.5, 0.7, w) * smoothstep(1.0, 0.93, w))); at[k] += rt * sg * 0.045 * height / 1.85 * sin(PI * w)
+		var past: Vector3 = at[k] - at[1 - k]; var room := 0.17 * height / 1.85 * smoothstep(0.40, 0.12, absf(past.dot(dir))) - past.dot(rt) * sg          # it swings round the other leg, not through it, also when he turns over the foot he stands on
+		if room > 0.0 and w < 1.0: at[k] += rt * sg * room * sin(PI * clampf(w, 0.0, 1.0))
 		for n in 16:          # when he brakes his trunk goes back and the foot behind has to follow the hip
 			if thigh(at[k] - joint[k], leg, pelvis) <= BACK: break
 			at[k] += pelvis * Vector3(0, 0, 0.03) + Vector3(0, 0.006, 0)

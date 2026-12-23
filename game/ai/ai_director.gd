@@ -23,7 +23,7 @@ class Mind:
 	var goal := Vector2.ZERO
 	var sprint := false
 	var react := 18                     # ticks
-	var err := Vector2.ZERO
+	var err := Vector2.ZERO; var err_to := Vector2.ZERO
 	var err_t := 0
 	var sees := {}                      # opponent id -> [act, tick first seen]
 	var man := -1
@@ -51,6 +51,7 @@ var cover := [{}, {}]                   # per team: how its two defenders play t
 const TRUST := [0.0, 0.1, 0.3, 0.5]     # weight of the expectation by chemistry level
 const PLACES := 8                       # 0-6: he passes to that anchor of AIOffense.SPOTS, 7: he shoots
 var habits: Array = []                  # the last 60 as [situation, place]
+var low := [[false, 0], [false, 0], [false, 0], [false, 0], [false, 0], [false, 0]]; var ran := [false, false, false, false, false, false]; var went := [Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO]          # each man's sprint and push of the last tick
 var holder := -1; var since := 0        # who has the ball, and the tick he got it
 var deep := -1                          # the tick he came under the hoop with it, -1 when he is not there
 var touch := -1                         # situation in which his present touch began, -1 = he does not have the ball
@@ -115,11 +116,13 @@ func think(m: MatchSim, intents: Array, skip := []) -> void:
 		it.clear()
 		if m.tick >= q.err_t:
 			q.err_t = m.tick + 24
-			q.err = Vector2(rng.randfn(), rng.randfn()).limit_length(2.2) * q.L.pos_err
+			q.err_to = Vector2(rng.randfn(), rng.randfn()).limit_length(2.2) * q.L.pos_err
+		q.err = q.err.lerp(q.err_to, 0.07)          # his picture of the spot drifts, it does not jump
 		var loose: bool = m.owner < 0 and m.bstate in [B.REBOUND, B.LOOSE, B.BLOCKED] or m.bstate == B.SHOT
 		if loose: AIDefense.scramble(self, m, q, p, it)
 		elif p.team == m.offense: AIOffense.run(self, m, q, p, it)
 		else: AIDefense.run(self, m, q, p, it)
+		_smooth(m, p, it)
 
 ## Six situations: left, middle or right of the floor, free or guarded.
 func situation(m: MatchSim, p: PlayerSim) -> int: return (0 if p.pos.x < -2.0 else (2 if p.pos.x > 2.0 else 1)) + (3 if open_dist(m, p) < 1.6 else 0)
@@ -170,14 +173,31 @@ func _watch_rebound(m: MatchSim) -> void:
 		var v := m.ball.predict(2.35 if m.bstate == B.REBOUND else 0.9, 2.0)
 		land = Court.clamp_in(Vector2(v.x, v.z), -0.2)
 
+## He slows down evenly on the way to his spot (CR-039): the pace depends on how far it still is, not on how fast he runs now, so it cannot chatter,
+## and there is no line at which he stops dead or starts again.
+const ARRIVE := 9.0                         # m/s2 he plans to brake with
+const SETTLE := 9.0                         # 1/s close to the spot
 func steer(p: PlayerSim, it: Intent, to: Vector2, sprint := false, slack := 0.18) -> void:
 	var d := to - p.pos
 	var l := d.length()
-	if l < slack: it.move = Vector2.ZERO; return
-	var stop := p.vel.length_squared() / (2.0 * 9.5)
-	var k := 1.0 if l > stop + 0.35 else clampf(l / (stop + 0.35), 0.15, 1.0)
-	it.move = d / l * k
-	it.sprint = sprint and l > 1.2 and p.stamina > 12.0
+	ran[p.id] = sprint and l > (0.8 if ran[p.id] else 1.4) and p.stamina > (8.0 if ran[p.id] else 14.0)
+	it.sprint = ran[p.id]
+	var x := l - slack * 0.3
+	if x <= 0.0: it.move = Vector2.ZERO; return
+	var top := p.vmax * (1.0 if it.sprint else 0.72)
+	if p.stance: top = minf(top, p.vmax * p.shuffle)
+	it.move = d / l * minf(1.0, minf(sqrt(2.0 * ARRIVE * x), SETTLE * x) / top)
+
+## Nobody turns his push round from one tick to the next: a complete turn of mind takes a quarter of a second.
+const MIND := 0.14
+func _smooth(m: MatchSim, p: PlayerSim, it: Intent) -> void:
+	if it.guard != low[p.id][0]: 
+		low[p.id][1] += 1
+		if low[p.id][1] >= 9: low[p.id] = [it.guard, 0]
+	else: low[p.id][1] = 0
+	it.guard = low[p.id][0]          # up or down takes a moment to decide
+	if p.busy() or p.air or m.owner == p.id: went[p.id] = it.move; return          # with the ball the stick is a command: it tells a lay-up from a jump shot
+	went[p.id] = (went[p.id] as Vector2).move_toward(it.move, MIND); it.move = went[p.id]
 
 ## Bend a path around bodies that stand in the way.
 func avoid(m: MatchSim, p: PlayerSim, it: Intent, ignore := -1) -> void:
