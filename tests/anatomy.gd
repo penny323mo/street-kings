@@ -61,6 +61,13 @@ func look(an: Animator, p: PlayerSim, has: bool, ball: Vector3) -> void:
 func _initialize() -> void: _go.call_deferred()
 ## Every dribble move by every player, on its own, into a jump shot and into a lay-up: some of them come up only a few times an hour in a match (CR-029 D3).
 func _moves() -> void:
+	for who in 6:          # and everybody falls three times: a rare thing in a match, seen from close by (KI-54)
+		for z in 3:
+			var run := MatchRunner.new(); root.add_child(run); run.set_physics_process(false); run.start([Roster.LIST[who]], [], [0], 5 + z, {"human": 0, "first": 0, "practice": true}); run.fixed_alpha = 1.0; run.human_input = func(it: Intent) -> void: it.clear()
+			var view := MatchView.new(); root.add_child(view); view.setup(run); view.set_process(false); var p := run.sim.players[0]; for i in 30 + z * 17: run.tick(); view._process(1.0 / 60.0)
+			run.sim.owner = -1; run.sim.bstate = MatchSim.B.LOOSE; run.sim.ball.pos = Vector3(6.0 - 6.0 * z, 1.0, -2.0 + 5.0 * z); p.start(PlayerSim.Act.FALL)
+			for i in 75: run.tick(); view._process(1.0 / 60.0); look(view.anims[0], p, false, Vector3.INF)
+			view.free(); run.free()
 	for who in 6:
 		for a: int in PlayerSim.DRIBBLES:
 			for end in 3:

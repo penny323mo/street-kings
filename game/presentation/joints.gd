@@ -30,8 +30,8 @@ func leg(an: Animator, k: int, dt: float) -> void:
 	var toe := fq * Vector3(0, 0, 1); toe -= u * toe.dot(u)
 	var f := clampf(n.signed_angle_to(toe, u) * -s, KNEE_IN, KNEE_OUT) if toe.length() > 0.25 else knee_a[k] as float          # signed: outwards is positive
 	var c := f
-	if e.length() > 0.02: var c0 := n.signed_angle_to(e, u) * -s; if absf(c0) < 1.9: c = lerpf(f, c0, 0.5 * smoothstep(0.02, 0.10, e.length()))
-	var fold := smoothstep(0.80, 0.55, (a - h).length() / (la + lb)); c = clampf(c, KNEE_IN * (1.0 - 0.35 * fold), KNEE_OUT * (1.0 - 0.60 * maxf(fold, an.knees_w)))          # a knee that is bent deep does not open as far
+	if e.length() > 0.02: var c0 := n.signed_angle_to(e, u) * -s; if absf(c0) < 1.9: c = lerpf(f, c0, lerpf(0.5, 1.0, an.knees_w) * smoothstep(0.02, 0.10, e.length()))
+	var fold := smoothstep(0.80, 0.55, (a - h).length() / (la + lb)); c = clampf(c, KNEE_IN * (1.0 - 0.35 * fold), KNEE_OUT * (1.0 - 0.60 * maxf(fold * (1.0 - an.knees_w), 0.5 * an.knees_w)))          # a knee that is bent deep does not open as far
 	if knee_on: c = (knee_a[k] as float) + clampf((c - (knee_a[k] as float)) * (1.0 - exp(-dt * 22.0)), -RATE * dt, RATE * dt)
 	knee_a[k] = c
 	var yaw := Quaternion(Vector3.UP, an.face_now)

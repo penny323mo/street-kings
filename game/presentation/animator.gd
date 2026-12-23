@@ -246,7 +246,7 @@ func _body(m: MatchSim, p: PlayerSim, pos: Vector3, face: float, ball: Vector3, 
 	knees_w = move_toward(knees_w, 1.0 if p.act == Act.FALL else 0.0, dt * (8.0 if p.act == Act.FALL else 5.0))
 	if knees_w > 0.0:                                      # knees point up and forward all the way: the leg solver only sets how far
 		var kn := smoothstep(0.0, 1.0, knees_w)
-		for k in 2: var b: int = L_LEG if k == 0 else R_LEG; pose[b] = pose[b].slerp(Quaternion(Vector3(1, 0, 0), -lerpf(0.35, 1.45, dn)) * Quaternion(Vector3(0, 0, 1), -0.16 if k == 0 else 0.16), kn); pose[b + 1] = pose[b + 1].slerp(Quaternion(Vector3(1, 0, 0), lerpf(0.60, 1.55, dn)), kn)
+		for k in 2: var b: int = L_LEG if k == 0 else R_LEG; pose[b] = pose[b].slerp(Quaternion(Vector3(1, 0, 0), -lerpf(0.35, 1.45, dn)) * Quaternion(Vector3(0, 0, 1), 0.28 if k == 0 else -0.28), kn); pose[b + 1] = pose[b + 1].slerp(Quaternion(Vector3(1, 0, 0), lerpf(0.60, 1.55, dn)), kn)
 	if foot.w > 0.0 and foot.act >= 0:
 		var fk := smoothstep(0.0, 1.0, foot.w); var tr: Array = foot.trunk
 		pose[1] = pose[1].slerp(pose[0].inverse() * Quaternion(Vector3.UP, -tr[0]) * Quaternion(Vector3(0, 0, 1), tr[2]) * Quaternion(Vector3(1, 0, 0), tr[1]), fk * 0.9); pose[2] = pose[2].slerp(Quaternion.IDENTITY, fk * 0.6); hips.x += -tr[4] * fk
@@ -320,7 +320,7 @@ func _feet(p: PlayerSim, pos: Vector3, dt: float) -> void:
 		var fw_ := Vector3(sin(face_now), 0, cos(face_now)); var rt_ := Vector3(-fw_.z, 0, fw_.x); var hip_y_ := pos.y + lerpf(model.hip * 0.90, model.height * 0.105, dn); var d_ := Vector3(0, hip_y_ - gp[0].y, 0) - fw_ * 0.18 * dn
 		for i in NB: gp[i] += d_
 		for k in 2:
-			var sg := -1.0 if k == 0 else 1.0; var to := pos + rt_ * sg * lerpf(0.19, 0.30, dn) + fw_ * lerpf(0.02, 0.50 + 0.12 * sg, dn); var old: Vector3 = foot_last[k] if foot_last[k] != Vector3.INF else to
+			var sg := -1.0 if k == 0 else 1.0; var to := pos + rt_ * sg * lerpf(0.19, 0.35, dn) + fw_ * lerpf(0.02, 0.50 + 0.12 * sg, dn); var old: Vector3 = foot_last[k] if foot_last[k] != Vector3.INF else to
 			to.y = pos.y + model.ankle; old.y = to.y; var gap_ := to.distance_to(old); fall_step[k] = gap_ > (0.03 if fall_step[k] else 0.12)          # a foot is either on the floor and still, or lifted and on its way
 			if fall_step[k]: to = old + (to - old).limit_length(dt * 4.5); to.y += minf(0.06, gap_ * 0.5)
 			else: to = old
