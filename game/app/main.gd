@@ -184,7 +184,7 @@ func _next_clip() -> void:
 	show_i += 1
 	if show_i >= show_list.size(): end_highlights(); return
 	var m: Dictionary = show_list[show_i]; demo = true; hud.visible = false; touch.visible = false
-	_build(show_rec.setup.home, show_rec.setup.away, [], 0, {"from": maxi(0, m.tick - 135), "to": m.tick + 62}, cfg.court); view.cine = m; sound.bind(run); screens.go("clip", {"i": show_i, "n": show_list.size(), "t": Replay.title(m), "name": Roster.title((show_rec.setup.home + show_rec.setup.away)[m.who].id)})
+	_build(show_rec.setup.home, show_rec.setup.away, [], 0, {"from": maxi(0, m.tick - 135), "to": m.tick + 62}, cfg.court); view.cine = m.merged({"side": show_rec.best_side(m)}); sound.bind(run); screens.go("clip", {"i": show_i, "n": show_list.size(), "t": Replay.title(m), "name": Roster.title((show_rec.setup.home + show_rec.setup.away)[m.who].id)})
 func _show_tick() -> void:
 	var m: Dictionary = show_list[show_i]; Engine.time_scale = 0.4 if absi(run.sim.tick - m.tick + 6) < 13 else 1.0
 	if not run.running: _next_clip()

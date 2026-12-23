@@ -1,25 +1,92 @@
 """Builds the street environments: static geometry with baked vertex light, a sign atlas and a low-poly crowd.
-Output: game/assets/env/<id>.stg (header JSON + arrays), <id>_signs.png. Usage: env.py [id ...]"""
-import numpy as np, json, os, sys, struct, colorsys
+Output: game/assets/env/<id>.stg (header JSON + arrays), <id>_signs.png. Usage: env.py [id ...], then env.py cull <id> <pictures of cull.gd> (court.sh does both)"""
+import contextlib, numpy as np, gzip, json, os, sys, struct
 from PIL import Image, ImageDraw, ImageFont, ImageFilter
 D = os.path.dirname(os.path.abspath(__file__)); G = D + '/../../game/assets/'; FONT = D + '/../../../source-assets/fonts/notosanstc/NotoSansTC[wght].ttf'
 hexc = lambda h: np.array([int(h[i:i + 2], 16) / 255 for i in (1, 3, 5)])
+PLAIN, PLASTER, LEAVES, WOOD, CLAY = range(5)                         # what a surface is made of: a channel of detail.png (materials.py)
 class Mesh:
-    def __init__(s, th): s.v, s.n, s.c, s.uv, s.i = [], [], [], [], []; s.k = 0; s.th = th; s.x = {}
+    def __init__(s, th): s.v, s.n, s.c, s.uv, s.i = [], [], [], [], []; s.k = 0; s.th = th; s.x = {}; s.mat = PLAIN; s.m = []; s.d = {}; s.edge = {}
+    @contextlib.contextmanager
+    def of(s, mat): was, s.mat = s.mat, mat; yield; s.mat = was
     def tri(s, v, n, i, col, uv=None, lit=True, ao=0.):
         v = np.asarray(v, 'f4'); n = np.asarray(n, 'f4'); col = np.asarray(col, 'f4'); c = np.broadcast_to(col, (len(v), 3)).copy()
         if lit:
             t = s.th; l = n @ t['sun']; f = np.clip((l + .05) / .35, 0, 1)[:, None]; sky = (.5 + .5 * n[:, 1:2]); g = 1 - ao * np.exp(-np.clip(v[:, 1:2], 0, 9) / 1.2)
             c = c * (t['shade'] * (.72 + .28 * sky) * (1 - f) + t['light'] * f) * g; h = np.clip((-v[:, 2:3] - 12) / t['haze_d'], 0, 1) * t['haze_k']; c = c * (1 - h) + t['haze'] * h
-        s.v.append(v); s.n.append(n); s.c.append(np.clip(c, 0, 1)); s.uv.append(np.zeros((len(v), 2), 'f4') if uv is None else np.asarray(uv, 'f4')); s.i.append(np.asarray(i, 'i4').ravel() + s.k); s.k += len(v)
+        s.v.append(v); s.n.append(n); s.c.append(np.clip(c, 0, 1)); s.uv.append((np.zeros((len(v), 2), 'f4') if s.mat == PLAIN else s.lay(v, n)) if uv is None else np.asarray(uv, 'f4')); s.i.append(np.asarray(i, 'i4').ravel() + s.k); s.k += len(v); s.m.append(s.mat)
+    def lay(s, v, n): a = np.abs(n).argmax(1); return (np.where((a == 0)[:, None], v[:, [2, 1]], np.where((a == 1)[:, None], v[:, [0, 2]], v[:, [0, 1]])) * [1, -1] / 3. + .37 * (len(s.v) % 7 if s.mat == WOOD else 0)).astype('f4')          # 3 m of the thing are one width of detail.png
     def quad(s, a, b, c, d, col, uv=None, lit=True, ao=0.):          # counter-clockwise seen from the front
         p = np.array([a, b, c, d], 'f4'); n = np.cross(p[1] - p[0], p[3] - p[0]); n /= max(np.linalg.norm(n), 1e-9); s.tri(p, np.tile(n, (4, 1)), [[0, 2, 1], [0, 3, 2]], col, uv, lit, ao)
     def box(s, lo, hi, col, faces='xXyYzZ', top=None, ao=0., lit=True):
         (x0, y0, z0), (x1, y1, z1) = lo, hi; F = {'Z': ((x0, y0, z1), (x1, y0, z1), (x1, y1, z1), (x0, y1, z1)), 'z': ((x1, y0, z0), (x0, y0, z0), (x0, y1, z0), (x1, y1, z0)), 'X': ((x1, y0, z1), (x1, y0, z0), (x1, y1, z0), (x1, y1, z1)), 'x': ((x0, y0, z0), (x0, y0, z1), (x0, y1, z1), (x0, y1, z0)), 'Y': ((x0, y1, z1), (x1, y1, z1), (x1, y1, z0), (x0, y1, z0)), 'y': ((x0, y0, z0), (x1, y0, z0), (x1, y0, z1), (x0, y0, z1))}
+        k0 = len(s.v)
         for f in faces: s.quad(*F[f], top if f == 'Y' and top is not None else col, ao=ao, lit=lit)
+        lo, hi = np.array(lo, 'f4'), np.array(hi, 'f4'); b = min(.045, .22 * float((hi - lo).min()))
+        if b < .004 or len(faces) < 2: return
+        # no real thing has knife edges: every edge between two faces that are there is cut off. pack() keeps the cut only where somebody can come close
+        S = [(a, g) for a in range(3) for g in (0, 1) if 'xyz'[a] in faces and not g or 'XYZ'[a] in faces and g]; end = lambda a, g: hi[a] if g else lo[a]; inset = lambda a, g: end(a, g) + ((-b if g else b) if (a, g) in S else 0)
+        for j, f in enumerate(faces):
+            a = 'xyz'.index(f.lower()); v = s.v[k0 + j]; d = np.zeros_like(v)
+            for q in range(3):
+                if q == a: continue
+                for g in (0, 1): m = np.isclose(v[:, q], end(q, g)); d[m, q] = inset(q, g) - end(q, g)
+            s.d[k0 + j] = d
+        P, N, I, C = [], [], [], []; top = col if top is None else top; col = np.asarray(col, 'f4')
+        def put(pts, n, c):
+            pts = np.array(pts, 'f4'); x = np.cross(pts[1] - pts[0], pts[2] - pts[0]); pts = pts if x @ n > 0 else pts[::-1]; o = len(P); P.extend(pts); N.extend([n / np.linalg.norm(n)] * len(pts)); C.extend([np.asarray(c, 'f4') * 1.09] * len(pts)); I.extend([[o, o + 2, o + 1], [o, o + 3, o + 2]] if len(pts) == 4 else [[o, o + 2, o + 1]])
+        for i, (a, g) in enumerate(S):
+            for a2, g2 in S[i + 1:]:
+                if a2 == a: continue
+                c = 3 - a - a2; A, B = [], []
+                for e in (0, 1): p = np.zeros(3); p[c] = inset(c, e); p[a] = end(a, g); p[a2] = inset(a2, g2); A.append(p); p = p.copy(); p[a] = inset(a, g); p[a2] = end(a2, g2); B.append(p)
+                n = np.zeros(3); n[a] = 1 if g else -1; n[a2] = 1 if g2 else -1; put([A[0], A[1], B[1], B[0]], n, top if (1, 1) in ((a, g), (a2, g2)) else col)
+        for gx in (0, 1):
+            for gy in (0, 1):
+                for gz in (0, 1):
+                    g = (gx, gy, gz)
+                    if all((a, g[a]) in S for a in range(3)): put([[end(q, g[q]) if q == a else inset(q, g[q]) for q in range(3)] for a in range(3)], np.array([1. if x else -1. for x in g]), top if gy else col)
+        if P: s.edge[len(s.v)] = k0; s.tri(P, N, I, col if len(C) == 0 else np.array(C), lit=lit, ao=ao)
     def cyl(s, a, b, r0, r1, col, n=8, lit=True):
+        n = n if n < 5 or max(r0, r1) < .04 else int(n * 1.5)
         a, b = np.array(a, 'f4'), np.array(b, 'f4'); u = b - a; u /= np.linalg.norm(u); e = np.cross(u, [0, 0, 1] if abs(u[2]) < .9 else [1, 0, 0]); e /= np.linalg.norm(e); f = np.cross(u, e); t = np.linspace(0, 2 * np.pi, n, False); d = np.cos(t)[:, None] * e + np.sin(t)[:, None] * f
-        s.tri(np.vstack([a + d * r0, b + d * r1]), np.vstack([d, d]), [[[i, i + n, (i + 1) % n], [(i + 1) % n, i + n, (i + 1) % n + n]] for i in range(n)], col, lit=lit)
+        d = np.vstack([d, d[:1]]); g = np.linspace(0, 2 * np.pi, n + 1) * max(r0, r1) / 3.; l = float(np.linalg.norm(b - a)) / 3.; m = n + 1; uv = np.r_[np.c_[g, np.zeros(m) + .001], np.c_[g, np.full(m, l + .001)]]
+        s.tri(np.vstack([a + d * r0, b + d * r1]), np.vstack([d, d]), [[[i, i + m, i + 1], [i + 1, i + m, i + 1 + m]] for i in range(n)], col, uv, lit=lit)
+    # CR-035: no wall ends in a knife edge. A sheet is a grid of points with its own normals, so what is round is also shaded round
+    def sheet(s, V, N, col, lit=True, ao=0.):
+        V, N = np.asarray(V, 'f4'), np.asarray(N, 'f4'); a, b = V.shape[:2]; I = np.array([[[j * b + i, j * b + i + 1, (j + 1) * b + i + 1], [j * b + i, (j + 1) * b + i + 1, (j + 1) * b + i]] for j in range(a - 1) for i in range(b - 1)]).reshape(-1, 3); v, n = V.reshape(-1, 3), N.reshape(-1, 3)
+        if (np.cross(v[I[:, 1]] - v[I[:, 0]], v[I[:, 2]] - v[I[:, 0]]) * n[I].mean(1)).sum() > 0: I = I[:, ::-1]
+        run = lambda A, ax: np.cumsum(np.concatenate([np.zeros_like(np.take(A, [0], ax)[..., 0]), np.linalg.norm(np.diff(A, axis=ax), axis=2)], ax), ax) / 3.; s.tri(v, n, I, col, None if s.mat == PLAIN else np.c_[run(V, 1).ravel(), -run(V, 0).ravel()], lit, ao)
+    @staticmethod
+    def outline(x0, x1, z0, z1, r, n=3, back=False):                  # a wall seen from above: left side, front, right side (and the back), corners of radius r. Points and normals
+        A = [(x0 + r, z1 - r, np.pi, np.pi / 2), (x1 - r, z1 - r, np.pi / 2, 0)] + ([(x1 - r, z0 + r, 0, -np.pi / 2), (x0 + r, z0 + r, -np.pi / 2, -np.pi)] if back else []); P, N = [], []
+        for x, z, a, b in A:
+            for t in np.linspace(a, b, n + 1): N.append((np.cos(t), np.sin(t))); P.append((x + r * np.cos(t), z + r * np.sin(t)))
+        if back: P.append(P[0]); N.append(N[0])
+        else: P = [(x0, z0)] + P + [(x1, z0)]; N = [(-1, 0)] + N + [(1, 0)]
+        return np.array(P), np.array(N)
+    def band(s, O, y, prof, col, lit=True, ao=0.):                    # a profile [(out of the wall, height)] drawn along an outline: cornices, sills, round edges
+        P, N = O; q = np.array(prof, 'f8'); d = np.gradient(q, axis=0); d /= np.maximum(np.linalg.norm(d, axis=1, keepdims=True), 1e-9); X = P[None] + N[None] * q[:, None, :1]; Y = np.broadcast_to(y + q[:, None, 1:], X[..., :1].shape); G = N[None] * d[:, None, 1:]
+        s.sheet(np.concatenate([X[..., :1], Y, X[..., 1:]], 2), np.concatenate([G[..., :1], np.broadcast_to(-d[:, None, :1], Y.shape), G[..., 1:]], 2), col, lit, ao)
+    def cap(s, O, y, col, up=1, inset=0., lit=True):                  # closes an outline from above or from below
+        P, N = O; P = P - N * inset; v = np.c_[P[:, 0], np.full(len(P), y), P[:, 1]]; c = v.mean(0, keepdims=True); k = len(v); I = np.array([[0, i + 1, i + 2] for i in range(k - 1)] + [[0, k, 1]]); w = np.vstack([c, v]).astype('f4'); f = np.cross(w[I[:, 1]] - w[I[:, 0]], w[I[:, 2]] - w[I[:, 0]])[:, 1].sum()
+        s.tri(w, np.tile([0, up, 0], (k + 1, 1)), I[:, ::-1] if f * up > 0 else I, col, None, lit)
+    def rbox(s, lo, hi, col, r=.3, n=3, top=None, back=False, lip=0., under=False, lit=True, ao=0.):          # a house, a shed, a slab: round corners, a round upper edge if lip
+        (x0, y0, z0), (x1, y1, z1) = lo, hi; O = s.outline(x0, x1, z0, z1, min(r, .49 * (x1 - x0), .49 * (z1 - z0) if back else z1 - z0 - .01), n, back); s.band(O, 0, [(0, y0), (0, y1 - lip)], col, lit, ao); top = col if top is None else top
+        if lip: s.band(O, y1 - lip, [(0, 0), (-lip * .3, lip * .7), (-lip, lip)], (np.asarray(col) + top) / 2, lit)
+        s.cap(O, y1, top, 1, lip, lit)
+        if under: s.cap(O, y0, col, -1, 0., lit)
+        return O
+    def post(s, x, y0, y1, r, col, z=0., arc=(0., np.pi), n=6, base=None):          # half a column on a wall: a round base, a shaft that swells a little, a ring and a round capital
+        h = y1 - y0; R = [(0, 1.42), (.10, 1.42), (.14, 1.30), (.19, 1.02)], [(.19, 1.0), (h * .40, 1.0), (h - .34, .88)], [(h - .34, 1.02), (h - .29, 1.02), (h - .24, .92), (h - .10, 1.40), (h, 1.44)]; t = np.linspace(*arc, n + 1); c, q = np.cos(t)[None], np.sin(t)[None]
+        for j, g in enumerate(R):
+            g = np.array(g); a = g[:, 1:] * r; d = np.gradient(g * [1, r], axis=0); d /= np.maximum(np.linalg.norm(d, axis=1, keepdims=True), 1e-9); Y = np.broadcast_to(y0 + g[:, :1], (len(g), n + 1)); s.sheet(np.stack([x + a * c, Y, z + a * q], 2), np.stack([d[:, :1] * c, np.broadcast_to(-d[:, 1:], Y.shape), d[:, :1] * q], 2), col if j or base is None else base)
+    def ring(s, x0, x1, y0, y1, r, prof, col, n=2):                   # a frame on a wall that looks along +z, round corners; profile [(in from the edge, z)]
+        O = s.outline(x0, x1, y0, y1, r, n, True); P, N = O; q = np.array(prof, 'f8'); d = np.gradient(q, axis=0); d /= np.maximum(np.linalg.norm(d, axis=1, keepdims=True), 1e-9); X = P[None] - N[None] * q[:, None, :1]; Z = np.broadcast_to(q[:, None, 1:], X[..., :1].shape); G = N[None] * d[:, None, 1:]
+        s.sheet(np.concatenate([X, Z], 2), np.concatenate([G, np.broadcast_to(d[:, None, :1], Z.shape)], 2), col)
+    def pad(s, x0, x1, y0, y1, z0, z1, r, col, n=3, lip=.025):          # a case that looks along +z: round corners, a round front edge, a flat face
+        s.ring(x0, x1, y0, y1, r, [(0, z0), (0, z1 - lip)], col, n); s.ring(x0, x1, y0, y1, r, [(0, z1 - lip), (lip * .3, z1 - lip * .3), (lip, z1)], np.asarray(col) * 1.04, n); P, N = s.outline(x0, x1, y0, y1, r, n, True); P = P - N * lip; v = np.vstack([[[(x0 + x1) / 2, (y0 + y1) / 2]], P]); k = len(P)
+        s.tri(np.c_[v, np.full(k + 1, z1)], np.tile([0, 0, 1.], (k + 1, 1)), (lambda I: I if np.cross(np.r_[v[I[0, 1]] - v[I[0, 0]], 0], np.r_[v[I[0, 2]] - v[I[0, 0]], 0])[2] < 0 else I[:, ::-1])(np.array([[0, i + 1, i + 2] for i in range(k - 1)])), col)
     def blob(s, c, r, col, seed=0, n=7, m=5):
         g = np.random.default_rng(seed); P, N, I = [], [], []
         for j in range(m + 1):
@@ -31,11 +98,24 @@ class Mesh:
     def move(s, k0, yaw, off):                                        # rotate about y then translate everything added after chunk k0
         c, q = np.cos(yaw), np.sin(yaw); R = np.array([[c, 0, q], [0, 1, 0], [-q, 0, c]], 'f4')
         for i in range(k0, len(s.v)): s.v[i] = s.v[i] @ R.T + np.array(off, 'f4')
+        for i in s.d:
+            if i >= k0: s.d[i] = s.d[i] @ R.T
     def tag(s, k0, kind, phase=0., share=0., data=(0, 0, 0)):          # how everything added after chunk k0 moves (live.gdshader): share and data may be functions of the vertices
         for k in range(k0, len(s.v)):
             v = s.v[k]; w = share(v) if callable(share) else np.full(len(v), share); s.uv[k] = np.c_[np.full(len(v), phase % 1), kind + np.clip(w, 0, 1) * .99].astype('f4'); s.x[k] = np.broadcast_to(np.asarray(data(v) if callable(data) else data, 'f4'), v.shape).copy()
+    def finish(s):                                                    # cut edges near the court, sharp ones far away
+        near = lambda k: np.hypot(*(s.v[k].mean(0)[[0, 2]] - [0, 4])) < 22; drop = set(); base = np.cumsum([0] + [len(v) for v in s.v])
+        for k, k0 in s.edge.items():
+            faces = [j for j in range(k0, k) if j in s.d]; ok = near(k)
+            for j in faces: s.v[j] = s.v[j] + s.d[j] if ok else s.v[j]
+            if not ok: drop.add(k)
+        keep = [k for k in range(len(s.v)) if k not in drop]; at = np.cumsum([0] + [len(s.v[k]) for k in keep]); s.i = [s.i[k] - base[k] + at[j] for j, k in enumerate(keep)]; s.x = {j: s.x[k] for j, k in enumerate(keep) if k in s.x}
+        for a in ('v', 'n', 'c', 'uv', 'm'): L = getattr(s, a); setattr(s, a, [L[k] for k in keep])
+        s.d = {}; s.edge = {}
     def pack(s):
-        d = dict(v=np.vstack(s.v), n=np.vstack(s.n), c=np.vstack(s.c), uv=np.vstack(s.uv), i=np.concatenate(s.i))
+        s.finish(); d = dict(v=np.vstack(s.v), n=np.vstack(s.n), c=np.vstack(s.c), uv=np.vstack(s.uv).astype('f4'), i=np.concatenate(s.i), m=np.concatenate([np.full(len(v), m) for v, m in zip(s.v, s.m)]))
+        if getattr(s, 'u2', None): d['uv2'] = np.vstack([s.u2[k] for k in range(len(s.v))])
+        if getattr(s, 'lo', None): d['lo'] = np.vstack(s.lo).ravel(); d['built'] = s.built
         if s.x: d['x'] = np.vstack([s.x.get(k, np.zeros_like(v)) for k, v in enumerate(s.v)])
         return d
 
@@ -57,75 +137,79 @@ def sign(m, r, a, b, c, d): u0, v0, u1, v1 = r; m.quad(a, b, c, d, (1, 1, 1), [(
 
 
 def tower(m, x, z, w, d, h, col, r, lit):
-    m.box((x - w / 2, 0, z - d / 2), (x + w / 2, h, z + d / 2), col, 'xXYZ')
-    for y in np.arange(2, h - 1.5, 2.6):
-        for i in range(int(w / 1.7)):
-            u = x - w / 2 + .5 + i * 1.7; c = np.array([1, .83, .5]) if r.random() < lit else col * .60; m.quad((u, y, z + d / 2 + .03), (u + 1.0, y, z + d / 2 + .03), (u + 1.0, y + 1.35, z + d / 2 + .03), (u, y + 1.35, z + d / 2 + .03), c, lit=not (c[0] == 1))
+    """A block of flats far away: bays that stand out, floors that throw a line of shade, balconies, a lift house and tanks on the roof."""
+    m.rbox((x - w / 2, 0, z - d / 2), (x + w / 2, h, z + d / 2), col, min(.9, w * .12)); n = max(2, int(w / 3.2)); bw = w / n; q = z + d / 2
+    for i in range(n):
+        a = x - w / 2 + i * bw
+        if i % 2 == int(x) % 2: m.rbox((a + .12, 0, q - .1), (a + bw - .12, h - .4, q + .55), col * 1.03, .34, 2)
+        e = q + (.55 if i % 2 == int(x) % 2 else 0)
+        for y in np.arange(2, h - 1.5, 2.8):
+            for u in (a + .45, a + bw / 2 + .12):
+                on = r.random() < lit; c = np.array([1, .83, .5]) if on else col * r.uniform(.50, .66); g = bw / 2 - .57; m.quad((u, y, e + .03), (u + g, y, e + .03), (u + g, y + 1.45, e + .03), (u, y + 1.45, e + .03), c, lit=not on)
+            if i % 2 != int(x) % 2: m.rbox((a + .1, y - .55, e - .1), (a + bw - .1, y - .02, e + .7), col * .92, .45, 2)
+    m.rbox((x - w / 2 - .15, h, z - d / 2), (x + w / 2 + .15, h + .5, q + .15), col * .95, min(.95, w * .13), lip=.12); a = x + (w * .5 - 2.6) * r.uniform(-.8, .8); m.rbox((a - 1.5, h + .5, z - 2), (a + 1.5, h + 3.0, z + 1.4), col * .97, .4, 2, lip=.15); m.cyl((a + 2.4, h + .5, z), (a + 2.4, h + 2.0, z), .8, .8, col * .85, 8); m.cyl((a + 2.4, h + 2.0, z), (a + 2.4, h + 2.2, z), .8, .05, col * .9, 8)
+def loft(m, P, col, n=12, sq=3.2, lit=True, close=True):               # a body from rings: P = [(x, y, z of the middle), half width, half height] along z or x; sq: how square a ring is
+    t = np.linspace(0, 2 * np.pi, n + 1); c, q = np.cos(t), np.sin(t); e = 2 / sq; u = np.sign(c) * np.abs(c) ** e; w = np.sign(q) * np.abs(q) ** e; P = [(np.array(p, 'f4'), a, b) for p, a, b in P]; along = np.argmax(np.abs(P[-1][0] - P[0][0])); X = np.array([1., 0, 0]) if along != 0 else np.array([0, 0, 1.]); V = np.array([[p + X * u[i] * a + np.array([0, w[i] * b, 0]) for i in range(n + 1)] for p, a, b in P]); k = len(P)
+    if close: V = np.concatenate([V[:1].mean(1, keepdims=True).repeat(n + 1, 1), V, V[-1:].mean(1, keepdims=True).repeat(n + 1, 1)]); k += 2
+    dv = np.gradient(V, axis=0); du = np.roll(V[:, :-1], -1, 1) - np.roll(V[:, :-1], 1, 1); du = np.concatenate([du, du[:, :1]], 1); N = np.cross(du, dv); l = np.linalg.norm(N, axis=2, keepdims=True); N = N / np.maximum(l, 1e-9); mid = V.mean((0, 1)); out = ((V - mid) * N).sum() > 0; N = N if out else -N
+    I = [q for j in range(k - 1) for i in range(n) for q in ([j * (n + 1) + i, j * (n + 1) + i + 1, (j + 1) * (n + 1) + i + 1], [j * (n + 1) + i, (j + 1) * (n + 1) + i + 1, (j + 1) * (n + 1) + i])]; I = np.array(I); v = V.reshape(-1, 3); nn = N.reshape(-1, 3); x = np.cross(v[I[:, 1]] - v[I[:, 0]], v[I[:, 2]] - v[I[:, 0]]); ok = np.linalg.norm(x, axis=1) > 1e-9; I = I[ok]; back = (x[ok] * nn[I].sum(1)).sum(1) > 0; I[back] = I[back][:, ::-1]; m.tri(v, nn, I, col, lit=lit)
+def wheel(m, x, y, z, r, w, col, hub, axis=0):                         # a tyre with a round shoulder, a rim and a hub; axis: which way the axle lies
+    A = lambda d, s: (x + d, y, z) if axis == 0 else (x, y, z + d); q = [(-w, r * .80), (-w * .8, r * .96), (0, r), (w * .8, r * .96), (w, r * .80)]
+    for (d0, r0), (d1, r1) in zip(q, q[1:]): m.cyl(A(d0, 0), A(d1, 0), r0, r1, col, 12)
+    for s in (-1, 1): m.cyl(A(s * w, 0), A(s * w * .85, 0), r * .80, r * .62, col * .8, 12); m.cyl(A(s * w * .85, 0), A(s * w * .90, 0), r * .62, .01, hub, 12)
 def scooter(m, x, z, yaw, col):
-    k = len(m.v); d = np.array([.13, .14, .17]); [m.cyl((-.05, .25, q), (.05, .25, q), .25, .25, d, 12) for q in (-.62, .62)]; m.box((-.17, .30, -.55), (.17, .72, .12), col, 'xXYzZ'); m.box((-.15, .72, -.62), (.15, .84, .10), d, 'xXYzZ'); m.box((-.16, .24, .1), (.16, .33, .5), col * .8, 'xXYzZ'); m.quad((-.2, .3, .46), (.2, .3, .46), (.16, 1.0, .56), (-.16, 1.0, .56), col); m.quad((.2, .3, .45), (-.2, .3, .45), (-.16, 1.0, .55), (.16, 1.0, .55), col); m.cyl((-.32, 1.08, .5), (.32, 1.08, .5), .02, .02, d, 5); m.cyl((0, .9, .60), (0, .9, .68), .09, .09, (1, .95, .8), 8); m.move(k, yaw, (x, 0, z))
+    k = len(m.v); d = np.array([.13, .14, .17]); g = np.array([.62, .64, .66]); [wheel(m, 0, .25, q, .25, .055, d, g) for q in (-.62, .62)]
+    loft(m, [((0, .46, -.86), .05, .06), ((0, .50, -.74), .13, .13), ((0, .53, -.45), .17, .19), ((0, .50, -.10), .16, .20), ((0, .40, .10), .13, .12), ((0, .32, .22), .10, .05)], col); loft(m, [((0, .74, -.74), .08, .03), ((0, .77, -.60), .14, .055), ((0, .76, -.25), .15, .055), ((0, .75, .06), .10, .035)], d); loft(m, [((0, .29, .12), .15, .035), ((0, .28, .46), .16, .035)], col * .8)
+    loft(m, [((0, .34, .46), .15, .10), ((0, .62, .50), .19, .05), ((0, .95, .55), .15, .045), ((0, 1.02, .55), .07, .03)][::1], col); loft(m, [((0, .55, .74), .03, .02), ((0, .53, .62), .075, .035), ((0, .50, .46), .06, .03)], col); m.cyl((0, .28, .62), (0, .95, .54), .03, .03, g, 6); m.cyl((-.32, 1.06, .50), (.32, 1.06, .50), .018, .018, d, 5); loft(m, [((0, 1.06, .44), .06, .04), ((0, 1.06, .56), .11, .08), ((0, 1.05, .64), .09, .075)], col); m.cyl((0, 1.05, .645), (0, 1.05, .66), .07, .055, (1, .95, .8), 10, lit=False)
+    for s in (-1, 1): m.cyl((s * .33, 1.06, .50), (s * .24, 1.06, .50), .026, .026, d, 6); m.cyl((s * .20, 1.06, .52), (s * .27, 1.27, .50), .008, .008, d, 4); loft(m, [((s * .28, 1.30, .50), .05, .035), ((s * .28, 1.30, .515), .055, .04)], g, 8)
+    m.box((-.06, .52, -.90), (.06, .60, -.86), (.80, .16, .14), 'xXYyz'); m.move(k, yaw, (x, 0, z))
 
-# ------------------------------------------------------------------ crowd: posed, clustered copies of the player models
-_cl = None
-def clip(name, u):
-    global _cl
-    if _cl is None: _cl = (json.load(open(G + 'anim/clips.json')), np.fromfile(G + 'anim/clips.bin', '<i2'))
-    c = _cl[0]['clips'][name]; f = int(u * (c['frames'] - 1)); a = _cl[1][int(c['off']) + f * 79:][:79].astype('f4'); return a[:3] / 8192, a[3:].reshape(19, 4) / 32767
-def qm(q): x, y, z, w = q / np.linalg.norm(q); return np.array([[1 - 2 * (y * y + z * z), 2 * (x * y - z * w), 2 * (x * z + y * w)], [2 * (x * y + z * w), 1 - 2 * (x * x + z * z), 2 * (y * z - x * w)], [2 * (x * z - y * w), 2 * (y * z + x * w), 1 - 2 * (x * x + y * y)]])
-_sk = {}
-def turn_to(R, v, d):                                               # the smallest turn of R that makes its bone v point along d
-    a = R @ v; a /= np.linalg.norm(a); d = np.array(d, 'f4'); d /= np.linalg.norm(d); x = np.cross(a, d); c = float(a @ d); K = np.array([[0, -x[2], x[1]], [x[2], 0, -x[0]], [-x[1], x[0], 0]]); return (np.eye(3) + K + K @ K / max(1 + c, 1e-3)) @ R
-CHEER = [dict(uarmL=(.42, .85, .22), farmL=(.10, .97, .15), uarmR=(-.42, .85, .22), farmR=(-.10, .97, .15)), dict(uarmR=(-.30, .85, .35), farmR=(.05, .98, .1), uarmL=(.45, -.45, .5), farmL=(-.25, .75, .6)), dict(uarmL=(.50, .15, .75), farmL=(-.55, .70, .35), uarmR=(-.50, .15, .75), farmR=(.55, .70, .35))]     # both arms up, a fist, hands to the head
-SIT = dict(thighL=(.16, -.06, 1), shinL=(.02, -1, .06), thighR=(-.16, -.06, 1), shinR=(-.02, -1, .10))
-def person(id_, name, u, hue, cell=.092, sit=False):
-    if id_ not in _sk:
-        b = open(G + f'chars/{id_}.skm', 'rb').read(); n = struct.unpack('<I', b[4:8])[0]; hd = json.loads(b[8:8 + n]); S = []
-        for k, s in enumerate(hd['surfaces']):
-            o = 8 + n; nv = int(s['nv']); A = lambda key, t, w, cnt: np.frombuffer(b, t, cnt * w, o + int(s[key])).reshape(cnt, w); im = np.asarray(Image.open(G + f'chars/{id_}{"_face" if k else ""}.png').convert('RGB')); uv = A('uv', '<f4', 2, nv); px = im[(uv[:, 1] % 1 * (im.shape[0] - 1)).astype(int), (uv[:, 0] % 1 * (im.shape[1] - 1)).astype(int)] / 255.; S.append((A('v', '<f4', 3, nv), A('n', '<f4', 3, nv), A('b', '<i4', 4, nv), A('w', '<f4', 4, nv), np.frombuffer(b, '<i4', int(s['ni']), o + int(s['i'])).reshape(-1, 3), px))
-        _sk[id_] = (hd, S)
-    hd, S = _sk[id_]; h, q = clip(name, u); par = [int(x) for x in hd['parents']]; rest = np.array(hd['rest'], 'f4'); N = len(par); R = [None] * N; P = [None] * N
-    cb = _cl[0]['bones']; R2 = [None] * N; P2 = [None] * N; aim = CHEER[int(hue * 1e4) % 3]; child = {hd['bones'][par[i]]: rest[i] for i in range(N) if par[i] >= 0 and hd['bones'][i][:4] in ('farm', 'hand', 'shin', 'foot')}
-    for i in range(N):
-        nm = hd['bones'][i]; r = qm(q[cb.index(nm)]) if nm in cb else np.eye(3)
-        if par[i] < 0: R[i] = r; P[i] = h * hd['hip']; R2[i], P2[i] = R[i], P[i]
-        else:
-            R[i] = R[par[i]] @ r; P[i] = P[par[i]] + R[par[i]] @ rest[i]; R2[i] = R2[par[i]] @ r; R[i], R2[i] = (turn_to(q_, child[nm], SIT[nm]) for q_ in (R[i], R2[i])) if sit and nm in SIT else (R[i], R2[i]); P2[i] = P2[par[i]] + R2[par[i]] @ rest[i]
-            if nm in aim: R2[i] = turn_to(R2[i], child[nm], aim[nm])
-    V, V2, Nn, C, I, k = [], [], [], [], [], 0
-    for v, nn, b, w, i, px in S:
-        o = np.zeros_like(v); o2 = np.zeros_like(v); on = np.zeros_like(v)
-        for j in range(4):
-            for bi in np.unique(b[:, j]):
-                s = b[:, j] == bi; B = np.array(hd['bind'][bi]); B0 = B[:9].reshape(3, 3).T; t = B[9:]; M = R[bi] @ B0.T; o[s] += w[s, j:j + 1] * ((v[s] - t) @ M.T + P[bi]); o2[s] += w[s, j:j + 1] * ((v[s] - t) @ (R2[bi] @ B0.T).T + P2[bi]); on[s] += w[s, j:j + 1] * (nn[s] @ M.T)
-        V.append(o); V2.append(o2 - o); Nn.append(on); C.append(px); I.append(i + k); k += len(v)
-    v, nn, c, i = np.vstack(V), np.vstack(Nn), np.vstack(C).copy(), np.vstack(I)
-    names = np.array(hd['bones']); dom = names[np.concatenate([b[np.arange(len(b)), w.argmax(1)] for _, _, b, w, _, _ in S])]; g = np.random.default_rng(int(hue * 1e6)); pick = lambda *h: hexc(h[g.integers(len(h))])
-    skin, hair = pick('#f0c3a0', '#d99b72', '#b9774f', '#7d4a31'), pick('#23202b', '#3a2a26', '#59402f', '#8a8790'); shirt = pick('#f2efe6', '#e0483e', '#3f7fd1', '#f4c542', '#1fb5a8', '#8a62c9', '#f08a4b', '#33415c', '#e88fb0'); legs = pick('#27304a', '#5b6b8c', '#8b7355', '#2c2c34', '#c9b99a'); foot = pick('#e6e2d8', '#2a2a30', '#5a5148', '#e6e2d8', '#8f3f38')
-    part = np.array([x.rstrip('LR') for x in dom]); hs = np.array([colorsys.rgb_to_hsv(*x) for x in c]); face = (hs[:, 0] < .12) & (hs[:, 2] > .30) & (hs[:, 1] < .78); c[:] = skin
-    c[np.isin(part, ['spine', 'chest', 'clav', 'uarm'])] = shirt; c[np.isin(part, ['hips', 'thigh'])] = legs; c[np.isin(part, ['foot', 'toe'])] = foot; c[np.isin(part, ['tail1', 'tail2'])] = hair; c[(part == 'head') & ~face] = hair
-    if g.random() < .5: c[part == 'shin'] = legs
-    thin = np.isin(part, ['shin', 'foot', 'toe', 'farm', 'hand']); grid = np.where(thin, min(cell, .080), cell)[:, None] * np.ones(3); grid[part == 'shin'] = (.046, .17, .046); key = np.floor(v / grid + 500).astype('i8'); key = key[:, 0] * 10 ** 8 + key[:, 1] * 10 ** 4 + key[:, 2] + thin * 10 ** 13;          # ankles and wrists need the finer grid or they vanish
-    _, first, inv = np.unique(key, return_index=True, return_inverse=True); inv = inv.ravel(); m = len(first); cnt = np.bincount(inv, minlength=m)[:, None]
-    f = lambda a: np.stack([np.bincount(inv, a[:, j], m) for j in range(3)], 1) / cnt
-    dv = f(np.vstack(V2)); nv, n2 = f(v), f(nn); n2 /= np.maximum(np.linalg.norm(n2, axis=1, keepdims=True), 1e-6); out = np.lexsort((-(v * n2[inv]).sum(1), inv)); c2 = c[out[np.unique(inv[out], return_index=True)[1]]]; nv += n2 * .012;   # colour of the outermost layer (shirt, not skin)
-    t = inv[i]; t = t[(t[:, 0] != t[:, 1]) & (t[:, 1] != t[:, 2]) & (t[:, 0] != t[:, 2])]; t = np.unique(np.sort(t, 1), axis=0, return_index=True)[1]; ti = inv[i]; ti = ti[(ti[:, 0] != ti[:, 1]) & (ti[:, 1] != ti[:, 2]) & (ti[:, 0] != ti[:, 2])][t]
-    # one flat colour for every triangle, like the players: a shirt ends in an edge, it does not melt into the arm
-    pal, w = np.unique((c2 * 255).round().astype('i4'), axis=0, return_inverse=True); w = w.ravel()[ti]; w = np.where((w[:, 1] == w[:, 2]), w[:, 1], w[:, 0]); pair, idx = np.unique(np.c_[ti.ravel(), np.repeat(w, 3)], axis=0, return_inverse=True); ti = idx.reshape(-1, 3); k = pair[:, 0]
-    nv, n2, dv, c2 = nv[k], n2[k], dv[k], pal[pair[:, 1]] / 255.
-    nv[:, 1] -= nv[:, 1].min(); return nv, n2, c2, ti, dv
-def crowd(m, spots, r, cell=.092):
-    ids = ['lok', 'mika', 'rocco', 'imani', 'chiu', 'bao']; m.spots = getattr(m, 'spots', [])
+# ------------------------------------------------------------------ crowd (folk.py)
+def crowd(m, spots, r):
+    """spots: x, y, z, yaw, sits. uv: who (+1 when he sits), 64ths of a metre over his own floor + how lively he is; uv2: the place in folk.png. The colours are without light: crowd.gdshader lights them like the players."""
+    m.spots = getattr(m, 'spots', []); m.u2 = {}; m.lo = []; m.built = []; last = []
     for k, (x, y, z, yaw, *sit) in enumerate(spots):
-        nm, u = [('wave', .5), ('ready', .3), ('idle', .5), ('wave', .35), ('idle', .1), ('ready', .7)][r.integers(6)]; v, n, c, t, dv = person(ids[r.integers(6)], nm, u, .13 + .74 * r.random(), cell, any(sit)); s = .90 + .08 * r.random(); k0 = len(m.v); m.tri(v * s * np.array([1, .93, 1]), n, t, c, np.tile([k * .618 % 1, .4 + .6 * r.random()], (len(v), 1))); m.move(k0, yaw, (x, y, z)); m.x[k0] = (dv * s * np.array([1, .93, 1]) @ np.array([[np.cos(yaw), 0, -np.sin(yaw)], [0, 1, 0], [np.sin(yaw), 0, np.cos(yaw)]])).astype('f4'); m.spots.append([round(float(q), 2) for q in (x, (1.30 if any(sit) else 1.72) * s + y, z)])
+        g = np.random.default_rng(int(r.integers(1 << 30))); free = [i for i in folk.FOLK if folk.fits(i, any(sit)) and i not in last[-10:]]; who = free[g.integers(len(free))]; last.append(who); v, n, (t, lo), c, u, d, top = folk.person(g, any(sit), near=True, who=who); R = np.array([[np.cos(yaw), 0, np.sin(yaw)], [0, 1, 0], [-np.sin(yaw), 0, np.cos(yaw)]], 'f4')
+        v = v @ R.T; n = n @ R.T; d = np.c_[d[:, :3] @ R.T, d[:, 3:] @ R.T]; at = np.array([x, y, z], 'f4'); m.built.append(int(len(t)))
+        k0 = len(m.v); m.tri(v + at, n, t, c, np.c_[np.full(len(v), k * .618 % 1 * .999 + any(sit)), np.floor(np.clip(v[:, 1], 0, 2) * 64) + (.4 + .59 * r.random())], lit=False); n2 = np.round(d[:, 3:].clip(-1, 1) * 60) + 64; m.x[k0] = np.c_[d[:, :3], n2[:, 0] * 16384 + n2[:, 1] * 128 + n2[:, 2]]; m.lo.append(lo + m.k - len(v)); m.u2[k0] = u; m.spots.append([round(float(q), 2) for q in (x, y + top, z)])
 
+GRAIN = dict(v=2048, n=100, uv=4096, uv2=8192, x=1024)                        # what is finer than this nobody sees; round numbers pack four times smaller
+def save(p, H, b): h = json.dumps(H).encode(); h += b' ' * (-len(h) % 4); raw = struct.pack('<I', len(h)) + h + bytes(b); open(p, 'wb').write(b'STG2' + struct.pack('<I', len(raw)) + gzip.compress(raw, 9, mtime=0))
+def load(p): b = open(p, 'rb').read(); assert b[:4] == b'STG2'; raw = gzip.decompress(b[8:]); n = struct.unpack('<I', raw[:4])[0]; return json.loads(raw[4:4 + n]), raw[4 + n:]
 def write(id_, surf, sg, spots=()):
     b = bytearray(); H = {'surfaces': {}, 'spots': list(spots)}
     for k, p in surf.items():
         q = dict(nv=len(p['v']), ni=len(p['i']))
-        for a, t in (('v', '<f4'), ('n', '<f4'), ('uv', '<f4'), ('x', '<f4')):
-            if a not in p or a == 'n' and k in ('solid', 'crowd', 'live'): continue          # their light is baked into the colours: no shader reads a normal there
-            q[a] = len(b); b += p[a].astype(t).tobytes()
-        q['c'] = len(b); b += np.c_[(p['c'] * 255).round().astype('u1'), np.full(len(p['c']), 255, 'u1')].tobytes(); q['i'] = len(b); b += p['i'].astype('<i4').tobytes(); H['surfaces'][k] = q; assert np.isfinite(p['v']).all()
-    h = json.dumps(H).encode(); h += b' ' * (-len(h) % 4); open(G + f'env/{id_}.stg', 'wb').write(b'STG1' + struct.pack('<I', len(h)) + h + b); sg.im.save(G + f'env/{id_}_signs.png'); print(id_, {k: v['ni'] // 3 for k, v in H['surfaces'].items()}, len(b) // 1024, 'KB')
+        for a, t in (('v', '<f4'), ('n', '<f4'), ('uv', '<f4'), ('uv2', '<f4'), ('x', '<f4')):
+            if a not in p or a == 'n' and k in ('solid', 'back', 'live'): continue          # their light is baked into the colours: no shader reads a normal there
+            y = p[a].astype(t); y = np.round(y * GRAIN[a]) / GRAIN[a] if a in GRAIN and k not in ('signs', 'live' if a == 'uv' else '') and not (a == 'uv' and k == 'crowd') else y; q[a] = len(b); b += y.astype(t).tobytes(); q['xw'] = y.shape[1] if a == 'x' else q.get('xw', 3)
+        q['c'] = len(b); b += np.c_[(p['c'] * 255).round().astype('u1'), (255 - 50 * p['m']).astype('u1')].tobytes(); q['i'] = len(b); b += p['i'].astype('<i4').tobytes(); H['surfaces'][k] = q
+        if 'built' in p: H['built'] = p['built']
+        if 'lo' in p: q['lo'] = len(b); q['nlo'] = len(p['lo']); b += p['lo'].astype('<i4').tobytes()
+        assert np.isfinite(p['v']).all()
+    save(G + f'env/{id_}.stg', H, b); sg.im.save(G + f'env/{id_}_signs.png'); print(id_, {k: v['ni'] // 3 for k, v in H['surfaces'].items()}, len(b) // 1024, 'KB,', os.path.getsize(G + f'env/{id_}.stg') // 1024, 'packed')
+def cull(id_, pics, W=1600):                                             # CR-033: takes the triangles away that no camera can see; pics: what cull.gd wrote
+    p = G + f'env/{id_}.stg'; H, b = load(p); o = 0
+    with open(pics, 'rb') as f: first = json.loads(f.readline()); at = f.tell()
+    M = np.memmap(pics, 'u1', 'r', at); k = W * W * 3; assert len(M) % k == 0; seen = np.zeros(first['end'] + 1, bool)
+    for j in range(len(M) // k): q = M[j * k:(j + 1) * k].reshape(-1, 3); q = q[q[:, 0] > 100].astype('i4'); d = (q - 128) >> 1; assert not ((q - 128) & 1).any(), 'a colour between two numbers'; c = d[:, 0] | d[:, 1] << 6 | d[:, 2] << 12; assert c.max() < first['end'], 'a colour that is no triangle'; seen[c] = True
+    assert seen[first['paving']:first.get('live', first['end'])].all() and seen.sum() > 2000, 'the ground is not where it should be: the numbers did not come through unchanged'
+    W_ = {'v': ('<f4', 3), 'n': ('<f4', 3), 'uv': ('<f4', 2), 'uv2': ('<f4', 2), 'x': ('<f4', 0), 'c': ('u1', 4)}; out = bytearray(); was = {}
+    for s, h in H['surfaces'].items():
+        A = {a: np.frombuffer(b, t, h['nv'] * (w or h['xw']), o + h[a]).reshape(h['nv'], -1) for a, (t, w) in W_.items() if a in h}; I = np.frombuffer(b, '<i4', h['ni'], o + h['i']).reshape(-1, 3); was[s] = len(I)
+        if s in ('crowd', 'live'):                                        # CR-035: people and trees move, so what was seen in any of their poses stays, and what lies between them. The simple bodies have some points of their own: those stay
+            on = np.zeros(h['nv'], bool) if s == 'crowd' else A['uv'][:, 1] >= 2; on[I[seen[first[s]:first[s] + len(I)]].ravel()] = True; same = np.unique(np.c_[A['uv'][:, 0], np.round(A['v'] * 2000)] if s == 'crowd' else np.round(A['v'] * 2000), axis=0, return_inverse=True)[1].ravel(); near = np.zeros(same.max() + 1, bool); near[same[on]] = True; on = near[same]
+            I = I[on[I].all(1)]; lo = np.frombuffer(b, '<i4', h.get('nlo', 0), h.get('lo', 0) + o).reshape(-1, 3); own = np.ones(h['nv'], bool); own[np.frombuffer(b, '<i4', h['ni'], o + h['i'])] = False; lo = lo[(on | own)[lo].any(1)]; u, q = np.unique(np.r_[I.ravel(), lo.ravel()], return_inverse=True); q = q.ravel(); lo = q[I.size:].astype('<i4'); I = q[:I.size].reshape(-1, 3); A = {a: x[u] for a, x in A.items()}
+        if s in ('solid', 'back'):
+            keep = seen[first[s]:first[s] + len(I)].copy(); V = A['v'][I]; N = np.cross(V[:, 1] - V[:, 0], V[:, 2] - V[:, 0]); N /= np.maximum(np.linalg.norm(N, axis=1, keepdims=True), 1e-9)
+            pair = ((I[:-1, :, None] == I[1:, None, :]).any(2).sum(1) == 2) & ((N[:-1] * N[1:]).sum(1) > .999); keep[:-1] |= pair & keep[1:]; keep[1:] |= pair & keep[:-1]          # both halves of a wall or none
+            I = I[keep]; u, I = np.unique(I, return_inverse=True); I = I.reshape(-1, 3); A = {a: x[u] for a, x in A.items()}
+        q = dict(nv=len(A['v']), ni=I.size)
+        for a, x in A.items(): q[a] = len(out); out += x.tobytes()
+        q['i'] = len(out); out += I.astype('<i4').tobytes(); q['xw'] = h.get('xw', 3); H['surfaces'][s] = q
+        if 'lo' in h: q['lo'] = len(out); q['nlo'] = len(lo); out += lo.tobytes()
+    save(p, H, out); now = {s: q['ni'] // 3 for s, q in H['surfaces'].items()}
+    print(id_, 'culled', {s: f'{was[s]} -> {now[s]}' for s in now if was[s] != now[s]}, 'all', sum(now.values()), len(out) // 1024, 'KB,', os.path.getsize(p) // 1024, 'packed')
 # ------------------------------------------------------------------ things that move (one mesh, moved by live.gdshader)
 TREE, CLOTH, HANG, CROSS, BIRD, SPIN, BLINK, LEAF, FLAG, SHELL = range(1, 11)
 def bird(m, col, phase, at, big=1.):                                  # at: middle of its circle; it flies along +x of its own mesh
@@ -147,6 +231,7 @@ def pennants(m, a, b, n, cols, sag=.35, size=.42, phase=0.):           # little 
         t = (i + .5) / n; p = at(t); k = len(m.v); m.cyl(at(i / n), at((i + 1) / n), .010, .010, (.2, .2, .24), 3); m.tag(k, CLOTH, phase, 0., f)
         k = len(m.v); m.tri([p - u * size * .42, p + u * size * .42, p - np.array([0, size, 0])], [f] * 3, [[0, 1, 2]], hexc(cols[i % len(cols)])); m.tag(k, CLOTH, phase + i * .13, lambda v: (p[1] - v[:, 1]) / size, f)
 SUN = np.array([.585, .616, .527])
-import env_themes
+import folk, env_themes
 if __name__ == '__main__':
-    for k in sys.argv[1:] or env_themes.ALL: env_themes.ALL[k](sys.modules['__main__'])
+    if sys.argv[1:2] == ['cull']: cull(*sys.argv[2:4])
+    else: [env_themes.ALL[k](sys.modules['__main__']) for k in sys.argv[1:] or env_themes.ALL]

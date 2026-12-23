@@ -72,7 +72,7 @@ func tick() -> void:
 		if human_input.is_valid(): human_input.call(it)
 		if it.call_screen and not sim.free and sim.owner == human and sim.n > 1 and ai.play[sim.players[human].team].is_empty(): AIOffense.call_screen(ai, sim, sim.players[human]); ai.play[sim.players[human].team]["asked"] = true
 		elif it.screen_go > 0 and picking(): ai.play[sim.players[human].team]["go"] = it.screen_go; sim.emit("SCREEN_GO", ai.play[sim.players[human].team].by, {"go": it.screen_go})
-	rec.record(intents); _step()
+	rec.record(intents); _step(); rec.trace(sim)
 
 ## A team-mate is setting a screen for the player: he may be told where to go afterwards.
 func picking() -> bool:

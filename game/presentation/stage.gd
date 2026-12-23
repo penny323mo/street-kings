@@ -9,26 +9,34 @@ static var now := "macau"                                  # the court that was 
 static func pano(id: String) -> Texture2D: return load("res://assets/env/pano_%s.jpg" % id)
 var crowd_mat: ShaderMaterial
 var live_mat: ShaderMaterial
+var people: MeshInstance3D
+var fine: ArrayMesh
+var coarse: ArrayMesh
+var crowd_ix: PackedInt32Array                             # the same points with fewer triangles
 var beat := 0.0                                            # how loud the crowd is, 0..1
 var clock := 0.0
+var back: MeshInstance3D                                   # the fourth side (CR-033). Behind the match camera; on a narrow screen that one goes back through the wall, so from there it is not shown
+const BACK_Z := 17.5
 var show := 99.0                                          # seconds since the last fireworks over the lake
 var party := true                                          # the switch for effects
 var spots: Array = []                                      # heads of the crowd: a phone flashes there after a great play
 var burning := {}                            # teams that are on fire: nobody sits down (Hype)
 
 static func _mesh(path: String) -> Dictionary:
-	var b := FileAccess.get_file_as_bytes(path); assert(b.slice(0, 4).get_string_from_ascii() == "STG1")
-	var n := b.decode_u32(4); var hd: Dictionary = JSON.parse_string(b.slice(8, 8 + n).get_string_from_utf8()); var o := 8 + n; var out := {}
+	var b := FileAccess.get_file_as_bytes(path); assert(b.slice(0, 4).get_string_from_ascii() == "STG2"); b = b.slice(8).decompress(b.decode_u32(4), FileAccess.COMPRESSION_GZIP)
+	var n := b.decode_u32(0); var hd: Dictionary = JSON.parse_string(b.slice(4, 4 + n).get_string_from_utf8()); var o := 4 + n; var out := {}
 	for k: String in hd.surfaces:
 		var s: Dictionary = hd.surfaces[k]; var nv := int(s.nv); var a := []; a.resize(Mesh.ARRAY_MAX)
 		a[Mesh.ARRAY_VERTEX] = b.slice(o + int(s.v), o + int(s.v) + nv * 12).to_vector3_array(); a[Mesh.ARRAY_TEX_UV] = b.slice(o + int(s.uv), o + int(s.uv) + nv * 8).to_vector2_array()
-		var c := PackedColorArray(); c.resize(nv); var q := o + int(s.c)
-		for i in nv: c[i] = Color8(b[q + i * 4], b[q + i * 4 + 1], b[q + i * 4 + 2])
-		a[Mesh.ARRAY_COLOR] = c; a[Mesh.ARRAY_INDEX] = b.slice(o + int(s.i), o + int(s.i) + int(s.ni) * 4).to_int32_array()
+		var q := b.slice(o + int(s.c), o + int(s.c) + nv * 4); q.resize((nv + 1023) / 1024 * 4096); var im := Image.create_from_data(1024, (nv + 1023) / 1024, false, Image.FORMAT_RGBA8, q); im.convert(Image.FORMAT_RGBAF); a[Mesh.ARRAY_COLOR] = im.get_data().slice(0, nv * 16).to_color_array()          # the engine reads the bytes: a loop over every point is slow on a phone
+		a[Mesh.ARRAY_INDEX] = b.slice(o + int(s.i), o + int(s.i) + int(s.ni) * 4).to_int32_array()
 		if s.has("n"): a[Mesh.ARRAY_NORMAL] = b.slice(o + int(s.n), o + int(s.n) + nv * 12).to_vector3_array()
+		if s.has("uv2"): a[Mesh.ARRAY_TEX_UV2] = b.slice(o + int(s.uv2), o + int(s.uv2) + nv * 8).to_vector2_array()
 		var how := 0
-		if s.has("x"): a[Mesh.ARRAY_CUSTOM0] = b.slice(o + int(s.x), o + int(s.x) + nv * 12).to_float32_array(); how = Mesh.ARRAY_CUSTOM_RGB_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT
+		if s.has("x"): a[Mesh.ARRAY_CUSTOM0] = b.slice(o + int(s.x), o + int(s.x) + nv * 4 * int(s.xw)).to_float32_array(); how = (Mesh.ARRAY_CUSTOM_RGBA_FLOAT if int(s.xw) == 4 else Mesh.ARRAY_CUSTOM_RGB_FLOAT) << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT
 		var m := ArrayMesh.new(); m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a, [], {}, how); out[k] = m
+		if s.has("lo"): out[k + "_lo"] = b.slice(o + int(s.lo), o + int(s.lo) + int(s.nlo) * 4).to_int32_array()
+	out["built"] = hd.get("built", [])
 	out["spots"] = hd.get("spots", []).map(func(q: Array) -> Vector3: return Vector3(q[0], q[1], q[2]))
 	return out
 static func _sm(path: String, p := {}) -> ShaderMaterial:
@@ -54,14 +62,24 @@ func build(id := "macau") -> Stage:
 	var f := _inst(pl, _sm("ground", g.merged({"tex": load("res://assets/env/court_%s.jpg" % id), "gloss": C.gloss, "wet": C.wet}))); f.position = Vector3(0, 0, 4.2)
 	var s := SphereMesh.new(); s.radius = 110; s.height = 220; s.radial_segments = 32; s.rings = 16; var sky := _inst(s, _sm("sky", {"top": C.top, "mid": C.mid, "low": C.low, "cloud": C.cloud, "stars": C.stars})); sky.position.y = -4.0; (sky.material_override as Material).render_priority = -10
 	var m := _mesh("res://assets/env/%s.stg" % id)
-	_inst(m.solid, _sm("env")); crowd_mat = _sm("crowd"); live_mat = _sm("live"); spots = m.spots
+	var walls := _sm("env", {"detail": load("res://assets/env/detail.png")}); _inst(m.solid, walls); back = _inst(m.back, walls); process_priority = 10          # after the camera has moved
+	crowd_mat = _sm("crowd", {"folk": load("res://assets/env/folk.png"), "lit": C.lit, "shade": C.shade, "rim_col": C.rim}); live_mat = _sm("live"); spots = m.spots
+	crowd_ix = m.get("crowd_lo", PackedInt32Array()); add_to_group("stage")
 	for k: Array in [["crowd", crowd_mat], ["live", live_mat]]:
-		if m.has(k[0]): _inst(m[k[0]], k[1]).custom_aabb = AABB(Vector3(-160, -5, -120), Vector3(320, 60, 160)) if k[0] == "live" else AABB()
+		if not m.has(k[0]): continue
+		var q := _inst(m[k[0]], k[1])
+		if k[0] == "live": q.custom_aabb = AABB(Vector3(-160, -5, -120), Vector3(320, 60, 160))
+		else: people = q; fine = m.crowd
 	if m.has("water"): _inst(m.water, _sm("water", {"pano": g.pano}))
 	_inst(m.paving, _sm("ground", g.merged({"tex": load("res://assets/env/%s.jpg" % C.ground), "gloss": C.gloss * 0.6, "wet": C.wet, "calm": 0.8})))
 	var sg := StandardMaterial3D.new(); sg.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; sg.albedo_texture = load("res://assets/env/%s_signs.png" % id); sg.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR; _inst(m.signs, sg)
 	if m.has("fence"): var fe := StandardMaterial3D.new(); fe.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; fe.albedo_texture = chain(); fe.albedo_color.a = C.net; fe.vertex_color_use_as_albedo = true; fe.vertex_color_is_srgb = true; fe.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; fe.cull_mode = BaseMaterial3D.CULL_DISABLED; _inst(m.fence, fe)
 	return self
+## Below the standard level everybody is drawn with half of the triangles (CR-034, CR-035): at 560 lines nobody can tell. That mesh is only built on a device that needs it.
+func simple(on: bool) -> void:
+	if on and coarse == null and not crowd_ix.is_empty():
+		var a := fine.surface_get_arrays(0); a[Mesh.ARRAY_INDEX] = crowd_ix; coarse = ArrayMesh.new(); coarse.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a, [], {}, Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT)
+	if people: people.mesh = coarse if on and coarse != null else fine
 func cheer(v: float) -> void: beat = maxf(beat, v)
 ## What happened on the court, for the people round it. A great moment by the lake is answered over the water.
 func event(e: Dictionary) -> void:
@@ -81,4 +99,5 @@ func event(e: Dictionary) -> void:
 func _process(dt: float) -> void:
 	beat = maxf(beat * exp(-dt * 0.75), 0.0 if burning.is_empty() else 0.55); clock += dt; show += dt
 	if crowd_mat == null: return
+	var cam := get_viewport().get_camera_3d(); back.visible = cam != null and cam.global_position.z < BACK_Z
 	crowd_mat.set_shader_parameter("beat", beat); crowd_mat.set_shader_parameter("idle", clock); live_mat.set_shader_parameter("now", clock); live_mat.set_shader_parameter("gust", beat); live_mat.set_shader_parameter("show", show)

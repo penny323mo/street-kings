@@ -156,19 +156,19 @@ static func dribble(m: MatchSim, p: PlayerSim) -> void:
 			if d.get("swap", false): loc *= 1.0 - 0.5 * arc          # a spin keeps the ball close to the body
 		if tt >= d.Tair:
 			d.air = false; d.t = 0; d.hand = d.to; d["hit"] = false; d["behind"] = false; d["legs"] = false; d["inout"] = false; d.hc = yb; d.vc = V_CATCH
-			d.T = 10 if p.vel.length() > 3.0 else 12
+			d.T = 12 if p.vel.length() > 3.0 else 13
 			d.h0 = dribble_height(m, p); _plan_release(m)
 			m.emit("DRIBBLE_CATCH", p.id)
 	var w := p.pos + p.right() * loc.x + p.fwd() * loc.y
 	var np := Vector3(w.x, yb, w.y)
 	m.ball.vel = (np - m.ball.pos) / Court.TICK if m.ball.pos.distance_to(np) < 0.5 else Vector3.ZERO
 	m.ball.pos = np
-	m.ball.spin = 6.0
+	m.ball.rot = Vector3(cos(p.face), 0, -sin(p.face)) * 6.0
 
 # ---------------------------------------------------------------- release
 static func set_free(m: MatchSim, st: int, v: Vector3) -> void:
 	m.from_shot = st == B.SHOT
-	m.bstate = st; m.owner = -1; m.ball.vel = v; m.db = {}; m.free_age = 0
+	m.bstate = st; m.owner = -1; m.ball.vel = v; m.ball.rot = Shooting.back(v, -3.0); m.db = {}; m.free_age = 0
 	m.ball.hit_rim = false; m.ball.hit_board = false; m.ball.hit_floor = false; m.ball.hit_speed = 0.0
 	m.ball.gate.reset(m.ball.pos)
 
@@ -230,10 +230,10 @@ static func release_shot(m: MatchSim, p: PlayerSim, ms: float) -> void:
 		if tc == 0: sg *= (1.0 + 0.25 * (1.0 - p.balance)) * (1.0 + 0.35 * p.tired())          # good timing carries the body along
 		else: sg *= (1.0 + 0.5 * (1.0 - p.balance)) * minf(1.5, 1.0 + 0.07 * p.vel.length()) * (1.0 + 0.35 * p.tired())
 		sg = minf(sg, Shooting.sigma_cap(d))
-		target = Shooting.apply_error(from, target, Shooting.bias(ms, d, c) + sg * Shooting.trunc_gauss(m.rng), 0.6 * sg * Shooting.trunc_gauss(m.rng))
+		target = Shooting.apply_error(from, target, Shooting.bias(ms, d, c) + sg * Shooting.trunc_gauss(m.rng), Shooting.side(sg, tc, c) * Shooting.trunc_gauss(m.rng))
 		v = Shooting.launch(from, target, 4.0)
 	set_free(m, B.SHOT, v)
-	m.ball.spin = 14.0
+	m.ball.rot = Shooting.back(v, Shooting.BACK_SHOT if kind == Act.SHOT else Shooting.BACK_LAY)
 	m.last_touch = p.id
 	m.shot = {"by": p.id, "pts": 3 if three else 2, "rim": false, "kind": kind, "rate": rate if kind == Act.SHOT else 99.0, "c": c, "ms": ms, "tc": tc, "d": d, "tick": m.tick, "assist": p.info.get("assist", -1), "poss": m.possession, "sure": Ult.unstoppable(p), "ult": Ult.kind(p) if p.ult > 0 else "", "oop": p.info.has("oop"), "put": p.info.has("put"), "clutch": p.info.has("ct"), "st": p.info.get("st", ""), "ctk": p.info.get("ctk", -1)}
 	if kind == Act.SHOT: p.mark = 0; if Ult.on(p, "rain"): Ult.end(m, p)
@@ -277,6 +277,7 @@ static func release_pass(m: MatchSim, p: PlayerSim) -> void:
 		v = Shooting.timed(from, Vector3(fp.x, Court.R, fp.y), t1)
 	else: v = Shooting.timed(from, Vector3(aim.x, minf(to.reach - 0.15, 2.3) if kind == 1 else to.data.height * 0.68, aim.y), tt)
 	set_free(m, B.PASS, v)
+	m.ball.rot = Shooting.back(v, -0.68 * Vector2(v.x, v.z).length() / Court.R if kind == 2 else 12.0)          # a bounce pass is rolled off the fingers, so that the floor does not hold it up
 	m.passing = {"by": p.id, "to": to.id, "aim": aim, "T": int(tt * 60.0), "kind": kind, "tick": m.tick, "sure": Ult.on(p, "gift"), "st": st}
 	if Ult.on(p, "gift"): Ult.end(m, p)
 	m.last_touch = p.id

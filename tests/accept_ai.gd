@@ -14,7 +14,7 @@ func line(c: bool, req: String, info: String) -> void:
 	print("%s  %s  %s" % ["PASS" if c else "FAIL", req, info])
 
 func _init() -> void:
-	var a := {"part": "004,005,006,010,013,007", "v": "0"}
+	var a := {"part": "004,005,006,010,013,014,007", "v": "0"}
 	for s in OS.get_cmdline_user_args(): a[s.get_slice("=", 0)] = s.get_slice("=", 1)
 	verbose = a.v == "1"; runs = int(a.get("n", "24")); matches = int(a.get("matches", "30")); first_match = int(a.get("first", "0")); tries = int(a.get("tries", "240")); var parts: PackedStringArray = a.part.split(",")
 	print("author-written expectations, not expert-reviewed; SIMULATED, no human players")
@@ -24,6 +24,7 @@ func _init() -> void:
 	if "006" in parts: _team_defence()
 	if "010" in parts: _tendencies()
 	if "013" in parts: _chemistry()
+	if "014" in parts: _under_the_hoop()
 	if "007" in parts: _sequences()
 	if "measure" in parts: _measure()
 	if "006b" in parts: _branch_lines()
@@ -441,6 +442,20 @@ const SEQ := {"straight drive": [[], "drive"], "crossover, drive": [[S.CROSS], "
 	"step back, shot": [[S.STEPBACK], "shoot"], "crossover, shot": [[S.CROSS], "shoot"], "hesitation, shot": [[S.HESI], "shoot"], "pump fake, shot": [["pump"], "shoot"]}
 ## One possession from the top against a set L4 defence. The ball handler's moves are scripted, then the L4 AI finishes the possession. reply: what his defender does during the moves:
 ## "" the AI, "bite" the mistake the move is made for, "counter" the answer in docs/01 section 4.
+## Under the hoop nobody waits: every moment there brings another defender. How long does the man with the ball stay within 2.2 m of it without a shot or a pass? (REQ-AI-014, CR-035)
+func _under_the_hoop() -> void:
+	var n := 0; var most := 0; var late := 0; var games := 0; var limit := 90
+	for level in [2, 3, 4]:
+		for s in 8:
+			var l := Roster.LIST.duplicate(); l.sort_custom(func(x: Dictionary, y: Dictionary) -> bool: return hash([x.id, s]) < hash([y.id, s]))
+			var m := MatchSim.new(); var ai := AIDirector.new(); m.setup(l.slice(0, 3), l.slice(3, 6), 3000 + s, {"target": 21}); ai.setup(m, [level, level, level, level, level, level], 3001 + s); var its := []; for p in m.players: its.append(Intent.new())
+			var t := 0; var who := -1; games += 1
+			while m.phase != MatchSim.Phase.OVER and m.tick < 43200:
+				ai.think(m, its); m.step(its); m.events.clear(); var p: PlayerSim = m.players[m.owner] if m.owner >= 0 else null
+				if p and p.id == who and m.cleared and m.phase == MatchSim.Phase.LIVE and p.pos.length() < 2.2 and not p.air and p.act not in [Act.SHOT, Act.LAYUP, Act.DUNK, Act.PASS]: t += 1; most = maxi(most, t); late += int(t == limit)
+				else: n += int(t > 0); t = 0; who = p.id if p else -1
+	line(n > 100 and late == 0, "REQ-AI-014", "under the hoop with the ball %d times in %d matches (L3 to L5): longer than 1.5 s without a shot or a pass %d times, longest %.1f s" % [n, games, late, most / 60.0])
+
 func sequence(name: String, who: String, seed_: int, reply := "") -> Array:
 	var at := Vector2(0.4 if seed_ % 2 else -0.4, 7.0); var a1 := Vector2(-5.6, 3.9); var a2 := Vector2(6.8, 0.9); var mates_ := ["mika", "chiu"] if who != "mika" else ["lok", "chiu"]
 	var steps: Array = SEQ[name][0]; var g := stage({"home": [who] + mates_, "away": ["rocco", "lok", "imani"], "clock": 9.0, "live": not "pump" in steps, "at": [at, a1, a2, to_hoop(at, 1.05), to_hoop(a1, 1.3), to_hoop(a2, 1.3)]}, L4, seed_)

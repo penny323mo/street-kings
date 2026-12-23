@@ -10,6 +10,7 @@ part accept "$G" --headless --path game -s ../tests/accept.gd
 part court "$G" --headless --path game -s ../tests/free_court.gd
 for n in body shots; do part real_$n "$G" --headless --path game -s ../tests/realism.gd -- $n; done
 part physics "$G" --headless --path game -s ../tests/physics.gd
+part weight "$G" --headless --path game -s ../tests/weight.gd
 part l10n "$G" --headless --path game -s ../tests/l10n.gd
 part appdef "$G" --headless --path game -s ../tests/app_defects.gd
 part leak "$G" --headless --path game -s ../tests/leak.gd
@@ -29,7 +30,7 @@ part feel "$G" --headless --path game -s ../tests/feel.gd
 for n in 1 2 3 4 5; do part depth$n "$G" --headless --path game -s ../tests/play_depth.gd -- $n; done
 part accsim "$G" --headless --path game -s ../tests/accept_sim.gd -- only=core004,core008,phys005,phys008,phys009,phys010,input004,anim007,anim008,pad,pause,tov,lastfoul
 for n in 1 2 3 4; do part accpass$n "$G" --headless --path game -s ../tests/accept_sim.gd -- only=phys004 share=$n; done
-for n in 004 005 006b 006c 013; do part ai$n "$G" --headless --path game -s ../tests/accept_ai.gd -- part=$n; done
+for n in 004 005 006b 006c 013 014; do part ai$n "$G" --headless --path game -s ../tests/accept_ai.gd -- part=$n; done
 for n in 1 2 3; do part open$n "$G" --headless --path game -s ../tests/open_looks.gd -- $n; done
 part assets python3 tests/assets.py
 part docs python3 tests/docs.py
@@ -42,5 +43,5 @@ if [ "$1" = "--long" ]; then
 fi
 bad=0; for f in "$L"/*.rc; do n=$(basename "$f" .rc); r=$(cat "$f"); s=PASS
   grep -qE 'SCRIPT ERROR|Parse Error' "$L/$n.log" && r=1            # a script error must never hide behind exit 0
-  [ "$r" = 0 ] || { s=FAIL; bad=1; }; printf '%-8s %s  %s\n' "$n" "$s" "$(grep -E '^((PASS|FAIL) open|unit|accept|accept_sim|feel|spectacle|plays|hype|arc|combo|basics|play_depth|leak:|quality|l10n|app_defects|features|rules|balance|mutants|flow|anim|anatomy|assets|docs|web|matches|L4 beats L0)|failed|PASS' "$L/$n.log" | tail -1 | cut -c1-110)"; done
+  [ "$r" = 0 ] || { s=FAIL; bad=1; }; printf '%-8s %s  %s\n' "$n" "$s" "$(grep -E '^((PASS|FAIL) open|unit|accept|accept_sim|feel|spectacle|plays|weight|hype|arc|combo|basics|play_depth|leak:|quality|l10n|app_defects|features|rules|balance|mutants|flow|anim|anatomy|assets|docs|web|matches|L4 beats L0)|failed|PASS' "$L/$n.log" | tail -1 | cut -c1-110)"; done
 exit $bad

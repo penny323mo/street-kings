@@ -75,6 +75,19 @@ def shoe(N, sp, high):
     if high: h = np.clip((q.v[:, 1] - .095 * k) / .05, 0, .5) * (q.v[:, 2] < a[2] + .05); q.w[:, BI['shinL']] = h; q.w[:, BI['footL']] -= h
     return q
 
+longer = lambda c: .15 + .85 * np.clip(.62 - c, 0, 1)                      # of a jersey: long behind, short in front, where it would hang between the thighs (c = 1 is straight ahead)
+def hang(q, N, y0, drop):
+    """The lower end of a jersey hangs from the hips, over the hollows of the body and past the waistband: cut off on the body and bound to the thighs it looks like a swimsuit as soon as a knee comes up."""
+    e = np.concatenate([q.t[:, [0, 1]], q.t[:, [1, 2]], q.t[:, [2, 0]]]); u, ix, c = np.unique(np.sort(e, 1), axis=0, return_index=True, return_counts=True); e = e[ix[c == 1]]; e = e[(q.v[e][:, :, 1] < y0 + .035).all(1)]; ed, inv = np.unique(e, return_inverse=True); inv = inv.reshape(-1, 2)
+    mid = np.array([0, 0, (q.v[ed, 2].max() + q.v[ed, 2].min()) / 2]); P = q.v[ed][:, [0, 2]] - mid[[0, 2]]; A = np.linspace(-np.pi, np.pi, 73)[:-1]; D = np.c_[np.sin(A), np.cos(A)]; sup = (P @ D.T).max(0)          # how far the body reaches in every direction; cloth is stretched between those points
+    def hull(v): a = np.arctan2(v[:, 0], v[:, 2] - mid[2]); d = np.cos(A[None] - a[:, None]); r = np.where(d > .05, sup[None] / np.maximum(d, .05), 9.).min(1); return a, r
+    v = q.v; w = q.w.copy(); k = np.clip((N['hips'][1] + .07 - v[:, 1]) / .07, 0, 1); z = np.clip(.5 + (v[:, 2] - mid[2]) / .10, 0, 1) * .55; sd = np.clip(.5 + v[:, 0] / .16, 0, 1); aim = np.zeros_like(w); aim[:, BI['hips']] = 1 - z; aim[:, BI['thighL']] = z * sd; aim[:, BI['thighR']] = z * (1 - sd); w = w * (1 - k)[:, None] + aim * k[:, None]          # in front it lies on the thighs, all along the hem alike
+    a, r = hull(v); have = np.hypot(v[:, 0], v[:, 2] - mid[2]); g = np.clip((y0 + .09 - v[:, 1]) / .09, 0, 1); to = have + np.clip(r - have, 0, .05) * g; f = to / np.maximum(have, 1e-4); v = np.c_[v[:, 0] * f, v[:, 1], mid[2] + (v[:, 2] - mid[2]) * f]; n = len(v); V, W, L = [v], [w], [ed]
+    a, r = hull(q.v[ed])
+    for j in (1, 2): V.append(np.c_[np.sin(a) * (r + .006 * j), y0 - drop * longer(np.cos(a)) * j / 2, mid[2] + np.cos(a) * (r + .006 * j)]); W.append(w[ed]); L.append(np.arange(len(ed)) + n + len(ed) * (j - 1))
+    T = [q.t]
+    for x, y in zip(L, L[1:]): p, o, p1, o1 = x[inv[:, 0]], x[inv[:, 1]], y[inv[:, 0]], y[inv[:, 1]]; T += [np.c_[o, p, p1], np.c_[o, p1, o1]]
+    out = Part(np.vstack(V), np.vstack(T)); out.w = np.vstack(W); return out
 def build(id_, sp):
     pal = {}; order = []
     def C(name): 
@@ -112,7 +125,7 @@ def build(id_, sp):
         lowc = np.clip((N['uarm'][1] - .05 - q.v[:, 1]) / .05, 0, 1); q.w = q.w.copy(); wa = q.w[:, ARM].sum(1); q.w[:, BI['chest']] += wa * lowc; q.w[:, ARM] *= (1 - lowc)[:, None]          # and below the armpit the cloth stays with the trunk
     else: q = q.keep((shoulder(q, arm_cut + .25) > 0)[q.t].all(1)); q = q.clip(shoulder(q, arm_cut))
     nx, ny, nz = q.v.T; neck_r = np.sqrt((nx / sp['collar'][0]) ** 2 + ((ny - N['neck'][1] - .02) / sp['collar'][1]) ** 2) - 1; q = q.clip(np.where(nz > N['neck'][2] - .02, neck_r, 1.0)); q = q.clip(q.v[:, 1] - hem2)
-    yy = q.v[:, 1]; dn = np.clip((N['chest'][1] - yy) / (N['chest'][1] - hem2), 0, 1); a_ = shoulder(q, 0) < 0; q = grow(q, .010 + sp['shirt_loose'] * dn + np.where(a_, sp['sleeve_loose'], 0)); P += split_uv(q, None, 0, .72, N['neck'][1] + .06, hem2)
+    yy = q.v[:, 1]; dn = np.clip((N['chest'][1] - yy) / (N['chest'][1] - hem2), 0, 1); a_ = shoulder(q, 0) < 0; q = grow(q, .010 + sp['shirt_loose'] * dn + np.where(a_, sp['sleeve_loose'], 0)); drop = sp.get('drop', 0); q = hang(q, N, hem2, drop) if drop else q; P += split_uv(q, None, 0, .72, N['neck'][1] + .06, (lambda v: hem2 - drop * longer(v[:, 2] / np.maximum(np.hypot(v[:, 0], v[:, 2]), 1e-4))) if drop else hem2)
     # hands get larger gloves-free readability from the proportion table; shoes and socks
     sh = shoe(N, sp, sp['high']); P += [sh, mirror(sh)]; q = b.copy().keep((arms[b.t] < .1).all(1)); q = q.clip(q.v[:, 1] - N['foot'][1] + .012); q = q.clip(N['foot'][1] + sp['sock'] - q.v[:, 1]); P.append(grow(q, .006).colour(C('sock')))
     for bone, side, t0, t1, off, col in sp.get('bands', []):
@@ -135,9 +148,9 @@ def build(id_, sp):
 
 def split_uv(q, _, v0, width, ytop, ybot):
     """front and back halves with planar print coordinates; v range is a quarter-high (shorts) or half-high (shirt) cell"""
-    n = q.normals(); fb = (n[q.t].mean(1)[:, 2] >= 0); H = .5 if v0 == 0 else .25; out = []
+    bot = ybot if callable(ybot) else (lambda v: ybot); n = q.normals(); fb = (n[q.t].mean(1)[:, 2] >= 0); H = .5 if v0 == 0 else .25; out = []
     for m, s, u0 in ((fb, 1, .25), (~fb, -1, .75)):
-        p = q.keep(m); u = u0 + s * p.v[:, 0] / width * .5; p.uv = np.stack([u.clip(u0 - .245, u0 + .245), v0 + H * ((ytop - p.v[:, 1]) / (ytop - ybot)).clip(.01, .985)], 1); out.append(p)
+        p = q.keep(m); u = u0 + s * p.v[:, 0] / width * .5; p.uv = np.stack([u.clip(u0 - .245, u0 + .245), v0 + H * ((ytop - p.v[:, 1]) / (ytop - bot(p.v))).clip(.01, .985)], 1); out.append(p)
     return out
 
 def atlas(sp, pal):

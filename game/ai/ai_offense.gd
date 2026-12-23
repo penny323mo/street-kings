@@ -87,7 +87,7 @@ static func _finish_plan(ai: AIDirector, m: MatchSim, q: AIDirector.Mind, p: Pla
 			it.skill = q.plan.skill if p.act == Act.NONE and m.tick == q.plan.t0 else 0
 			it.move = q.plan.dir; it.sprint = true
 			if m.tick - q.plan.t0 > 4 and (not p.busy() or q.plan.left > 0 and Moves.move_done(p, 1.0)):
-				if q.plan.left > 0 and p.stamina > 30.0 and m.shot_clock > 4.0: var n: int = q.plan.left - 1; _dribble_move(ai, m, q, p); q.plan.t0 = m.tick; q.plan.left = n; it.skill = q.plan.skill; it.move = q.plan.dir; return true
+				if q.plan.left > 0 and p.stamina > 30.0 and m.shot_clock > 4.0 and (ai.deep < 0 or m.tick - ai.deep < 42): var n: int = q.plan.left - 1; _dribble_move(ai, m, q, p); q.plan.t0 = m.tick; q.plan.left = n; it.skill = q.plan.skill; it.move = q.plan.dir; return true
 				q.plan = {"k": "hold"}; q.next = m.tick; return false
 			return true
 		"pump":
@@ -172,6 +172,7 @@ static func _decide(ai: AIDirector, m: MatchSim, q: AIDirector.Mind, p: PlayerSi
 	c = AIDirector.guarded_in(m, p, p.pos)          # as it will be at the release, not as it is now
 	var cv := clock_value(m, q)
 	var held := (m.tick - ai.since) / 60.0 if m.n > 1 else 0.0          # how long he has had the ball
+	var deep := (m.tick - ai.deep) / 60.0 if ai.deep >= 0 else 0.0          # how long he has stood under the hoop with it: nothing gets better there, help only closes in
 	var sv := ai.shot_value(m, q, p, p.pos, c)
 	if Ult.on(p, "rain") or p.mark > 0: sv = maxf(sv, Hype.likely(m, Court.is_three(p.pos), false) * lerpf(0.9, 0.6, c))
 	# a foot inside the arc with room: a step back makes the same shot worth three (CR-026)
@@ -199,7 +200,7 @@ static func _decide(ai: AIDirector, m: MatchSim, q: AIDirector.Mind, p: PlayerSi
 		var up := Passing.chance(m, p, t)                  # high to the ring, for him to finish in the air (CR-028 F1)
 		if up > 0.30 and ai.rng.randf() < 0.25 + 0.75 * float(q.L.craft): opts.append({"k": "pass", "to": t.id, "kind": 3, "u": up * (Hype.base(m, false, true) + float(m.house == "flash")) - (1.0 - up) * 0.75 + 0.10 * pers.pass})
 		opts.append({"k": "pass", "to": t.id, "kind": kind, "u": safe * tv - (1.0 - safe) * 1.0 + 0.07 * pers.pass})
-	opts.append({"k": "hold", "u": cv * ((0.97 if can_drive else 0.70) - 0.07 * clampf(held - 1.2, 0.0, 3.0))})      # a ball that does not move lets the defence set itself
+	opts.append({"k": "hold", "u": cv * ((0.97 if can_drive else 0.70) - 0.07 * clampf(held - 1.2, 0.0, 3.0) - 0.60 * clampf(deep - 0.4, 0.0, 1.2))})      # a ball that does not move lets the defence set itself
 	var tac: int = ai.tactic[p.team][0]
 	if tac > 0:
 		for o in opts: if o.k == "drive": o.u += 0.14 if tac == 2 else -0.10
@@ -219,7 +220,7 @@ static func _decide(ai: AIDirector, m: MatchSim, q: AIDirector.Mind, p: PlayerSi
 			if old == "drive" and q.plan.side == ch.side: return
 			q.plan = {"k": "drive", "side": ch.side, "t0": m.tick}
 		_:
-			if can_drive and m.bstate == B.DRIBBLE and gap < 2.3 and p.stamina > 25 and ai.rng.randf() < 0.20 + p.data.handle * 0.0022:
+			if can_drive and m.bstate == B.DRIBBLE and gap < 2.3 and p.stamina > 25 and deep < 0.7 and ai.rng.randf() < 0.20 + p.data.handle * 0.0022:
 				_dribble_move(ai, m, q, p); return
 			if old != "hold" or p.pos.distance_to(q.goal) < 0.5:
 				var a := atan2(p.pos.x, p.pos.y) + ai.rng.randf_range(-0.55, 0.55)

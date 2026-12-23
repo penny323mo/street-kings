@@ -1,10 +1,10 @@
 {
- "updated": "2026-12-23 17:50 UTC+8",
+ "updated": "2026-12-23 21:36 UTC+8",
  "phase": 7,
  "first_commit": "2026-12-22T07:13:01+08:00",
  "requirements": {
   "待真人": 12,
-  "模擬達標": 8,
+  "模擬達標": 9,
   "部分": 22,
   "達標": 39,
   "未達": 1,
@@ -12,16 +12,16 @@
   "範圍外": 2,
   "範圍變更": 1
  },
- "in_scope": 94,
- "verified": 47,
+ "in_scope": 95,
+ "verified": 48,
  "built_awaiting_people_or_device": 24,
  "partly_met": 22,
  "open": 1,
- "task": "P7：rc.14（CR-029、CR-030）發佈",
- "next": "KI-55 第五級漏人；觀眾近鏡",
+ "task": "rc.15 發佈前量度：難度階梯、AI 驗收、每格時間",
+ "next": "量度合格後發佈 rc.15",
  "blockers": "iPhone 真機；Xcode；真人測試",
- "reported": "2026-12-23 17:50",
- "next_report": "2026-12-23 18:20",
+ "reported": "2026-12-23 21:38",
+ "next_report": "2026-12-23 22:08",
  "build": "v1.0.0-rc.14",
- "commit": "de920e5"
+ "commit": "dbcf8cd"
 }

@@ -40,6 +40,7 @@ func show_close(k: String) -> void:
 var ghosts := Ghosts.new()
 var show_ult := UltShow.new()
 var ball_off := Vector3.ZERO               # shown ball against the simulated one, while it is held
+const FACE_SIDE := 0.42                       # from which side a close-up looks at the face, radians from straight ahead
 var focus := -1                          # player in close-up while a signature move starts
 var aura_t := 0.0
 const FOV := 42.0
@@ -47,7 +48,7 @@ var orbit := -1.0                        # >= 0 shows the winner
 var thumb := 0.0                         # where the buttons are: 1 right, -1 left, 0 none on the screen
 var orbit_in := -1.0                     # that long until it does: a winning basket is seen first
 var ball_rot := Basis.IDENTITY
-var cine := {}                           # highlight being replayed: {tick, who}
+var cine := {}                           # highlight being replayed: {tick, who, side: where its camera begins}
 var cine_t := 0.0
 var auto := AutoQuality.new()            # lowers the picture when frames stay late
 
@@ -73,6 +74,7 @@ func ball_skin(id: String) -> void:
 	for b: Dictionary in Career.BALLS: if b.id == id: var m: ShaderMaterial = ball.material_override; m.set_shader_parameter("base", Color(b.a)); m.set_shader_parameter("line", Color(b.b))
 
 func _event(e: Dictionary) -> void:
+	if e.type == "ULT": fx.lens = chars[e.who].rotation.y + FACE_SIDE
 	fx.event(e, run.sim); show_ult.event(e, run.sim)
 	match e.type:
 		"RIM", "BOARD": hoop.hit(e.get("v", 1.0), e.type == "BOARD")
@@ -106,12 +108,11 @@ func _process(dt: float) -> void:
 		chars[i].position = at; chars[i].rotation.y = f
 		anims[i].update(sim, p, at, f, bp, a, dt)
 		rings[i].position = Vector3(at.x, 0.012, at.z); rings[i].scale = Vector3.ONE * clampf(1.0 - at.y * 0.45, 0.4, 1.0)
+	Animator.make_room(anims, sim.players, dt)
 	ball.position = bp
-	var v := sim.ball.vel; var hv := Vector3(v.x, 0, v.z)
+	var v := sim.ball.vel; var w := sim.ball.rot
 	if sim.owner < 0:
-		var ax := Vector3(0, 0, 1).cross(hv.normalized()) if hv.length() > 0.2 else Vector3.RIGHT
-		ax = Vector3.UP.cross(hv.normalized()) if hv.length() > 0.2 else Vector3.RIGHT
-		ball_rot = (Basis(ax, -clampf(sim.ball.spin, -20.0, 20.0) * dt) * ball_rot).orthonormalized()
+		if w.length() > 0.1: ball_rot = (Basis(w.normalized(), minf(w.length(), 45.0) * dt) * ball_rot).orthonormalized()
 	elif sim.bstate == MatchSim.B.DRIBBLE: ball_rot = (Basis(Vector3(cos(sim.players[sim.owner].face), 0, -sin(sim.players[sim.owner].face)), 6.0 * dt) * ball_rot).orthonormalized()
 	ball.basis = ball_rot
 	ball_shadow.position = Vector3(bp.x, 0.014, bp.z); ball_shadow.scale = Vector3.ONE * clampf(1.25 - bp.y * 0.22, 0.45, 1.2)
@@ -125,7 +126,7 @@ func _process(dt: float) -> void:
 		for p in sim.players:
 			if p.ult > 0: fx.aura(chars[p.id].position, Ult.kind(p))
 			elif sim.fire[p.team] > 0 and fx.on: fx.flame(chars[p.id].position)
-	ghosts.on = fx.on; ghosts.follow(sim, chars, dt); ghosts.step(dt); show_ult.step(sim, chars, bp, dt)
+	ghosts.on = fx.on; ghosts.follow(sim, chars, dt); ghosts.step(dt); show_ult.close = focus; show_ult.step(sim, chars, bp, dt)
 	fx.bodies(sim, chars, dt); fx.step(bp, cam, dt)
 
 ## How much further back the camera has to go to have the floor at `z` in the picture. Going back flattens the view (the point it looks at follows by 0.55), so the answer is worked out again until it holds (CR-029 C1).
@@ -142,8 +143,7 @@ func _camera(bp: Vector3, dt: float) -> void:
 	cam.fov = lerpf(cam.fov, FOV - 18.0 * lean, 1.0 - exp(-dt * 30.0))
 	if orbit_in >= 0.0: orbit_in -= dt; if orbit_in < 0.0: orbit = 0.0
 	if not cine.is_empty():                                  # low replay camera that swings around the play
-		cine_t += dt; var w := chars[cine.who].position; var c := Vector3(lerpf(w.x, bp.x, 0.4), 0, lerpf(w.z, bp.z, 0.4)); var an: float = (0.95 if int(cine.tick) % 2 else -0.95) * (1.0 - 0.10 * cine_t)
-		var at := c + Vector3(sin(an) * 5.4, 1.35, cos(an) * 5.4); var lk := Vector3(c.x, lerpf(1.3, clampf(bp.y, 0.8, 3.2), 0.5), c.z); at.z = maxf(at.z, -1.0)
+		cine_t += dt; var line := Replay.camera(chars[cine.who].position, bp, cine.get("side", [0.95 if int(cine.tick) % 2 else -0.95, 0.0])[0], cine_t, cine.get("side", [0.0, 0.0])[1]); var at: Vector3 = line[0]; var lk: Vector3 = line[1]
 		if cine_t <= dt * 1.5: cam_pos = at; cam_look = lk
 		cam_pos = cam_pos.lerp(at, 1.0 - exp(-dt * 4.0)); cam_look = cam_look.lerp(lk, 1.0 - exp(-dt * 7.0))
 	elif orbit >= 0.0:
@@ -172,7 +172,7 @@ func _camera(bp: Vector3, dt: float) -> void:
 			more = minf(wide - want.z, 2.6); lk.z += more * 0.55; want.z += more
 		var was := cam_pos.z; cam_pos = cam_pos.lerp(want, 1.0 - exp(-dt * 3.4)); cam_look = cam_look.lerp(lk, 1.0 - exp(-dt * 4.2)); if want.z > was: cam_pos.z = lerpf(was, want.z, 1.0 - exp(-dt * 6.5))          # quicker back than forward: feet first
 	if focus >= 0 and cine.is_empty():                       # cut to the face, low and close; the match camera has not moved
-		var w := chars[focus]; var f := w.rotation.y + 0.35; var c := w.position + Vector3(0, w.height * 0.72, 0); cam.fov = 38.0
-		cam.transform = Transform3D(Basis.IDENTITY, c + Vector3(sin(f) * 2.1, -0.28, cos(f) * 2.1)).looking_at(c + Vector3(0, 0.06, 0)); return
+		var w := chars[focus]; var f := w.rotation.y + FACE_SIDE; var c := w.skel.global_transform * w.skel.get_bone_global_pose(w.skel.find_bone("head")).origin; cam.fov = 30.0
+		cam.transform = Transform3D(Basis.IDENTITY, c + Vector3(sin(f) * 1.95, -0.16, cos(f) * 1.95)).looking_at(c + Vector3(0, -0.10, 0)); return          # the face above the banner with the name of the move, the ball behind it
 	var j := Vector3(randf_range(-1, 1), randf_range(-1, 1), 0) * shake * shake_scale * 0.35
 	cam.transform = Transform3D(Basis.IDENTITY, cam_pos + j).looking_at(cam_look.lerp(Vector3(0, 2.75, 0), 0.80 * lean) + j)

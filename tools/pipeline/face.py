@@ -52,6 +52,8 @@ def cell(f, ex):
         if k == 'freckle': [d.ellipse([x - 5, y - 5, x + 5, y + 5], fill=mix(skin, dark, .5)) for x, y in px([(s * a, b) for s in (-1, 1) for a, b in ((.10, .345), (.13, .33), (.155, .352), (.19, .335), (.215, .355))])]
         if k == 'stubble': blob(im, (0, .11), (.11, .07), mix(skin, hexc(f['browc']), .5), .5, 14); 
         if k == 'goatee': d.polygon(px(spline([(-.045, .118), (0, .134), (.045, .118), (.040, .05), (0, .02), (-.040, .05), (-.045, .118)], 40)), fill=hexc(f['browc']))
+        if k == 'lines': [stroke(d, [(q * .070, .262), (q * .098, .222), (q * .104, .180)], [.001, .006, .001], mix(skin, dark, .55)) for q in (-1, 1)]; [stroke(d, [(q * .238, .44 + y), (q * .262, .435 + y * 1.6), (q * .280, .43 + y * 2.2)], [.001, .005, .001], mix(skin, dark, .5)) for q in (-1, 1) for y in (-.022, .012)]; stroke(d, [(-.10, .632), (0, .640), (.10, .632)], [.001, .005, .001], mix(skin, dark, .4))
+        if k == 'glasses': c = (74, 58, 52); [stroke(d, [(q * ex0 + .094 * np.cos(t), ey + .082 * np.sin(t)) for t in np.linspace(0, 2 * np.pi, 25)], [.010, .010], c, 80) for q in (-1, 1)]; stroke(d, [(-.066, ey + .012), (0, ey + .026), (.066, ey + .012)], [.010, .010], c); [stroke(d, [(q * .250, ey + .014), (q * .330, ey + .020)], [.010, .012], c) for q in (-1, 1)]
         if k == 'mark': stroke(d, [(-.245, .37), (-.215, .352), (-.185, .352)], [.002, .013, .002], hexc(f['mark'])); stroke(d, [(-.245, .335), (-.218, .32), (-.192, .32)], [.002, .011, .002], hexc(f['mark']))
     return im.resize((C, C), Image.LANCZOS)
 def atlas(f):

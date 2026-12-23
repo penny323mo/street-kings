@@ -167,7 +167,7 @@ func _lay() -> void:
 		var f := Vector3(sin(a) * d, y, cos(a) * d)
 		for v: Vector3 in [Shooting.lay(f, hoop, 0.30), Shooting.bank(f, hoop)]:
 			if v == Vector3.ZERO: continue
-			var b := BallSolver.new(); b.pos = f; b.vel = v; b.gate.reset(f); n += 1; glass += int(v == Shooting.bank(f, hoop)); for i in 150: b.step(1.0 / 120.0); if b.gate.scored: break
+			var b := BallSolver.new(); b.pos = f; b.vel = v; b.rot = Shooting.back(v, Shooting.BACK_LAY); b.gate.reset(f); n += 1; glass += int(v == Shooting.bank(f, hoop)); for i in 150: b.step(1.0 / 120.0); if b.gate.scored: break
 			miss += int(not b.gate.scored); if v == Shooting.bank(f, hoop): off += int(not b.hit_board)
 	ok(miss <= n / 50 and glass > 60 and off == 0, "without an error it drops, straight or off the glass", "%d of %d missed, %d off the glass" % [miss, n, glass])
 	var tops := []; var boards := 0; var laid := 0; var made := 0
