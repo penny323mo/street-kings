@@ -837,6 +837,23 @@ R1、R2 改動見 `change-requests/README.md`；v0.1 原文保存在 tag `phase0
 | Evidence | E1、E4 |
 | Status | PROPOSED — 未實作、未驗證 |
 
+### REQ-AI-014 — 籃底不拖延
+
+| 欄位 | 內容 |
+|---|---|
+| Description | 持球者到達籃底後盡快終結或傳出 |
+| Purpose | 真人在籃底多留一刻只會多一個人夾擊；拖延的電腦看似不懂打球 |
+| Priority／Phase | P1／P6 |
+| Dependencies | REQ-AI-002 |
+| Functional spec | 在籃底停留越久，「等待」的評分越低；花式最多一組（CR-035） |
+| Non-functional | 不改屬性及命中率 |
+| Edge cases | 未出三分線（未清球）、空中不計 |
+| Acceptance criteria | L3–L5 共 24 場：籃框 2.2 m 內持球而不射不傳超過 1.5 s 的次數為 0 |
+| Test case | TC-AI-014 |
+| Verification | 模擬（`tests/accept_ai.gd -- part=014`） |
+| Evidence | E1 |
+| Status | 模擬達標（rc.15 開發版） |
+
 ## ART — 美術與素材
 
 ### REQ-ART-001 — Art Bible 核准

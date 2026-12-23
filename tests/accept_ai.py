@@ -16,7 +16,7 @@ def line(ok, req, text):
 src = open(R + '/tests/accept_ai.gd').read(); SEQ = re.findall(r'"([^"]+)": \[\[', src[src.index('const SEQ'):src.index('## One possession from the top')])
 MOVES = ["crossover, drive", "hesitation, shot", "behind the back, drive", "spin, drive", "step back, shot", "pump fake, drive"]
 with ThreadPoolExecutor(jobs) as ex:
-    whole = [ex.submit(godot, 'part=' + p) for p in ('010', '013', '004', '005', '006b', '006c')]
+    whole = [ex.submit(godot, 'part=' + p) for p in ('010', '013', '014', '004', '005', '006b', '006c')]
     seq = {(k, r): ex.submit(raw, 'part=raw007', 'seq=' + k.replace(' ', '_'), 'reply=' + r, f'tries={tries}') for k, r in [(k, '') for k in SEQ] + [(k, r) for k in MOVES for r in ('bite', 'counter')]}
     alone = [[(min(CHUNK, matches - f), ex.submit(raw, 'part=raw006', f'level={l}', f'first={f}', f'matches={min(CHUNK, matches - f)}')) for f in range(0, matches, CHUNK)] for l in range(5)]
     for f in whole:

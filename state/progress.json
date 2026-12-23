@@ -1,10 +1,10 @@
 {
- "updated": "2026-12-23 20:24 UTC+8",
+ "updated": "2026-12-23 20:43 UTC+8",
  "phase": 7,
  "first_commit": "2026-12-22T07:13:01+08:00",
  "requirements": {
   "待真人": 12,
-  "模擬達標": 8,
+  "模擬達標": 9,
   "部分": 22,
   "達標": 39,
   "未達": 1,
@@ -12,16 +12,16 @@
   "範圍外": 2,
   "範圍變更": 1
  },
- "in_scope": 94,
- "verified": 47,
+ "in_scope": 95,
+ "verified": 48,
  "built_awaiting_people_or_device": 24,
  "partly_met": 22,
  "open": 1,
  "task": "CR-035 平衡與逐個動作覆核",
  "next": "KI-55 第五級漏人；觀眾近鏡",
  "blockers": "iPhone 真機；Xcode；真人測試",
- "reported": "2026-12-23 20:27",
- "next_report": "2026-12-23 18:20",
+ "reported": "2026-12-23 20:38",
+ "next_report": "21:10",
  "build": "v1.0.0-rc.14",
- "commit": "f476942"
+ "commit": "21ea577"
 }

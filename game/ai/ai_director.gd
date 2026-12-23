@@ -52,6 +52,7 @@ const TRUST := [0.0, 0.1, 0.3, 0.5]     # weight of the expectation by chemistry
 const PLACES := 8                       # 0-6: he passes to that anchor of AIOffense.SPOTS, 7: he shoots
 var habits: Array = []                  # the last 60 as [situation, place]
 var holder := -1; var since := 0        # who has the ball, and the tick he got it
+var deep := -1                          # the tick he came under the hoop with it, -1 when he is not there
 var touch := -1                         # situation in which his present touch began, -1 = he does not have the ball
 
 func setup(m: MatchSim, levels: Array, seed_: int) -> void:
@@ -103,7 +104,9 @@ func think(m: MatchSim, intents: Array, skip := []) -> void:
 		play = [{}, {}]; cover = [{}, {}]; touch = -1; holder = -1
 		return
 	_watch_rebound(m); _watch_human(m)
-	if m.owner >= 0 and m.owner != holder: holder = m.owner; since = m.tick
+	if m.owner >= 0 and m.owner != holder: holder = m.owner; since = m.tick; deep = -1
+	if m.owner < 0 or not m.cleared or m.players[m.owner].pos.length() > 2.5: deep = -1
+	elif deep < 0: deep = m.tick
 	for q in minds:
 		var p := m.players[q.id]
 		_watch(m, q)

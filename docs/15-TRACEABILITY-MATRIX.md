@@ -53,6 +53,7 @@
 | REQ-AI-011 AI 決策可視化 | P0 | P2 | 08 §9 | Debug | P2-T08 | TC-AI-011 | E2、E5 | PENDING | PENDING |
 | REQ-AI-012 讀取習慣的對手 | P2 | P6 | 08 §6; 00 §6 | TeamTactic | P6 WBS | TC-AI-012 | E1、E4 | PENDING | PENDING |
 | REQ-AI-013 隊友默契 | P2 | P5、P6 | 01 §10 | TeamTactic | P5/P6 WBS | TC-AI-013 | E1、E4 | PENDING | PENDING |
+| REQ-AI-014 籃底不拖延 | P1 | P6 | 08 §3 | AIDecision | CR-035 | TC-AI-014 | E1 | 模擬達標 | — |
 | REQ-ART-001 Art Bible 核准 | P0 | P4 | 05 | — | P4 WBS | TC-ART-001 | E4、E5 | PENDING | PENDING |
 | REQ-ART-002 角色正式品質 | P0 | P4 | 05 §2,6 | CharacterView | P4 WBS | TC-ART-002 | E1、E3、E4 | PENDING | PENDING |
 | REQ-ART-003 Toon shader 雙 renderer | P0 | P1 | 05 §4 | CharacterView | P1-T03, P1-T15 | TC-ART-003 | E3、E4 | PENDING | PENDING |

@@ -367,7 +367,7 @@ func _fk(pos: Vector3, face: float) -> void:
 ## Knocked off his feet by a dribble move: he sits down hard, hands behind him, stays there for a moment and gets up (CR-026 R4). 0 = standing, 1 = on the floor.
 static func floored(p: PlayerSim, al_: float) -> float:
 	if p.act != Act.FALL: return 0.0
-	var t := p.t + al_; return smoothstep(2.0, 18.0, t) * (1.0 - smoothstep(37.0, 63.0, t))
+	var t := p.t + al_; var up := clampf((t - 28.0) / 36.0, 0.0, 1.0); return smoothstep(2.0, 18.0, t) * (1.0 - lerpf(up, smoothstep(0.0, 1.0, up), 0.6))          # gets his feet under him, then rises: 0.6 s, nobody bounces up
 
 ## Keep the soles on the ground: shift the hips so the lower foot touches, then bend the leg that would sink.
 var foot := Footwork.new()
