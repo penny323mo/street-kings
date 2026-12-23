@@ -39,3 +39,4 @@ R1 原文保存在 commit `736e7ed`。以下同樣全部 **PROPOSED**。
 | CR-025 | [騰空要有重量；練習場不停波](CR-025-WEIGHT-AND-FREE-COURT.md)（狀態：已實作） | CORE、ANIM、UI | 只調低跳躍高度：治標，抬身體的錯仍在 | 起跳、接球高度、練習規則、兩名角色能力 | 新增 `physics`、`free_court` 測試；原有標準不變 |
 | CR-026 | [先有真籃球，再有街頭味](CR-026-REAL-BASKETBALL-STREET-STYLE.md)（狀態：已實作） | CORE、PHYS、ANIM、AI、INPUT | 令「完美」也會射失：與 CR-020 衝突，改為能力決定時間窗 | 命中率、封阻、身體對抗、終結動作、大招、擋拆操作、能力 | 新增 `realism` 測試；原有標準不變 |
 | CR-027 | [每個姿勢都要是人體做得到的](CR-027-HUMAN-JOINTS.md)（狀態：已實作） | ANIM | 逐個動作修補：根源相同，會重複出現 | 新增 `joints.gd`；上籃持球、偷波、落地、跟進動作 | 新增 `anatomy` 測試；原有標準不變 |
+| CR-028 | [全面大升級：球場、籃架、特效、傳接射封、玩法](CR-028-BIG-UPGRADE.md)（狀態：已實作） | ART、FX、CORE、ANIM、AI、UI | 只換貼圖：動作和玩法沒有變，玩起來一樣 | 球場、籃架及籃網、特效、傳接封及終結動作、氣勢、街頭規則 | 新增 `spectacle`、`plays` 測試；原有標準不變 |

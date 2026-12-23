@@ -86,6 +86,7 @@ static func _begin(m: MatchSim, p: PlayerSim, r: Dictionary) -> void:
 			if not has: reject(m, p, "NO_BALL"); return
 			var to: int = r.to if r.to >= 0 else pick_receiver(m, p, r.dir)
 			if to < 0: reject(m, p, "NO_TARGET"); return
+			if p.id == m.human_id and r.kind < 2: var up := oop_man(m, p); if up >= 0 and (up == to or r.dir.length() < 0.3): to = up; r.kind = 3          # the button says so
 			p.start(Act.PASS, {"wait": true, "k": r.k, "at": m.tick, "new": true, "to": to, "kind": r.kind})
 		"skill":
 			if not has or m.bstate == B.HELD and m.dribble_used: reject(m, p, "NO_DRIBBLE"); return
@@ -102,6 +103,23 @@ static func _begin(m: MatchSim, p: PlayerSim, r: Dictionary) -> void:
 		"steal":
 			if has: reject(m, p, "HAS_BALL"); return
 			p.start(Act.STEAL); m.emit("STARTED", p.id, {"what": r.k})
+
+## A team-mate who is on his way up to the ring with nobody there in time, or -1: PASS means a high one for him to finish.
+static func oop_man(m: MatchSim, p: PlayerSim) -> int:
+	var best := -1; var bs := 0.55
+	for q in m.mates(p): var c := Passing.chance(m, p, q); if c > bs: bs = c; best = q.id
+	return best
+
+## His own side's miss, met in the air: he does not come down with it (CR-028 F2). A great dunker close enough slams it.
+static func put_back(m: MatchSim, p: PlayerSim) -> void:
+	var left := (p.vy + sqrt(p.vy * p.vy + 2.0 * Court.G * maxf(p.y - 0.05, 0.0))) / Court.G * 60.0; var r := clampi(int(left * 0.55), 6, 10); var d := p.pos.length()
+	if left < 8.0: return
+	var a := p.pos / d if d > 0.1 else Vector2(0, 1); var tau := r / 60.0; var top: float = p.reach + p.y + p.vy * tau - 0.5 * Court.G * tau * tau; var slam: bool = p.data.dunk >= 75 and a.y > -0.2 and top > 3.24 and (p.pos + p.vel * tau).distance_to(a * 0.42) < 0.22          # in the air nobody changes his way: either he is flying there or he only gets a hand to it
+	var side := 1.0 if p.pos.x <= 0.0 else -1.0; var go := maxi(p.t - PlayerSim.LOAD, 1); var spot := a * (0.42 if slam else clampf(d, 0.62, 1.6))
+	var inf := {"takeoff": 0, "side": side, "v": p.vel, "h": p.hop_h(), "spot": spot, "assist": -1, "feet": p.pos, "tap": true, "st": "two" if slam else "tip", "put": true}
+	if slam: inf["slam"] = go + r; inf["two"] = true
+	else: inf["rel"] = go + r
+	p.act = Act.DUNK if slam else Act.LAYUP; p.t = go; p.act_len = go + 60; p.info = inf; m.hold_blend = r - 2; m.dribble_used = true; m.emit("PUTBACK", p.id, {"slam": slam})
 
 ## Best team-mate in the stick direction; without a direction the most open one.
 static func pick_receiver(m: MatchSim, p: PlayerSim, dir: Vector2) -> int:
@@ -133,8 +151,8 @@ static func update(m: MatchSim, p: PlayerSim) -> void:
 		Act.LAYUP: _layup(m, p)
 		Act.DUNK: _dunk(m, p)
 		Act.PASS:
-			p.motor(p.vel * 0.94, Court.yaw(m.players[p.info.to].pos - p.pos), 12.0)
-			if p.t == 7:
+			p.motor(p.vel * 0.94, Passing.look(m, p), 12.0)
+			if p.t == p.info.get("rel", 7):
 				if has: BallPlay.release_pass(m, p)
 		Act.PUMP: p.motor(Vector2.ZERO, Court.yaw(-p.pos))
 		Act.CROSS, Act.BEHIND, Act.HESI, Act.SPIN, Act.STEPBACK, Act.LEGS, Act.INOUT, Act.HOP, Act.SIDE, Act.BULL, Act.POST: _dribble_move(m, p)
@@ -147,6 +165,7 @@ static func update(m: MatchSim, p: PlayerSim) -> void:
 				if go.length() > 2.3: p.acc = 24.0
 				p.motor(go, look); p.acc = keep
 			if p.t == PlayerSim.LOAD: p.jump(p.hop_h())
+			if p.air and p.intent.shoot and not p.prev_shoot: p.info["again"] = p.t          # pressed once more on the way up: a tip-in
 			if p.t > PlayerSim.LOAD + 4 and not p.air: p.start(Act.LAND)
 			return
 		Act.STUMBLE: p.motor(p.vel * 0.90, p.face)
@@ -211,7 +230,7 @@ static func _ready(m: MatchSim, p: PlayerSim) -> void:
 		p.info["feet"] = p.pos
 		_choose_finish(m, p)
 		if p.act == Act.SHOT: p.info["fresh"] = m.bstate == B.HELD and not m.dribble_used; m.bstate = B.HELD; m.dribble_used = true; m.hold_blend = _gather(m, p)
-	elif p.act == Act.PASS: m.bstate = B.HELD; m.dribble_used = true; m.hold_blend = 6
+	elif p.act == Act.PASS: Passing.ready(m, p); m.bstate = B.HELD; m.dribble_used = true; m.hold_blend = 9 if p.info.st == "over" else 6
 	elif p.act in PlayerSim.DRIBBLES: _launch_move(m, p)
 
 # ---------------------------------------------------------------- finishing
@@ -303,6 +322,7 @@ static func _start_layup(m: MatchSim, p: PlayerSim, side: float) -> void:
 	var st := Finish.layup(m, p); var spot := a * 0.78
 	if st == "reverse":                               # under the ring and up on the other side: the rim keeps the defender's hand away
 		spot = Vector2(-signf(p.pos.x) * 0.72, 0.42); side = signf(Vector2(-(spot - p.pos).y, (spot - p.pos).x).dot(-spot)); side = 1.0 if side == 0.0 else side
+	elif st == "hook": spot = a * clampf(p.pos.length() - 0.30, 1.05, 2.7)          # a short step across, the body between the ball and the man
 	elif st == "floater": spot = a * clampf(p.pos.length() - 0.9, 1.5, 2.3)
 	var dist := p.pos.distance_to(spot)
 	var h := p.jump_h * 0.86
@@ -417,7 +437,7 @@ static func _launch_move(m: MatchSim, p: PlayerSim) -> void:
 	var hand: int = d.hand
 	var a: int = p.act; var fresh: bool = m.tick - p.chain_at > CHAIN_GAP
 	if fresh or p.chain >= 4: p.chain = 1
-	elif a != p.chain_last or p.info.get("sig", false): p.chain = mini(p.chain + 1, 4); Ult.gain(m, p, 3.0)
+	elif a != p.chain_last or p.info.get("sig", false): p.chain = mini(p.chain + 1, 4); Ult.gain(m, p, 3.0); if p.chain >= 3: Hype.add(m, p, "chain")
 	p.chain_last = a; p.chain_at = m.tick; p.info["chain"] = p.chain
 	p.info["f0"] = p.face; p.info["side"] = hand if a == Act.INOUT else -hand
 	if a == Act.POST: p.info["f0"] = Court.yaw(-p.pos)
@@ -514,7 +534,7 @@ static func _break(m: MatchSim, p: PlayerSim, o: PlayerSim) -> void:
 	if not down and not Ult.on(p, "phantom") and x > lerpf(0.35, 0.85, big): o.broke = m.tick; o.slow = maxi(o.slow, 10); return          # he saves it with one long step
 	o.broke = m.tick; o.stumbled = m.possession; o.start(Act.FALL if down else Act.STUMBLE)
 	if down: o.vel = -p.fwd() * -0.9
-	m.emit("ANKLES", p.id, {"on": o.id, "down": down}); Ult.gain(m, p, 26.0 if down else 18.0)
+	m.emit("ANKLES", p.id, {"on": o.id, "down": down}); Ult.gain(m, p, 26.0 if down else 18.0); Hype.add(m, p, "ankles"); m.broke[p.id] = m.tick
 ## 0..1: how much heavier the defender is than the man who dances in front of him. A centre has a hard time with a guard, a guard with a guard has not.
 static func heavy(p: PlayerSim, o: PlayerSim) -> float: return clampf((o.mass - p.mass - 8.0) / 34.0, 0.0, 1.0)
 const FALL_BIG := 0.075; const FALL_EVEN := 0.01          # a man on the floor is a highlight, not a tactic
@@ -537,7 +557,7 @@ static func _steal(m: MatchSim, p: PlayerSim) -> void:
 	var ball_side := (Court.flat(m.ball.pos) - o.pos).dot(to_me)
 	if ball_side < 0.05: chance *= 0.35                    # the body shields the ball
 	if m.rng.randf() < clampf(chance, 0.03, 0.75):
-		m.stats[p.id].stl += 1; m.stats[o.id].tov += 1; Ult.gain(m, p, 22.0)
+		m.stats[p.id].stl += 1; m.stats[o.id].tov += 1; Ult.gain(m, p, 22.0); Hype.lost(m, o.team); Hype.add(m, p, "steal"); Hype.stop(m, p)
 		m.emit("STEAL", p.id, {"on": o.id})
 		if m.rng.randf() < 0.45: m.fumble_lock[o.id] = m.tick + 24; lost_ball(m, o); o.finish(); BallPlay.gain(m, p, "STEAL")
 		else:

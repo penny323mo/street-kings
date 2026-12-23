@@ -1,0 +1,78 @@
+extends SceneTree
+## CR-028: what the big upgrade promises about hoop, floor, effects and surroundings.
+var n_ok := 0; var n_bad := 0
+func ok(c: bool, what: String) -> void:
+	if c: n_ok += 1
+	else: n_bad += 1; print("FAIL ", what)
+func _init() -> void: _go.call_deferred()
+func _go() -> void:
+	var only := OS.get_cmdline_user_args(); await process_frame
+	if only.is_empty() or "hoop" in only: await _hoop()
+	if only.is_empty() or "fx" in only: await _fx()
+	if only.is_empty() or "place" in only: await _place()
+	print("spectacle: %d checks, %d failed" % [n_ok + n_bad, n_bad]); quit(1 if n_bad else 0)
+
+func _hoop() -> void:
+	var seen := {}
+	for id: String in Stage.COURTS:
+		Stage.now = id; var h := Hoop.new(); root.add_child(h); await process_frame; seen[Hoop.LOOK[id].frame] = true
+		h.pull(1.0); var top := 0.0; var late := 0.0; var up := 0.0; var board := 0.0
+		for i in 150:
+			h.step(Vector3(5, 1, 5), Vector3.ZERO, 1.0 / 60.0); var a := rad_to_deg(h.rim_node.rotation.x); top = maxf(top, a); up = minf(up, a); board = maxf(board, absf(rad_to_deg(h.head.rotation.x)))
+			if i > 60: late = maxf(late, absf(a))
+		ok(top >= 6.0 and top <= 14.0, "%s: a dunk bends the ring %.1f degrees" % [id, top]); ok(late < 0.6, "%s: one second later it still moves %.2f degrees" % [id, late]); ok(up > -7.0, "%s: it springs up %.1f degrees" % [id, up]); ok(board > 0.3 and board < 2.5, "%s: the board shivers %.2f degrees" % [id, board])
+		# the ropes stay on their hooks while the ring is down
+		h.pull(1.0); for i in 6: h.step(Vector3(5, 1, 5), Vector3.ZERO, 1.0 / 60.0)
+		var t := h.head.transform * h.rim_node.transform; var gap := 0.0; for k in Hoop.COLS: gap = maxf(gap, h.D[k].distance_to(t * (h.rest[k] - Hoop.MOUNT)))
+		ok(gap < 0.004, "%s: a rope is %.1f mm off its hook" % [id, gap * 1000.0])
+		# the clock says what the simulation says, red light only when it is out
+		h.show_time(7.2, true, 95.4, 0.016); ok(h.clock.get_shader_parameter("shot") == 8 and h.clock.get_shader_parameter("secs") == 96, "%s: clock shows %s and %s" % [id, h.clock.get_shader_parameter("shot"), h.clock.get_shader_parameter("secs")])
+		h.show_time(0.0, true, 95.0, 0.016); ok(h.edge.get_shader_parameter("power") > 1.0 and (h.edge.get_shader_parameter("col") as Color).r > 0.9, "%s: no red light at zero" % id)
+		h.show_time(5.0, false, 95.0, 0.016); ok(h.clock.get_shader_parameter("shot") == -1, "%s: a game without a shot clock shows one" % id); h.free()
+	Stage.now = "macau"; ok(seen.size() == 3, "two courts have the same hoop")
+
+## D1: every action has a look of its own; D2: big moments hold the picture for at most four ticks; the switch in the settings turns all of it off.
+func _fx() -> void:
+	var run := MatchRunner.new(); root.add_child(run); run.set_physics_process(false); run.start([Roster.LIST[0], Roster.LIST[3], Roster.LIST[5]], [Roster.LIST[1], Roster.LIST[2], Roster.LIST[4]], [3, 3, 3, 3, 3, 3], 5); run.fixed_alpha = 1.0
+	var v := MatchView.new(); root.add_child(v); v.setup(run); v.set_process(false); await process_frame; var L := PlayerSim.Act.LAYUP; var S := PlayerSim.Act.SHOT; var D := PlayerSim.Act.DUNK; var f := v.fx; var p := f.pop
+	var acts := {"pass": {"type": "PASS", "who": 0, "to": 1, "kind": 0}, "catch": {"type": "CATCH", "who": 1, "from": 0, "feed": 0.9}, "shot": {"type": "SHOT", "who": 0, "kind": S, "tc": 1}, "perfect": {"type": "SHOT", "who": 0, "kind": S, "tc": 0}, "lay-up": {"type": "SHOT", "who": 0, "kind": L, "tc": 1},
+		"block": {"type": "BLOCK", "who": 3, "on": 0}, "steal": {"type": "STEAL", "who": 3, "on": 0}, "deflect": {"type": "DEFLECT", "who": 3}, "rebound": {"type": "GAIN", "who": 3, "how": "REBOUND", "change": true}, "dribble": {"type": "BOUNCE", "who": 0, "v": 5.0}, "bounce": {"type": "BOUNCE", "who": -1, "v": 5.0}, "move": {"type": "MOVE", "who": 0, "act": PlayerSim.Act.CROSS, "chain": 1},
+		"signature": {"type": "MOVE", "who": 0, "act": PlayerSim.Act.CROSS, "chain": 4, "sig": true}, "take-off": {"type": "TAKEOFF", "who": 0}, "dunk": {"type": "DUNK", "who": 0}, "swish": {"type": "BASKET", "who": 0, "team": 0, "pts": 2, "swish": true, "kind": S}, "three": {"type": "BASKET", "who": 0, "team": 0, "pts": 3, "swish": true, "kind": S}, "off the ring": {"type": "BASKET", "who": 0, "team": 0, "pts": 2, "swish": false, "kind": S},
+		"lay-up in": {"type": "BASKET", "who": 0, "team": 0, "pts": 2, "swish": true, "kind": L}, "bump": {"type": "BUMP", "who": 0, "with": 3, "v": 4.0}, "ankles": {"type": "ANKLES", "who": 0, "on": 3}, "clutch": {"type": "CLUTCH", "who": 0}, "euro": {"type": "EURO", "who": 0}, "on fire": {"type": "FIRE", "who": 0, "team": 0}, "stop": {"type": "STOP_POINT", "who": 3, "team": 1}, "ultimate": {"type": "ULT", "who": 0, "kind": "phantom"}}
+	var looks := {}; var most := 0
+	for k: String in acts:
+		p.last.clear(); f.tr = {"c": Color(1, 1, 1, 0), "w": 0.0, "n": 0}; var n0 := p.born; f.event(acts[k], run.sim); var n := p.born - n0; most = maxi(most, n); var sig := str(p.last) + str(f.tr); ok(n >= 1 and n < Pop.N / 3, "%s draws %d pieces" % [k, n]); ok(not looks.has(sig), "%s looks like %s" % [k, looks.get(sig)]); looks[sig] = k
+	var n1 := p.born; f.on = false; for k: String in acts: f.event(acts[k], run.sim)
+	f.bodies(run.sim, v.chars, 0.016); ok(p.born == n1, "the switch leaves %d effects on" % (p.born - n1)); f.on = true
+	for k: String in ["BLOCK", "STEAL", "DUNK"]: run.hold = 0; v._event({"type": k, "who": 3, "on": 0}); ok(run.hold >= 2 and run.hold <= 4, "%s holds the picture %d ticks" % [k, run.hold])
+	# D2: the setting for camera shake reaches every hit: off means the picture neither trembles nor leans in
+	var reach := {}
+	for sc: float in [1.0, 0.0]:
+		run.hold = 0; v.focus = -1; v.shake_scale = sc; v.shake = 0.0; v.punch = 0.0; v._process(0.0); var rest := v.cam.transform; var far := 0.0
+		for k: String in ["DUNK", "BLOCK", "STEAL", "ANKLES"]:
+			v._event({"type": k, "who": 3, "on": 0}); v.focus = -1; v.punch_t = 0.3
+			for i in 12: v._process(0.0); far = maxf(far, v.cam.position.distance_to(rest.origin) + v.cam.basis.z.distance_to(rest.basis.z))
+		reach[sc] = far
+	v.shake_scale = 1.0; ok(reach[1.0] > 0.01 and reach[0.0] < 0.0001, "camera shake off still moves the picture: %s" % reach)
+	# a whole minute of play: the pool never runs over, and what is dead is not drawn
+	run.hold = 0; var busy := 0; var stamps: Array[int] = []
+	for i in 3600: run.tick(); var b := p.born; v._process(1.0 / 60.0); stamps.append(p.born)
+	for i in range(100, stamps.size()): busy = maxi(busy, stamps[i] - stamps[i - 100])
+	ok(busy < Pop.N, "%d effects were born within the longest life of 1.6 s, the pool holds %d" % [busy, Pop.N]); p.step(5.0); ok(not p.visible, "dead effects are still drawn"); print("effects: biggest action %d pieces, busiest 1.6 s %d of %d" % [most, busy, Pop.N]); v.free(); run.free()
+
+## C1/C2: at least five kinds of things move round every court, all in one mesh; everybody in the crowd has a second pose; the board answers what happened. E1: glow only on the highest level and only at night.
+func _place() -> void:
+	for id: String in Stage.COURTS:
+		var st := Stage.new().build(id); root.add_child(st); await process_frame; var kinds := {}; var m := Stage._mesh("res://assets/env/%s.stg" % id)
+		var a: Array = (m.live as ArrayMesh).surface_get_arrays(0); for uv: Vector2 in a[Mesh.ARRAY_TEX_UV]: kinds[int(uv.y + 0.001)] = true
+		kinds.erase(0); ok(kinds.size() >= 4, "%s: only %s move" % [id, kinds.keys()]); ok(not kinds.keys().any(func(k: int) -> bool: return k > 9), "%s: unknown movement %s" % [id, kinds.keys()])
+		var c: Array = (m.crowd as ArrayMesh).surface_get_arrays(0); var who := {}; var cu: PackedFloat32Array = c[Mesh.ARRAY_CUSTOM0]; var uvs: PackedVector2Array = c[Mesh.ARRAY_TEX_UV]
+		for i in uvs.size(): var d := Vector3(cu[i * 3], cu[i * 3 + 1], cu[i * 3 + 2]).length(); who[uvs[i]] = maxf(who.get(uvs[i], 0.0), d)
+		ok(who.size() == st.spots.size() and who.size() >= 25, "%s: %d people, %d heads known" % [id, who.size(), st.spots.size()]); ok(who.values().min() > 0.35 and who.values().max() < 2.2, "%s: a hand travels %.2f to %.2f m to the second pose" % [id, who.values().min(), who.values().max()])
+		for q: Array in [[{"type": "BASKET", "pts": 3, "kind": PlayerSim.Act.SHOT}, 2.0, 0.9], [{"type": "BASKET", "pts": 2, "kind": PlayerSim.Act.LAYUP}, 0.0, 0.4], [{"type": "BLOCK"}, 3.0, 0.7], [{"type": "GAME_OVER"}, 7.0, 0.9]]:
+			st.beat = 0.0; st.led_t = 9.0; st.led_mat.set_shader_parameter("row", 0.0); st.event(q[0]); ok(st.led_mat.get_shader_parameter("row") == q[1] and st.beat >= q[2], "%s: %s gives row %s, noise %.2f" % [id, q[0], st.led_mat.get_shader_parameter("row"), st.beat])
+		for i in 200: st._process(1.0 / 60.0)
+		ok(st.led_mat.get_shader_parameter("row") == 0.0 and st.beat < 0.15, "%s: quiet again after three seconds" % id)
+		var q := AutoQuality.new(); root.add_child(q); q.set_process(false); var glow := []; var was := AutoQuality.rung
+		for r in 5: AutoQuality.rung = r; q.extras(); glow.append(get_nodes_in_group("air").any(func(w: Node) -> bool: return (w as WorldEnvironment).environment.glow_enabled))
+		AutoQuality.rung = was; ok(glow == [false, false, false, false, id == "harbor"], "%s: glow by level %s" % [id, glow]); q.free(); st.free()

@@ -23,6 +23,9 @@
 | `quality.gd` | 自動畫質：以模擬幀時間測試升降（不是真機量度） |
 | `flow.gd` | 真實 UI：所有畫面、所有角色進入所有模式、整場比賽 |
 | `anim_contact.gd` | 1,500 秒比賽的腳滑、觸球、關節跳動 |
+| `spectacle.gd` | 大升級的球場、籃架、特效、氣氛（CR-028 A–E）：設備、對比度、每種事件一個特效、關閉後全部消失 |
+| `plays.py`、`plays.gd` | 新動作（CR-028 F1–F6）：空中接力、補籃、勾手、傳球、接球、封阻的成功率和路徑；三十場 AI 比賽合計有沒有真的用到 |
+| `hype.gd` | 氣勢及街頭規則（CR-028 G1、G2）：重複遞減、不影響射球、每條規則的分數、AI 有否遵守、標準模式不變 |
 | `anatomy.py`、`anatomy.gd` | 逐幀檢查關節角度、手臂及球有沒有穿過身體（CR-027）；四個種子並行，`seconds=` 設定每個種子的秒數 |
 | `accept_ai.py`、`accept_ai.gd` | 電腦判斷、擋拆、協防、性格、默契及花式攻防的驗收（SIMULATED）；各部分並行，`matches=` 設定 006 場數 |
 | `sim_stats.py`、`ai_ladder.py`、`balance.py` | AI 對 AI：完場率、難度階梯、分隊及戰術平衡（SIMULATED） |

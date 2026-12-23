@@ -55,6 +55,9 @@ func build(id: String, outline := true) -> CharModel:
 	body_mat.set_shader_parameter("kit", kit); mesh.set_surface_override_material(0, body_mat); mesh.set_surface_override_material(1, face_mat); face_mat.set_shader_parameter("cast", 0.0)
 	return self
 
+## The light of the place on the edge of the body (the menu keeps the quiet one).
+func rim(c: Color, k: float) -> void:
+	for m: ShaderMaterial in [body_mat, face_mat]: if m: m.set_shader_parameter("rim_col", c); m.set_shader_parameter("rim_amount", k * (0.5 if m == face_mat else 1.0))
 func _mat(tex: String, outline: bool) -> ShaderMaterial:
 	var m := ShaderMaterial.new(); m.shader = preload("res://shaders/toon.gdshader")
 	m.set_shader_parameter("atlas", load(tex))

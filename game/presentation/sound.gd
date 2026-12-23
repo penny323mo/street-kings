@@ -43,18 +43,21 @@ func _on(e: Dictionary) -> void:
 		"BOARD": play("board", clampf(v / 6.0, 0.1, 0.8))
 		"FENCE": play("fence", 0.35)
 		"DRIBBLE_CATCH": play("catch", 0.10, 1.3)
-		"CATCH", "GAIN": play("catch", 0.5)
-		"PASS": play("whoosh", 0.35, 1.2)
+		"CATCH", "GAIN": play("catch", 0.5); if e.get("st", "") == "oop": play("ooh", 0.8); play("whoosh", 0.6, 0.8)
+		"PASS": play("whoosh", 0.5 if e.get("st", "") in ["behind", "nolook", "oop"] else 0.35, {"over": 1.0, "oop": 0.85, "behind": 1.45, "nolook": 1.4}.get(e.get("st", ""), 1.2))
+		"PUTBACK": play("swat", 0.35, 1.5)
 		"SHOT": play("whoosh", 0.22); if e.tc == 0 and e.who == run.human: play("perfect", 0.5)
 		"DUNK": play("dunk", 1.0); play("boom", 0.9); play("cheer", 0.7)
 		"BASKET":
 			if e.get("kind", 0) == PlayerSim.Act.LAYUP: play("layin", 0.95, randf_range(0.97, 1.04))
-			elif e.get("kind", 0) != PlayerSim.Act.DUNK: play("swish" if e.swish else "net", 1.0, randf_range(0.98, 1.03)); if e.swish and e.pts >= 3: play("perfect", 0.35)
-			play("cheer", 0.55 if e.pts >= 3 else 0.32, randf_range(0.95, 1.05))
-		"BLOCK": play("swat", 0.9); play("ooh", 0.5)
+			elif e.get("kind", 0) != PlayerSim.Act.DUNK: play("swish" if e.swish else "net", 1.0, randf_range(0.98, 1.03)); if e.swish and Hype.is_three(e): play("perfect", 0.35)
+			play("cheer", 0.55 if Hype.is_three(e) else 0.32, randf_range(0.95, 1.05))
+		"BLOCK": play("catch" if e.get("st", "") == "grab" else "swat", 0.9); play("ooh", 0.5); if e.get("st", "") == "pin": play("board", 1.0, 0.85); play("boom", 0.6)
 		"STEAL", "DEFLECT": play("swat", 0.5, 1.3)
 		"SHOVE": play("boom", 0.22 + 0.2 * e.k, 1.7)
 		"ANKLES": play("ooh", 0.8)
+		"FIRE": play("cheer", 1.0, 0.95); play("ooh", 0.8); play("boom", 0.8, 1.2)
+		"STOP_POINT": play("tick", 0.5, 1.6)
 		"BUMP": if v > 3.0: play("step", clampf(v / 9.0, 0.1, 0.6), 0.7)
 		"MOVE": play("squeak%d" % (randi() % 4), 0.34, randf_range(0.9, 1.1)); if e.get("chain", 1) >= 2: play("tick", 0.30, 1.0 + 0.18 * e.chain)
 		"CLUTCH", "EURO": play("whoosh", 0.5, 1.35)
@@ -66,7 +69,7 @@ func _process(dt: float) -> void:
 	if run == null or not is_instance_valid(run) or not run.running or get_tree().paused: return
 	var c := ceili(run.sim.shot_clock)
 	if run.sim.use_shot_clock and run.sim.phase == MatchSim.Phase.LIVE and c <= 4 and c > 0 and c != last_tick: play("tick", 0.35)
-	last_tick = c; squeak_t -= dt
+	last_tick = c; squeak_t -= dt; amb.volume_db = move_toward(amb.volume_db, -11.0 if run.sim.fire[0] > 0 or run.sim.fire[1] > 0 else -20.0, dt * 14.0)          # the crowd does not sit down while a team burns
 	for p in run.sim.players:                              # shoes bite on hard changes of direction
 		var w: Vector2 = vel_was.get(p.id, p.vel); vel_was[p.id] = w.lerp(p.vel, 0.25)
 		if squeak_t <= 0.0 and not p.air and (p.vel - w).length() > 1.5 and p.vel.length() > 1.0: play("squeak%d" % (randi() % 4), 0.16, randf_range(0.85, 1.2)); squeak_t = 0.14

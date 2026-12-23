@@ -1,0 +1,25 @@
+class_name Pop
+extends MultiMeshInstance3D
+## Every spark, puff, ring and impact on the court: one mesh, one shader, one draw call. The processor writes an effect once, when it is born.
+enum K { STREAK, PUFF, GLINT, RING, BANG, SLASH, PAPER, GLOW, SHOCK }
+const N := 512
+const SHADER := preload("res://shaders/pop.gdshader")      # stays loaded as long as the program runs
+var next := 0
+var now := 0.0
+var born := 0                                             # how many so far; tests count with it
+var last := {}                                            # kind -> how many
+var mat := ShaderMaterial.new()
+var ends := 0.0
+func _init() -> void:
+	var q := QuadMesh.new(); q.size = Vector2.ONE; multimesh = MultiMesh.new(); multimesh.transform_format = MultiMesh.TRANSFORM_3D; multimesh.use_colors = true; multimesh.use_custom_data = true; multimesh.mesh = q; multimesh.instance_count = N
+	for i in N: multimesh.set_instance_transform(i, Transform3D(Basis(Vector3.ZERO, Vector3.ZERO, Vector3(-9, 0.001, 0)), Vector3(0, -99, 0)))
+	mat.shader = SHADER; material_override = mat; cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; custom_aabb = AABB(Vector3(-40, -2, -40), Vector3(80, 30, 80)); layers = 3
+func _put(k: int, at: Vector3, v: Vector3, b: Vector3, life: float, w: float, c: Color, wait: float, heavy := 0.0, flat := false) -> void:
+	multimesh.set_instance_transform(next, Transform3D(Basis(v, b, Vector3(now + wait, life, w)), at)); multimesh.set_instance_color(next, c); multimesh.set_instance_custom_data(next, Color(k, randf(), heavy, 1.0 if flat else 0.0))
+	next = (next + 1) % N; born += 1; last[k] = last.get(k, 0) + 1; ends = maxf(ends, now + wait + life)
+func streak(at: Vector3, half: Vector3, v: Vector3, w: float, c: Color, life: float, wait := 0.0) -> void: _put(K.STREAK, at, v, half, life, w, c, wait)
+## heavy > 0: falls with that weight; heavy < 0: air stops it at once.
+func add(k: int, at: Vector3, r0: float, r1: float, life: float, c: Color, v := Vector3.ZERO, heavy := 0.0, flat := false, turn := NAN, wait := 0.0) -> void: _put(k, at, v, Vector3(r0, r1, randf() * TAU if is_nan(turn) else turn), life, 0.0, c, wait, heavy, flat)
+func step(dt: float) -> void:
+	now += dt; mat.set_shader_parameter("now", now); visible = now < ends + 0.1
+	if now > 600.0 and now > ends + 1.0: now = 0.0; ends = 0.0; for i in N: multimesh.set_instance_transform(i, Transform3D(Basis(Vector3.ZERO, Vector3.ZERO, Vector3(-9, 0.001, 0)), Vector3(0, -99, 0)))      # keeps the numbers small in a long session

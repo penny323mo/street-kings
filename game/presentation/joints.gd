@@ -42,7 +42,10 @@ func leg(an: Animator, k: int, dt: float) -> void:
 		if i == 0 and knee_l[k] != Vector3.INF and a.y - an.model.global_position.y > an.model.ankle + 0.03:          # a thigh swings at most 20 rad/s: the foot in the air follows it
 			var t0: Vector3 = (yaw * (knee_l[k] as Vector3)).normalized(); var t1 := (kn - h).normalized(); var by := t0.angle_to(t1)
 			if by > 20.0 * dt and by < 3.0:
-				kn = h + t0.slerp(t1, 20.0 * dt / by) * la; a = kn + (a - kn).normalized() * lb; u = (a - h).normalized(); var e2 := kn - h; e2 -= u * e2.dot(u)
+				var high := a.y; kn = h + t0.slerp(t1, 20.0 * dt / by) * la; a = kn + (a - kn).normalized() * lb
+				if a.y < high and Vector2(a.x - kn.x, a.z - kn.z).length() > 0.02:          # the shin folds instead: a foot that is off the floor does not scrape over it
+					var ny := clampf((high - kn.y) / lb, -1.0, 1.0); var hz := Vector2(a.x - kn.x, a.z - kn.z).normalized() * sqrt(1.0 - ny * ny); a = kn + Vector3(hz.x, ny, hz.y) * lb
+				u = (a - h).normalized(); var e2 := kn - h; e2 -= u * e2.dot(u)
 				if e2.length() > 0.02: bend = e2.normalized(); axis = (-u).cross(bend).normalized()
 		gp[l + 1] = kn; gp[l + 2] = a; g[l] = _frame(axis, (h - kn).normalized()); g[l + 1] = _frame(axis, (kn - a).normalized())
 		if i == 2: break
@@ -68,32 +71,34 @@ static func shoulder(ua: Vector3, be: Vector3) -> float:
 	var r := -(Quaternion(Vector3.DOWN, ua) * Vector3(0, 0, 1)).signed_angle_to(be, ua)
 	return (r - 1.55 if r > 1.55 else r + 1.50 if r < -1.50 else 0.0)
 
+var front := -0.03                       # how far before the shoulder a raised hand stays, m; more when it is thrown up for a rebound: the way up goes past the face, not past the ears
 func arm(an: Animator, k: int, dt: float, hold: bool) -> void:
 	var a := 6 if k == 0 else 10; var s := 1.0 if k == 0 else -1.0; var g := an.g; var gp := an.gp; var la := an.rest[a + 1].length(); var lb := an.rest[a + 2].length()
 	var sh := gp[a]; var hq := g[a + 2]; var che := g[2]; var inv := che.inverse(); var mir := Vector3(s, 1, 1); var hs := an.model.height / 1.85
 	var yaw := Quaternion(Vector3.UP, an.face_now); var was: Vector3 = hand_l[k]
 	var asked := gp[a + 2]
 	if not hold:
-		var r := inv * (gp[a + 2] - sh); var hi := smoothstep(-0.22, 0.06, r.y); r.z = maxf(r.z, lerpf(-1.0, -0.03, hi)); r.x = maxf(r.x * s, lerpf(-1.0, -0.13, hi)) * s; gp[a + 2] = sh + che * r          # a raised hand is over the head or in front of it
+		var r := inv * (gp[a + 2] - sh); var hi := smoothstep(-0.22, 0.06, r.y); r.z = maxf(r.z, lerpf(-1.0, front, hi)); r.x = maxf(r.x * s, lerpf(-1.0, -0.13, hi)) * s; gp[a + 2] = sh + che * r          # a raised hand is over the head or in front of it
 		gp[a + 2] = _clear(gp[a + 2])          # and not in the chest
 	# last of all the speed: whatever moved the hand, it does not get there in one frame
 	if was != Vector3.INF: gp[a + 2] = gp[0] + yaw * (was + (yaw.inverse() * (gp[a + 2] - gp[0]) - was).limit_length((13.5 if hold else top) * dt))
 	if not hold: hq = Quaternion((asked - sh).normalized(), (gp[a + 2] - sh).normalized()) * hq          # the hand goes along with the arm
+	var turn0: float = swivel[k]
 	for pass_ in 3:
 		var w := gp[a + 2]; var u := w - sh; var d := clampf(u.length(), sqrt(la * la + lb * lb - 1.70 * la * lb), (la + lb) * 0.998); u = u.normalized(); w = sh + u * d
 		var e := gp[a + 1] - sh; e -= u * e.dot(u)
 		if e.length() < 0.003: e = che * Vector3(0, -0.4, -1); e -= u * e.dot(u)
 		e = e.normalized(); var ca := clampf((la * la + d * d - lb * lb) / (2.0 * la * d), -1.0, 1.0); var sa := sqrt(maxf(0.0, 1.0 - ca * ca))
-		if pass_ == 0:
-			var want := 0.0
-			if sa > 0.12 and _bad(inv, mir, u, e, ca, sa, la, sh, w) != 0.0:          # swing the elbow round the line from shoulder to hand, the shorter way, until the shoulder can do it
-				var way: float = signf(swivel[k]) if absf(swivel[k]) > 0.05 else 1.0; var best := 9.0
-				for i in range(1, 9):
-					for q: float in [way, -way]:
-						var b := absf(_bad(inv, mir, u, e.rotated(u, q * i * 0.2), ca, sa, la, sh, w))
-						if b < best - 0.01: best = b; want = q * i * 0.2
-					if best <= 0.0: break
-			swivel[k] = move_toward(swivel[k], want, dt * 28.0)
+		# in every pass: a hand that gives way to the ball takes the elbow with it
+		var want := 0.0
+		if sa > 0.12 and _bad(inv, mir, u, e, ca, sa, la, sh, w) != 0.0:          # swing the elbow round the line from shoulder to hand, the shorter way, until the shoulder can do it
+			var way: float = signf(turn0) if absf(turn0) > 0.05 else 1.0; var best := 9.0
+			for i in range(1, 9):
+				for q: float in [way, -way]:
+					var b := absf(_bad(inv, mir, u, e.rotated(u, q * i * 0.2), ca, sa, la, sh, w))
+					if b < best - 0.01: best = b; want = q * i * 0.2
+				if best <= 0.0: break
+		swivel[k] = move_toward(turn0, want, dt * 28.0)
 		if absf(swivel[k]) > 0.001: e = e.rotated(u, swivel[k])
 		var el := sh + u * la * ca + e * la * sa; var ua := (el - sh).normalized(); var fa := (w - el).normalized()
 		# the fold of the elbow; for a straight arm there is none, then it is carried along and gives way to the hand

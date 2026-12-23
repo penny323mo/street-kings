@@ -4,7 +4,7 @@ const VERSION := 2                         # 1: up to 1.0.0-rc.1. 2: two languag
 const COPIES := ["", ".bak", ".bak2"]      # newest first
 const DEFAULTS := {
 	"settings": {"music": 0.7, "sfx": 0.9, "shake": 1.0, "timing": true, "offset_ms": 0.0, "ball": "classic", "touch_size": 1.0, "touch_alpha": 0.55, "flip": false, "quality": 1, "auto_quality": true, "fps": false, "text": 1.0, "level": 1, "binds": {}, "assist": false, "fx": true, "lang": "zh"},
-	"last": {"mode": 3, "me": "lok", "mates": [], "court": "macau", "time": 180, "target": 11, "off": 0, "def": 0, "std": false},
+	"last": {"mode": 3, "me": "lok", "mates": [], "court": "macau", "time": 180, "target": 11, "off": 0, "def": 0, "std": false, "house": ""},
 	"flags": {"tutorial": false},
 	"totals": {"games": 0, "wins": 0, "pts": 0, "fgm": 0, "fga": 0, "tpm": 0, "tpa": 0, "reb": 0, "ast": 0, "stl": 0, "blk": 0, "tov": 0, "dunk": 0, "perfect": 0, "best_pts": 0, "streak": 0, "best_streak": 0},
 	"chars": {}, "career": {}, "htc": {"best": 0}, "chem": {}, "challenges": {}, "mine": {}}
@@ -62,6 +62,7 @@ static func legal(d: Dictionary) -> Dictionary:
 	for k: String in span: if not _in(l[k], span[k][0], span[k][1]): l[k] = z.last[k]
 	if not l.me in ids or l.me == MyPlayer.ID and not d.mine.get("made", false): l.me = z.last.me
 	if not Career.COURT_NEED.has(l.court): l.court = z.last.court
+	if not l.house in Hype.HOUSE: l.house = ""
 	var seen := [l.me]
 	for m: Variant in l.mates: if m is String and m in ids and m != MyPlayer.ID and not m in seen: seen.append(m)
 	if seen.size() != l.mates.size() + 1 or seen.size() > 3: l.mates = []

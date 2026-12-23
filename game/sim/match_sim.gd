@@ -51,6 +51,11 @@ const LAST_MAX := 3600                  # live ticks of all such possessions tog
 var fumble_lock := {}                   # id -> tick until which the player cannot take the ball
 var events: Array[Dictionary] = []
 var stats: Array[Dictionary] = []
+var hype := [0.0, 0.0]                  # momentum of the two teams, 0..100 (Hype)
+var fire := [0, 0]                      # ticks a team still is on fire
+var recent := [[], []]                  # the last plays of each team
+var broke := {}                         # attacker id -> tick at which he broke the ankles of a man
+var house := ""                         # rule of the day, Hype.HOUSE
 
 func setup(home: Array, away: Array, seed_: int, opts := {}) -> void:
 	rng.seed = seed_
@@ -61,7 +66,7 @@ func setup(home: Array, away: Array, seed_: int, opts := {}) -> void:
 		p.setup(i, 0 if i < home.size() else 1, home[i] if i < home.size() else away[i - home.size()])
 		players.append(p)
 		stats.append({"pts": 0, "fgm": 0, "fga": 0, "tpm": 0, "tpa": 0, "reb": 0, "ast": 0, "stl": 0, "blk": 0, "tov": 0, "dunk": 0, "perfect": 0, "touch": 0})
-	clock = opts.get("time", 180.0); target = opts.get("target", 11)
+	clock = opts.get("time", 180.0); target = opts.get("target", 11); house = opts.get("house", "")
 	practice = opts.get("practice", false); free = practice and opts.get("free", false); human_id = opts.get("human", -1)
 	use_shot_clock = opts.get("shot_clock", true) and not practice
 	offense = opts.get("first", rng.randi() % 2 if away.size() > 0 else 0)
@@ -134,7 +139,7 @@ func step(intents: Array) -> void:
 		if p.calling > 0: p.calling -= 1
 
 func _live() -> void:
-	Ult.tick(self)
+	Ult.tick(self); Hype.tick(self)
 	var turn := players.duplicate(); if tick % 2: turn.reverse()          # nobody always goes first
 	for p in turn: Moves.control(self, p)
 	if owner >= 0: turn.erase(players[owner]); turn.push_front(players[owner])      # a release beats a steal in the same tick, whoever stands where (docs/07 §4)
@@ -146,6 +151,7 @@ func _live() -> void:
 	_separate()
 	if phase != Phase.LIVE: _loose_physics(); return
 	BallPlay.update(self)
+	if phase == Phase.LIVE: Hype.decided(self)
 	if phase == Phase.LIVE: _clocks()
 
 func _clocks() -> void:
@@ -186,7 +192,7 @@ func violation(why: String) -> void:
 	if clock_pending: _end_period(); return            # the game clock comes first: no ruling after the last play
 	emit("VIOLATION", owner, {"why": why})
 	next_offense = 1 - offense
-	if owner >= 0: stats[owner].tov += 1
+	if owner >= 0: stats[owner].tov += 1; Hype.lost(self, offense)
 	dead(why)
 
 func dead(_why: String) -> void:
@@ -210,7 +216,7 @@ func scored(pts: int, who: int, extra := {}) -> void:
 	if who >= 0:
 		stats[who].pts += pts
 	extra["pts"] = pts; extra["team"] = team
-	if who >= 0: Ult.gain(self, players[who], 35.0 if extra.get("kind", 0) == PlayerSim.Act.DUNK else (38.0 if pts >= 3 else 28.0))
+	if who >= 0: Ult.gain(self, players[who], 35.0 if extra.get("kind", 0) == PlayerSim.Act.DUNK else (38.0 if extra.get("three", pts == 3) else 28.0))
 	if extra.get("assist", -1) >= 0: Ult.gain(self, players[extra.assist], 30.0)
 	emit("BASKET", who, extra)
 	bstate = B.SCORING; owner = -1; passing = {}
@@ -332,8 +338,11 @@ func _separate() -> void:
 				var ra := maxf(0.0, pa * Court.TICK + (a.pos - a.was).dot(nrm)); var rb := maxf(0.0, pb * Court.TICK - (b.pos - b.was).dot(nrm))
 				var ba := Ult.on(a, "bull") and a.team != b.team; var bb := Ult.on(b, "bull") and a.team != b.team
 				if ba != bb:                        # the charging bull keeps his line, whoever is in it goes flying
-					var o := b if ba else a; var out := nrm if ba else -nrm; o.pos += out * over; o.vel = out * 2.4; own[o.id] = 4.5; own[a.id if ba else b.id] = 9.0
-					if not o.act in [PlayerSim.Act.STUMBLE, PlayerSim.Act.FALL] and not o.air: Ult.stagger(o); o.vel = out * 2.4; emit("BUMP", a.id, {"with": b.id, "v": 5.0})
+					var o := b if ba else a; var c := a if ba else b; var out := nrm if ba else -nrm
+					var side := c.vel.normalized().orthogonal(); side *= 1.0 if out.dot(side) >= 0.0 else -1.0          # thrown out of his way to the side, and faster than he comes: pushed ahead of him he would be run through (KI-41)
+					var fly := (out * 0.6 + side * 0.8).normalized() if c.vel.length() > 1.0 else out; var fast := maxf(2.4, c.vel.dot(fly) + 0.8)
+					o.pos += fly * minf(over / maxf(fly.dot(out), 0.4), 0.16); o.vel = fly * fast; own[o.id] = maxf(9.6, fast); own[c.id] = 9.0
+					if not o.act in [PlayerSim.Act.STUMBLE, PlayerSim.Act.FALL] and not o.air: Ult.stagger(o); o.vel = fly * fast; emit("BUMP", a.id, {"with": b.id, "v": 5.0})
 					continue
 				var sa := over * wb / (wa + wb); var sb := over - sa
 				if sa > ra: sa = ra; sb = minf(over - sa, rb)

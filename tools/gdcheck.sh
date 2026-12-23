@@ -5,5 +5,6 @@ G="${GODOT:-$PWD/../tools/godot/Godot.app/Contents/MacOS/Godot}"
 [ -x "$G" ] || { echo "Godot not found: $G"; exit 2; }
 "$G" --headless --path game --import >/dev/null 2>&1
 out=$(find game -name '*.gd' -not -path '*/.godot/*' | sed 's|^game/|res://|' | xargs -P 6 -I{} "$G" --headless --path game --check-only -s {} 2>&1 | grep -A1 -E 'Parse Error|Compile Error' | grep -vE '^--$|depended scripts' | sort -u)
+d=$(python3 tools/dangling.py --self-test && find game tests -name '*.gd' -not -path '*/.godot/*' -print0 | xargs -0 python3 tools/dangling.py) || { echo "$d"; echo "gdcheck FAIL"; exit 1; }          # an else that hangs on the wrong if compiles without a word
 [ -z "$out" ] && { echo "gdcheck PASS"; exit 0; }
 echo "$out"; echo "gdcheck FAIL"; exit 1

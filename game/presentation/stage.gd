@@ -2,11 +2,20 @@ class_name Stage
 extends Node3D
 ## Court surface, light and the baked surroundings of one court (tools/pipeline/env.py).
 const COURTS := {
-	"macau": {"name": "舊城街場", "sub": "黃昏騎樓", "sun": Color("ffe2bd"), "energy": 1.0, "top": Color("4a6aa8"), "mid": Color("ee9a78"), "low": Color("ffd08a"), "cloud": Color("ffc9a8"), "lit": Color("fff0d8"), "shade": Color("7d749c"), "stars": 0.0, "ground": "paving"},
-	"harbor": {"name": "海旁碼頭", "sub": "夜燈貨櫃", "sun": Color("e8f0ff"), "energy": 0.95, "top": Color("0e1738"), "mid": Color("24346b"), "low": Color("5a4a86"), "cloud": Color("36467e"), "lit": Color("e2ecff"), "shade": Color("5a6aa0"), "stars": 0.8, "ground": "deck"},
-	"rooftop": {"name": "天台球場", "sub": "清晨高樓", "sun": Color("fff6e4"), "energy": 1.05, "top": Color("3f8fd0"), "mid": Color("9fd4ea"), "low": Color("fff0cf"), "cloud": Color("ffffff"), "lit": Color("fffaf0"), "shade": Color("8f9cc0"), "stars": 0.0, "ground": "tiles"}}
+	"macau": {"bloom": 0.0, "led": Color("ffa12e"), "rim": Color("ffcf8a"), "name": "舊城街場", "sub": "黃昏騎樓", "sun": Color("ffe2bd"), "energy": 1.0, "top": Color("4a6aa8"), "mid": Color("ee9a78"), "low": Color("ffd08a"), "cloud": Color("ffc9a8"), "lit": Color("fff0d8"), "shade": Color("7d749c"), "stars": 0.0, "ground": "paving", "gloss": 0.30, "wet": 0.0},
+	"harbor": {"bloom": 0.90, "led": Color("4fe8dc"), "rim": Color("7fd0ff"), "name": "海旁碼頭", "sub": "夜燈貨櫃", "sun": Color("e8f0ff"), "energy": 0.95, "top": Color("0e1738"), "mid": Color("24346b"), "low": Color("5a4a86"), "cloud": Color("36467e"), "lit": Color("e2ecff"), "shade": Color("5a6aa0"), "stars": 0.8, "ground": "deck", "gloss": 0.55, "wet": 0.34},
+	"rooftop": {"bloom": 0.0, "led": Color("ff7a2a"), "rim": Color("fff0c8"), "name": "天台球場", "sub": "清晨高樓", "sun": Color("fff6e4"), "energy": 1.05, "top": Color("3f8fd0"), "mid": Color("9fd4ea"), "low": Color("fff0cf"), "cloud": Color("ffffff"), "lit": Color("fffaf0"), "shade": Color("8f9cc0"), "stars": 0.0, "ground": "tiles", "gloss": 0.26, "wet": 0.0}}
+static var now := "macau"                                  # the court that was built last; the hoop dresses for it
+static func pano(id: String) -> Texture2D: return load("res://assets/env/pano_%s.jpg" % id)
 var crowd_mat: ShaderMaterial
-var beat := 0.0
+var live_mat: ShaderMaterial
+var led_mat: ShaderMaterial
+var beat := 0.0                                            # how loud the crowd is, 0..1
+var clock := 0.0
+var led_t := 9.0
+var spots: Array = []                                      # heads of the crowd: a phone flashes there after a great play
+const SAYS := {"DUNK": 1, "THREE": 2, "BLOCK": 3, "STEAL": 4, "ANKLES": 5, "ULT": 6, "GAME_OVER": 7, "OOP": 8, "FIRE": 9}
+var burning := {}                            # teams that are on fire: nobody sits down (Hype)
 
 static func _mesh(path: String) -> Dictionary:
 	var b := FileAccess.get_file_as_bytes(path); assert(b.slice(0, 4).get_string_from_ascii() == "STG1")
@@ -17,7 +26,10 @@ static func _mesh(path: String) -> Dictionary:
 		var c := PackedColorArray(); c.resize(nv); var q := o + int(s.c)
 		for i in nv: c[i] = Color8(b[q + i * 4], b[q + i * 4 + 1], b[q + i * 4 + 2])
 		a[Mesh.ARRAY_COLOR] = c; a[Mesh.ARRAY_INDEX] = b.slice(o + int(s.i), o + int(s.i) + int(s.ni) * 4).to_int32_array()
-		var m := ArrayMesh.new(); m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a); out[k] = m
+		var how := 0
+		if s.has("x"): a[Mesh.ARRAY_CUSTOM0] = b.slice(o + int(s.x), o + int(s.x) + nv * 12).to_float32_array(); how = Mesh.ARRAY_CUSTOM_RGB_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT
+		var m := ArrayMesh.new(); m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a, [], {}, how); out[k] = m
+	out["spots"] = hd.get("spots", []).map(func(q: Array) -> Vector3: return Vector3(q[0], q[1], q[2]))
 	return out
 static func _sm(path: String, p := {}) -> ShaderMaterial:
 	var m := ShaderMaterial.new(); m.shader = load("res://shaders/%s.gdshader" % path)
@@ -33,18 +45,40 @@ static func chain() -> ImageTexture:                          # chain-link patte
 
 func build(id := "macau") -> Stage:
 	if not COURTS.has(id): id = "macau"
-	var C: Dictionary = COURTS[id]
+	var C: Dictionary = COURTS[id]; now = id
 	var e := WorldEnvironment.new(); var env := Environment.new(); env.background_mode = Environment.BG_COLOR; env.background_color = C.mid
-	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR; env.ambient_light_color = Color("7f86b5"); env.ambient_light_energy = 0.75; e.environment = env; add_child(e)
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR; env.ambient_light_color = Color("7f86b5"); env.ambient_light_energy = 0.75; e.environment = env; if C.bloom > 0.0: e.add_to_group("air")          # by day it only washes the colours out
+	env.glow_intensity = C.bloom; env.glow_strength = 1.0; env.glow_bloom = 0.0; env.glow_hdr_threshold = 0.86; env.glow_hdr_scale = 2.0; env.glow_blend_mode = Environment.GLOW_BLEND_MODE_SCREEN; add_child(e)
 	var sun := DirectionalLight3D.new(); sun.rotation_degrees = Vector3(-38, 48, 0); sun.light_color = C.sun; sun.light_energy = 0.9 * C.energy; sun.shadow_enabled = true; sun.directional_shadow_max_distance = 34; sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL; sun.add_to_group("sun"); add_child(sun)
-	var pl := PlaneMesh.new(); pl.size = Vector2(18, 14.4); var g := {"lit": C.lit, "shade": C.shade}
-	var f := _inst(pl, _sm("ground", g.merged({"tex": load("res://assets/env/court_%s.jpg" % id)}))); f.position = Vector3(0, 0, 4.2)
+	var pl := PlaneMesh.new(); pl.size = Vector2(18, 14.4); var g := {"lit": C.lit, "shade": C.shade, "pano": pano(id), "grain": load("res://assets/env/grain.jpg")}
+	var f := _inst(pl, _sm("ground", g.merged({"tex": load("res://assets/env/court_%s.jpg" % id), "gloss": C.gloss, "wet": C.wet}))); f.position = Vector3(0, 0, 4.2)
 	var s := SphereMesh.new(); s.radius = 110; s.height = 220; s.radial_segments = 32; s.rings = 16; var sky := _inst(s, _sm("sky", {"top": C.top, "mid": C.mid, "low": C.low, "cloud": C.cloud, "stars": C.stars})); sky.position.y = -4.0; (sky.material_override as Material).render_priority = -10
 	var m := _mesh("res://assets/env/%s.stg" % id)
-	_inst(m.solid, _sm("env")); crowd_mat = _sm("env", {"bob": 1.0}); if m.has("crowd"): _inst(m.crowd, crowd_mat)
-	_inst(m.paving, _sm("ground", g.merged({"tex": load("res://assets/env/%s.jpg" % C.ground)})))
+	_inst(m.solid, _sm("env")); crowd_mat = _sm("crowd"); live_mat = _sm("live"); led_mat = _sm("led", {"rows": load("res://assets/env/led.png"), "col": C.led}); spots = m.spots
+	for k: Array in [["crowd", crowd_mat], ["live", live_mat], ["led", led_mat]]: _inst(m[k[0]], k[1]).custom_aabb = AABB(Vector3(-160, -5, -120), Vector3(320, 60, 160)) if k[0] == "live" else AABB()
+	if m.has("water"): _inst(m.water, _sm("water", {"pano": g.pano}))
+	_inst(m.paving, _sm("ground", g.merged({"tex": load("res://assets/env/%s.jpg" % C.ground), "gloss": C.gloss * 0.6, "wet": C.wet})))
 	var sg := StandardMaterial3D.new(); sg.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; sg.albedo_texture = load("res://assets/env/%s_signs.png" % id); sg.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR; _inst(m.signs, sg)
 	if m.has("fence"): var fe := StandardMaterial3D.new(); fe.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; fe.albedo_texture = chain(); fe.vertex_color_use_as_albedo = true; fe.vertex_color_is_srgb = true; fe.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; fe.cull_mode = BaseMaterial3D.CULL_DISABLED; _inst(m.fence, fe)
 	return self
 func cheer(v: float) -> void: beat = maxf(beat, v)
-func _process(dt: float) -> void: beat *= exp(-dt * 0.9); if crowd_mat: crowd_mat.set_shader_parameter("beat", beat)
+## What happened on the court, for the people and the board round it.
+func event(e: Dictionary) -> void:
+	var k: String = e.type; var v := 0.0
+	match k:
+		"BASKET": v = 1.0 if e.get("kind", 0) == PlayerSim.Act.DUNK or Hype.is_three(e) else 0.5; k = "THREE" if Hype.is_three(e) else ""
+		"GAME_OVER": v = 1.0
+		"CATCH": if e.get("st", "") == "oop": v = 0.75; k = "OOP"
+		"BLOCK", "ANKLES": v = 0.8
+		"DUNK": v = 1.0 if led_t < 0.6 else 0.9; k = "" if led_t < 0.6 else k          # the board has just said what kind of a dunk this is
+		"STEAL": v = 0.35
+		"ULT": v = 0.45
+		"FIRE": v = 1.0; burning[e.team] = true
+		"FIRE_END": burning.erase(e.team)
+	if v > 0.0: cheer(v)
+	if SAYS.has(k) and led_mat: led_t = 0.0; led_mat.set_shader_parameter("row", float(SAYS[k]))
+func _process(dt: float) -> void:
+	beat = maxf(beat * exp(-dt * 0.75), 0.0 if burning.is_empty() else 0.55); clock += dt; led_t += dt
+	if crowd_mat == null: return
+	crowd_mat.set_shader_parameter("beat", beat); crowd_mat.set_shader_parameter("idle", clock); live_mat.set_shader_parameter("gust", beat); led_mat.set_shader_parameter("since", led_t)
+	if led_t > 2.4 and led_t - dt <= 2.4: led_mat.set_shader_parameter("row", 0.0)

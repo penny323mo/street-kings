@@ -25,6 +25,7 @@ func _ready() -> void:
 func _fit() -> void: size = get_viewport_rect().size
 func bind(r: MatchRunner, v: MatchView) -> void:
 	run = r; view = v; r.happened.connect(_on)
+	if r.sim.house != "" and r.human >= 0: pop(Tx.s("house." + r.sim.house), Tx.s("house_d." + r.sim.house), Kit.GOLD, true, 5.0)
 
 func pop(text: String, sub := "", col := Kit.MIST, big := false, dur := 1.5) -> void:
 	pops.append({"t": 0.0, "d": dur, "text": text, "sub": sub, "col": col, "big": big})
@@ -39,19 +40,25 @@ func _on(e: Dictionary) -> void:
 		"BASKET":
 			bump[e.team] = 1.0
 			if e.has("loose"): pop(Tx.s("pop.basket"), "", Kit.TEAM[e.team]); return
+			if e.get("style", false): _tag(e.who, Tx.s("pop.style"), Kit.GOLD)
 			var sub := Tx.s("pop.scorer", [_name(e.who), e.pts]) if e.assist < 0 else Tx.s("pop.assist", [_name(e.who), e.pts, _name(e.assist)])
-			if e.kind == PlayerSim.Act.DUNK: pop(Tx.s("pop.dunk"), sub, Kit.TEAM[e.team], true)
-			elif e.pts >= 3: pop(Tx.s("pop.three"), sub, Kit.TEAM[e.team], true)
+			if e.get("oop", false): pop(Tx.s("pop.oop"), sub, Kit.GOLD, true, 1.8)
+			elif e.get("put", false): pop(Tx.s("pop.put_dunk") if e.kind == PlayerSim.Act.DUNK else Tx.s("pop.tip_in"), sub, Kit.TEAM[e.team], e.kind == PlayerSim.Act.DUNK)
+			elif e.get("st", "") == "hook": pop(Tx.s("pop.hook"), sub, Kit.TEAM[e.team])
+			elif e.kind == PlayerSim.Act.DUNK: pop(Tx.s("pop.dunk"), sub, Kit.TEAM[e.team], true)
+			elif Hype.is_three(e): pop(Tx.s("pop.three"), sub, Kit.TEAM[e.team], true)
 			elif e.kind == PlayerSim.Act.LAYUP: pop(Tx.s("pop.clutch") if e.get("clutch", false) else Tx.s("pop.layup"), sub, Kit.TEAM[e.team])
 			else: pop(Tx.s("pop.swish") if e.swish else Tx.s("pop.basket"), sub, Kit.TEAM[e.team])
 		"SHOT": if e.who == me: timing = {"t": 0.0, "tc": e.tc, "ms": e.ms, "c": e.c, "far": run.sim.shot.get("d", 0.0) > 7.4, "weak": e.tc != 0 and e.get("rate", 99.0) < 65.0}
-		"BLOCK": pop(Tx.s("pop.block"), _name(e.who), Kit.TEAM[s.players[e.who].team], true, 1.1)
+		"BLOCK": pop(Tx.s("pop.pin") if e.get("st", "") == "pin" else Tx.s("pop.grab") if e.get("st", "") == "grab" else Tx.s("pop.block"), _name(e.who), Kit.TEAM[s.players[e.who].team], true, 1.1)
 		"MOVE": if e.who == me and e.get("chain", 1) >= 2: _tag(me, (Tx.s("tag_.combo", [e.chain]) if not e.get("sig", false) else Tx.s("move." + PlayerSim.Act.keys()[e.act]) + "  " + Tx.s("tag_.combo", [e.chain])), Kit.GOLD)
 		"ULT": cut = {"t": 0.0, "d": 0.95 if e.who == me else 0.70, "text": Tx.s("ult." + e.kind), "sub": _name(e.who), "col": Fx.ULT_COL[e.kind]}; pops.clear()
 		"ENERGY_FULL": if e.who == me: _tag(me, Tx.s("tag_.full"), Kit.GOLD)
 		"MARKED": _tag(e.who, Tx.s("tag_.marked"), Fx.ULT_COL.gift)
 		"CATCH": if e.who == me and e.get("feed", 0.0) > 0.55 and s.players[me].pos.length() < 8.2 and s.cleared: _tag(me, Tx.s("tag_.fed"), Kit.TEAL)
-		"STEAL": _tag(e.who, Tx.s("tag_.steal"), Kit.GOLD)
+		"STEAL": if s.house != "lock": _tag(e.who, Tx.s("tag_.steal"), Kit.GOLD)
+		"STOP_POINT": bump[e.team] = 1.0; _tag(e.who, Tx.s("pop.stop"), Kit.GOLD)
+		"FIRE": pop(Tx.s("pop.fire"), Tx.s("pop.fire_d", [names[e.team]]), Kit.ORANGE, true, 2.2)
 		"ANKLES": pop(Tx.s("pop.ankles"), _name(e.who), Kit.GOLD, true, 1.1)
 		"AND_ONE": pop(Tx.s("pop.and_one"), Tx.s("plus", [1]), Kit.GOLD, true)
 		"FOUL": pop(Tx.s("pop.foul"), Tx.s("pop.foul_n", [_name(e.who), e.count]), Kit.MIST)
@@ -116,10 +123,13 @@ func _score() -> void:
 		Kit.panel(self, r, Color(Kit.INK, 0.95), 0.25 * -sg if false else 0.25); Kit.panel(self, Rect2(r.position + Vector2(0 if t == 0 else 196, 0), Vector2(22 if t == 0 else 10, 50)), Kit.TEAM[t], 0.25)
 		Kit.text(self, names[t], Vector2(r.get_center().x + sg * 30, r.get_center().y), 20, Kit.MIST, null, 1, 0, Kit.INK, 116.0)
 		var big := int(38 + 14 * bump[t]); Kit.text(self, str(m.score[t]), Vector2(r.get_center().x - sg * 60, r.get_center().y + 1), big, Kit.GOLD if bump[t] > 0.0 else Color.WHITE, Kit.num)
+		var hw := 172.0; var hr := Rect2(r.position.x + (24 if t == 0 else 6), r.end.y - 6, hw, 5); var hot: bool = m.fire[t] > 0; var hv: float = m.fire[t] / float(Hype.TICKS) if hot else m.hype[t] / Hype.FULL          # momentum
+		draw_rect(hr, Color(1, 1, 1, 0.14)); draw_rect(Rect2(hr.position, Vector2(hw * hv, 5)), Kit.ORANGE.lerp(Color.WHITE, 0.35 + 0.35 * sin(Time.get_ticks_msec() * 0.018)) if hot else Kit.GOLD)
 		for f in mini(m.fouls[t], 5): draw_circle(Vector2(r.position.x + 40 + f * 11, r.end.y + 9), 3.6, Kit.RED if m.fouls[t] >= 5 else Kit.GOLD)
 	var k := Rect2(c - 62, y - 4, 124, 58); Kit.panel(self, k, Kit.MIST, 0.25)
 	Kit.text(self, Tx.s("hud.overtime") if m.overtime else clock_text(m.clock), k.get_center() + Vector2(0, -7), 32 if not m.overtime else 24, Kit.INK, Kit.num if not m.overtime else Kit.bold)
 	Kit.text(self, Tx.s("first_to", [m.target]) if m.target > 0 else Tx.s("hud.timed"), k.get_center() + Vector2(0, 18), 12, Color(Kit.INK, 0.7))
+	if m.house != "": var hc := Rect2(c + 164, y + 54, 104, 24); Kit.panel(self, hc, Kit.GOLD, 0.25); Kit.text(self, Tx.s("house." + m.house), hc.get_center(), 16, Kit.INK, null, 1, 0, Kit.INK, 96.0)
 	if m.use_shot_clock and m.phase == MatchSim.Phase.LIVE:
 		var sc := m.shot_clock; var hot := sc <= 4.0; var q := Rect2(c - 28, y + 60, 56, 34); Kit.panel(self, q, Kit.RED if hot else Color(Kit.INK, 0.85), 0.25)
 		Kit.text(self, str(ceili(sc)), q.get_center(), 27 if not hot else 30, Color.WHITE, Kit.num)

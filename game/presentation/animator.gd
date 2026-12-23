@@ -55,6 +55,7 @@ var drib := 1                              # the hand that dribbled last
 var hang_n := 0.0                           # ticks this dunk hangs on the rim
 var dunk_t := 0.0                           # dunk clock that keeps running while the simulation holds the player on the rim
 const HANG := Vector3(0.55, -0.85, -0.15)   # down and out, where a real elbow hangs
+var round_ := false                          # a pass behind the back: the elbow has to be out and back in a quarter of a second
 var pole := [HANG, HANG]                    # where each elbow points (outwards, up, forwards): over the head it goes out, behind the back it trails
 var floor_s := 0.0                          # vertical shift that keeps the lower sole on the ground
 var low_s := 0.0                            # extra bend of the knees when a low dribble is out of reach
@@ -161,6 +162,10 @@ func _action(p: PlayerSim, t: float) -> String:
 		Act.BLOCK, Act.REBOUND:
 			var m: Dictionary = ClipLib.clips.jump.marks; var up := float(PlayerSim.LOAD); var land := up + _air(p.hop_h())
 			land_from = {"c": "jump", "ev": [[0, 0.08], [up * 0.40, m.set], [up, m.takeoff], [up + (land - up) * 0.5, m.top], [land, m.land], [land + 18, 0.98]], "t": t}
+		Act.CATCH:
+			if not p.air or q.get("st", "") != "jump": return ""
+			var m: Dictionary = ClipLib.clips.jump.marks; var land := _air(0.14)
+			land_from = {"c": "jump", "ev": [[0, lerpf(m.set, m.takeoff, 0.6)], [land * 0.5, lerpf(m.takeoff, m.top, 0.7)], [land, m.land], [land + 18, 0.98]], "t": t}
 		Act.LAND:
 			if land_from.is_empty(): return ""
 			var ev: Array = land_from.ev
@@ -204,7 +209,7 @@ func update(m: MatchSim, p: PlayerSim, pos: Vector3, face: float, ball: Vector3,
 	_feet(p, pos, dt)
 	hip_seen = gp[0].y - pos.y; _arms(m, p, pos, face, ball, dt, has)
 	for i in 2: holds[i] = has and ik_w[i] > 0.85 and (m.bstate != MatchSim.B.DRIBBLE or gp[8 if i == 0 else 12].distance_to(ball) < 0.34)
-	joints.top = 13.5 if p.act in [Act.PASS, Act.CATCH, Act.BLOCK, Act.LAND] else 7.8 if p.act == Act.LAYUP else 8.4; joints.solve(self, dt, holds)
+	joints.top = 13.5 if p.act in [Act.PASS, Act.CATCH, Act.BLOCK, Act.LAND] else 7.8 if p.act == Act.LAYUP else 8.4; joints.front = move_toward(joints.front, 0.06 if p.act == Act.REBOUND else -0.03, dt * 1.5); joints.solve(self, dt, holds)
 	var deep := joints.ball_in(ball) if has else -0.04          # a man with the ball at his chest stands up behind it
 	upright = clampf(upright + minf(deep * 170.0, 9.0) * dt, 0.0, 0.95) if deep > 0.0 else upright * exp(-dt * (6.0 if not has else 2.0 if deep <= -0.039 else 0.0))
 	if p.act == Act.PASS: var bow := asin(clampf((g[2] * Vector3.UP).dot(Vector3(sin(face), 0, cos(face))), -1.0, 1.0)); upright = clampf(upright + clampf(bow - 0.38, 0.0, 0.10) * 90.0 * dt, 0.0, 0.95)          # nobody passes with his nose on the floor
@@ -233,7 +238,8 @@ func _body(m: MatchSim, p: PlayerSim, pos: Vector3, face: float, ball: Vector3, 
 	var taking: bool = m.passing.get("to", -1) == p.id and m.bstate == MatchSim.B.PASS and ball.distance_to(pos) < 5.0 or has and own_t < 0.22
 	var to_ball := wrapf(atan2(bd.x, bd.z) - face, -PI, PI) if Vector2(bd.x, bd.z).length() > 0.12 else 0.0
 	twist = lerpf(twist, clampf(to_ball, -0.75, 0.75) * (1.0 if taking else claim), 1.0 - exp(-dt * 13.0))          # the chest turns to the ball, so the arms do not have to go behind it
-	pose[1] = Quaternion(Vector3.UP, twist) * Quaternion(Vector3(1, 0, 0), scoop * 0.75) * tilt * pose[1]
+	var own := pose[1] * pose[2]; var turned := wrapf(2.0 * atan2(own.y, own.w), -PI, PI); var turn_ := clampf(turned + twist, minf(turned, -0.78), maxf(turned, 0.78)) - turned          # on top of a move that turns him already: 45 degrees together
+	pose[1] = Quaternion(Vector3.UP, turn_) * Quaternion(Vector3(1, 0, 0), scoop * 0.75) * tilt * pose[1]
 	if upright > 0.001: pose[1] = Quaternion(Vector3.RIGHT, -upright) * pose[1]
 	var dn := floored(p, al); if dn > 0.0: pose[0] = pose[0].slerp(Quaternion.IDENTITY, dn * 0.8); pose[1] = pose[1].slerp(Quaternion(Vector3(1, 0, 0), -0.55), dn); pose[2] = pose[2].slerp(Quaternion(Vector3(1, 0, 0), 0.25), dn)
 	knees_w = move_toward(knees_w, 1.0 if p.act == Act.FALL else 0.0, dt * (8.0 if p.act == Act.FALL else 5.0))
@@ -247,6 +253,7 @@ func _body(m: MatchSim, p: PlayerSim, pos: Vector3, face: float, ball: Vector3, 
 	_flight(p, dt)
 	var target := ball
 	if has: target = Vector3(0, 2.6, 0) if p.act in [Act.SHOT, Act.LAYUP, Act.DUNK, Act.PUMP] else Vector3(0, 1.6, 2.0)
+	if p.act == Act.PASS and p.info.get("st", "") == "nolook": var away: float = p.info.get("s", 1.0); target = pos + Vector3(sin(face), 0, cos(face)) * 3.0 + Vector3(cos(face), 0, -sin(face)) * away * 2.4 + Vector3.UP * 1.7          # his eyes sell the other side
 	if m.phase == MatchSim.Phase.OVER: target = pos + Vector3(0, 1.6, 6)
 	var d := target - pos - Vector3(0, model.height * 0.92, 0)
 	var yaw := clampf(wrapf(atan2(d.x, d.z) - face, -PI, PI), -1.15, 1.15); var pitch := clampf(-atan2(d.y, Vector2(d.x, d.z).length()), -0.7, 0.45)
@@ -254,7 +261,8 @@ func _body(m: MatchSim, p: PlayerSim, pos: Vector3, face: float, ball: Vector3, 
 
 ## What the body does in the air on each finish (CR-026 R7): [chest forward, lean to the ball side, chest turn to the ball side, thigh up and knee bend on the ball side, the same on the other side], rad.
 const FLIGHT := {"overhand": [-0.05, 0.05, -0.15, 1.05, 1.45, -0.10, 0.30], "finger": [-0.08, -0.12, -0.40, 1.40, 1.60, -0.30, 0.20], "scoop": [0.34, 0.34, 0.45, 0.30, 0.70, -0.55, 1.10], "power": [0.10, 0.0, 0.0, 0.95, 1.50, 0.95, 1.50],
-	"spin": [0.16, 0.0, 0.0, 0.85, 1.75, 0.60, 1.60], "floater": [-0.10, 0.0, -0.10, 0.75, 1.05, 0.10, 0.70], "lay_reverse": [-0.30, 0.20, 0.35, 0.10, 1.25, -0.35, 0.95],
+	"spin": [0.16, 0.0, 0.0, 0.85, 1.75, 0.60, 1.60], "floater": [-0.10, 0.0, -0.10, 0.75, 1.05, 0.10, 0.70], "hook": [0.02, -0.14, 0.0, 1.05, 1.45, -0.10, 0.35], "tip": [-0.10, 0.0, 0.0, 0.25, 0.90, 0.05, 0.60],
+	"lay_reverse": [-0.30, 0.20, 0.35, 0.10, 1.25, -0.35, 0.95],
 	"one": [-0.10, 0.10, -0.25, 1.15, 1.60, -0.20, 0.45], "two": [-0.26, 0.0, 0.0, 0.15, 1.45, 0.15, 1.45], "tomahawk": [-0.42, 0.10, 0.35, 1.05, 1.70, -0.45, 0.80], "windmill": [-0.16, 0.22, 0.45, 1.10, 0.70, -0.75, 0.95],
 	"spin360": [0.12, 0.0, 0.0, 1.10, 1.95, 1.10, 1.95], "reverse": [-0.40, 0.0, 0.0, 0.0, 1.55, 0.0, 1.55], "pump": [0.05, 0.0, 0.0, 1.25, 1.95, 1.25, 1.95]}
 var fly := 0.0
@@ -404,7 +412,7 @@ func _ik(a: int, target: Vector3, w: float, axis: Vector3) -> void:
 			was = Quaternion(root * (elbow_u[e0] as Vector3), u) * was; was -= u * was.dot(u)          # it is carried along with the arm: no flip when the hand passes over the head
 			was = was.lerp(near.normalized(), smoothstep(0.15, 0.45, near.length()))
 			if was.length() > 0.05:
-				was = was.normalized(); var turn := was.signed_angle_to(bend, u); bend = was.rotated(u, clampf(turn * (1.0 - exp(-fdt * 14.0)), -fdt * 8.0, fdt * 8.0))
+				was = was.normalized(); var turn := was.signed_angle_to(bend, u); bend = was.rotated(u, clampf(turn * (1.0 - exp(-fdt * (24.0 if round_ else 14.0))), -fdt * (12.0 if round_ else 8.0), fdt * (12.0 if round_ else 8.0)))
 		if w < 0.3: var bl := clip.lerp(bend, w / 0.3); bend = bl.normalized() if bl.length() > 0.1 else bend          # letting go: the elbow is back with the clip before the hand is
 		elbow[e0] = root.inverse() * bend; elbow_u[e0] = root.inverse() * u
 	var ca := clampf((la * la + l * l - lb * lb) / (2.0 * la * l), -1.0, 1.0)
@@ -432,6 +440,7 @@ func _arms(m: MatchSim, p: PlayerSim, pos: Vector3, face: float, ball: Vector3, 
 	var spun := Quaternion(Vector3.UP, wrapf(face - face_l, -PI, PI) if face_l < 1e6 else 0.0); face_l = face; low_s *= exp(-dt * 3.0)
 	if has and m.bstate == MatchSim.B.DRIBBLE: hold_t = 0.0; drib = m.db.hand
 	else: hold_t += dt
+	round_ = p.act == Act.PASS and p.info.get("st", "") == "behind"
 	pole.fill(Vector3(0.90, -0.25, 0.20) if p.act == Act.DUNK and p.t > p.info.takeoff else HANG)
 	if not p.air and (ball.y - pos.y > p.data.height * 0.70) and (p.act == Act.CATCH and has or m.passing.get("to", -1) == p.id and m.bstate == MatchSim.B.PASS): pole.fill(Vector3(0.75, -0.35, 0.60))          # a high ball is taken with the elbows in front of the face, not behind the ears
 	for k in 2:                                           # 0 left, 1 right
@@ -466,17 +475,27 @@ func _arms(m: MatchSim, p: PlayerSim, pos: Vector3, face: float, ball: Vector3, 
 				var u := clampf((p.t - 6) / 12.0, 0.0, 1.0)
 				if k == 1: n = (-rt * (1.0 - u) + (fw * 0.72 + Vector3.UP * 0.7) * u).normalized(); f = (Vector3.UP * 0.9 - fw * 0.5 * u + fw * 0.4 * (1.0 - u)).normalized()
 			elif ready and one:
-				if sg == sd and p.act == Act.LAYUP and st in ["overhand", "spin", "floater"]: n = (fw * 0.85 + Vector3.UP * 0.35).normalized(); f = (Vector3.UP * 0.85 - fw * 0.15).normalized()          # the hand behind the ball
+				if sg == sd and p.act == Act.LAYUP and st == "hook": var hd := Vector3(-pos.x, 0, -pos.z).normalized(); n = (hd * 0.55 + Vector3.UP * 0.75).normalized(); f = (Vector3.UP * 0.8 + hd * 0.2 + rt * sg * 0.3).normalized()          # under the ball, over the head, the wrist sends it to the ring
+				elif sg == sd and p.act == Act.LAYUP and st in ["overhand", "spin", "floater", "tip"]: n = (fw * 0.85 + Vector3.UP * 0.35).normalized(); f = (Vector3.UP * 0.85 - fw * 0.15).normalized()          # the hand behind the ball
 				elif sg == sd: n = (fw * 0.5 + Vector3.UP).normalized() if p.act == Act.LAYUP else (fw * 0.75 + Vector3.DOWN * 0.45).normalized(); f = (Vector3.UP * 0.7 + fw * 0.6).normalized() if p.act == Act.LAYUP else (Vector3.UP * 0.6 + fw * 0.8).normalized()
+				elif st == "hook": w = 0.75; var hd := Vector3(-pos.x, 0, -pos.z).normalized(); c = pos + hd * 0.34 + Vector3.UP * p.data.height * 0.70; n = hd; f = (Vector3.UP + rt * sg * 0.4).normalized()          # the other arm keeps the man off
 				else: w = 1.0 if p.info.has("ct") and p.t < p.info.ct + 11 else 0.0          # a ball that changes hands in the air is in both for a moment
+			elif p.act == Act.PASS: var h_ := _pass_hand(p, k, sg, fw, rt); w = h_[0]; n = h_[1]; f = h_[2]
+			elif p.act == Act.CATCH and st == "one" and sg != p.info.get("s", 1.0): w = smoothstep(0.04, 0.20, own_t)          # taken in one hand, the other joins
 			elif ready: n = (-rt * sg * 0.6 + fw * 0.5).normalized(); f = (Vector3.UP + fw * 0.5).normalized()
 		elif p.act == Act.FALL: var dn := floored(p, al); w = dn; c = pos - fw * 0.52 + rt * 0.34 * sg + Vector3.UP * 0.06; n = Vector3.DOWN; f = (-fw * 0.4 + rt * sg).normalized(); fast = 14.0; pole[k] = Vector3(0.6, 0.2, -0.8)
 		elif p.act == Act.SHOT and p.info.get("done", false) or p.act == Act.LAND and land_from.get("c", "") == "shot" and p.t < 2:
 			w = 0.9; c = pos + fw * (0.42 if k == 1 else 0.36) + rt * (0.12 if k == 1 else -0.24) + Vector3.UP * (p.reach - (0.05 if k == 1 else 0.05 + 0.55 * smoothstep(0.0, 14.0, p.t - float(p.info.get("rel", 24))))); n = (fw * 0.8 + Vector3.DOWN * 0.5).normalized(); f = (fw * 0.8 + Vector3.DOWN * 0.1).normalized(); cr = 0.45
+		elif p.act in [Act.LAYUP, Act.DUNK] and p.info.has("oop") and not p.info.get("lost", false):          # on his way up to a high pass: he runs with his arms, then both hands go to where the ball will be
+			var go: int = p.info.takeoff; var up := smoothstep(float(go) - 6.0, float(go) + 6.0, p.t + al); w = up; c = (pos + fw * 0.30 + rt * 0.12 * sg + Vector3.UP * (p.reach - 0.10)).lerp(_front(ball, pos, face), smoothstep(1.3, 0.5, ball.distance_to(pos + fw * 0.30 + Vector3.UP * p.reach))); n = (-rt * sg + fw * 0.2).normalized(); f = Vector3.UP; fast = 20.0
 		elif p.act == Act.LAYUP and p.info.get("lost", false) and p.air: w = 0.7 * smoothstep(20.0, 6.0, p.t - p.info.rel) if sg == p.info.side or p.info.get("st", "") == "power" else 0.0; c = pos + fw * 0.40 + rt * 0.14 * sg + Vector3.UP * p.reach; n = (Vector3.UP + fw * 0.4).normalized(); f = (fw + Vector3.UP * 0.4).normalized()
 		elif p.act == Act.DUNK and p.info.has("hang"):
 			w = 1.0 if p.info.get("two", false) or sg == p.info.side else 0.0; c = Vector3(0, Court.HOOP_Y, 0) - fw * 0.225 + rt * 0.09 * sg; n = (fw + Vector3.DOWN * 0.3).normalized(); f = (Vector3.UP * 0.8 + fw * 0.6).normalized(); cr = 1.1; fast = 60.0
-		elif p.act == Act.PASS and p.t >= 7: w = 0.85; c = pos + fw * 0.62 + rt * 0.16 * sg + Vector3.UP * p.data.height * 0.76; n = (fw * 0.6 - rt * sg * 0.3 + Vector3.DOWN * 0.5).normalized(); f = (fw + Vector3.DOWN * 0.1).normalized()
+		elif p.act == Act.PASS and p.t >= p.info.get("rel", 7) and p.info.get("st", "chest") != "chest": var h_ := _pass_after(p, sg, pos, fw, rt); w = h_[0]; c = h_[1]; n = h_[2]; f = h_[3]; pole[k] = Vector3(0.90, 0.20, -0.40) if p.info.st == "behind" else pole[k]
+		elif p.act == Act.PASS and p.t >= p.info.get("rel", 7): w = 0.85; c = pos + fw * 0.62 + rt * 0.16 * sg + Vector3.UP * p.data.height * 0.76; n = (fw * 0.6 - rt * sg * 0.3 + Vector3.DOWN * 0.5).normalized(); f = (fw + Vector3.DOWN * 0.1).normalized()
+		elif p.act == Act.BLOCK and p.info.get("st", "") == "swat" and k == 1:          # through the ball, across and down
+			var v := clampf((p.t + al - p.info.hit) / 9.0, 0.0, 1.0); w = 1.0 - 0.4 * smoothstep(0.7, 1.0, v); c = pos + fw * lerpf(0.34, 0.50, v) - rt * lerpf(-0.08, 0.42, v) + Vector3.UP * (p.reach - 0.62 * v * v); n = (fw * 0.6 - rt * v + Vector3.DOWN * 0.5 * v).normalized(); f = (Vector3.UP * (1.0 - v) + fw * 0.7 * v - rt * 0.5 * v + Vector3.UP * 0.1).normalized()
+		elif p.act == Act.BLOCK and p.info.get("st", "") == "pin" and p.t - p.info.hit < 14: w = 1.0 if k == 1 else 0.7; c = pos + fw * 0.46 + rt * 0.13 * sg + Vector3.UP * (p.reach - (0.02 if k == 1 else 0.20)); n = fw; f = (Vector3.UP + rt * 0.15 * sg).normalized()          # flat against the glass
 		elif p.act == Act.BLOCK and p.t > 2: w = 1.0 if k == 1 else 0.35; c = pos + fw * 0.30 + rt * 0.08 * sg + Vector3.UP * (p.reach - (0.0 if k == 1 else 0.35)); n = (fw + Vector3.DOWN * 0.2).normalized(); f = (Vector3.UP + fw * 0.2).normalized()
 		elif p.act == Act.REBOUND and p.t > 2: w = 1.0; c = pos + fw * 0.26 + rt * 0.14 * sg + Vector3.UP * (p.reach - 0.02); n = (fw * 0.4 - rt * sg).normalized(); f = Vector3.UP
 		elif p.act == Act.LAND and land_from.get("c", "") == "jump": w = 0.85; c = pos + fw * 0.44 + rt * 0.30 * sg + Vector3.UP * p.data.height * lerpf(1.02, 0.62, smoothstep(0.0, 9.0, p.t + al)); n = (fw * 0.5 + Vector3.DOWN).normalized(); f = (fw + Vector3.UP * 0.3).normalized()          # the arms come down in front of him, not over the crown
@@ -489,7 +508,8 @@ func _arms(m: MatchSim, p: PlayerSim, pos: Vector3, face: float, ball: Vector3, 
 		elif p.stance: w = 0.65; c = pos + fw * 0.34 + rt * 0.52 * sg + Vector3.UP * p.data.height * (0.62 if k == 0 else 0.50); n = (fw - rt * sg * 0.2).normalized(); f = (rt * sg * 0.7 + Vector3.UP * 0.7).normalized(); fast = 10.0
 		elif m.passing.get("to", -1) == p.id and m.bstate == MatchSim.B.PASS:
 			var meet := smoothstep(3.6, 1.7, ball.distance_to(pos + Vector3.UP * p.data.height * 0.7))          # the hands go to meet the ball
-			w = 0.9 + 0.1 * meet; c = (pos + fw * 0.42 + rt * 0.13 * sg + Vector3.UP * p.data.height * 0.72).lerp(_front(ball, pos, face), meet); n = (fw * (1.0 - meet) - rt * sg * (0.4 + meet)).normalized(); f = (Vector3.UP + fw * meet).normalized(); fast = 12.0 + 22.0 * meet
+			var lat := (ball - pos).dot(rt); var far_ := smoothstep(0.30, 0.46, absf(lat)) * meet if lat * sg < 0.0 else 0.0          # a wide one is reached for with the near hand only
+			w = (0.9 + 0.1 * meet) * (1.0 - 0.75 * far_); c = (pos + fw * 0.42 + rt * 0.13 * sg + Vector3.UP * p.data.height * 0.72).lerp(_front(ball, pos, face), meet); n = (fw * (1.0 - meet) - rt * sg * (0.4 + meet)).normalized(); f = (Vector3.UP + fw * meet).normalized(); fast = 12.0 + 22.0 * meet
 		elif scoop > 0.25 and not has: w = scoop; c = ball if ball.distance_to(gp[a]) < 1.3 else pos + fw * 0.6 + rt * 0.15 * sg + Vector3.UP * 0.35; n = (-rt * sg + Vector3.DOWN * 0.3).normalized(); f = (fw + Vector3.DOWN * 0.5).normalized(); fast = 14.0
 		elif p.calling > 0 and m.offense == p.team and k == 1: free = true; w = 1.0; f = (Vector3.UP + fw * 0.34 + rt * 0.10 * sg).normalized(); c = _above(a, f, hs); n = fw; fast = 11.0
 		elif p.act == Act.CELEBRATE and sty.cele > 0:
@@ -541,6 +561,37 @@ func _arms(m: MatchSim, p: PlayerSim, pos: Vector3, face: float, ball: Vector3, 
 		else:                                                 # remember where the clip holds the elbow, so that taking over the arm starts from there
 			var arm := (gp[a + 2] - gp[a]).normalized(); var el := gp[a + 1] - gp[a]; el -= arm * el.dot(arm); var ri := g[0].inverse()
 			elbow[k] = ri * el.normalized() if el.length() > 0.004 else Vector3.ZERO; elbow_u[k] = ri * arm; elbow_v[k] = ri * (gp[a + 1] - gp[a]).normalized()
+
+## Hands on the ball before a pass leaves them: [weight, palm, fingers] (CR-028 F4).
+func _pass_hand(p: PlayerSim, k: int, sg: float, fw: Vector3, rt: Vector3) -> Array:
+	var u := clampf((p.t + al) / float(p.info.get("rel", 7)), 0.0, 1.0); var s: float = p.info.get("s", 1.0); var n := -rt * sg; var f := (fw * 0.55 + Vector3.UP * 0.75).normalized()
+	match p.info.get("st", "chest"):
+		"over": return [1.0, (fw * 0.35 - rt * sg).normalized(), (Vector3.UP - fw * 0.25).normalized()]
+		"one":
+			var to := (fw * 0.85 + rt * s * 0.55).normalized()
+			if sg == s: return [1.0, n.slerp(to, 0.85 * smoothstep(0.25, 1.0, u)).normalized(), (Vector3.UP * 0.8 + rt * s * 0.35).normalized()]
+			return [1.0 - smoothstep(0.55, 0.85, u), n, f]
+		"nolook": return [1.0 if sg != s else 1.0 - smoothstep(0.75, 1.0, u), n, f]
+		"behind":
+			if sg == s: return [1.0 - smoothstep(0.40, 0.62, u), n, f]
+			var a := Passing.round_back(p, u); var out := rt * sin(a) + fw * cos(a); var on := (rt * cos(a) - fw * sin(a)) * -s; var v := smoothstep(0.38, 0.80, u)          # the way it goes round him
+			pole[k] = (pole[k] as Vector3).lerp(Vector3(0.90, 0.20, -0.40), v); return [1.0, n.slerp((on * 0.55 - out * 0.65).normalized(), v).normalized(), f.slerp((on * 0.8 + Vector3.DOWN * 0.45).normalized(), v).normalized()]
+	return [1.0, n, f]
+
+## And after it: every pass is followed through in its own direction. [weight, place, palm, fingers]
+func _pass_after(p: PlayerSim, sg: float, pos: Vector3, fw: Vector3, rt: Vector3) -> Array:
+	var v := clampf((p.t + al - p.info.rel) / 11.0, 0.0, 1.0); var s: float = p.info.get("s", 1.0); var h: float = p.data.height
+	match p.info.st:
+		"over": return [0.9 * (1.0 - 0.5 * smoothstep(0.6, 1.0, v)), pos + fw * 0.58 + rt * 0.15 * sg + Vector3.UP * h * lerpf(1.0, 0.84, v), (fw * 0.6 + Vector3.DOWN * 0.6).normalized(), (fw + Vector3.UP * 0.15).normalized()]
+		"one":
+			var to := (fw * 0.85 + rt * s * 0.55).normalized()
+			if sg == s: return [0.95 * (1.0 - smoothstep(0.55, 1.0, v)), pos + to * 0.66 + rt * s * 0.10 + Vector3.UP * h * 0.75, (to * 0.4 + Vector3.DOWN).normalized(), to]
+			return [0.0, pos, fw, Vector3.UP]
+		"nolook":
+			var side := rt * s; if sg != s: return [0.9 * (1.0 - smoothstep(0.55, 1.0, v)), pos + side * 0.36 + fw * 0.30 + Vector3.UP * h * 0.66, (side * 0.4 + Vector3.DOWN).normalized(), side]
+			return [0.8 * (1.0 - smoothstep(0.45, 1.0, v)), pos + side * 0.66 + fw * 0.12 + Vector3.UP * h * 0.66, (side * 0.4 + Vector3.DOWN * 0.8).normalized(), side]
+	if sg == s: return [0.0, pos, fw, Vector3.UP]
+	return [0.95 * (1.0 - smoothstep(0.15, 0.7, v)), pos - fw * 0.33 + rt * s * 0.12 + Vector3.UP * h * 0.50, (fw * 0.6 + rt * s * 0.4).normalized(), (rt * s * 0.9 + Vector3.DOWN * 0.3).normalized()]
 
 func _write(dt: float) -> void:
 	var sk := model.skel; var inv := model.global_transform.basis.get_rotation_quaternion().inverse()
