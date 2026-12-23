@@ -123,6 +123,13 @@ func hand(up := true) -> Vector3:
 	var p := pos + fwd() * (0.28 if up else 0.42)
 	return Vector3(p.x, y + (reach if up else data.height * 0.62), p.y)
 
+## The same hand in the air: his body does not turn after the ball up there, his arm does, as fast and as far as a shoulder lets it (CR-044).
+const ARM_ROUND := 1.9                      # rad from the way he faces
+const ARM_RATE := 9.0                       # rad/s
+var arm := 0.0
+func swing(look: float) -> void: arm = move_toward(arm, clampf(wrapf(look - face, -PI, PI), -ARM_ROUND, ARM_ROUND), ARM_RATE * Court.TICK) if air else 0.0
+func hand_up() -> Vector3: var d := Court.dir(face + (arm if air else 0.0)); return Vector3(pos.x + d.x * 0.28, y + reach, pos.y + d.y * 0.28)
+
 func top_speed(has_ball: bool) -> float:
 	var v := vmax * (carry if has_ball else 1.0) * (1.0 - 0.06 * tired())
 	if not intent.sprint: v *= 0.72
@@ -136,6 +143,12 @@ func top_speed(has_ball: bool) -> float:
 const PUSH_0 := 1.35; const PUSH_1 := 0.35
 const SPIN_UP := 185.0                      # rad/s2
 var wv := 0.0                               # how fast he turns, rad/s
+const AIR_TURN := [1.4, 5.2]                # rad/s he can leave the floor with: a jump for the ball, a hop or a finish that is planned
+const FREE_TURN := [Act.CATCH, Act.LAYUP, Act.DUNK]
+const AIR_TRIM := 5.0                       # rad/s2: arms and legs swung the other way
+var aloft := false                          # was in the air a tick ago
+var chin := 0.0                             # 1: a rebound is held at the chin, elbows out, until he is back on his feet
+const CHIN_DOWN := 1.0 / 18.0
 var thud := 0.0
 var settle := 0
 ## Ground motion. want: desired velocity. Acceleration and braking are capped as a vector.
@@ -164,7 +177,11 @@ func motor(want: Vector2, look: float, turn := 14.0, brake := 11.2) -> void:
 		else: balance = minf(1.0, balance + 0.014)
 	var da := wrapf(look - face, -PI, PI)
 	if turn > 20.0: wv = 0.0; face = wrapf(face + clampf(da, -turn * dt, turn * dt), -PI, PI)                         # a spin move is thrown, not steered, and ends on the planted foot
+	elif air:                                             # the feet have given him the turn he leaves with; up there he can only trim it (CR-044)
+		var left := (vy + sqrt(maxf(vy * vy + 2.0 * Court.G * y, 0.0))) / Court.G; var goal := clampf(da / maxf(left * 0.9, 0.08), -AIR_TURN[1], AIR_TURN[1]) if act in FREE_TURN else clampf(da / maxf(left * 0.9, 0.08), -AIR_TURN[0], AIR_TURN[0])
+		wv = move_toward(wv, goal, AIR_TRIM * dt) if aloft else goal; face = wrapf(face + wv * dt, -PI, PI)
 	else: wv = move_toward(wv, signf(da) * minf(turn, absf(da) * 16.0), SPIN_UP * dt); face = wrapf(face + wv * dt, -PI, PI)
+	aloft = air; chin = 1.0 if act == Act.REBOUND else maxf(chin - CHIN_DOWN * (0.5 if act == Act.LAND else 1.0), 0.0)
 	if slow > 0: slow -= 1
 	var s := vel.length()
 	if intent.sprint and s > vmax * 0.6: stamina = maxf(0.0, stamina - 8.0 * dt)

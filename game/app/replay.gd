@@ -48,7 +48,7 @@ func best_side(m: Dictionary) -> Array:
 	var out := [SIDES[0] if int(m.tick) % 2 else SIDES[1], 0.0]
 	if path.is_empty() or not m.has("who"): return out
 	var low := hidden(m, out[0]) - 0.04
-	for up: float in [0.0, 1.5]:
+	for up: float in [0.0, 1.5, 2.6]:
 		for s: float in SIDES: var h := hidden(m, s, up) + 0.03 * up; if h < low - 0.005: low = h; out = [s, up]
 	return out
 func note(e: Dictionary, s: MatchSim) -> void:

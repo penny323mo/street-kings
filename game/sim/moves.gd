@@ -161,7 +161,7 @@ static func update(m: MatchSim, p: PlayerSim) -> void:
 		Act.CROSS, Act.BEHIND, Act.HESI, Act.SPIN, Act.STEPBACK, Act.LEGS, Act.INOUT, Act.HOP, Act.SIDE, Act.BULL, Act.POST: _dribble_move(m, p)
 		Act.STEAL: _steal(m, p)
 		Act.BLOCK, Act.REBOUND:
-			var look := Court.yaw(Court.flat(m.ball.pos) - p.pos)
+			var look := Court.yaw(Court.flat(m.ball.pos) - p.pos); p.swing(look)
 			if p.air: p.motor(p.vel, look)
 			else:
 				var go := _lunge(m, p); var keep := p.acc
@@ -174,6 +174,7 @@ static func update(m: MatchSim, p: PlayerSim) -> void:
 		Act.STUMBLE: p.motor(p.vel * 0.90, p.face)
 		Act.FALL: p.motor(p.vel * 0.90, p.face if p.t < 44 else Court.yaw(Court.flat(m.ball.pos) - p.pos), 5.0)          # turns to the play while he gets up
 		Act.CATCH: _locomotion(m, p, has)
+		Act.LAND: p.motor(p.vel * 0.85, p.face, 14.0, 7.5)          # he runs his landing out
 		_: p.motor(p.vel * 0.85, p.face)
 	if p.t >= p.act_len and not p.air: p.finish()
 

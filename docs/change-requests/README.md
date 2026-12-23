@@ -55,3 +55,4 @@ R1 原文保存在 commit `736e7ed`。以下同樣全部 **PROPOSED**。
 | CR-041 | [傳球的手臂和急停](CR-041-PASSES.md)（狀態：已實作，rc.21，待 Owner 確認） | ANIM-003 | 改模擬中的出手點：平衡和難度要重新量度 | 只改畫面，不改模擬 | 新增 `tests/passes.gd`（P1–P4），原有標準不變 |
 | CR-042 | [看得到按鍵後面的人；起步和轉向站得穩](CR-042-SEE-AND-STAND.md)（狀態：已實作，rc.22，待 Owner 確認） | INPUT、ANIM-003 | 移動鏡頭或縮小按鍵：角色會變小、按鍵更難按中 | 只改畫面 | 新增 `tests/steps.gd` 的 B5、B6 和 `tests/app_defects.gd` 的透視檢查，原有標準不變 |
 | CR-043 | [介面少做一半工；標記貼住頭頂；貼身不再重疊](CR-043-LIGHTER-OVERLAY.md)（狀態：已實作，rc.23，待 Owner 確認） | UI、ANIM-003、PERF | 隔格重畫介面：標記會落後於球員 | 只改畫面 | 新增 `tests/ink.gd`（I1–I4），`tests/weight.gd` 原有標準不變 |
+| CR-044 | [騰空時不能憑空轉身；籃板收在下巴前；落地不跪](CR-044-IN-THE-AIR.md)（狀態：已實作，rc.24，待 Owner 確認） | PHYS、ANIM-003 | 只改畫面：畫出來的方向會和模擬不同，傳球和投籃會從錯的一邊出手 | **改模擬**，平衡和難度要重新量度 | 新增 `tests/airborne.gd`（F1–F4），原有標準不變 |

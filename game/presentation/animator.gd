@@ -221,6 +221,11 @@ func update(m: MatchSim, p: PlayerSim, pos: Vector3, face: float, ball: Vector3,
 
 ## Weight (CR-035). Whoever changes his speed has to lean: the floor pushes at the feet, the mass sits at the hips, and he stays up only at atan(a / g). The whole body turns about the hips, so
 ## at a start the feet push from behind, in a stop they brake in front, in a turn they stand outside, and a shove throws him off line. A spring carries it: weight comes late and settles.
+var eyes := 0.0                             # 1: a man in the air keeps his eyes on the ball
+var round_to := 0.0                         # how far round him the arms of a man in the air have gone after the ball, rad
+var touch := false
+var since := 9.0                            # s on the floor since the last landing
+const REACH := 0.075                        # s: how far ahead of him the feet come down
 const LEAN := 0.78                          # share of atan(a / g) the legs take; the rest is bent hips and arms
 const BOW := 1.00                           # rad: as far as the trunk comes forward on a man who stands on his feet
 const SPRING := 15.0; const DAMP := 0.72
@@ -328,8 +333,8 @@ func _body(m: MatchSim, p: PlayerSim, pos: Vector3, face: float, ball: Vector3, 
 	if p.act == Act.PASS and p.info.get("st", "") == "nolook": var away: float = p.info.get("s", 1.0); target = pos + Vector3(sin(face), 0, cos(face)) * 3.0 + Vector3(cos(face), 0, -sin(face)) * away * 2.4 + Vector3.UP * 1.7          # his eyes sell the other side
 	if m.phase == MatchSim.Phase.OVER: target = pos + Vector3(0, 1.6, 6)
 	var d := target - pos - Vector3(0, model.height * 0.92, 0)
-	var yaw := clampf(wrapf(atan2(d.x, d.z) - face, -PI, PI), -1.15, 1.15); var pitch := clampf(-atan2(d.y, Vector2(d.x, d.z).length()), -0.7, 0.45)
-	look = look.lerp(Vector2(yaw, pitch), 1.0 - exp(-dt * 9.0))
+	var yaw := clampf(wrapf(atan2(d.x, d.z) - face, -PI, PI), -1.55 if p.air else -1.15, 1.55 if p.air else 1.15); var pitch := clampf(-atan2(d.y, Vector2(d.x, d.z).length()), -0.7, 0.45)
+	look = look.lerp(Vector2(yaw, pitch), 1.0 - exp(-dt * (17.0 if p.air else 9.0))); eyes = move_toward(eyes, 1.0 if p.act in [Act.BLOCK, Act.REBOUND] and p.air else 0.0, dt * 6.0)          # his body cannot turn after the ball up there, his head can
 
 ## What the body does in the air on each finish (CR-026 R7): [chest forward, lean to the ball side, chest turn to the ball side, thigh up and knee bend on the ball side, the same on the other side], rad.
 const FLIGHT := {"overhand": [-0.05, 0.05, -0.15, 1.05, 1.45, -0.10, 0.30], "finger": [-0.08, -0.12, -0.40, 1.40, 1.60, -0.30, 0.20], "scoop": [0.34, 0.34, 0.45, 0.30, 0.70, -0.55, 1.10], "power": [0.10, 0.0, 0.0, 0.95, 1.50, 0.95, 1.50],
@@ -364,7 +369,7 @@ func _fk(pos: Vector3, face: float) -> void:
 		var a: int = PAR[i]; g[i] = g[a] * pose[i]; gp[i] = gp[a] + g[a] * rest[i]
 	# head: mostly the look direction, a little of the motion
 	var want := root * Quaternion(Vector3.UP, look.x) * Quaternion(Vector3.RIGHT, look.y)
-	g[4] = g[4].slerp(want, 0.75); g[3] = g[3].slerp(want, 0.30); gp[4] = gp[3] + g[3] * rest[4]
+	g[4] = g[4].slerp(want, lerpf(0.75, 0.97, eyes)); g[3] = g[3].slerp(want, 0.30); gp[4] = gp[3] + g[3] * rest[4]
 	var ht := g[2].inverse() * g[4]; var hw := wrapf(2.0 * atan2(ht.y, ht.w), -PI, PI); if absf(hw) > 1.36: g[4] = Quaternion(g[2] * Vector3.UP, clampf(hw, -1.36, 1.36) - hw) * g[4]          # nor turns 78 degrees
 	var hu := g[4] * Vector3.UP; var cu := g[2] * Vector3.UP; var nb := cu.angle_to(hu); if nb > 0.90: g[4] = Quaternion(cu.cross(hu).normalized(), 0.90 - nb) * g[4]          # a neck bends 52 degrees
 
@@ -422,11 +427,16 @@ func _feet(p: PlayerSim, pos: Vector3, dt: float) -> void:
 			var sole_ := [gp[15], gp[18]]
 			for i in NB: gp[i].y -= air_gap
 			for k in 2: if gp[15 if k == 0 else 18].y < model.ankle + minf(pos.y, 0.05): _ik(L_LEG if k == 0 else R_LEG, Vector3(sole_[k].x, model.ankle + minf(pos.y, 0.05), sole_[k].z), 1.0, Vector3.DOWN)
-	if p.air:                                              # coming down he brings his feet under him, he does not land behind them
+	if p.air:                                              # coming down he brings his feet under him, he does not land behind them; with speed he reaches ahead, or his body would run on over his feet and end on its knees (CR-044)
 		var down := (1.0 - smoothstep(0.08, 0.42, pos.y)) if p.vy < 0.0 and p.act != Act.FALL else 0.0
-		var c := _mass(); var gap := Vector3(c.x - (gp[15].x + gp[18].x) * 0.5, 0, c.y - (gp[15].z + gp[18].z) * 0.5).limit_length(0.5); under = under.lerp(gap * down, 1.0 - exp(-dt * (14.0 if down > 0.0 else 8.0)))
+		var c := _mass(); var ahead_ := (p.vel * REACH).limit_length(0.30); var gap := Vector3(c.x + ahead_.x - (gp[15].x + gp[18].x) * 0.5, 0, c.y + ahead_.y - (gp[15].z + gp[18].z) * 0.5).limit_length(0.6); under = under.lerp(gap * down, 1.0 - exp(-dt * (14.0 if down > 0.0 else 8.0)))
 		if under.length_squared() > 1e-5: for k in 2: _ik(L_LEG if k == 0 else R_LEG, gp[15 if k == 0 else 18] + under, 1.0, Vector3.DOWN)
-	if p.air: steps.on = false; steps.w = 0.0; gait.on = false; slide.on = false; was_move = false; ride = -1.0; foot_pin = [Vector3.INF, Vector3.INF]; foot_off = [Vector3.ZERO, Vector3.ZERO]; foot_last = [gp[15], gp[18]]; return
+	if p.air and p.vy < 0.0:                               # the last centimetres of a landing: a sole that touches the floor stays there
+		for k in 2:
+			var f := 15 if k == 0 else 18; var w: Vector3 = foot_last[k]
+			if gp[f].y - model.ankle < 0.016 and w != Vector3.INF and w.y - model.ankle < 0.10: _ik(L_LEG if k == 0 else R_LEG, Vector3(w.x, gp[f].y, w.z), 1.0, Vector3.DOWN)
+	if p.air: steps.on = false; steps.w = 0.0; gait.on = false; slide.on = false; was_move = false; ride = -1.0; foot_pin = [Vector3.INF, Vector3.INF]; foot_off = [Vector3.ZERO, Vector3.ZERO]; foot_last = [gp[15], gp[18]]; touch = p.vy < 0.0; since = 0.0; return
+	since += dt
 	# forward and backward steps are recorded upright: in a guard they stay as low as the slide beside them
 	var sq: float = (crouch * tall * model.hip * 0.18 if key == "loco" else 0.0) + (sty.low * (1.0 - clampf(vel_s.length() / 3.0, 0.0, 1.0)) if key == "loco" else 0.0) + scoop * model.hip * 0.34 + tip.length() * model.hip * 0.16 * (1.0 - 0.7 * crouch) * (0.0 if p.act in FINISH or foot.on else 1.0) + sink + (mv_w * model.hip * 0.07 if key == "loco" else 0.0) + low_s
 	if p.act in [Act.BLOCK, Act.REBOUND] and p.t + al < PlayerSim.LOAD: var u := (p.t + al) / PlayerSim.LOAD; sq += model.hip * 0.13 * sin(PI * pow(u, 0.62))          # nobody leaves the floor without bending his knees
@@ -481,6 +491,9 @@ func _feet(p: PlayerSim, pos: Vector3, dt: float) -> void:
 			_ik(L_LEG if k == 0 else R_LEG, to[k], 1.0, Vector3.DOWN)
 			foot_last[k] = to[k]; foot_pin[k] = Vector3.INF; foot_off[k] = Vector3.ZERO; foot_cool[k] = 0.0
 		was_move = true; ride = -1.0; return
+	if touch:                                              # he stands where he came down, and his body goes on over his feet
+		touch = false
+		for k in 2: var by: Vector3 = foot_last[k] - sole[k]; foot_off[k] = Vector3(by.x, 0, by.z).limit_length(0.42); foot_pin[k] = sole[k] + foot_off[k]
 	if was_move:                                           # back to the clips: each foot stays where it is and steps from there
 		was_move = false
 		for k in 2: foot_pin[k] = foot_last[k] if foot_last[k].y < pos.y + model.ankle + 0.03 else Vector3.INF; foot_off[k] = foot_last[k] - sole[k]; foot_off[k].y = 0.0          # a foot in the air goes on, it is not put down where it happens to be
@@ -500,6 +513,7 @@ func _feet(p: PlayerSim, pos: Vector3, dt: float) -> void:
 	if not p.act in [Act.LAYUP, Act.DUNK]: gather = 0.0
 	elif gather <= 0.0: gather = hip_seen
 	if gather > 0.0 and gather < model.hip * 0.92 and not p.air: ride = maxf(ride, gather - 0.10)          # out of a dribble move he is low already: he loads his legs, he does not sit down
+	if since < 0.5 and p.act != Act.FALL and not foot.on: ride = maxf(ride, minf(was_ride, p.data.height * 0.425))          # the thighs catch him before his knees touch the floor
 	var give := hd - ride; sq += give; floor_s -= sq
 	if absf(give) > 0.0005: for i in NB: gp[i].y -= give
 	if gait.on or slide.on:
@@ -514,7 +528,7 @@ func _feet(p: PlayerSim, pos: Vector3, dt: float) -> void:
 		if y < 0.035 and foot_cool[k] <= 0.0 and not (p.act in [Act.LAYUP, Act.DUNK] and p.t < p.info.takeoff - 7):          # the last running steps are not held back
 			if foot_pin[k] == Vector3.INF: foot_pin[k] = sole[k] + o
 			foot_pin[k] = foot_pin[k].lerp(sole[k], 1.0 - exp(-dt * 1.5)); o = foot_pin[k] - sole[k]; o.y = 0.0
-			if o.length() > 0.17: foot_pin[k] = Vector3.INF; foot_cool[k] = 0.16
+			if o.length() > (0.44 if since < 0.16 else 0.17): foot_pin[k] = Vector3.INF; foot_cool[k] = 0.16
 		else: foot_pin[k] = Vector3.INF; o *= exp(-dt * 13.0)
 		foot_off[k] = o
 		var at: Vector3 = sole[k] + o; var slip := Vector2(at.x - foot_last[k].x, at.z - foot_last[k].z).length() if foot_last[k] != Vector3.INF else 0.0
@@ -602,10 +616,12 @@ func _arms(m: MatchSim, p: PlayerSim, pos: Vector3, face: float, ball: Vector3, 
 	round_ = p.act == Act.PASS and p.info.get("st", "") == "behind"
 	if p.act != Act.PASS or has: pass_d = Vector3.ZERO
 	elif pass_d == Vector3.ZERO and m.bstate == MatchSim.B.PASS: pass_d = m.ball.vel.normalized()
+	round_to = move_toward(round_to, p.arm if p.air and p.act in [Act.BLOCK, Act.REBOUND] else 0.0, dt * 11.0)
 	pole.fill(Vector3(0.90, -0.25, 0.20) if p.act == Act.DUNK and p.t > p.info.takeoff else HANG)
 	if not p.air and (ball.y - pos.y > p.data.height * 0.70) and (p.act == Act.CATCH and has or m.passing.get("to", -1) == p.id and m.bstate == MatchSim.B.PASS): pole.fill(Vector3(0.75, -0.35, 0.60))          # a high ball is taken with the elbows in front of the face, not behind the ears
 	for k in 2:                                           # 0 left, 1 right
 		var sg := -1.0 if k == 0 else 1.0; var a := L_ARM + 1 if k == 0 else R_ARM + 1
+		var ro := clampf(round_to, -0.50 if k == 0 else -0.95, 0.95 if k == 0 else 0.50); var fb := fw.rotated(Vector3.UP, ro); var rb := rt.rotated(Vector3.UP, ro)          # further to its own side than across him
 		var free := false; var w := 0.0; var n := Vector3.DOWN; var f := fw; var c := ball; var cr := 0.25; var fast := 18.0; if k == 0: own_t = own_t + dt if has else 0.0
 		if has and m.bstate == MatchSim.B.DRIBBLE:
 			var swap: bool = m.db.get("air", false) and m.db.to != m.db.hand; var on: bool = (m.db.to if m.db.get("air", false) else m.db.hand) == int(sg)
@@ -657,8 +673,8 @@ func _arms(m: MatchSim, p: PlayerSim, pos: Vector3, face: float, ball: Vector3, 
 		elif p.act == Act.BLOCK and p.info.get("st", "") == "swat" and k == 1:          # through the ball, across and down
 			var v := clampf((p.t + al - p.info.hit) / 9.0, 0.0, 1.0); w = 1.0 - 0.4 * smoothstep(0.7, 1.0, v); c = pos + fw * lerpf(0.34, 0.50, v) - rt * lerpf(-0.08, 0.42, v) + Vector3.UP * (p.reach - 0.62 * v * v); n = (fw * 0.6 - rt * v + Vector3.DOWN * 0.5 * v).normalized(); f = (Vector3.UP * (1.0 - v) + fw * 0.7 * v - rt * 0.5 * v + Vector3.UP * 0.1).normalized()
 		elif p.act == Act.BLOCK and p.info.get("st", "") == "pin" and p.t - p.info.hit < 14: w = 1.0 if k == 1 else 0.7; c = pos + fw * 0.46 + rt * 0.13 * sg + Vector3.UP * (p.reach - (0.02 if k == 1 else 0.20)); n = fw; f = (Vector3.UP + rt * 0.15 * sg).normalized()          # flat against the glass
-		elif p.act == Act.BLOCK and p.t > 2: w = 1.0 if k == 1 else 0.35; c = pos + fw * 0.30 + rt * 0.08 * sg + Vector3.UP * (p.reach - (0.0 if k == 1 else 0.35)); n = (fw + Vector3.DOWN * 0.2).normalized(); f = (Vector3.UP + fw * 0.2).normalized()
-		elif p.act == Act.REBOUND and p.t > 2: w = 1.0; c = pos + fw * 0.26 + rt * 0.14 * sg + Vector3.UP * (p.reach - 0.02); n = (fw * 0.4 - rt * sg).normalized(); f = Vector3.UP
+		elif p.act == Act.BLOCK and p.t > 2: w = 1.0 if k == 1 else 0.35; c = pos + fb * 0.30 + rb * 0.08 * sg + Vector3.UP * (p.reach - (0.0 if k == 1 else 0.35)); n = (fb + Vector3.DOWN * 0.2).normalized(); f = (Vector3.UP + fb * 0.2).normalized()
+		elif p.act == Act.REBOUND and p.t > 2: w = 1.0; c = pos + fb * 0.26 + rb * 0.14 * sg + Vector3.UP * (p.reach - 0.02); n = (fb * 0.4 - rb * sg).normalized(); f = Vector3.UP
 		elif p.act == Act.LAND and land_from.get("c", "") == "jump": w = 0.85; c = pos + fw * 0.44 + rt * 0.30 * sg + Vector3.UP * p.data.height * lerpf(1.02, 0.62, smoothstep(0.0, 9.0, p.t + al)); n = (fw * 0.5 + Vector3.DOWN).normalized(); f = (fw + Vector3.UP * 0.3).normalized()          # the arms come down in front of him, not over the crown
 		elif p.act == Act.STEAL and k == 1 and p.t < 13: w = 1.0; c = pos + fw * 0.62 + rt * 0.08 + Vector3.UP * clampf(ball.y, 0.55, 1.2); n = (Vector3.DOWN * 0.6 - rt).normalized(); f = fw          # one hand pokes at the ball
 		elif p.act == Act.STEAL: w = 0.8; c = pos + fw * 0.34 + rt * 0.50 * sg + Vector3.UP * p.data.height * (0.60 if k == 0 else 0.48); n = (fw - rt * sg * 0.2).normalized(); f = (rt * sg * 0.7 + Vector3.UP * 0.7).normalized(); fast = 10.0          # the other one keeps guarding, and so does this one afterwards
