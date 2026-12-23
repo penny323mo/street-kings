@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-24 04:27 UTC+8",
+ "updated": "2026-12-24 05:42 UTC+8",
  "phase": 7,
  "first_commit": "2026-12-22T07:13:01+08:00",
  "requirements": {
@@ -17,11 +17,11 @@
  "built_awaiting_people_or_device": 24,
  "partly_met": 22,
  "open": 1,
- "task": "rc.24（騰空、籃板、落地）上線；正在凍結副本量度平衡和難度",
- "next": "KI-74 動作銜接；跳投跟進和上籃落地；KI-34、35、40",
+ "task": "rc.25（壓腕、收手、落地）上線；正在凍結副本量度平衡和難度",
+ "next": "KI-77 鬆球碰到身體要彈開；KI-75；運球、抄截、接球逐格檢查",
  "blockers": "iPhone 真機；Xcode；真人測試",
- "reported": "2026-12-24 04:27",
- "next_report": "2026-12-24 04:57",
- "build": "v1.0.0-rc.24",
- "commit": "906b995"
+ "reported": "2026-12-24 05:42",
+ "next_report": "2026-12-24 06:12",
+ "build": "v1.0.0-rc.25",
+ "commit": "9439293"
 }
