@@ -37,7 +37,9 @@ func _go() -> void:
 					for z in range(maxi(j - 14, 0), j + 1): lo = minf(lo, q[z][1])
 					var worst := 0.0; for z in range(j + 1, n - 1): worst = maxf(worst, absf(q[z][1] - q[z - 1][1] - q[z][0] + q[z - 1][0]) * 60.0)
 					var off := 0.0; for z in range(j + 6, n - 1): off = maxf(off, q[z][2] - q[z][0])
-					dip[a].append((stand - lo) * 100.0); path[a].append(worst); tuck[a].append(off * 100.0); air[a].append((n - 1 - j) / 60.0)
+					dip[a].append((stand - lo) * 100.0); path[a].append(worst)
+					if not (a in ["REBOUND", "BLOCK"] and q.slice(j + 1, n - 1).any(func(x: Array) -> bool: return x[4] in ["LAYUP", "DUNK"])): tuck[a].append(off * 100.0)          # a man who puts the ball back up in the air lifts his knee: that part is a lay-up
+					air[a].append((n - 1 - j) / 60.0)
 		view.free(); run.free()
 	for a: String in ["REBOUND", "BLOCK", "SHOT", "LAYUP", "DUNK"]:
 		var n: int = path.get(a, []).size(); var hop: bool = a in ["REBOUND", "BLOCK"]

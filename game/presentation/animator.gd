@@ -298,9 +298,9 @@ func _body(m: MatchSim, p: PlayerSim, pos: Vector3, face: float, ball: Vector3, 
 	elif key == "shot" and p.air:
 		var u := sin(clampf((p.t - 12.0) / 26.0, 0.0, 1.0) * PI)
 		for k in 2: var b: int = L_LEG + 1 if k == 0 else R_LEG + 1; pose[b] = pose[b] * Quaternion(Vector3(1, 0, 0), sty.kick[k] * u)
-	var bd := ball - pos; var near := smoothstep(1.7, 0.8, Vector2(bd.x, bd.z).length()) * float((m.owner < 0 and m.bstate != MatchSim.B.PASS and m.phase == MatchSim.Phase.LIVE) or has and m.bstate != MatchSim.B.DRIBBLE)
+	var bd := ball - pos; var near := smoothstep(1.7, 0.8, Vector2(bd.x, bd.z).length()) * float((m.owner < 0 and m.bstate != MatchSim.B.PASS and (m.phase == MatchSim.Phase.LIVE or m.picker == p.id and not m.tossed)) or has and m.bstate != MatchSim.B.DRIBBLE)
 	scoop = lerpf(scoop, 0.0 if p.air or has and p.act in FINISH else near * clampf((1.05 - bd.y) / 0.9, 0.0, 1.0), 1.0 - exp(-dt * 14.0))
-	var soon := smoothstep(2.6, 1.3, Vector2(bd.x, bd.z).length()) * float(m.owner < 0 and (m.phase == MatchSim.Phase.LIVE and not m.bstate in [MatchSim.B.PASS, MatchSim.B.SCORING] and (m.bstate != MatchSim.B.SHOT or m.ball.vel.y < 0.0) or m.phase == MatchSim.Phase.CHECK and m.handler(m.offense).id == p.id))
+	var soon := smoothstep(2.6, 1.3, Vector2(bd.x, bd.z).length()) * float(m.owner < 0 and (m.phase == MatchSim.Phase.LIVE and not m.bstate in [MatchSim.B.PASS, MatchSim.B.SCORING] and (m.bstate != MatchSim.B.SHOT or m.ball.vel.y < 0.0) or m.phase == MatchSim.Phase.CHECK and m.handler(m.offense).id == p.id or m.phase != MatchSim.Phase.LIVE and m.picker == p.id and not m.tossed))
 	claim = soon * smoothstep(p.reach + 2.8, p.reach + 1.5, bd.y) * (0.0 if has or p.act in [Act.STUMBLE, Act.FALL, Act.CELEBRATE, Act.DUNK, Act.LAYUP] else 1.0)
 	taking = m.passing.get("to", -1) == p.id and m.bstate == MatchSim.B.PASS and ball.distance_to(pos) < 5.0 or has and own_t < 0.22
 	var to_ball := wrapf(atan2(bd.x, bd.z) - face, -PI, PI) if Vector2(bd.x, bd.z).length() > 0.12 else 0.0
