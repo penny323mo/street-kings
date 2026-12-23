@@ -386,10 +386,11 @@ static func _blocks(m: MatchSim, at: Vector3, v: Vector3) -> bool:
 	else: _do_block(m, best, m.shot.by)
 	return true
 
-static func _do_block(m: MatchSim, o: PlayerSim, on: int) -> void:
+static func _do_block(m: MatchSim, o: PlayerSim, on: int, held := false) -> void:
 	m.stats[o.id].blk += 1; Ult.gain(m, o, 25.0)
 	m.last_touch = o.id; var at := m.ball.pos; var st := "swat"
-	if absf(at.z - Court.BOARD_Z) < 1.10 and at.z > Court.BOARD_Z and absf(at.x) < Court.BOARD_HW and at.y > 2.80 and (at.y > 3.24 or Court.flat(at).length() > 0.36): st = "pin"          # against the glass
+	if held: pass          # knocked out of the hands of a man who is dunking: over the ring there is nothing to pin it to, off the glass it would drop in, and nobody catches it
+	elif absf(at.z - Court.BOARD_Z) < 1.10 and at.z > Court.BOARD_Z and absf(at.x) < Court.BOARD_HW and at.y > 2.80 and (at.y > 3.24 or Court.flat(at).length() > 0.36): st = "pin"          # against the glass
 	elif o.y > 0.22 and o.data.block >= 78 and o.data.strength >= 60 and m.rng.randf() < 0.40: st = "grab"          # out of the air with both hands: only by a man who is well off the floor
 	var away := (Court.flat(m.ball.pos) - Court.HOOP).normalized()
 	var side := Vector2(-away.y, away.x) * m.rng.randf_range(-0.9, 0.9)
@@ -414,7 +415,7 @@ static func strip_check(m: MatchSim, p: PlayerSim) -> bool:
 			if p.act == Act.DUNK and m.rng.randf() < 0.30 + 0.006 * (p.data.strength + p.data.dunk - o.data.block - o.data.strength * 0.5): continue
 			m.fumble_lock[p.id] = m.tick + 30; p.info["lost"] = true
 			m.stats[p.id].fga += 1
-			_do_block(m, o, p.id)
+			_do_block(m, o, p.id, true)
 			return true
 	return false
 

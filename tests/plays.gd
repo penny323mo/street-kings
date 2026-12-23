@@ -129,20 +129,22 @@ func _pass() -> void:
 	ok(same < pairs * 0.4, "F4 not always the same twice"); ok(pairs > 460, "F4 every press is a pass", str(pairs)); ok(worst < 0.12, "F4 the ball stays in the hands up to the release", "%.3f m" % worst); ok(jump < 0.24, "F4 and moves no faster than in the old chest pass (0.22)", "%.3f m in one tick, %s" % [jump, fast]); ok(loose < pairs * 0.12, "F4 open passes arrive", str(loose))
 
 func _block() -> void:
-	var path := {}; var n := {}; var wrong := 0
+	var path := {}; var n := {}; var wrong := 0; var inn := 0
 	for sd in 300:
 		var near := sd % 2 == 0; var r := RandomNumberGenerator.new(); r.seed = sd; var at := Vector3(r.randf_range(0.38, 0.75) * (1.0 if sd % 4 else -1.0), r.randf_range(2.85, 3.3), r.randf_range(-0.2, 0.1)) if near else Vector3(r.randf_range(-3, 3), 2.7, r.randf_range(2.5, 5.0)); var m := stage(["lok", "mika"], ["bao", "chiu"], [Vector2(at.x, at.z + 0.6), Vector2(-5, 7), Vector2(at.x, at.z + 0.3), Vector2(6, 7)], sd)
 		var its := []; for p in m.players: its.append(Intent.new())
 		m.ball.pos = at; m.players[2].start(Act.BLOCK); m.players[2].jump(0.6); m.players[2].y = 0.5; BallPlay._do_block(m, m.players[2], 0); var st := ""
 		for e: Dictionary in m.events: if e.type == "BLOCK": st = e.st
-		wrong += int(st == "pin" and not near) + int(st != "pin" and near); n[st] = n.get(st, 0) + 1; var board := false; var held: bool = m.owner == 2; m.events.clear()
-		for i in 18:
+		wrong += int(st == "pin" and not near) + int(st != "pin" and near); n[st] = n.get(st, 0) + 1; var board := false; var held: bool = m.owner == 2; var at18 := at; m.events.clear()
+		for i in (90 if st == "pin" else 18):
 			m.step(its)
 			for e: Dictionary in m.events: board = board or e.type == "BOARD"
+			if m.events.any(func(e: Dictionary) -> bool: return e.type == "BASKET"): inn += 1; break
+			if i == 17: at18 = m.ball.pos
 			m.events.clear()
-		path[st] = path.get(st, Vector3.ZERO) + Vector3(Court.flat(m.ball.pos).distance_to(Court.flat(at)), float(board), float(held))
+		path[st] = path.get(st, Vector3.ZERO) + Vector3(Court.flat(at18).distance_to(Court.flat(at)), float(board), float(held))
 	for st: String in path: path[st] /= n[st]
-	print("  blocks ", n, "; [way of the ball in 0.3 s, off the board, in his hands] ", path); ok(n.size() == 3, "F6 three kinds of block", str(n)); ok(wrong == 0, "F6 pinned only at the board"); ok(path.pin.y > 0.9 and path.swat.y < 0.1 and path.grab.z > 0.95 and path.swat.z == 0.0 and path.swat.x > path.pin.x, "F6 the ball goes three different ways")
+	print("  blocks ", n, "; [way of the ball in 0.3 s, off the board, in his hands] ", path); ok(n.size() == 3, "F6 three kinds of block", str(n)); ok(wrong == 0, "F6 pinned only at the board"); ok(inn <= n.pin * 0.03, "F6 a pinned ball does not drop in", "%d of %d" % [inn, n.pin]); ok(path.pin.y > 0.9 and path.swat.y < 0.1 and path.grab.z > 0.95 and path.swat.z == 0.0 and path.swat.x > path.pin.x, "F6 the ball goes three different ways")
 
 ## A charging bull throws a man out of his way, he does not run through him (KI-41): standing, backing off and already stumbling, hit in the middle or on the side.
 func _bull() -> void:

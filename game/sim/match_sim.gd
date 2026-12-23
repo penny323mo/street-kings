@@ -216,7 +216,7 @@ func scored(pts: int, who: int, extra := {}) -> void:
 	if who >= 0:
 		stats[who].pts += pts
 	extra["pts"] = pts; extra["team"] = team
-	if who >= 0: Ult.gain(self, players[who], 35.0 if extra.get("kind", 0) == PlayerSim.Act.DUNK else (38.0 if extra.get("three", false) else 28.0))
+	if who >= 0: Ult.gain(self, players[who], 35.0 if extra.get("kind", 0) == PlayerSim.Act.DUNK else (38.0 if extra.get("three", pts == 3) else 28.0))
 	if extra.get("assist", -1) >= 0: Ult.gain(self, players[extra.assist], 30.0)
 	emit("BASKET", who, extra)
 	bstate = B.SCORING; owner = -1; passing = {}

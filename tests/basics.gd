@@ -43,7 +43,8 @@ func _go() -> void:
 					var left := 4000
 					while left > 0 and not want.call(): left -= 1; ticks(1)
 					if not want.call(): continue
-					p.pos = Vector2(0, 5.5); p.vel = Vector2.ZERO; main.touch.let_go(); var at := Vector2(190, 520); put(id, at, true)
+					p.pos = Vector2(0, 5.5); p.vel = Vector2.ZERO; for o in s.players: if o != p and (o.pos - p.pos).dot(dir) > -0.3 and o.pos.distance_to(p.pos) < 2.2: o.pos = p.pos - dir * 1.6          # put down nose to nose with his own guard he would push against him, which is not the stick
+					main.touch.let_go(); var at := Vector2(190, 520); put(id, at, true)
 					for k in 5: drag(id, at + dir * 20.0 * (k + 1)); ticks(1)
 					var other := id + 1 if id < 2147483647 else 5; if two: put(other, main.touch.spots().sprint[0], true)
 					var from := p.pos; var took := 0
