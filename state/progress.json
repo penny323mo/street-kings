@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-23 08:11 UTC+8",
+ "updated": "2026-12-23 12:20 UTC+8",
  "phase": 7,
  "first_commit": "2026-12-22T07:13:01+08:00",
  "requirements": {
@@ -17,10 +17,10 @@
  "built_awaiting_people_or_device": 24,
  "partly_met": 21,
  "open": 1,
- "task": "P7：rc.10 已發佈（CR-023）",
- "next": "rc.11：腋下（KI-30）、drop（KI-34）；手機幀率（KI-29）等 Owner 數字",
+ "task": "P7：rc.12 已發佈（CR-024 至 027）；rc.13 大升級開發中",
+ "next": "rc.13：氣勢及街頭規則、全套量度、試玩、發佈",
  "blockers": "iPhone 真機；Xcode；真人測試",
- "reported": "2026-12-23 08:11",
- "next_report": "2026-12-23 08:41",
- "build": "v1.0.0-rc.10"
+ "reported": "2026-12-23 12:20",
+ "next_report": "2026-12-23 12:50",
+ "build": "v1.0.0-rc.12"
 }
