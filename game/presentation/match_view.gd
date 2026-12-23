@@ -77,7 +77,8 @@ func _event(e: Dictionary) -> void:
 		"DUNK": hoop.pull(1.0); hoop.splash("dunk", Vector3(0, 0, 1)); shake = 0.24; lean_in(1.0); run.hold = maxi(run.hold, 4)
 		"ULT": focus = e.who; run.hold = 40 if run.human == e.who else 26; shake = 0.20 if e.kind == "quake" else 0.05; chars[e.who].expression(1)
 		"ANKLES": shake = maxf(shake, 0.05)
-		"BLOCK": shake = maxf(shake, 0.07)
+		"BLOCK": shake = maxf(shake, 0.12); run.hold = maxi(run.hold, 4)
+		"STEAL": shake = maxf(shake, 0.04); run.hold = maxi(run.hold, 2)
 		"BASKET":
 			var team: int = e.team; hoop.light(Kit.TEAL if team == 0 else Kit.RED)
 			if not e.has("loose"):
@@ -118,7 +119,7 @@ func _process(dt: float) -> void:
 	if close_t > CLOSE_LEN and warming <= 0 and close.render_target_update_mode != SubViewport.UPDATE_DISABLED: close.render_target_update_mode = SubViewport.UPDATE_DISABLED
 	if aura_t > 0.035: aura_t = 0.0; for p in sim.players: if p.ult > 0: fx.aura(chars[p.id].position, Ult.kind(p))
 	ghosts.on = fx.on; ghosts.follow(sim, chars, dt); ghosts.step(dt); show_ult.step(sim, chars, bp, dt)
-	fx.step(bp, cam, dt)
+	fx.bodies(sim, chars, dt); fx.step(bp, cam, dt)
 
 func _camera(bp: Vector3, dt: float) -> void:
 	var sim := run.sim

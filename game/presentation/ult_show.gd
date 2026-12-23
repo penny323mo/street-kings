@@ -38,7 +38,7 @@ func step(sim: MatchSim, chars: Array[CharModel], ball: Vector3, dt: float) -> v
 	if fx == null or not fx.on: return
 	t += dt; beat += dt; var tick := beat > 0.045; if tick: beat = 0.0
 	if rain and sim.owner < 0:                       # a comet: gold round the ball, drops falling out of its path
-		fx.hot = 1.0
+		fx.hot = 1.0; if fx.tr_left <= 0.0: fx.ribbon(Color(1.0, 0.84, 0.34, 0.8), 0.15, 26, 3.0)
 		if tick:
 			for i in 3: var a := t * 14.0 + TAU * i / 3.0; fx.line(ball + Vector3(cos(a), sin(a), 0) * 0.30, Vector3(-sin(a), cos(a), 0) * 0.24, Vector3.ZERO, 0.055, Color("fff0b0"), 0.22)
 			for i in 2: fx.line(ball + Vector3(randf_range(-0.3, 0.3), -0.2, randf_range(-0.3, 0.3)), Vector3(0, 0.38, 0), Vector3(0, -5.5, 0), 0.035, Color("ffd257"), 0.65)
@@ -48,7 +48,7 @@ func step(sim: MatchSim, chars: Array[CharModel], ball: Vector3, dt: float) -> v
 		var c := chars[p.id]; var at := c.global_position; var f := Vector3(sin(c.rotation.y), 0, cos(c.rotation.y)); var r := Vector3(-f.z, 0, f.x); var col: Color = Fx.ULT_COL[Ult.kind(p)]
 		match Ult.kind(p):
 			"rain":                                     # the ball glows in his hands: the next one drops
-				if tick and sim.owner == p.id: var a := t * 9.0; for i in 2: a += PI * i; fx.line(ball + Vector3(cos(a) * 0.32, 0.05, sin(a) * 0.32), Vector3(-sin(a), 0.4, cos(a)) * 0.24, Vector3(0, 0.6, 0), 0.05, col if i else Color.WHITE, 0.45)
+				if tick and sim.owner == p.id: var a := t * 9.0; for i in 2: a += PI * i; fx.line(ball + Vector3(cos(a) * 0.32, 0.05, sin(a) * 0.32), Vector3(-sin(a), 0.4, cos(a)) * 0.17, Vector3(0, 0.6, 0), 0.022, col if i else Color.WHITE, 0.45)
 			"bull":                                     # a wedge of air in front of the shoulders
 				if tick and p.vel.length() > 2.5:
 					for i in 6: var s := 1.0 if i % 2 else -1.0; var y := 0.45 + 0.5 * (i / 2); fx.line(at + f * 0.55 + r * s * 0.30 + Vector3(0, y, 0), (r * s * 0.8 - f).normalized() * 0.62, -f * 2.6 + r * s * 1.6, 0.085, col if i % 3 else Color.WHITE, 0.32)

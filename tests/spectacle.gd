@@ -8,6 +8,7 @@ func _init() -> void: _go.call_deferred()
 func _go() -> void:
 	var only := OS.get_cmdline_user_args(); await process_frame
 	if only.is_empty() or "hoop" in only: await _hoop()
+	if only.is_empty() or "fx" in only: await _fx()
 	print("spectacle: %d checks, %d failed" % [n_ok + n_bad, n_bad]); quit(1 if n_bad else 0)
 
 func _hoop() -> void:
@@ -28,3 +29,23 @@ func _hoop() -> void:
 		h.show_time(0.0, true, 95.0, 0.016); ok(h.edge.get_shader_parameter("power") > 1.0 and (h.edge.get_shader_parameter("col") as Color).r > 0.9, "%s: no red light at zero" % id)
 		h.show_time(5.0, false, 95.0, 0.016); ok(h.clock.get_shader_parameter("shot") == -1, "%s: a game without a shot clock shows one" % id); h.free()
 	Stage.now = "macau"; ok(seen.size() == 3, "two courts have the same hoop")
+
+## D1: every action has a look of its own; D2: big moments hold the picture for at most four ticks; the switch in the settings turns all of it off.
+func _fx() -> void:
+	var run := MatchRunner.new(); root.add_child(run); run.set_physics_process(false); run.start([Roster.LIST[0], Roster.LIST[3], Roster.LIST[5]], [Roster.LIST[1], Roster.LIST[2], Roster.LIST[4]], [3, 3, 3, 3, 3, 3], 5); run.fixed_alpha = 1.0
+	var v := MatchView.new(); root.add_child(v); v.setup(run); v.set_process(false); await process_frame; var L := PlayerSim.Act.LAYUP; var S := PlayerSim.Act.SHOT; var D := PlayerSim.Act.DUNK; var f := v.fx; var p := f.pop
+	var acts := {"pass": {"type": "PASS", "who": 0, "to": 1, "kind": 0}, "catch": {"type": "CATCH", "who": 1, "from": 0, "feed": 0.9}, "shot": {"type": "SHOT", "who": 0, "kind": S, "tc": 1}, "perfect": {"type": "SHOT", "who": 0, "kind": S, "tc": 0}, "lay-up": {"type": "SHOT", "who": 0, "kind": L, "tc": 1},
+		"block": {"type": "BLOCK", "who": 3, "on": 0}, "steal": {"type": "STEAL", "who": 3, "on": 0}, "deflect": {"type": "DEFLECT", "who": 3}, "rebound": {"type": "GAIN", "who": 3, "how": "REBOUND", "change": true}, "dribble": {"type": "BOUNCE", "who": 0, "v": 5.0}, "bounce": {"type": "BOUNCE", "who": -1, "v": 5.0}, "move": {"type": "MOVE", "who": 0, "act": PlayerSim.Act.CROSS, "chain": 1},
+		"signature": {"type": "MOVE", "who": 0, "act": PlayerSim.Act.CROSS, "chain": 4, "sig": true}, "take-off": {"type": "TAKEOFF", "who": 0}, "dunk": {"type": "DUNK", "who": 0}, "swish": {"type": "BASKET", "who": 0, "team": 0, "pts": 2, "swish": true, "kind": S}, "three": {"type": "BASKET", "who": 0, "team": 0, "pts": 3, "swish": true, "kind": S}, "off the ring": {"type": "BASKET", "who": 0, "team": 0, "pts": 2, "swish": false, "kind": S},
+		"lay-up in": {"type": "BASKET", "who": 0, "team": 0, "pts": 2, "swish": true, "kind": L}, "bump": {"type": "BUMP", "who": 0, "with": 3, "v": 4.0}, "ankles": {"type": "ANKLES", "who": 0, "on": 3}, "clutch": {"type": "CLUTCH", "who": 0}, "euro": {"type": "EURO", "who": 0}, "ultimate": {"type": "ULT", "who": 0, "kind": "phantom"}}
+	var looks := {}; var most := 0
+	for k: String in acts:
+		p.last.clear(); f.tr = {"c": Color(1, 1, 1, 0), "w": 0.0, "n": 0}; var n0 := p.born; f.event(acts[k], run.sim); var n := p.born - n0; most = maxi(most, n); var sig := str(p.last) + str(f.tr); ok(n >= 1 and n < Pop.N / 3, "%s draws %d pieces" % [k, n]); ok(not looks.has(sig), "%s looks like %s" % [k, looks.get(sig)]); looks[sig] = k
+	var n1 := p.born; f.on = false; for k: String in acts: f.event(acts[k], run.sim)
+	f.bodies(run.sim, v.chars, 0.016); ok(p.born == n1, "the switch leaves %d effects on" % (p.born - n1)); f.on = true
+	for k: String in ["BLOCK", "STEAL", "DUNK"]: run.hold = 0; v._event({"type": k, "who": 3, "on": 0}); ok(run.hold >= 2 and run.hold <= 4, "%s holds the picture %d ticks" % [k, run.hold])
+	# a whole minute of play: the pool never runs over, and what is dead is not drawn
+	run.hold = 0; var busy := 0; var stamps: Array[int] = []
+	for i in 3600: run.tick(); var b := p.born; v._process(1.0 / 60.0); stamps.append(p.born)
+	for i in range(100, stamps.size()): busy = maxi(busy, stamps[i] - stamps[i - 100])
+	ok(busy < Pop.N, "%d effects were born within the longest life of 1.6 s, the pool holds %d" % [busy, Pop.N]); p.step(5.0); ok(not p.visible, "dead effects are still drawn"); print("effects: biggest action %d pieces, busiest 1.6 s %d of %d" % [most, busy, Pop.N]); v.free(); run.free()

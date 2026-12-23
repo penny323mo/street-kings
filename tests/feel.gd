@@ -71,11 +71,11 @@ func _net() -> void:
 	ok(absf(peak[0] - peak[2]) < 0.03, "the same at 30 and 60 frames a second", str(peak))
 ## A browser stops for 0.1 s when a spark needs a shader that was thrown away: the materials that were drawn first must outlive their sparks.
 func _warmed() -> void:
-	Fx._keep.clear(); var run := MatchRunner.new(); root.add_child(run); run.set_physics_process(false); run.start([Roster.LIST[0]], [Roster.LIST[1]], [1, 1], 5)
-	var v := MatchView.new(); root.add_child(v); v.setup(run); var used := {}
-	for c in v.fx.get_children(): if c is MeshInstance3D and c != v.fx.trail: used.ring = c.material_override
-	for c in v.fx.get_children(): if c is CPUParticles3D: used.spark = ((c as CPUParticles3D).mesh as QuadMesh).material
-	ok(used.size() == 2 and used.get("ring") == Fx._keep.get("ring") and used.get("spark") == Fx._keep.get("spark") and v.fx.trail.material_override == Fx._keep.get("line"), "effects are drawn once before play and their materials are kept", str(used.keys()))
+	var run := MatchRunner.new(); root.add_child(run); run.set_physics_process(false); run.start([Roster.LIST[0]], [Roster.LIST[1]], [1, 1], 5)
+	var v := MatchView.new(); root.add_child(v); v.setup(run); var p := v.fx.pop; var mat := p.material_override
+	ok(p.last.size() == Pop.K.size() and p.visible and p.ends > 0.2 and v.fx.focus.visible, "every kind of effect is drawn once before play", str(p.last))
+	for e: Dictionary in [{"type": "DUNK", "who": 0}, {"type": "BLOCK", "who": 1, "on": 0}, {"type": "STEAL", "who": 1, "on": 0}]: v.fx.event(e, run.sim)
+	var kids := v.fx.find_children("*", "GeometryInstance3D", true, false); ok(kids.size() == 2 and p.material_override == mat and (mat as ShaderMaterial).shader == Pop.SHADER, "the same material draws them in play, nothing new is made", str(kids.size()))
 	ok(v.close.render_target_update_mode == SubViewport.UPDATE_ALWAYS, "the close-up is drawn once before play"); v.queue_free(); run.queue_free(); await process_frame
 ## A pass to a free man on the run is caught: he slows down for the spot where it comes down instead of running through it.
 func _runners() -> void:
