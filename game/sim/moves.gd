@@ -292,10 +292,26 @@ static func _euro(m: MatchSim, p: PlayerSim) -> void:
 	if q.has("rel"): q.rel += 8
 	else: q.slam += 8
 	m.emit("EURO", p.id, {}); _punish(m, p, u, r * s)
+## m/s2 a planted foot gives in the two steps of a gather, and how much the push of the jump itself can still bend the way (m/s). More than that looked like a teleport (CR-029 D3).
+const GATHER := 20.0
+const BEND := 1.4
+## Ticks on the floor before the jump: as few as the distance asks for, more when the speed he brings along points somewhere else.
+static func run_up(p: PlayerSim, spot: Vector2, up: int, least: int, few: int) -> int:
+	for go in range(clampi(least, few, 34), 35):
+		var at := p.pos; var v := p.vel
+		for k in go:
+			var want := ((spot - at) / ((go + up - k) / 60.0)).limit_length(p.vmax * 0.95)
+			v += (want - v).limit_length(GATHER / 60.0); at += v / 60.0
+		if ((spot - at) / (up / 60.0) - v).length() < BEND * 0.9: return go
+	return 34
+static func _spring(p: PlayerSim, want: Vector2) -> void:
+	p.vel = want if Ult.on(p, "sky") else p.vel + (want - p.vel).limit_length(BEND)
 ## The run-up: straight to the take-off, or round the defender after a euro step.
 static func _approach(p: PlayerSim) -> void:
 	var q := p.info
-	if not q.has("euro"): p.motor(q.v, Court.yaw(q.v), 10.0, 14.0); return
+	if not q.has("euro"):
+		q.v = ((q.spot - p.pos) / (maxf(q.get("rel", q.get("slam", 0)) - p.t + 1, 2) / 60.0)).limit_length(p.vmax * 0.95)          # corrected at every step: out of a dribble move he starts with a speed of his own
+		var push := p.acc; p.acc = GATHER; p.motor(q.v, Court.yaw(q.v), 10.0, GATHER); p.acc = push; return
 	var u: Vector2 = (q.spot - p.pos).normalized(); var v: float = maxf(q.v.length(), 4.2); var k: int = p.t - q.euro
 	var want: Vector2 = (u * 0.55 + Vector2(-u.y, u.x) * q.es * 0.85) * v if k <= 9 else u * v
 	var a := p.acc; p.acc = 24.0; p.motor(want, Court.yaw(u), 10.0, 24.0); p.acc = a
@@ -327,7 +343,7 @@ static func _start_layup(m: MatchSim, p: PlayerSim, side: float) -> void:
 	var dist := p.pos.distance_to(spot)
 	var h := p.jump_h * 0.86
 	var up := int(sqrt(2.0 * h / Court.G) * 60.0 * 0.90)
-	var go := clampi(ceili(dist / (p.vmax * 0.90) * 60.0) - up, 9, 34)
+	var go := run_up(p, spot, up, ceili(dist / (p.vmax * 0.90) * 60.0) - up, 12 if m.tick - p.chain_at < 45 else 9)          # out of a dribble move he needs both steps of the gather
 	var v := (spot - p.pos) / ((go + up) / 60.0)
 	var inf := {"takeoff": go, "rel": go + up, "side": side, "v": v, "h": h, "spot": spot, "assist": p.info.get("assist", -1), "feet": p.pos, "tap": not p.intent.shoot, "st": st}
 	p.start(Act.LAYUP, inf); p.act_len = go + 60
@@ -341,7 +357,7 @@ static func _start_dunk(m: MatchSim, p: PlayerSim, side: float) -> void:
 	if Ult.on(p, "sky"): h = maxf(h, 1.02)
 	var up := int(sqrt(2.0 * h / Court.G) * 60.0)
 	var dist := p.pos.distance_to(spot)
-	var go := clampi(ceili(dist / (p.vmax * 0.92) * 60.0) - up, 8, 34)
+	var go := run_up(p, spot, up + 1, ceili(dist / (p.vmax * 0.92) * 60.0) - up, 12 if m.tick - p.chain_at < 45 else 8)
 	p.start(Act.DUNK, {"takeoff": go, "slam": go + up + 1, "side": side, "st": st, "v": (spot - p.pos) / ((go + up + 1) / 60.0), "h": h, "spot": spot, "assist": p.info.get("assist", -1), "feet": p.pos, "two": not st in ["one", "tomahawk", "windmill"]})
 	p.act_len = go + 90
 	m.emit("DRIVE", p.id, {"kind": "DUNK", "st": st})
@@ -378,8 +394,7 @@ static func _layup(m: MatchSim, p: PlayerSim) -> void:
 	var q := p.info
 	if p.t < q.takeoff: _approach(p)
 	elif p.t == q.takeoff:
-		p.vel = (q.spot - p.pos) / ((q.rel - q.takeoff) / 60.0)
-		p.vel = p.vel.limit_length(p.vmax); p.jump(q.h); m.emit("TAKEOFF", p.id)
+		_spring(p, ((q.spot - p.pos) / ((q.rel - q.takeoff) / 60.0)).limit_length(p.vmax)); p.jump(q.h); m.emit("TAKEOFF", p.id)
 	elif p.t < q.rel: _air_steer(p, q.spot, q.rel)
 	else: p.motor(p.vel, p.face if p.info.get("st", "") == "reverse" else Court.yaw(-p.pos), 9.0)
 	if not p.intent.shoot and p.prev_shoot: q["up"] = p.t * 1000.0 / 60.0 + p.intent.sub_ms
@@ -398,7 +413,7 @@ static func _dunk(m: MatchSim, p: PlayerSim) -> void:
 	if p.t < q.takeoff: _approach(p)
 	elif p.t > q.takeoff and p.t < q.slam: _air_steer(p, q.spot, q.slam)
 	elif p.t == q.takeoff:
-		p.vel = ((q.spot - p.pos) / ((q.slam - q.takeoff) / 60.0)).limit_length(p.vmax * (1.5 if Ult.on(p, "sky") else 1.0)); p.jump(q.h); m.emit("TAKEOFF", p.id)
+		_spring(p, ((q.spot - p.pos) / ((q.slam - q.takeoff) / 60.0)).limit_length(p.vmax * (1.5 if Ult.on(p, "sky") else 1.0))); p.jump(q.h); m.emit("TAKEOFF", p.id)
 	elif q.has("hang"):
 		q.hang -= 1; p.vel = Vector2.ZERO; p.vy = 0.0
 		p.t = q.slam + 1

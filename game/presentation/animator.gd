@@ -58,6 +58,7 @@ const HANG := Vector3(0.55, -0.85, -0.15)   # down and out, where a real elbow h
 var round_ := false                          # a pass behind the back: the elbow has to be out and back in a quarter of a second
 var pole := [HANG, HANG]                    # where each elbow points (outwards, up, forwards): over the head it goes out, behind the back it trails
 var floor_s := 0.0                          # vertical shift that keeps the lower sole on the ground
+const FINISH := [Act.SHOT, Act.LAYUP, Act.DUNK]          # their clips bend the knees themselves: nothing left over from the dribble is added (CR-029 D3)
 var low_s := 0.0                            # extra bend of the knees when a low dribble is out of reach
 var face_l := INF                           # body yaw of the previous frame
 var al := 0.0                               # part of the current tick already shown
@@ -138,7 +139,7 @@ static func _air(h: float) -> float: return 2.0 * sqrt(2.0 * h / Court.G) * 60.0
 
 func _action(p: PlayerSim, t: float) -> String:
 	var q := p.info
-	if q.get("wait", false) and foot.on and Footwork.M.has(p.act): _mix([["low", idle_t / 1.7, 1.0]]); return "move"          # between two moves of a chain he stays low
+	if q.get("wait", false) and foot.on: _mix([["low", idle_t / 1.7, 1.0]]); return "move"          # between two moves of a chain he stays low
 	if q.get("wait", false): return ""
 	match p.act:
 		Act.SHOT:
@@ -232,7 +233,7 @@ func _body(m: MatchSim, p: PlayerSim, pos: Vector3, face: float, ball: Vector3, 
 		var u := sin(clampf((p.t - 12.0) / 26.0, 0.0, 1.0) * PI)
 		for k in 2: var b: int = L_LEG + 1 if k == 0 else R_LEG + 1; pose[b] = pose[b] * Quaternion(Vector3(1, 0, 0), sty.kick[k] * u)
 	var bd := ball - pos; var near := smoothstep(1.7, 0.8, Vector2(bd.x, bd.z).length()) * float((m.owner < 0 and m.bstate != MatchSim.B.PASS and m.phase == MatchSim.Phase.LIVE) or has and m.bstate != MatchSim.B.DRIBBLE)
-	scoop = lerpf(scoop, 0.0 if p.air else near * clampf((1.05 - bd.y) / 0.9, 0.0, 1.0), 1.0 - exp(-dt * 14.0))
+	scoop = lerpf(scoop, 0.0 if p.air or has and p.act in FINISH else near * clampf((1.05 - bd.y) / 0.9, 0.0, 1.0), 1.0 - exp(-dt * 14.0))
 	var soon := smoothstep(2.6, 1.3, Vector2(bd.x, bd.z).length()) * float(m.owner < 0 and (m.phase == MatchSim.Phase.LIVE and not m.bstate in [MatchSim.B.PASS, MatchSim.B.SCORING] and (m.bstate != MatchSim.B.SHOT or m.ball.vel.y < 0.0) or m.phase == MatchSim.Phase.CHECK and m.handler(m.offense).id == p.id))
 	claim = soon * smoothstep(p.reach + 2.8, p.reach + 1.5, bd.y) * (0.0 if has or p.act in [Act.STUMBLE, Act.FALL, Act.CELEBRATE, Act.DUNK, Act.LAYUP] else 1.0)
 	var taking: bool = m.passing.get("to", -1) == p.id and m.bstate == MatchSim.B.PASS and ball.distance_to(pos) < 5.0 or has and own_t < 0.22
@@ -438,7 +439,7 @@ func _arms(m: MatchSim, p: PlayerSim, pos: Vector3, face: float, ball: Vector3, 
 	var fw := Vector3(sin(face), 0, cos(face)); var rt := Vector3(-fw.z, 0, fw.x)       # right hand side
 	var R := Court.R + 0.012
 	var hs := model.height / 1.85
-	var spun := Quaternion(Vector3.UP, wrapf(face - face_l, -PI, PI) if face_l < 1e6 else 0.0); face_l = face; low_s *= exp(-dt * 3.0)
+	var spun := Quaternion(Vector3.UP, wrapf(face - face_l, -PI, PI) if face_l < 1e6 else 0.0); face_l = face; low_s *= exp(-dt * (3.0 if not p.act in FINISH else 11.0))
 	if has and m.bstate == MatchSim.B.DRIBBLE: hold_t = 0.0; drib = m.db.hand
 	else: hold_t += dt
 	round_ = p.act == Act.PASS and p.info.get("st", "") == "behind"
@@ -541,7 +542,7 @@ func _arms(m: MatchSim, p: PlayerSim, pos: Vector3, face: float, ball: Vector3, 
 				var dq := g[2] * Quaternion(ax, lift * ik_w[k]) * g[2].inverse()
 				g[a - 1] = dq * g[a - 1]; var np := gp[a - 1] + dq * (gp[a] - gp[a - 1]); var mv := np - gp[a]
 				gp[a] = np; gp[a + 1] += mv; gp[a + 2] += mv
-			if has and m.bstate == MatchSim.B.DRIBBLE and w >= 1.0 and not p.air: low_s = clampf(low_s + maxf(need.length() - len_ * 0.99, 0.0) * minf(dt * 20.0, 1.0), 0.0, model.hip * 0.16)
+			if has and m.bstate == MatchSim.B.DRIBBLE and w >= 1.0 and not p.air and not foot.on: low_s = clampf(low_s + maxf(need.length() - len_ * 0.99, 0.0) * minf(dt * 20.0, 1.0), 0.0, model.hip * 0.16)
 			if p.air and w >= 1.0 and (has or p.info.has("hang")):
 				var gap := goal - gp[a]; var over := gap.length() - len_ * 0.99
 				if over > 0.0 and stretch.length() < 0.6:

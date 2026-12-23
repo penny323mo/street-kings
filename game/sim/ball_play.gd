@@ -121,7 +121,8 @@ static func in_hand(m: MatchSim) -> bool:
 static func in_reach(m: MatchSim, p: PlayerSim) -> bool:
 	if in_hand(m): return true
 	var d := m.db
-	return m.bstate == B.DRIBBLE and not d.get("behind", false) and (d.t <= 4 and d.to == d.hand or d.get("hit", false) and m.ball.pos.y - p.y > 0.42)
+	if m.bstate != B.DRIBBLE or d.get("behind", false) and d.t * Court.TICK < d.Tair * 0.82: return false          # behind the back: once it has come round
+	return d.t <= 4 and d.to == d.hand or d.get("hit", false) and m.ball.pos.y - p.y > 0.42
 
 static func dribble(m: MatchSim, p: PlayerSim) -> void:
 	var d := m.db
