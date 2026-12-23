@@ -235,7 +235,7 @@ static func finish_kind(m: MatchSim, p: PlayerSim, ahead := 0.0) -> String:
 	if not run or at.y < -0.1 or p.stamina <= 12.0 or d > 4.4: return "layup"
 	var lane := _lane(m, p, at)
 	if can_dunk(p): return "dunk" if (drive > 1.8 or d < 1.7) and lane > dunk_lane(p) else "layup"
-	return "dunk" if drive > 4.2 and d > 1.3 and lane > dunk_lane(p) else "layup"
+	return "dunk" if drive > p.vmax * 0.80 and p.stamina > 45.0 and d > 1.3 and lane > dunk_lane(p) else "layup"
 
 ## Sprinting (or just let go of it: one thumb does both buttons) and pushing at the rim inside the arc: SHOOT means "take it in", also from too far to jump.
 ## To pull up, leave the stick or stop sprinting for 0.4 s. on = already on the way in.
@@ -297,28 +297,31 @@ static func _clutch(m: MatchSim, p: PlayerSim) -> void:
 static func _start_layup(m: MatchSim, p: PlayerSim, side: float) -> void:
 	var a := p.pos.normalized() if p.pos.length() > 0.3 else Vector2(0, 1)
 	if a.y < 0.05: a = Vector2(signf(a.x) if a.x != 0.0 else 1.0, 0.12).normalized()       # come around the board
-	var spot := a * 0.78
+	var st := Finish.layup(m, p); var spot := a * 0.78
+	if st == "reverse":                               # under the ring and up on the other side: the rim keeps the defender's hand away
+		spot = Vector2(-signf(p.pos.x) * 0.72, 0.42); side = signf(Vector2(-(spot - p.pos).y, (spot - p.pos).x).dot(-spot)); side = 1.0 if side == 0.0 else side
+	elif st == "floater": spot = a * clampf(p.pos.length() - 0.9, 1.5, 2.3)
 	var dist := p.pos.distance_to(spot)
 	var h := p.jump_h * 0.86
 	var up := int(sqrt(2.0 * h / Court.G) * 60.0 * 0.90)
 	var go := clampi(ceili(dist / (p.vmax * 0.90) * 60.0) - up, 9, 34)
 	var v := (spot - p.pos) / ((go + up) / 60.0)
-	var inf := {"takeoff": go, "rel": go + up, "side": side, "v": v, "h": h, "spot": spot, "assist": p.info.get("assist", -1), "feet": p.pos, "tap": not p.intent.shoot}
+	var inf := {"takeoff": go, "rel": go + up, "side": side, "v": v, "h": h, "spot": spot, "assist": p.info.get("assist", -1), "feet": p.pos, "tap": not p.intent.shoot, "st": st}
 	p.start(Act.LAYUP, inf); p.act_len = go + 60
-	m.emit("DRIVE", p.id, {"kind": "LAYUP"})
+	m.emit("DRIVE", p.id, {"kind": "LAYUP", "st": st})
 
 static func _start_dunk(m: MatchSim, p: PlayerSim, side: float) -> void:
 	var a := p.pos.normalized() if p.pos.length() > 0.3 else Vector2(0, 1)
 	if a.y < 0.25: a = Vector2(signf(a.x) * 0.97, 0.25)
-	var spot := a * 0.42
+	var spot := a * 0.42; var st := Finish.dunk(m, p)
 	var h := maxf(p.jump_h * 1.12, 3.24 - p.reach)
 	if Ult.on(p, "sky"): h = maxf(h, 1.02)
 	var up := int(sqrt(2.0 * h / Court.G) * 60.0)
 	var dist := p.pos.distance_to(spot)
 	var go := clampi(ceili(dist / (p.vmax * 0.92) * 60.0) - up, 8, 34)
-	p.start(Act.DUNK, {"takeoff": go, "slam": go + up + 1, "side": side, "v": (spot - p.pos) / ((go + up + 1) / 60.0), "h": h, "spot": spot, "assist": p.info.get("assist", -1), "feet": p.pos, "two": p.data.strength > 78})
+	p.start(Act.DUNK, {"takeoff": go, "slam": go + up + 1, "side": side, "st": st, "v": (spot - p.pos) / ((go + up + 1) / 60.0), "h": h, "spot": spot, "assist": p.info.get("assist", -1), "feet": p.pos, "two": not st in ["one", "tomahawk", "windmill"]})
 	p.act_len = go + 90
-	m.emit("DRIVE", p.id, {"kind": "DUNK"})
+	m.emit("DRIVE", p.id, {"kind": "DUNK", "st": st})
 
 static func _shot(m: MatchSim, p: PlayerSim) -> void:
 	var id := ideal(p)
@@ -346,7 +349,7 @@ static func _shot(m: MatchSim, p: PlayerSim) -> void:
 static func _air_steer(p: PlayerSim, spot: Vector2, at: int) -> void:
 	var want := ((spot - p.pos) / (maxf(at - p.t, 2) / 60.0)).limit_length(p.vmax * (1.5 if Ult.on(p, "sky") else 0.9))
 	p.vel += (want - p.vel).limit_length(11.0 / 60.0)
-	p.motor(p.vel, Court.yaw(-p.pos), 9.0)
+	var look := Finish.turn(p, p.info.takeoff, at); p.motor(p.vel, look, 22.0 if p.info.get("st", "") in ["spin", "spin360", "reverse"] else 9.0)
 
 static func _layup(m: MatchSim, p: PlayerSim) -> void:
 	var q := p.info
@@ -355,7 +358,7 @@ static func _layup(m: MatchSim, p: PlayerSim) -> void:
 		p.vel = (q.spot - p.pos) / ((q.rel - q.takeoff) / 60.0)
 		p.vel = p.vel.limit_length(p.vmax); p.jump(q.h); m.emit("TAKEOFF", p.id)
 	elif p.t < q.rel: _air_steer(p, q.spot, q.rel)
-	else: p.motor(p.vel, Court.yaw(-p.pos), 9.0)
+	else: p.motor(p.vel, p.face if p.info.get("st", "") == "reverse" else Court.yaw(-p.pos), 9.0)
 	if not p.intent.shoot and p.prev_shoot: q["up"] = p.t * 1000.0 / 60.0 + p.intent.sub_ms
 	if m.owner == p.id and not q.get("lost", false):
 		if p.t > q.takeoff and BallPlay.strip_check(m, p): return
@@ -378,7 +381,7 @@ static func _dunk(m: MatchSim, p: PlayerSim) -> void:
 		p.t = q.slam + 1
 		if q.hang <= 0: q.erase("hang"); q["dropped"] = true
 		return
-	else: p.motor(p.vel, Court.yaw(-p.pos), 9.0)
+	else: p.motor(p.vel, p.face if p.info.get("st", "") == "reverse" else Court.yaw(-p.pos), 9.0)
 	if m.owner == p.id and not q.get("lost", false):
 		if p.t > q.takeoff and p.t <= q.slam and BallPlay.strip_check(m, p): return      # after the slam the ball is already on its way
 		_shooting_foul(m, p)

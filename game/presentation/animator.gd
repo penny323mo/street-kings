@@ -232,12 +232,31 @@ func _body(m: MatchSim, p: PlayerSim, pos: Vector3, face: float, ball: Vector3, 
 		var fk := smoothstep(0.0, 1.0, foot.w); var tr: Array = foot.trunk
 		pose[1] = pose[1].slerp(pose[0].inverse() * Quaternion(Vector3.UP, -tr[0]) * Quaternion(Vector3(0, 0, 1), tr[2]) * Quaternion(Vector3(1, 0, 0), tr[1]), fk * 0.9); pose[2] = pose[2].slerp(Quaternion.IDENTITY, fk * 0.6); hips.x += -tr[4] * fk
 	if key == "loco" and has: hips.y -= 0.035 * crouch
+	_flight(p, dt)
 	var target := ball
 	if has: target = Vector3(0, 2.6, 0) if p.act in [Act.SHOT, Act.LAYUP, Act.DUNK, Act.PUMP] else Vector3(0, 1.6, 2.0)
 	if m.phase == MatchSim.Phase.OVER: target = pos + Vector3(0, 1.6, 6)
 	var d := target - pos - Vector3(0, model.height * 0.92, 0)
 	var yaw := clampf(wrapf(atan2(d.x, d.z) - face, -PI, PI), -1.15, 1.15); var pitch := clampf(-atan2(d.y, Vector2(d.x, d.z).length()), -0.7, 0.45)
 	look = look.lerp(Vector2(yaw, pitch), 1.0 - exp(-dt * 9.0))
+
+## What the body does in the air on each finish (CR-026 R7): [chest forward, lean to the ball side, chest turn to the ball side, thigh up and knee bend on the ball side, the same on the other side], rad.
+const FLIGHT := {"overhand": [-0.05, 0.05, -0.15, 1.05, 1.45, -0.10, 0.30], "finger": [-0.24, -0.16, -0.40, 1.40, 1.60, -0.30, 0.20], "scoop": [0.34, 0.34, 0.45, 0.30, 0.70, -0.55, 1.10], "power": [0.10, 0.0, 0.0, 0.95, 1.50, 0.95, 1.50],
+	"spin": [0.16, 0.0, 0.0, 0.85, 1.75, 0.60, 1.60], "floater": [-0.30, 0.0, -0.10, 0.75, 1.05, 0.10, 0.70], "lay_reverse": [-0.42, 0.20, 0.35, 0.10, 1.25, -0.35, 0.95],
+	"one": [-0.10, 0.10, -0.25, 1.15, 1.60, -0.20, 0.45], "two": [-0.26, 0.0, 0.0, 0.15, 1.45, 0.15, 1.45], "tomahawk": [-0.42, 0.10, 0.35, 1.05, 1.70, -0.45, 0.80], "windmill": [-0.16, 0.22, 0.45, 1.10, 0.70, -0.75, 0.95],
+	"spin360": [0.12, 0.0, 0.0, 1.10, 1.95, 1.10, 1.95], "reverse": [-0.40, 0.0, 0.0, 0.0, 1.55, 0.0, 1.55], "pump": [0.05, 0.0, 0.0, 1.25, 1.95, 1.25, 1.95]}
+var fly := 0.0
+func _flight(p: PlayerSim, dt: float) -> void:
+	var on: bool = p.act in [Act.LAYUP, Act.DUNK] and p.air and p.info.has("st") and not p.info.has("ct"); var q := p.info
+	var want := smoothstep(0.0, 7.0, p.t + al - q.takeoff) * (1.0 if p.vy > 0.0 else smoothstep(0.03, 0.34, p.y)) if on else 0.0
+	if on and p.act == Act.DUNK and p.t > q.slam: want *= 0.25          # on the rim the legs swing out
+	fly = move_toward(fly, want, dt * 9.0)
+	if fly <= 0.0 or not on: return
+	var st: String = q.st; var f: Array = FLIGHT["lay_reverse" if st == "reverse" and p.act == Act.LAYUP else st]; var s: float = q.side; var w := fly * 0.88
+	pose[1] = Quaternion(Vector3.UP, f[2] * s * fly) * Quaternion(Vector3(0, 0, 1), f[1] * s * fly) * Quaternion(Vector3(1, 0, 0), f[0] * fly) * pose[1]
+	for k in 2:
+		var near := (k == 1) == (s > 0.0); var b: int = L_LEG if k == 0 else R_LEG
+		pose[b] = pose[b].slerp(Quaternion(Vector3(1, 0, 0), -(f[3] if near else f[5])) * Quaternion(Vector3(0, 0, 1), 0.10 * (1.0 if k == 1 else -1.0)), w); pose[b + 1] = pose[b + 1].slerp(Quaternion(Vector3(1, 0, 0), f[4] if near else f[6]), w)
 
 func _fk(pos: Vector3, face: float) -> void:
 	var root := Quaternion(Vector3.UP, face)
@@ -391,7 +410,7 @@ func _arms(m: MatchSim, p: PlayerSim, pos: Vector3, face: float, ball: Vector3, 
 			else: w = 0.0
 		elif has:
 			w = 1.0; fast = 40.0
-			var one: bool = p.act in [Act.LAYUP] or p.act == Act.DUNK and not p.info.get("two", false)
+			var one: bool = p.act in [Act.LAYUP, Act.DUNK] and Finish.one(p); var st: String = p.info.get("st", "")
 			var ready: bool = p.act in [Act.LAYUP, Act.DUNK] and p.t > p.info.takeoff
 			var sd: float = p.info.get("side", 1.0)
 			n = -rt * sg; f = (fw * 0.55 + Vector3.UP * 0.75).normalized(); cr = 0.35
@@ -399,12 +418,13 @@ func _arms(m: MatchSim, p: PlayerSim, pos: Vector3, face: float, ball: Vector3, 
 				var u := clampf((p.t - 6) / 12.0, 0.0, 1.0)
 				if k == 1: n = (-rt * (1.0 - u) + (fw * 0.72 + Vector3.UP * 0.7) * u).normalized(); f = (Vector3.UP * 0.9 - fw * 0.5 * u + fw * 0.4 * (1.0 - u)).normalized()
 			elif ready and one:
-				if sg == sd: n = (fw * 0.5 + Vector3.UP).normalized() if p.act == Act.LAYUP else (fw * 0.75 + Vector3.DOWN * 0.45).normalized(); f = (Vector3.UP * 0.7 + fw * 0.6).normalized() if p.act == Act.LAYUP else (Vector3.UP * 0.6 + fw * 0.8).normalized()
+				if sg == sd and p.act == Act.LAYUP and st in ["overhand", "spin", "floater"]: n = (fw * 0.85 + Vector3.UP * 0.35).normalized(); f = (Vector3.UP * 0.85 - fw * 0.15).normalized()          # the hand behind the ball
+				elif sg == sd: n = (fw * 0.5 + Vector3.UP).normalized() if p.act == Act.LAYUP else (fw * 0.75 + Vector3.DOWN * 0.45).normalized(); f = (Vector3.UP * 0.7 + fw * 0.6).normalized() if p.act == Act.LAYUP else (Vector3.UP * 0.6 + fw * 0.8).normalized()
 				else: w = 0.0
 			elif ready: n = (-rt * sg * 0.6 + fw * 0.5).normalized(); f = (Vector3.UP + fw * 0.5).normalized()
 		elif p.act == Act.SHOT and p.info.get("done", false) or p.act == Act.LAND and land_from.get("c", "") == "shot" and p.t < 2:
 			w = 0.9 if k == 1 else 0.35; c = pos + fw * 0.42 + rt * (0.12 * sg) + Vector3.UP * (p.reach - 0.05); n = (fw * 0.8 + Vector3.DOWN * 0.5).normalized(); f = (fw * 0.8 + Vector3.DOWN * 0.1).normalized(); cr = 0.45
-		elif p.act == Act.LAYUP and p.info.get("lost", false) and p.air: w = 0.7 if sg == p.info.side else 0.0; c = pos + fw * 0.40 + rt * 0.14 * sg + Vector3.UP * p.reach; n = (Vector3.UP + fw * 0.4).normalized(); f = (fw + Vector3.UP * 0.4).normalized()
+		elif p.act == Act.LAYUP and p.info.get("lost", false) and p.air: w = 0.7 * smoothstep(20.0, 6.0, p.t - p.info.rel) if sg == p.info.side or p.info.get("st", "") == "power" else 0.0; c = pos + fw * 0.40 + rt * 0.14 * sg + Vector3.UP * p.reach; n = (Vector3.UP + fw * 0.4).normalized(); f = (fw + Vector3.UP * 0.4).normalized()
 		elif p.act == Act.DUNK and p.info.has("hang"):
 			w = 1.0 if p.info.get("two", false) or sg == p.info.side else 0.0; c = Vector3(0, Court.HOOP_Y, 0) - fw * 0.225 + rt * 0.09 * sg; n = (fw + Vector3.DOWN * 0.3).normalized(); f = (Vector3.UP * 0.8 + fw * 0.6).normalized(); cr = 1.1; fast = 60.0
 		elif p.act == Act.PASS and p.t >= 7: w = 0.85; c = pos + fw * 0.62 + rt * 0.16 * sg + Vector3.UP * p.data.height * 0.76; n = (fw * 0.6 - rt * sg * 0.3 + Vector3.DOWN * 0.5).normalized(); f = (fw + Vector3.DOWN * 0.1).normalized()

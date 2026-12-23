@@ -74,6 +74,7 @@ var ult := 0                       # ticks left of it
 var mark := 0                      # ticks left of a shot made easier by a master pass
 var feed := 0.0                    # 0..1 how well the last pass set him up; worth something until feed_to
 var feed_to := -1
+var last_fin := ""                 # his last finish at the rim: the next one is another (Finish)
 var broke := -9999                 # tick of the last time he was shaken off
 var stumbled := -9999              # possession id of the last stumble suffered
 
