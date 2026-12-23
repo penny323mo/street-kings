@@ -10,8 +10,10 @@ const SIGMA := [
 const PERFECT_MS := 25.0
 const GOOD_MS := 66.0
 
-static func timing_class(ms: float) -> int:
-	return 0 if absf(ms) <= PERFECT_MS else (1 if absf(ms) <= GOOD_MS else 2)
+## How exact PERFECT has to be (CR-026). Perfect always means it goes in, so what a rating is worth is the time he has to hit it: 31 ms either side for a rating of 96, 12 for 60, 3 for 28. A hand in the face takes up to two thirds of it, a shot from far out a fifth.
+static func window(r: float, c := 0.0, d := 6.0) -> float: return maxf(2.5, 30.0 * (r / 95.0) * (r / 95.0)) * (1.0 - 0.65 * clampf(c / 0.8, 0.0, 1.0)) * (0.8 if d > 7.4 else 1.0)
+static func timing_class(ms: float, win := PERFECT_MS) -> int:
+	return 0 if absf(ms) <= win else (1 if absf(ms) <= GOOD_MS else 2)
 
 ## Bad timing is a miss you can read, not a lottery: too early is long (back rim), too late is short (front rim). OFF: how far off (m) in the middle of the window, [contest][distance].
 const OFF := [[.25, .235, .25, .265, .29], [.26, .285, .32, .325, .33], [.30, .34, .34, .34, .34]]
@@ -26,7 +28,7 @@ static func _cell(t: Array, d: float, c: float) -> float:
 
 static func sigma(d: float, tc: int, c: float) -> float: return maxf(0.02, _cell([SIGMA[0][tc], SIGMA[1][tc], SIGMA[2][tc]], d, c))
 
-static func skill(r: float) -> float: return (1.45 - 0.0065 * r) / 0.995
+static func skill(r: float) -> float: return (1.45 - 0.0065 * r) / 0.995 if r >= 70.0 else exp(0.017 * (70.0 - r))
 
 ## A great shooter needs a little room: with a hand in his face most of what sets him apart is gone, so somebody has to make him that room (CR-021).
 static func under(r: float, c: float) -> float: var k := skill(r); return k if k >= 1.0 else lerpf(k, 1.0, 0.8 * clampf(c / 0.7, 0.0, 1.0))

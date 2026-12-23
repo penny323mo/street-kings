@@ -44,7 +44,7 @@ func _on(e: Dictionary) -> void:
 			elif e.pts >= 3: pop(Tx.s("pop.three"), sub, Kit.TEAM[e.team], true)
 			elif e.kind == PlayerSim.Act.LAYUP: pop(Tx.s("pop.clutch") if e.get("clutch", false) else Tx.s("pop.layup"), sub, Kit.TEAM[e.team])
 			else: pop(Tx.s("pop.swish") if e.swish else Tx.s("pop.basket"), sub, Kit.TEAM[e.team])
-		"SHOT": if e.who == me: timing = {"t": 0.0, "tc": e.tc, "ms": e.ms, "c": e.c, "far": run.sim.shot.get("d", 0.0) > 7.4}
+		"SHOT": if e.who == me: timing = {"t": 0.0, "tc": e.tc, "ms": e.ms, "c": e.c, "far": run.sim.shot.get("d", 0.0) > 7.4, "weak": e.tc != 0 and e.get("rate", 99.0) < 65.0}
 		"BLOCK": pop(Tx.s("pop.block"), _name(e.who), Kit.TEAM[s.players[e.who].team], true, 1.1)
 		"MOVE": if e.who == me and e.get("chain", 1) >= 2: _tag(me, (Tx.s("tag_.combo", [e.chain]) if not e.get("sig", false) else Tx.s("move." + PlayerSim.Act.keys()[e.act]) + "  " + Tx.s("tag_.combo", [e.chain])), Kit.GOLD)
 		"ULT": cut = {"t": 0.0, "d": 0.95 if e.who == me else 0.70, "text": Tx.s("ult." + e.kind), "sub": _name(e.who), "col": Fx.ULT_COL[e.kind]}; pops.clear()
@@ -148,7 +148,7 @@ func _markers() -> void:
 		var at := cam.unproject_position(view.chars[run.human].position + Vector3(0, view.chars[run.human].height * 0.6, 0)) + Vector2(92, -30 - 26 * timing.t); var tc: int = timing.tc
 		var s: String = [Tx.s("shot.perfect"), Tx.s("shot.good"), Tx.s("shot.early") if timing.ms < 0 else Tx.s("shot.late")][tc]; at = _in(at, maxf(Kit.width(s, int(26 * big_text)), 90.0), 0.0); var c: Color = [Kit.GOLD, Kit.MIST, Color("ff8a78")][tc]; Kit.text(self, s, at, int((26 if tc == 0 else 21) * big_text), Color(c, minf(1.0, (1.1 - timing.t) * 4.0)), null, 0, 7)
 		if tc == 1: Kit.text(self, Tx.s("shot.bit_early") if timing.ms < -2 else (Tx.s("shot.bit_late") if timing.ms > 2 else ""), at + Vector2(0, 24), 15, Color(Kit.MIST, minf(1.0, (1.1 - timing.t) * 4.0)), null, 0, 5)
-		if timing.c > 0.3 or timing.far: Kit.text(self, Tx.s("shot.contest") if timing.c > 0.3 else Tx.s("shot.far"), at + Vector2(0, 24 if tc != 1 else 44), 15, Color(Kit.MIST, minf(1.0, (1.1 - timing.t) * 4.0)), null, 0, 5)
+		if timing.c > 0.3 or timing.far or timing.weak: Kit.text(self, Tx.s("shot.contest") if timing.c > 0.3 else (Tx.s("shot.weak") if timing.weak else Tx.s("shot.far")), at + Vector2(0, 24 if tc != 1 else 44), 15, Color(Kit.MIST, minf(1.0, (1.1 - timing.t) * 4.0)), null, 0, 5)
 
 ## Keeps a text of width w inside the safe area. k: how much of it lies left of the point.
 func _in(at: Vector2, w: float, k: float) -> Vector2:

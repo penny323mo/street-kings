@@ -198,8 +198,8 @@ static func release_shot(m: MatchSim, p: PlayerSim, ms: float) -> void:
 	if kind == Act.SHOT and Ult.on(p, "rain") and absf(ms) <= Shooting.PERFECT_MS * 2.0: ms = 0.0
 	elif kind == Act.SHOT and p.mark > 0 and absf(ms) <= Shooting.PERFECT_MS * 1.7: ms = 0.0
 	c *= (0.35 if Ult.on(p, "rain") and kind == Act.SHOT else 1.0) * (0.5 if p.mark > 0 else 1.0) * (0.4 if Ult.on(p, "bull") else 1.0) * (0.45 if p.info.has("ct") else 1.0)
-	var tc := Shooting.timing_class(ms)
-	var three := Court.is_three(p.info.get("feet", p.pos))
+	var three := Court.is_three(p.info.get("feet", p.pos)); var rate: float = p.data.three if three else p.data.mid
+	var tc := Shooting.timing_class(ms, Shooting.window(rate, c, d)) if kind == Act.SHOT else Shooting.timing_class(ms)
 	var target := Vector3(0, Court.HOOP_Y, 0)
 	var v: Vector3; var sg: float
 	if kind == Act.LAYUP:
@@ -207,7 +207,7 @@ static func release_shot(m: MatchSim, p: PlayerSim, ms: float) -> void:
 		target = Shooting.apply_error(from, target, sg * Shooting.trunc_gauss(m.rng), sg * 0.8 * Shooting.trunc_gauss(m.rng))
 		v = Shooting.launch(from, target, LAYUP_ARC)
 	else:
-		var r: float = p.data.three if three else p.data.mid
+		var r := rate
 		sg = Shooting.sigma(minf(d, 6.9) if Ult.on(p, "rain") else d, tc, c) * Shooting.under(r, c) * steady(p.fed(m.tick), c)
 		if tc == 0: sg *= (1.0 + 0.25 * (1.0 - p.balance)) * (1.0 + 0.35 * p.tired())          # good timing carries the body along
 		else: sg *= (1.0 + 0.5 * (1.0 - p.balance)) * minf(1.5, 1.0 + 0.07 * p.vel.length()) * (1.0 + 0.35 * p.tired())
@@ -217,7 +217,7 @@ static func release_shot(m: MatchSim, p: PlayerSim, ms: float) -> void:
 	set_free(m, B.SHOT, v)
 	m.ball.spin = 14.0
 	m.last_touch = p.id
-	m.shot = {"by": p.id, "pts": 3 if three else 2, "rim": false, "kind": kind, "c": c, "ms": ms, "tc": tc, "d": d, "tick": m.tick, "assist": p.info.get("assist", -1), "poss": m.possession, "sure": Ult.unstoppable(p), "ult": Ult.kind(p) if p.ult > 0 else "", "clutch": p.info.has("ct"), "ctk": p.info.get("ctk", -1)}
+	m.shot = {"by": p.id, "pts": 3 if three else 2, "rim": false, "kind": kind, "rate": rate if kind == Act.SHOT else 99.0, "c": c, "ms": ms, "tc": tc, "d": d, "tick": m.tick, "assist": p.info.get("assist", -1), "poss": m.possession, "sure": Ult.unstoppable(p), "ult": Ult.kind(p) if p.ult > 0 else "", "clutch": p.info.has("ct"), "ctk": p.info.get("ctk", -1)}
 	if kind == Act.SHOT: p.mark = 0; if Ult.on(p, "rain"): Ult.end(m, p)
 	m.fumble_lock[p.id] = m.tick + 24
 	if p.info.has("foul"): m.shot["foul"] = p.info.foul

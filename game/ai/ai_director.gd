@@ -257,7 +257,7 @@ func shot_value(m: MatchSim, q: Mind, p: PlayerSim, at: Vector2, c: float, catch
 	var three := Court.is_three(at)
 	var r: float = p.data.three if three else p.data.mid
 	var s: float = q.L.time_ms * far_nerves(d)
-	var pp := within(25.0, s)
+	var pp := within(Shooting.window(r, c, d), s)
 	var pg := within(66.0, s)
 	var mk := 0.0
 	for k in 3:

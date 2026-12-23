@@ -496,6 +496,7 @@ const TABLE := {
 	"shot.bit_early": ["略早", "a bit early"],
 	"shot.bit_late": ["略遲", "a bit late"],
 	"shot.far": ["距離遠", "long range"],
+	"shot.weak": ["不擅長這個位置", "not his spot"],
 	"shot.contest": ["受干擾", "contested"],
 	# touch buttons
 	"practice.made": ["命中 {0}／{1}", "{0} of {1} made"],
