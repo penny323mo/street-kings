@@ -44,6 +44,7 @@ var focus := -1                          # player in close-up while a signature 
 var aura_t := 0.0
 const FOV := 42.0
 var orbit := -1.0                        # >= 0 shows the winner
+var orbit_in := -1.0                     # that long until it does: a winning basket is seen first
 var ball_rot := Basis.IDENTITY
 var cine := {}                           # highlight being replayed: {tick, who}
 var cine_t := 0.0
@@ -89,7 +90,7 @@ func _event(e: Dictionary) -> void:
 			for i in chars.size():
 				chars[i].expression(1 if run.sim.players[i].team == team else 2)
 		"CHECK", "LIVE": for c in chars: c.expression(0)
-		"GAME_OVER": orbit = 0.0; for i in chars.size(): chars[i].expression(1 if run.sim.players[i].team == e.winner else 2)
+		"GAME_OVER": orbit_in = maxf(orbit_in, 0.0); for i in chars.size(): chars[i].expression(1 if run.sim.players[i].team == e.winner else 2)
 		"SHOT": chars[e.who].expression(1)
 
 func _process(dt: float) -> void:
@@ -126,6 +127,11 @@ func _process(dt: float) -> void:
 	ghosts.on = fx.on; ghosts.follow(sim, chars, dt); ghosts.step(dt); show_ult.step(sim, chars, bp, dt)
 	fx.bodies(sim, chars, dt); fx.step(bp, cam, dt)
 
+## How much further back the camera has to go to have the floor at `z` in the picture. Going back flattens the view (the point it looks at follows by 0.55), so the answer is worked out again until it holds (CR-029 C1).
+static func feet_back(z: float, want: Vector3, lk: Vector3) -> float:
+	var d := 0.0
+	for _i in 4: d = maxf(d, z + want.y / tan(minf(atan((want.y - lk.y) / maxf(want.z - lk.z + d * 0.45, 1.0)) + deg_to_rad(FOV * 0.5), 1.4)) - want.z)
+	return d
 func _camera(bp: Vector3, dt: float) -> void:
 	var sim := run.sim
 	shake *= exp(-dt * 6.0); if run.hold <= 0: punch_t += dt
@@ -133,6 +139,7 @@ func _camera(bp: Vector3, dt: float) -> void:
 	for i in chars.size(): chars[i].visible = focus < 0 or i == focus or not cine.is_empty()          # nobody stands in front of the face
 	var lean := punch * smoothstep(-0.02, 0.10, punch_t) * (1.0 - smoothstep(0.62, 1.05, punch_t)) * clampf(shake_scale, 0.0, 1.0) if cine.is_empty() and orbit < 0.0 else 0.0
 	cam.fov = lerpf(cam.fov, FOV - 18.0 * lean, 1.0 - exp(-dt * 30.0))
+	if orbit_in >= 0.0: orbit_in -= dt; if orbit_in < 0.0: orbit = 0.0
 	if not cine.is_empty():                                  # low replay camera that swings around the play
 		cine_t += dt; var w := chars[cine.who].position; var c := Vector3(lerpf(w.x, bp.x, 0.4), 0, lerpf(w.z, bp.z, 0.4)); var an: float = (0.95 if int(cine.tick) % 2 else -0.95) * (1.0 - 0.10 * cine_t)
 		var at := c + Vector3(sin(an) * 5.4, 1.35, cos(an) * 5.4); var lk := Vector3(c.x, lerpf(1.3, clampf(bp.y, 0.8, 3.2), 0.5), c.z); at.z = maxf(at.z, -1.0)
@@ -152,16 +159,15 @@ func _camera(bp: Vector3, dt: float) -> void:
 		var back := 8.6 * clampf(1.9 / asp, 0.92, 1.9)
 		var want := Vector3(fx_ * 0.70, 4.6, fz * 0.80 + back + 0.95); var lk := Vector3(fx_ * 0.84, 1.40, fz * 0.62 - 0.4)
 		if run.human >= 0:                                     # neither my shoes nor the man with the ball leave the picture
-			var seen: Array[Vector3] = [me]; seen.append(Vector3(clampf(bp.x, -8.0, 8.0), 0, minf(bp.z, 11.0)))
+			var seen: Array[Vector3] = [me]; seen.append(Vector3(clampf(bp.x, -8.0, 8.0), 0, minf(bp.z, 11.0))); if sim.owner >= 0: seen.append(chars[sim.owner].position)          # he stands behind the ball he bounces
 			for q in seen: want.z = maxf(want.z, q.z + absf(q.x - want.x) / (tan(deg_to_rad(FOV * 0.5)) * asp * 0.74))
-			var low := atan((want.y - lk.y) / maxf(want.z - lk.z, 1.0)) + deg_to_rad(FOV * 0.5); var need := maxf(me.z, seen[-1].z) + 0.75 + want.y / tan(minf(low, 1.4))
-			if want.z < need: lk.z += (need - want.z) * 0.55; want.z = need
+			var more := feet_back(maxf(me.z, maxf(seen[1].z, seen[-1].z)) + 0.75, want, lk); lk.z += more * 0.55; want.z += more
 			var wide := want.z                                 # the men I can pass to stay in it as well, as long as that does not make everybody small (CR-024)
 			for i in chars.size():
 				if sim.free or i == run.human or sim.players[i].team != sim.players[run.human].team: continue
-				var q := chars[i].position; wide = maxf(wide, maxf(q.z + absf(q.x - want.x) / (tan(deg_to_rad(FOV * 0.5)) * asp * 0.88), q.z + 0.35 + want.y / tan(minf(low, 1.4))))
-			var more := minf(wide - want.z, 2.6); lk.z += more * 0.55; want.z += more
-		cam_pos = cam_pos.lerp(want, 1.0 - exp(-dt * 3.4)); cam_look = cam_look.lerp(lk, 1.0 - exp(-dt * 4.2))
+				var q := chars[i].position; wide = maxf(wide, maxf(q.z + absf(q.x - want.x) / (tan(deg_to_rad(FOV * 0.5)) * asp * 0.88), want.z + feet_back(q.z + 0.35, want, lk)))
+			more = minf(wide - want.z, 2.6); lk.z += more * 0.55; want.z += more
+		var was := cam_pos.z; cam_pos = cam_pos.lerp(want, 1.0 - exp(-dt * 3.4)); cam_look = cam_look.lerp(lk, 1.0 - exp(-dt * 4.2)); if want.z > was: cam_pos.z = lerpf(was, want.z, 1.0 - exp(-dt * 6.5))          # quicker back than forward: feet first
 	if focus >= 0 and cine.is_empty():                       # cut to the face, low and close; the match camera has not moved
 		var w := chars[focus]; var f := w.rotation.y + 0.35; var c := w.position + Vector3(0, w.height * 0.72, 0); cam.fov = 38.0
 		cam.transform = Transform3D(Basis.IDENTITY, c + Vector3(sin(f) * 2.1, -0.28, cos(f) * 2.1)).looking_at(c + Vector3(0, 0.06, 0)); return

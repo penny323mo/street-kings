@@ -29,13 +29,15 @@ func note(e: Dictionary, s: MatchSim) -> void:
 			elif Hype.is_three(e): v = 3.0; k = "three"
 			elif e.get("assist", -1) >= 0: v = 1.6; k = "assist"
 			else: v = 1.0; k = "basket"
-			if s.phase == MatchSim.Phase.OVER: v += 4.0; win = true
+			if decisive(e, s): v += 4.0; win = true
 		"BLOCK": v = 3.0; k = "block"
 		"ANKLES": v = 3.6; k = "ankles"
 		"AND_ONE": v = 3.5; k = "and_one"
 		_: return
 	if e.who == 0: v += 1.5
 	marks.append({"tick": s.tick, "v": v, "k": k, "win": win, "who": e.who})
+## The basket that settled the match: by the winners, and without it they had not won yet (CR-029 B3).
+static func decisive(e: Dictionary, s: MatchSim) -> bool: return e.type == "BASKET" and e.who >= 0 and s.phase == MatchSim.Phase.OVER and e.team == s.winner and (s.over_reason != "TIME" or s.score[e.team] - e.pts <= s.score[1 - e.team])
 ## Name of a highlight now, in the language of now. Clips of the breakdown and bundles of earlier versions bring their own words in "t".
 static func title(m: Dictionary) -> String:
 	if not m.has("k"): return m.get("t", "")
@@ -57,9 +59,15 @@ static func read(path: String) -> Dictionary:             # {} when the file is 
 	var d: Variant = bytes_to_var(b); return d if d is Dictionary and d.get("v", 0) == 1 else {}
 static func from_bundle(d: Dictionary) -> Replay:
 	var r := Replay.new(); r.setup = d.setup; r.log = d.log; r.ticks = d.ticks; r.marks = d.marks; r.n = r.setup.home.size() + r.setup.away.size(); return r
-## A fresh simulation advanced to just before tick t.
+var early: MatchSim                        # the same match some seconds behind, so that the last basket is shown again without a wait (CR-029 B3)
+func _new_sim() -> MatchSim: var m := MatchSim.new(); m.setup(setup.home, setup.away, setup.seed, setup.opts); return m
+func _run(m: MatchSim, to: int) -> void:
+	var its := []; for i in n: its.append(Intent.new())
+	for k in range(m.tick, mini(to, ticks)): intents(k, its); m.step(its); m.events.clear()
+## Takes the copy a few ticks further, never beyond tick `to`.
+func follow(steps: int, to: int) -> void:
+	if early == null: early = _new_sim()
+	_run(early, mini(early.tick + steps, to))
+## A simulation advanced to just before tick t: the copy when it is not past it yet, otherwise a fresh one.
 func sim_at(t: int) -> MatchSim:
-	var m := MatchSim.new(); m.setup(setup.home, setup.away, setup.seed, setup.opts); var its := []
-	for i in n: its.append(Intent.new())
-	for k in mini(t, ticks): intents(k, its); m.step(its); m.events.clear()
-	return m
+	var m := early if early != null and early.tick <= t else _new_sim(); early = null; _run(m, t); return m

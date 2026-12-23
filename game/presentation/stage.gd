@@ -14,7 +14,7 @@ var beat := 0.0                                            # how loud the crowd 
 var clock := 0.0
 var led_t := 9.0
 var spots: Array = []                                      # heads of the crowd: a phone flashes there after a great play
-const SAYS := {"DUNK": 1, "THREE": 2, "BLOCK": 3, "STEAL": 4, "ANKLES": 5, "ULT": 6, "GAME_OVER": 7, "OOP": 8, "FIRE": 9}
+const SAYS := {"DUNK": 1, "THREE": 2, "BLOCK": 3, "STEAL": 4, "ANKLES": 5, "ULT": 6, "GAME_OVER": 7, "OOP": 8, "FIRE": 9, "MATCH_POINT": 10}
 var burning := {}                            # teams that are on fire: nobody sits down (Hype)
 
 static func _mesh(path: String) -> Dictionary:
@@ -74,6 +74,7 @@ func event(e: Dictionary) -> void:
 		"STEAL": v = 0.35
 		"ULT": v = 0.45
 		"FIRE": v = 1.0; burning[e.team] = true
+		"MATCH_POINT": v = 0.9
 		"FIRE_END": burning.erase(e.team)
 	if v > 0.0: cheer(v)
 	if SAYS.has(k) and led_mat: led_t = 0.0; led_mat.set_shader_parameter("row", float(SAYS[k]))

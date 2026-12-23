@@ -1,7 +1,7 @@
 extends SceneTree
-## godot --headless --path game -s ../tests/sim_run.gd -- matches=20 seed=1 level=2 [n=3] [verbose]
+## godot --headless --path game -s ../tests/sim_run.gd -- matches=20 seed=1 level=2 [n=3] [target=21] [verbose]
 func _init() -> void:
-	var a := {"matches": 10, "seed": 1, "level": 2, "level2": -1, "n": 3, "v": 0, "json": 0}
+	var a := {"matches": 10, "seed": 1, "level": 2, "level2": -1, "n": 3, "v": 0, "json": 0, "target": 21}
 	for x in OS.get_cmdline_user_args():
 		var k := x.split("="); if k.size() == 2: a[k[0]] = int(k[1])
 	var tot := {}; var t0 := Time.get_ticks_msec(); var ticks := 0
@@ -12,7 +12,7 @@ func _init() -> void:
 		for i in range(5, 0, -1): var j := r.randi() % (i + 1); var t: int = ids[i]; ids[i] = ids[j]; ids[j] = t
 		var home := []; var away := []
 		for i in a.n: home.append(Roster.LIST[ids[i]].duplicate()); away.append(Roster.LIST[ids[i + 3]].duplicate())
-		m.setup(home, away, a.seed * 7919 + g)
+		m.setup(home, away, a.seed * 7919 + g, {"target": a.target})
 		var lv := []; for i in a.n: lv.append(a.level)
 		for i in a.n: lv.append(a.level if a.level2 < 0 else a.level2)
 		ai.setup(m, lv, a.seed * 104729 + g)

@@ -15,6 +15,7 @@ var coach: Coach
 var cfg := {}
 var demo := true
 var over_t := -1.0
+var slow_t := 0.0                         # real seconds of slow motion left after the winning basket (CR-029 B3)
 var paused := false
 var show_list: Array = []                 # highlights still to play
 var show_i := 0
@@ -55,6 +56,7 @@ func apply_settings() -> void:
 	RenderingServer.directional_shadow_atlas_set_size(AutoQuality.atlas(q + 2), true)
 
 func _clear() -> void:
+	Engine.time_scale = 1.0; slow_t = 0.0
 	if world: world.queue_free(); world = null
 	run = null; view = null; coach = null; sound.run = null; hud.run = null; hud.pops.clear(); hud.tags.clear(); hud.timing = {}; hud.hint = ""; over_t = -1.0
 
@@ -68,14 +70,14 @@ func _build(home: Array, away: Array, levels: Array, seed_: int, opts: Dictionar
 	run.human_input = input.fill; run.happened.connect(_on)
 
 func _demo() -> void:
-	demo = true; cfg = {}
+	demo = true; show_rec = null; cfg = {}
 	var ids: Array = Roster.LIST.map(func(d: Dictionary) -> String: return d.id); ids.shuffle()
 	ids = ids.map(Roster.by_id); _build(ids.slice(0, 3), ids.slice(3, 6), [3, 3, 3, 3, 3, 3], randi(), RuleSet.opts(RuleSet.make("demo")), SaveGame.data.last.court)
 	hud.visible = false; touch.visible = false; sound.play_music("menu"); sound.ambience(false)
 
 ## cfg: kind, home[ids] with the player first, away[ids], level, mate_level, rules (see RuleSet), court
 func start_match(c: Dictionary) -> void:
-	cfg = c; demo = false; resume()
+	cfg = c; demo = false; show_rec = null; resume()          # a replay on the screen ends here
 	var levels := []
 	for i in c.home.size(): levels.append(c.get("mate_level", c.level))
 	for i in c.away.size(): levels.append(c.level)
@@ -104,10 +106,12 @@ static func team_names(c: Dictionary) -> Array:
 func _on(e: Dictionary) -> void:
 	stage.event(e); if stage.beat > 0.75 and e.type in ["BASKET", "BLOCK", "ANKLES", "GAME_OVER"]: view.fx.flashes(stage.spots, 12)
 	if e.type == "GAME_OVER" and not demo: over_t = 0.0
+	if not demo and Replay.decisive(e, run.sim): slow_t = 0.9; Engine.time_scale = 0.35; view.orbit_in = 0.4
 
 func _physics_process(_d: float) -> void:
 	if run == null or demo: return
-	var s := run.sim; var rx := s.players[0].right().x; input.has_ball = s.owner == 0; input.side_hint = float(s.db.get("hand", 1)) * (1.0 if rx >= 0.0 else -1.0)
+	var s := run.sim; if not s.practice and (maxi(s.score[0], s.score[1]) * 2 >= s.target or s.clock < 60.0): run.rec.follow(3, s.tick - 140)          # ready for the replay of the last basket
+	var rx := s.players[0].right().x; input.has_ball = s.owner == 0; input.side_hint = float(s.db.get("hand", 1)) * (1.0 if rx >= 0.0 else -1.0)
 	var me := s.players[0]; input.ball_dir = me.right() * float(s.db.get("hand", 1)); touch.energy = me.energy / Ult.FULL; touch.ult_left = me.ult / float(Ult.TICKS[Ult.kind(me)])
 	touch.euro = s.owner == 0 and me.act in [PlayerSim.Act.LAYUP, PlayerSim.Act.DUNK] and not me.air and not me.info.has("euro")
 	hud.ult_key = "" if touch.visible else (OS.get_keycode_string(PlayerInput.binds.ult[0]) if input.device != "pad" else "↑"); run.held = input.reset_clock
@@ -125,13 +129,19 @@ static func role(s: MatchSim) -> String:
 func _process(dt: float) -> void:
 	if SaveGame.failed: SaveGame.failed = false; screens.toast(Tx.s("save.failed"), 7.0, Kit.RED)
 	if show_rec: _show_tick(); return
+	if slow_t > 0.0: slow_t -= dt / Engine.time_scale; if slow_t <= 0.0: Engine.time_scale = 1.0
 	if demo and run and run.sim.phase == MatchSim.Phase.OVER: _demo()
 	if not demo and input.device == "touch" and not touch.visible: touch.visible = true
 	elif not demo and input.device != "touch" and touch.visible and not DisplayServer.is_touchscreen_available(): touch.visible = false
 	if over_t >= 0.0 and not paused:
 		over_t += dt
-		if over_t > 3.2: over_t = -1.0; hud.visible = false; touch.visible = false; var res := Records.finish(cfg, run.sim, run.rec); res["tape"] = tape.findings(); screens.go("results", res)
+		if over_t > 3.2: over_t = -1.0; hud.visible = false; touch.visible = false; var res := Records.finish(cfg, run.sim, run.rec); res["tape"] = tape.findings(); _after(res)
 
+## The result is saved by now. A match my side won with its last basket shows that basket once more (CR-029 B3).
+func _after(res: Dictionary) -> void:
+	var last: Array = run.rec.marks.filter(func(m: Dictionary) -> bool: return m.win)
+	if res.won and not last.is_empty(): play_highlights(run.rec, res, cfg.get("court", "macau"), [last[-1]])
+	else: screens.go("results", res)
 func _unhandled_input(e: InputEvent) -> void:
 	if e.is_action_pressed("ui_cancel") or e is InputEventJoypadButton and e.pressed and e.button_index == JOY_BUTTON_START:
 		if not demo and screens.current == "none": pause()

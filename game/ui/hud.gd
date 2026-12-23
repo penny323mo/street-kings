@@ -42,7 +42,8 @@ func _on(e: Dictionary) -> void:
 			if e.has("loose"): pop(Tx.s("pop.basket"), "", Kit.TEAM[e.team]); return
 			if e.get("style", false): _tag(e.who, Tx.s("pop.style"), Kit.GOLD)
 			var sub := Tx.s("pop.scorer", [_name(e.who), e.pts]) if e.assist < 0 else Tx.s("pop.assist", [_name(e.who), e.pts, _name(e.assist)])
-			if e.get("oop", false): pop(Tx.s("pop.oop"), sub, Kit.GOLD, true, 1.8)
+			if Replay.decisive(e, s): pops.clear(); pop(Tx.s("pop.killer") if s.score[e.team] - e.pts <= s.score[1 - e.team] + 1 else Tx.s("pop.winner"), sub, Kit.GOLD, true, 3.0)
+			elif e.get("oop", false): pop(Tx.s("pop.oop"), sub, Kit.GOLD, true, 1.8)
 			elif e.get("put", false): pop(Tx.s("pop.put_dunk") if e.kind == PlayerSim.Act.DUNK else Tx.s("pop.tip_in"), sub, Kit.TEAM[e.team], e.kind == PlayerSim.Act.DUNK)
 			elif e.get("st", "") == "hook": pop(Tx.s("pop.hook"), sub, Kit.TEAM[e.team])
 			elif e.kind == PlayerSim.Act.DUNK: pop(Tx.s("pop.dunk"), sub, Kit.TEAM[e.team], true)
@@ -59,6 +60,7 @@ func _on(e: Dictionary) -> void:
 		"STEAL": if s.house != "lock": _tag(e.who, Tx.s("tag_.steal"), Kit.GOLD)
 		"STOP_POINT": bump[e.team] = 1.0; _tag(e.who, Tx.s("pop.stop"), Kit.GOLD)
 		"FIRE": pop(Tx.s("pop.fire"), Tx.s("pop.fire_d", [names[e.team]]), Kit.ORANGE, true, 2.2)
+		"MATCH_POINT": pop(Tx.s("pop.point"), Tx.s("pop.point_both") if e.both else Tx.s("pop.point_d", [names[e.team]]), Kit.TEAM[e.team] if not e.both else Kit.ORANGE, true, 2.2)
 		"ANKLES": pop(Tx.s("pop.ankles"), _name(e.who), Kit.GOLD, true, 1.1)
 		"AND_ONE": pop(Tx.s("pop.and_one"), Tx.s("plus", [1]), Kit.GOLD, true)
 		"FOUL": pop(Tx.s("pop.foul"), Tx.s("pop.foul_n", [_name(e.who), e.count]), Kit.MIST)
@@ -125,14 +127,21 @@ func _score() -> void:
 		var big := int(38 + 14 * bump[t]); Kit.text(self, str(m.score[t]), Vector2(r.get_center().x - sg * 60, r.get_center().y + 1), big, Kit.GOLD if bump[t] > 0.0 else Color.WHITE, Kit.num)
 		var hw := 172.0; var hr := Rect2(r.position.x + (24 if t == 0 else 6), r.end.y - 6, hw, 5); var hot: bool = m.fire[t] > 0; var hv: float = m.fire[t] / float(Hype.TICKS) if hot else m.hype[t] / Hype.FULL          # momentum
 		draw_rect(hr, Color(1, 1, 1, 0.14)); draw_rect(Rect2(hr.position, Vector2(hw * hv, 5)), Kit.ORANGE.lerp(Color.WHITE, 0.35 + 0.35 * sin(Time.get_ticks_msec() * 0.018)) if hot else Kit.GOLD)
+		if m.match_point(t): var pc := Rect2(r.end.x - 74 if t == 0 else r.position.x + 10, r.end.y + 2, 64, 21); Kit.panel(self, pc, Color(Kit.RED, 0.72 + 0.28 * _pulse(2.2)), 0.25); Kit.text(self, Tx.s("hud.point"), pc.get_center(), 14, Color.WHITE, Kit.bold, 1, 0, Kit.INK, 58.0)
 		for f in mini(m.fouls[t], 5): draw_circle(Vector2(r.position.x + 40 + f * 11, r.end.y + 9), 3.6, Kit.RED if m.fouls[t] >= 5 else Kit.GOLD)
-	var k := Rect2(c - 62, y - 4, 124, 58); Kit.panel(self, k, Kit.MIST, 0.25)
-	Kit.text(self, Tx.s("hud.overtime") if m.overtime else clock_text(m.clock), k.get_center() + Vector2(0, -7), 32 if not m.overtime else 24, Kit.INK, Kit.num if not m.overtime else Kit.bold)
-	Kit.text(self, Tx.s("first_to", [m.target]) if m.target > 0 else Tx.s("hud.timed"), k.get_center() + Vector2(0, 18), 12, Color(Kit.INK, 0.7))
+	var rush := last_ten(m); var beat := pow(fposmod(m.clock, 1.0), 2.0) if rush and calm() == 0.0 else 0.0; var k := Rect2(c - 62, y - 4, 124, 58).grow(5.0 * beat); Kit.panel(self, k, Kit.RED if rush else Kit.MIST, 0.25); var on := Color.WHITE if rush else Kit.INK
+	Kit.text(self, Tx.s("hud.overtime") if m.overtime else clock_text(m.clock), k.get_center() + Vector2(0, -7), (int(36 + 8 * beat) if rush else 32) if not m.overtime else 24, on, Kit.num if not m.overtime else Kit.bold)
+	Kit.text(self, Tx.s("first_to", [m.target]) if m.target > 0 else Tx.s("hud.timed"), k.get_center() + Vector2(0, 18), 12, Color(on, 0.7))
 	if m.house != "": var hc := Rect2(c + 164, y + 54, 104, 24); Kit.panel(self, hc, Kit.GOLD, 0.25); Kit.text(self, Tx.s("house." + m.house), hc.get_center(), 16, Kit.INK, null, 1, 0, Kit.INK, 96.0)
 	if m.use_shot_clock and m.phase == MatchSim.Phase.LIVE:
 		var sc := m.shot_clock; var hot := sc <= 4.0; var q := Rect2(c - 28, y + 60, 56, 34); Kit.panel(self, q, Kit.RED if hot else Color(Kit.INK, 0.85), 0.25)
 		Kit.text(self, str(ceili(sc)), q.get_center(), 27 if not hot else 30, Color.WHITE, Kit.num)
+
+## The clock of the match is about to run out (CR-029 B2).
+static func last_ten(m: MatchSim) -> bool: return m.phase == MatchSim.Phase.LIVE and not m.practice and not m.overtime and m.clock <= 10.0 and m.clock > 0.0
+## 1 when the player wants no flashing: effects off, or no camera shake.
+func calm() -> float: return 1.0 if view == null or not view.fx.on or view.shake_scale <= 0.0 else 0.0
+func _pulse(hz: float) -> float: return 1.0 if calm() > 0.0 else 0.5 + 0.5 * sin(Time.get_ticks_msec() * 0.001 * TAU * hz)
 
 func _markers() -> void:
 	var m := run.sim; var cam := view.cam

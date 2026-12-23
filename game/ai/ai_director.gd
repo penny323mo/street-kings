@@ -4,10 +4,10 @@ extends RefCounted
 ## worth: points he expects from a possession with a full clock, so what a shot must promise to be taken early; move: how readily he gives the ball on instead of keeping it (CR-022)
 const LEVELS := [
 	{"react": [600, 860], "think": 24, "pos_err": 1.3, "land_err": 1.5, "temp": 1.0, "time_ms": 100.0, "craft": 0.05, "help": 0.05, "bite": 0.95, "lapse": 0.79, "dawdle": 0.76, "worth": 1.25, "move": 0.9, "stay": 0.05},
-	{"react": [434, 626], "think": 17, "pos_err": 0.887, "land_err": 1.041, "temp": 0.564, "time_ms": 74.56, "craft": 0.197, "help": 0.296, "bite": 0.728, "lapse": 0.575, "dawdle": 0.381, "worth": 1.25, "move": 0.9, "stay": 0.2},
-	{"react": [303, 446], "think": 10, "pos_err": 0.454, "land_err": 0.589, "temp": 0.225, "time_ms": 55.955, "craft": 0.309, "help": 0.631, "bite": 0.458, "lapse": 0.296, "dawdle": 0.046, "worth": 1.263, "move": 0.902, "stay": 0.454},
-	{"react": [248, 341], "think": 7, "pos_err": 0.26, "land_err": 0.364, "temp": 0.116, "time_ms": 40.96, "craft": 0.371, "help": 0.856, "bite": 0.295, "lapse": 0.121, "dawdle": 0.014, "worth": 1.357, "move": 0.914, "stay": 0.85},
-	{"react": [210, 240], "think": 4, "pos_err": 0.092, "land_err": 0.153, "temp": 0.047, "time_ms": 23.392, "craft": 0.834, "help": 0.971, "bite": 0.139, "lapse": 0.024, "dawdle": 0.003, "worth": 1.591, "move": 0.943, "stay": 1.0}]
+	{"react": [464, 668], "think": 18, "pos_err": 0.961, "land_err": 1.124, "temp": 0.642, "time_ms": 79.139, "craft": 0.171, "help": 0.252, "bite": 0.768, "lapse": 0.614, "dawdle": 0.449, "worth": 1.25, "move": 0.9, "stay": 0.173},
+	{"react": [353, 514], "think": 13, "pos_err": 0.619, "land_err": 0.761, "temp": 0.354, "time_ms": 63.025, "craft": 0.266, "help": 0.504, "bite": 0.561, "lapse": 0.402, "dawdle": 0.173, "worth": 1.258, "move": 0.901, "stay": 0.357},
+	{"react": [272, 387], "think": 8, "pos_err": 0.345, "land_err": 0.463, "temp": 0.164, "time_ms": 47.558, "craft": 0.344, "help": 0.757, "bite": 0.367, "lapse": 0.198, "dawdle": 0.028, "worth": 1.316, "move": 0.909, "stay": 0.676},
+	{"react": [232, 298], "think": 6, "pos_err": 0.188, "land_err": 0.273, "temp": 0.086, "time_ms": 33.406, "craft": 0.57, "help": 0.905, "bite": 0.228, "lapse": 0.079, "dawdle": 0.009, "worth": 1.458, "move": 0.926, "stay": 0.914}]
 const HIST := 56
 const B = MatchSim.B
 const Act = PlayerSim.Act

@@ -4,13 +4,13 @@ const STAGES := [
 	{"n": 1, "lv": 0, "court": "macau", "away": ["mika"], "target": 7, "goal": ["pts", 7]},
 	{"n": 2, "lv": 0, "court": "macau", "away": ["mika", "rocco"], "target": 9, "goal": ["ast", 2]},
 	{"n": 3, "lv": 1, "court": "macau", "away": ["mika", "imani", "chiu"], "target": 11, "goal": ["reb", 3]},
-	{"n": 3, "lv": 1, "court": "macau", "away": ["rocco", "imani", "bao"], "target": 11, "goal": ["stl", 1], "boss": true},
-	{"n": 3, "lv": 1, "court": "harbor", "away": ["mika", "rocco", "bao"], "target": 11, "goal": ["tpm", 1]},
+	{"n": 3, "lv": 1, "court": "macau", "away": ["rocco", "imani", "bao"], "target": 21, "goal": ["stl", 1], "boss": true},
+	{"n": 3, "lv": 1, "court": "harbor", "away": ["mika", "rocco", "bao"], "target": 15, "goal": ["tpm", 1]},
 	{"n": 1, "lv": 2, "court": "harbor", "away": ["rocco"], "target": 9, "goal": ["perfect", 2]},
 	{"n": 3, "lv": 2, "court": "harbor", "away": ["lok", "imani", "chiu"], "target": 0, "time": 120, "goal": ["pts", 6]},
-	{"n": 3, "lv": 2, "court": "harbor", "away": ["rocco", "chiu", "bao"], "target": 15, "goal": ["ast", 3], "boss": true},
+	{"n": 3, "lv": 2, "court": "harbor", "away": ["rocco", "chiu", "bao"], "target": 21, "goal": ["ast", 3], "boss": true},
 	{"n": 2, "lv": 3, "court": "rooftop", "away": ["imani", "bao"], "target": 11, "goal": ["blk", 1]},
-	{"n": 3, "lv": 3, "court": "rooftop", "away": ["lok", "mika", "chiu"], "target": 15, "goal": ["tpm", 2]},
+	{"n": 3, "lv": 3, "court": "rooftop", "away": ["lok", "mika", "chiu"], "target": 21, "goal": ["tpm", 2]},
 	{"n": 1, "lv": 4, "court": "rooftop", "away": ["imani"], "target": 11, "goal": ["tov", -1]},
 	{"n": 3, "lv": 4, "court": "rooftop", "away": ["rocco", "imani", "bao"], "target": 21, "goal": ["pts", 8], "boss": true}]
 const CHALLENGES := [
