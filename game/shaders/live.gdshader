@@ -1,6 +1,7 @@
 shader_type spatial;
 render_mode unshaded, cull_disabled, shadows_disabled;
 // Everything in the surroundings that moves, in one mesh: the graphics chip does all the moving. UV.x phase, UV.y kind + share, CUSTOM0 data (tools/pipeline/env.py).
+uniform float show = 99.0;         // seconds since the fireworks were lit
 uniform float gust = 0.0;          // 0..1, a big basket shakes leaves and flags
 varying vec3 col;
 void vertex() {
@@ -17,6 +18,7 @@ void vertex() {
 	else if (k == 8.0) { vec3 c = v - d; float s = 0.35 + 0.35 * UV.x; c.y = mod(c.y - t * s, 6.0); c.x = mod(c.x + 13.0 + t * (0.35 + 0.4 * UV.x) * wind + 0.5 * sin(t * 0.9 + p), 26.0) - 13.0; c.z += 0.4 * sin(t * 0.7 + p * 2.0);
 		float a = t * (1.5 + 2.0 * UV.x) + p, b = t * 1.9 + p * 2.0; vec3 o = vec3(d.x * cos(a) - d.z * sin(a), 0.0, d.x * sin(a) + d.z * cos(a)); o.y = o.x * sin(b); o.x *= cos(b); v = c + o * smoothstep(0.0, 0.3, c.y) * smoothstep(6.0, 5.6, c.y); }          // leaf
 	else if (k == 9.0) { float a = sin(t * 5.2 * (0.8 + 0.2 * wind) + p - w * 5.0); v += d * a * 0.16 * w * wind; v.y -= w * w * 0.16 - 0.03 * w * sin(t * 3.1 + p - w * 3.0); col *= 1.0 + 0.16 * a * w; }          // flag: waves run away from the pole
+	else if (k == 10.0) { float c = clamp(show - UV.x * 1.4, 0.0, 3.0), a = 1.0 - exp(-3.4 * c), b = 1.0 - exp(-3.4 * max(c - 0.30, 0.0)); v = d + (v - d) * mix(b, a, w); v.y -= 0.42 * c * c * step(0.001, a); col *= 0.9 + 0.8 * exp(-5.0 * c); if (a - b < 0.012) v = d; }          // firework: a streak from b to a
 	VERTEX = v;
 }
 void fragment() { ALBEDO = col; }

@@ -51,7 +51,7 @@ func apply_settings() -> void:
 	Sound.level("Music", s.music); Sound.level("SFX", s.sfx)
 	touch.size_k = s.touch_size; touch.alpha = s.touch_alpha; touch.flip = s.flip; input.offset_ms = s.offset_ms; PlayerInput.load_binds(s.binds); input.assist = s.assist
 	hud.show_timing = s.timing; hud.fps_on = s.fps; hud.big_text = s.text
-	if view: view.shake_scale = s.shake; view.fx.on = s.fx
+	if view: view.shake_scale = s.shake; view.fx.on = s.fx; stage.party = s.fx
 	var q: int = s.quality; var vp := get_viewport()
 	vp.scaling_3d_scale = AutoQuality.scale_for(q + 2, DisplayServer.window_get_size().y); vp.msaa_3d = AutoQuality.msaa(q + 2)
 	RenderingServer.directional_shadow_atlas_set_size(AutoQuality.atlas(q + 2), true)

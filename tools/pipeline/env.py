@@ -127,7 +127,7 @@ def write(id_, surf, sg, spots=()):
         q['c'] = len(b); b += np.c_[(p['c'] * 255).round().astype('u1'), np.full(len(p['c']), 255, 'u1')].tobytes(); q['i'] = len(b); b += p['i'].astype('<i4').tobytes(); H['surfaces'][k] = q; assert np.isfinite(p['v']).all()
     h = json.dumps(H).encode(); h += b' ' * (-len(h) % 4); open(G + f'env/{id_}.stg', 'wb').write(b'STG1' + struct.pack('<I', len(h)) + h + b); sg.im.save(G + f'env/{id_}_signs.png'); print(id_, {k: v['ni'] // 3 for k, v in H['surfaces'].items()}, len(b) // 1024, 'KB')
 # ------------------------------------------------------------------ things that move (one mesh, moved by live.gdshader)
-TREE, CLOTH, HANG, CROSS, BIRD, SPIN, BLINK, LEAF, FLAG = range(1, 10)
+TREE, CLOTH, HANG, CROSS, BIRD, SPIN, BLINK, LEAF, FLAG, SHELL = range(1, 11)
 def bird(m, col, phase, at, big=1.):                                  # at: middle of its circle; it flies along +x of its own mesh
     k = len(m.v); b = .32 * big
     for sd in (-1, 1): m.tri([(-.10 * big, 0, 0), (.12 * big, 0, 0), (-.06 * big, 0, sd * b)], [[0, 1, 0]] * 3, [[0, 1, 2]], col, lit=False); m.tag(len(m.v) - 1, BIRD, phase, lambda v: np.abs(v[:, 2]) / b, at)
@@ -146,13 +146,7 @@ def pennants(m, a, b, n, cols, sag=.35, size=.42, phase=0.):           # little 
     for i in range(n):
         t = (i + .5) / n; p = at(t); k = len(m.v); m.cyl(at(i / n), at((i + 1) / n), .010, .010, (.2, .2, .24), 3); m.tag(k, CLOTH, phase, 0., f)
         k = len(m.v); m.tri([p - u * size * .42, p + u * size * .42, p - np.array([0, size, 0])], [f] * 3, [[0, 1, 2]], hexc(cols[i % len(cols)])); m.tag(k, CLOTH, phase + i * .13, lambda v: (p[1] - v[:, 1]) / size, f)
-def led():                                                            # what the moving-light board can say: one row each, white on black
-    rows = ['街頭王者　三人籃球　STREET KINGS　', '入樽！　SLAM DUNK', '三分！　FROM DEEP', '封阻！　BLOCKED', '搶斷！　STEAL', '甩開！　ANKLES', '絕招！　ULTIMATE', '勝負已分　GAME', '空中接力！　ALLEY-OOP', '全場沸騰！　ON FIRE', '賽點！　MATCH POINT']; im = Image.new('L', (1024, 64 * len(rows)))
-    for i, t in enumerate(rows):
-        f = ImageFont.truetype(FONT, 54); f.set_variation_by_axes([800]); b = f.getbbox(t); q = Image.new('L', (b[2] + 20, 64)); ImageDraw.Draw(q).text((10, 31), t, font=f, fill=255, anchor='lm'); w = 1024 if i == 0 else min(q.width, 1000); q = q.resize((w, 64), Image.LANCZOS); im.paste(q, ((1024 - w) // 2, 64 * i))
-    im.save(G + 'env/led.png')
 SUN = np.array([.585, .616, .527])
 import env_themes
 if __name__ == '__main__':
-    led()
     for k in sys.argv[1:] or env_themes.ALL: env_themes.ALL[k](sys.modules['__main__'])

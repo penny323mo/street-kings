@@ -2,19 +2,18 @@ class_name Stage
 extends Node3D
 ## Court surface, light and the baked surroundings of one court (tools/pipeline/env.py).
 const COURTS := {
-	"macau": {"net": 0.42, "bloom": 0.0, "led": Color("ffa12e"), "rim": Color("ffcf8a"), "name": "塔石球場", "sub": "荷蘭園黃昏", "sun": Color("ffe2bd"), "energy": 1.0, "top": Color("4f7db8"), "mid": Color("e9b59a"), "low": Color("ffdca6"), "cloud": Color("ffe0c6"), "lit": Color("fff0d8"), "shade": Color("7d749c"), "stars": 0.0, "ground": "paving", "gloss": 0.30, "wet": 0.0},
-	"harbor": {"net": 0.8, "bloom": 0.90, "led": Color("4fe8dc"), "rim": Color("7fd0ff"), "name": "海旁碼頭", "sub": "夜燈貨櫃", "sun": Color("e8f0ff"), "energy": 0.95, "top": Color("0e1738"), "mid": Color("24346b"), "low": Color("5a4a86"), "cloud": Color("36467e"), "lit": Color("e2ecff"), "shade": Color("5a6aa0"), "stars": 0.8, "ground": "deck", "gloss": 0.55, "wet": 0.34},
-	"rooftop": {"net": 0.7, "bloom": 0.0, "led": Color("ff7a2a"), "rim": Color("fff0c8"), "name": "天台球場", "sub": "清晨高樓", "sun": Color("fff6e4"), "energy": 1.05, "top": Color("3f8fd0"), "mid": Color("9fd4ea"), "low": Color("fff0cf"), "cloud": Color("ffffff"), "lit": Color("fffaf0"), "shade": Color("8f9cc0"), "stars": 0.0, "ground": "tiles", "gloss": 0.26, "wet": 0.0}}
+	"macau": {"net": 0.42, "bloom": 0.0, "rim": Color("ffcf8a"), "name": "塔石球場", "sub": "荷蘭園黃昏", "sun": Color("ffe2bd"), "energy": 1.0, "top": Color("4f7db8"), "mid": Color("e9b59a"), "low": Color("ffdca6"), "cloud": Color("ffe0c6"), "lit": Color("fff0d8"), "shade": Color("7d749c"), "stars": 0.0, "ground": "paving", "gloss": 0.30, "wet": 0.0},
+	"harbor": {"net": 0.38, "bloom": 0.90, "rim": Color("7fd0ff"), "name": "西灣湖波地", "sub": "湖畔夜場", "sun": Color("e8f0ff"), "energy": 0.95, "top": Color("0a2142"), "mid": Color("17456b"), "low": Color("5c7488"), "cloud": Color("2a5478"), "lit": Color("e2ecff"), "shade": Color("5a6aa0"), "stars": 0.8, "ground": "deck", "gloss": 0.55, "wet": 0.34},
+	"rooftop": {"net": 0.42, "bloom": 0.0, "rim": Color("fff0c8"), "name": "松山天台", "sub": "燈塔清晨", "sun": Color("fff6e4"), "energy": 1.05, "top": Color("3f8fd0"), "mid": Color("9fd4ea"), "low": Color("fff0cf"), "cloud": Color("ffffff"), "lit": Color("fffaf0"), "shade": Color("8f9cc0"), "stars": 0.0, "ground": "tiles", "gloss": 0.26, "wet": 0.0}}
 static var now := "macau"                                  # the court that was built last; the hoop dresses for it
 static func pano(id: String) -> Texture2D: return load("res://assets/env/pano_%s.jpg" % id)
 var crowd_mat: ShaderMaterial
 var live_mat: ShaderMaterial
-var led_mat: ShaderMaterial
 var beat := 0.0                                            # how loud the crowd is, 0..1
 var clock := 0.0
-var led_t := 9.0
+var show := 99.0                                          # seconds since the last fireworks over the lake
+var party := true                                          # the switch for effects
 var spots: Array = []                                      # heads of the crowd: a phone flashes there after a great play
-const SAYS := {"DUNK": 1, "THREE": 2, "BLOCK": 3, "STEAL": 4, "ANKLES": 5, "ULT": 6, "GAME_OVER": 7, "OOP": 8, "FIRE": 9, "MATCH_POINT": 10}
 var burning := {}                            # teams that are on fire: nobody sits down (Hype)
 
 static func _mesh(path: String) -> Dictionary:
@@ -54,8 +53,8 @@ func build(id := "macau") -> Stage:
 	var f := _inst(pl, _sm("ground", g.merged({"tex": load("res://assets/env/court_%s.jpg" % id), "gloss": C.gloss, "wet": C.wet}))); f.position = Vector3(0, 0, 4.2)
 	var s := SphereMesh.new(); s.radius = 110; s.height = 220; s.radial_segments = 32; s.rings = 16; var sky := _inst(s, _sm("sky", {"top": C.top, "mid": C.mid, "low": C.low, "cloud": C.cloud, "stars": C.stars})); sky.position.y = -4.0; (sky.material_override as Material).render_priority = -10
 	var m := _mesh("res://assets/env/%s.stg" % id)
-	_inst(m.solid, _sm("env")); crowd_mat = _sm("crowd"); live_mat = _sm("live"); led_mat = _sm("led", {"rows": load("res://assets/env/led.png"), "col": C.led}); spots = m.spots
-	for k: Array in [["crowd", crowd_mat], ["live", live_mat], ["led", led_mat]]:
+	_inst(m.solid, _sm("env")); crowd_mat = _sm("crowd"); live_mat = _sm("live"); spots = m.spots
+	for k: Array in [["crowd", crowd_mat], ["live", live_mat]]:
 		if m.has(k[0]): _inst(m[k[0]], k[1]).custom_aabb = AABB(Vector3(-160, -5, -120), Vector3(320, 60, 160)) if k[0] == "live" else AABB()
 	if m.has("water"): _inst(m.water, _sm("water", {"pano": g.pano}))
 	_inst(m.paving, _sm("ground", g.merged({"tex": load("res://assets/env/%s.jpg" % C.ground), "gloss": C.gloss * 0.6, "wet": C.wet, "calm": 0.8})))
@@ -63,24 +62,22 @@ func build(id := "macau") -> Stage:
 	if m.has("fence"): var fe := StandardMaterial3D.new(); fe.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; fe.albedo_texture = chain(); fe.albedo_color.a = C.net; fe.vertex_color_use_as_albedo = true; fe.vertex_color_is_srgb = true; fe.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; fe.cull_mode = BaseMaterial3D.CULL_DISABLED; _inst(m.fence, fe)
 	return self
 func cheer(v: float) -> void: beat = maxf(beat, v)
-## What happened on the court, for the people and the board round it.
+## What happened on the court, for the people round it. A great moment by the lake is answered over the water.
 func event(e: Dictionary) -> void:
-	var k: String = e.type; var v := 0.0
-	match k:
-		"BASKET": v = 1.0 if e.get("kind", 0) == PlayerSim.Act.DUNK or Hype.is_three(e) else 0.5; k = "THREE" if Hype.is_three(e) else ""
+	var v := 0.0
+	match e.type:
+		"BASKET": v = 1.0 if e.get("kind", 0) == PlayerSim.Act.DUNK or Hype.is_three(e) else 0.5
 		"GAME_OVER": v = 1.0
-		"CATCH": if e.get("st", "") == "oop": v = 0.75; k = "OOP"
+		"CATCH": v = 0.75 if e.get("st", "") == "oop" else 0.0
 		"BLOCK", "ANKLES": v = 0.8
-		"DUNK": v = 1.0 if led_t < 0.6 else 0.9; k = "" if led_t < 0.6 else k          # the board has just said what kind of a dunk this is
+		"DUNK", "MATCH_POINT": v = 0.9
 		"STEAL": v = 0.35
 		"ULT": v = 0.45
 		"FIRE": v = 1.0; burning[e.team] = true
-		"MATCH_POINT": v = 0.9
 		"FIRE_END": burning.erase(e.team)
 	if v > 0.0: cheer(v)
-	if SAYS.has(k) and led_mat: led_t = 0.0; led_mat.set_shader_parameter("row", float(SAYS[k]))
+	if v >= 0.9 and party and show > 2.6: show = 0.0
 func _process(dt: float) -> void:
-	beat = maxf(beat * exp(-dt * 0.75), 0.0 if burning.is_empty() else 0.55); clock += dt; led_t += dt
+	beat = maxf(beat * exp(-dt * 0.75), 0.0 if burning.is_empty() else 0.55); clock += dt; show += dt
 	if crowd_mat == null: return
-	crowd_mat.set_shader_parameter("beat", beat); crowd_mat.set_shader_parameter("idle", clock); live_mat.set_shader_parameter("gust", beat); led_mat.set_shader_parameter("since", led_t)
-	if led_t > 2.4 and led_t - dt <= 2.4: led_mat.set_shader_parameter("row", 0.0)
+	crowd_mat.set_shader_parameter("beat", beat); crowd_mat.set_shader_parameter("idle", clock); live_mat.set_shader_parameter("gust", beat); live_mat.set_shader_parameter("show", show)

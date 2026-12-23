@@ -45,5 +45,5 @@ def build(out, pal, seed=3):
 if __name__ == '__main__':
     o = os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../game/assets/env/'); os.makedirs(o, exist_ok=True); grain(o + 'grain.jpg')
     build(o + 'court_macau.jpg', dict(apron='#3a7a63', floor='#2f5590', inner='#3865a6', key='#b0523a', line='#f7f3e8', worn=(150, 150, 148)))           # as photographed: blue ground, brick key, green border
-    build(o + 'court_harbor.jpg', dict(apron='#333d52', floor='#22346a', inner='#2b4283', key='#5a3a86', line='#eaf6ff', worn=(90, 100, 124)), 9)
-    build(o + 'court_rooftop.jpg', dict(apron='#a8763a', floor='#a03d2c', inner='#b5492f', key='#1f5a6e', line='#fffaf0', worn=(178, 160, 145)), 21)
+    build(o + 'court_harbor.jpg', dict(apron='#3a4654', floor='#1d5a50', inner='#256b5e', key='#24508c', line='#eef5f2', worn=(110, 124, 124)), 9)                                 # green ground, blue key
+    build(o + 'court_rooftop.jpg', dict(apron='#8f7f6c', floor='#93493a', inner='#a35544', key='#3b6d63', line='#fffaf0', worn=(178, 160, 145)), 21)

@@ -84,12 +84,13 @@ def lattice_school(E, m, w=22., floors=3):
         for x in np.arange(x0, x1 + .01, .92): m.box((x - .05, y, -.35), (x + .05, y1, .06), S if round((x - x0) / .92) % 5 == 0 else B, 'ZxX')
         for q in np.arange(y + .55, y1 - .2, .55): m.box((x0, q - .04, -.35), (x1, q + .04, .02), B, 'YZ')
     m.box((x0, 0, -.3), (x1, .9, .1), S * .82, 'YZxX'); m.box((x0, floors * f, -9), (x1, floors * f + .5, .1), S, 'YZxX'); m.quad((x0, 0, -9), (x0, 0, 0), (x0, floors * f, 0), (x0, floors * f, -9), S); m.quad((x1, 0, 0), (x1, 0, -9), (x1, floors * f, -9), (x1, floors * f, 0), S); return k0
-def flats(E, m, w, floors, col, r):
-    """A walk-up of the sixties: caged windows, air conditioners, laundry, sheds on the roof."""
+def flats(E, m, w, floors, col, r, low=0):
+    """A walk-up of the sixties: caged windows, air conditioners, laundry, sheds on the roof. Floors under `low` stand behind other houses and stay plain."""
     h = E.hexc; k0 = len(m.v); g, f = 3.6, 2.9; H = g + floors * f; x0, x1 = -w / 2, w / 2; n = max(2, round(w / 2.7)); bw = w / n; cage = col * .52; m.box((x0, 0, -8), (x1, H, 0), col, 'xXYZ')
     for x in np.arange(x0, x1 + .01, bw): flatq(m, x - .09, x + .09, 0, H, .02, col * .86)
     for j in range(floors):
         y = g + j * f; m.box((x0, y - .09, 0), (x1, y + .07, .14), col * 1.06, 'yYZ')
+        if j < low: continue
         for i in range(n):
             x = x0 + (i + .5) * bw; q = r.random(); lit = r.random() < .20; pane = np.array([1., .83, .52]) if lit else h('#46525a') * r.uniform(.8, 1.15); a, b = x - bw * .36, x + bw * .36; flatq(m, a, b, y + .75, y + 2.25, .03, pane, lit=not lit); flatq(m, x - .025, x + .025, y + .75, y + 2.25, .04, h('#d8d5cc'))
             if q < .50:                                                    # the iron cage stands out from the wall
@@ -182,10 +183,10 @@ def build(E):
     # the houses of the avenue, left to right as they stand
     k = institute(E, m); m.move(k, 0, (-7.4, 0, -14.2)); k = library(E, m); m.move(k, 0, (18.6, 0, -14.2))
     x = -46.; pal = ['#c4bbab', '#b3b1aa', '#cdb9a2', '#a9b3ad', '#c9b0a0', '#d3c9b4']                 # walk-ups behind them
-    for i in range(9): w = [11., 9., 12.5, 10.][i % 4]; k = flats(E, m, w, 4 + (i * 5) % 4, h(pal[i % 6]), r); m.move(k, 0, (x + w / 2, 0, -30 - (i % 3) * 4)); x += w + .4
+    for i in range(9): w = [11., 9., 12.5, 10.][i % 4]; k = flats(E, m, w, 4 + (i * 5) % 4, h(pal[i % 6]), r, 2); m.move(k, 0, (x + w / 2, 0, -30 - (i % 3) * 4)); x += w + .4
     for _ in range(12): E.tower(m, r.uniform(-75, 75), r.uniform(-95, -58), r.uniform(9, 14), 8, r.uniform(26, 48), h(['#cdb2a4', '#d6c4ae', '#b7b0b4'][r.integers(3)]), r, .12)
-    k = hall(E, m); m.move(k, L, (-19.5, 0, .5)); k = flats(E, m, 13., 5, h(pal[1]), r); m.move(k, L, (-33, 0, -9)); k = flats(E, m, 14., 6, h(pal[4]), r); m.move(k, L, (-33, 0, 8))
-    k = lattice_school(E, m); m.move(k, -L, (20.5, 0, 4)); k = flats(E, m, 14., 6, h(pal[5]), r); m.move(k, -L, (34, 0, 0))
+    k = hall(E, m); m.move(k, L, (-19.5, 0, .5)); k = flats(E, m, 13., 5, h(pal[1]), r, 2); m.move(k, L, (-33, 0, -9)); k = flats(E, m, 14., 6, h(pal[4]), r, 2); m.move(k, L, (-33, 0, 8))
+    k = lattice_school(E, m); m.move(k, -L, (20.5, 0, 4)); k = flats(E, m, 14., 6, h(pal[5]), r, 2); m.move(k, -L, (34, 0, 0))
     # stepped benches behind the ring and along the right side, the street wall on the left
     k = benches(E, m, -8.2, 8.2); m.move(k, 0, (0, 0, -4.3)); k = benches(E, m, -5.6, 5.6); m.move(k, -L, (10.4, 0, 3.6))
     for a, b, yaw, off in ((13.2 * 2, 0, 0, (-13.2, 0, -7.2)), (20., 0, L, (-10.0, 0, 12.8)), (19.5, 0, -L, (13.2, 0, -7.2))):

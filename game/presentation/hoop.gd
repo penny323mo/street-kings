@@ -30,8 +30,8 @@ func _snap(k: int) -> Vector3:
 ## One look per court; the size and the place of ring and board are those of Court for all of them.
 const LOOK := {
 	"macau": {"frame": Color("2b2f36"), "post": Color("e9ece8"), "arm": Color("41695f"), "pad": Color("2757a8"), "band": Color("e9ece8"), "mark": Color("f4f1e8"), "rope": Color("f1ede2"), "tint": Color(0.95, 1.0, 0.99, 0.44), "neon": 0.0},
-	"harbor": {"frame": Color("4fe0e8"), "post": Color("33426b"), "arm": Color("46588c"), "pad": Color("202b52"), "band": Color("4fe0e8"), "mark": Color("ff6fae"), "rope": Color("2fb8cc"), "tint": Color(0.45, 0.62, 0.92, 0.30), "neon": 0.9},
-	"rooftop": {"frame": Color("f1f3f0"), "post": Color("e8702a"), "arm": Color("f08a3c"), "pad": Color("1f3a5c"), "band": Color("f6c445"), "mark": Color("e2402f"), "rope": Color("2f6fb0"), "tint": Color(0.95, 0.99, 1.0, 0.46), "neon": 0.0}}
+	"harbor": {"frame": Color("dfe6ea"), "post": Color("2b62a6"), "arm": Color("2b62a6"), "pad": Color("1f4f8f"), "band": Color("dfe6ea"), "mark": Color("f4f1e8"), "rope": Color("e9eef0"), "tint": Color(0.62, 0.76, 0.92, 0.28), "neon": 0.0},
+	"rooftop": {"frame": Color("b9c1bf"), "post": Color("8f9c9a"), "arm": Color("8f9c9a"), "pad": Color("8f3f38"), "band": Color("e9e4d6"), "mark": Color("b8402f"), "rope": Color("e9e4d6"), "tint": Color(0.95, 0.99, 1.0, 0.46), "neon": 0.0}}
 const PIVOT := Vector3(0, 3.1, -2.2)                      # the arm bends here, the ring at MOUNT
 const MOUNT := Vector3(0, Court.HOOP_Y, Court.BOARD_Z)
 var head := Node3D.new()                                  # arm, board and clock: everything that sways
