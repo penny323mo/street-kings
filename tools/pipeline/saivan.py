@@ -17,13 +17,13 @@ def bridge(E, m, V, off, yaw):                                              # bu
     for x in range(-32, 60, 3): m.cyl((x, y + .7, 1.4), (x, y + 2.1, 1.4), .05, .04, S, 4, lit=False); m.blob((x, y + 2.2, 1.4), (.17, .12, .17), h('#ffe2a0'), 0, 5, 3)
     for px in (-8., 10.):
         H = 8.3; w = 3.4                                                   # portal across the deck: three legs and two round arches
-        for zc in (-w, 0, w): m.box((px - .55, -2, zc - .42), (px + .55, H, zc + .42), G, 'zZ', lit=False); m.box((px - .56, -2, zc - .42), (px + .56, H, zc + .42), G * .93, 'xX', lit=False)
+        for zc in (-w, 0, w): O = m.outline(px - .55, px + .55, zc - .44, zc + .44, .26, 4, True); m.band(O, 0, [(.10, -2), (0, .4), (0, H)], np.tile(G * (.80 + .20 * np.abs(O[1][:, 1:])), (3, 1)), lit=False)
         t = np.linspace(0, np.pi, 9); r = w / 2 - .42
         for zc in (-w / 2, w / 2):
             c = H - 2.1; q = [(zc + r * np.cos(a), c + r * np.sin(a)) for a in t]
             for s in (-1, 1):
                 for (z0, y0), (z1, y1) in zip(q, q[1:]): v = [(px + s * .56, y0, z0), (px + s * .56, y1, z1), (px + s * .56, H, z1), (px + s * .56, H, z0)]; m.quad(*(v if s < 0 else v[::-1]), G * .93, lit=False)
-        m.box((px - .75, H, -w - .6), (px + .75, H + .45, w + .6), G * 1.04, 'xXyYzZ', lit=False)
+        m.rbox((px - .75, H, -w - .6), (px + .75, H + .45, w + .6), G * .96, .5, 4, G * 1.04, True, .14, True, lit=False)
         for i in range(1, 8): [m.cyl((px, H - i * .40, zc), (px + s * i * 1.1, y + .9, zc), .045, .045, h('#d9c79a'), 3, lit=False) for s in (-1, 1) for zc in (-1.5, 1.5)]
     m.move(k, yaw, off)
 def truss(E, m, L, H):                                                      # steel frame, x 0..L: posts, two rails, a V in every field
@@ -57,7 +57,7 @@ def build(E):
     # the far bank: trees and lamps, the hall beside the tower, the city low behind them
     m.box((-140, -1.4, -64), (13, -.5, -60), h('#5b5348'), 'YZ', lit=False)
     for i in range(27): x = -64 + i * 2.9; m.blob((x, .5, -62.5), (2.0, r.uniform(1.0, 2.0), 1.2), h('#1d3f3c') * r.uniform(.8, 1.25), i, 6, 3); m.blob((x + 1.2, .25, -59.8), (.16, .16, .16), h('#ffd88a'), 0, 5, 3)
-    for x0, x1, y in ((-25., -15.5, 1.9), (-23., -17., 2.9)): m.box((x0, -.5, -66), (x1, y, -61.5), h('#7d6f66'), 'xXYZ', lit=False); [flatq(m, a, a + .55, y - 1.5, y - .5, -61.45, h('#ffdf9a'), lit=False) for a in np.arange(x0 + .4, x1 - .6, .95)]
+    for x0, x1, y in ((-25., -15.5, 1.9), (-23., -17., 2.9)): m.rbox((x0, -.5, -66), (x1, y, -61.5), h('#7d6f66'), .7, 4, h('#8d7f74'), lip=.15, lit=False); [flatq(m, a, a + .55, y - 1.5, y - .5, -61.45, h('#ffdf9a'), lit=False) for a in np.arange(x0 + .4, x1 - .6, .95)]
     for _ in range(40): E.tower(m, r.uniform(-90, 90), r.uniform(-112, -92), r.uniform(5, 9), 6, r.uniform(2.6, 6.4), h(['#22406a', '#2a4a74', '#1d375c', '#35507a'][r.integers(4)]), r, .34)
     macau_tower(E, m, V, -11.5, -61, -.5, 9.3); bridge(E, m, V, (24, 0, -56), -YAW)
     # the slip road on its columns leads the eye to the bridge

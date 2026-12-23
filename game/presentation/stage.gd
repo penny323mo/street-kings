@@ -36,6 +36,7 @@ static func _mesh(path: String) -> Dictionary:
 		if s.has("x"): a[Mesh.ARRAY_CUSTOM0] = b.slice(o + int(s.x), o + int(s.x) + nv * 4 * int(s.xw)).to_float32_array(); how = (Mesh.ARRAY_CUSTOM_RGBA_FLOAT if int(s.xw) == 4 else Mesh.ARRAY_CUSTOM_RGB_FLOAT) << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT
 		var m := ArrayMesh.new(); m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a, [], {}, how); out[k] = m
 		if s.has("lo"): out[k + "_lo"] = b.slice(o + int(s.lo), o + int(s.lo) + int(s.nlo) * 4).to_int32_array()
+	out["built"] = hd.get("built", [])
 	out["spots"] = hd.get("spots", []).map(func(q: Array) -> Vector3: return Vector3(q[0], q[1], q[2]))
 	return out
 static func _sm(path: String, p := {}) -> ShaderMaterial:
@@ -74,7 +75,7 @@ func build(id := "macau") -> Stage:
 	var sg := StandardMaterial3D.new(); sg.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; sg.albedo_texture = load("res://assets/env/%s_signs.png" % id); sg.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR; _inst(m.signs, sg)
 	if m.has("fence"): var fe := StandardMaterial3D.new(); fe.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; fe.albedo_texture = chain(); fe.albedo_color.a = C.net; fe.vertex_color_use_as_albedo = true; fe.vertex_color_is_srgb = true; fe.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; fe.cull_mode = BaseMaterial3D.CULL_DISABLED; _inst(m.fence, fe)
 	return self
-## The two lowest levels of quality draw everybody with half of the triangles (CR-034). That mesh is only built on a device that needs it.
+## Below the standard level everybody is drawn with half of the triangles (CR-034, CR-035): at 560 lines nobody can tell. That mesh is only built on a device that needs it.
 func simple(on: bool) -> void:
 	if on and coarse == null and not crowd_ix.is_empty():
 		var a := fine.surface_get_arrays(0); a[Mesh.ARRAY_INDEX] = crowd_ix; coarse = ArrayMesh.new(); coarse.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a, [], {}, Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT)

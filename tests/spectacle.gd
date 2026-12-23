@@ -88,9 +88,15 @@ func _place() -> void:
 			tris[uvs[ci[t]].x] = tris.get(uvs[ci[t]].x, 0) + 1
 			for e in 3: longest = maxf(longest, cv[ci[t + e]].distance_to(cv[ci[t + (e + 1) % 3]])); mixed += int(uvs[ci[t + e]].x != uvs[ci[t]].x)
 		for i in cv.size(): var w := uvs[i].x; sole[w] = minf(sole.get(w, 9.0), floorf(uvs[i].y) / 64.0); var bb: AABB = box.get(w, AABB(cv[i], Vector3.ZERO)); box[w] = bb.expand(cv[i])
-		ok(longest < 0.42 and mixed == 0, "%s: a triangle of a body %.2f m long, %d between two people" % [id, longest, mixed]); ok(tris.values().min() >= 1500 and tris.values().max() <= 3400, "%s: %d to %d triangles a person" % [id, tris.values().min(), tris.values().max()])          # CR-034 M1
+		ok(longest < 0.42 and mixed == 0, "%s: a triangle of a body %.2f m long, %d between two people" % [id, longest, mixed]); ok(m.built.size() == who.size() and m.built.min() >= 1500 and m.built.max() <= 3400 and tris.values().min() >= m.built.min() * 0.4, "%s: %d to %d triangles a person, %d to %d of them ever seen from the court" % [id, m.built.min(), m.built.max(), tris.values().min(), tris.values().max()])          # CR-034 M1; CR-035: a back that no camera can see is not drawn
 		var lo := {}; for t in range(0, m.crowd_lo.size(), 3): lo[uvs[m.crowd_lo[t]].x] = lo.get(uvs[m.crowd_lo[t]].x, 0) + 1
 		st.simple(true); var few: int = (st.people.mesh as ArrayMesh).surface_get_array_index_len(0); st.simple(false); ok(lo.size() == who.size() and lo.values().max() <= 1800 and few == m.crowd_lo.size() and st.people.mesh == st.fine, "%s: the simple level has %d people of at most %d triangles" % [id, lo.size(), lo.values().max()])
+		var whole := {}; var gap := []          # CR-035: nobody loses his legs in the simple level: from the soles to the hair every eighth of a body has something in it
+		for t in range(0, m.crowd_lo.size(), 3):
+			var w := uvs[m.crowd_lo[t]].x; var bb: AABB = box[w]; var y0 := minf(cv[m.crowd_lo[t]].y, minf(cv[m.crowd_lo[t + 1]].y, cv[m.crowd_lo[t + 2]].y)); var y1 := maxf(cv[m.crowd_lo[t]].y, maxf(cv[m.crowd_lo[t + 1]].y, cv[m.crowd_lo[t + 2]].y))
+			for e in 8: if y0 < bb.position.y + bb.size.y * (e + 0.6) / 8.0 and y1 > bb.position.y + bb.size.y * (e + 0.4) / 8.0: whole[[w, e]] = whole.get([w, e], 0) + 1
+		for w: float in box: for e in 8: if whole.get([w, e], 0) < 4: gap.append([w, e])
+		ok(gap.is_empty(), "%s: the simple level has holes in %d places %s" % [id, gap.size(), gap.slice(0, 3)])
 		ok(sole.values().max() <= 0.30 and box.values().all(func(b: AABB) -> bool: return b.size.y > 0.75 and b.size.y < 2.0 and maxf(b.size.x, b.size.z) < 1.1), "%s: feet up to %.2f m over the floor" % [id, sole.values().max()])
 		for q: Array in [[{"type": "BASKET", "pts": 3, "kind": PlayerSim.Act.SHOT}, true, 0.9], [{"type": "BASKET", "pts": 2, "kind": PlayerSim.Act.LAYUP}, false, 0.4], [{"type": "BLOCK"}, false, 0.7], [{"type": "GAME_OVER"}, true, 0.9]]:
 			st.beat = 0.0; st.show = 9.0; st.event(q[0]); ok((st.show == 0.0) == q[1] and st.beat >= q[2], "%s: %s gives fireworks %s, noise %.2f" % [id, q[0], st.show == 0.0, st.beat])

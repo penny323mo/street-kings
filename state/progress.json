@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-23 18:29 UTC+8",
+ "updated": "2026-12-23 19:51 UTC+8",
  "phase": 7,
  "first_commit": "2026-12-22T07:13:01+08:00",
  "requirements": {
@@ -17,11 +17,11 @@
  "built_awaiting_people_or_device": 24,
  "partly_met": 22,
  "open": 1,
- "task": "P7：rc.14（CR-029、CR-030）發佈",
+ "task": "CR-035 大樓圓角",
  "next": "KI-55 第五級漏人；觀眾近鏡",
  "blockers": "iPhone 真機；Xcode；真人測試",
  "reported": "2026-12-23 17:50",
  "next_report": "2026-12-23 18:20",
  "build": "v1.0.0-rc.14",
- "commit": "fca5913"
+ "commit": "c7d02ff"
 }

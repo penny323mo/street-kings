@@ -29,7 +29,8 @@ def bay(E, m, x0, x1, y0, y1, r, spring, wall, trim, room, rail, lamp=None, deep
         for x in np.arange(w[0] + .09, w[1], .17): flatq(m, x - .014, x + .014, y0 + .15, y0 + .98, -.16, k)
 
 def cornice(m, x0, x1, y, trim, wall, d=.34, t=.26):
-    m.box((x0 - d, y, 0), (x1 + d, y + t, d), trim, 'yYZxX'); m.box((x0 - d * .5, y - t * .6, 0), (x1 + d * .5, y, d * .5), trim, 'yZxX'); flatq(m, x0, x1, y - t * .6 - .30, y - t * .6, .012, wall * .70, lit=False)        # and its shadow
+    O = m.outline(x0, x1, -.5, 0, .06, 2); m.band(O, y, [(0., -t * .75), (d * .16, -t * .72), (d * .26, -t * .35), (d * .50, -t * .06), (d * .84, t * .10)], trim); m.band(O, y, [(d * .84, t * .10), (d, t * .30), (d * 1.03, t * .62), (d * .92, t * .90), (0., t)], trim * 1.02)          # one curved profile, returned into the wall at both ends
+    flatq(m, x0, x1, y - t * .6 - .30, y - t * .6, .012, wall * .70, lit=False)        # and its shadow
 def balustrade(m, x0, x1, y, h, trim, back, step=.42):
     flatq(m, x0, x1, y, y + h, -.10, back); m.box((x0, y + h - .13, -.12), (x1, y + h, .12), trim, 'YZxX'); m.box((x0, y, -.10), (x1, y + .10, .08), trim, 'YZxX')
     for x in np.arange(x0 + step / 2, x1, step):                          # turned balusters
@@ -42,7 +43,7 @@ def institute(E, m, wing=5):
     for i in range(n):
         a = x0 + i * bw; mid = abs(i - n // 2) <= 1
         bay(E, m, a, a + bw, 0, g, .80, 2.35, O, W, h('#c06a34'), False, warm if i % 2 == 0 else None); bay(E, m, a, a + bw, g, H, .80, 2.05, O, W, h('#b98d58'), True, warm if i % 3 == 1 else None)
-        for x in ([a, a + bw] if i == n - 1 else [a]): q = .17; [(m.box((x - q, y0, 0), (x + q, y1, .20), W, 'ZxX'), m.box((x - q - .05, y1 - .42, 0), (x + q + .05, y1 - .34, .25), W, 'yYZxX'), m.box((x - q - .09, y1 - .30, 0), (x + q + .09, y1 - .20, .29), W * 1.02, 'yYZxX')) for y0, y1 in ((.0, g), (g, H))]; m.box((x - q - .06, 0, 0), (x + q + .06, .55, .27), O * .86, 'YZxX'); m.box((x - q - .03, .55, 0), (x + q + .03, .63, .24), W, 'YZxX'); m.box((x - q - .04, g + .20, 0), (x + q + .04, g + .34, .24), W, 'yYZxX')
+        for x in ([a, a + bw] if i == n - 1 else [a]): side = (0., 1.5 * np.pi) if a == x0 and x == a else (-.5 * np.pi, np.pi) if x == a + bw else (0., np.pi); m.post(x, .55, g - .20, .185, W, 0., side, 6 if side[1] - side[0] < 4 else 9); m.post(x, g + .20, H - .10, .165, W, 0., side, 6 if side[1] - side[0] < 4 else 9); m.rbox((x - .29, 0, -.3), (x + .29, .55, .29), O * .86, .10, 2, W, lip=.05)          # round columns on both floors, on a plinth
     cornice(m, x0, x1, g - .13, W, O, .30, .24); cornice(m, x0, x1, H, W, O)
     for a, b in ((x0, -1.5 * bw), (1.5 * bw, x1)): balustrade(m, a, b, H + .26, .82, W, O)
     p = 1.5 * bw; y = H + .26; m.box((-p, y, -.6), (p, y + .55, .10), O, 'ZxXY'); y += .55; m.box((-p - .15, y, -.6), (p + .15, y + .16, .30), W, 'yYZxX')      # attic and pediment
@@ -74,16 +75,16 @@ def library(E, m):
         a, b = sorted((s * a5, s * x1)); flatq(m, a, b, 0, H, 0, C)
         for q in (1.15, 2.85):
             for y in (.95, g + .85): window(E, m, s * (a5 + q), y, 1.0, 2.0, R, leaf, h('#33413f'))
-        for x in (s * a5, s * (a5 + 2.0), s * x1): m.box((x - .19, 0, 0), (x + .19, H, .20), R, 'ZxX')
-    for i in range(1, 5): x = -a5 + i * bw; m.box((x - .13, 0, 0), (x + .13, H, .16), R, 'ZxX')
-    m.box((x0 - .05, 0, 0), (x1 + .05, .62, .24), R, 'YZxX'); cornice(m, x0, x1, g - .13, R, C, .26, .24); cornice(m, x0, x1, H, R, C); balustrade(m, x0, x1, H + .26, .80, R, C, .50); roof(E, m, x0 + .4, x1 - .4, H + .7, 1.7, -.8, -9)
+        for x in (s * a5, s * (a5 + 2.0), s * x1): [m.post(x, y0, y1, .17, R, 0., (0., 1.5 * np.pi) if x == -x1 else (-.5 * np.pi, np.pi) if x == x1 else (0., np.pi), 9 if abs(x) == x1 else 6) for y0, y1 in ((.60, g - .30), (g + .10, H - .16))]
+    for i in range(1, 5): x = -a5 + i * bw; [m.post(x, y0, y1, .13, R) for y0, y1 in ((.60, g - .30), (g + .10, H - .16))]
+    m.rbox((x0 - .05, 0, -.4), (x1 + .05, .62, .24), R, .16, 3, lip=.06); cornice(m, x0, x1, g - .13, R, C, .26, .24); cornice(m, x0, x1, H, R, C); balustrade(m, x0, x1, H + .26, .80, R, C, .50); roof(E, m, x0 + .4, x1 - .4, H + .7, 1.7, -.8, -9)
     m.quad((x0, 0, -9), (x0, 0, 0), (x0, H, 0), (x0, H, -9), C); m.quad((x1, 0, 0), (x1, 0, -9), (x1, H, -9), (x1, H, 0), C); m.mat = was; return k0
 def hall(E, m):
     """Pale yellow, tiled roof, a small gable over three arches (the school aid society's hall of 1925)."""
     h = E.hexc; k0 = len(m.v); was, m.mat = m.mat, PLASTER; C, W = h('#efd98f'), h(WHITE); bw, g, u = 2.3, 3.8, 3.4; H = g + u; a3 = 1.5 * bw; x1 = a3 + 5.4; x0 = -x1; leaf = h('#2f5c48')
     for i in range(3): a = -a3 + i * bw; bay(E, m, a, a + bw, 0, g, .82, 2.1, C, W, h('#a9793f'), False, h('#fff0c4')); flatq(m, a, a + bw, g, H, 0, C); window(E, m, a + bw / 2, g + .75, 1.0, 1.75, W, leaf, h('#33413f'))
-    for s in (-1, 1): a, b = sorted((s * a3, s * x1)); flatq(m, a, b, 0, H, 0, C); [window(E, m, s * (a3 + q), y, 1.05, 1.8, W, leaf, h('#33413f')) for q in (1.4, 3.8) for y in (1.0, g + .75)]; [m.box((x - .16, 0, 0), (x + .16, H, .14), W, 'ZxX') for x in (s * a3, s * x1)]
-    m.box((x0 - .05, 0, 0), (x1 + .05, .55, .16), W * .86, 'YZxX'); cornice(m, x0, x1, g - .10, W, C, .18, .18); cornice(m, x0, x1, H, W, C, .45, .20); roof(E, m, x0 - .5, x1 + .5, H + .2, 2.2, .5, -9)
+    for s in (-1, 1): a, b = sorted((s * a3, s * x1)); flatq(m, a, b, 0, H, 0, C); [window(E, m, s * (a3 + q), y, 1.05, 1.8, W, leaf, h('#33413f')) for q in (1.4, 3.8) for y in (1.0, g + .75)]; [m.post(x, y0, y1, .15, W, 0., (0., 1.5 * np.pi) if x == -x1 else (-.5 * np.pi, np.pi) if x == x1 else (0., np.pi), 9 if abs(x) == x1 else 6) for x in (s * a3, s * x1) for y0, y1 in ((.50, g - .22), (g + .08, H - .15))]
+    m.rbox((x0 - .05, 0, -.4), (x1 + .05, .55, .18), W * .86, .14, 3, lip=.05); cornice(m, x0, x1, g - .10, W, C, .18, .18); cornice(m, x0, x1, H, W, C, .45, .20); roof(E, m, x0 - .5, x1 + .5, H + .2, 2.2, .5, -9)
     m.tri([(-a3, H + .2, .10), (a3, H + .2, .10), (0, H + 2.0, .10)], [[0, 0, 1]] * 3, [[0, 2, 1]], C); m.cyl((0, H + .95, .10), (0, H + .95, .16), .42, .42, W, 16); m.cyl((0, H + .95, .16), (0, H + .95, .17), .42, .01, h('#6f7f78'), 16)
     for s in (-1, 1): a, b = np.array([s * (a3 + .2), H + .2]), np.array([0, H + 2.15]); d = np.array([0, .22]); q = [(*a, .20), (*b, .20), (*(b + d), .20), (*(a + d), .20)]; m.quad(*(q if s < 0 else [q[1], q[0], q[3], q[2]]), W)
     m.quad((x1, 0, 0), (x1, 0, -9), (x1, H, -9), (x1, H, 0), C); m.quad((x0, 0, -9), (x0, 0, 0), (x0, H, 0), (x0, H, -9), C); m.mat = was; return k0
@@ -91,12 +92,12 @@ def lattice_school(E, m, w=22., floors=3):
     """Red brick egg-crate screen between concrete slabs."""
     h = E.hexc; k0 = len(m.v); was, m.mat = m.mat, PLASTER; B, S, D = h('#a8493a'), h('#ddcfb0'), h('#4a2b2a'); x0, x1 = -w / 2, w / 2; f = 3.3
     for i in range(floors):
-        y = i * f + (.9 if i == 0 else 0); y1 = (i + 1) * f; flatq(m, x0, x1, y, y1, -.35, D, lit=False); m.box((x0 - .2, y1 - .16, -.4), (x1 + .2, y1 + .16, .18), S, 'yYZxX')
+        y = i * f + (.9 if i == 0 else 0); y1 = (i + 1) * f; flatq(m, x0, x1, y, y1, -.35, D, lit=False); m.rbox((x0 - .2, y1 - .16, -2.), (x1 + .2, y1 + .16, .22), S, .5, 4, lip=.07, under=True)
         for x in np.arange(x0, x1 + .01, .92): m.box((x - .05, y, -.35), (x + .05, y1, .06), S if round((x - x0) / .92) % 5 == 0 else B, 'ZxX')
         for q in np.arange(y + .55, y1 - .2, .55): m.box((x0, q - .04, -.35), (x1, q + .04, .02), B, 'YZ')
-    m.box((x0, 0, -.3), (x1, .9, .1), S * .82, 'YZxX'); m.box((x0, floors * f, -9), (x1, floors * f + .5, .1), S, 'YZxX'); m.quad((x0, 0, -9), (x0, 0, 0), (x0, floors * f, 0), (x0, floors * f, -9), S); m.quad((x1, 0, 0), (x1, 0, -9), (x1, floors * f, -9), (x1, floors * f, 0), S); m.mat = was; return k0
+    m.rbox((x0 - .1, 0, -2.), (x1 + .1, .9, .14), S * .82, .45, 4, lip=.07); m.rbox((x0 - .05, floors * f, -9), (x1 + .05, floors * f + .55, .14), S, .45, 4, lip=.12); m.quad((x0, 0, -9), (x0, 0, 0), (x0, floors * f, 0), (x0, floors * f, -9), S); m.quad((x1, 0, 0), (x1, 0, -9), (x1, floors * f, -9), (x1, floors * f, 0), S); m.mat = was; return k0
 def cooler(E, m, V, x, y, z, ph=0., w=.80, hh=.60):                         # an air conditioner: a rounded case on two rails, a ring with its grille, the fan turning behind it, a pipe
-    h = E.hexc; C, D = h('#dcdfdb'), h('#272d33'); d = .30; m.box((x, y, z - d), (x + w, y + hh, z), C, 'xXyYzZ'); cx, cy, q = x + w * .40, y + hh * .5, hh * .41
+    h = E.hexc; C, D = h('#dcdfdb'), h('#272d33'); d = .30; m.pad(x, x + w, y, y + hh, z - d, z, .07, C); cx, cy, q = x + w * .40, y + hh * .5, hh * .41
     for r0, r1, z0, z1, c in ((q * 1.10, q * 1.06, .0, .022, C * .90), (q * 1.06, q * .98, .022, .022, C * .90), (q * .98, q * .96, .022, -.02, C * .62), (q * .96, .01, .004, .004, D)): m.cyl((cx, cy, z + z0), (cx, cy, z + z1 + 1e-4), r0, r1, c, 16)
     for i in range(3): a = q * (.34 + .26 * i); t = np.linspace(0, 2 * np.pi, 15); [m.quad((cx + np.cos(u) * (a - .006), cy + np.sin(u) * (a - .006), z + .024), (cx + np.cos(u) * (a + .006), cy + np.sin(u) * (a + .006), z + .024), (cx + np.cos(v) * (a + .006), cy + np.sin(v) * (a + .006), z + .024), (cx + np.cos(v) * (a - .006), cy + np.sin(v) * (a - .006), z + .024), C * .78) for u, v in zip(t, t[1:])]
     for i in range(4): a = i * np.pi / 4 + .2; u = np.array([np.cos(a), np.sin(a)]) * q * .97; o = np.array([-u[1], u[0]]) / q * .006; m.quad((cx - u[0] - o[0], cy - u[1] - o[1], z + .025), (cx + u[0] - o[0], cy + u[1] - o[1], z + .025), (cx + u[0] + o[0], cy + u[1] + o[1], z + .025), (cx - u[0] + o[0], cy - u[1] + o[1], z + .025), C * .78)
@@ -120,8 +121,8 @@ def tank(E, m, x, z, s, c, near=True):                                      # a 
 def stairhouse(E, m, x0, x1, z0, z1, H, wall, slab, door):                  # where the stairs come out on a roof: a door in its frame under a canopy, a barred window, a meter box, pipes
     h = E.hexc; w = x1 - x0; z = z1; d0, d1 = x0 + w * .30, x0 + w * .30 + 1.05; I, D = h('#7f8a8c'), h('#39444a')
     with m.of(PLASTER):
-        m.box((x0, 0, z0), (x1, H, z), wall, 'xXYZ', ao=.3); m.box((x0 - .02, 0, z0), (x1 + .02, .22, z + .03), wall * .72, 'xXYZ'); m.box((x0 - .22, H, z0 - .2), (x1 + .22, H + .13, z + .22), slab, 'xXyYZ'); m.box((x0 - .10, H + .13, z0 - .1), (x1 + .10, H + .30, z + .08), slab * .94, 'xXYZ')
-        m.box((d0 - .35, 2.32, z), (d1 + .35, 2.42, z + .62), slab, 'xXyYZ'); [m.box((a - .04, 2.06, z), (a + .04, 2.32, z + .40), wall * .9, 'xXyZ') for a in (d0 - .20, d1 + .20)]; m.box((d0 - .2, 0, z), (d1 + .2, .10, z + .42), slab * .85, 'xXYZ')
+        m.rbox((x0, 0, z0), (x1, H, z), wall, .22, 5, ao=.3); m.rbox((x0 - .025, 0, z0), (x1 + .025, .22, z + .03), wall * .72, .245, 5, lip=.03); m.rbox((x0 - .22, H, z0 - .2), (x1 + .22, H + .13, z + .22), slab, .40, 6, lip=.045, under=True); m.rbox((x0 - .10, H + .13, z0 - .1), (x1 + .10, H + .30, z + .08), slab * .94, .30, 5, lip=.06)
+        m.rbox((d0 - .35, 2.32, z - .05), (d1 + .35, 2.42, z + .62), slab, .24, 5, lip=.035, under=True); [m.box((a - .04, 2.06, z), (a + .04, 2.32, z + .40), wall * .9, 'xXyZ') for a in (d0 - .20, d1 + .20)]; m.rbox((d0 - .2, 0, z - .05), (d1 + .2, .10, z + .42), slab * .85, .18, 4, lip=.03)
     for a, b, c, e in ((d0 - .09, d0, .10, 2.16), (d1, d1 + .09, .10, 2.16), (d0 - .09, d1 + .09, 2.16, 2.25)): m.box((a, c, z), (b, e, z + .07), door * .72, 'xXyYZ')
     flatq(m, d0, d1, .10, 2.16, z + .02, door); mid = (d0 + d1) / 2
     for a, b in ((d0 + .07, mid - .03), (mid + .03, d1 - .07)):
@@ -133,12 +134,16 @@ def planter(E, m, V, x, z, g, r, cols, w=.45):                              # a 
     h = E.hexc; c = h('#a8684c')
     with m.of(PLASTER): m.box((x - w * .92, 0, z - w * .92), (x + w * .92, .44, z + w * .92), c, 'xXzZ'); m.box((x - w, .44, z - w), (x + w, .56, z + w), c * 1.08, 'xXYyzZ', h('#4d3a2d'))
     for i, (a, b, d) in enumerate(((0, 0, 0), (.25, .30, .2), (-.25, .26, -.2))): crown(V, (x + a, .92 + b, z + d), g * (1. if i == 0 else .8), h(cols[i % len(cols)]), r, 12)
+def coping(x0, x1, y, z, w, n=6): t = np.linspace(0, np.pi, n + 1)[:, None]; e = np.array([[x0, x1]]); o = 0 * t * e; return np.stack([o + e, y + .16 * np.sin(t) + o, z + w * np.cos(t) + o], 2), np.stack([o, np.sin(t) + o, np.cos(t) + o], 2)          # the round top of a parapet: points and normals
+def shed(m, x0, x1, y, H, z0, z1, col, tin):                              # a roof shed: round corners, a sheet of tin bent over it
+    m.rbox((x0, y, z0), (x1, y + H, z1), col, .22, 3); a, b = x0 - .16, x1 + .16; c = (a + b) / 2; w = (b - a) / 2; t = np.linspace(-1, 1, 9); X = c + w * t; rise = .10 + w * .20; Y = y + H - .02 + rise * (1 - t * t); s = 2 * rise * t / w; l = np.sqrt(1 + s * s); up = np.stack([s / l, 1 / l, 0 * t], 1); at = lambda dy, z: np.stack([X, Y + dy, 0 * t + z], 1)
+    m.sheet(np.stack([at(.05, z0 - .2), at(.05, z1 + .24)]), np.stack([up, up]), tin); m.sheet(np.stack([at(.05, z1 + .24), at(-.03, z1 + .24)]), np.tile([0, 0, 1.], (2, 9, 1)), tin * .8); m.sheet(np.stack([at(-.03, z1 + .24), at(-.03, z1 - .1)]), np.stack([-up, -up]), tin * .6); lo = at(0, z1 + .005); lo[:, 1] = y + H - .05; m.sheet(np.stack([at(-.02, z1 + .005), lo]), np.tile([0, 0, 1.], (2, 9, 1)), col * .9)
 def flats(E, m, w, floors, col, r, low=0):
     """A walk-up of the sixties: caged windows, air conditioners, laundry, sheds on the roof. Floors under `low` stand behind trees or other houses and have simple windows."""
-    h = E.hexc; k0 = len(m.v); was, m.mat = m.mat, PLASTER; g, f = 3.6, 2.9; H = g + floors * f; x0, x1 = -w / 2, w / 2; n = max(2, round(w / 2.7)); bw = w / n; cage = col * .52; m.box((x0, 0, -8), (x1, H, 0), col, 'xXYZ')
-    for x in np.arange(x0, x1 + .01, bw): flatq(m, x - .09, x + .09, 0, H, .02, col * .86)
+    h = E.hexc; k0 = len(m.v); was, m.mat = m.mat, PLASTER; g, f = 3.6, 2.9; H = g + floors * f; x0, x1 = -w / 2, w / 2; n = max(2, round(w / 2.7)); bw = w / n; cage = col * .52; RC = .55; m.rbox((x0, 0, -8), (x1, H, 0), col, RC, 5); O = m.outline(x0, x1, -8, 0, RC, 4 if low < floors - 1 else 3)          # the round corners of the fifties and sixties
+    for x in x0 + bw * np.arange(1, n): flatq(m, x - .09, x + .09, 0, H, .02, col * .86)
     for j in range(floors):
-        y = g + j * f; m.box((x0, y - .09, 0), (x1, y + .07, .14), col * 1.06, 'yYZ')
+        y = g + j * f; m.band(O, y, [(0, -.10), (.11, -.08), (.15, -.01), (.11, .06), (0, .08)] if j >= low else [(0, -.09), (.14, -.02), (0, .08)], col * 1.06)
         if j < low:                                                       # half hidden: a frame, two panes and a sill are enough
             for i in range(n):
                 a, b = x0 + i * bw + bw * .20, x0 + (i + 1) * bw - bw * .20; mid = (a + b) / 2; flatq(m, a - .08, b + .08, y + .82, y + 2.28, .03, col * 1.10); [flatq(m, p, q, y + .90, y + 2.20, .05, h('#4b5a62') * (.84 + .08 * ((i * 3 + j + k) % 5))) for k, (p, q) in enumerate(((a, mid - .03), (mid + .03, b)))]; m.box((a - .14, y + .74, 0), (b + .14, y + .82, .16), col * 1.08, 'YZ')
@@ -151,8 +156,9 @@ def flats(E, m, w, floors, col, r, low=0):
                 for v in (1.18, 1.75): flatq(m, a, b, y + v - .018, y + v + .018, .56, cage)
                 if q < .16: [flatq(m, a + .1 + u * .45, a + .46 + u * .45, y + .95 + .12 * (u % 2), y + 1.72, .60, h(['#e8e4d8', '#7d96ad', '#b8584c', '#d9c48a'][(u + i + j) % 4])) for u in range(int((b - a - .2) / .45))]
             if q > .55: m.box((b - .75, y + .12, 0), (b - .10, y + .55, .42), h('#d5d6d1'), 'yYZxX'); m.cyl((b - .50, y + .335, .421), (b - .50, y + .335, .435), .17, .16, h('#a9aeac'), 8); m.cyl((b - .50, y + .335, .428), (b - .50, y + .335, .429), .155, .01, h('#3d4549'), 8)
-    m.box((x0, H, -.25), (x1, H + .75, 0), col * .94, 'YZxXz')
-    for _ in range(2 + int(w / 6)): a = r.uniform(x0 + .3, x1 - 3.2); q = r.uniform(1.8, 2.8); m.box((a, H, -4.5), (a + q, H + 1.9, -.9), h(['#8fa39c', '#b4ada0', '#a08673'][r.integers(3)]), 'xXYZ'); m.box((a - .15, H + 1.9, -4.7), (a + q + .15, H + 2.02, -.6), h('#7a7f80'), 'yYZxX')
+    m.band(O, H, [(0, 0), (0, .62), (-.05, .73), (-.13, .76), (-.21, .73), (-.26, .62), (-.26, .0)], col * .94)
+    k = 2 + int(w / 6); e = (w - 1.2) / k          # every shed has its own part of the roof
+    for j in range(k): a = r.uniform(0, 1); q = min(r.uniform(1.8, 2.8), e - .45); a = x0 + .6 + j * e + a * (e - q - .4); shed(m, a, a + q, H, 1.9 - .2 * (j % 2), -4.5, -.9 - .5 * (j % 2), h(['#8fa39c', '#b4ada0', '#a08673'][r.integers(3)]), h('#7a7f80'))
     x = r.uniform(x0 + .8, x1 - .8); m.cyl((x, H, -1.2), (x, H + 4.0, -1.2), .03, .02, h(IRON), 4); [m.cyl((x - .6 + v * .12, H + 3.2 + v * .28, -1.2), (x + .6 - v * .12, H + 3.2 + v * .28, -1.2), .015, .015, h(IRON), 3) for v in range(3)]; m.mat = was; return k0
 
 def mast(E, m, x, z, H, face):
@@ -206,10 +212,13 @@ def low_wall(E, m, L):                                                      # oc
         P = [(-.17, .86), (-.17, .92), (-.13, .97), (-.05, 1.0), (.05, 1.0), (.13, .97), (.17, .92), (.17, .86)]          # a rounded coping that sheds the rain
         for (a, b), (c, d) in zip(P, P[1:]): m.quad((-.03, b, a), (-.03, d, c), (L + .03, d, c), (L + .03, b, a), O * 1.08)
         m.quad((-.03, .86, -.17), (L + .03, .86, -.17), (L + .03, .86, .17), (-.03, .86, .17), O * .7)
-        for x in np.arange(0, L - .2, 1.6):
-            m.box((x, 0, -.16), (x + .24, .90, .16), O * 1.04, 'xXzZ'); a, b, c, d = x + .38, x + 1.46, .20, .74
-            for (p0, p1, q0, q1) in ((a, b, d - .05, d), (a, b, c, c + .05), (a, a + .05, c + .05, d - .05), (b - .05, b, c + .05, d - .05)): m.box((p0, q0, .11), (p1, q1, .145), O * 1.02, 'xXyYZ')
-            flatq(m, a + .05, b - .05, c + .05, d - .05, .113, O * .84); e = x + .92; m.tri([(e - .13, .57, .150), (e + .13, .57, .150), (e, .36, .150)], [[0, 0, 1]] * 3, [[0, 1, 2]], O * 1.10); q = np.array([(e - .13, .57), (e + .13, .57), (e, .36)])
+        n = round((L - .24) / 1.6); w = (L - .24) / n
+        for x in w * np.arange(n + 1):                                    # a pier at either end, a panel in every field between them
+            m.band(m.outline(x, x + .24, -.17, .17, .115, 3, True), 0, [(.03, 0), (.03, .11), (0, .14), (0, .88)], O * 1.04, ao=.2)
+            if x > L - w: break
+            a, b, c, d = x + .38, x + w - .14, .20, .74
+            m.ring(a, b, c, d, .09, [(0, .11), (.012, .142), (.04, .146), (.055, .113)], O * 1.02, 3)
+            flatq(m, a + .05, b - .05, c + .05, d - .05, .113, O * .84); e = (a + b) / 2; m.tri([(e - .13, .57, .150), (e + .13, .57, .150), (e, .36, .150)], [[0, 0, 1]] * 3, [[0, 1, 2]], O * 1.10); q = np.array([(e - .13, .57), (e + .13, .57), (e, .36)])
             for u, v in ((q[1], q[0]), (q[2], q[1]), (q[0], q[2])): m.quad((*u, .113), (*v, .113), (*v, .150), (*u, .150), O * .93)
     return k
 def net(E, m, F, L, y0, y1):

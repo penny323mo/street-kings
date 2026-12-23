@@ -1,6 +1,6 @@
 """A roof among the walk-ups below Guia Hill in the morning (CR-030): water tanks, laundry and, over the trees, the lighthouse of 1865 with its chapel."""
 import numpy as np
-from tapseac import flatq, flats, tank, stairhouse, planter, cooler, crown, PLASTER, LEAVES, WOOD, CLAY
+from tapseac import flatq, flats, coping, tank, stairhouse, planter, cooler, crown, PLASTER, LEAVES, WOOD, CLAY
 from env_themes import fan
 def scale(m, k, f):                                                          # shrink what was added since k
     for a in m.v[k:]: a[:, :3] *= f
@@ -20,12 +20,12 @@ def chapel(E, m, x, y, z):
 def build(E):
     h = E.hexc; r = np.random.default_rng(8); th = dict(sun=E.SUN, light=np.array([1.08, 1.04, .96]), shade=np.array([.58, .63, .78]), haze=h('#c9e0ea'), haze_d=110, haze_k=.62, glow=.05, shutters=[h('#2f6b4f')], arcade=[(.98, .74, .40)])
     m = E.Mesh(th); m.signs = E.Mesh(th); sg = E.Signs(); W, F, C, V = (E.Mesh(th) for _ in range(4)); wall, fr = h('#d9d5c8'), h('#4c5a60'); L = np.pi / 2; q = np.random.default_rng(79)
-    m.mat = PLASTER; W.quad((-14, -.02, 16), (14, -.02, 16), (14, -.02, -8), (-14, -.02, -8), (1, 1, 1), [(-7, 8), (7, 8), (7, -4), (-7, -4)]); m.box((-14.3, -30, -8.4), (14.3, 1.0, -8), wall, 'YZz'); m.box((-14.4, -30, -8), (-14, 1.0, 16), wall, 'YXx'); m.box((14, -30, -8), (14.4, 1.0, 16), wall, 'YXx'); m.box((-14.4, 1.0, -8.5), (14.4, 1.1, -7.9), wall * 1.05, 'YyZ')
+    m.mat = PLASTER; W.quad((-14, -.02, 16), (14, -.02, 16), (14, -.02, -8), (-14, -.02, -8), (1, 1, 1), [(-7, 8), (7, 8), (7, -4), (-7, -4)]); m.box((-14.3, -30, -8.4), (14.3, 1.0, -8), wall, 'YZz'); m.box((-14.4, -30, -8), (-14, 1.0, 16), wall, 'YXx'); m.box((14, -30, -8), (14.4, 1.0, 16), wall, 'YXx'); m.sheet(*coping(-14.4, 14.4, 1.0, -8.2, .30), wall * 1.05)
     # Guia Hill: a green ridge, the old fort's wall on top of it
     m.mat = LEAVES
     hx, hz, top = -12., -56., 1.5
     for i in range(74): a = r.uniform(-1, 1); y = top * (1 - abs(a) ** 1.7) * r.uniform(.12, 1.); x = hx + a * 38; g = r.uniform(2.3, 3.6); m.blob((x, y - 1.6, hz + 4 + 7 * (1 - y / top)), (g * 1.35, g * .72, g), h(['#4c7f4c', '#5c9152', '#3f7047', '#6fa257'][r.integers(4)]) * (.86 + .20 * y / top), i, 7, 4)
-    m.box((hx - 38, -30, hz - 6), (hx + 38, .5, hz + 2), h('#4c7f4c'), 'xXYZ'); m.mat = PLASTER; m.box((hx - 9, top - 2.2, hz - 7), (hx + 7, top + .1, hz + .6), h('#d5cdb9'), 'xXYZ'); m.box((hx - 9.2, top + .1, hz + .2), (hx + 7.2, top + .55, hz + .7), h('#e4ddca'), 'xXYZ')
+    m.box((hx - 38, -30, hz - 6), (hx + 38, .5, hz + 2), h('#4c7f4c'), 'xXYZ'); m.mat = PLASTER; m.rbox((hx - 9, top - 2.2, hz - 7), (hx + 7, top + .1, hz + .6), h('#d5cdb9'), 1.2, 6); m.band(m.outline(hx - 9, hx + 7, hz - 7, hz + .6, 1.2, 6), top, [(.04, 0), (.12, .10), (.12, .48), (.04, .56), (-.28, .56), (-.34, .48), (-.34, 0)], h('#e4ddca'))
     m.mat = 0; k = len(m.v); lighthouse(E, m, 2.6, 0, -.6); chapel(E, m, -2.4, 0, 0); scale(m, k, .80); m.move(k, 0, (hx, top + .1, hz - 1.0)); m.blob((hx + 5.6, top + 1.0, hz - 1.5), (1.3, 1.1, 1.2), h('#4c7f4c'), 5, 7, 4); m.blob((hx - 6.6, top + 1.1, hz - 2), (1.5, 1.2, 1.3), h('#5c9152'), 6, 7, 4)
     # the neighbours: walk-ups whose roofs are about as high as this one
     pal = ['#d8cfbd', '#c5c3bb', '#dcc6ae', '#b9c4bf', '#d9bfae', '#e2d8c4']
