@@ -393,10 +393,14 @@ func _feet(p: PlayerSim, pos: Vector3, dt: float) -> void:
 
 ## The recorded pivot of a spin takes one foot through the other knee, at the crossing and again when he steps out: there both feet go a little wider.
 var part := 0.0
+const WIDER := 0.18
 func _apart(p: PlayerSim, dt: float) -> void:
 	var t := p.t + al; var want := maxf(smoothstep(-1.0, 3.0, t) * smoothstep(13.0, 10.0, t), smoothstep(25.0, 28.0, t)) if p.act == Act.SPIN else 0.0
 	part = move_toward(part, want, dt * 20.0)
-	if part > 0.01: for k in 2: _ik(L_LEG if k == 0 else R_LEG, gp[15 if k == 0 else 18] + g[0] * Vector3.RIGHT * (0.13 if k == 0 else -0.13) * part * model.height / 1.85, 1.0, Vector3.DOWN)
+	if part <= 0.01: return
+	for k in 2:
+		var f := 15 if k == 0 else 18; var off_floor := smoothstep(0.010, 0.050, gp[f].y - p.y - model.ankle)          # the foot he stands on stays where it is
+		if off_floor > 0.0: _ik(L_LEG if k == 0 else R_LEG, gp[f] + g[0] * Vector3.RIGHT * (WIDER if k == 0 else -WIDER) * part * off_floor * model.height / 1.85, 1.0, Vector3.DOWN)
 
 ## Two-bone reach for bones a, a+1 with the end at a+2; keeps the bend plane of the motion.
 func _ik(a: int, target: Vector3, w: float, axis: Vector3) -> void:
