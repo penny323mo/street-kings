@@ -217,7 +217,7 @@ func _rare() -> void:
 
 ## A shot in the air, from a given place with a given velocity.
 func _free(m: MatchSim, by: int, from: Vector3, v: Vector3, pts: int) -> void:
-	m.owner = -1; m.ball.pos = from; m.last_touch = by; BallPlay.set_free(m, B.SHOT, v)
+	m.owner = -1; m.ball.pos = from; m.last_touch = by; BallPlay.set_free(m, B.SHOT, v); m.ball.rot = Shooting.back(v)          # spun like every shot (CR-035)
 	m.shot = {"by": by, "pts": pts, "rim": false, "kind": Act.SHOT, "c": 0.0, "ms": 0.0, "tc": 1, "d": 5.0, "tick": m.tick, "assist": -1, "poss": m.possession}
 ## Where the ball will be after k quarters of a tick.
 func ahead(m: MatchSim, k := 4) -> Vector3:
