@@ -20,7 +20,7 @@ func _go() -> void:
 	print("accept %s: %d passed, %d not met and recorded, %d failed" % [a.part, n_ok, gaps, fails]); quit(1 if fails else 0)
 
 func fly(f: Vector3, v: Vector3, hz: float) -> BallSolver:
-	var b := BallSolver.new(); b.pos = f; b.vel = v; b.gate.reset(f)
+	var b := BallSolver.new(); b.pos = f; b.vel = v; b.rot = Shooting.back(v); b.gate.reset(f)
 	for _i in int(4.0 * hz):
 		b.step(1.0 / hz)
 		if b.gate.scored or b.hit_floor: break
@@ -35,7 +35,7 @@ func _grid(n: int, sd: int) -> void:
 				var f := Vector3(0, 2.3, Shooting.DIST[d]); var got := 0; var sg := Shooting.sigma(Shooting.DIST[d], k, Shooting.CONTEST[c])
 				for _i in n:
 					var ms := 0.0 if k < 2 else r.randf_range(66.0, 120.0) * (1.0 if r.randf() < 0.5 else -1.0)
-					var t := Shooting.apply_error(f, Vector3(0, Court.HOOP_Y, 0), Shooting.bias(ms, Shooting.DIST[d], Shooting.CONTEST[c]) + sg * Shooting.trunc_gauss(r), 0.6 * sg * Shooting.trunc_gauss(r)); got += int(fly(f, Shooting.launch(f, t, 4.0), 60.0).gate.scored)
+					var t := Shooting.apply_error(f, Vector3(0, Court.HOOP_Y, 0), Shooting.bias(ms, Shooting.DIST[d], Shooting.CONTEST[c]) + sg * Shooting.trunc_gauss(r), Shooting.side(sg, k, Shooting.CONTEST[c]) * Shooting.trunc_gauss(r)); got += int(fly(f, Shooting.launch(f, t, 4.0), 60.0).gate.scored)
 				print("cell %d %d %d %d %d" % [c, k, d, got, n])
 	n_ok += 1
 

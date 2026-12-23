@@ -3,7 +3,7 @@ extends RefCounted
 ## Free ball: exact parabola plus swept contact with torus, board, bracket and floor (docs/07 §3).
 var pos := Vector3(0, 1, 5)
 var vel := Vector3.ZERO
-var spin := 0.0                   # visual back spin, rad/s
+var rot := Vector3.ZERO           # how the ball turns, rad/s
 var gate := ScoreGate.new()
 var hit_rim := false              # flags set by step(), cleared by the caller
 var hit_board := false
@@ -40,6 +40,15 @@ static func _contact(p: Vector3) -> Array:         # [normal, restitution, is_ri
 	if b <= k: return [vb.normalized() if b > -Court.R + 1e-6 else Vector3(0, 0, 1), Court.E_BOARD, false]
 	return [vk.normalized() if k > -Court.R + 1e-6 else Vector3.UP, Court.E_RIM, true]
 
+## What a touch does besides sending the ball back (CR-035): the skin rubs. The spot that touches moves with the ball and with its spin; friction stops it, up to MU times the blow, and turns
+## speed into spin and spin into speed. Back spin drops a ball off the glass, holds it on the iron, top spin makes it run on. A hollow ball: I = 2/3 m R2.
+const MU_FLOOR := 0.6; const MU_BOARD := 0.4; const MU_RIM := 0.45
+const GRIP := 0.44                          # share of the slip that is gone after a touch that holds: (1 + 0.1) / (1 + 3/2)
+func _rub(n: Vector3, blow: float, mu: float) -> void:
+	var slip := vel - n * vel.dot(n) + rot.cross(-Court.R * n); var l := slip.length()
+	vel += n * blow
+	if l > 1e-4: var dv := -slip * minf(GRIP, mu * blow / l); vel += dv; rot -= n.cross(dv) * 1.5 / Court.R
+
 func step(dt: float) -> void:
 	var left := dt
 	var it := 0
@@ -75,11 +84,10 @@ func step(dt: float) -> void:
 			var c := _contact(pos); var n: Vector3 = c[0]
 			var vn := vel.dot(n)
 			if vn < 0.0:
-				vel -= n * vn * (1.0 + (c[1] if vn < -0.25 else 0.0))
+				_rub(n, -vn * (1.0 + (c[1] if vn < -0.25 else 0.0)), MU_RIM if c[2] else MU_BOARD)
 				hit_speed = maxf(hit_speed, -vn)
 				if c[2]: hit_rim = true
 				else: hit_board = true
-				spin *= 0.5
 			if it > 24:                      # sustained contact: slide on the surface for the rest of the step
 				_slide(left); left = 0.0
 		elif kind == 2:
@@ -89,9 +97,10 @@ func step(dt: float) -> void:
 				vel.y = 0.0
 				var f := Vector2(vel.x, vel.z); f = f.move_toward(Vector2.ZERO, 0.7 * left)   # rolling
 				vel.x = f.x; vel.z = f.y
+				rot = Vector3(vel.z, 0, -vel.x) / Court.R
 				pos += Vector3(vel.x, 0, vel.z) * left; left = 0.0
 			else:
-				vel = Vector3(vel.x * 0.86, -vel.y * Court.E_FLOOR, vel.z * 0.86)
+				_rub(Vector3.UP, -vel.y * (1.0 + Court.E_FLOOR), MU_FLOOR)
 		var dd := dist(pos) if near else 1.0
 		if dd < 0.0: pos -= (_contact(pos)[0] as Vector3) * dd
 
@@ -113,7 +122,7 @@ func _slide(left: float) -> void:
 ## Where and when the ball next comes down through height y (coarse, for AI and camera). Returns Vector4(x, y, z, t).
 func predict(y: float, tmax := 3.0) -> Vector4:
 	var b := BallSolver.new()
-	b.pos = pos; b.vel = vel
+	b.pos = pos; b.vel = vel; b.rot = rot
 	var t := 0.0
 	while t < tmax:
 		b.step(1.0 / 60.0); t += 1.0 / 60.0

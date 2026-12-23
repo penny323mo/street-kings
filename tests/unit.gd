@@ -7,7 +7,7 @@ func ok(c: bool, name: String, info := "") -> void:
 	else: fails += 1; print("FAIL ", name, " ", info)
 
 func fly(from: Vector3, v: Vector3, hz: int, limit := 4.0) -> BallSolver:
-	var b := BallSolver.new(); b.pos = from; b.vel = v; b.gate.reset(from)
+	var b := BallSolver.new(); b.pos = from; b.vel = v; b.rot = Shooting.back(v); b.gate.reset(from)
 	for _i in int(limit * hz):
 		b.step(1.0 / hz)
 		if b.gate.scored or b.hit_floor: break
@@ -67,7 +67,7 @@ func _shooting() -> void:
 	for k in 3:
 		for i in n:
 			var f := Vector3(0, 2.4, 6.9); var sg := Shooting.sigma(6.9, k, 0.0)
-			var tg := Shooting.apply_error(f, Vector3(0, Court.HOOP_Y, 0), (0.0 if k < 2 else Shooting.bias(90.0 if i % 2 else -90.0, 6.9)) + sg * Shooting.trunc_gauss(r), 0.6 * sg * Shooting.trunc_gauss(r))
+			var tg := Shooting.apply_error(f, Vector3(0, Court.HOOP_Y, 0), (0.0 if k < 2 else Shooting.bias(90.0 if i % 2 else -90.0, 6.9)) + sg * Shooting.trunc_gauss(r), Shooting.side(sg, k, 0.0) * Shooting.trunc_gauss(r))
 			if i < 700 and fly(f, Shooting.launch(f, tg, 4.0), 120).gate.scored: c[k] += 1
 	ok(c[0] > c[1] and c[1] > c[2], "better timing scores more", str(c))
 	ok(Shooting.timing_class(0) == 0 and Shooting.timing_class(-24) == 0 and Shooting.timing_class(50) == 1 and Shooting.timing_class(-90) == 2, "timing windows")

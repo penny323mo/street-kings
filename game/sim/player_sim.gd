@@ -62,7 +62,7 @@ var prev_ult := false
 var buffer := {}                   # {kind, left, ...} body-window buffer or queued intent
 var last_moves := {}               # habituation: act -> [tick, count]
 var boost := 0                     # ticks of extra push after a hesitation
-const READY_T := 20; const READY_PUSH := 2.4          # a defender who read the dribble move: 26 m/s2 against the 30 of the move, 0.33 s
+const READY_T := 24; const READY_PUSH := 2.4          # a defender who read the dribble move: 26 m/s2 against the 30 of the move, 0.40 s
 var ready := 0
 var seen_pass := -1
 var ran_at := -9999                # tick of the last sprint input: a thumb that rolls from SPRINT to SHOOT still means "at full speed"
@@ -78,6 +78,8 @@ var last_pass := ""                # the same for the way he passes (Passing)
 var last_fin := ""                 # his last finish at the rim: the next one is another (Finish)
 var broke := -9999                 # tick of the last time he was shaken off
 var stumbled := -9999              # possession id of the last stumble suffered
+var trip := -1                     # he left the floor while this man took it from under him: he falls when he lands
+var trip_at := -9999
 
 func setup(i: int, team_: int, d: Dictionary) -> void:
 	id = i; team = team_; data = d
@@ -129,19 +131,28 @@ func top_speed(has_ball: bool) -> float:
 	if ult > 0: v *= {"phantom": 1.20, "bull": 1.12, "sky": 1.06}.get(data.get("ult", ""), 1.0)
 	return v
 
+## CR-035: the legs push hardest from a standstill and have little left near the top speed (0-2-5-10 m take as long as with an even push); a body that turns has to start and stop turning;
+## and the first steps after a landing go into the knees. thud: how fast he hit the floor, for the picture.
+const PUSH_0 := 1.35; const PUSH_1 := 0.35
+const SPIN_UP := 185.0                      # rad/s2
+var wv := 0.0                               # how fast he turns, rad/s
+var thud := 0.0
+var settle := 0
 ## Ground motion. want: desired velocity. Acceleration and braking are capped as a vector.
 func motor(want: Vector2, look: float, turn := 14.0, brake := 11.2) -> void:
 	var dt := Court.TICK
 	if air:
 		y += vy * dt - 0.5 * Court.G * dt * dt; vy -= Court.G * dt
 		pos += vel * dt
-		if y <= 0.0: y = 0.0; vy = 0.0; air = false
+		if y <= 0.0: thud = -vy; settle = clampi(roundi(-vy * 4.0), 0, 14); y = 0.0; vy = 0.0; air = false
 	else:
 		var dv := want - vel
 		var braking := want.length_squared() < vel.length_squared() * 0.8 and dv.dot(vel) < 0.0
 		if boost > 0: boost -= 1
 		if ready > 0: ready -= 1
+		if settle > 0: settle -= 1
 		var a := (brake * cut if braking else acc) * (READY_PUSH if ready > 0 else 1.35 if boost > 0 else 1.0) * (0.35 if slow > 0 else 1.0) * (1.0 - 0.15 * tired()) * (1.45 if ult > 0 and data.get("ult", "") == "phantom" else 1.0)
+		if not braking and acc < 12.0: a *= lerpf(1.0 if ready > 0 else PUSH_0, 1.0 if ready > 0 else PUSH_1, clampf(vel.dot(dv.normalized()) / vmax, 0.0, 1.0)) * (0.6 if settle > 0 else 1.0)
 		var step := dv.limit_length(a * dt)
 		vel += step
 		pos += vel * dt
@@ -150,7 +161,8 @@ func motor(want: Vector2, look: float, turn := 14.0, brake := 11.2) -> void:
 		if absf(lat) > 0.7 and vel.length() > 2.0: balance = maxf(0.0, balance - 0.011)
 		else: balance = minf(1.0, balance + 0.014)
 	var da := wrapf(look - face, -PI, PI)
-	face = wrapf(face + clampf(da, -turn * dt, turn * dt), -PI, PI)
+	if turn > 20.0: wv = 0.0; face = wrapf(face + clampf(da, -turn * dt, turn * dt), -PI, PI)                         # a spin move is thrown, not steered, and ends on the planted foot
+	else: wv = move_toward(wv, signf(da) * minf(turn, absf(da) * 16.0), SPIN_UP * dt); face = wrapf(face + wv * dt, -PI, PI)
 	if slow > 0: slow -= 1
 	var s := vel.length()
 	if intent.sprint and s > vmax * 0.6: stamina = maxf(0.0, stamina - 8.0 * dt)

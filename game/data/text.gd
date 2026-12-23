@@ -565,7 +565,7 @@ const TABLE := {
 	"ult.sky": ["天行者", "Skywalker"],
 	"ult.gift": ["大師妙傳", "Golden Gift"],
 	"ult.quake": ["地動山搖", "Earthshaker"],
-	"ult_d.phantom": ["6 秒內每個花式都晃倒身前防守者", "For 6 seconds every dribble move drops the defender"],
+	"ult_d.phantom": ["6 秒內，每個花式都必定令面前的防守者跌倒", "For 6 seconds every dribble move puts the man in front on the floor"],
 	"ult_d.rain": ["下一球投籃時機放寬，干擾大減", "Next shot: wider timing, far less bothered"],
 	"ult_d.bull": ["6 秒內撞開防守者，收尾不會被封", "For 6 seconds: knock defenders aside, finishes cannot be blocked"],
 	"ult_d.sky": ["下一次入樽可由罰球線外起飛", "Next dunk can start from beyond the free-throw line"],

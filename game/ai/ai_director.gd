@@ -266,7 +266,7 @@ func shot_value(m: MatchSim, q: Mind, p: PlayerSim, at: Vector2, c: float, catch
 	var mk := 0.0
 	for k in 3:
 		var w: float = [pp, pg - pp, 1.0 - pg][k]
-		mk += w * (Shooting.make_bad(d, c) if k == 2 else 1.0) * Shooting.make_prob(0.0 if k == 2 else minf(Shooting.sigma(d, k, c) * Shooting.under(r, c) * BallPlay.steady(fed, c) * (1.0 + 0.07 * (0.0 if catch else 0.36 * p.vel.length())), 1.0))
+		mk += w * (Shooting.make_bad(d, c) if k == 2 else 1.0) * Shooting.make_prob(0.0 if k == 2 else minf(Shooting.sigma(d, k, c) * Shooting.under(r, c) * BallPlay.steady(fed, c) * (1.0 + 0.07 * (0.0 if catch else 0.36 * p.vel.length())), 1.0), d)
 	var v := mk * Hype.likely(m, three, false) + (1.0 - mk) * 0.22 * 0.9
 	if catch and d < FINISH + 1.2 and in_the_way(m, p, at, 0.45, t) == 0.0: v = maxf(v, Hype.likely(m, false, true) * clampf(0.80 - 0.0025 * (80 - p.data.layup), 0.1, 0.97))      # one step and he is at the rim
 	return v

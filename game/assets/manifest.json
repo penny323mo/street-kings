@@ -252,8 +252,8 @@
   "licence": "CC0 1.0 (base); project-owned (the rest)"
  },
  "chars/imani.png": {
-  "size": 43726,
-  "sha256": "d5c938431f8534d512450691c24e373379ec5147ec054063611da5fcfb0f141c",
+  "size": 43749,
+  "sha256": "1b77a3b7a50cc5c63197fd59786b71821875175f6f6af979c72f5a6cb8f04ca4",
   "source": "Blender Studio Human Base Meshes v1.4.1 body topology, reshaped, dressed and painted by tools/pipeline/build_chars.py",
   "licence": "CC0 1.0 (base); project-owned (the rest)"
  },
@@ -433,19 +433,19 @@
  },
  "fonts/num.ttf": {
   "size": 29836,
-  "sha256": "65e2ac31a08343a47cec28cd712b2be9e628354ac59f67b79e14d6bb78db393a",
+  "sha256": "77d38e129f4f1e24a906af8ea92594692460a28912ed7e945bc5eda4c700b550",
   "source": "Anton / Barlow Condensed (Google Fonts), subset",
   "licence": "SIL OFL 1.1"
  },
  "fonts/ui.ttf": {
-  "size": 196256,
-  "sha256": "5eb521a53967e0e3554fda90928bc1e4bd31478bbfc3a073699da5db53793cbb",
+  "size": 196884,
+  "sha256": "64b163fe1b5c790eb04ca5f739800261db0628e27ae89c3f6b704208f38ea4d0",
   "source": "Noto Sans TC (Google Fonts), subset",
   "licence": "SIL OFL 1.1"
  },
  "fonts/ui_bold.ttf": {
-  "size": 196028,
-  "sha256": "16cde86506063c82e236a10ca12b5164063e372d3732cf39571390a39de7a520",
+  "size": 196652,
+  "sha256": "9329992ba89a327ca5600712b0d0199c256aa7c3fb7e1ce696e97f9f4f216722",
   "source": "Noto Sans TC (Google Fonts), subset",
   "licence": "SIL OFL 1.1"
  },

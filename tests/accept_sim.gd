@@ -221,7 +221,7 @@ func _free(m: MatchSim, by: int, from: Vector3, v: Vector3, pts: int) -> void:
 	m.shot = {"by": by, "pts": pts, "rim": false, "kind": Act.SHOT, "c": 0.0, "ms": 0.0, "tc": 1, "d": 5.0, "tick": m.tick, "assist": -1, "poss": m.possession}
 ## Where the ball will be after k quarters of a tick.
 func ahead(m: MatchSim, k := 4) -> Vector3:
-	var b := BallSolver.new(); b.pos = m.ball.pos; b.vel = m.ball.vel
+	var b := BallSolver.new(); b.pos = m.ball.pos; b.vel = m.ball.vel; b.rot = m.ball.rot
 	for i in k: b.step(Court.TICK / 4)
 	return b.pos
 ## Holds the blocking hand of player i at a point during the next tick.
@@ -268,7 +268,7 @@ func _course(kind: String, pts: int) -> Array:
 			"bank": from = Vector3(1.2, 2.3, 2.4); tg = Vector3(-0.1 + i * 0.002, Court.HOOP_Y + 0.35, -0.35)
 			"board only": tg = Vector3(0.65, 3.6, -0.3 - i * 0.002)
 			"air": tg = Vector3(0.75, Court.HOOP_Y, 0.6)
-		var v := Shooting.launch(from, tg, 6.0 if kind == "bank" else 4.0); var b := BallSolver.new(); b.pos = from; b.vel = v; b.gate.reset(from)
+		var v := Shooting.launch(from, tg, 6.0 if kind == "bank" else 4.0); var b := BallSolver.new(); b.pos = from; b.vel = v; b.rot = Shooting.back(v); b.gate.reset(from)
 		for t in 240:
 			b.step(1.0 / 240.0 * 4.0 / 4.0)
 			if b.gate.scored or b.hit_floor: break
@@ -305,7 +305,7 @@ func _phys008() -> void:
 			for t in 200:
 				var h: String = c[5]; var nx := ahead(m); var put := false
 				if m.bstate == B.SHOT and not hands:
-					var b := BallSolver.new(); b.pos = m.ball.pos; b.vel = m.ball.vel; b.gate.reset(b.pos); b.gate.armed = m.ball.gate.armed; b.gate.inside = m.ball.gate.inside; b.gate.above = m.ball.gate.above; var rim_at := 9
+					var b := BallSolver.new(); b.pos = m.ball.pos; b.vel = m.ball.vel; b.rot = m.ball.rot; b.gate.reset(b.pos); b.gate.armed = m.ball.gate.armed; b.gate.inside = m.ball.gate.inside; b.gate.above = m.ball.gate.above; var rim_at := 9
 					for k in 4: b.step(Court.TICK / 4); if b.hit_rim and rim_at == 9: rim_at = k
 					match h:
 						"block1": put = t == 5

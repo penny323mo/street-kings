@@ -135,6 +135,9 @@ static func pick_receiver(m: MatchSim, p: PlayerSim, dir: Vector2) -> int:
 
 # ---------------------------------------------------------------- per tick
 static func update(m: MatchSim, p: PlayerSim) -> void:
+	if p.trip >= 0 and not p.air:
+		if m.owner == p.id or m.tick - p.trip_at > 90: p.trip = -1
+		else: _floor(m, m.players[p.trip], p)
 	var has: bool = m.owner == p.id
 	if p.act == Act.NONE: _locomotion(m, p, has); return
 	if p.info.get("wait", false):                    # the body gathers while the dribble comes back
@@ -220,7 +223,7 @@ static func _locomotion(m: MatchSim, p: PlayerSim, has: bool) -> void:
 			var focus := Court.flat(m.ball.pos)
 			if p.team != m.offense and m.owner >= 0 and p.stance: focus = m.players[m.owner].pos
 			look = Court.yaw(focus - p.pos)
-	p.motor(want, look, 11.0 if has else 14.0)
+	p.motor(want, look, 11.0)
 
 static func _gather(m: MatchSim, p: PlayerSim) -> int: return clampi(roundi((p.data.height * 0.60 - m.ball.pos.y + p.y) * 14.0), 6, 11)      # ticks to lift the ball to the chest
 static func _ready(m: MatchSim, p: PlayerSim) -> void:
@@ -516,24 +519,26 @@ static func _punish(m: MatchSim, p: PlayerSim, fw: Vector2, side: Vector2) -> vo
 	var fresh: float = [1.0, 0.7, 0.4][mini(count, 2)] if not place else 1.0
 	for o in m.opp_team(p.team):
 		var d := o.pos - p.pos
+		if Ult.on(p, "phantom"):                       # nobody in front of him stays on his feet, whatever he is doing
+			if d.length() < 3.0 and d.normalized().dot(fw) > -0.4: _floor(m, p, o)
+			continue
 		if d.length() > 2.6 or d.normalized().dot(fw) < -0.1: continue
 		var weight := o.right() * o.lean + o.vel * 0.13
 		var edge := clampf((p.data.handle - o.data.defense + 36) / 72.0, 0.0, 1.0)
 		var wrong := -weight.dot(side)
 		if place:                                       # he has to sit and guess: a little later on his feet, a little less settled
 			o.balance = maxf(0.0, o.balance - (0.10 + 0.10 * edge) * link); o.slow = maxi(o.slow, int(lerpf(1.0, 4.0, edge) * link))
-			if Ult.on(p, "phantom"): _break(m, p, o)
 			continue
 		if p.act in [Act.HESI, Act.HOP]: wrong = absf(o.vel.dot(fw)) * 0.28 + 0.1
 		elif p.act in [Act.BULL, Act.POST]: wrong = 0.0
 		elif p.act == Act.STEPBACK: wrong = clampf(-weight.dot(p.pos.normalized()) + 0.25, 0.0, 1.0)
 		# he stood his ground: feet set, weight in the middle, close enough. His first slide is as quick as the move itself (CR-022)
-		if p.act in READABLE and absf(wrong) < 0.15 and o.stance and o.vel.length() < 3.0 and o.balance > 0.6 and d.length() < 1.6: o.ready = PlayerSim.READY_T; o.slow = 0; continue
+		if p.act in READABLE and absf(wrong) < 0.15 and o.intent.move.dot(side) > -0.4 and o.stance and o.vel.length() < 3.0 and o.balance > 0.6 and d.length() < 1.6: o.ready = PlayerSim.READY_T; o.slow = 0; continue
 		var pen := 0.0
 		if wrong > 0.35: pen = lerpf(8.0, 14.0, edge)
 		elif wrong > -0.15: pen = lerpf(2.0, 6.0, edge)
 		o.slow = maxi(o.slow, int(pen * fresh * link))
-		if Ult.on(p, "phantom") or o.stumbled != m.possession and (wrong > 0.35 and o.balance < 0.55 or p.chain >= 3 and edge + 0.12 * (p.chain - 3) + 0.4 * wrong + 0.30 * heavy(p, o) > 0.62): _break(m, p, o)
+		if o.stumbled != m.possession and (wrong > 0.35 and o.balance < 0.55 or p.chain >= 3 and edge + 0.12 * (p.chain - 3) + 0.4 * wrong + 0.30 * heavy(p, o) > 0.62): _break(m, p, o)
 
 ## Shoulder or back into the man in front: what he gives way depends on who is stronger.
 static func _bump(m: MatchSim, p: PlayerSim, fw: Vector2, much: float) -> void:
@@ -546,9 +551,15 @@ static func _bump(m: MatchSim, p: PlayerSim, fw: Vector2, much: float) -> void:
 static func _break(m: MatchSim, p: PlayerSim, o: PlayerSim) -> void:
 	if o.busy() or o.air or m.tick - o.broke < 90: return
 	var big := heavy(p, o); var x := m.rng.randf(); var down := x < FALL_BIG * big + FALL_EVEN
-	if not down and not Ult.on(p, "phantom") and x > lerpf(0.35, 0.85, big): o.broke = m.tick; o.slow = maxi(o.slow, 10); return          # he saves it with one long step
-	o.broke = m.tick; o.stumbled = m.possession; o.start(Act.FALL if down else Act.STUMBLE)
-	if down: o.vel = -p.fwd() * -0.9
+	if not down and x > lerpf(0.35, 0.85, big): o.broke = m.tick; o.slow = maxi(o.slow, 10); return          # he saves it with one long step
+	if down: _floor(m, p, o); return
+	o.broke = m.tick; o.stumbled = m.possession; o.start(Act.STUMBLE); _broken(m, p, o, false)
+## Off his feet, sitting on the floor. A man in the air goes down when he lands.
+static func _floor(m: MatchSim, p: PlayerSim, o: PlayerSim) -> void:
+	if o.act == Act.FALL: return
+	if o.air: o.trip = p.id; o.trip_at = m.tick; return
+	o.broke = m.tick; o.stumbled = m.possession; o.trip = -1; o.start(Act.FALL); o.vel = p.fwd() * 0.9; _broken(m, p, o, true)
+static func _broken(m: MatchSim, p: PlayerSim, o: PlayerSim, down: bool) -> void:
 	m.emit("ANKLES", p.id, {"on": o.id, "down": down}); Ult.gain(m, p, 26.0 if down else 18.0); Hype.add(m, p, "ankles"); m.broke[p.id] = m.tick
 ## 0..1: how much heavier the defender is than the man who dances in front of him. A centre has a hard time with a guard, a guard with a guard has not.
 static func heavy(p: PlayerSim, o: PlayerSim) -> float: return clampf((o.mass - p.mass - 8.0) / 34.0, 0.0, 1.0)

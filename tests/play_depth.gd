@@ -189,7 +189,7 @@ func _timing() -> void:
 		for ms: float in [0.0, 24.0, -24.0, 90.0, 110.0, -90.0]:
 			var got := 0; var sw := 0; var r := RandomNumberGenerator.new(); r.seed = 9; var f := Vector3(0, 2.3, d); var tc := Shooting.timing_class(ms); var sg := Shooting.sigma(d, tc, 0.0)
 			for i in 400:
-				var t := Shooting.apply_error(f, Vector3(0, Court.HOOP_Y, 0), Shooting.bias(ms, d) + sg * Shooting.trunc_gauss(r), 0.6 * sg * Shooting.trunc_gauss(r)); var b := BallSolver.new(); b.pos = f; b.vel = Shooting.launch(f, t, 4.0); b.gate.reset(f); var touch := false
+				var t := Shooting.apply_error(f, Vector3(0, Court.HOOP_Y, 0), Shooting.bias(ms, d) + sg * Shooting.trunc_gauss(r), Shooting.side(sg, tc, 0.0) * Shooting.trunc_gauss(r)); var b := BallSolver.new(); b.pos = f; b.vel = Shooting.launch(f, t, 4.0); b.rot = Shooting.back(b.vel); b.gate.reset(f); var touch := false
 				for k in 240:
 					b.step(1.0 / 60.0); touch = touch or b.hit_rim or b.hit_board
 					if b.gate.scored or b.hit_floor: break
@@ -218,6 +218,21 @@ func _ults() -> void:
 	m = duel(0, 1, Vector2(0, 7.0), Vector2.ZERO, Vector2(0, 5.7)); p = m.players[0]; p.energy = 100.0; its = [Intent.new(), Intent.new()]; its[0].ult = true; m.step(its); its[0].ult = false; its[0].skill = K.CROSS; var st := p.stamina
 	for t in 25: m.step(its); its[0].skill = 0
 	ok("ANKLES" in types(m) and p.stamina >= st - 0.5, "phantom: one move shakes the defender off, free of stamina")
+	var up := []; var tries := 0          # the Owner, 2026-12-23: the other signature moves always end in a basket, so this one always puts the man in front on the floor
+	for sk: int in [K.CROSS, K.INOUT, K.HESI, K.BEHIND, K.SPIN, K.STEPBACK, K.HOP, K.COMBO]:
+		for how: String in ["set", "slides", "reaches", "jumps", "stumbles", "far"]:
+			for who_: int in [1, 5]:
+				m = duel(0, who_, Vector2(0, 7.0), Vector2.ZERO, Vector2(0, 4.6 if how == "far" else 5.7), sk * 7 + who_); p = m.players[0]; var o := m.players[1]; p.ult = 300; its = [Intent.new(), Intent.new()]; its[1].guard = true; tries += 1
+				for t in 6: m.step(its)
+				match how:
+					"slides": o.vel = Vector2(2.4, 0); its[1].move = Vector2(1, 0)
+					"reaches": o.start(Act.STEAL)
+					"jumps": o.start(Act.BLOCK); o.t = PlayerSim.LOAD; o.jump(o.hop_h())
+					"stumbles": o.start(Act.STUMBLE)
+				its[0].skill = sk; var fell := false; m.owner = 0
+				for t in 60: m.step(its); its[0].skill = 0; fell = fell or o.act == Act.FALL
+				if not fell: up.append("%s against %s, he %s" % [Intent.Skill.keys()[sk], o.data.id, how])
+	ok(up.is_empty(), "phantom: every dribble move puts the man in front on the floor, whatever he does", "%d tries, still up: %s" % [tries, ", ".join(up.slice(0, 6))])
 	var rain := [0, 0]
 	for sd in 120:
 		for c in 2:

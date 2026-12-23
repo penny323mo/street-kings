@@ -109,11 +109,9 @@ func _process(dt: float) -> void:
 		anims[i].update(sim, p, at, f, bp, a, dt)
 		rings[i].position = Vector3(at.x, 0.012, at.z); rings[i].scale = Vector3.ONE * clampf(1.0 - at.y * 0.45, 0.4, 1.0)
 	ball.position = bp
-	var v := sim.ball.vel; var hv := Vector3(v.x, 0, v.z)
+	var v := sim.ball.vel; var w := sim.ball.rot
 	if sim.owner < 0:
-		var ax := Vector3(0, 0, 1).cross(hv.normalized()) if hv.length() > 0.2 else Vector3.RIGHT
-		ax = Vector3.UP.cross(hv.normalized()) if hv.length() > 0.2 else Vector3.RIGHT
-		ball_rot = (Basis(ax, -clampf(sim.ball.spin, -20.0, 20.0) * dt) * ball_rot).orthonormalized()
+		if w.length() > 0.1: ball_rot = (Basis(w.normalized(), minf(w.length(), 45.0) * dt) * ball_rot).orthonormalized()
 	elif sim.bstate == MatchSim.B.DRIBBLE: ball_rot = (Basis(Vector3(cos(sim.players[sim.owner].face), 0, -sin(sim.players[sim.owner].face)), 6.0 * dt) * ball_rot).orthonormalized()
 	ball.basis = ball_rot
 	ball_shadow.position = Vector3(bp.x, 0.014, bp.z); ball_shadow.scale = Vector3.ONE * clampf(1.25 - bp.y * 0.22, 0.45, 1.2)
