@@ -19,7 +19,7 @@ static func hold_point(p: PlayerSim) -> Vector3:
 		Act.LAYUP:
 			var u := clampf((p.t - p.info.takeoff + 6) / float(p.info.rel - p.info.takeoff + 6), 0.0, 1.0)
 			var s: float = p.info.side
-			o = Finish.lay_hold(p, u)
+			o = Finish.lay_hold(p, u); var sh := Vector3(0.0 if p.info.get("st", "") == "power" else 0.17 * s, h * 0.80, 0.02); o = sh + (o - sh).limit_length(p.reach - 0.36 - h * 0.80)          # as far as the arm is long
 			if p.info.has("ct"):                      # brought down past the defender's hand and up again on the other side
 				var len_ := float(maxi(p.info.rel - p.info.ct, 1)); u = clampf((p.t - p.info.ct) / len_, 0.0, 1.0); var low := lerpf(minf(p.info.ch, p.reach - 0.45), h * 0.66, clampf((len_ - 5.0) / 14.0, 0.15, 0.68))          # little time: a small dip
 				o = Vector3(lerpf(p.info.cx, 0.20 * s, smoothstep(0.0, 0.85, u)), lerpf(p.info.ch, low, smoothstep(0.0, 0.45, u)) if u < 0.45 else lerpf(low, p.reach - 0.29, smoothstep(0.45, 1.0, u)), lerpf(p.info.cz, 0.27, smoothstep(0.0, 0.5, u)) + 0.06 * sin(u * PI))
@@ -77,7 +77,7 @@ static func dribble_height(m: MatchSim, p: PlayerSim) -> float:
 
 static func hand_local(p: PlayerSim, hand: int) -> Vector2:          # right, forward
 	var sp := p.vel.length()
-	return Vector2(0.35 * hand, 0.27 + 0.038 * minf(sp, 6.0))
+	return Vector2((0.46 if p.act in [Act.CROSS, Act.SIDE] and not p.info.get("wait", false) else 0.35) * hand, 0.27 + 0.038 * minf(sp, 6.0))
 
 static func start_dribble(m: MatchSim, p: PlayerSim) -> void:
 	m.bstate = B.DRIBBLE; m.dribble_used = true
@@ -196,7 +196,7 @@ static func release_shot(m: MatchSim, p: PlayerSim, ms: float) -> void:
 	var c := contest(m, p)
 	if kind == Act.SHOT and Ult.on(p, "rain") and absf(ms) <= Shooting.PERFECT_MS * 2.0: ms = 0.0
 	elif kind == Act.SHOT and p.mark > 0 and absf(ms) <= Shooting.PERFECT_MS * 1.7: ms = 0.0
-	c *= (0.35 if Ult.on(p, "rain") and kind == Act.SHOT else 1.0) * (0.5 if p.mark > 0 else 1.0) * (0.4 if Ult.on(p, "bull") else 1.0) * (0.45 if p.info.has("ct") else 1.0)
+	c *= (0.35 if Ult.on(p, "rain") and kind == Act.SHOT else 1.0) * (0.5 if p.mark > 0 else 1.0) * (0.4 if Ult.on(p, "bull") else 1.0) * (0.5 if Ult.on(p, "phantom") else 1.0) * (0.45 if p.info.has("ct") else 1.0)
 	var three := Court.is_three(p.info.get("feet", p.pos)); var rate: float = p.data.three if three else p.data.mid
 	var feel: Array = Finish.FEEL.get(p.info.get("st", "overhand"), [1.0, 1.0]) if kind == Act.LAYUP and p.act == Act.LAYUP else [1.0, 1.0]; if kind == Act.LAYUP: c *= feel[1]
 	var tc := Shooting.timing_class(ms, Shooting.window(rate, c, d)) if kind == Act.SHOT else Shooting.timing_class(ms)

@@ -37,6 +37,8 @@ func _warm() -> void:
 func show_close(k: String) -> void:
 	if not fx.on or not cine.is_empty(): return
 	close_k = k; close_t = 0.0; close.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+var ghosts := Ghosts.new()
+var show_ult := UltShow.new()
 var focus := -1                          # player in close-up while a signature move starts
 var aura_t := 0.0
 const FOV := 42.0
@@ -53,7 +55,7 @@ static func blob(r: float, a := 0.42) -> MeshInstance3D:
 
 func setup(r: MatchRunner) -> void:
 	run = r
-	add_child(hoop); add_child(fx)
+	add_child(hoop); add_child(fx); add_child(ghosts); show_ult.fx = fx
 	for p in r.sim.players:
 		var c := CharModel.new().build(p.data.id); add_child(c); chars.append(c); anims.append(Animator.new(c))
 		var b := blob(0.42); add_child(b); rings.append(b)
@@ -68,7 +70,7 @@ func ball_skin(id: String) -> void:
 	for b: Dictionary in Career.BALLS: if b.id == id: var m: ShaderMaterial = ball.material_override; m.set_shader_parameter("base", Color(b.a)); m.set_shader_parameter("line", Color(b.b))
 
 func _event(e: Dictionary) -> void:
-	fx.event(e, run.sim)
+	fx.event(e, run.sim); show_ult.event(e, run.sim)
 	match e.type:
 		"RIM", "BOARD": hoop.hit(e.get("v", 1.0))
 		"DUNK": hoop.pull(1.0); hoop.splash("dunk", Vector3(0, 0, 1)); shake = 0.24; lean_in(1.0); run.hold = maxi(run.hold, 4)
@@ -111,6 +113,7 @@ func _process(dt: float) -> void:
 	warming -= 1
 	if close_t > CLOSE_LEN and warming <= 0 and close.render_target_update_mode != SubViewport.UPDATE_DISABLED: close.render_target_update_mode = SubViewport.UPDATE_DISABLED
 	if aura_t > 0.035: aura_t = 0.0; for p in sim.players: if p.ult > 0: fx.aura(chars[p.id].position, Ult.kind(p))
+	ghosts.on = fx.on; ghosts.follow(sim, chars, dt); ghosts.step(dt); show_ult.step(sim, chars, bp, dt)
 	fx.step(bp, cam, dt)
 
 func _camera(bp: Vector3, dt: float) -> void:

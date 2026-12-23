@@ -235,7 +235,7 @@ static func finish_kind(m: MatchSim, p: PlayerSim, ahead := 0.0) -> String:
 	if not run or at.y < -0.1 or p.stamina <= 12.0 or d > 4.4: return "layup"
 	var lane := _lane(m, p, at)
 	if can_dunk(p): return "dunk" if (drive > 1.8 or d < 1.7) and lane > dunk_lane(p) else "layup"
-	return "dunk" if drive > p.vmax * 0.80 and p.stamina > 45.0 and d > 1.3 and lane > dunk_lane(p) else "layup"
+	return "dunk" if drive > p.vmax * 0.75 and p.stamina > 45.0 and d > 1.3 and lane > dunk_lane(p) else "layup"
 
 ## Sprinting (or just let go of it: one thumb does both buttons) and pushing at the rim inside the arc: SHOOT means "take it in", also from too far to jump.
 ## To pull up, leave the stick or stop sprinting for 0.4 s. on = already on the way in.

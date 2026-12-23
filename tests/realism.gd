@@ -96,6 +96,55 @@ func _steps() -> void:
 			for e: Dictionary in m.events: if e.type == "SHOT": back.append(snappedf(p.info.feet.y - from.y, 0.01)); three += int(e.pts == 3); done = true
 			m.events.clear(); if done: break
 	ok(back.size() == 8 and back.min() >= 1.2 and three == 8, "R8 stick back and SHOOT: a step back, then the jumper", "%s m, %d threes" % [str(back), three])
+## R7: every finish differs in the path of the ball, nobody does the same twice running, and each can score.
+func _finishes() -> void:
+	for kind: String in ["layup", "dunk"]:
+		var all: Array = Finish.LAYUPS if kind == "layup" else Finish.DUNKS; var way := {}; var far := []; var id := "lok" if kind == "layup" else "imani"
+		for st: String in all:
+			Finish.force = st; var m := duel(who(id), who("mika"), Vector2(1.6, 4.6), Vector2(-7, 9), 3); var p := m.players[0]; var its := [Intent.new(), Intent.new()]; its[0].sprint = kind == "dunk"; BallPlay.start_dribble(m, p); var path := []
+			for i in 130:
+				its[0].move = -p.pos.normalized(); its[0].shoot = p.pos.length() < 3.0 and i % 2 == 0 and not p.act in [Act.LAYUP, Act.DUNK]; m.step(its)
+				if p.act in [Act.LAYUP, Act.DUNK] and p.t >= p.info.takeoff and m.owner == 0: var o := Court.flat(m.ball.pos) - p.pos; path.append(Vector3(o.dot(p.right()), m.ball.pos.y - p.y, o.dot(p.fwd())))
+			if path.size() > 6: way[st] = path
+		Finish.force = ""
+		for a: String in way: for b: String in way: if a < b:
+			var top := 0.0
+			for i in mini(way[a].size(), way[b].size()): top = maxf(top, (way[a][i] as Vector3).distance_to(way[b][i]))
+			far.append(snappedf(top, 0.01))
+		ok(way.size() == all.size() and way.size() >= 5 and far.min() > 0.08, "R7 %d kinds of %s, each with its own ball path" % [way.size(), kind], "closest pair %.2f m apart" % far.min())
+	var twice := 0; var n := 0; var seen := {}
+	for id2: String in ["lok", "imani", "bao", "mika"]:
+		var m := duel(who(id2), who("mika"), Vector2(1.2, 2.4), Vector2(-7, 9), 9); var p := m.players[0]; var last := ""
+		for i in 120:
+			p.vel = Vector2(-1, -4); var st := Finish.layup(m, p) if i % 40 < 20 else Finish.dunk(m, p); twice += int(st == last); last = st; n += 1; seen["%s %s" % [id2, st]] = true
+	ok(twice == 0 and seen.size() >= 24, "R7 never the same finish twice running", "%d repeats in %d, %d pairs of man and finish" % [twice, n, seen.size()])
+## R9: the after-image move is really faster, harder to contest, and leaves whole figures behind on the run, on a dribble move and on the shot.
+func _phantom() -> void:
+	var v := []
+	for on in [false, true]:
+		var m := duel(who("lok"), who("rocco"), Vector2(-6, 9), Vector2(7, 0)); var p := m.players[0]; p.ult = 400 if on else 0; BallPlay.start_dribble(m, p); var its := [Intent.new(), Intent.new()]; its[0].move = Vector2(1, 0); its[0].sprint = true; var half := -1
+		for i in 70: m.step(its); if half < 0 and p.vel.length() > 5.0: half = i
+		v.append([p.vel.length(), half])
+	ok(v[1][0] > v[0][0] * 1.14 and v[1][1] < v[0][1], "R9 the after-image runs faster and gets there sooner", "%.2f -> %.2f m/s, 5 m/s after %d -> %d ticks" % [v[0][0], v[1][0], v[0][1], v[1][1]])
+	var run := MatchRunner.new(); root.add_child(run); run.set_physics_process(false); run.start([Roster.by_id("lok")], [Roster.by_id("rocco")], [3, 3], 5, {"time": 9e9, "target": 0}); run.fixed_alpha = 1.0
+	var view := MatchView.new(); root.add_child(view); view.setup(run); view.set_process(false); await process_frame; view.fx.on = true; var p0 := run.sim.players[0]; var g := view.ghosts; var left := {}
+	for how: String in ["run", "dribble", "shot", "off"]:
+		var n0 := g.n; var most := 0; p0.ult = 400 if how != "off" else 0
+		for i in 40:
+			p0.info = {"wait": false}; p0.act = {"run": Act.NONE, "dribble": Act.CROSS, "shot": Act.SHOT, "off": Act.NONE}[how]
+			if how in ["run", "off"]: view.chars[0].position.x += 0.11
+			g.follow(run.sim, view.chars, 1.0 / 60.0); g.step(1.0 / 60.0); most = maxi(most, g.pool.filter(func(q: Dictionary) -> bool: return q.n.visible).size())
+		left[how] = [g.n - n0, most]
+	var whole: bool = (g.pool[0].mi as MeshInstance3D).mesh == view.chars[0].mesh.mesh and (g.pool[0].sk as Skeleton3D).get_bone_count() == view.chars[0].skel.get_bone_count()
+	ok(left.run[0] >= 4 and left.dribble[0] >= 2 and left.shot[0] >= 2 and left.off[0] == 0 and left.run[1] >= 3 and whole, "R9 whole figures stay behind on the run, on a move and on the shot", str(left)); view.free(); run.free()
+## R10: the trunk and the feet of the moves reach at least a quarter further than in rc.11 (turn, lean, swing of the hips).
+func _style() -> void:
+	var sum := 0.0; for j in [0, 2, 4]: sum += Footwork.BIG[j]
+	ok(sum / 3.0 >= 1.25 and Footwork.WIDE >= 1.2, "R10 moves are played a quarter bigger", "trunk x%.2f, steps to the side x%.2f" % [sum / 3.0, Footwork.WIDE])
 func _go() -> void:
-	_lunges(); _bodies(); _picks(); _steps(); _shots()
+	var only := OS.get_cmdline_user_args()          # two halves for all.sh: "body" and "shots"
+	if only.has("shots"): _shots(); print("realism: %d failed" % bad); quit(1 if bad else 0); return
+	_finishes(); await _phantom(); _style()
+	_lunges(); _bodies(); _picks(); _steps()
+	if not only.has("body"): _shots()
 	print("realism: %d failed" % bad); quit(1 if bad else 0)

@@ -125,7 +125,7 @@ func top_speed(has_ball: bool) -> float:
 	if not intent.sprint: v *= 0.72
 	if stance: v = minf(v, vmax * shuffle)
 	if slow > 0: v *= 0.45
-	if ult > 0 and data.get("ult", "") in ["phantom", "bull"]: v *= 1.10
+	if ult > 0: v *= {"phantom": 1.20, "bull": 1.12, "sky": 1.06}.get(data.get("ult", ""), 1.0)
 	return v
 
 ## Ground motion. want: desired velocity. Acceleration and braking are capped as a vector.
@@ -140,7 +140,7 @@ func motor(want: Vector2, look: float, turn := 14.0, brake := 11.2) -> void:
 		var braking := want.length_squared() < vel.length_squared() * 0.8 and dv.dot(vel) < 0.0
 		if boost > 0: boost -= 1
 		if ready > 0: ready -= 1
-		var a := (brake * cut if braking else acc) * (READY_PUSH if ready > 0 else 1.35 if boost > 0 else 1.0) * (0.35 if slow > 0 else 1.0) * (1.0 - 0.15 * tired())
+		var a := (brake * cut if braking else acc) * (READY_PUSH if ready > 0 else 1.35 if boost > 0 else 1.0) * (0.35 if slow > 0 else 1.0) * (1.0 - 0.15 * tired()) * (1.45 if ult > 0 and data.get("ult", "") == "phantom" else 1.0)
 		var step := dv.limit_length(a * dt)
 		vel += step
 		pos += vel * dt

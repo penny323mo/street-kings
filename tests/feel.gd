@@ -143,6 +143,9 @@ func _raised() -> void:
 func _framed() -> void:
 	var run := MatchRunner.new(); root.add_child(run); run.set_physics_process(false); run.start(Roster.LIST.slice(0, 3), Roster.LIST.slice(3, 6), [3, 3, 3, 3, 3, 3], 5, {"human": 0, "first": 1}); run.fixed_alpha = 1.0
 	var view := MatchView.new(); root.add_child(view); view.setup(run); view.set_process(false); var m := run.sim; for i in 200: run.tick()
+	for i in 600:
+		if m.owner >= 0: break
+		run.tick()          # somebody has to hold the ball: with the new play it may be in the air just then
 	var n := 0; var out := []; var size := view.cam.get_viewport().get_visible_rect().size
 	for me: Vector2 in [Vector2(0, 0.4), Vector2(-6, 0.6), Vector2(6, 1.0), Vector2(0, 5), Vector2(-5, 6), Vector2(3, 9)]:
 		for at: Vector2 in [Vector2(0, 8.5), Vector2(-6.2, 7.5), Vector2(6.2, 7.5), Vector2(-6.8, 1), Vector2(6.8, 1), Vector2(0, 3), Vector2(3.5, 10.0)]:

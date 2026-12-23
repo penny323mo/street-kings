@@ -25,6 +25,8 @@ const M := {
 		"steps": [[-1, 0.0, 0.22, -0.26, -0.20, 0.04], [1, 0.20, 0.48, 0.22, 0.60, 0.10], [-1, 0.48, 0.76, -0.24, 0.52, 0.10], [1, 0.76, 1.0, 0.20, 0.42, 0.08]]},
 	Act.POST: {"trunk": [[0.0, 0.0, 0.25, 0.0, 0.14, 0.0], [0.25, 0.10, 0.34, 0.10, 0.28, 0.0], [0.45, -0.10, 0.02, -0.10, 0.20, 0.0], [0.62, 0.10, 0.34, 0.10, 0.30, 0.0], [0.85, -0.10, 0.02, -0.10, 0.20, 0.0], [1.0, 0.0, 0.22, 0.0, 0.12, 0.0]],
 		"steps": [[1, 0.0, 0.24, 0.42, -0.06, 0.07], [-1, 0.20, 0.44, -0.42, -0.10, 0.07], [1, 0.46, 0.66, 0.42, -0.16, 0.06], [-1, 0.64, 0.86, -0.40, -0.16, 0.06]]}}
+const BIG := [1.35, 1.15, 1.35, 1.12, 1.45]           # street style: turn, bend, lean, how low, how far the hips swing (CR-026 R10)
+const WIDE := 1.22                            # the same for the steps to the side
 var act := -1                                 # the move shown now
 var w := 0.0                                  # how far it has taken over from the running clips
 var side := 1.0
@@ -52,7 +54,7 @@ func follow(p: PlayerSim, alpha: float, dt: float) -> void:
 	var k: Array = M[act].trunk; var i := 0
 	while i < k.size() - 2 and u > k[i + 1][0]: i += 1
 	var f := smoothstep(0.0, 1.0, clampf((u - k[i][0]) / maxf(k[i + 1][0] - k[i][0], 0.01), 0.0, 1.0))
-	for j in 5: trunk[j] = lerpf(k[i][j + 1], k[i + 1][j + 1], f) * (side if j in [0, 2, 4] else 1.0)
+	for j in 5: var want: float = lerpf(k[i][j + 1], k[i + 1][j + 1], f) * (side if j in [0, 2, 4] else 1.0) * (BIG[j] as float); trunk[j] = lerpf(trunk[j], want, 1.0 - exp(-dt * 34.0))          # one move flows into the next
 
 ## Where ankle k (0 left, 1 right) belongs. now: where the clip has it.
 func ankle(k: int, now: Vector3, pos: Vector3, fw: Vector3, rt: Vector3, vel: Vector3, floor_y: float, dt: float, ticks: float) -> Vector3:
@@ -60,7 +62,7 @@ func ankle(k: int, now: Vector3, pos: Vector3, fw: Vector3, rt: Vector3, vel: Ve
 	if act < 0: return now
 	var me := 1 if (k == 1) == (side > 0.0) else -1; var steps: Array = M[act].steps; var s: Dictionary = swing[k]
 	if s.is_empty():
-		for st: Array in steps: if st[0] == me and u >= st[1] and u < st[2]: s = {"from": at[k], "a": st[1], "b": st[2], "x": st[3] * side, "z": st[4], "l": st[5]}
+		for st: Array in steps: if st[0] == me and u >= st[1] and u < st[2]: s = {"from": at[k], "a": st[1], "b": st[2], "x": st[3] * side * WIDE, "z": st[4], "l": st[5] * 1.25}
 		var stand := pos + rt * (0.17 if k == 1 else -0.17)                 # left behind by the body: one more step
 		if s.is_empty() and Vector2(at[k].x - stand.x, at[k].z - stand.z).length() > 0.52 and (swing[1 - k] as Dictionary).is_empty(): s = {"from": at[k], "a": u, "b": u + 0.20, "x": 0.17 if k == 1 else -0.17, "z": 0.12, "l": 0.08}
 	if not s.is_empty():
