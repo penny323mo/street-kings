@@ -145,6 +145,8 @@ const SPIN_UP := 185.0                      # rad/s2
 var wv := 0.0                               # how fast he turns, rad/s
 const AIR_TURN := [1.4, 5.2]                # rad/s he can leave the floor with: a jump for the ball, a hop or a finish that is planned
 const FREE_TURN := [Act.CATCH, Act.LAYUP, Act.DUNK]
+const AIR_ANGLE := 0.70                     # rad: and no more than this in one jump for the ball, however long he is up (CR-045)
+var turn_cap := 1.4
 const AIR_TRIM := 5.0                       # rad/s2: arms and legs swung the other way
 var aloft := false                          # was in the air a tick ago
 var chin := 0.0                             # 1: a rebound is held at the chin, elbows out, until he is back on his feet
@@ -178,7 +180,9 @@ func motor(want: Vector2, look: float, turn := 14.0, brake := 11.2) -> void:
 	var da := wrapf(look - face, -PI, PI)
 	if turn > 20.0: wv = 0.0; face = wrapf(face + clampf(da, -turn * dt, turn * dt), -PI, PI)                         # a spin move is thrown, not steered, and ends on the planted foot
 	elif air:                                             # the feet have given him the turn he leaves with; up there he can only trim it (CR-044)
-		var left := (vy + sqrt(maxf(vy * vy + 2.0 * Court.G * y, 0.0))) / Court.G; var goal := clampf(da / maxf(left * 0.9, 0.08), -AIR_TURN[1], AIR_TURN[1]) if act in FREE_TURN else clampf(da / maxf(left * 0.9, 0.08), -AIR_TURN[0], AIR_TURN[0])
+		var left := (vy + sqrt(maxf(vy * vy + 2.0 * Court.G * y, 0.0))) / Court.G
+		if not aloft or act in FREE_TURN: turn_cap = AIR_TURN[1] if act in FREE_TURN else minf(AIR_TURN[0], AIR_ANGLE / maxf(left, 0.1))
+		var goal := clampf(da / maxf(left * 0.9, 0.08), -turn_cap, turn_cap)
 		wv = move_toward(wv, goal, AIR_TRIM * dt) if aloft else goal; face = wrapf(face + wv * dt, -PI, PI)
 	else: wv = move_toward(wv, signf(da) * minf(turn, absf(da) * 16.0), SPIN_UP * dt); face = wrapf(face + wv * dt, -PI, PI)
 	aloft = air; chin = 1.0 if act == Act.REBOUND else maxf(chin - CHIN_DOWN * (0.5 if act == Act.LAND else 1.0), 0.0)

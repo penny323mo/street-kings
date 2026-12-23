@@ -17,6 +17,7 @@ part move_feet "$G" --headless --path game -s ../tests/move_feet.gd
 part passes "$G" --headless --path game -s ../tests/passes.gd
 part ink "$G" --headless --path game -s ../tests/ink.gd
 part airborne "$G" --headless --path game -s ../tests/airborne.gd
+part arms "$G" --headless --path game -s ../tests/arms.gd
 part calm "$G" --headless --path game -s ../tests/calm.gd
 part weight "$G" --headless --path game -s ../tests/weight.gd
 part l10n "$G" --headless --path game -s ../tests/l10n.gd
