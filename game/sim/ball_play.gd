@@ -10,6 +10,7 @@ static func hold_point(p: PlayerSim) -> Vector3:
 	var f := p.fwd(); var r := p.right()
 	var h: float = p.data.height
 	var o := Vector3(0.10, h * 0.60, 0.36)                 # right, up, forward
+	if p.chin > 0.0: var c := smoothstep(0.0, 1.0, p.chin); o = o.lerp(Vector3(0.0, h * 0.73, 0.31), c)
 	match p.act:
 		Act.SHOT:
 			var last := Moves.ideal(p); var u := smoothstep(1.0, last - 9.0, p.t); var push := smoothstep(last - 8.0, last + 0.0, p.t)          # to the forehead with a bent elbow, then the arm sends it off
@@ -386,7 +387,7 @@ static func _blocks(m: MatchSim, at: Vector3, v: Vector3) -> bool:
 	var best: PlayerSim = null; var near := 1.0             # share of the reach of the hand; the closest hand gets it
 	for o in m.opp_team(m.players[m.shot.by].team):
 		if not (o.act == Act.BLOCK and o.air or o.hands_up): continue
-		var h := o.hand()
+		var h := o.hand_up()
 		var rr: float = (0.135 + 0.07 * (o.data.block - 40) / 50.0 if o.act == Act.BLOCK else 0.12) * m.players[m.shot.by].slip * _beaten(m, o, m.shot.get("ctk", -1))
 		var d := h.distance_to(at) / rr
 		if d < near: near = d; best = o
@@ -421,7 +422,7 @@ static func strip_check(m: MatchSim, p: PlayerSim) -> bool:
 	for o in m.opp_team(p.team):
 		if o.act != Act.BLOCK or not o.air or Ult.unstoppable(p) or p.info.has("ct") and p.t < p.info.ct + 9: continue
 		var rr: float = (0.115 + 0.07 * (o.data.block - 40) / 50.0) * p.slip * _beaten(m, o, p.info.get("ctk", -1))
-		if o.hand().distance_to(m.ball.pos) < rr:
+		if o.hand_up().distance_to(m.ball.pos) < rr:
 			if p.act == Act.DUNK and m.rng.randf() < 0.30 + 0.006 * (p.data.strength + p.data.dunk - o.data.block - o.data.strength * 0.5): continue
 			m.fumble_lock[p.id] = m.tick + 30; p.info["lost"] = true
 			m.stats[p.id].fga += 1
