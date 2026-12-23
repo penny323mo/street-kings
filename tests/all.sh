@@ -11,6 +11,7 @@ part court "$G" --headless --path game -s ../tests/free_court.gd
 for n in body shots; do part real_$n "$G" --headless --path game -s ../tests/realism.gd -- $n; done
 part physics "$G" --headless --path game -s ../tests/physics.gd
 part after_basket "$G" --headless --path game -s ../tests/after_basket.gd
+part steps "$G" --headless --path game -s ../tests/steps.gd
 part weight "$G" --headless --path game -s ../tests/weight.gd
 part l10n "$G" --headless --path game -s ../tests/l10n.gd
 part appdef "$G" --headless --path game -s ../tests/app_defects.gd

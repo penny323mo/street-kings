@@ -72,6 +72,7 @@ static func shoulder(ua: Vector3, be: Vector3) -> float:
 	return (r - 1.55 if r > 1.55 else r + 1.50 if r < -1.50 else 0.0)
 
 var front := -0.03                       # how far before the shoulder a raised hand stays, m; more when it is thrown up for a rebound: the way up goes past the face, not past the ears
+var easy := [0.0, 0.0]                      # an empty hand on its way up: the wrist goes with the forearm
 func arm(an: Animator, k: int, dt: float, hold: bool) -> void:
 	var a := 6 if k == 0 else 10; var s := 1.0 if k == 0 else -1.0; var g := an.g; var gp := an.gp; var la := an.rest[a + 1].length(); var lb := an.rest[a + 2].length()
 	var sh := gp[a]; var hq := g[a + 2]; var che := g[2]; var inv := che.inverse(); var mir := Vector3(s, 1, 1); var hs := an.model.height / 1.85
@@ -116,7 +117,7 @@ func arm(an: Animator, k: int, dt: float, hold: bool) -> void:
 		# hand against the forearm: turn, then bend
 		var q := fo.inverse() * hq; var raw := 2.0 * atan2(q.x, q.w); var tw: float = twist[k]
 		if pass_ == 0: tw += wrapf(raw - tw, -PI, PI); tw = clampf(tw, -TURN, TURN) if absf(tw) < 4.2 else clampf(wrapf(raw, -PI, PI), -TURN, TURN); tw = move_toward(twist[k], tw, dt * 30.0); twist[k] = tw
-		var fi := Quaternion(Vector3.RIGHT, -tw) * q * Vector3(s, 0, 0); var fl := clampf(asin(clampf(fi.y, -1.0, 1.0)), -FLEX, FLEX); var si := clampf(atan2(fi.z, absf(fi.x)), -SIDE, SIDE)
+		var fi := Quaternion(Vector3.RIGHT, -tw) * q * Vector3(s, 0, 0); var fx: float = lerpf(FLEX, 0.45, easy[k]); var fl := clampf(asin(clampf(fi.y, -1.0, 1.0)), -fx, fx); var sx: float = lerpf(SIDE, 0.40, easy[k]); var si := clampf(atan2(fi.z, absf(fi.x)), -sx, sx)
 		var to := Vector3(cos(fl) * cos(si) * s, sin(fl), cos(fl) * sin(si)); var hand := fo * Quaternion(Vector3.RIGHT, tw) * Quaternion(Vector3(s, 0, 0), to)
 		gp[a + 1] = el; gp[a + 2] = w; g[a] = up; g[a + 1] = fo * Quaternion(Vector3.RIGHT, tw * 0.5); g[a + 2] = hand
 		if not hold or pass_ == 2 or hand.angle_to(hq) < 0.02: break
