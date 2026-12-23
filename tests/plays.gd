@@ -8,7 +8,7 @@ func ok(c: bool, what: String, note := "") -> void:
 	print("%s  %s  %s" % ["PASS" if c else "FAIL", what, note])
 func _init() -> void:
 	var a := OS.get_cmdline_user_args(); var only: String = a[0] if a.size() > 0 else ""
-	for k: String in ["oop", "tip", "hook", "pass", "block", "ai"]: if only == "" or only == k: call("_" + k)
+	for k: String in ["oop", "tip", "hook", "pass", "block", "bull", "ai"]: if only == "" or only == k: call("_" + k)
 	print("plays: %d checks, %d failed" % [n_ok + n_bad, n_bad]); quit(1 if n_bad else 0)
 
 static func stage(home: Array, away: Array, at: Array, sd: int) -> MatchSim:
@@ -133,7 +133,7 @@ func _block() -> void:
 	for sd in 300:
 		var near := sd % 2 == 0; var r := RandomNumberGenerator.new(); r.seed = sd; var at := Vector3(r.randf_range(0.38, 0.75) * (1.0 if sd % 4 else -1.0), r.randf_range(2.85, 3.3), r.randf_range(-0.2, 0.1)) if near else Vector3(r.randf_range(-3, 3), 2.7, r.randf_range(2.5, 5.0)); var m := stage(["lok", "mika"], ["bao", "chiu"], [Vector2(at.x, at.z + 0.6), Vector2(-5, 7), Vector2(at.x, at.z + 0.3), Vector2(6, 7)], sd)
 		var its := []; for p in m.players: its.append(Intent.new())
-		m.ball.pos = at; BallPlay._do_block(m, m.players[2], 0); var st := ""
+		m.ball.pos = at; m.players[2].start(Act.BLOCK); m.players[2].jump(0.6); m.players[2].y = 0.5; BallPlay._do_block(m, m.players[2], 0); var st := ""
 		for e: Dictionary in m.events: if e.type == "BLOCK": st = e.st
 		wrong += int(st == "pin" and not near) + int(st != "pin" and near); n[st] = n.get(st, 0) + 1; var board := false; var held: bool = m.owner == 2; m.events.clear()
 		for i in 18:
@@ -143,6 +143,20 @@ func _block() -> void:
 		path[st] = path.get(st, Vector3.ZERO) + Vector3(Court.flat(m.ball.pos).distance_to(Court.flat(at)), float(board), float(held))
 	for st: String in path: path[st] /= n[st]
 	print("  blocks ", n, "; [way of the ball in 0.3 s, off the board, in his hands] ", path); ok(n.size() == 3, "F6 three kinds of block", str(n)); ok(wrong == 0, "F6 pinned only at the board"); ok(path.pin.y > 0.9 and path.swat.y < 0.1 and path.grab.z > 0.95 and path.swat.z == 0.0 and path.swat.x > path.pin.x, "F6 the ball goes three different ways")
+
+## A charging bull throws a man out of his way, he does not run through him (KI-41): standing, backing off and already stumbling, hit in the middle or on the side.
+func _bull() -> void:
+	var worst := 0.0; var who := ""; var n := 0
+	for id: String in ["lok", "mika", "imani", "chiu", "bao"]:
+		for off: float in [-0.35, -0.12, 0.0, 0.2, 0.4]:
+			for back: float in [0.0, 2.4]:
+				var m := stage(["rocco", "lok"], [id, "mika" if id != "mika" else "lok"], [Vector2(0, 7.0), Vector2(-7, 8), Vector2(off, 5.2), Vector2(7, 2)], 7); var its := []; for p in m.players: its.append(Intent.new())
+				var a := m.players[0]; var b := m.players[2]; m.cleared = true; a.ult = 300; a.vel = Vector2(0, -5.0); b.vel = Vector2(0, -back); if back > 0.0: b.start(Act.STUMBLE)
+				for t in 60:
+					its[0].move = Vector2(0, -1); its[0].sprint = true; m.step(its); if m.phase != MatchSim.Phase.LIVE: break
+					var o := a.radius + b.radius - a.pos.distance_to(b.pos); n += int(o > -0.06)
+					if o > worst and absf(a.y - b.y) < 1.2: worst = o; who = "%s off %.2f back %.1f tick %d" % [id, off, back, t]
+	ok(n > 0 and worst < 0.06, "KI-41 a charge throws the man aside", "deepest overlap %.1f cm (%s), %d ticks of contact" % [worst * 100.0, who, n])
 
 func _ai() -> void:
 	var a := OS.get_cmdline_user_args(); var c := {}; var t := 0; var mat := 10; var g0: int = int(a[1]) if a.size() > 1 else 0          # plays.gd -- ai 10: the next ten matches

@@ -338,8 +338,11 @@ func _separate() -> void:
 				var ra := maxf(0.0, pa * Court.TICK + (a.pos - a.was).dot(nrm)); var rb := maxf(0.0, pb * Court.TICK - (b.pos - b.was).dot(nrm))
 				var ba := Ult.on(a, "bull") and a.team != b.team; var bb := Ult.on(b, "bull") and a.team != b.team
 				if ba != bb:                        # the charging bull keeps his line, whoever is in it goes flying
-					var o := b if ba else a; var out := nrm if ba else -nrm; o.pos += out * over; o.vel = out * 2.4; own[o.id] = 4.5; own[a.id if ba else b.id] = 9.0
-					if not o.act in [PlayerSim.Act.STUMBLE, PlayerSim.Act.FALL] and not o.air: Ult.stagger(o); o.vel = out * 2.4; emit("BUMP", a.id, {"with": b.id, "v": 5.0})
+					var o := b if ba else a; var c := a if ba else b; var out := nrm if ba else -nrm
+					var side := c.vel.normalized().orthogonal(); side *= 1.0 if out.dot(side) >= 0.0 else -1.0          # thrown out of his way to the side, and faster than he comes: pushed ahead of him he would be run through (KI-41)
+					var fly := (out * 0.6 + side * 0.8).normalized() if c.vel.length() > 1.0 else out; var fast := maxf(2.4, c.vel.dot(fly) + 0.8)
+					o.pos += fly * minf(over / maxf(fly.dot(out), 0.4), 0.16); o.vel = fly * fast; own[o.id] = maxf(9.6, fast); own[c.id] = 9.0
+					if not o.act in [PlayerSim.Act.STUMBLE, PlayerSim.Act.FALL] and not o.air: Ult.stagger(o); o.vel = fly * fast; emit("BUMP", a.id, {"with": b.id, "v": 5.0})
 					continue
 				var sa := over * wb / (wa + wb); var sb := over - sa
 				if sa > ra: sa = ra; sb = minf(over - sa, rb)

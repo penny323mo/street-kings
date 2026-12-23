@@ -390,7 +390,7 @@ static func _do_block(m: MatchSim, o: PlayerSim, on: int) -> void:
 	m.stats[o.id].blk += 1; Ult.gain(m, o, 25.0)
 	m.last_touch = o.id; var at := m.ball.pos; var st := "swat"
 	if absf(at.z - Court.BOARD_Z) < 1.10 and at.z > Court.BOARD_Z and absf(at.x) < Court.BOARD_HW and at.y > 2.80 and (at.y > 3.24 or Court.flat(at).length() > 0.36): st = "pin"          # against the glass
-	elif o.data.block >= 78 and o.data.strength >= 60 and m.rng.randf() < 0.34: st = "grab"          # out of the air with both hands
+	elif o.y > 0.22 and o.data.block >= 78 and o.data.strength >= 60 and m.rng.randf() < 0.40: st = "grab"          # out of the air with both hands: only by a man who is well off the floor
 	var away := (Court.flat(m.ball.pos) - Court.HOOP).normalized()
 	var side := Vector2(-away.y, away.x) * m.rng.randf_range(-0.9, 0.9)
 	var v := (away + side).normalized() * m.rng.randf_range(2.6, 5.0)
@@ -398,6 +398,7 @@ static func _do_block(m: MatchSim, o: PlayerSim, on: int) -> void:
 	m.shot = {}
 	set_free(m, B.BLOCKED, Vector3(side.x * 0.3, clampf((maxf(at.y, 3.06) - at.y) / tb + 0.5 * Court.G * tb, 0.0, 3.0), -4.6) if st == "pin" else Vector3(v.x, m.rng.randf_range(0.2, 2.2), v.y))
 	if o.act == Act.BLOCK: o.info["st"] = st; o.info["hit"] = o.t
+	if st != "grab": m.fumble_lock[o.id] = m.tick + 16          # the hand that has just hit it cannot also catch it
 	m.emit("BLOCK", o.id, {"on": on, "st": st}); Hype.add(m, o, st); Hype.stop(m, o)
 	if m.shot_pending: m.violation("SHOT_CLOCK"); return
 	if st == "grab" and not m.clock_pending: gain(m, o, "BLOCK")
