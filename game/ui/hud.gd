@@ -137,8 +137,8 @@ func _score() -> void:
 	Kit.text(self, Tx.s("first_to", [m.target]) if m.target > 0 else Tx.s("hud.timed"), k.get_center() + Vector2(0, 18), 12, Color(on, 0.7))
 	if m.house != "": var hc := Rect2(c + 164, y + 54, 104, 24); Kit.panel(self, hc, Kit.GOLD, 0.25); Kit.text(self, Tx.s("house." + m.house), hc.get_center(), 16, Kit.INK, null, 1, 0, Kit.INK, 96.0)
 	if m.use_shot_clock and m.phase == MatchSim.Phase.LIVE:
-		var sc := m.shot_clock; var hot := sc <= 4.0; var q := Rect2(c - 28, y + 60, 56, 34); Kit.panel(self, q, Kit.RED if hot else Color(Kit.INK, 0.85), 0.25)
-		Kit.text(self, str(ceili(sc)), q.get_center(), 27 if not hot else 30, Color.WHITE, Kit.num)
+		var sc := m.shot_clock; var hot := sc <= 4.0; var q := Rect2(c + 276, y, 56, 50); Kit.panel(self, q, Kit.RED if hot else Color(Kit.INK, 0.85), 0.25)
+		Kit.text(self, str(ceili(sc)), q.get_center(), 30 if not hot else 36, Color.WHITE, Kit.num)
 
 ## The clock of the match is about to run out (CR-029 B2).
 static func last_ten(m: MatchSim) -> bool: return m.phase == MatchSim.Phase.LIVE and not m.practice and not m.overtime and m.clock <= 10.0 and m.clock > 0.0

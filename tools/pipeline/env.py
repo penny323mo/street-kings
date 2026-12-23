@@ -134,7 +134,7 @@ def bird(m, col, phase, at, big=1.):                                  # at: midd
     m.tri([(-.26 * big, 0, -.05 * big), (-.26 * big, 0, .05 * big), (.24 * big, 0, 0)], [[0, 1, 0]] * 3, [[0, 1, 2]], col, lit=False); m.tag(len(m.v) - 1, BIRD, phase, 0., at)
 def leaves(m, cols, n, r, box):                                       # box: x0, x1, z0, z1
     for i in range(n):
-        c = np.array([r.uniform(box[0], box[1]), r.uniform(0, 6), r.uniform(box[2], box[3])]); s = r.uniform(.05, .10); o = np.array([(-s, 0, -s * .5), (s, 0, -s * .5), (s, 0, s * .5), (-s, 0, s * .5)]); k = len(m.v); m.tri(c + o, [[0, 1, 0]] * 4, [[0, 1, 2], [0, 2, 3]], hexc(cols[i % len(cols)]), lit=False); m.tag(k, LEAF, r.random(), 0., o)
+        c = np.round(np.array([r.uniform(box[0], box[1]), r.uniform(0, 6), r.uniform(box[2], box[3])]) * 64) / 64; s = r.uniform(.05, .10); o = np.array([(-s, 0, -s * .5), (s, 0, -s * .5), (s, 0, s * .5), (-s, 0, s * .5)]); k = len(m.v); m.tri(c + o, [[0, 1, 0]] * 4, [[0, 1, 2], [0, 2, 3]], hexc(cols[i % len(cols)]), lit=False); m.tag(k, LEAF, r.random(), 0., o)
 def flag(m, x, z, y0, h, w, cols, phase, dx=1., dz=0.):                # a flag on a pole that flies along (dx, dz)
     n = 7; P = [(x + dx * w * i / n, z + dz * w * i / n) for i in range(n + 1)]; k = len(m.v)
     for b, c in enumerate(cols):

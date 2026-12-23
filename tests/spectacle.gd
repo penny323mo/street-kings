@@ -73,6 +73,11 @@ func _place() -> void:
 			st.beat = 0.0; st.show = 9.0; st.event(q[0]); ok((st.show == 0.0) == q[1] and st.beat >= q[2], "%s: %s gives fireworks %s, noise %.2f" % [id, q[0], st.show == 0.0, st.beat])
 		for i in 200: st._process(1.0 / 60.0)
 		ok(st.show > 3.0 and st.beat < 0.15, "%s: quiet again after three seconds" % id)
+		# KI-53: time times wind grows without end and tears a leaf into a line across the picture; the middle of a leaf must also be the same number at its four corners. tests/shot_live.gd looks at the pictures
+		var code := FileAccess.get_file_as_string("res://shaders/live.gdshader"); var bare := RegEx.create_from_string("//[^\\n]*").sub(code, "", true); ok(RegEx.create_from_string("\\bt \\* *((\\([^()]*\\)|[\\w.]+) *\\* *)*(\\([^()]*\\bwind\\b|wind\\b)").search(bare) == null and not "TIME" in bare, "%s: a movement multiplies time by the wind" % id)
+		var la: Array = (m.live as ArrayMesh).surface_get_arrays(0); var lu: PackedVector2Array = la[Mesh.ARRAY_TEX_UV]; var lv: PackedVector3Array = la[Mesh.ARRAY_VERTEX]; var lc: PackedFloat32Array = la[Mesh.ARRAY_CUSTOM0]; var off := 0.0
+		for i in lv.size(): if floorf(lu[i].y + 0.001) == 8.0: for x in 3: var q8 := (lv[i][x] - lc[i * 3 + x]) * 64.0; off = maxf(off, absf(q8 - roundf(q8)))
+		ok(off < 0.05, "%s: the middle of a leaf is %.3f from its grid" % [id, off])
 		# CR-030 T3: real places: no lanterns, no board of running lights, only the plates that hang there; fireworks belong to the lake and obey the switch for effects
 		ok(not kinds.has(3) and not m.has("led") and ((m.signs as ArrayMesh).surface_get_arrays(0)[Mesh.ARRAY_VERTEX] as PackedVector3Array).size() <= 12, "%s: decoration that was never there %s" % [id, kinds.keys()]); ok(kinds.has(10) == (id == "harbor"), "%s: fireworks %s" % [id, kinds.has(10)])
 		st.party = false; st.show = 9.0; st.event({"type": "GAME_OVER"}); ok(st.show == 9.0, "%s: the switch leaves the fireworks on" % id); st.party = true

@@ -71,7 +71,7 @@ func _s_chars() -> void:
 	char_view = CharView.new(Vector2(330, 540)); add(char_view, Vector2(a.position.x + 6, size.y - 556)); char_view.size = Vector2(330, 540); char_view.show_char(who)
 	var ppl := people(); var cw := minf(136.0, (a.end.x - x) / ppl.size())
 	for i in ppl.size(): var c: Dictionary = ppl[i]; var b := btn(Roster.title(c.id), Vector2(x + i * cw, y), func() -> void: who = c.id; go("chars"), Vector2(cw - 6, 50)); b.fsize = 19; b.on = c.id == who; if b.on and sel < 0: first = b
-	lab(Tx.s("gap").join([Roster.title(who), "#%d" % d.num, Roster.tag(who)]), Vector2(x, y + 64), 24, Kit.GOLD, Kit.bold); lab(Tx.s("chars.points", [s.points, s.earned, Career.GROW_TOTAL]), Vector2(x, y + 102), 20); lab(Tx.s("ult.line", [Tx.s("ult." + d.ult), Tx.s("ult_d." + d.ult)]), Vector2(x, y + 126), 17, Kit.TEAL)
+	lab(Tx.s("gap").join([Roster.title(who), "#%d" % d.num, Roster.tag(who)]), Vector2(x, y + 58), 24, Kit.GOLD, Kit.bold); lab(Tx.s("chars.points", [s.points, s.earned, Career.GROW_TOTAL]), Vector2(x, y + 92), 20); lab(Tx.s("ult.line", [Tx.s("ult." + d.ult), Tx.s("ult_d." + d.ult)]), Vector2(x, y + 123), 17, Kit.TEAL)
 	for i in Career.GROW.size():
 		var g: String = Career.GROW[i]; var up := int(s.up.get(g, 0)); var p := Vector2(x + (i % 3) * 272, y + 156 + (i / 3) * 60)
 		var b := btn("%s %d" % [Tx.s("rate." + g), d[g]], p, _train.bind(i, g), Vector2(264, 54), Tx.s("plus", [up]) if up > 0 else "", Kit.TEAL if up > 0 else Kit.INK); b.fsize = 21

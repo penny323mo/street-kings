@@ -80,4 +80,4 @@ func event(e: Dictionary) -> void:
 func _process(dt: float) -> void:
 	beat = maxf(beat * exp(-dt * 0.75), 0.0 if burning.is_empty() else 0.55); clock += dt; show += dt
 	if crowd_mat == null: return
-	crowd_mat.set_shader_parameter("beat", beat); crowd_mat.set_shader_parameter("idle", clock); live_mat.set_shader_parameter("gust", beat); live_mat.set_shader_parameter("show", show)
+	crowd_mat.set_shader_parameter("beat", beat); crowd_mat.set_shader_parameter("idle", clock); live_mat.set_shader_parameter("now", clock); live_mat.set_shader_parameter("gust", beat); live_mat.set_shader_parameter("show", show)
