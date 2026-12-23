@@ -262,7 +262,13 @@ static func release_pass(m: MatchSim, p: PlayerSim) -> void:
 	m.emit("PASS", p.id, {"to": to.id, "kind": kind})
 
 # ---------------------------------------------------------------- per tick
+## The free court: a ball that went in is loose once it is out of the net, a lost ball stays where it rolls, and there is no time limit on picking it up.
+static func _free(m: MatchSim) -> void:
+	m.free_age = mini(m.free_age, 400); m.cleared = true
+	if m.owner == m.human_id: m.fetch = false
+	if m.bstate == B.SCORING and m.ball.pos.y < 2.2: m.bstate = B.LOOSE; m.shot = {}
 static func update(m: MatchSim) -> void:
+	if m.free: _free(m)
 	if m.owner >= 0:
 		var p := m.players[m.owner]
 		if m.bstate == B.DRIBBLE: dribble(m, p)
@@ -439,7 +445,7 @@ static func _pass_flight(m: MatchSim, start: Vector3) -> void:
 	if m.ball.hit_floor and q.kind != 2 or m.free_age > q.T + 25: m.bstate = B.LOOSE; m.passing = {}
 
 static func can_reach(m: MatchSim, p: PlayerSim) -> bool:
-	if m.fumble_lock.get(p.id, 0) > m.tick or p.act in [Act.STUMBLE, Act.FALL, Act.CELEBRATE]: return false
+	if m.fumble_lock.get(p.id, 0) > m.tick or p.act in [Act.STUMBLE, Act.FALL, Act.CELEBRATE] or m.free and p.id != m.human_id and not m.fetch: return false
 	var bp := m.ball.pos
 	var far := Court.flat(bp).distance_to(p.pos + p.fwd() * 0.15)
 	if bp.y <= p.y + p.shoulder(): return far < (0.62 if bp.y > 1.0 else 0.72)

@@ -25,6 +25,8 @@ var next_offense := 0
 var cleared := true
 var over_reason := ""
 var winner := -1
+var free := false                        # a free court: nothing ever stops play (CR-025)
+var fetch := false                       # free court: the player has asked for the ball
 var practice := false                   # endless, no clocks, ball always returns to player 0
 var use_shot_clock := true
 var human_id := -1                      # receives the check ball
@@ -60,7 +62,7 @@ func setup(home: Array, away: Array, seed_: int, opts := {}) -> void:
 		players.append(p)
 		stats.append({"pts": 0, "fgm": 0, "fga": 0, "tpm": 0, "tpa": 0, "reb": 0, "ast": 0, "stl": 0, "blk": 0, "tov": 0, "dunk": 0, "perfect": 0, "touch": 0})
 	clock = opts.get("time", 180.0); target = opts.get("target", 11)
-	practice = opts.get("practice", false); human_id = opts.get("human", -1)
+	practice = opts.get("practice", false); free = practice and opts.get("free", false); human_id = opts.get("human", -1)
 	use_shot_clock = opts.get("shot_clock", true) and not practice
 	offense = opts.get("first", rng.randi() % 2 if away.size() > 0 else 0)
 	next_offense = offense
@@ -212,6 +214,7 @@ func scored(pts: int, who: int, extra := {}) -> void:
 	emit("BASKET", who, extra)
 	bstate = B.SCORING; owner = -1; passing = {}
 	next_offense = team if practice else 1 - team
+	if free: return                          # the ball drops through the net and is anybody's
 	if practice: dead("BASKET"); return
 	if overtime: finish("GOLDEN"); return
 	if target > 0 and score[team] >= target: finish("TARGET"); return

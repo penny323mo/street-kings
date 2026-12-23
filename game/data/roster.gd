@@ -8,11 +8,11 @@ const LIST: Array[Dictionary] = [
 		"ai": {"pass": 0.0, "shoot": 0.6, "gamble": -0.2, "hustle": 0.0, "risk": 0.0}, "color": Color("f2c14e")},
 	{"id": "rocco", "ult": "bull", "en": "ROCCO", "pos": "SF", "num": 44, "height": 1.95, "mass": 94, "wingspan": 2.02, "speed": 75, "accel": 75, "agility": 73, "strength": 88, "vertical": 68, "handle": 60, "passing": 52, "control": 68, "mid": 62, "three": 54, "layup": 74, "dunk": 70, "defense": 87, "steal": 85, "block": 62, "rebound": 65,
 		"ai": {"pass": -0.2, "shoot": 0.2, "gamble": 0.2, "hustle": 0.6, "risk": 0.3}, "color": Color("d8483e")},
-	{"id": "imani", "ult": "sky", "en": "IMANI", "pos": "SF", "num": 11, "height": 1.90, "mass": 82, "wingspan": 2.02, "speed": 88, "accel": 84, "agility": 76, "strength": 60, "vertical": 97, "handle": 64, "passing": 56, "control": 68, "mid": 54, "three": 46, "layup": 90, "dunk": 94, "defense": 60, "steal": 58, "block": 76, "rebound": 80,
+	{"id": "imani", "ult": "sky", "en": "IMANI", "pos": "SF", "num": 11, "height": 1.90, "mass": 82, "wingspan": 2.02, "speed": 88, "accel": 84, "agility": 76, "strength": 60, "vertical": 97, "handle": 64, "passing": 56, "control": 68, "mid": 54, "three": 46, "layup": 90, "dunk": 94, "defense": 70, "steal": 58, "block": 76, "rebound": 80,
 		"ai": {"pass": 0.2, "shoot": -0.1, "gamble": 0.0, "hustle": 0.8, "risk": 0.0}, "color": Color("f27a1a")},
 	{"id": "chiu", "ult": "gift", "en": "CHIU", "pos": "PF", "num": 30, "height": 2.03, "mass": 108, "wingspan": 2.10, "speed": 58, "accel": 60, "agility": 60, "strength": 82, "vertical": 52, "handle": 62, "passing": 89, "control": 86, "mid": 90, "three": 57, "layup": 84, "dunk": 56, "defense": 80, "steal": 47, "block": 66, "rebound": 84,
 		"ai": {"pass": 0.4, "shoot": -0.1, "gamble": -0.4, "hustle": 0.3, "risk": -0.5}, "color": Color("3f7fd1")},
-	{"id": "bao", "ult": "quake", "en": "BAO", "pos": "C", "num": 55, "height": 2.11, "mass": 119, "wingspan": 2.24, "speed": 46, "accel": 48, "agility": 44, "strength": 97, "vertical": 58, "handle": 38, "passing": 58, "control": 72, "mid": 44, "three": 28, "layup": 76, "dunk": 90, "defense": 70, "steal": 36, "block": 95, "rebound": 92,
+	{"id": "bao", "ult": "quake", "en": "BAO", "pos": "C", "num": 55, "height": 2.11, "mass": 119, "wingspan": 2.24, "speed": 46, "accel": 48, "agility": 44, "strength": 97, "vertical": 58, "handle": 38, "passing": 58, "control": 72, "mid": 44, "three": 28, "layup": 76, "dunk": 90, "defense": 66, "steal": 36, "block": 95, "rebound": 85,
 		"ai": {"pass": 0.0, "shoot": -0.3, "gamble": -0.6, "hustle": 0.2, "risk": -0.4}, "color": Color("7a5bd0")}]
 
 static func by_id(id: String) -> Dictionary:

@@ -16,7 +16,9 @@ var shake := 0.0
 var shake_scale := 1.0
 var punch := 0.0                         # how far the camera goes in on a basket, 0..1; the ball is dead then, so nobody loses sight of his player in play
 var punch_t := 9.0
-func lean_in(k: float) -> void: if punch_t > 0.5 or k > punch: punch = k; punch_t = 0.0
+func lean_in(k: float) -> void:
+	if run.sim.free: return                  # play goes on there: the camera stays with the player
+	if punch_t > 0.5 or k > punch: punch = k; punch_t = 0.0
 const CLOSE := 2                         # render layer of ring, net, ball and sparks: all the close-up shows
 var close := SubViewport.new()           # the net close-up, drawn by the HUD for a second after a basket
 var close_t := 9.0
@@ -143,7 +145,7 @@ func _camera(bp: Vector3, dt: float) -> void:
 			if want.z < need: lk.z += (need - want.z) * 0.55; want.z = need
 			var wide := want.z                                 # the men I can pass to stay in it as well, as long as that does not make everybody small (CR-024)
 			for i in chars.size():
-				if i == run.human or sim.players[i].team != sim.players[run.human].team: continue
+				if sim.free or i == run.human or sim.players[i].team != sim.players[run.human].team: continue
 				var q := chars[i].position; wide = maxf(wide, maxf(q.z + absf(q.x - want.x) / (tan(deg_to_rad(FOV * 0.5)) * asp * 0.88), q.z + 0.35 + want.y / tan(minf(low, 1.4))))
 			var more := minf(wide - want.z, 2.6); lk.z += more * 0.55; want.z += more
 		cam_pos = cam_pos.lerp(want, 1.0 - exp(-dt * 3.4)); cam_look = cam_look.lerp(lk, 1.0 - exp(-dt * 4.2))

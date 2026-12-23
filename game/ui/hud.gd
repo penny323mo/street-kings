@@ -12,6 +12,8 @@ var bump := [0.0, 0.0]
 var show_timing := true
 var training := false
 var hint := ""
+var tip := ""                              # the free court: how to get the ball back, until it has been read
+var tip_t := 0.0
 var hint_done := 0.0
 var perf := ""                             # second line of the FPS display, renewed once a second
 var perf_at := 0
@@ -68,6 +70,7 @@ func _on(e: Dictionary) -> void:
 		"SCREEN_CALL": _tag(e.who, Tx.s("tag_.screen"), Kit.MIST)
 
 func _process(dt: float) -> void:
+	tip_t += dt
 	for p in pops: p.t += dt
 	pops = pops.filter(func(p: Dictionary) -> bool: return p.t < p.d)
 	for t in tags: t.t += dt
@@ -101,6 +104,12 @@ func _draw() -> void:
 
 func _score() -> void:
 	var m := run.sim; var c := size.x / 2; var y := Kit.safe(self).position.y
+	if training and m.free:
+		var st: Dictionary = m.stats[0]; var b := Rect2(c - 120, y, 240, 46); Kit.panel(self, b, Color(Kit.INK, 0.88), 0.25); Kit.panel(self, Rect2(b.position, Vector2(14, 46)), Kit.TEAL, 0.25)
+		Kit.text(self, Tx.s("practice.made", [st.fgm, st.fga]), b.get_center() + Vector2(4, 0), 24, Kit.MIST, null, 1, 0, Kit.INK, 200.0)
+		if tip != "" and tip_t < 12.0:
+			var a := clampf(tip_t * 4.0, 0.0, 1.0) * clampf((12.0 - tip_t) * 2.0, 0.0, 1.0); var w := minf(Kit.width(tip, 20) + 60.0, Kit.safe(self).size.x); var q := Rect2(c - w / 2, y + 56, w, 42)
+			Kit.panel(self, q, Color(Kit.INK, 0.86 * a), 0.18); Kit.text(self, tip, q.get_center(), 20, Color(Kit.MIST, a), null, 1, 0, Kit.INK, w - 40.0)
 	if training: return
 	for t in 2:
 		var sg := -1.0 if t == 0 else 1.0; var r := Rect2(c + (-268.0 if t == 0 else 62.0), y, 206, 50)

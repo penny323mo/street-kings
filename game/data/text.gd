@@ -498,6 +498,10 @@ const TABLE := {
 	"shot.far": ["距離遠", "long range"],
 	"shot.contest": ["受干擾", "contested"],
 	# touch buttons
+	"practice.made": ["命中 {0}／{1}", "{0} of {1} made"],
+	"practice.tip.touch": ["入波後場地自由：自己執波，或者按「要球」叫隊友執返傳給你", "Free court: get the ball yourself, or press CALL and your partner brings it back"],
+	"practice.tip.keys": ["入波後場地自由：自己執波，或者按 J 叫隊友執返傳給你", "Free court: get the ball yourself, or press J and your partner brings it back"],
+	"practice.tip.pad": ["入波後場地自由：自己執波，或者按 A 叫隊友執返傳給你", "Free court: get the ball yourself, or press A and your partner brings it back"],
 	"touch.shoot": ["投籃", "SHOOT"],
 	"touch.pass": ["傳球", "PASS"],
 	"touch.skill": ["花式", "SKILL"],

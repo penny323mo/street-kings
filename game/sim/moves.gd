@@ -37,6 +37,7 @@ static func control(m: MatchSim, p: PlayerSim) -> void:
 		if pass_down: p.calling = 70; m.emit("CALL", p.id)
 	else:
 		if shoot_down: r = {"k": "jump"}
+		elif pass_down and m.free: m.fetch = true; m.emit("FETCH", p.id)
 		elif pass_down: r = {"k": "steal"}
 	if not r.is_empty():
 		r["left"] = BUFFER
