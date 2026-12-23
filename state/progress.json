@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-23 21:47 UTC+8",
+ "updated": "2026-12-23 22:26 UTC+8",
  "phase": 7,
  "first_commit": "2026-12-22T07:13:01+08:00",
  "requirements": {
@@ -17,11 +17,11 @@
  "built_awaiting_people_or_device": 24,
  "partly_met": 22,
  "open": 1,
- "task": "rc.15 已上線；補做難度階梯、AI 驗收、每格時間",
- "next": "按量度結果及 Owner 試玩回報做 rc.16",
+ "task": "rc.16 推出（球員的鞋和球衣）",
+ "next": "每格時間、AI 長時間驗收，然後減少網頁版運算時間",
  "blockers": "iPhone 真機；Xcode；真人測試",
- "reported": "2026-12-23 21:47",
- "next_report": "2026-12-23 22:08",
- "build": "v1.0.0-rc.15",
- "commit": "171531e"
+ "reported": "2026-12-23 22:26",
+ "next_report": "2026-12-23 22:56",
+ "build": "v1.0.0-rc.16",
+ "commit": "142130b"
 }

@@ -1,17 +1,16 @@
 # Next Actions
 
-最新候選版 `v1.0.0-rc.15`（CR-031 至 CR-035：模型重造、身體動力、球的旋轉、殘影必跌）。沒有 Owner 參與而仍可做的，按次序：
-rc.15 已於 2026-12-23 21:45 按 Owner 指示先上線；以下量度在上線後補做，不合格就在 rc.16（`feat/rc16`，`../wt-13`）修正：
-0. 陣容平衡已合格（600 場 × 10 組，42.7–53.3%，SIMULATED）；完整測試 48/48；自己用觸控由選單玩過每個模式（見 CR-035「自行試玩」）。
-1. KI-55：新物理下以原版防守重新量度（800 場：L5 0.016%、L4 0.025%，次序正常）；要以 `accept_ai.py matches=2000` 正式確認。另一寫法（把協防收緊）令對手進攻籃板由 31.7% 升至 36.2%，不採用。
-2. 難度階梯 `ai_ladder.py matches=1600`（量度中）。
-3. 補做：與 rc.14 的每格時間比較（加入 `make_room` 後未重新量度）。
+最新候選版 `v1.0.0-rc.16`（CR-036：球員的鞋和球衣）。完整測試 49/49；三個球場以模擬觸控玩過，沒有錯誤。沒有 Owner 參與而仍可做的，按次序：
+1. 上線後補做：rc.16 與 rc.15 的每格時間比較（CR-036 G6，上限 +3%）。
+2. KI-55：以 `accept_ai.py matches=2000` 正式確認（rc.15 的模擬程式碼，rc.16 沒有改模擬）；然後 `ai_ladder.py matches=1600 near target=11`。
+3. 減少網頁版每格的運算時間（這部 Mac 顯示約 4 毫秒；目標是手機較順）。
 4. KI-34、KI-35、KI-40；`docs/23` 標為「部分」的項目。
+已完成：rc.15 的難度階梯（相鄰 66.7–72.9%）及每格時間（比 rc.14 +4.6%），見 `docs/08`、`tests/RESULTS.md`。
 
 ## 需要 Owner
 1. **試玩及最終驗收**：macOS 或本機 Web，見 `README.md`。
 2. **iPhone 真機**：安裝 Xcode，開啟 `../builds/ios/StreetKings.xcodeproj`，選擇自己的 Team，接上手機執行。
-3. **網上試玩**（rc.15，兩者均毋須登入）：<https://penny323mo.github.io/street-kings/>、<https://street-kings-penny323s-projects.vercel.app>。等 Owner 確認 KI-24、KI-25、KI-29、KI-38、KI-39、KI-42、KI-53（橫線）的修正，三個球場像不像真實地點（CR-030 T6），以及回報幀數顯示的三個數字（KI-23）。
+3. **網上試玩**（rc.16，兩者均毋須登入）：<https://penny323mo.github.io/street-kings/>、<https://street-kings-penny323s-projects.vercel.app>。等 Owner 確認 KI-24、KI-25、KI-29、KI-38、KI-39、KI-42、KI-53（橫線）的修正，三個球場像不像真實地點（CR-030 T6），以及回報幀數顯示的三個數字（KI-23）。
 
 ## 收到回覆後
 - 真機結果：更新 `docs/23-VERIFICATION-STATUS.md` 的 13 項待真機。

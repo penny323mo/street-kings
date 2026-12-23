@@ -47,4 +47,4 @@ R1 原文保存在 commit `736e7ed`。以下同樣全部 **PROPOSED**。
 | CR-033 | [球場的第四面、大招特寫、天空接縫](CR-033-FOURTH-SIDE.md)（狀態：已實作，Owner 觀感 PENDING） | ART、CAM、PERF | 剔走三角形後出現破洞；窄畫面時圍牆擋住比賽 | 特寫鏡頭、三個球場的網格 | `spectacle` 加入 R1 至 R6 |
 | CR-034 | [全部 3D 模型用程式重造](CR-034-MODELS.md)（狀態：已實作，rc.15 開發版） | ART、PERF | 三角形增加拖慢慢機；色調走樣（Owner 已滿意塔石的色調） | 三個球場的網格、`.stg` 格式、觀眾 shader | `spectacle` 的人體檢查改用 M1、M2；三角形上限改為 M6 |
 | CR-035 | [身體跟加速度郁、貼身不重疊、大樓圓角、殘影必跌、籃底不拖延](CR-035-BODY-DYNAMICS.md)（狀態：開發中，rc.15） | ANIM-003、CORE-004、ART、AI-014 | 只換動畫片段：不能回應角色本身的加速度 | 命中率表重新校準；平衡及難度要重新量度 | 原有標準不變；新增 W1–W9、B1–B2、P1–P3、AI-014 |
-| CR-036 | [球員的鞋和球衣](CR-036-PLAYER-GEAR.md)（狀態：開發中，rc.16） | ART | 只改貼圖：輪廓仍然是楔形，布料仍然沒有厚度 | 六名角色的網格及貼圖；`toon.gdshader` 背面調暗 | 新增 `tests/gear.py`（G1–G3、G6、G7），原有標準不變 |
+| CR-036 | [球員的鞋和球衣](CR-036-PLAYER-GEAR.md)（狀態：已實作，rc.16，待 Owner 確認） | ART | 只改貼圖：輪廓仍然是楔形，布料仍然沒有厚度 | 六名角色的網格及貼圖；`toon.gdshader` 背面調暗 | 新增 `tests/gear.py`（G1–G3、G6、G7），原有標準不變 |
