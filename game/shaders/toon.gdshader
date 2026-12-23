@@ -18,8 +18,8 @@ vec3 dye(vec3 c) {
 void fragment() {
 	vec3 c = texture(atlas, UV + cell).rgb;
 	if (kit != vec3(0.0, 1.0, 1.0) && UV.y < 0.75) c = dye(c);
+	if (!FRONT_FACING) { NORMAL = -NORMAL; c *= vec3(0.40, 0.36, 0.46); }          // the inside of a trouser leg or a sleeve is in the shade (CR-036)
 	ALBEDO = mix(c, flash.rgb, flash.a);
-	if (!FRONT_FACING) NORMAL = -NORMAL;
 	ROUGHNESS = 1.0; SPECULAR = 0.0;
 	float f = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 3.0);
 	EMISSION = ALBEDO * ambient + rim_col * smoothstep(0.30, 0.42, f) * rim_amount * clamp(NORMAL.y * 0.8 + abs(NORMAL.x) * 0.35 + 0.15, 0.0, 1.0) * (0.35 + 0.65 * ALBEDO);
