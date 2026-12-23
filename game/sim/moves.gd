@@ -386,7 +386,7 @@ static func _layup(m: MatchSim, p: PlayerSim) -> void:
 	if m.owner == p.id and not q.get("lost", false):
 		if p.t > q.takeoff and BallPlay.strip_check(m, p): return
 		_shooting_foul(m, p)
-		if p.t >= q.rel:
+		if p.t >= q.rel and not (p.t < q.rel + 9 and p.air and p.y > 0.15 and p.vel.length() > 2.0 and BallPlay.beneath(m.ball.pos, 0.40)):          # flying past under the ring he keeps it until he is out on the other side (KI-43)
 			var ms := 50.0
 			if q.has("up") and not q.tap and q.up > q.takeoff * 16.7: ms = clampf(q.up - q.rel * 1000.0 / 60.0, -120.0, 120.0); ms = ms if absf(ms) <= Shooting.PERFECT_MS * 2.0 else 50.0
 			if absf(ms) <= Shooting.PERFECT_MS * 2.0 and ms != 50.0: ms = 0.0

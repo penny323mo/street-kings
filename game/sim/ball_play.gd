@@ -198,6 +198,8 @@ static func contest(m: MatchSim, p: PlayerSim) -> float:
 		else: second = maxf(second, c)
 	return clampf(best + 0.3 * second, 0.0, 1.1)
 
+static func beneath(at: Vector3, r: float) -> bool: return at.y < Court.HOOP_Y - 0.02 and Vector2(at.x, at.z).length() < r
+
 static func release_shot(m: MatchSim, p: PlayerSim, ms: float) -> void:
 	var from := m.ball.pos
 	var d := p.pos.length()
@@ -215,6 +217,9 @@ static func release_shot(m: MatchSim, p: PlayerSim, ms: float) -> void:
 		sg = 0.054 * feel[0] * Shooting.skill((p.data.layup + p.data.rebound) * 0.5 if p.info.has("put") else p.data.layup) * [0.85, 1.0, 1.35][tc] * (1.0 + lerpf(4.4, 2.8, clampf((p.data.control - 60) / 25.0, 0.0, 1.0)) * c) * (1.0 + 0.35 * p.tired()) * (1.0 + 0.12 * maxf(0.0, d - 1.2)) * (1.12 if p.info.has("ct") else 1.0) * steady(p.fed(m.tick), c)
 		target = Shooting.apply_error(from, target, sg * Shooting.trunc_gauss(m.rng), sg * 0.8 * Shooting.trunc_gauss(m.rng))
 		v = Shooting.launch(from, target, 13.0 if p.info.has("put") else 15.0 if p.info.get("st", "") == "hook" else LAYUP_ARC)          # a miss is touched on, not laid up again
+		if beneath(from, Court.RIM_C):                    # no way in from below: the top of its flight is the underside of the iron
+			var out := (Court.flat(from) if Court.flat(from).length() > 0.02 else p.pos).normalized() * (Court.RIM_C + 0.10); var vy := sqrt(2.0 * Court.G * maxf(Court.HOOP_Y - Court.R - Court.TUBE - from.y, 0.03))
+			v = Court.up((out - Court.flat(from)) * Court.G / vy, vy)
 	else:
 		var r := rate
 		sg = Shooting.sigma(minf(d, 6.9) if Ult.on(p, "rain") else d, tc, c) * Shooting.under(r, c) * steady(p.fed(m.tick), c)

@@ -284,6 +284,7 @@ func _flight(p: PlayerSim, dt: float) -> void:
 
 func _fk(pos: Vector3, face: float) -> void:
 	var bk := pose[1] * pose[2] * Vector3.UP; var bw := atan2(bk.z, bk.y); if bw < -0.48: pose[1] = Quaternion(Vector3.RIGHT, -0.48 - bw) * pose[1]          # nobody leans back more than 27 degrees from his hips
+	var bq := pose[1] * pose[2]; var bt := wrapf(2.0 * atan2(bq.y, bq.w), -PI, PI); if absf(bt) > 0.85: pose[1] = Quaternion(Vector3.UP, clampf(bt, -0.85, 0.85) - bt) * pose[1]          # nor turns his chest more than 49 degrees on them
 	var root := Quaternion(Vector3.UP, face)
 	g[0] = root * pose[0]; gp[0] = pos + root * hips
 	for i in range(1, NB):

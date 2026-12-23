@@ -38,6 +38,8 @@ func ring(at: Vector3, col: Color, r := 1.4) -> void:
 	if on: pop.add(Pop.K.SHOCK if at.y < 0.2 and r > 0.8 else Pop.K.RING, at, r * 0.12, r, 0.45, col, Vector3.ZERO, 0.0, true, 0.0)
 func halo(at: Vector3, col: Color, r: float, life := 0.26, from := 0.15) -> void:          # a ring that faces the camera
 	if on: pop.add(Pop.K.RING, at, r * from, r, life, col)
+func still(p: Vector3, d: Vector3, w: float, c: Color, life: float) -> void:          # drawn anew every frame
+	if on: pop.hold(p, d, w, c, life)
 func line(p: Vector3, d: Vector3, v: Vector3, w: float, c: Color, life: float, wait := 0.0) -> void:
 	if on: pop.streak(p, d, v, w, c, life, wait)
 ## Rays from a point, flat to the screen: the comic-book impact.

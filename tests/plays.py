@@ -8,7 +8,7 @@ G = os.environ.get('GODOT', R + '/../tools/godot/Godot.app/Contents/MacOS/Godot'
 def one(args):
     p = subprocess.run([G, '--headless', '--path', R + '/game', '-s', '../tests/plays.gd', '--'] + args, capture_output=True, text=True, timeout=600)
     return args, p.returncode, p.stdout + p.stderr
-J = [['oop'], ['tip'], ['hook'], ['pass'], ['block'], ['bull'], ['ai', '0', 'count'], ['ai', '10', 'count'], ['ai', '20', 'count']]
+J = [['oop'], ['tip'], ['hook'], ['pass'], ['block'], ['bull'], ['under'], ['ai', '0', 'count'], ['ai', '10', 'count'], ['ai', '20', 'count']]
 bad = n = 0; C = {}
 def ok(v, what, d=''):
     global bad, n

@@ -104,7 +104,7 @@ func _result_buttons(r: Dictionary, a: Rect2) -> void:
 	elif c.kind == "htc": main_t = Tx.s("res.card") if r.won else Tx.s("res.hold"); cb = (func() -> void: won = r; go("card", c.run)) if r.won else (func() -> void: main.to_menu(); go("htc"))
 	btn(main_t, Vector2(bx, by), cb, Vector2(300, 68), "", Kit.TEAL); btn(Tx.s("main_menu"), Vector2(bx - 236, by), main.to_menu, Vector2(226, 68))
 	var to := Records.advice(c)
-	if to != int(c.get("level", 0)): btn(Tx.s("res.easier" if to < int(c.level) else "res.harder", [Tx.s("level." + str(to))]), Vector2(bx, by - 66), func() -> void: SaveGame.data.settings.level = to; SaveGame.store(); var n: Dictionary = c.duplicate(); n.erase("seed"); n.level = to; n["mate_level"] = AIDirector.mate(to); main.start_match(n), Vector2(300, 56), "", Kit.INK).fsize = 22
+	if to != int(c.get("level", 0)): btn(Tx.s("res.easier", [Tx.s("level." + str(to))]) if to < int(c.level) else Tx.s("res.harder", [Tx.s("level." + str(to))]), Vector2(bx, by - 66), func() -> void: SaveGame.data.settings.level = to; SaveGame.store(); var n: Dictionary = c.duplicate(); n.erase("seed"); n.level = to; n["mate_level"] = AIDirector.mate(to); main.start_match(n), Vector2(300, 56), "", Kit.INK).fsize = 22
 	if r.rec and not r.rec.marks.is_empty(): btn(Tx.s("clips.title"), Vector2(bx - 472, by), func() -> void: main.play_highlights(r.rec, r, c.court), Vector2(226, 68))
 
 func _s_pause() -> void:
