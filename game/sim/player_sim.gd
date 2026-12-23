@@ -85,7 +85,7 @@ func setup(i: int, team_: int, d: Dictionary) -> void:
 	grab = reach - 0.30
 	jump_h = lerpf(0.42, 0.82, (d.vertical - 25) / 74.0)
 	mass = d.mass
-	carry = lerpf(0.88, 1.0, clampf((d.handle - 40) / 50.0, 0.0, 1.0)); shuffle = lerpf(0.60, 0.80, clampf((d.agility - 40) / 50.0, 0.0, 1.0)); slip = lerpf(1.12, 0.62, clampf((d.agility - 45) / 45.0, 0.0, 1.0)); cut = lerpf(0.86, 1.14, clampf((d.agility - 40) / 50.0, 0.0, 1.0))
+	carry = lerpf(0.83, 0.96, clampf((d.handle - 40) / 50.0, 0.0, 1.0)); shuffle = lerpf(0.60, 0.80, clampf((d.agility - 40) / 50.0, 0.0, 1.0)); slip = lerpf(1.12, 0.62, clampf((d.agility - 45) / 45.0, 0.0, 1.0)); cut = lerpf(0.86, 1.14, clampf((d.agility - 40) / 50.0, 0.0, 1.0))
 	radius = clampf(0.24 + 0.0018 * (mass - 70.0), 0.24, 0.34)
 
 func fwd() -> Vector2: return Court.dir(face)

@@ -1,7 +1,7 @@
 class_name PlayerInput
 extends Node
 ## Keyboard, gamepad and touch merged into one Intent. Screen up is always toward the hoop.
-const KEYS := {"up": [KEY_W], "down": [KEY_S], "left": [KEY_A], "right": [KEY_D], "shoot": [KEY_SPACE], "pass": [KEY_J], "lob": [KEY_U], "bounce": [KEY_M], "sprint": [KEY_SHIFT], "guard": [KEY_K], "call": [KEY_L], "skill": [KEY_I], "ult": [KEY_O], "k_up": [KEY_UP], "k_down": [KEY_DOWN], "k_left": [KEY_LEFT], "k_right": [KEY_RIGHT]}
+const KEYS := {"up": [KEY_W], "down": [KEY_S], "left": [KEY_A], "right": [KEY_D], "shoot": [KEY_SPACE], "pass": [KEY_J], "lob": [KEY_U], "bounce": [KEY_M], "sprint": [KEY_SHIFT], "guard": [KEY_K], "call": [KEY_L], "pop": [KEY_H], "skill": [KEY_I], "ult": [KEY_O], "k_up": [KEY_UP], "k_down": [KEY_DOWN], "k_left": [KEY_LEFT], "k_right": [KEY_RIGHT]}
 static var binds: Dictionary = KEYS.duplicate(true)
 const FIXED: Array[int] = [KEY_ESCAPE, KEY_ENTER, KEY_KP_ENTER]     # used by the menus
 ## Saved bindings are {action: keycode}; anything unknown or doubled falls back to the defaults.
@@ -56,6 +56,8 @@ var pad_flick := Vector2.ZERO
 var assist := false                        # one press shoots: the game lets go at a decent moment, never the perfect one
 var me: PlayerSim                          # the controlled player, read only
 var latch := 0
+var pick := false                          # a team-mate is setting a screen for me: the call button says ROLL, a second one POP
+var call_was := false
 var raw_was := false
 
 func down(a: String) -> bool:
@@ -107,7 +109,10 @@ func fill(it: Intent) -> void:
 	it.guard = down("guard") or Input.get_joy_axis(0, JOY_AXIS_TRIGGER_LEFT) > 0.4
 	it.shoot = down("shoot") or Input.is_joy_button_pressed(0, JOY_BUTTON_X)
 	it.ult = down("ult") or Input.is_joy_button_pressed(0, JOY_BUTTON_DPAD_UP)
-	it.call_screen = down("call") or Input.is_joy_button_pressed(0, JOY_BUTTON_Y)
+	var call := down("call") or Input.is_joy_button_pressed(0, JOY_BUTTON_Y)
+	if pick: it.screen_go = 1 if call and not call_was else (2 if down("pop") or Input.is_joy_button_pressed(0, JOY_BUTTON_DPAD_DOWN) else 0)
+	else: it.call_screen = call
+	call_was = call
 	var a := Input.is_joy_button_pressed(0, JOY_BUTTON_A)
 	if down("lob") or a and Input.is_joy_button_pressed(0, JOY_BUTTON_LEFT_SHOULDER): it.pass_ball = true; it.pass_kind = 1
 	elif down("bounce") or a and Input.is_joy_button_pressed(0, JOY_BUTTON_RIGHT_SHOULDER): it.pass_ball = true; it.pass_kind = 2
@@ -152,7 +157,7 @@ func _keep(it: Intent) -> void:
 			"skill": it.skill = later.skill
 		later = {}
 ## The shot has been asked for but could still be taken back or turn into a fake.
-func _winding() -> bool: return me.act == PlayerSim.Act.SHOT and (me.info.get("wait", false) or me.t < 9) or me.buffer.get("k", "") == "shoot"
+func _winding() -> bool: return me.act == PlayerSim.Act.STEPBACK and me.info.get("then", false) or me.act == PlayerSim.Act.SHOT and (me.info.get("wait", false) or me.t < 9) or me.buffer.get("k", "") == "shoot"
 ## Shot assist, and a short tap on the screen: the button is held for the player and let go at a decent moment, never the perfect one.
 func _auto(it: Intent, here: float) -> void:
 	var raw := it.shoot; var done := false
@@ -168,7 +173,7 @@ func _auto(it: Intent, here: float) -> void:
 			latch += 1; it.shoot = true; var waiting: bool = me.info.get("wait", false)
 			if me.act == PlayerSim.Act.SHOT and not waiting:
 				if fake and me.t >= 1 or me.t + 1 >= Moves.ideal(me) + 3: latch = 0; it.shoot = false; done = true; mute = raw; it.sub_ms = 0.0
-			elif latch > (45 if waiting else 14): latch = 0; it.shoot = raw
+			elif latch > (60 if waiting or me.info.get("then", false) else 14): latch = 0; it.shoot = raw
 	if latch == 0: fake = false
 	if not done and not assist and latch == 0 and shoot_was and not it.shoot and shoot_up_us > 0: it.sub_ms = clampf((shoot_up_us - here) / 1000.0, -70.0, 20.0) - offset_ms
 	shoot_was = it.shoot

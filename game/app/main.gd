@@ -115,6 +115,8 @@ func _physics_process(_d: float) -> void:
 	hud.ult_key = "" if touch.visible else (OS.get_keycode_string(PlayerInput.binds.ult[0]) if input.device != "pad" else "↑"); run.held = input.reset_clock
 	touch.finish = "shot"; touch.quiet = not hud.cut.is_empty()
 	if s.owner == 0: touch.finish = ("clutch" if me.air and not me.info.has("ct") else ("dunk" if me.act == PlayerSim.Act.DUNK else "layup")) if me.act in [PlayerSim.Act.LAYUP, PlayerSim.Act.DUNK] else ("shot" if me.act == PlayerSim.Act.SHOT and not me.info.get("wait", false) or not s.cleared else Moves.finish_kind(s, me, 0.12))
+	if s.owner == 0 and touch.finish == "shot" and Moves.step_shot(s, me): touch.finish = "step"
+	input.pick = run.picking(); touch.pick = input.pick
 	touch.mode = role(s)
 ## What the buttons are for. A ball in the air is a pass only while it is one: the memory of the last pass (MatchSim.passing) outlives the catch and took the JUMP button away after a catch and shoot (CR-025).
 static func role(s: MatchSim) -> String:

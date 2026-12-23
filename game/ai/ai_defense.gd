@@ -114,10 +114,10 @@ static func _on_ball(ai: AIDirector, m: MatchSim, q: AIDirector.Mind, p: PlayerS
 	# contest or jump
 	if act in [Act.SHOT, Act.LAYUP, Act.DUNK] or act == Act.PUMP and ai.rng.randf() < 0.02:
 		it.guard = true
-		if p.act == Act.NONE and not p.intent.shoot and near < 1.75 and not q.plan.get("jumped", -1) == m.possession:
+		if p.act == Act.NONE and not p.intent.shoot and near < (2.5 if act == Act.SHOT and h.pos.length() > 4.0 else 1.75) and not q.plan.get("jumped", -1) == m.possession:
 			var bite: float = 1.0 if act != Act.PUMP else q.L.bite
 			var ready: bool = h.act == Act.SHOT and h.t > 4 or h.act in [Act.LAYUP, Act.DUNK] and h.t > h.info.takeoff - 9 or act == Act.PUMP
-			if ready and ai.rng.randf() < bite * clampf(-0.06 + p.data.block * 0.0060, 0.08, 0.55) * (0.5 if near > 1.3 else 1.0): it.shoot = true
+			if ready and ai.rng.randf() < bite * clampf(-0.06 + p.data.block * 0.0060, 0.08, 0.55) * (0.5 if near > 1.3 else 1.0) + (0.55 * float(q.L.help) if act == Act.SHOT and near > 1.1 else 0.0): it.shoot = true          # too far to touch it: he flies at him with a hand up
 			if ready: q.plan["jumped"] = m.possession
 	elif m.tick % 6 == p.id and near < 1.25 and p.act == Act.NONE:
 		var chance: float = 0.012 + 0.018 * (p.data.steal - 50) / 40.0 + 0.012 * p.data.ai.gamble

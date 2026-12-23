@@ -11,15 +11,16 @@ var pass_to := -1               # explicit receiver, -1 = automatic
 var skill: int = Skill.NONE     # one-tick request
 var guard := false              # defensive stance / box out / set a screen
 var call_screen := false
+var screen_go := 0              # to the team-mate who set my screen: 1 roll to the hoop, 2 pop out behind the arc. Heard by the AI only
 var ult := false                # the signature move
 var alert := false              # the defender has read the pass in flight
 var sub_ms := 0.0               # release time inside the tick, from the input event time stamp
 
 func copy_from(o: Intent) -> void:
 	move = o.move; sprint = o.sprint; shoot = o.shoot; pass_ball = o.pass_ball; pass_kind = o.pass_kind
-	pass_to = o.pass_to; skill = o.skill; guard = o.guard; call_screen = o.call_screen; alert = o.alert; ult = o.ult; sub_ms = o.sub_ms
+	pass_to = o.pass_to; skill = o.skill; guard = o.guard; call_screen = o.call_screen; screen_go = o.screen_go; alert = o.alert; ult = o.ult; sub_ms = o.sub_ms
 
 func same(o: Intent) -> bool: return move == o.move and sprint == o.sprint and shoot == o.shoot and pass_ball == o.pass_ball and pass_kind == o.pass_kind and pass_to == o.pass_to and skill == o.skill and guard == o.guard and call_screen == o.call_screen and alert == o.alert and ult == o.ult and sub_ms == o.sub_ms
 func clear() -> void:
 	move = Vector2.ZERO; sprint = false; shoot = false; pass_ball = false; pass_kind = 0; pass_to = -1
-	skill = Skill.NONE; guard = false; call_screen = false; alert = false; ult = false; sub_ms = 0.0
+	skill = Skill.NONE; guard = false; call_screen = false; screen_go = 0; alert = false; ult = false; sub_ms = 0.0

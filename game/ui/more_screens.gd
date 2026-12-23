@@ -122,7 +122,7 @@ func _train(i: int, key: String) -> void:
 	else: toast(Tx.s("chars.full"))
 
 # ---------------------------------------------------------------- keyboard
-const ACTIONS := ["up", "down", "left", "right", "shoot", "pass", "lob", "bounce", "sprint", "guard", "call", "skill", "ult", "k_up", "k_down", "k_left", "k_right"]
+const ACTIONS := ["up", "down", "left", "right", "shoot", "pass", "lob", "bounce", "sprint", "guard", "call", "pop", "skill", "ult", "k_up", "k_down", "k_left", "k_right"]
 var waiting := ""
 func _s_keys() -> void:
 	head(Tx.s("set.keys")); var a := area(); waiting = ""; var keep: SlantButton = null

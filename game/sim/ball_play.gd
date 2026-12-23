@@ -185,7 +185,8 @@ static func contest(m: MatchSim, p: PlayerSim) -> float:
 		var front := lerpf(0.30, 1.0, clampf((hd.dot(d / maxf(l, 0.01)) + 0.35) / 1.1, 0.0, 1.0))
 		var up: bool = o.hands_up or o.act == Act.BLOCK and o.air
 		var gap: float = (o.y + o.reach) * (1.0 if up else 0.80) - rel_h
-		var c := pow(clampf(1.0 - (l - 0.62) / 1.6, 0.0, 1.0), 1.15) * front * clampf(0.88 + gap * 0.38, 0.2, 1.2) * lerpf(0.74, 1.18, (o.data.defense - 40) / 55.0)
+		var c := pow(clampf(1.0 - (l - 0.62) / 1.6, 0.0, 1.0), 1.15) * front * clampf(0.88 + gap * 0.38, 0.2, 1.2) * lerpf(0.82, 1.24, (o.data.defense - 40) / 55.0)
+		if p.act in [Act.LAYUP, Act.DUNK]: c *= lerpf(1.12, 0.72, clampf((p.mass - o.mass + 20.0) / 60.0, 0.0, 1.0))          # at the rim a big body holds a small defender off
 		if c > best: second = best; best = c
 		else: second = maxf(second, c)
 	return clampf(best + 0.3 * second, 0.0, 1.1)

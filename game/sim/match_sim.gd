@@ -300,8 +300,12 @@ func _check() -> void:
 		emit("LIVE", h.id)
 var info_toss := {}
 
+## Extra speed (m/s) at which a heavy man with the ball walks a light defender back (CR-026): a centre against a guard about 1.8, equals nothing.
+static func _power(p: PlayerSim, o: PlayerSim) -> float:
+	return 1.8 * clampf((p.mass - o.mass - 6.0) / 38.0, 0.0, 1.0) * clampf((p.data.strength - o.data.strength + 30.0) / 70.0, 0.0, 1.0)
 ## Circles push apart by mass and strength; hard contact with a set body slows the driver.
 func _separate() -> void:
+	var shoved := {}
 	var own := {}                          # speed of everyone who touches somebody, before the contact
 	for p in players: if not p.air: p.ran = p.vel      # in the air: the speed he jumped with, whatever the contact took
 	for it in 2:
@@ -321,8 +325,10 @@ func _separate() -> void:
 				# each gives way by weight, but nobody is shoved along faster than PUSH: what is left over stops the one who runs in
 				if not own.has(i): own[i] = a.vel.length()
 				if not own.has(j): own[j] = b.vel.length()
-				var over := need - l; var top := PUSH * Court.TICK
-				var ra := maxf(0.0, top + (a.pos - a.was).dot(nrm)); var rb := maxf(0.0, top - (b.pos - b.was).dot(nrm))
+				var over := need - l; var pa := PUSH; var pb := PUSH          # how fast a, b may be shoved
+				if owner == a.id and a.team != b.team: pb += _power(a, b); wa *= 1.0 + _power(a, b) * 0.5
+				elif owner == b.id and a.team != b.team: pa += _power(b, a); wb *= 1.0 + _power(b, a) * 0.5
+				var ra := maxf(0.0, pa * Court.TICK + (a.pos - a.was).dot(nrm)); var rb := maxf(0.0, pb * Court.TICK - (b.pos - b.was).dot(nrm))
 				var ba := Ult.on(a, "bull") and a.team != b.team; var bb := Ult.on(b, "bull") and a.team != b.team
 				if ba != bb:                        # the charging bull keeps his line, whoever is in it goes flying
 					var o := b if ba else a; var out := nrm if ba else -nrm; o.pos += out * over; o.vel = out * 2.4; own[o.id] = 4.5; own[a.id if ba else b.id] = 9.0
@@ -334,15 +340,16 @@ func _separate() -> void:
 				a.pos -= nrm * sa; b.pos += nrm * sb
 				var va := a.vel.dot(nrm); var vb := b.vel.dot(nrm); var rel := va - vb
 				if rel > 0.0:
-					var both := clampf((wa * va + wb * vb) / (wa + wb), minf(va, -PUSH), maxf(vb, PUSH))
+					var both := clampf((wa * va + wb * vb) / (wa + wb), minf(va, -pa), maxf(vb, pb))
 					a.vel += nrm * (both - va); b.vel += nrm * (both - vb)
+					if it == 0: shoved[a.id] = maxf(shoved.get(a.id, PUSH), pa); shoved[b.id] = maxf(shoved.get(b.id, PUSH), pb)
 					if it == 0 and rel > 2.0:
 						emit("BUMP", a.id, {"with": b.id, "v": rel})
 						a.balance = maxf(0.0, a.balance - rel * 0.05); b.balance = maxf(0.0, b.balance - rel * 0.05)
 						if a.screening and b.team != a.team: b.slow = maxi(b.slow, 10)
 						elif b.screening and a.team != b.team: a.slow = maxi(a.slow, 10)
 	for i: int in own:                     # shoved by two at once he still goes no faster than PUSH, or than he ran himself
-		var p := players[i]; var cap := maxf(own[i], PUSH)
+		var p := players[i]; var cap := maxf(own[i], shoved.get(i, PUSH))
 		p.vel = p.vel.limit_length(cap); p.pos = p.was + (p.pos - p.was).limit_length(cap * Court.TICK)
 	for p in players: p.pos = p.pos.clamp(Vector2(-8.6, -2.4), Vector2(8.6, 11.0))
 	# the hoop post stands behind the board
