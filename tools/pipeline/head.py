@@ -71,7 +71,8 @@ def hair(h, style, rng):
         H.append(tube([(0, 1.05, -.16), (0, 1.13, -.19), (0, 1.22, -.21), (0, 1.27, -.21)], [.06, .125, .115, .02], [.06, .115, .105, .02], (0, 0, 1), 8, 9))
         for sg in (-1, 1):
             H.append(L([(sg * 24, .84, .035), (sg * 40, .66, .07), (sg * 58, .46, .055), h.hang(sg * 62, .26, .05)], [.045, .055, .045, .004], [.02, .026, .02, .004], 9)); H.append(L([(sg * 66, .74, .035), (sg * 76, .46, .055), h.hang(sg * 78, .20, .06), h.hang(sg * 78, .02, .05)], [.055, .055, .045, .004], [.024, .024, .02, .004], 9))
-        for a in range(115, 246, 13): tail.append(L([(a, .56, .03), h.hang(a, .28, .06), h.hang(a + j(4), .0, .07), h.hang(180 + (a - 180) * .8, -.28 + j(.05), .03)], [.08, .085, .07, .005], [.034, .036, .03, .005], 9))
+        for i, a in enumerate(range(112, 249, 8)):                      # the lower half hangs loose: every lock grows out of the scalp under the knot, swells and ends in a point; two layers, longest in the middle
+            q = i % 2; c = 180 + (a - 180) * .70; e = -.30 + .20 * (abs(a - 180) / 68) ** 1.5 + q * .10 + j(.025); tail.append(L([(a, .70, -.006), (a, .52, .020 + .012 * q), h.hang(a, .28, .050 + .014 * q), h.hang((a + c) / 2 + j(3), .02, .052 + .016 * q), h.hang(c, e, .020 + .02 * q)], [.012, .050, .062, .044, .002], [.006, .022, .028, .022, .002], 12))
     elif style == 'swept':                        # short sides, volume swept back
         H.append(h.shell(lambda a: .76 - .03 * np.cos(np.radians(a * 4)) if abs(a) < 40 else .73 - .40 * min(1, (abs(a) - 40) / 70), .012))
         for i, a in enumerate((-46, -35, -24, -12, 0, 12, 24, 35, 46)):                 # each lock leaves the hairline upward and falls to the back at its own height
