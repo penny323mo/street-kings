@@ -1,6 +1,6 @@
 """Builds the street environments: static geometry with baked vertex light, a sign atlas and a low-poly crowd.
 Output: game/assets/env/<id>.stg (header JSON + arrays), <id>_signs.png. Usage: env.py [id ...], then env.py cull <id> <pictures of cull.gd> (court.sh does both)"""
-import contextlib, numpy as np, gzip, json, os, sys, struct
+import contextlib, json, numpy as np, os, sys
 from PIL import Image, ImageDraw, ImageFont, ImageFilter
 D = os.path.dirname(os.path.abspath(__file__)); G = D + '/../../game/assets/'; FONT = D + '/../../../source-assets/fonts/notosanstc/NotoSansTC[wght].ttf'
 hexc = lambda h: np.array([int(h[i:i + 2], 16) / 255 for i in (1, 3, 5)])
@@ -174,8 +174,7 @@ def crowd(m, spots, r):
         k0 = len(m.v); m.tri(v + at, n, t, c, np.c_[np.full(len(v), k * .618 % 1 * .999 + any(sit)), np.floor(np.clip(v[:, 1], 0, 2) * 64) + (.4 + .59 * r.random())], lit=False); n2 = np.round(d[:, 3:].clip(-1, 1) * 60) + 64; m.x[k0] = np.c_[d[:, :3], n2[:, 0] * 16384 + n2[:, 1] * 128 + n2[:, 2]]; m.lo.append(lo + m.k - len(v)); m.u2[k0] = u; m.spots.append([round(float(q), 2) for q in (x, y + top, z)])
 
 GRAIN = dict(v=2048, n=100, uv=4096, uv2=8192, x=1024)                        # what is finer than this nobody sees; round numbers pack four times smaller
-def save(p, H, b): h = json.dumps(H).encode(); h += b' ' * (-len(h) % 4); raw = struct.pack('<I', len(h)) + h + bytes(b); open(p, 'wb').write(b'STG2' + struct.pack('<I', len(raw)) + gzip.compress(raw, 9, mtime=0))
-def load(p): b = open(p, 'rb').read(); assert b[:4] == b'STG2'; raw = gzip.decompress(b[8:]); n = struct.unpack('<I', raw[:4])[0]; return json.loads(raw[4:4 + n]), raw[4 + n:]
+from stg import save, load                                               # the plain layout below on one side, the packed file on the other
 def write(id_, surf, sg, spots=()):
     b = bytearray(); H = {'surfaces': {}, 'spots': list(spots)}
     for k, p in surf.items():
