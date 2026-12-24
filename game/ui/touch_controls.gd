@@ -44,6 +44,9 @@ func spots() -> Dictionary:
 	if flip: for k in d: d[k][0].x = get_viewport_rect().size.x - d[k][0].x
 	return d
 
+## Everything a finger needs, as [centre, radius]: nothing may be written there.
+func taken() -> Array: var u := unit(); return spots().values() + [[stick_o if steering() else rest(), 10.5 * u]]
+func rest() -> Vector2: var u := unit(); var w := get_viewport_rect().size; return Vector2((w.x - 20 * u) if flip else Kit.safe(self).position.x + 17 * u, w.y - 22 * u)
 func _input(e: InputEvent) -> void:
 	if not is_visible_in_tree(): return
 	if e is InputEventScreenTouch:
@@ -133,7 +136,7 @@ const LABEL := {"ball": ["shoot", "pass", "skill", "sprint", "screen", "ult"], "
 func _draw() -> void:
 	if quiet: return
 	var u := unit(); var s := spots(); var w := get_viewport_rect().size
-	var o := stick_o if steering() else Vector2((w.x - 20 * u) if flip else Kit.safe(self).position.x + 17 * u, w.y - 22 * u)
+	var o := stick_o if steering() else rest()
 	var a := alpha * (1.0 if steering() else 0.6)
 	Kit.hold()
 	Ink.disc(self, o, 9.5 * u, Color(Kit.INK, a * 0.5)); Ink.ring(self, o, 9.5 * u, 0.4 * u, Color(Kit.MIST, a))

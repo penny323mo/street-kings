@@ -97,8 +97,7 @@ func top(with_ball := false) -> float:
 	if not it.sprint: v *= 0.70
 	if it.shield: v *= 0.55 if with_ball else 0.80
 	if slow > 0: v *= 0.45
-	if ult > 0 and data.fb.ult == "phantom": v *= 1.08
-	return v
+	return v * FbUlt.pace(self)
 ## Running backwards or sideways costs speed.
 func aside(d: Vector2) -> float: return lerpf(0.62, 1.0, clampf(d.dot(fwd()) * 0.8 + 0.45, 0.0, 1.0))
 ## Most push of his legs from speed v towards a change dv, m/s2: strongest from a standstill, little left near the top.

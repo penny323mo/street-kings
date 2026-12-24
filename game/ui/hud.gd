@@ -159,9 +159,13 @@ func aim() -> int:
 	if run.human < 0 or run.sim.owner != run.human: return -1
 	var p := run.sim.players[run.human]; return -1 if p.act == PlayerSim.Act.PASS or p.air else Moves.pass_aim(run.sim, p, p.intent.move)[0]
 var aimed := PackedFloat32Array()             # how clearly each one is marked, 0 to 1
+var away := AwayTags.new()                    # team-mates outside the picture
+var touch: TouchControls                      # set by Main: the tags keep clear of the buttons
+func free_zone() -> Rect2: return Kit.safe(self).grow_individual(0, -78, 0, 0)      # below the score
+func taken() -> Array: return touch.taken() if touch != null and touch.visible else []
 func _markers() -> void:
 	var m := run.sim; var cam := view.cam
-	if view.orbit >= 0.0 or cam.global_position.length() < 0.5: return
+	if view.orbit >= 0.0 or view.focus >= 0 or cam.global_position.length() < 0.5: return          # no marks of the court float over a face
 	var to := aim(); aimed.resize(m.players.size())
 	for i in m.players.size():
 		var p := m.players[i]; var ch := view.chars[i].position; aimed[i] = move_toward(aimed[i], float(i == to), get_process_delta_time() * 9.0)
@@ -180,6 +184,7 @@ func _markers() -> void:
 			else: Ink.disc(self, top + Vector2(0, -5), 4.5, Kit.INK); Ink.disc(self, top + Vector2(0, -5), 3.2, col)
 			if p.calling > 0 and m.offense == p.team: Kit.text(self, "!", top + Vector2(0, -20), 24, Kit.GOLD, null, 1, 5)
 		else: Ink.tri(self, top + Vector2(-6, -9), top + Vector2(6, -9), top + Vector2(0, -1), Kit.INK); Ink.tri(self, top + Vector2(-4, -8), top + Vector2(4, -8), top + Vector2(0, -3), col)
+	away.step(run, view, get_viewport_rect(), free_zone(), taken(), get_process_delta_time()); away.draw(self, m, aimed)
 	if run.human >= 0:                                    # own player outside the picture
 		var f := cam.unproject_position(view.chars[run.human].position + Vector3(0, 1, 0)); var v := get_viewport_rect().grow(-30)
 		if not v.has_point(f): var q := f.clamp(v.position, v.end); Ink.disc(self, q, 15, Kit.INK); Ink.disc(self, q, 11, Kit.GOLD)

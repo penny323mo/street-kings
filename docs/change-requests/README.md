@@ -66,3 +66,4 @@ R1 原文保存在 commit `736e7ed`。以下同樣全部 **PROPOSED**。
 | CR-052 | [兩隊穿隊衫，一眼分到敵我](CR-052-TEAM-KITS.md)（狀態：已實作，rc.32，待 Owner 確認） | ART、UI | 只加粗腳下的圈，或加彩色輪廓：人群重疊時仍然分不到，輪廓亦令人物變濁 | 只改畫面，不改模擬；自創角色選的球衣顏色只在練習和選單出現 | 新增 `tests/team_kits.gd` |
 | CR-053 | [傳球前看到會傳給誰](CR-053-PASS-MARK.md)（狀態：已實作，rc.33，待 Owner 確認） | UI、PASS | 只在傳出後才看到對象 | 模擬行為不變，只抽出共用函數 | 新增 `tests/pass_mark.gd` |
 | CR-054 | [網絡差也載入到](CR-054-POOR-NETWORK.md)（狀態：已實作，rc.34，待 Owner 確認） | WEB、PERF | 只改進度條的文字：斷線仍要由頭下載 | 只改網頁載入，不改遊戲；網站多放一份分件，舊瀏覽器用原檔 | 新增 `tests/loader.mjs` |
+| CR-055 | [出了畫面的隊友](CR-055-AWAY-TAGS.md)（狀態：已實作，rc.36，待 Owner 確認） | UI | 把鏡頭拉遠：人會太小 | 只改畫面提示，不改規則；大招特寫時不再有標記浮在臉上 | 新增 `tests/away_tags.gd` |
