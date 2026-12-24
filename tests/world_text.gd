@@ -40,9 +40,10 @@ func look_at_it(what: String) -> void:
 		seen += 1; var it: CanvasItem = t.c; var r: Rect2 = it.get_global_transform() * (t.r as Rect2); var at := "%s: \"%s\"" % [what, t.s]
 		ok(t.size >= Kit.SMALL, at + " is %d points small" % t.size); ok(t.max <= 0.0 or r.size.x <= t.max + 1.0, at + " needs %d, has room for %d" % [r.size.x, t.max])
 		if it is SlantButton: ok(r.size.x <= it.room() + 1.0 and it.get_global_rect().grow(1).encloses(r), at + " sticks out of its button")
-		elif it == map.card: ok(box.grow_side(SIDE_LEFT, -20).grow_side(SIDE_RIGHT, -12).encloses(r), at + " sticks out of the card by %s" % [r]); if r.end.y > low: low = r.end.y; lowest = t.s
+		elif it == map.card: ok(box.grow_side(SIDE_LEFT, -20).grow_side(SIDE_RIGHT, -12).encloses(r), at + " sticks out of the card by %s" % [r])
 		elif it == map.over and t.s in Places.LIST.map(func(p: Dictionary) -> String: return Places.title(p.id)): ok(r.size.x < 300.0, at + " is a plate %d wide" % r.size.x)
 		elif it == map.over: ok(Rect2(Vector2.ZERO, v).encloses(r), at + " leaves the screen")
+		if it == map.card and r.end.y > low: low = r.end.y; lowest = t.s
 	ok(low < top + 1.0, "%s: \"%s\" ends at %d, the buttons begin at %d" % [what, lowest, low, top])
 	if map.about != null and is_instance_valid(map.about) and map.about.is_inside_tree(): ok(map.about.get_combined_minimum_size().x <= box.size.x - 60.0, what + ": the text about the place is too wide")
 	for a in spy: for b in spy: if a.c == map.card and b.c == map.card and a.s < b.s: ok(not (a.r as Rect2).grow(-1.5).intersects((b.r as Rect2).grow(-1.5)), "%s: \"%s\" lies on \"%s\"" % [what, a.s, b.s])
@@ -55,7 +56,7 @@ func _all() -> void:
 		Tx.set_lang(l)
 		for n: String in ["new", "mid", "ready", "king", "full"]:
 			if map: map.queue_free(); await frames(2)
-			map = WorldMap.new(); root.add_child(map); map.setup("imani" if n != "new" else "lok", state(n, "imani" if n != "new" else "lok")); map.intro = 1.0; map.set_process(false); await frames(1)
+			WorldMap.walk = true; map = WorldMap.new(); root.add_child(map); map.setup("imani" if n != "new" else "lok", state(n, "imani" if n != "new" else "lok")); map.intro = 1.0; map.set_process(false); await frames(1)
 			for id: String in Places.ids(): map.at = id; map.pos = map._node_at(id); map.focus = map.pos; map.look = id; map._aim(1.0); map._card(); await look_at_it("%s %s %s" % [l, n, id])
 			for h: String in ["keys", "pad", "touch"]: map.device = h; map.hint_t = 0.0; map.walked = false; await look_at_it("%s hint %s" % [l, h])
 			map.device = ""; map.said = {"s": Wx.s("map.new", [Places.title("kuniam")]), "t": 0.0}; await look_at_it(l + " news")

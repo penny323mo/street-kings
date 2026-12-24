@@ -31,6 +31,10 @@ static func mend(raw: Variant, who := "lok") -> Dictionary:
 	if r.get("fit") is String and r.fit in fits(d): d.fit = r.fit
 	if not is_open(d, d.at): d.at = "tapseac"
 	return d
+## The journey of one character out of the save, begun when there is none.
+static func of(saved: Dictionary, who: String) -> Dictionary:
+	if not saved.by.has(who): saved.by[who] = fresh(who)
+	return saved.by[who]
 static func key(place: String, sport: String) -> String: return place + "/" + sport
 static func _key_ok(k: String) -> bool: var a := k.split("/"); return a.size() == 2 and Places.has(a[0]) and Places.has_sport(a[0], a[1])
 
