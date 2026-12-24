@@ -43,6 +43,7 @@ var asked := {}                            # the gang that asks him now
 var talking := ""                          # the neighbour he talks to
 var chats := {}                            # who -> how many times he has been spoken to, so that nobody says the same twice running
 var with_ball := false
+var thin := Thin.new()                     # whoever stands right before the lens is not drawn
 var kings: Array = []                      # the king of the ground, one for each sport, like a gang of one; none where he is one of today's three
 static var came := ""                      # how he gets here, "bus": told by the map, read once by the next setup()
 var fade := 0.0                            # the picture comes up after a ride
@@ -74,7 +75,7 @@ func setup(who_: String, place_: String, spawn := "", progress := {}) -> Explore
 	for l: FbLod in view.lods: if l.shade != null: l.shade.mesh = _one(view.chars[0].head.id, l.shade.mesh)
 	_far_hoop()
 	hoop_casts = view.hoop.find_children("*", "MeshInstance3D", true, false).filter(func(m: MeshInstance3D) -> bool: return m.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_ON); if d.fit != "own": view.chars[0].body_mat.set_shader_parameter("kit", Journey.kit(d))          # the outfit he has earned; in a match he wears the kit of his team
-	_crew(); _overlay(); var by := came if street.plan.spawn.has(came) else ""; came = ""; if by != "": spawn = by; fade = 1.0; d.at = place; if scene is GroundScene: (scene as GroundScene).bring(place)
+	thin.add([scene.people] as Array[ShaderMaterial]); _crew(); _overlay(); var by := came if street.plan.spawn.has(came) else ""; came = ""; if by != "": spawn = by; fade = 1.0; d.at = place; if scene is GroundScene: (scene as GroundScene).bring(place)
 	var s: Dictionary = d.street.get(place, {}); if spawn != "" or s.is_empty() or not restore(s): var a: Array = street.plan.spawn.get(spawn, street.plan.spawn[""]); _stand(Vector2(a[0], a[1]), a[2], a[2])
 	for g: Dictionary in gangs + kings: _gang_step(g, 0.0)
 	device = "touch" if DisplayServer.is_touchscreen_available() or Main.inst != null and Main.inst.input.device == "touch" else ""; if Main.inst != null: Main.inst.sound.bind(run)
@@ -106,7 +107,7 @@ func _gang(sport: String, offer: Dictionary, ids: Array, spots: Array) -> Dictio
 	for i in m.players.size():
 		var s: Array = spots[i]; var c := CharModel.new().build(ids[i]); c.dress(1); add_child(c)          # the kit of the other side: who waits for a game is seen from afar
 		c.rim(_rim(), 0.75); var p := m.players[i]; p.pos = Vector2(s[0], s[1]); p.was = p.pos; p.vel = Vector2.ZERO; p.face = s[2]
-		g.men.append({"model": c, "anim": Animator.new(c), "p": p, "home": float(s[2]), "late": 0.0, "ink": false}); street.add_round(s[0], s[1], 0.34); _lighten(c)
+		g.men.append({"model": c, "anim": Animator.new(c), "p": p, "home": float(s[2]), "late": 0.0, "ink": false}); street.add_round(s[0], s[1], 0.34); _lighten(c); thin.add(Thin.body(c))
 	g.blob = _patches(spots); return g
 ## The dark patches under the feet of the three, in one piece: they stand still.
 func _patches(at: Array) -> MeshInstance3D:
@@ -142,6 +143,7 @@ static func _one(id: String, m: Mesh) -> Mesh:
 	for k in Mesh.ARRAY_MAX: if not k in [Mesh.ARRAY_VERTEX, Mesh.ARRAY_NORMAL, Mesh.ARRAY_BONES, Mesh.ARRAY_WEIGHTS, Mesh.ARRAY_INDEX]: out[k] = null
 	var one := ArrayMesh.new(); one.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, out, [], {}, how); _shades[id] = one; return one
 func _crew_step(dt: float) -> void:
+	thin.step(view.cam.position, view.chars[0].position)
 	for g: Dictionary in gangs + kings: _gang_step(g, dt)
 	var plain: bool = AutoQuality.rung < 3 or gangs.any(func(g: Dictionary) -> bool: return g.fine); stage.simple(plain or me().pos.y > 24.0); scene.lod.step(view.cam.position, plain); if scene.blocks != null: scene.blocks.step(view.cam.position)
 	var off := view.cam.position.distance_to(view.hoop.global_position); var casts := off < 13.0          # with somebody close by the crowd at the court is the plain one
