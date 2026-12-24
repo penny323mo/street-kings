@@ -46,11 +46,11 @@ def cat(a, x, y, s, c, line='#1b1a2b'):                                 # the ca
     a = ink(a, lambda d: [E_(d, u, -.12, .24, 1.1) for u in (-.42, .42)], '#f7e98a'); a = ink(a, lambda d: ([E_(d, u, -.12, .08, 2.4) for u in (-.42, .42)], E_(d, 0, .16, .09, .7), [d.line([(x * 2, (y + .20 * s) * 2), ((x + m * .1 * s) * 2, (y + .34 * s) * 2), ((x + m * .32 * s) * 2, (y + .26 * s) * 2)], fill=255, width=int(s * .1)) for m in (-1, 1)], [d.line([((x + m * .6 * s) * 2, (y + (.12 + k * .16) * s) * 2), ((x + m * 1.5 * s) * 2, (y + (.02 + k * .26) * s) * 2)], fill=255, width=int(s * .07)) for m in (-1, 1) for k in (0, 1)]), line); return a
 def tag(a, text, x, y, size, c, seed, w=.5): m = np.max(letters(text, x, y, size, seed, .86, 9), 0); return over(a, rgb(c), np.asarray(Image.fromarray((m * 255).astype('u1')).filter(ImageFilter.GaussianBlur(1.1))).astype('f4') / 255 * .92)
 def steel(base, seed, k=.05): return np.broadcast_to(rgb(base), (H, W, 3)) * (1 + noise((H, W), 1.5, seed) * k)[..., None]
-def age(a, seed, marks=90, rust='#8a4c2c'):                              # kicks, prints of the ball, grey shoes along the foot, rust under every bolt, the joints of the panels
+def age(a, seed, marks=90, rust='#8a4c2c', new=0.):                              # kicks, prints of the ball, grey shoes along the foot, rust under every bolt, the joints of the panels
     g = np.random.default_rng(seed); yy, x_ = np.mgrid[0:H, 0:W]; y = yy % PH; x = x_ % PW
     def prints(d):
         for _ in range(marks): u, v, r = g.uniform(0, W), g.integers(0, 4) * PH + PH - abs(g.normal(0, 90)) - 20, g.uniform(20, 26); t = g.uniform(0, 360); d.arc([2 * (u - r), 2 * (v - r), 2 * (u + r), 2 * (v + r)], t, t + g.uniform(60, 300), fill=int(g.uniform(50, 150)), width=int(g.uniform(4, 13)))
-    a = ink(a, prints, '#2a2a30', 1.6, .55); n = noise((H, W), 1.3, seed + 1, 6); foot = np.clip((y - PH * .74) / (PH * .26), 0, 1) ** 1.3; a = over(a, rgb('#4a4740'), np.clip(foot * (.42 + .22 * n), 0, .8)); chip = step(n + foot * 1.4 + (y < 12) * .8, 2.35, 2.45); a = over(a, rgb('#a9a69b'), chip * .85)
+    a = ink(a, prints, '#2a2a30', 1.6, .55); n = noise((H, W), 1.3, seed + 1, 6); foot = np.clip((y - PH * .74) / (PH * .26), 0, 1) ** 1.3; a = over(a, rgb('#4a4740'), np.clip(foot * (.42 + .22 * n), 0, .8)); chip = step(n + foot * 1.4 + (y < 12) * .8 - new, 2.35, 2.45); a = over(a, rgb('#a9a69b'), chip * .85)
     run = np.zeros((H, W), 'f4')
     for bx in (22, PW - 22):
         for by in (26, PH * .52, PH - 34): m = np.exp(-(((x - bx) / 5.) ** 2)) * step(y, by, by + 6) * np.exp(-np.maximum(y - by, 0) / g.uniform(16, 38)); run = np.maximum(run, m); d = np.hypot(x - bx, y - by); a = over(a, rgb('#c9c7bd'), np.clip(6.2 - d, 0, 1)); a = over(a, rgb('#3c3a38'), np.clip(1.6 - abs(d - 6.4), 0, 1) * .8)
@@ -81,5 +81,31 @@ def tapseac():
     a = piece(a, 'STREET', 580, 640, 158, 55, '#fbf0d8', '#e08a4a', latin=True, tilt=4); a = lotus(a, 250, 730, 110, '#e39a4a', '#fff2d6'); a = piece(a, '3v3', 1560, 642, 178, 56, '#f4c95c', '#c03b3c')
     a = piece(a, '友誼', 330, 896, 190, 57, '#a7d3bd', '#2b6a9a'); a = cat(a, 1660, 910, 58, '#d98a4a'); a = ball(a, 150, 896, 56, wings='#c93f3a'); a = piece(a, 'OLÉ', 1070, 896, 180, 58, '#ffd98a', '#c93f3a', latin=True); a = crown(a, 1890, 890, 54, '#2c56a8')
     save(age(a, 44, rust='#7a4a2e'), 'tapseac', 80)
-ALL = dict(areia=areia, tapseac=tapseac)
+def sea(a, y0, h_, cols, foam='#dfe9ee', seed=0):                        # long waves over a whole row of panels: bands of blue, each with a crest that rolls
+    x = np.arange(W); yy = np.arange(H)[:, None]; row = (yy >= y0) & (yy < y0 + PH)
+    for i, c in enumerate(cols):
+        t = x / W * 2 * np.pi; y = y0 + h_ * (.30 + .24 * i) + 15 * np.sin(t * (4 + i) + seed + i * 2.1) + 8 * np.sin(t * (9 - i) + i + seed); m = np.clip((yy - y) + .5, 0, 1) * row; a = over(a, rgb(c), m); a = over(a, rgb(foam), np.clip(3.4 - np.abs(yy - y - 2), 0, 1) * row * (.75 - .18 * i))
+    return a
+def gull(a, x, y, s, c='#f6f2e6', line='#14243c'):
+    for w, col in ((s * .30, line), (s * .16, c)): a = spray(a, curve([(x - s * 1.5, y - s * .30), (x - s * .75, y - s * .72), (x, y), (x + s * .75, y - s * .72), (x + s * 1.5, y - s * .30)]), col, int(w), 1, .8)
+    return a
+def fish(a, x, y, s, c0, c1, line='#14243c'):
+    t = np.linspace(0, 2 * np.pi, 40); P = [((x + 1.25 * s * math.cos(q)) * 2, (y + .62 * s * math.sin(q) * (1 - .18 * math.cos(q))) * 2) for q in t]; T_ = [((x + u * s) * 2, (y + v * s) * 2) for u, v in ((-1.05, 0), (-1.95, -.66), (-1.72, 0), (-1.95, .66))]
+    a = ink(a, lambda d: [(d.polygon(q, fill=255), d.line(q + q[:1], fill=255, width=int(s * .30), joint='curve')) for q in (T_, P)], line); a = ink(a, lambda d: d.polygon(T_, fill=255), c1); a = ink(a, lambda d: d.polygon(P, fill=255), c0); a = ink(a, lambda d: [d.arc([(x + (k - .55) * s) * 2, (y - .52 * s) * 2, (x + (k + .15) * s) * 2, (y + .52 * s) * 2], -62, 62, fill=255, width=int(s * .16)) for k in (.05, -.42)], c1)
+    return ink(a, lambda d: d.ellipse([(x + .72 * s) * 2, (y - .26 * s) * 2, (x + .94 * s) * 2, (y - .04 * s) * 2], fill=255), line)
+def span(a, x0, x1, y, s, c, line='#14243c'):                             # the bridge outside: a deck with its hump, crosses under it
+    f = lambda x: y - s * 1.0 * math.exp(-((x - (x0 + x1) / 2) / (s * 1.5)) ** 2); X = np.linspace(x0, x1, 60); D_ = [(x, f(x)) for x in X]
+    for w, col in ((9, line), (4, c)):
+        a = ink(a, lambda d: ([d.line([(p * 2, f(p) * 2), (p * 2, (y + s) * 2)], fill=255, width=w * 2) for p in np.arange(x0 + s * .4, x1, s * .95)], [d.line([(p * 2, (f(p) + 6) * 2), ((p + g * s * .32) * 2, (y + s) * 2)], fill=255, width=w) for p in np.arange(x0 + s * .4, x1, s * .95) for g in (-1, 1)]), col); a = ink(a, lambda d: d.line([(p * 2, q * 2) for p, q in D_], fill=255, width=(w + 6) * 2, joint='curve'), col)
+    return a
+def southshore():
+    """Night blue with the sea running through all of it; letters in coral, cream and lamp yellow. The ball is white: nothing on these boards is a large white field."""
+    a = steel('#24466e', 81, .035)
+    for j, s in enumerate((.3, 1.9, 3.4, 5.0)): a = sea(a, j * PH, PH, ['#2b5f8c', '#1f7394', '#19506f'], seed=s)
+    a = piece(a, '南岸', 270, 132, 214, 91, '#fbe6c8', '#e2604e'); a = ball(a, 830, 126, 58, wings='#ffd27a'); a = piece(a, 'SOUTH SHORE', 1040, 128, 118, 92, '#ffe3a0', '#ef8a4a', latin=True, tilt=4); a = gull(a, 1690, 96, 52); a = gull(a, 1800, 160, 34); a = lotus(a, 1920, 205, 112, '#e2806e', '#fbeadd')
+    a = fish(a, 176, 396, 74, '#ef8a4a', '#ffd27a'); a = piece(a, 'GOLO', 566, 384, 178, 93, '#ffd27a', '#e2604e', latin=True); a = piece(a, '自由波', 1010, 386, 176, 94, '#fbe6c8', '#4fb39a'); a = ball(a, 1760, 384, 54); a = crown(a, 1930, 390, 46, '#ffd27a')
+    a = span(a, 60, 470, 640, 82, '#e9dcc4'); a = piece(a, 'MARÉ', 590, 640, 168, 95, '#8fe0d0', '#2c86a8', latin=True, tilt=4); a = gull(a, 1120, 610, 48); a = gull(a, 1230, 664, 32); a = piece(a, '3v3', 1560, 642, 178, 96, '#ffd27a', '#ef6a4a')
+    a = piece(a, '入波', 330, 896, 190, 97, '#a9e6da', '#2f7fb4'); a = cat(a, 1660, 910, 58, '#ef9a5a'); a = fish(a, 160, 892, 56, '#4fb39a', '#fbe6c8'); a = piece(a, 'OLÉ', 1070, 902, 168, 98, '#fbe6c8', '#e2604e', latin=True); a = crown(a, 1890, 890, 54, '#e2604e')
+    save(age(a, 84, 46, rust='#5d5250', new=1.3), 'southshore', 80)
+ALL = dict(areia=areia, tapseac=tapseac, southshore=southshore)
 if __name__ == '__main__': [ALL[k]() for k in sys.argv[1:] or ALL]

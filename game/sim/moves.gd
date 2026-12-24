@@ -84,9 +84,9 @@ static func _begin(m: MatchSim, p: PlayerSim, r: Dictionary) -> void:
 			p.start(Act.SHOT, {"wait": true, "k": r.k, "at": m.tick, "new": true, "assist": keep, "feet": p.pos, "fin": "shot" if r.get("step", false) else finish_kind(m, p, 0.12), "step": r.get("step", false)})
 		"pass":
 			if not has: reject(m, p, "NO_BALL"); return
-			var to: int = r.to if r.to >= 0 else pick_receiver(m, p, r.dir)
+			var aim := pass_aim(m, p, r.dir, r.to, r.kind); var to: int = aim[0]
 			if to < 0: reject(m, p, "NO_TARGET"); return
-			if p.id == m.human_id and r.kind < 2: var up := oop_man(m, p); if up >= 0 and (up == to or r.dir.length() < 0.3): to = up; r.kind = 3          # the button says so
+			r.kind = aim[1]
 			p.start(Act.PASS, {"wait": true, "k": r.k, "at": m.tick, "new": true, "to": to, "kind": r.kind})
 		"skill":
 			if not has or m.bstate == B.HELD and m.dribble_used: reject(m, p, "NO_DRIBBLE"); return
@@ -121,6 +121,11 @@ static func put_back(m: MatchSim, p: PlayerSim) -> void:
 	else: inf["rel"] = go + r
 	p.act = Act.DUNK if slam else Act.LAYUP; p.t = go; p.act_len = go + 60; p.info = inf; m.hold_blend = r - 2; m.dribble_used = true; m.emit("PUTBACK", p.id, {"slam": slam})
 
+## [who gets the ball if he passes now, kind of pass]: the mark over the team-mate asks the same (CR-053).
+static func pass_aim(m: MatchSim, p: PlayerSim, dir: Vector2, to := -1, kind := 0) -> Array:
+	if to < 0: to = pick_receiver(m, p, dir)
+	if to >= 0 and p.id == m.human_id and kind < 2: var up := oop_man(m, p); if up >= 0 and (up == to or dir.length() < 0.3): return [up, 3]          # the button says so
+	return [to, kind]
 ## Best team-mate in the stick direction; without a direction the most open one.
 static func pick_receiver(m: MatchSim, p: PlayerSim, dir: Vector2) -> int:
 	var best := -1; var bs := -1e9

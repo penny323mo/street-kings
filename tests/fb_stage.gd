@@ -3,8 +3,8 @@ extends SceneTree
 ## Measures, names, budget, the net that answers the ball, boards that give way, the near side that never blocks the view.
 const TRIS := 90000                                       # everything a pitch has, seen or not. The basketball court "macau" draws 161,117 with its hoop (measured 2026-12-24 with tests/shot_stage.gd on a Mac), but here six players run about
 const DRAWS := 14
-const BYTES := 2411724                                    # 2.3 MB for one pitch: three of them have to fit under the 25 MB of the whole game
-const STG := 2 * 1024 * 1024
+const BYTES := 1835008                                    # 1.75 MB for one pitch: all of them have to fit under the 25 MB of the whole game
+const STG := 1024 * 1024
 const STRAY := 12                                         # a grain of the jpeg, never a patch: the smallest one that was wrong had 240
 var bad := 0
 func ok(c: bool, t: String) -> void:
@@ -12,6 +12,7 @@ func ok(c: bool, t: String) -> void:
 func _initialize() -> void: _go.call_deferred()
 func _go() -> void:
 	for id: String in FbStage.PITCHES: await _pitch(id)
+	for f: String in ["env/macau", "env/harbor", "env/rooftop", "world/map"] + FbStage.PITCHES.keys().map(func(k: String) -> String: return "fb/" + k): _file(f)
 	ok(FbStage.has("areia") and not FbStage.has("nowhere"), "has() knows the pitches")
 	print("fb_stage ", "PASS" if bad == 0 else "FAIL (%d)" % bad); quit(0 if bad == 0 else 1)
 func _tris(m: Mesh) -> int:
@@ -20,12 +21,15 @@ func _tris(m: Mesh) -> int:
 	return n
 func _pitch(id: String) -> void:
 	for l: String in ["zh", "en"]: ok(FbStage.title(id, l) != "" and FbStage.subtitle(id, l) != "", "%s: name in %s: %s, %s" % [id, l, FbStage.title(id, l), FbStage.subtitle(id, l)])
+	ok(Places.has(id) and Places.by_id(id).pitch == id and Places.built(id, "football") and FbStage.title(id, "zh") == Places.by_id(id).name[0], "%s: a place of the map, which knows this pitch and gives it its name" % id)
 	var st := FbStage.new(); root.add_child(st); ok(st.build(id) == st and st is Stage and st.is_in_group("stage"), "%s: built, and the picture levels find it" % id)
+	ok(FbStage.rim() == FbStage.PITCHES[id].rim, "%s: players get the rim light of this pitch" % id)
 	# the baked place was made for the measures of today
-	var b := FileAccess.get_file_as_bytes("res://assets/fb/%s.stg" % id); b = b.slice(8).decompress(b.decode_u32(4), FileAccess.COMPRESSION_GZIP); var hd: Dictionary = JSON.parse_string(b.slice(4, 4 + b.decode_u32(0)).get_string_from_utf8()); var P: Dictionary = hd.pitch
+	var hd := Stg.head("res://assets/fb/%s.stg" % id); var P: Dictionary = hd.pitch
 	var same := true; var now := {"HALF_L": FbPitch.HALF_L, "HALF_W": FbPitch.HALF_W, "GOAL_W": FbPitch.GOAL_W, "GOAL_H": FbPitch.GOAL_H, "GOAL_D": FbPitch.GOAL_D, "POST": FbPitch.POST, "BOARD_H": FbPitch.BOARD_H, "CAGE_H": FbPitch.CAGE_H, "R": FbPitch.R}
 	for k: String in now: if absf(float(P.get(k, -1.0)) - float(now[k])) > 1e-6: same = false; print("     ", k, " ", P.get(k), " in the assets, ", now[k], " in FbPitch")
 	ok(same, "%s: assets were built for the measures in FbPitch" % id)
+	var sn: Array = hd.get("sun", [0, 0, 0]); ok(Vector3(sn[0], sn[1], sn[2]).distance_to(FbStage._key(FbStage.PITCHES[id])) < 0.002, "%s: walls and players have the same sun" % id)
 	var fl := FbStage.tex("floor_%s.jpg" % id); var want := (FbPitch.HALF_L + FbStage.EDGE) / (FbPitch.HALF_W + FbStage.EDGE); ok(absf(float(fl.get_width()) / fl.get_height() - want) < 0.003, "%s: the floor picture has the shape of the floor" % id)
 	_paint(id, fl)
 	# nobody stands on the pitch or in a goal, everybody has a head over the ground
@@ -36,7 +40,7 @@ func _pitch(id: String) -> void:
 	for c in st.find_children("*", "MeshInstance3D", true, false): n += _tris((c as MeshInstance3D).mesh); d += 1
 	ok(n <= TRIS and d <= DRAWS, "%s: %d triangles in %d meshes, at most %d in %d" % [id, n, d, TRIS, DRAWS])
 	var sz := 0; for f in DirAccess.get_files_at("res://assets/fb"): if not f.ends_with(".import") and id in f: sz += FileAccess.get_file_as_bytes("res://assets/fb/" + f).size()
-	var stg := FileAccess.get_file_as_bytes("res://assets/fb/%s.stg" % id).size(); ok(sz <= BYTES and stg <= STG, "%s: files of its own %.2f MB, at most 2.30; the place itself %.2f MB, at most 2" % [id, sz / 1048576.0, stg / 1048576.0])
+	var stg := FileAccess.get_file_as_bytes("res://assets/fb/%s.stg" % id).size(); ok(sz <= BYTES and stg <= STG, "%s: files of its own %.2f MB, at most 1.75; the place itself %.2f MB, at most 1" % [id, sz / 1048576.0, stg / 1048576.0])
 	for c in st.find_children("*", "GeometryInstance3D", true, false): if (c as GeometryInstance3D).cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_OFF: ok(false, "%s: %s casts a shadow: the standing shadows are painted" % [id, c.name])
 	var full := _tris(st.people.mesh); st.simple(true); var few := _tris(st.people.mesh); st.simple(false); ok(few < full * 0.75 and _tris(st.people.mesh) == full, "%s: simple people %d of %d triangles, and back" % [id, few, full])
 	await _net(st, id); await _cage(st, id)
@@ -44,6 +48,18 @@ func _pitch(id: String) -> void:
 	for e: Dictionary in [{"type": "GOAL", "team": 0}, {"type": "WALL"}, {"type": "POST", "v": 9.0}, {"type": "NET", "v": 12.0}, {"type": "WALL", "pos": Vector2(3, 7.5), "v": 9.0}, {"type": "SOMETHING"}, {}]: st.event(e)
 	ok(st.beat >= 0.99, "%s: a goal brings everybody to their feet" % id); st._process(4.0); ok(st.beat < 0.1, "%s: and they sit down again" % id)
 	st.free()
+## Every baked place opens (stg.gd): no number is lost on the way, every corner exists, and everybody in the crowd has a normal of length one for both of their poses.
+func _file(f: String) -> void:
+	var m := Stg.open("res://assets/%s.stg" % f); var wrong := []; var points := 0
+	for k: String in m:
+		if not m[k] is ArrayMesh: continue
+		var a := (m[k] as ArrayMesh).surface_get_arrays(0); var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]; points += v.size(); var ix: Array = Array(a[Mesh.ARRAY_INDEX]); if ix.min() < 0 or ix.max() >= v.size() or m.has(k + "_lo") and Array(m[k + "_lo"]).max() >= v.size(): wrong.append(k + " corners")
+		if not (m[k] as ArrayMesh).get_aabb().is_finite() or (m[k] as ArrayMesh).get_aabb().get_longest_axis_size() > 1000.0: wrong.append(k + " size")
+		if k != "crowd": continue
+		var n: PackedVector3Array = a[Mesh.ARRAY_NORMAL]; var c: PackedFloat32Array = a[Mesh.ARRAY_CUSTOM0]; var odd := 0; if c.size() != v.size() * 4: wrong.append("poses"); continue
+		for i in v.size(): var w := int(c[i * 4 + 3]); var q := (Vector3(w >> 14, w >> 7 & 127, w & 127) - Vector3.ONE * 64.0) / 60.0; odd += int(absf(q.length() - 1.0) > 0.12 or absf(n[i].length() - 1.0) > 0.05)
+		if odd: wrong.append("%d normals of people" % odd)
+	ok(points > 5000 and wrong.is_empty(), "%s: file opens, %d points %s" % [f, points, wrong if wrong else ""])
 ## The paint of the goal areas ends at their line, on both sides: a patch of it once stuck out into the ground. Read from the picture as it ships. Both paints are measured in the picture (the middle value of many places, so wear does not count).
 ## Between the two there is a straight line of mixtures; a pixel has the area's paint when it lies in the far part of that line and close to it. The line of the area itself is drawn by the shader over the border, so its width is left out.
 const AREA := 4.0                                         # "marks" in fb_floor.gdshader and dee() in fb_floor.py

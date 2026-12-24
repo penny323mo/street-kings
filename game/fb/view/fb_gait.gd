@@ -7,6 +7,7 @@ var tune := 1.0                              # stride rate against the natural o
 var model: CharModel                         # with it, his shoes keep out of the ball
 var bp := Vector3(0, -9, 0)                  # the ball
 var hit := {}                                # the touch that comes: k, left (s to it), at (ankle, world), q, v (of the foot, world), d (the way the ball goes), out (its speed then)
+var next := {}                               # the same touch as soon as it is known: k, left, d
 var after := {}                              # the foot that has just played it, on its way down: k, from, q, s (how far it goes on), d, t, len
 func pace(v: float, height: float) -> float: return super(v, height) * tune
 
@@ -38,6 +39,9 @@ func follow(sole: Array, clip: Array[Quaternion], phase: float, pos: Vector3, v:
 		var k: int = after.k; after.t += dt; var u := clampf(after.t / after.len, 0.0, 1.0); var flat := Quaternion(Vector3.UP, face)
 		var e := maxf(minf(u, 0.92) - 0.35, 0.0); var to: Vector3 = (after.from as Vector3) + (after.v as Vector3) * float(after.len) * (minf(u, 0.35) + e - e * e / 1.14); to.y = lerpf(after.from.y, pos.y + ah, smoothstep(0.0, 0.92, u)); _put(k, to, (after.q as Quaternion).slerp(flat, smoothstep(0.1, 0.95, u)), pos, ah)
 		if model: at[k] = FbFoot.behind(model, k, at[k], rot[k], bp, after.d); seen[k] = at[k] - pos
-	if model: for k in 2: if not down[k] and k != hit.get("k", -1) and k != after.get("k", -1): at[k] = FbFoot.out(model, k, at[k], rot[k], bp, pos.y); seen[k] = at[k] - pos          # and nobody swings a foot through a ball
+	if model and not next.is_empty() and next.left > 0.012 and next.left < 0.36 and not down[next.k]:          # the one that is going to play it stays behind it from the start of that swing
+		var h: int = next.k; if (at[h] - bp).dot(next.d) < 0.12: at[h] = FbFoot.behind(model, h, at[h], rot[h], bp, next.d)
+		at[h] = FbFoot.out(model, h, at[h], rot[h], bp, pos.y); seen[h] = at[h] - pos
+	if model: for k in 2: if not down[k] and k != after.get("k", -1): at[k] = FbFoot.out(model, k, at[k], rot[k], bp, pos.y); seen[k] = at[k] - pos          # and nobody swings a foot through a ball
 func _put(k: int, a: Vector3, q: Quaternion, pos: Vector3, ah: float) -> void:
 	var toe := q * Vector3(0, -ah, BALL + 0.06); var heel := q * Vector3(0, -ah, HEEL); a.y = maxf(a.y, pos.y - minf(toe.y, heel.y) + 0.012); at[k] = a; rot[k] = q; seen[k] = a - pos

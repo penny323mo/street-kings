@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-24 09:47 UTC+8",
+ "updated": "2026-12-24 12:05 UTC+8",
  "phase": 7,
  "first_commit": "2026-12-22T07:13:01+08:00",
  "requirements": {
@@ -17,11 +17,11 @@
  "built_awaiting_people_or_device": 24,
  "partly_met": 22,
  "open": 1,
- "task": "籃球 rc.29 上線；足球 alpha.1 本機可玩；澳門地圖準備放入籃球版",
- "next": "籃球：rc.30 澳門地圖；足球：減重、鏡頭、開波，然後公開測試連結",
+ "task": "籃球 rc.31 上線；足球 alpha.2 跑完整測試；自由模式做塔石街景",
+ "next": "足球最高難度防守，然後公開試玩連結；籃球 KI-82、KI-81",
  "blockers": "iPhone 真機；Xcode；真人測試",
- "reported": "2026-12-24 09:56",
- "next_report": "2026-12-24 10:26",
- "build": "v1.0.0-rc.29",
- "commit": "aadfadb"
+ "reported": "2026-12-24 12:05",
+ "next_report": "2026-12-24 12:35",
+ "build": "v1.0.0-rc.31",
+ "commit": "6cb61f5"
 }

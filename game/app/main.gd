@@ -7,6 +7,8 @@ var view: MatchView
 var stage: Stage
 var fb: FbMatch                          # the football match on the screen, null in basketball (ADR-017)
 var map: WorldMap                        # the map of Macau while it is on the screen (CR-050)
+var street: Explore                          # while he walks about in the street of a place (docs/27)
+var on_foot := ""                            # the place he walks in: matches lead back there
 var hud: Hud
 var touch: TouchControls
 var input := PlayerInput.new()
@@ -31,7 +33,7 @@ var cap_told := false                      # the tip about the device's frame li
 var hide_cb: JavaScriptObject               # must stay referenced, or the page calls into nothing
 
 func _ready() -> void:
-	inst = self; process_mode = PROCESS_MODE_ALWAYS
+	inst = self; process_mode = PROCESS_MODE_ALWAYS; WorldMap.walk = true
 	SaveGame.load_all()
 	get_tree().auto_accept_quit = true; get_tree().quit_on_go_back = false
 	add_child(sound); add_child(input); add_child(layer)
@@ -61,7 +63,7 @@ func apply_settings() -> void:
 func _clear() -> void:
 	Engine.time_scale = 1.0; slow_t = 0.0
 	if world: world.queue_free(); world = null
-	run = null; view = null; coach = null; map = null; fb = null; sound.run = null; hud.run = null; hud.pops.clear(); hud.tags.clear(); hud.timing = {}; hud.hint = ""; over_t = -1.0
+	run = null; view = null; coach = null; map = null; street = null; fb = null; sound.run = null; hud.run = null; hud.pops.clear(); hud.tags.clear(); hud.timing = {}; hud.hint = ""; over_t = -1.0
 
 func _build(home: Array, away: Array, levels: Array, seed_: int, opts: Dictionary, court: String) -> void:
 	_clear()
@@ -74,11 +76,18 @@ func _build(home: Array, away: Array, levels: Array, seed_: int, opts: Dictionar
 
 ## The map of Macau: the character walks from court to court and starts his matches there.
 func open_map(who: String) -> void:
+	if on_foot != "": open_street(on_foot, who); return
 	paused = false; get_tree().paused = false; _clear(); demo = false; show_rec = null; cfg = {}; hud.visible = false; touch.visible = false
 	var W: Dictionary = SaveGame.data.world; W.me = who; SaveGame.data.last.me = who
 	world = Node3D.new(); add_child(world); move_child(world, 0); map = WorldMap.new(); world.add_child(map); map.setup(who, Journey.of(W, who))
 	map.play.connect(func(c: Dictionary) -> void: SaveGame.store(); sound.play("ui_ok", 0.6); start_match(c)); map.closed.connect(func() -> void: SaveGame.store(); to_menu())
-	sound.play_music("menu"); sound.ambience(false); screens.go("none")
+	map.explore.connect(open_street); sound.play_music("menu"); sound.ambience(false); screens.go("none")
+## Free roam: he walks through the street, takes a ball, talks, and starts his matches with those who wait there. A match leads back to the same spot.
+func open_street(place: String, who: String) -> void:
+	paused = false; get_tree().paused = false; _clear(); demo = false; show_rec = null; cfg = {}; hud.visible = false; touch.visible = false; on_foot = place
+	var W: Dictionary = SaveGame.data.world; W.me = who; SaveGame.data.last.me = who; world = Node3D.new(); add_child(world); move_child(world, 0); street = Explore.new(); world.add_child(street); street.setup(who, place, "", Journey.of(W, who))
+	street.play.connect(func(c: Dictionary) -> void: SaveGame.store(); start_match(c)); street.map.connect(func() -> void: SaveGame.store(); on_foot = ""; open_map(who))
+	sound.play_music("menu"); sound.ambience(true); screens.go("none")
 
 func _demo() -> void:
 	demo = true; show_rec = null; cfg = {}
@@ -152,7 +161,7 @@ func _process(dt: float) -> void:
 	if SaveGame.failed: SaveGame.failed = false; screens.toast(Tx.s("save.failed"), 7.0, Kit.RED)
 	if show_rec: _show_tick(); return
 	if slow_t > 0.0: slow_t -= dt / Engine.time_scale; if slow_t <= 0.0: Engine.time_scale = 1.0
-	if fb or map: return                                 # football has its own overlay, buttons and end
+	if fb or map or street: return                                 # football has its own overlay, buttons and end
 	if demo and run and run.sim.phase == MatchSim.Phase.OVER: _demo()
 	if not demo and input.device == "touch" and not touch.visible: touch.visible = true
 	elif not demo and input.device != "touch" and touch.visible and not DisplayServer.is_touchscreen_available(): touch.visible = false
@@ -176,10 +185,10 @@ func _notification(w: int) -> void:
 	if w in [NOTIFICATION_APPLICATION_FOCUS_OUT, NOTIFICATION_WM_WINDOW_FOCUS_OUT, NOTIFICATION_APPLICATION_PAUSED, NOTIFICATION_WM_GO_BACK_REQUEST]: _page_hidden([])
 ## Phone calls, another window, another browser tab: the match waits. The argument is what a page callback passes.
 func _page_hidden(_a: Array) -> void:
-	if inst == self and screens and not demo and map == null and screens.current == "none" and not OS.has_feature("no_autopause"): pause()
+	if inst == self and screens and not demo and map == null and street == null and screens.current == "none" and not OS.has_feature("no_autopause"): pause()
 
 func pause() -> void:
-	if demo or map or over_t >= 0.0 or paused: return
+	if demo or map or street or over_t >= 0.0 or paused: return
 	paused = true; get_tree().paused = true; screens.go("pause")
 func resume() -> void:
 	paused = false; get_tree().paused = false; input.drop(); input.reset_clock(); touch.let_go(); if fb: fb.let_go()
@@ -211,4 +220,4 @@ func _show_tick() -> void:
 func end_highlights() -> void:
 	Engine.time_scale = 1.0; show_rec = null; _demo(); screens.go(show_ret, show_back)
 func to_menu() -> void:
-	paused = false; get_tree().paused = false; _demo(); screens.go("menu")
+	on_foot = ""; paused = false; get_tree().paused = false; _demo(); screens.go("menu")

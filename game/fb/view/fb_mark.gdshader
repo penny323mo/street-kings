@@ -5,17 +5,18 @@ render_mode unshaded, cull_disabled, depth_draw_never, shadows_disabled;
 varying vec2 q; varying flat float kind; varying flat float t; varying flat float s; varying vec4 col;
 void vertex() {
 	kind = INSTANCE_CUSTOM.x; t = INSTANCE_CUSTOM.y; s = INSTANCE_CUSTOM.z; q = UV * 2.0 - 1.0; col = COLOR; POSITION = PROJECTION_MATRIX * MODELVIEW_MATRIX * vec4(VERTEX, 1.0);          // written for all: a shader that sets it once sets it always
-	if (kind > 4.5) { vec3 at = MODEL_MATRIX[3].xyz; float z = length(MODEL_MATRIX[0].xyz); POSITION = PROJECTION_MATRIX * (VIEW_MATRIX * vec4(at, 1.0) + vec4(q.x * z, -q.y * z, 0.0, 0.0)); }
+	if (abs(kind - 5.0) < 0.5) { vec3 at = MODEL_MATRIX[3].xyz; float z = length(MODEL_MATRIX[0].xyz); POSITION = PROJECTION_MATRIX * (VIEW_MATRIX * vec4(at, 1.0) + vec4(q.x * z, -q.y * z, 0.0, 0.0)); }
 }
 float band(float r, float at, float w, float f) { return smoothstep(w + f, w - f * 0.2, abs(r - at)); }
 void fragment() {
 	float r = length(q), f = fwidth(r) + 1e-4, a = 0.0; vec3 c = col.rgb; float g = atan(q.y, q.x);
 	if (kind < 0.5) { a = pow(max(1.0 - r, 0.0), 1.3); }
-	else if (kind < 1.5) a = band(r, 0.86, 0.055, f);
+	else if (kind < 1.5) { float o = band(r, 0.90, 0.045, f), i = band(r, 0.795, 0.060, f); a = max(o, i); c = mix(c, s > 0.0 ? vec3(1.0) : vec3(0.16, 0.02, 0.03), abs(s) * step(i, o)); }          // s 1: white with the colour inside, as the kit of that team; s -1: a dark edge, so that red also shows on a red floor
 	else if (kind < 2.5) {                                    // mine: a full ring and a pointer the way he faces (+y of the quad)
 		float ring = band(r, 0.70, 0.055, f); vec2 z = vec2(abs(q.x), q.y - 0.80); float w = fwidth(q.y) + 1e-4; float tip = smoothstep(w, -w, max(z.x * 0.75 + z.y - 0.19, -z.y + z.x * 0.25)); a = max(ring, tip); c = mix(c, vec3(1.0), 0.35 * tip); }
 	else if (kind < 3.5) { float d = abs(fract((g + t) / TAU * 8.0) - 0.5) * 2.0; a = band(r, 0.86, 0.07, f) * smoothstep(0.30, 0.42, d); }
 	else if (kind < 4.5) { float z = band(r, 0.25 + 0.65 * s, 0.05, f); float cr = max(smoothstep(0.045 + f, 0.045, abs(q.x)), smoothstep(0.045 + f, 0.045, abs(q.y))) * smoothstep(0.22, 0.18, r); a = max(z, cr); }
+	else if (kind > 5.5) { float w = fwidth(q.y) + fwidth(q.x) + 1e-4; float head = max(abs(q.x) * 1.5 + q.y - 0.95, 0.30 - q.y), shaft = max(abs(q.x) - 0.09, max(q.y - 0.32, -0.90 - q.y)); float d = min(head, shaft); a = smoothstep(w, -w, d) * smoothstep(-0.95, 0.1, q.y); c = mix(c, vec3(1.0), 0.45 * step(0.25, q.y)); }          // lies on the floor and points along +y of the quad
 	else { float w = fwidth(q.y) + 1e-4; float d = max(abs(q.x) * 0.80 + q.y - 0.62, -q.y - 0.45 + abs(q.x) * 0.22); a = smoothstep(w, -w, d); c = mix(vec3(0.06, 0.06, 0.12), c, smoothstep(-0.10 + w, -0.10 - w, d)); }
 	a *= col.a; if (a < 0.004) discard;
 	ALBEDO = c; ALPHA = a;
