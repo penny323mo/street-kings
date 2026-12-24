@@ -153,7 +153,7 @@ func ask() -> void:
 	if sheet != null: return
 	view.talk_yaw = _best_yaw()
 	pad.let_go(); sheet = Control.new(); sheet.mouse_filter = Control.MOUSE_FILTER_IGNORE; ui.add_child(sheet); sheet.size = over.size; sheet.draw.connect(_draw_sheet); var L := [[Wx.s("street.yes"), Wx.brings(d, offer), Kit.TEAL.darkened(0.18), func() -> void: _start(false)]]
-	if Journey.king_ready(d, place, "basketball"): var r := Places.rivals(place, "basketball", [who]); L.append([Wx.s("card.king", [Roster.title(r.king)]), Wx.s("card.king_sub", [Tx.s("level.%d" % r.level), Journey.CROWN]), Kit.RED.darkened(0.12), func() -> void: _start(true)])
+	if Journey.king_ready(d, place, "basketball"): var r := Places.rivals(place, "basketball", [who]); L.append([Wx.s("card.king", [Roster.title(r.king)]), Wx.s("card.king_sub", [Tx.s("level." + str(r.level)), Journey.CROWN]), Kit.RED.darkened(0.12), func() -> void: _start(true)])
 	L.append([Wx.s("street.later"), "", Kit.INK, close_sheet]); var box := _sheet_box(L.size()); var w := (box.size.x - 40.0 - 12.0 * (L.size() - 1)) / L.size(); var i := 0
 	for e: Array in L: var b := SlantButton.make(e[0], e[3], Vector2(w, 76), e[1], e[2]); b.fsize = 24; b.position = Vector2(box.position.x + 20 + i * (w + 12.0), box.end.y - 92); b.size = b.custom_minimum_size; sheet.add_child(b); i += 1
 	if device != "touch": (sheet.get_child(0) as Control).grab_focus()

@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-24 08:17 UTC+8",
+ "updated": "2026-12-24 09:47 UTC+8",
  "phase": 7,
  "first_commit": "2026-12-22T07:13:01+08:00",
  "requirements": {
@@ -17,11 +17,11 @@
  "built_awaiting_people_or_device": 24,
  "partly_met": 22,
  "open": 1,
- "task": "rc.27（手跟着球，手腳不會快過真人）上線；正在凍結副本量度電腦球員、難度和平衡",
- "next": "KI-79 假投籃；KI-80 餘下的腳掌閃動；運球、轉身、接球、跌倒逐格檢查",
+ "task": "籃球 rc.29 上線；足球 alpha.1 本機可玩；澳門地圖準備放入籃球版",
+ "next": "籃球：rc.30 澳門地圖；足球：減重、鏡頭、開波，然後公開測試連結",
  "blockers": "iPhone 真機；Xcode；真人測試",
- "reported": "2026-12-24 08:18",
- "next_report": "2026-12-24 08:48",
- "build": "v1.0.0-rc.27",
- "commit": "bf658f8"
+ "reported": "2026-12-24 09:56",
+ "next_report": "2026-12-24 10:26",
+ "build": "v1.0.0-rc.29",
+ "commit": "aadfadb"
 }

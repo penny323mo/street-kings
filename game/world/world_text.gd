@@ -6,9 +6,9 @@ const TABLE := {
 	"map.all": ["全圖", "Overview"],
 	"map.near": ["近看", "Close up"],
 	"map.back": ["返回", "Back"],
-	"map.keys": ["方向鍵：走到下一站　Enter：揀場　M：全圖　Esc：返回", "Arrows: walk   Enter: choose   M: overview   Esc: back"],
-	"map.pad": ["搖桿：走到下一站　A：揀場　Y：全圖　B：返回", "Stick: walk   A: choose   Y: overview   B: back"],
-	"map.touch": ["掂一掂波場就行過去", "Tap a court to walk there"],
+	"map.keys": ["方向鍵：走到下一站　Enter：選擇　M：全圖　Esc：返回", "Arrows: walk   Enter: choose   M: overview   Esc: back"],
+	"map.pad": ["搖桿：走到下一站　A：選擇　Y：全圖　B：返回", "Stick: walk   A: choose   Y: overview   B: back"],
+	"map.touch": ["輕觸球場，走過去", "Tap a court to walk there"],
 	"map.new": ["新地點開放：{0}", "New place open: {0}"],
 	"sport.basketball": ["籃球", "Basketball"],
 	"sport.football": ["足球", "Football"],
@@ -27,7 +27,7 @@ const TABLE := {
 	"card.walk": ["四處走走", "Walk around"],
 	"card.walk_sub": ["在街上自由走動", "Explore the street"],
 	"card.locked": ["未開放", "Not open yet"],
-	"card.locked_d": ["先在{0}打出名堂（名聲 {1}）", "Make a name at {0} first (reputation {1})"],
+	"card.locked_d": ["先在{0}打出名氣（名聲 {1}）", "Make a name at {0} first (reputation {1})"],
 	"street.map": ["地圖", "Map"],
 	"street.take": ["取球", "Get ball"],
 	"street.put": ["放下球", "Put down"],
@@ -56,7 +56,7 @@ const TABLE := {
 	"fit.wave": ["碎石路", "Wave paving"],
 	"fit.gold": ["街王", "Street king"],
 	"rank.0": ["無名小卒", "Nobody"],
-	"rank.1": ["街坊識你", "Known face"],
+	"rank.1": ["街坊認得你", "Known face"],
 	"rank.2": ["波地常客", "Regular"],
 	"rank.3": ["區內紅人", "Local star"],
 	"rank.4": ["地區之王", "King of the ground"],
@@ -71,7 +71,7 @@ static func s(key: String, args: Array = []) -> String:
 	return Tx.fill(TABLE[key][Tx.col], args)
 ## Who comes next and what a win brings: the line under every button that starts a match.
 static func brings(d: Dictionary, c: Dictionary) -> String:
-	var lv := Tx.s("level.%d" % c.level); var gain := mini(Journey.WIN, Journey.TOP - Journey.rep(d, c.place))
+	var lv := Tx.s("level." + str(c.level)); var gain := mini(Journey.WIN, Journey.TOP - Journey.rep(d, c.place))
 	if Journey.is_king(d, c.place, c.sport): return s("card.next_king", [lv]) if gain <= 0 else s("card.next_king_rep", [lv, gain])
 	return s("card.next", [lv, gain]) if gain > 0 else s("card.next_full", [lv])
 ## A sound of the game's own, when the game is there.

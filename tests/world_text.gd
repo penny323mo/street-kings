@@ -56,7 +56,7 @@ func _all() -> void:
 		Tx.set_lang(l)
 		for n: String in ["new", "mid", "ready", "king", "full"]:
 			if map: map.queue_free(); await frames(2)
-			map = WorldMap.new(); root.add_child(map); map.setup("imani" if n != "new" else "lok", state(n, "imani" if n != "new" else "lok")); map.intro = 1.0; map.set_process(false); await frames(1)
+			WorldMap.walk = true; map = WorldMap.new(); root.add_child(map); map.setup("imani" if n != "new" else "lok", state(n, "imani" if n != "new" else "lok")); map.intro = 1.0; map.set_process(false); await frames(1)
 			for id: String in Places.ids(): map.at = id; map.pos = map._node_at(id); map.focus = map.pos; map.look = id; map._aim(1.0); map._card(); await look_at_it("%s %s %s" % [l, n, id])
 			for h: String in ["keys", "pad", "touch"]: map.device = h; map.hint_t = 0.0; map.walked = false; await look_at_it("%s hint %s" % [l, h])
 			map.device = ""; map.said = {"s": Wx.s("map.new", [Places.title("kuniam")]), "t": 0.0}; await look_at_it(l + " news")
