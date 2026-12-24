@@ -99,9 +99,9 @@ func sight(a: Vector3, b: Vector3, r: float) -> float:
 	var best := 1.0; var d := b - a
 	for q: Array in box:
 		if not q[6]: continue
-		var t0 := 0.0; var t1 := best; var hit := true
+		var t0 := 0.0; var t1 := best; var hit := true; var gap := maxf(maxf(q[0] - a.x, a.x - q[2]), maxf(maxf(q[1] - a.z, a.z - q[3]), maxf(q[4] - a.y, a.y - q[5]))); var w := r if gap <= 0.0 else minf(r, gap - 0.004)          # an eye that push() keeps off a corner by r is nearer than r to both walls: it still stands outside
 		for k in 3:
-			var lo: float = [q[0] - r, q[4] - r, q[1] - r][k]; var hi: float = [q[2] + r, q[5] + r, q[3] + r][k]
+			var lo: float = [q[0] - w, q[4] - w, q[1] - w][k]; var hi: float = [q[2] + w, q[5] + w, q[3] + w][k]
 			if absf(d[k]) < 1e-6:
 				if a[k] < lo or a[k] > hi: hit = false; break
 				continue

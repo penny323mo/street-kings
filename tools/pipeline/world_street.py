@@ -181,6 +181,15 @@ def cage(m, S, F, uv, z0):
     y = 2.35; [m.cyl((s * g, 0, z0 - Z), (s * g, 3.5, z0 - Z), .06, .06, Y, 8) for s in (-1, 1)]; m.box((-g, y, z0 - Z - .05), (g, y + .07, z0 - Z + .05), Y, 'yYzZ'); F.quad((-g, 3.3, z0 - Z), (g, 3.3, z0 - Z), (g, CH, z0 - Z), (-g, CH, z0 - Z), (.20, .33, .28), [(0, 0), (6, 0), (6, 3.5), (0, 3.5)], lit=False); m.cyl((-g, CH, z0 - Z), (g, CH, z0 - Z), .028, .028, c, 5)          # the gate
     m.box((-1.9, 2.45, z0 - Z - .12), (1.9, 3.42, z0 - Z - .04), h('#1f5140'), 'xXyYzZ'); E.sign(S, uv, (1.86, 2.48, z0 - Z - .125), (-1.86, 2.48, z0 - Z - .125), (-1.86, 3.39, z0 - Z - .125), (1.86, 3.39, z0 - Z - .125))
     wall(-X, z0 - Z - .1, -g, z0 - Z + .1, 4.5); wall(g, z0 - Z - .1, X, z0 - Z + .1, 4.5); wall(-X, z0 + Z - .1, X, z0 + Z + .1, 4.5)
+LEFT = ('tread', 'mark', 'trim', 'trim2')                                  # treads, stripes and hems of the players' later shoes and shirts: left over on the neighbours, who have shoes of their own (as in kuniam.py)
+def bare():                                                               # takes them off before the bodies are made lighter. Here and not in folk.py, or the older courts would change when they are baked again
+    store = folk.store; ours = lambda f, t: t[~np.isin(f.nm[t[:, 0]], LEFT)]
+    if getattr(store, 'bare', False): return
+    def less(cast, path):
+        n = sum(len(a) for f in cast.values() for a, *_ in f.parts)
+        for f in cast.values(): f.parts = [(ours(f, a), ours(f, b), na, nb) for a, b, na, nb in f.parts]
+        print('people:', n, 'triangles in the cast before,', sum(len(a) for f in cast.values() for a, *_ in f.parts), 'without what was left over of the players'); store(cast, path)
+    less.bare = True; folk.store = less
 def people(C, spots, seed, near):
     """[x, y, z, yaw, sits, who]. The same bodies as on the benches (env.crowd)."""
     C.u2 = {}; g0 = np.random.default_rng(seed); n = []
@@ -206,7 +215,7 @@ class Plates:                                                             # name
         [d.line([(X[0], y), (X[8], y)], **k) for y in Y]; [d.line([(x, Y[0]), (x, Y[4])], **k) or d.line([(x, Y[5]), (x, Y[9])], **k) for x in X]; [d.line([(X[0], a), (X[0], b)], **k) or d.line([(X[8], a), (X[8], b)], **k) for a, b in ((Y[4], Y[5]),)]; [d.line([(X[3], a), (X[5], b)], **k) or d.line([(X[5], a), (X[3], b)], **k) for a, b in ((Y[0], Y[2]), (Y[7], Y[9]))]
         g.im.paste(im, (0, g.y)); g.x = w + 4; return s.map((0, g.y / 2048, w / 1024, (g.y + hh) / 2048))
 def raw():
-    r = np.random.default_rng(31); full = court(); near = lambda c: c[1] < 3.4 and -20 < c[0] < 18 and 12 < c[2] < 59; m, S, F, V, C, N = Mesh(TH, near), Mesh(TH), Mesh(TH), Mesh(TH), Mesh(TH), Mesh(TH); pl = Plates(); CZ = 46.5
+    bare(); r = np.random.default_rng(31); full = court(); near = lambda c: c[1] < 3.4 and -20 < c[0] < 18 and 12 < c[2] < 59; m, S, F, V, C, N = Mesh(TH, near), Mesh(TH), Mesh(TH), Mesh(TH), Mesh(TH), Mesh(TH); pl = Plates(); CZ = 46.5
     G = {'lane': pl.tile('街坊巷', ['TRAVESSA DOS', 'VIZINHOS'], 'tile'), 'route': pl.pic(A.route()), 'board': pl.board(), 'bus': pl.tile('巴士', ['TODOS OS CAMPOS'], 'enamel', 300, 292)}; G |= {k: pl.pic(A.hang(*A.SIGNS[k])) for k in list(A.SIGNS)[:5]}
     G |= {'gate': pl.tile('塔石足球場', ['CAMPO DE FUTEBOL'], 'enamel', 640, 157), 'dusk': pl.pic(A.poster('dusk')), 'paper': pl.pic(A.hang(*A.SIGNS['paper'])), 'cat': pl.pic(A.poster('cat').resize((90, 112), Image.LANCZOS)), 'line': pl.pic(display()), 'plate': pl.pic(number()), 'wall': (.501, .501, .999, .999)}
     # ground: the concrete of the court goes on, a square in waves, tiles under the arcade, the painted floor of the cage, the road

@@ -19,6 +19,18 @@ static func coarser(m: ArrayMesh, shares: Array) -> Array:
 		for i in im.get_surface_lod_count(0): var g := im.get_surface_lod_indices(0, i); if g.size() > full.size() * s * 0.7 and absf(g.size() - full.size() * s) < absf(best.size() - full.size() * s): best = g          # much coarser than asked for is seen: a crown of leaves becomes a paper hat
 		out.append(m if best.size() == full.size() else cut(a, best))
 	return out
+## The same for people, whose heads the engine takes for small loose parts: at half the triangles they lost their hair. The head keeps HEAD of its own in the first step, the body pays for it, and the sum is the share asked for.
+const HEAD := 0.6
+const NECK := 0.30                         # m below the top of the hair
+static func people(m: ArrayMesh, shares: Array) -> Array:
+	var a := m.surface_get_arrays(0); var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]; var uv: PackedVector2Array = a[Mesh.ARRAY_TEX_UV]; var ix: PackedInt32Array = a[Mesh.ARRAY_INDEX]; var who := PackedInt32Array(); who.resize(v.size()); var top := {}
+	for i in v.size(): var w := roundi(fposmod(uv[i].x, 1.0) * 10000.0); who[i] = w; top[w] = maxf(top.get(w, -INF), v[i].y)
+	var head := PackedInt32Array(); var body := PackedInt32Array()
+	for i in range(0, ix.size(), 3):
+		if (v[ix[i]].y + v[ix[i + 1]].y + v[ix[i + 2]].y) / 3.0 > float(top[who[ix[i]]]) - NECK: head.append_array(ix.slice(i, i + 3))
+		else: body.append_array(ix.slice(i, i + 3))
+	var out := coarser(m, shares); if head.is_empty() or body.is_empty(): return out
+	var rest := clampf((float(shares[0]) * ix.size() - HEAD * head.size()) / body.size(), 0.15, 1.0); out[1] = join(coarser(cut(a, head), [HEAD])[1], coarser(cut(a, body), [rest])[1]); return out
 static func _how(a: Array) -> int: return 0 if a[Mesh.ARRAY_CUSTOM0] == null else (Mesh.ARRAY_CUSTOM_RGBA_FLOAT if a[Mesh.ARRAY_CUSTOM0].size() == 4 * a[Mesh.ARRAY_VERTEX].size() else Mesh.ARRAY_CUSTOM_RGB_FLOAT) << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT
 ## These triangles as a mesh of their own, with the points they need and no others.
 static func cut(a: Array, of: PackedInt32Array) -> ArrayMesh:
