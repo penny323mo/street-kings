@@ -2,7 +2,7 @@
 """The one deployment path (docs/20): packs ../builds/site as a prebuilt Vercel output and, only with --deploy, uploads it as a protected preview. Nothing runs by itself and no token is stored here.
 usage: tools/preview.py [--deploy] [--first]   --first: only while the project has no deployment, use the Production target that Vercel insists on (Owner's request of 2026-12-22, KI-19)"""
 import json, os, re, shutil, subprocess, sys, urllib.error, urllib.request
-R = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); B = os.path.abspath(R + '/../builds'); S = B + '/site'; D = B + '/deploy'; SCOPE = 'penny323s-projects'; PROJECT = 'street-kings'
+R = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); B = os.path.abspath(os.environ.get('SK_BUILDS', R + '/../builds')); S = B + '/site'; D = B + '/deploy'; SCOPE = 'penny323s-projects'; PROJECT = 'street-kings'
 OPEN = True      # the Owner chose no sign-in for this project on 2026-12-22; False brings back every check that a sign-in is needed
 V = os.environ.get('VERCEL') or shutil.which('vercel') or os.path.expanduser('~/.npm/_npx/69f9afb961c37556/node_modules/.bin/vercel')
 def vc(*a): return subprocess.run([V, *a, '--scope', SCOPE], cwd=D, capture_output=True, text=True)

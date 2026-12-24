@@ -92,7 +92,7 @@ static func hand_local(p: PlayerSim, hand: int) -> Vector2:          # right, fo
 
 static func start_dribble(m: MatchSim, p: PlayerSim) -> void:
 	m.bstate = B.DRIBBLE; m.dribble_used = true
-	var hand: int = m.db.get("hand", 1)
+	var hand := hand_for(m, p, int(m.db.get("hand", 1)))          # the first bounce already goes to the right side of him
 	m.db = {"hand": hand, "to": hand, "air": false, "t": 0, "T": 6, "hc": m.ball.pos.y, "vc": 0.0, "h0": dribble_height(m, p)}
 	var at := Court.flat(m.ball.pos) - p.pos; m.db["start"] = Vector2(at.dot(p.right()), at.dot(p.fwd()))      # the ball leaves from where it was held
 	_plan_release(m)
@@ -114,6 +114,22 @@ static func _plan_release(m: MatchSim) -> void:                      # down spee
 	d["td"] = (vimp - d.down) / Court.G
 	d["vup"] = vup
 	d["Tair"] = d.td + (vup - vc) / Court.G
+
+## Which hand goes on with the ball (CR-049): the one away from the man who guards him, and with nobody near the one away from the hoop, so that he goes left with the left and right with the right.
+## Seen from the way he is about to run, not from where he still looks. A poor handler trusts his weak hand less and changes later.
+const SWITCH := 0.34                 # sine of the angle at which the danger is clearly on one side
+static func hand_for(m: MatchSim, p: PlayerSim, hand: int) -> int:
+	if p.act != Act.NONE or p.info.get("wait", false): return hand
+	var fw := p.fwd(); var go := p.intent.move; var turn := 0.0
+	if go.length() > 0.4: turn = fw.angle_to(go); fw = go.normalized()          # positive: to his right
+	elif p.vel.length() < 0.8 and not p.stance: return hand
+	var rt := Vector2(-fw.y, fw.x); var e := -p.pos.normalized() * 0.5
+	for o in m.players:
+		if o.team != p.team: var to := o.pos - p.pos; e += to.normalized() * 2.0 * clampf(1.0 - to.length() / 3.2, 0.0, 1.0)
+	var side := e.normalized().dot(rt); var need := SWITCH + 0.22 * clampf((60.0 - p.data.handle) / 30.0, 0.0, 1.0); var want := hand
+	if absf(side) > need: want = -1 if side > 0.0 else 1
+	elif absf(turn) > 0.9: want = 1 if turn > 0.0 else -1
+	return want if want == hand or m.tick - int(m.db.get("since", -999)) >= 40 or absf(turn) > 0.9 else hand          # not from hand to hand with every bounce
 
 static func in_hand(m: MatchSim) -> bool:
 	return m.bstate == B.HELD or m.bstate == B.DRIBBLE and not m.db.air
@@ -140,6 +156,9 @@ static func dribble(m: MatchSim, p: PlayerSim) -> void:
 		if d.t >= d.T:
 			d.erase("start")
 			d.air = true; d.t = 0; d["from"] = loc; m.emit("DRIBBLE_PUSH", p.id)
+			if d.to == d.hand and not d.get("inout", false):
+				d.to = hand_for(m, p, d.hand)
+				if d.to != d.hand: d["since"] = m.tick; m.emit("HAND", p.id, {"to": d.to})
 	else:
 		var tt: float = d.t * Court.TICK
 		if tt < d.td: yb = d.hr - d.down * tt - 0.5 * Court.G * tt * tt
@@ -148,6 +167,9 @@ static func dribble(m: MatchSim, p: PlayerSim) -> void:
 			yb = Court.R + d.vup * q - 0.5 * Court.G * q * q
 			if not d.get("hit", false): d["hit"] = true; m.emit("BOUNCE", p.id, {"v": d.vup})
 		var u := clampf(tt / d.Tair, 0.0, 1.0)
+		if d.to == d.hand and tt < d.td * 0.8 and not d.get("inout", false):          # he turns, or a man comes to that side, while the ball is on its way down: the other hand is there when it comes up
+			var h := hand_for(m, p, d.hand)
+			if h != d.hand: var now := (d.from as Vector2).lerp(hand_local(p, d.to), u); d.to = h; d["from"] = (now - hand_local(p, h) * u) / (1.0 - u); d["since"] = m.tick; m.emit("HAND", p.id, {"to": h})
 		var to := hand_local(p, d.to)
 		loc = (d.from as Vector2).lerp(to, u)
 		if d.get("inout", false): loc.x -= 0.32 * d.hand * sin(u * PI)          # in towards the other hand and out again
@@ -158,7 +180,9 @@ static func dribble(m: MatchSim, p: PlayerSim) -> void:
 		if tt >= d.Tair:
 			d.air = false; d.t = 0; d.hand = d.to; d["hit"] = false; d["behind"] = false; d["legs"] = false; d["inout"] = false; d.hc = yb; d.vc = V_CATCH
 			d.T = 12 if p.vel.length() > 3.0 else 13
-			d.h0 = dribble_height(m, p); _plan_release(m)
+			d.h0 = dribble_height(m, p)
+			if hand_for(m, p, d.hand) != d.hand: d.T = 7; d.h0 *= 0.84          # he only touches it: across at once, and low
+			_plan_release(m)
 			m.emit("DRIBBLE_CATCH", p.id)
 	var w := p.pos + p.right() * loc.x + p.fwd() * loc.y
 	var np := Vector3(w.x, yb, w.y)

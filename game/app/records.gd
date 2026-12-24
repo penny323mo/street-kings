@@ -6,6 +6,7 @@ static func finish(cfg: Dictionary, s: MatchSim, rec: Replay = null) -> Dictiona
 	for k: String in ["pts", "fgm", "fga", "tpm", "tpa", "reb", "ast", "stl", "blk", "tov", "dunk", "perfect"]: t[k] += st[k]
 	t.best_pts = maxi(t.best_pts, st.pts); t.streak = t.streak + 1 if won else 0; t.best_streak = maxi(t.best_streak, t.streak)
 	var r := {"cfg": cfg, "won": won, "score": s.score.duplicate(), "stats": s.stats.duplicate(true), "ids": s.players.map(func(p: PlayerSim) -> String: return p.data.id), "teams": s.players.map(func(p: PlayerSim) -> int: return p.team), "mvp": mvp(s), "why": s.over_reason, "rec": rec, "lines": Career.settle(cfg, s)}
+	if cfg.kind == "world": r["world"] = Journey.settle(Journey.of(SaveGame.data.world, cfg.home[0]), cfg, won, absi(s.score[0] - s.score[1])); r.lines = Career.world_lines(cfg, r.world) + r.lines
 	if cfg.kind == "quick":                       # matches in a row on this level, for the advice on the result screen (CR-029 A7)
 		if t.row_level != cfg.level: t.row_level = cfg.level; t.row_won = 0; t.row_lost = 0
 		t.row_won = t.row_won + 1 if won else 0; t.row_lost = 0 if won else t.row_lost + 1

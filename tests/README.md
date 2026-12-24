@@ -42,7 +42,13 @@
 | `combo.gd` | 花式接射波、接上籃是否連貫（CR-029 D3）：11 款花式，經真人觸控輸入 |
 | `anatomy.py`、`anatomy.gd` | 逐幀檢查關節角度、手臂及球有沒有穿過身體（CR-027）；四個種子並行，`seconds=` 設定每個種子的秒數 |
 | `accept_ai.py`、`accept_ai.gd` | 電腦判斷、擋拆、協防、性格、默契及花式攻防的驗收（SIMULATED）；各部分並行，`matches=` 設定 006 場數 |
+| `dribble_hand.gd` | 運球的手：轉向後用對手、球不在對手一邊、不會亂換（CR-049）；`-- seed 秒數` |
 | `sim_stats.py`、`ai_ladder.py`、`balance.py` | AI 對 AI：完場率、難度階梯、分隊及戰術平衡（SIMULATED） |
+| `world_flow.gd` | 澳門地圖在遊戲內的整個流程（CR-050）：選單、揀角色、地圖、比賽、結果、返回地圖、每名角色各自的進度、舊存檔和損壞的存檔 |
+| `world_map.gd`、`world_places.gd`、`world_text.gd` | 地圖的走法和按鈕、十二個地點的資料、兩種語言的文字和位置 |
+| `fb_flow.gd` | 足球在遊戲內的整個流程：選單、比賽、暫停、結果、再玩、由地圖開始、之後的籃球不受影響、觸控按鈕 |
+| `fb_physics.gd`、`fb_play.gd`、`fb_match.gd` | 足球的球、控球和射門、電腦對電腦的整場比賽 |
+| `fb_cam.gd`、`fb_load.gd`、`fb_stage.gd` | 足球的鏡頭、畫面負擔、球場；`fb_anim.gd`（動作）仍有不合格項目，未放入 `all.sh` |
 | `mutants.py` | 在副本植入缺陷，確認測試會捉到 |
 | `assets.py`、`docs.py`、`web.mjs` | 素材授權及雜湊、文件追蹤、Web 載入器 |
 | `repro.gd` | 重跑一個 `.skb` 匯出檔到指定 tick |

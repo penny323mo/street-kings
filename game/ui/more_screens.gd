@@ -12,12 +12,22 @@ func _s_menu() -> void:
 	lab(Tx.s("main_menu"), Vector2(x, y), 40, Kit.MIST, Kit.bold); lab("★ %d" % Career.stars(), Vector2(x + 250, y + 8), 28, Kit.GOLD, Kit.bold); y += 66
 	var done := 0
 	for i in Career.STAGES.size(): done += int(int(SaveGame.data.career.get(str(i), 0)) > 0)
-	var items := [[Tx.s("menu.road"), Tx.s("menu.road_sub", [done]), func() -> void: go("career")], [Tx.s("menu.hold"), Tx.s("menu.hold_sub", [SaveGame.data.htc.best]), func() -> void: go("htc")], [Tx.s("menu.quick"), Tx.s("menu.quick_sub"), func() -> void: go("setup")], [Tx.s("menu.chars"), Tx.s("menu.chars_sub"), func() -> void: go("chars")]]
+	var items := [[Tx.s("menu.world"), Tx.s("menu.world_sub"), func() -> void: go("world")], [Tx.s("menu.road"), Tx.s("menu.road_sub", [done]), func() -> void: go("career")], [Tx.s("menu.hold"), Tx.s("menu.hold_sub", [SaveGame.data.htc.best]), func() -> void: go("htc")], [Tx.s("menu.quick"), Tx.s("menu.quick_sub"), func() -> void: go("setup")], [Tx.s("menu.chars"), Tx.s("menu.chars_sub"), func() -> void: go("chars")]]
 	if not SaveGame.data.flags.tutorial: items.insert(0, [Tx.s("menu.tutorial"), Tx.s("menu.tutorial_sub"), tutorial])
 	for it: Array in items: var b := btn(it[0], Vector2(x, y), it[2], Vector2(370, 66), it[1]); b.left = true; y += 76
 	var small := [[Tx.s("menu.challenges"), func() -> void: go("challenges")], [Tx.s("menu.practice"), practice], [Tx.s("menu.records"), func() -> void: go("records")], [Tx.s("menu.settings"), func() -> void: go("settings")]]
 	if SaveGame.data.flags.tutorial: small.insert(1, [Tx.s("menu.tutorial"), tutorial])
 	for i in small.size(): var b := btn(small[i][0], Vector2(x + (i % 3) * 126, y + 4 + (i / 3) * 54), small[i][1], Vector2(120, 48)); b.fsize = 20
+
+## Who walks: every character has a journey of their own (CR-050).
+func _s_world() -> void:
+	var W: Dictionary = SaveGame.data.world; var a := area(); head(Tx.s("menu.world")); var me: String = ctx if ctx is String else (W.me if W.me != "" else SaveGame.data.last.me)
+	char_view = CharView.new(Vector2(360, 560)); add(char_view, Vector2(a.position.x + 6, size.y - 580)); char_view.size = Vector2(360, 560); char_view.show_char(me)
+	var x := a.position.x + 390; var y := a.position.y + 84; var ppl := people(); var w := minf(a.end.x - x - 10.0, 860.0); var cw := w / 2.0; lab(Tx.s("world.who"), Vector2(x, y), 26, Kit.GOLD, Kit.bold); y += 46
+	for i in ppl.size():
+		var id: String = ppl[i].id; var began: bool = W.by.has(id); var b := btn(Roster.title(id), Vector2(x + (i % 2) * cw, y + (i / 2) * 76), func() -> void: go("world", id), Vector2(cw - 8, 68), Wx.s("city.%d" % Journey.city_rank(W.by[id])) + Tx.s("gap") + Tx.s("world.crowns", [Journey.crowns(W.by[id])]) if began else Tx.s("world.new")); b.fsize = 24; b.on = id == me; if b.on: first = b
+	y += ceili(ppl.size() / 2.0) * 76 + 14; lab(Tx.s("world.about"), Vector2(x + 6, y), 20, Kit.MIST, null, w - 20.0)
+	btn(Tx.s("world.go_on") if W.by.has(me) else Tx.s("world.start"), Vector2(a.end.x - 300, a.end.y - 78), main.open_map.bind(me), Vector2(300, 76), "", Kit.TEAL).fsize = 32
 
 func star_text(n: int) -> String: return "★".repeat(n) + "☆".repeat(3 - n)
 func _s_career() -> void:
@@ -100,7 +110,8 @@ func _result_buttons(r: Dictionary, a: Rect2) -> void:
 	for i in mini(r.lines.size(), 4): lab(r.lines[i][0], Vector2(a.position.x + 24, y + i * 30), 20, Kit.GOLD, Kit.bold); lab(r.lines[i][1], Vector2(a.position.x + 176, y + i * 30), 19)
 	if not r.get("tape", []).is_empty(): btn(Tx.s("tape.title"), Vector2(a.end.x - 300 - 708, a.end.y - 70), func() -> void: go("tape", r), Vector2(226, 68))
 	var bx := a.end.x - 300; var by := a.end.y - 70; var c: Dictionary = r.cfg; var main_t := Tx.s("res.again"); var cb := func() -> void: var n: Dictionary = c.duplicate(); n.erase("seed"); main.start_match(n)
-	if c.kind == "career" and r.won: main_t = Tx.s("res.map"); cb = func() -> void: main.to_menu(); go("career")
+	if c.kind == "world": main_t = Tx.s("res.map"); cb = main.open_map.bind(c.home[0])
+	elif c.kind == "career" and r.won: main_t = Tx.s("res.map"); cb = func() -> void: main.to_menu(); go("career")
 	elif c.kind == "htc": main_t = Tx.s("res.card") if r.won else Tx.s("res.hold"); cb = (func() -> void: won = r; go("card", c.run)) if r.won else (func() -> void: main.to_menu(); go("htc"))
 	btn(main_t, Vector2(bx, by), cb, Vector2(300, 68), "", Kit.TEAL); btn(Tx.s("main_menu"), Vector2(bx - 236, by), main.to_menu, Vector2(226, 68))
 	var to := Records.advice(c)
@@ -116,7 +127,7 @@ func back() -> void:
 		"stage": main.sound.play("ui_back", 0.6); go("career")
 		"clip": main.end_highlights()
 		"card": go("results", won) if not won.is_empty() else main.to_menu()
-		"challenges", "career", "htc", "chars": main.sound.play("ui_back", 0.6); go("menu")
+		"challenges", "career", "htc", "chars", "world": main.sound.play("ui_back", 0.6); go("menu")
 		_: super()
 func _train(i: int, key: String) -> void:
 	sel = i
