@@ -19,7 +19,7 @@ class Kit:
         th = s.th; at = {}; S_.at = np.cumsum([0] + [len(v) for v in S_.v])
         for j in range(len(S_.v)):
             if far and j in S_.edge: continue
-            at[j] = len(D_.v); base = D_.k; v = S_.v[j] @ R.T + off; d = np.hypot(v[:, 0], v[:, 2]); f = (np.clip((d - 17) / th['haze_d'], 0, 1) * th['haze_k'])[:, None]; D_.v.append(v.astype('f4')); D_.n.append((S_.n[j] @ R.T).astype('f4')); D_.c.append(np.clip(S_.c[j] * (1 - f) + th['haze'] * f, 0, 1).astype('f4')); D_.uv.append(S_.uv[j]); D_.i.append(S_.i[j] - S_.at[j] + base); D_.m.append(S_.m[j]); D_.k += len(v); q = at[j]
+            at[j] = len(D_.v); base = D_.k; v = S_.v[j] @ R.T + off; d = np.hypot(v[:, 0], v[:, 2]); f = (np.clip((d - th['haze_from']) / th['haze_d'], 0, 1) * th['haze_k'])[:, None]; D_.v.append(v.astype('f4')); D_.n.append((S_.n[j] @ R.T).astype('f4')); D_.c.append(np.clip(S_.c[j] * (1 - f) + th['haze'] * f, 0, 1).astype('f4')); D_.uv.append(S_.uv[j]); D_.i.append(S_.i[j] - S_.at[j] + base); D_.m.append(S_.m[j]); D_.k += len(v); q = at[j]
             if j in S_.d and not far: D_.d[q] = S_.d[j] @ R.T
             if j in S_.edge: D_.edge[q] = at[S_.edge[j]]
             if j in S_.x: D_.x[q] = S_.x[j] if not live else S_.x[j] @ R.T if int(S_.uv[j][0, 1] + 1e-3) in (E.CLOTH, E.FLAG) else S_.x[j] @ R.T + off if int(S_.uv[j][0, 1] + 1e-3) in (E.HANG, E.TREE, E.SPIN) else S_.x[j]
@@ -28,8 +28,13 @@ class Kit:
         for a, b in zip(X, X[1:]):
             for c, d in zip(Z, Z[1:]): g.quad((a, y, d), (b, y, d), (b, y, c), (a, y, c), h(col) if isinstance(col, str) else col)
         s.join(s.m[into], g, np.eye(3, dtype='f4'), np.zeros(3, 'f4'), False)
-    def crowd(s): E.crowd(s.m['crowd'], s.people, s.r); return s.m['crowd'].spots
-    def write(s, id_): sp = s.crowd(); write(id_, {k: m.pack() for k, m in s.m.items() if m.v}, s.sg, sp)
+    def crowd(s, far=None):                                             # far(x, z): those who are so far away that the simple body is enough
+        near = [q for q in s.people if not (far and far(q[0], q[2]))]; E.crowd(s.m['crowd'], near, s.r); away = [q for q in s.people if far and far(q[0], q[2])]
+        if away: s.away = E.Mesh(s.th); was = [(f, f.lod) for f in folk.CAST.values()]; [setattr(f, 'lod', [l[1], l[1]]) for f, l in was]; E.crowd(s.away, away, s.r); [setattr(f, 'lod', l) for f, l in was]; _merge(s.m['crowd'], s.away)
+        return s.m['crowd'].spots
+    def write(s, id_, far=None): sp = s.crowd(far); write(id_, {k: m.pack() for k, m in s.m.items() if m.v}, s.sg, sp)
+def _merge(a, b):                                                         # the people of b behind the people of a
+    n, k = len(a.v), a.k; a.v += b.v; a.n += b.n; a.c += b.c; a.uv += b.uv; a.m += b.m; a.i += [i + k for i in b.i]; a.k += b.k; a.lo += [l + k for l in b.lo]; a.built += b.built; a.spots += b.spots; a.x.update({j + n: x for j, x in b.x.items()}); a.u2.update({j + n: x for j, x in b.u2.items()})
 class Part:
     def __init__(s, th, K): s.solid, s.live, s.signs, s.wire = (E.Mesh(th) for _ in range(4)); s.sg = K.sg; s.r = K.r; s.people = []; s.th = th
 
@@ -234,8 +239,8 @@ def globe(K, hh=3.4, lit_=True):                                              # 
     m = K.solid; B = h('#2a2d33'); m.cyl((0, 0, 0), (0, .5, 0), .11, .07, B, 9); m.cyl((0, .5, 0), (0, hh, 0), .045, .04, B, 7); m.cyl((0, hh, 0), (0, hh + .07, 0), .12, .13, B, 9); m.blob((0, hh + .27, 0), (.22, .22, .22), h('#fff0c8') if lit_ else h('#e9e6da'), 0, 10, 6)
 def bench(K, w=1.7):                                                          # green slats on iron feet
     m = K.solid; I, G = h('#3a3f45'), h('#4c8a63'); [m.box((x - .03, 0, -.25), (x + .03, .40, .20), I, 'xXzZY') for x in (.18, w - .18)]; [m.box((0, .40, -.22 + i * .15), (w, .435, -.10 + i * .15), G, 'xXyYzZ') for i in range(3)]; [m.box((0, .56 + i * .17, -.30 - i * .03), (w, .68 + i * .17, -.27 - i * .03), G, 'xXyYzZ') for i in range(2)]; [m.box((x - .03, .40, -.33), (x + .03, .86, -.29), I, 'xXzZY') for x in (.18, w - .18)]
-def treebed(K, H=6.2, R=2.8, dense=.7, seed=1, bed=True):                       # a banyan in a square of green iron
-    r = np.random.default_rng(seed); V = K.live; k = len(V.v); was, cyl = T.crown, E.Mesh.cyl; T.crown = lambda m, p, g, c, r, n: was(m, p, g, c, r, max(7, n // 2)); E.Mesh.cyl = lambda s, a, b, r0, r1, col, n=8, lit=True: cyl(s, a, b, r0, r1, col, max(3, n * 2 // 3), lit)          # fewer leaves and a plainer trunk; the crowns stay round
+def treebed(K, H=6.2, R=2.8, dense=.7, seed=1, bed=True, leaves=.5):                       # a banyan in a square of green iron
+    r = np.random.default_rng(seed); V = K.live; k = len(V.v); was, cyl = T.crown, E.Mesh.cyl; T.crown = lambda m, p, g, c, r, n: was(m, p, g, c, r, max(7, int(n * leaves))); E.Mesh.cyl = lambda s, a, b, r0, r1, col, n=8, lit=True: cyl(s, a, b, r0, r1, col, max(3, n * 2 // 3), lit)          # fewer leaves and a plainer trunk; the crowns stay round
     try: T.banyan(E, V, 0, 0, H, R, r, dense)
     finally: T.crown, E.Mesh.cyl = was, cyl
     V.tag(k, E.TREE, seed * .37, lambda v: v[:, 1] / 9, (0, 0, 0)); m = K.solid

@@ -10,6 +10,7 @@ class Place:
 	var q := Quaternion.IDENTITY
 	var rest := false                        # it stands here until the next key
 	var ball := false                        # it meets the ball here
+	var leave := false                       # it has stood and is lifted here, from where it is then
 	var land := false                        # it comes down here, wherever he is then, and stands from that moment on
 static func key(t_: float, p_: Vector3, q_: Quaternion, world_ := false, v_ := Vector3.ZERO, rest_ := false) -> Place: var k := Place.new(); k.t = t_; k.p = p_; k.q = q_; k.world = world_; k.v = v_; k.rest = rest_; return k
 var on := false
@@ -45,17 +46,29 @@ func follow(now: float, pos: Vector3, vel: Vector3) -> void:
 		var l: Array = feet[k]
 		if l.is_empty(): continue
 		if now < start + 1e-5 or i[k] == 0 and from[k] == Vector3.INF: from[k] = _seen(l[0], now, pos, v)
-		while i[k] < l.size() - 1 and now >= l[i[k] + 1].t: i[k] += 1; _pin(l[i[k]], pos); from[k] = _seen(l[i[k]], now, pos, v)
+		while i[k] < l.size() - 1 and now >= l[i[k] + 1].t: i[k] += 1; _pin(l[i[k]], pos, at[k]); from[k] = _seen(l[i[k]], now, pos, v)
 		var a: Place = l[i[k]]
 		if i[k] == l.size() - 1 or a.rest: at[k] = a.p if a.world else pos + a.p; rot[k] = a.q; continue
 		var b: Place = l[i[k] + 1]; var d := maxf(b.t - a.t, 0.001); var u := clampf((now - a.t) / d, 0.0, 1.0); var u2 := u * u; var u3 := u2 * u
 		var p1 := _seen(b, now, pos, v); var m0: Vector3 = (a.v - v if a.world else a.v) * d; var m1: Vector3 = (b.v - v if b.world or b.land else b.v) * d
 		at[k] = pos + (from[k] as Vector3) * (2.0 * u3 - 3.0 * u2 + 1.0) + m0 * (u3 - 2.0 * u2 + u) + p1 * (3.0 * u2 - 2.0 * u3) + m1 * (u3 - u2); rot[k] = a.q.slerp(b.q, u)
+## A foot that is still on its way comes down where his step can reach, wherever the ball has gone meanwhile: not further than `most` from the middle of his body at that moment.
+## A standing foot stays on its own side of the ball (`side`: from the ball to the leg that kicks), even if that takes a longer step.
+func in_step(now: float, pos: Vector3, vel: Vector3, leg: float, c := Vector3.INF, side := Vector3.ZERO) -> void:
+	for k in 2:
+		for q: Place in feet[k]:
+			if not q.rest or not q.world or q.t <= now + 0.01 or q.ball: continue
+			var r := _root(pos, vel, q.t - now); var d := Vector3(q.p.x - r.x, 0, q.p.z - r.z).limit_length(leg * 0.62)
+			if k != kick and q.t <= T and c != Vector3.INF: var over := Vector3(r.x + d.x - c.x, 0, r.z + d.z - c.z).dot(side) + 0.15; if over > 0.0: d = (d - side * over).limit_length(leg * 0.86)
+			q.p.x = r.x + d.x; q.p.z = r.z + d.z
 ## The ball will be somewhere else than he thought: the contact goes there, and the foot beside it as far as it is not down yet.
 func move(by: Vector3, now: float, beside: bool) -> void:
 	for k in 2: for q: Place in feet[k]: if q.t > now + 0.01 and q.world and (q.ball or beside and q.rest): q.p += by if q.ball else Vector3(by.x, 0, by.z)
+func turn_after(a: float) -> void: for q: Place in feet[kick]: if q.t > T and not q.world: q.p = q.p.rotated(Vector3.UP, a); q.v = q.v.rotated(Vector3.UP, a); q.q = Quaternion(Vector3.UP, a) * q.q
 func reach_to(by: Vector3, now: float) -> void: for q: Place in feet[kick]: if q.ball and q.t > now + 0.01: q.p += by          # only the foot that plays it
-static func _pin(q: Place, pos: Vector3) -> void: if q.land and not q.world: q.p += pos; q.world = true; q.rest = true; q.v = Vector3.ZERO
+static func _pin(q: Place, pos: Vector3, here: Vector3) -> void:
+	if q.land and not q.world: q.p += pos; q.world = true; q.rest = true; q.v = Vector3.ZERO
+	if q.leave: q.p = here; q.world = true; q.v = Vector3(0, 0.9, 0)
 func stands(k: int) -> bool: var l: Array = feet[k]; return not l.is_empty() and (l[i[k]] as Place).rest
 
 ## The body at the time now: 15 numbers, smooth through its keys.
