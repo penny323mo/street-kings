@@ -36,7 +36,7 @@ const LIST: Array[Dictionary] = [
 	{"id": "taipa", "name": ["氹仔中央公園", "Taipa Central Park"], "area": ["氹仔", "Taipa"], "real": "seen", "sports": ["football", "basketball"], "court": "", "pitch": "", "at": Vector2(23.6, 7.0), "next": ["southshore", "coloane"], "need": {"southshore": 20},
 		"b": {"king": "lok", "team": ["lok", "imani", "chiu"], "level": 3}, "f": {"king": "rocco", "team": ["rocco", "chiu", "bao"], "level": 3},
 		"about": ["公園裏面有籃球場，也有足球場，晚上有燈。", "A court and a pitch inside the park, lit in the evening."]},
-	{"id": "coloane", "name": ["路環市政球場", "Coloane Village"], "area": ["路環市區", "Coloane"], "real": "seen", "sports": ["basketball", "football"], "court": "", "pitch": "", "at": Vector2(32.6, 18.6), "next": ["taipa", "hacsa"], "need": {"taipa": 20},
+	{"id": "coloane", "name": ["路環市政球場", "Coloane Village"], "area": ["路環市區", "Coloane"], "real": "seen", "sports": ["basketball", "football"], "court": "coloane", "pitch": "", "at": Vector2(32.6, 18.6), "next": ["taipa", "hacsa"], "need": {"taipa": 20},
 		"b": {"king": "bao", "team": ["bao", "chiu", "imani"], "level": 3}, "f": {"king": "imani", "team": ["imani", "lok", "bao"], "level": 3},
 		"about": ["漁村巷尾的小球場，廟在旁邊，海在前面。", "A small ground at the end of the fishing village lanes, temples beside it and water in front."]},
 	{"id": "hacsa", "name": ["黑沙公園波地", "Hac Sa Park"], "area": ["黑沙", "Hac Sa Beach"], "real": "seen", "sports": ["football", "basketball"], "court": "", "pitch": "", "at": Vector2(43.4, 13.4), "next": ["coloane"], "need": {"coloane": 20},

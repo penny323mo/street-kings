@@ -43,11 +43,12 @@ def build(out, pal, seed=3):
         if all(abs(X0 + u / PX) > 7.7 or Z0 + v / PX > 9.6 or Z0 + v / PX < -1.75 for u, v in pts): cd.line(pts, fill=90, width=2); n += 1
     a *= 1 - np.asarray(cr.filter(ImageFilter.GaussianBlur(.8))).astype('f4')[..., None] / 255 * .6; Image.fromarray(a.clip(0, 255).astype('u1')).resize((2048, 2048), Image.LANCZOS).save(out, quality=pal.get('q', 92))
 def kuniam(o): build(o + 'court_kuniam.jpg', dict(apron='#15434f', floor='#195060', inner='#1f5c6d', key='#c4743f', line='#faf0d6', worn=(104, 134, 140), grit=.010, q=89), 33)          # as photographed: dark teal ground to the fence, orange keys, warm lines. Nearly as dark as the real one so that teal shorts stand clear of it, the key more yellow than red shirts
+def coloane(o): build(o + 'court_coloane.jpg', dict(apron='#565856', floor='#414446', inner='#4a4e50', key='#24503f', line='#f6eedb', worn=(122, 122, 118), grit=.010, q=88), 47)          # not photographed, ours: wet concrete, a key in the green of the shutters. Dark, so that teal shorts stand clear of it
 if __name__ == '__main__':
     import sys
     o = os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../game/assets/env/'); os.makedirs(o, exist_ok=True)
-    if sys.argv[1:] == ['kuniam']: kuniam(o); sys.exit()          # one court alone; the pictures of the others stay as they are
-    grain(o + 'grain.jpg'); kuniam(o)
+    if sys.argv[1:] in (['kuniam'], ['coloane']): globals()[sys.argv[1]](o); sys.exit()          # one court alone; the pictures of the others stay as they are
+    grain(o + 'grain.jpg'); kuniam(o); coloane(o)
     build(o + 'court_macau.jpg', dict(apron='#3a7a63', floor='#2f5590', inner='#3865a6', key='#b0523a', line='#f7f3e8', worn=(150, 150, 148)))           # as photographed: blue ground, brick key, green border
     build(o + 'court_harbor.jpg', dict(apron='#3a4654', floor='#1d5a50', inner='#256b5e', key='#24508c', line='#eef5f2', worn=(110, 124, 124)), 9)                                 # green ground, blue key
     build(o + 'court_rooftop.jpg', dict(apron='#8f7f6c', floor='#93493a', inner='#a35544', key='#3b6d63', line='#fffaf0', worn=(178, 160, 145)), 21)
