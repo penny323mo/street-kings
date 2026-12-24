@@ -218,6 +218,7 @@ func update(m: MatchSim, p: PlayerSim, pos: Vector3, face: float, ball: Vector3,
 	hip_seen = gp[0].y - pos.y; _arms(m, p, pos, face, ball, dt, has)
 	for i in 2: holds[i] = has and ik_w[i] > 0.85 and (m.bstate != MatchSim.B.DRIBBLE or gp[8 if i == 0 else 12].distance_to(ball) < 0.34)
 	for i in 2: joints.easy[i] = 0.0 if holds[i] else roll_w[i]
+	joints.turn_most = 1.22 if p.act == Act.STEAL else Joints.TURN
 	joints.top = 13.5 if p.act in [Act.PASS, Act.CATCH, Act.BLOCK, Act.LAND] or p.act == Act.SHOT and p.t < 6 else 7.8 if p.act == Act.LAYUP else 8.4; joints.front = move_toward(joints.front, 0.06 if p.act == Act.REBOUND else -0.03, dt * 1.5); joints.solve(self, dt, holds); _clear(p, pos)
 	var deep := joints.ball_in(ball) if has else -0.04          # a man with the ball at his chest stands up behind it
 	upright = clampf(upright + minf(deep * 170.0, 9.0) * dt, 0.0, 0.95) if deep > 0.0 else upright * exp(-dt * (6.0 if not has else 2.0 if deep <= -0.039 else 0.0))
@@ -542,7 +543,11 @@ func _feet(p: PlayerSim, pos: Vector3, dt: float) -> void:
 		return
 	if steps.on:
 		for k in 2:
-			var a: int = L_LEG if k == 0 else R_LEG; _ik(a, sole[k], 1.0, Vector3.DOWN); foot_last[k] = sole[k]; g[a + 2] = g[a + 2].slerp(Quaternion(Vector3.UP, steps.yaw[k]), steps.w)          # a foot that stands is flat on the floor
+			var a: int = L_LEG if k == 0 else R_LEG; var to: Vector3 = sole[k]
+			for n in 10:                                      # a foot left behind by a sudden stop: the heel comes up before the hip is at its end
+				if p.act != Act.PUMP or Gait.thigh(to - gp[a], leg_, g[0]) <= Gait.BACK: break
+				to += g[0] * Vector3(0, 0, 0.012) + Vector3(0, 0.010, 0)
+			_ik(a, to, 1.0, Vector3.DOWN); foot_last[k] = to; g[a + 2] = g[a + 2].slerp(Quaternion(Vector3.UP, steps.yaw[k]) * Quaternion(Vector3.RIGHT, clampf((to.y - sole[k].y) / 0.15, 0.0, 0.7)), steps.w)          # a foot that stands is flat on the floor
 		return
 	for k in 2:                                           # hold a planted foot still; when it must move it takes a small step instead of snapping
 		var f: int = 15 if k == 0 else 18; var y: float = sole[k].y - pos.y - model.ankle; var o: Vector3 = foot_off[k]; foot_cool[k] = maxf(foot_cool[k] - dt, 0.0)
@@ -571,11 +576,20 @@ func _clear(p: PlayerSim, pos: Vector3) -> void:
 		var f := 15 if k == 0 else 18; var was: Vector3 = drawn[k]
 		if not p.air and beside[k] != Vector3.INF and not p.act in [Act.FALL, Act.STUMBLE] and fdt > 0.0:
 			var go: Vector3 = gp[f] - pos - beside[k]; var most := ((4.5 if p.act == Act.SPIN else FLICK) + 1.6 * p.vel.length()) * fdt
-			if go.length() > most: var to: Vector3 = pos + beside[k] + go * (most / go.length()); to.y = maxf(to.y, pos.y + model.ankle); var shin := g[f - 1]; _ik(L_LEG if k == 0 else R_LEG, to, 1.0, Vector3.DOWN); if to.y > pos.y + model.ankle + 0.03: g[f] = g[f - 1] * shin.inverse() * g[f]          # the foot turns with the shin
+			if go.length() > most:
+				var to: Vector3 = pos + beside[k] + go * (most / go.length()); to.y = maxf(to.y, pos.y + model.ankle); var shin := g[f - 1]
+				if p.act == Act.SPIN: _knee_front(k, to)
+				_ik(L_LEG if k == 0 else R_LEG, to, 1.0, Vector3.DOWN); if to.y > pos.y + model.ankle + 0.03: g[f] = g[f - 1] * shin.inverse() * g[f]          # the foot turns with the shin
 		if not p.air and was != Vector3.INF and not (gait.on or slide.on or steps.on or foot.on) and p.act != Act.FALL:
 			var soon := p.act in [Act.BLOCK, Act.REBOUND]; var need := 0.055 * smoothstep(0.006 if soon else 0.025, 0.03 if soon else 0.08, Vector2(gp[f].x - was.x, gp[f].z - was.z).length()); var y := gp[f].y - pos.y - model.ankle
 			if y < need: _ik(L_LEG if k == 0 else R_LEG, gp[f] + Vector3.UP * (need - y), 1.0, Vector3.DOWN)
 		drawn[k] = gp[f]; beside[k] = gp[f] - pos
+
+## The body turns quicker than the foot may follow: the knee stays before the hip, or it folds the wrong way.
+func _knee_front(k: int, to: Vector3) -> void:
+	var a: int = L_LEG if k == 0 else R_LEG; var u := (to - gp[a]).normalized(); var n := Joints._neutral(g[0], u); var e := gp[a + 1] - gp[a]; var f := e - u * e.dot(u)
+	if f.length() < 0.02: return
+	var by := n.signed_angle_to(f, u); gp[a + 1] = gp[a] + e.rotated(u, clampf(by, -0.70, 0.70) - by)
 
 ## The recorded pivot of a spin takes one foot through the other knee, at the crossing and again when he steps out: there both feet go a little wider.
 var part := 0.0
@@ -748,7 +762,7 @@ func _arms(m: MatchSim, p: PlayerSim, pos: Vector3, face: float, ball: Vector3, 
 		elif claim > 0.1 and ball.y - pos.y > 0.9:            # both hands go up to a rebound
 			w = claim; c = _front(Vector3(ball.x, minf(ball.y, pos.y + p.reach + 0.05), ball.z), pos, face); n = (-rt * sg + fw * 0.25).normalized(); f = Vector3.UP; fast = 22.0
 		elif p.hands_up: free = true; w = 1.0; f = (Vector3.UP + fw * 0.38 + rt * 0.12 * sg).normalized(); c = _above(a, f, hs); n = fw; fast = 14.0
-		elif p.screening: w = 0.9; c = pos + fw * maxf(0.27, (gp[2] - pos).dot(fw) + 0.20 * hs) + rt * 0.05 * sg + Vector3.UP * p.data.height * 0.58; n = -fw; f = -rt * sg
+		elif p.screening: w = 0.9; c = pos + fw * maxf(0.27, maxf((gp[2] - pos).dot(fw), (gp[a] - pos).dot(fw)) + 0.22 * hs) + rt * 0.05 * sg + Vector3.UP * minf(p.data.height * 0.58, gp[a].y - pos.y - 0.12 * hs); n = -fw; f = -rt * sg
 		elif p.stance: w = 0.65; c = pos + fw * 0.34 + rt * 0.52 * sg + Vector3.UP * p.data.height * (0.62 if k == 0 else 0.50); n = (fw - rt * sg * 0.2).normalized(); f = (rt * sg * 0.7 + Vector3.UP * 0.7).normalized(); fast = 10.0
 		elif m.passing.get("to", -1) == p.id and m.bstate == MatchSim.B.PASS:
 			var meet := smoothstep(3.6, 1.7, ball.distance_to(pos + Vector3.UP * p.data.height * 0.7))          # the hands go to meet the ball

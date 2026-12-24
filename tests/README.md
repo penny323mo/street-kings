@@ -42,6 +42,7 @@
 | `combo.gd` | 花式接射波、接上籃是否連貫（CR-029 D3）：11 款花式，經真人觸控輸入 |
 | `anatomy.py`、`anatomy.gd` | 逐幀檢查關節角度、手臂及球有沒有穿過身體（CR-027）；四個種子並行，`seconds=` 設定每個種子的秒數 |
 | `accept_ai.py`、`accept_ai.gd` | 電腦判斷、擋拆、協防、性格、默契及花式攻防的驗收（SIMULATED）；各部分並行，`matches=` 設定 006 場數 |
+| `dribble_hand.gd` | 運球的手：轉向後用對手、球不在對手一邊、不會亂換（CR-049）；`-- seed 秒數` |
 | `sim_stats.py`、`ai_ladder.py`、`balance.py` | AI 對 AI：完場率、難度階梯、分隊及戰術平衡（SIMULATED） |
 | `mutants.py` | 在副本植入缺陷，確認測試會捉到 |
 | `assets.py`、`docs.py`、`web.mjs` | 素材授權及雜湊、文件追蹤、Web 載入器 |
