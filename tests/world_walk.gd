@@ -1,20 +1,5 @@
 extends SceneTree
 ## Free roam inside the real application: map, street, a match at the court, back on the same spot, a match in the football cage, back, the bus to the map, the menu. godot --headless --path game -s ../tests/world_walk.gd ; exit 1 on failure.
-## Shell is Main with the few lines that wire Explore in. When Main has them itself (WorldMap.walk, Main.street) the test runs with Main as it is.
-class Shell extends Main:
-	var street: Explore                          # while he walks about
-	var on_foot := ""                            # the place he walks in: matches lead back there
-	func open_map(who: String) -> void:
-		if on_foot != "": open_street(on_foot, who); return
-		street = null; super(who); map.explore.connect(open_street)
-	func open_street(place: String, who: String) -> void:
-		paused = false; get_tree().paused = false; _clear(); demo = false; show_rec = null; cfg = {}; hud.visible = false; touch.visible = false; on_foot = place; var W: Dictionary = SaveGame.data.world; W.me = who; SaveGame.data.last.me = who
-		world = Node3D.new(); add_child(world); move_child(world, 0); street = Explore.new(); world.add_child(street); street.setup(who, place, "", Journey.of(W, who))
-		street.play.connect(func(c: Dictionary) -> void: SaveGame.store(); street = null; start_match(c)); street.map.connect(func() -> void: SaveGame.store(); on_foot = ""; open_map(who))
-		sound.play_music("menu"); sound.ambience(true); screens.go("none")
-	func to_menu() -> void: street = null; on_foot = ""; super()
-	func pause() -> void: if street == null: super()
-	func _process(dt: float) -> void: if street == null: super(dt)
 var main: Main
 var fails := 0
 var done := 0
@@ -37,7 +22,7 @@ func ask(sport: String) -> void:
 	var e := street(); e.device = "touch"; var g := e.gang(sport); ok(not g.is_empty(), "nobody waits for " + sport); if g.is_empty(): return
 	e._stand(e.street.push(Explore.middle(g.men) - Vector2(1.6, -0.6), Explore.BODY), 1.5, 1.5); await frames(20); ok(e.near().get("icon") == sport, "beside the three of " + sport, str(e.near())); e.act(); await frames(20); ok(e.sheet != null, "they ask for " + sport)
 func _go() -> void:
-	WorldMap.walk = true; var own: bool = (load("res://app/main.gd") as GDScript).get_script_property_list().any(func(q: Dictionary) -> bool: return q.name == "street"); main = Main.new() if own else Shell.new(); root.add_child(main); await frames(); SaveGame.data.flags.tutorial = true; main.open_map("lok"); await frames()
+	main = Main.new(); root.add_child(main); await frames(); SaveGame.data.flags.tutorial = true; main.open_map("lok"); await frames()
 	ok(main.map != null and street() == null, "the map"); await press(Wx.s("card.walk"), main.map); ok(street() != null and main.map == null and main.run == null and not main.hud.visible and not main.touch.visible, "the street, and nothing of a match or the map"); if street() == null: _end(); return
 	await frames(40); ok(not main.touch.visible, "the buttons of a match appear in the street"); main.pause(); main._page_hidden([]); ok(not main.paused, "the street pauses like a match"); var j: Dictionary = SaveGame.data.world.by.lok
 	# the court
