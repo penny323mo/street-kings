@@ -1,5 +1,5 @@
 extends SceneTree
-## Free roam inside the real application: map, street, a match at the court, back on the same spot, a match in the football cage, back, the bus to the map, the menu. godot --headless --path game -s ../tests/world_walk.gd ; exit 1 on failure.
+## Free roam inside the real application: map, street, a match at the court, back on the same spot, a match in the football cage, back, the bus stop and back, the map, the menu. godot --headless --path game -s ../tests/world_walk.gd ; exit 1 on failure.
 var main: Main
 var fails := 0
 var done := 0
@@ -39,6 +39,6 @@ func _go() -> void:
 	while r.sim.phase != FbSim.Phase.OVER and n < 60 * 60 * 6: r.hold = 0; r.tick(); n += 1
 	r.tick(); main.fb.over_t = 4.1; await frames(); ok(main.screens.current == "fb_results" and int(j.won.get("tapseac/football", 0)) + int(j.lost.get("tapseac/football", 0)) == 1, "the football match counts", "%s %s %s" % [main.screens.current, j.won, j.lost]); await press(Tx.s("res.map")); ok(street() != null and main.fb == null and street().me().pos.distance_to(at) < 0.1, "back in the cage")
 	# the bus, and home
-	var e := street(); var b: Array = e.street.plan.bus; e._stand(e.street.push(Vector2(b[0], b[1]), Explore.BODY), 0.0, 0.0); await frames(4); e.act(); await frames(); ok(main.map != null and street() == null, "the bus goes to the map"); await press(Wx.s("card.walk"), main.map); ok(street() != null, "and he can walk again")
+	var e := street(); var b: Array = e.street.plan.bus; e._stand(e.street.push(Vector2(b[0], b[1]), Explore.BODY), 0.0, 0.0); await frames(4); e.act(); await frames(); ok(main.map != null and street() == null and main.map.stop == "tapseac", "the stop opens the map to choose a stop"); at = Vector2(b[0], b[1]); await press(Wx.s("map.back"), main.map); ok(street() != null and main.map == null and street().me().pos.distance_to(at) < 1.2, "back from the map he stands at the stop"); if street() == null: _end(); return          # the ride itself: world_ride.gd
 	street().map.emit(); await frames(); main.map.closed.emit(); await frames(); ok(main.screens.current == "menu" and main.demo and main.map == null, "back to the menu", main.screens.current); main._process(0.016); _end()
 func _end() -> void: print("world_walk: %d checks, %d failed" % [done, fails]); _wipe(); quit(int(fails > 0))

@@ -49,6 +49,8 @@ def stop(m, S, F, G, x, z, side):                                          # the
     k, ks, kf = len(m.v), len(S.v), len(F.v); W.bus_stop(m, S, F, G, 0., 0.); yaw = -L if side == 's' else L; stray = [i for i in range(ks, len(S.v)) if abs(S.v[i][:, 0]).max() > 5]          # its poster on the arcade belongs to that street only
     for i in stray: S.v[i] = S.v[i] * 0.
     for q, j in ((m, k), (S, ks), (F, kf)): q.move(j, yaw, (x, 0, z))
+def poster(S, G, x, z, yaw, y0, hh):                                       # paper on a wall that has nothing else to show
+    u = np.array([np.cos(yaw), 0, -np.sin(yaw)]) * hh * .4; o = np.array([x, 0, z]); a, b = np.array([0, y0, 0]), np.array([0, y0 + hh, 0]); E.sign(S, G['dusk'], o - u + a, o + u + a, o + u + b, o - u + b)
 def raw(place):
     """Slow, so with RAW=<folder> in the environment the result is kept there."""
     import pickle; f = os.path.join(os.environ['RAW'], place + '.raw') if 'RAW' in os.environ else ''
@@ -102,6 +104,7 @@ def build(only=()):
             if q[0] == 'road': asphalt(m, *q[1:])
             elif q[0] in ('rail', 'plant', 'tree'): continue                 # one piece for all grounds, set down by the game (GroundScene)
             elif q[0] == 'posts': posts(m, *q[1:])
+            elif q[0] == 'poster': poster(S, g, *q[1:])
             elif q[0] == 'stop': stop(m, S, F, g, *q[1:])
             elif q[0] == 'wood': wood(m, *q[1:], i + 3)
             elif q[0] == 'land': land(m, *q[1:])

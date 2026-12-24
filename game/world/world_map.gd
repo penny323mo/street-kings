@@ -82,7 +82,7 @@ static func ready_kit() -> Dictionary:
 func setup(who_: String, progress: Dictionary) -> WorldMap:
 	who = who_; d = progress; d.merge(Journey.mend(progress, who_)); d.who = who_; at = d.at; look = at; ready_kit(); _build(); news = d.news.duplicate()
 	stop = from if Places.has(from) else ""; from = ""; if stop != "": at = stop; look = stop; news = []
-	pos = _node_at(at); focus = pos
+	pos = _node_at(at); focus = pos; if stop != "": look = nearest()
 	device = Main.inst.input.device if Main.inst != null else "touch" if DisplayServer.is_touchscreen_available() else ""; _figure(); _nodes(); _paths(); _overlay(); _card(); _aim(1.0); return self
 static func _v3(a: Array) -> Vector3: return Vector3(a[0], a[1], a[2])
 func _node_at(id: String) -> Vector3: return _v3(kit.plan.nodes[id])
@@ -217,11 +217,19 @@ func _arrive() -> void:
 # ---------------------------------------------------------------- the bus
 ## Where line 33 goes: open places somebody can walk in, but not where he is.
 func can_ride(id: String) -> bool: return id != stop and shown_open(id) and Places.has_street(id)
+## The stop it opens with: the shortest ride he can take, or here when there is none yet.
+func nearest() -> String:
+	var best := stop; var l := INF
+	for id: String in Places.ids():
+		if can_ride(id): var n := _length(bus_way(id)); if n < l: l = n; best = id
+	return best
+func bus_way(id: String) -> PackedVector3Array:
+	var P := PackedVector3Array([_node_at(stop)]); var a := stop
+	for b: String in find(stop, id, true): P.append_array(_between(a, b)); a = b
+	return P
 func ride(id: String) -> void:
 	if not can_ride(id) or ride_t >= 0.0: return
-	look = id; line = [_node_at(stop)]; var a := stop
-	for b: String in find(stop, id, true): line.append_array(_between(a, b)); a = b
-	ride_len = _length(line); ride_t = 0.0; bus = StreetBus.make(Stage._sm("env", {"detail": load("res://assets/env/detail.png")})); add_child(bus); bus.scale = Vector3.ONE * BUS; model.visible = false; shadow.visible = false; card.visible = false; tools_.visible = false; _leave_card(); Wx.ping("whoosh", 0.6); _bus()
+	look = id; line = bus_way(id); ride_len = _length(line); ride_t = 0.0; bus = StreetBus.make(Stage._sm("env", {"detail": load("res://assets/env/detail.png")})); add_child(bus); bus.scale = Vector3.ONE * BUS; model.visible = false; shadow.visible = false; card.visible = false; tools_.visible = false; _leave_card(); Wx.ping("whoosh", 0.6); _bus()
 func _bus() -> void:
 	var k := smoothstep(0.0, 1.0, clampf(ride_t / ride_time(), 0.0, 1.0)); var s := ride_len * k; pos = _along(line, s); var v := _along(line, minf(s + 0.6, ride_len)) - _along(line, maxf(s - 0.6, 0.0)); bus.position = pos + Vector3(0, 0.10 + 0.015 * sin(ride_t * 40.0), 0)
 	if Vector2(v.x, v.z).length() > 0.02: var y := atan2(v.x, v.z); bus.scale = Vector3.ONE; bus.face(y); bus.scale = Vector3.ONE * BUS
@@ -317,8 +325,8 @@ func _draw_over() -> void:
 	if said.t < 2.6: var w2 := Kit.width(said.s, 26) + 70.0; var r2 := Rect2((right + a.position.x) / 2 - w2 / 2, a.position.y + 96, w2, 58); Kit.panel(over, r2, Color(Kit.TEAL, 0.96 * clampf((2.6 - said.t) * 3.0, 0.0, 1.0))); Kit.text(over, said.s, r2.get_center(), 26, Kit.MIST)
 	var hint := hint_now()
 	if hint != "": var k := 1.0 if device != "touch" else clampf(HINT - hint_t, 0.0, 1.0); var hw := Kit.width(hint, 18, Kit.body); Kit.panel(over, Rect2(a.position.x + 152, a.end.y - 42, hw + 40, 36), Color(Kit.INK, 0.66 * k)); Kit.text(over, hint, Vector2(a.position.x + 172, a.end.y - 24), 18, Color(Kit.MIST, 0.95 * k), Kit.body, 0)
-	if ride_t >= 0.0: var k := clampf((ride_t - ride_time() + 0.22) / 0.2, 0.0, 1.0); if k > 0.0: Ink.box(over, Rect2(Vector2.ZERO, over.size), Color(Kit.INK, k))
 	Kit.flush(over)
+	if ride_t >= 0.0: var k := clampf((ride_t - ride_time() + 0.22) / 0.2, 0.0, 1.0); if k > 0.0: Ink.box(over, Rect2(Vector2.ZERO, over.size), Color(Kit.INK, k))          # after the words, or they would shine through
 ## The line at the bottom belongs to what he holds in his hands: keys, a pad, or nothing at all.
 func hint_now() -> String: return "" if device == "" or device == "touch" and (hint_t >= HINT or walked) or ride_t >= 0.0 else Wx.s(("map." if stop == "" else "map.stop_") + device)
 

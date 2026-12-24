@@ -43,8 +43,8 @@ func _made() -> void:
 		match q[0]:
 			"rail", "posts": box.append([minf(q[1], q[3]) - RAIL, minf(q[2], q[4]) - RAIL, maxf(q[1], q[3]) + RAIL, maxf(q[2], q[4]) + RAIL, 0.0, 1.05 if q[0] == "rail" else 0.9, 0])
 			"plant": box.append([q[1], q[2], q[3], q[4], 0.0, 1.1, 0])
-			"tree": rnd.append([q[1], q[2], 0.088 * float(q[3]), 4.0])
-			"stop": var s := 1.0 if q[3] == "s" else -1.0; var a: float = q[2] - 0.95 * s; var b: float = q[2] - 0.15 * s; box.append([q[1] - 2.1, minf(a, b), q[1] + 2.1, maxf(a, b), 0.0, 2.5, 1]); rnd.append([q[1] - 3.0 * s, q[2] + 0.5 * s, 0.12, 3.0])          # the shelter with its bench, and the sign on its pole
+			"tree": rnd.append([q[1], q[2], 0.105 * float(q[3]), 4.0])
+			"stop": var s := 1.0 if q[3] == "s" else -1.0; var a: float = q[2] - 0.95 * s; var b: float = q[2] - 0.15 * s; box.append([q[1] - 2.2, minf(a, b), q[1] + 2.2, maxf(a, b), 0.0, 2.5, 0]); rnd.append([q[1] - 3.0 * s, q[2] + 0.5 * s, 0.12, 3.0])          # the shelter with its bench, and the sign on its pole
 ## The cage of a football ground: boards all round, the goals, and one bay of the near side open.
 func _cage() -> void:
 	if not plan.has("cage"): return

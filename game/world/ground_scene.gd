@@ -22,9 +22,10 @@ const TALL := 6.0
 const PIECE := {"rail": 3.4, "plant": 6.8}          # m, the same numbers as in world_ground.py
 const DIM := Color(0.62, 0.72, 0.92)       # by night: the pieces are baked in the light of Tap Seac
 static var _kit := {}
+var pieces := {}                           # where they stand: kind -> [Transform3D]
 ## Railings, troughs and trees: one piece of each (kit.stg), set down where the table says.
 func _pieces(make: Array, walls: Material, night: bool) -> void:
-	var at := {"rail": [], "plant": [], "tree": []}
+	var at := {"rail": [], "plant": [], "tree": []}; pieces = at
 	for q: Array in make:
 		if q[0] == "tree": at.tree.append(Transform3D(Basis(Vector3.UP, q[4]).scaled(Vector3.ONE * float(q[3]) / TALL), Vector3(q[1], 0, q[2])))
 		elif at.has(q[0]):

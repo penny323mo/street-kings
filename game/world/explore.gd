@@ -331,8 +331,8 @@ func _draw_over() -> void:
 	_draw_call(a)
 	var s := hint_now()
 	if s != "": var q := clampf(HINT - hint_t, 0.0, 1.0); var w := Kit.width(s, 18, Kit.body) + 44.0; var r := Rect2(over.size.x / 2 - w / 2, top, w, 36); Kit.panel(over, r, Color(Kit.INK, 0.66 * q)); Kit.text(over, s, r.get_center(), 18, Color(Kit.MIST, 0.95 * q), Kit.body)
-	if fade > 0.0: Ink.box(over, Rect2(Vector2.ZERO, over.size), Color(Kit.INK, fade))
 	Kit.flush(over)
+	if fade > 0.0: Ink.box(over, Rect2(Vector2.ZERO, over.size), Color(Kit.INK, fade))
 ## Over the heads: who has something new to tell, and what is played where the three stand. Only what he could see from there; near by the button says it.
 func _marks() -> void:
 	var L: Array = []
