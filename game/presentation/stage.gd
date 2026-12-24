@@ -4,6 +4,7 @@ extends Node3D
 const COURTS := {
 	"macau": {"haze": Vector3(34, 45, 0.30), "air": Color("f3c49c"), "net": 0.42, "bloom": 0.0, "rim": Color("ffcf8a"), "name": "塔石球場", "sub": "荷蘭園黃昏", "sun": Color("ffe2bd"), "energy": 1.0, "top": Color("4f7db8"), "mid": Color("e9b59a"), "low": Color("ffdca6"), "cloud": Color("ffe0c6"), "lit": Color("fff0d8"), "shade": Color("7d749c"), "stars": 0.0, "ground": "paving", "gloss": 0.30, "wet": 0.0},
 	"harbor": {"haze": Vector3(30, 60, 0.5), "air": Color("2b5f86"), "net": 0.38, "bloom": 0.90, "rim": Color("7fd0ff"), "name": "西灣湖波地", "sub": "湖畔夜場", "sun": Color("e8f0ff"), "energy": 0.95, "top": Color("0a2142"), "mid": Color("17456b"), "low": Color("5c7488"), "cloud": Color("2a5478"), "lit": Color("e2ecff"), "shade": Color("5a6aa0"), "stars": 0.8, "ground": "deck", "gloss": 0.55, "wet": 0.34},
+	"kuniam": {"haze": Vector3(36, 70, 0.34), "air": Color("cfe4f0"), "net": 0.40, "bloom": 0.0, "rim": Color("fff2d6"), "sea": Color("3f8a92"), "name": "觀音像海濱球場", "sub": "新口岸晴天", "sun": Color("fff8ea"), "energy": 1.08, "top": Color("2f86d6"), "mid": Color("9fd0ee"), "low": Color("e6f3f2"), "cloud": Color("ffffff"), "lit": Color("fffaf0"), "shade": Color("8f9dbd"), "stars": 0.0, "ground": "pavers", "gloss": 0.26, "wet": 0.0},
 	"rooftop": {"haze": Vector3(24, 42, 0.66), "air": Color("ffdca4"), "warm": Vector3(1.07, 0.99, 0.86), "net": 0.42, "bloom": 0.0, "rim": Color("ffd98f"), "name": "松山天台", "sub": "燈塔清晨", "sun": Color("ffecc4"), "energy": 1.05, "top": Color("5a93c4"), "mid": Color("efcdb4"), "low": Color("ffdb96"), "cloud": Color("fff0d4"), "lit": Color("fff1d8"), "shade": Color("948fb8"), "stars": 0.0, "ground": "tiles", "gloss": 0.26, "wet": 0.0}}
 static var now := "macau"                                  # the court that was built last; the hoop dresses for it
 static func pano(id: String) -> Texture2D: return load("res://assets/env/pano_%s.jpg" % id)
@@ -54,7 +55,7 @@ func build(id := "macau") -> Stage:
 		var q := _inst(m[k[0]], k[1])
 		if k[0] == "live": q.custom_aabb = AABB(Vector3(-160, -5, -120), Vector3(320, 60, 160))
 		else: people = q; fine = m.crowd
-	if m.has("water"): _inst(m.water, _sm("water", {"pano": g.pano}))
+	if m.has("water"): _inst(m.water, _sm("water", {"pano": g.pano} if not C.has("sea") else {"pano": g.pano, "deep": C.sea, "day": 1.0}))
 	_inst(m.paving, _sm("ground", g.merged({"tex": load("res://assets/env/%s.jpg" % C.ground), "gloss": C.gloss * 0.6, "wet": C.wet, "calm": 0.8})))
 	var sg := StandardMaterial3D.new(); sg.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; sg.albedo_texture = load("res://assets/env/%s_signs.png" % id); sg.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR; _inst(m.signs, sg)
 	if m.has("fence"): var fe := StandardMaterial3D.new(); fe.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; fe.albedo_texture = chain(); fe.albedo_color.a = C.net; fe.vertex_color_use_as_albedo = true; fe.vertex_color_is_srgb = true; fe.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; fe.cull_mode = BaseMaterial3D.CULL_DISABLED; _inst(m.fence, fe)

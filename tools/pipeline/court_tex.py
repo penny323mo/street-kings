@@ -29,7 +29,7 @@ def build(out, pal, seed=3):
     r = np.random.default_rng(seed); a = np.asarray(flat).astype('f4'); line = np.array([int(pal['line'][i:i + 2], 16) for i in (1, 3, 5)], 'f4'); xx, zz = np.meshgrid(np.linspace(X0, X1, W), np.linspace(Z0, Z1, H))
     feet = np.exp(-((xx / 2.6) ** 2 + ((zz - 1.2) / 2.4) ** 2)) + .6 * np.exp(-((np.hypot(xx, zz) - 6.9) / .5) ** 2) * (zz > 1)          # rubbed where everybody plays: under the ring and along the arc
     rub = np.clip((_soft(r, 9) + .5) * (_soft(r, 60) + .8) - .62 + .22 * feet, 0, 1)[..., None]; a = a * (1 - rub * .30) + np.array(pal['worn'], 'f4') * rub * .30
-    a *= (1 + _soft(r, 120) * .07 + _soft(r, 24) * .035 + r.normal(0, .022, (H, W)).astype('f4'))[..., None]
+    a *= (1 + _soft(r, 120) * .07 + _soft(r, 24) * .035 + r.normal(0, pal.get('grit', .022), (H, W)).astype('f4'))[..., None]
     chip = np.clip((_soft(r, 5) + .5 - .80 + .05 * feet) * 6, 0, .55)[..., None]; a = a * (1 - lm * (1 - chip * .5)) + line * (1 + _soft(r, 40)[..., None] * .05) * lm * (1 - chip * .5)
     # CR-030 T1: away from the lines nothing larger than 6 cm may stand out from its paint by more than 12 % of what a line does
     far = np.asarray(Image.fromarray((lm[..., 0] * 255).astype('u1')).filter(ImageFilter.MaxFilter(41))) < 3; g = lambda v: v[:H // 8 * 8, :W // 8 * 8].reshape(H // 8, 8, W // 8, 8).mean((1, 3))          # 8 texels are 6 cm
@@ -41,8 +41,8 @@ def build(out, pal, seed=3):
         x, y = r.random() * W, r.random() * H; an = r.random() * 6.28; pts = [(x, y)]
         for _ in range(16): an += r.normal(0, .5); x += math.cos(an) * 16; y += math.sin(an) * 16; pts.append((x, y))
         if all(abs(X0 + u / PX) > 7.7 or Z0 + v / PX > 9.6 or Z0 + v / PX < -1.75 for u, v in pts): cd.line(pts, fill=90, width=2); n += 1
-    a *= 1 - np.asarray(cr.filter(ImageFilter.GaussianBlur(.8))).astype('f4')[..., None] / 255 * .6; Image.fromarray(a.clip(0, 255).astype('u1')).resize((2048, 2048), Image.LANCZOS).save(out, quality=92)
-def kuniam(o): build(o + 'court_kuniam.jpg', dict(apron='#123d48', floor='#154756', inner='#1b5363', key='#c4743f', line='#faf0d6', worn=(128, 146, 150)), 33)          # as photographed: dark teal ground to the fence, orange keys, warm lines. As dark as the real one so that teal shorts stand clear of it, the key more yellow than red shirts
+    a *= 1 - np.asarray(cr.filter(ImageFilter.GaussianBlur(.8))).astype('f4')[..., None] / 255 * .6; Image.fromarray(a.clip(0, 255).astype('u1')).resize((2048, 2048), Image.LANCZOS).save(out, quality=pal.get('q', 92))
+def kuniam(o): build(o + 'court_kuniam.jpg', dict(apron='#15434f', floor='#195060', inner='#1f5c6d', key='#c4743f', line='#faf0d6', worn=(104, 134, 140), grit=.010, q=89), 33)          # as photographed: dark teal ground to the fence, orange keys, warm lines. Nearly as dark as the real one so that teal shorts stand clear of it, the key more yellow than red shirts
 if __name__ == '__main__':
     import sys
     o = os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../game/assets/env/'); os.makedirs(o, exist_ok=True)

@@ -20,7 +20,7 @@ const CHALLENGES := [
 	{"id": "lead8", "k": "lead", "n": 8}, {"id": "l4", "k": "level", "n": 4}, {"id": "htc5", "k": "streak", "n": 5}]
 const BALLS := [{"id": "classic", "need": 0, "a": "db4d12", "b": "1a0d0d"}, {"id": "teal", "need": 4, "a": "1fa39a", "b": "0c2430"}, {"id": "gold", "need": 12, "a": "e8b42e", "b": "4a2c08"}, {"id": "night", "need": 20, "a": "5a35b8", "b": "7ff5ea"}, {"id": "king", "need": 30, "a": "c02a2a", "b": "f4d27a"}]
 const CLEAR_WIN := 4                       # points ahead for the third star of a stage
-const COURT_NEED := {"macau": 0, "harbor": 4, "rooftop": 12}
+const COURT_NEED := {"macau": 0, "harbor": 4, "kuniam": 8, "rooftop": 12}
 const GROW_MAX := 8                        # largest gain of one rating
 const GROW_TOTAL := 30                     # points one character can spend, reached after about 15 matches
 const GROW := ["speed", "handle", "passing", "mid", "three", "layup", "dunk", "defense", "steal", "block", "rebound", "vertical"]
