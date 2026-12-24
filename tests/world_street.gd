@@ -50,6 +50,11 @@ func _all() -> void:
 		stuck += int(best < 0.9); e._stand(stood, 0.0, e.view.yaw)
 	ok(in_wall == 0 and out == 0, "in %d ticks he was %d times in a wall and %d times out of the street" % [n, in_wall, out]); ok(leap < 0.16, "he jumped %.2f m in a tick" % leap); ok(stuck == 0, "%d of 40 places hold him fast" % stuck)
 	ok(blind == 0 and cam_out == 0, "the camera: %d times behind a wall, %d times outside, of %d; %s" % [blind, cam_out, n, worst]); ok(close == 0, "%d frames with the camera nearer than 1.6 m to his head" % close); ok(cam_leap < 0.9, "the camera jumps %.2f m in a frame %s" % [cam_leap, jump])
+	# with his back to a wall or in a corner it comes round and shows him from beside, not from above
+	var A: Array = st.plan.area
+	for i in 24:
+		var q := st.push(Vector2(rng.randf_range(A[0], A[2]), A[3] - 0.1) if i % 3 == 0 else Vector2(A[i % 3 * 2 - 2], rng.randf_range(12.0, A[3])), Explore.BODY); var away: float = PI if i % 3 == 0 else PI / 2 if i % 3 == 1 else -PI / 2; if i > 20: q = st.push(Vector2(A[0] if i == 21 else A[2], A[3]), Explore.BODY)
+		e._stand(q, away, away); go(2.4); var c := e.view.cam.position; var fl := Vector2(c.x, c.z).distance_to(p.pos); ok(fl > 2.1 and c.y < 3.0, "back to the wall at %s: the camera is %.2f m behind him and %.2f m high" % [q, fl, c.y]); var y := e.view.yaw; go(0.5); ok(absf(wrapf(e.view.yaw - y, -PI, PI)) < 0.12, "at %s it keeps turning" % q)
 	# the ball
 	for i in 8:
 		var t := fetch(); ok(t < 3.0, "ball taken after %.1f s" % t); go(0.6, Vector2(-0.4, -0.8)); ok(e.run.sim.owner == 0, "he lost it walking")

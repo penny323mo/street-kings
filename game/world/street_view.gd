@@ -15,7 +15,8 @@ var pitch := 0.20
 var play := 0.0                            # 0 strolling, 1 with the ball: further back and towards the hoop
 var play_to := 0.0
 var far := 4.5                             # how far behind him the camera is now, along the ground
-const NEAR := 2.4                         # with a wall at its back it goes up instead of into his neck
+const NEAR := 2.6                         # with a wall at its back it does not go into his neck: it goes up a little and comes round along the wall until it has this much room
+var round := 0.0                           # the way it comes round now, -1 or 1, 0 = it has room
 var still := 9.0                           # seconds since the hand turned it
 var pivot := Vector3.INF
 var talk := 0.0                            # 1 while a question stands at the bottom of the screen: the people move up, out from behind it
@@ -30,7 +31,14 @@ func fresh() -> void: anims[0] = Walker.new(chars[0])
 func walker() -> Walker: return anims[0] as Walker
 func turn(v: Vector2) -> void: yaw = wrapf(yaw - v.x, -PI, PI); pitch = clampf(pitch + v.y, LOW, HIGH); still = 0.0
 ## Sets it down behind him without a flight through the scene.
-func jump() -> void: pivot = Vector3.INF; play = play_to; far = 99.0
+func jump() -> void: pivot = Vector3.INF; play = play_to; far = 99.0; round = 0.0
+## Which way round has the shorter turn to a place with room.
+func _way(o: Vector3) -> float:
+	for a: float in [0.3, 0.6, 0.9, 1.2, 1.5, 1.8, 2.1, 2.4]:
+		var room := [0.0, 0.0]
+		for i in 2: var y := yaw + a * (i * 2 - 1); room[i] = street.sight(o, o - Vector3(sin(y), 0, cos(y)) * NEAR, SKIN - 0.02)
+		if maxf(room[0], room[1]) > 0.97: return 1.0 if room[1] > room[0] or room[1] == room[0] and round >= 0.0 else -1.0
+	return 1.0
 func _camera(bp: Vector3, dt: float) -> void:
 	shake *= exp(-dt * 6.0); still += dt; play = move_toward(play, play_to, dt * 1.6); var k := smoothstep(0.0, 1.0, play); var p := run.sim.players[0]; var at := chars[0].position; at.y *= 0.35
 	talk = move_toward(talk, float(talk_yaw != INF), dt * 2.5); var tk := smoothstep(0.0, 1.0, talk)
@@ -46,6 +54,10 @@ func _camera(bp: Vector3, dt: float) -> void:
 	var o := pivot + rt * lerpf(WALK.side, BALL.side, k)
 	if street != null: var q := street.push(Vector2(o.x, o.z), SKIN + 0.01); o = Vector3(q.x, o.y, q.y)
 	var full := lerpf(WALK.far, BALL.far, k) * cos(pitch); var room := full * (street.sight(o, o - f * full, SKIN - 0.02) if street != null else 1.0)
+	if room < NEAR and play_to < 0.5 and talk_yaw == INF and still > 0.25:
+		if round == 0.0: round = _way(o)
+		yaw = wrapf(yaw + round * dt * lerpf(0.5, 2.6, clampf((NEAR - room) / 1.2, 0.0, 1.0)), -PI, PI)
+	else: round = 0.0
 	far = room if room < far else lerpf(far, room, 1.0 - exp(-dt * 3.0))          # in at once, or it would look through the wall; out slowly
-	var over := 1.0 - minf(far / NEAR, 1.0) ** 2; var pos := o - f * far + Vector3(0, far * tan(pitch) + NEAR * over, 0); pos.y = maxf(pos.y, 0.35); var j := Vector3(randf_range(-1, 1), randf_range(-1, 1), 0) * shake * shake_scale * 0.35
+	var over := 1.0 - minf(far / NEAR, 1.0) ** 2; var pos := o - f * far + Vector3(0, far * tan(pitch) + 1.9 * over, 0); pos.y = maxf(pos.y, 0.35); var j := Vector3(randf_range(-1, 1), randf_range(-1, 1), 0) * shake * shake_scale * 0.35
 	cam.fov = lerpf(WALK.fov, BALL.fov, k) * clampf(1.9 / (ps.x / maxf(ps.y, 1.0)), 1.0, 1.25); cam.transform = Transform3D(Basis.IDENTITY, pos + j).looking_at(o + f * lerpf(1.2, 0.7, over) + Vector3(0, 0.05 - 0.95 * tk, 0) + j)

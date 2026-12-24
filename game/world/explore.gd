@@ -35,6 +35,8 @@ var held_a := false
 var clock := 0.0
 var hint_t := 0.0
 var fine := false
+var lods: Array = []                       # [FbLod, model]: the lighter bodies of the football view (game/fb/view), when they are there
+const LOD := "res://fb/view/fb_lod.gd"
 var device := "":                          # keys, pad or touch: what he used last. "" = nothing yet, and nothing is explained
 	set(v): if v != device: device = v; hint_t = 0.0
 
@@ -46,7 +48,7 @@ func setup(who_: String, place_: String, spawn := "", progress := {}) -> Explore
 	m.phase = MatchSim.Phase.LIVE; m.cleared = true; m.owner = -1; m.ball.pos = Vector3(b[0], Court.R, b[1]); BallPlay.set_free(m, MatchSim.B.LOOSE, Vector3.ZERO); m.events.clear(); run.human_input = _fill
 	view = StreetView.new(); view.street = street; add_child(view); view.setup(run); view.ball_skin(SaveGame.data.settings.ball); view.shake_scale = SaveGame.data.settings.shake; view.fx.on = SaveGame.data.settings.fx
 	run.happened.connect(func(e: Dictionary) -> void: stage.event(e)); add_child(input); input.enabled = false; input.me = m.players[0]; input.assist = SaveGame.data.settings.assist; input.offset_ms = SaveGame.data.settings.offset_ms
-	_crew(); _overlay(); var s: Dictionary = d.street.get(place, {}); if spawn != "" or s.is_empty() or not restore(s): var a: Array = street.plan.spawn.get(spawn, street.plan.spawn[""]); _stand(Vector2(a[0], a[1]), a[2], a[2])
+	_lighten(view.chars[0]); _crew(); _overlay(); var s: Dictionary = d.street.get(place, {}); if spawn != "" or s.is_empty() or not restore(s): var a: Array = street.plan.spawn.get(spawn, street.plan.spawn[""]); _stand(Vector2(a[0], a[1]), a[2], a[2])
 	device = "touch" if DisplayServer.is_touchscreen_available() or Main.inst != null and Main.inst.input.device == "touch" else ""; if Main.inst != null: Main.inst.sound.bind(run)
 	return self
 func _exit_tree() -> void: if Main.inst != null and Main.inst.sound.run == run: Main.inst.sound.run = null
@@ -68,11 +70,17 @@ func _crew() -> void:
 	offer = Journey.cfg(d, place, "basketball"); crew_sim.setup(offer.away.map(Roster.by_id), [], 5, {"practice": true}); crew_sim.owner = -1; crew_sim.bstate = MatchSim.B.DEAD
 	for i in crew_sim.players.size():
 		var s: Array = street.plan.crew[i]; var c := CharModel.new().build(offer.away[i]); add_child(c); c.rim(Stage.COURTS[Stage.now].rim, 0.75); var p := crew_sim.players[i]; p.pos = Vector2(s[0], s[1]); p.was = p.pos; p.vel = Vector2.ZERO; p.face = s[2]
-		var b := MatchView.blob(0.42); add_child(b); b.position = Vector3(s[0], 0.012, s[1]); crew.append({"model": c, "anim": Animator.new(c), "p": p, "home": float(s[2]), "late": 0.0}); street.add_round(s[0], s[1], 0.34)
+		var b := MatchView.blob(0.42); add_child(b); b.position = Vector3(s[0], 0.012, s[1]); crew.append({"model": c, "anim": Animator.new(c), "p": p, "home": float(s[2]), "late": 0.0}); street.add_round(s[0], s[1], 0.34); _lighten(c)
+## Fewer triangles for whoever is far from the camera and a coarse figure for his shadow. Football brings them; without football he is drawn as in a match and the three get their lines and shadows only close by.
+func _lighten(m: CharModel) -> void:
+	if not ResourceLoader.exists(LOD): return
+	var l: RefCounted = (load(LOD) as GDScript).new(m); if l.light != null: lods.append([l, m])
 func _crew_step(dt: float) -> void:
 	var p := me(); var near := _crew_far(); var eye := view.chars[0].position + Vector3(0, 1.55, 0)
 	fine = near < (NEAR + 0.6 if fine else NEAR)          # only close by they are drawn like players of a match, and then the crowd behind them is the plain one; further off the ink line is thinner than a pixel
-	for c: Dictionary in crew: c.model.outline(fine and AutoQuality.rung > 1); c.model.mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if fine else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	for c: Dictionary in crew:
+		c.model.outline(AutoQuality.rung > 1 and (fine or not lods.is_empty()))
+		if lods.is_empty(): c.model.mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if fine else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	stage.simple(fine or AutoQuality.rung < 3)
 	for i in crew.size():
 		var c: Dictionary = crew[i]
@@ -191,7 +199,7 @@ func _draw_over() -> void:
 func _process(dt: float) -> void:
 	if view == null: return
 	stage.back.visible = true              # Stage hides the fourth side from a camera behind it; mine never gets there
-	dt = minf(dt, 0.1); clock += dt; hint_t += dt; _crew_step(dt); var p := view.chars[0].position; var ball := run.sim.ball.pos; view.walker().eye = Vector3.INF if with_ball or ball.distance_to(p) < 5.0 else crew[0].model.position + Vector3(0, 1.5, 0) if _crew_far() < 5.0 else p + Vector3(sin(me().face), 0, cos(me().face)) * 6.0 + Vector3(0, 1.6, 0)
+	dt = minf(dt, 0.1); clock += dt; hint_t += dt; _crew_step(dt); for l: Array in lods: l[0].step(view.cam.position.distance_to(l[1].position + Vector3.UP)); var p := view.chars[0].position; var ball := run.sim.ball.pos; view.walker().eye = Vector3.INF if with_ball else ball if ball.distance_to(p) < 5.0 else crew[0].model.position + Vector3(0, 1.5, 0) if _crew_far() < 5.0 else p + Vector3(sin(me().face), 0, cos(me().face)) * 6.0 + Vector3(0, 1.6, 0)
 	var n := near(); pad.word = n.get("word", ""); pad.icon = n.get("icon", ""); pad.thumbs = device == "touch"; pad.key = ({"keys": "F" if with_ball else "Space", "pad": "↓" if with_ball else "A"} as Dictionary).get(device, ""); touch.visible = with_ball and device == "touch"
 	var j := Vector2(Input.get_joy_axis(0, JOY_AXIS_RIGHT_X), Input.get_joy_axis(0, JOY_AXIS_RIGHT_Y)); var t := Vector2(float(_key(KEY_E)) - float(_key(KEY_Q)), 0.0); if j.length() > 0.2 and not with_ball: t += j * Vector2(1.0, 0.6)
 	if t != Vector2.ZERO: view.turn(t * dt * 2.6)

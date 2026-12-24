@@ -49,11 +49,13 @@ func _initialize() -> void:
 	# stories: each once, only when its time has come, with words and a teller
 	d = Journey.fresh("lok"); ok(Journey.story(d, "tapseac").get("id") == "hello" and Journey.story(d, "guia").is_empty(), "the first story"); Journey.told(d, "hello"); Journey.told(d, "hello"); ok(d.seen == ["hello"] and Journey.story(d, "tapseac").is_empty(), "a story told twice: %s" % [d.seen])
 	d.lost["tapseac/basketball"] = 1; ok(Journey.story(d, "tapseac").get("id") == "first_loss", "after a defeat"); d.won["tapseac/basketball"] = 1; ok(Journey.story(d, "tapseac").get("id") == "first_win", "after a win"); d.won["tapseac/football"] = 1; d.kings = Places.LIST.map(func(p: Dictionary) -> String: return p.id + "/" + p.sports[0]) + ["tapseac/football"]; for p: String in ids: d.rep[p] = 100
-	var told := ["hello"]; for i in 20: var s := Journey.story(d, "tapseac"); if s.is_empty(): break
-		else: ok(not s.id in told, "twice: " + s.id); told.append(s.id); Journey.told(d, s.id)
+	var told := ["hello"]
+	for i in 20:
+		var s := Journey.story(d, "tapseac"); if s.is_empty(): break
+		ok(not s.id in told, "twice: " + s.id); told.append(s.id); Journey.told(d, s.id)
 	ok(told.size() == Journey.STORIES.size(), "stories nobody ever hears: %s" % [Journey.STORIES.map(func(s: Dictionary) -> String: return s.id).filter(func(i: String) -> bool: return not i in told)])
 	for s: Dictionary in Journey.STORIES: ok(Places.has(s.place) and Wx.TABLE.has("story." + s.id) and Wx.TABLE.has("by." + s.by), "no words for the story " + s.id)
 	# the save file: whatever it holds
 	for x: Variant in [null, 7, "x", [], {}, {"rep": 5, "won": [], "kings": {}, "street": 3, "fit": 9, "who": 4, "at": null, "news": "a", "seen": 0}, {"rep": {"tapseac": 1e9, "moon": 5, "guia": -4, "saivan": "a"}, "kings": ["tapseac/basketball", "tapseac/basketball", "guia/football", "a/b/c", 5], "who": "nobody", "fit": "gold", "at": "hacsa", "seen": ["hello", "hello", "nonsense"], "news": ["moon", "guia", "guia"]}]:
-		var m := Journey.mend(x, "mika"); ok(m.keys() == Journey.fresh("lok").keys() and m.who == "mika" and m.at == "tapseac" and Journey.fits(m).has(m.fit), "mended to %s" % [m]); ok(var_to_str(Journey.mend(m, "bao")) == var_to_str(m), "mending twice changes something: %s" % [m]); ok(m.rep.values().all(func(v: Variant) -> bool: return v is int and v >= 0 and v <= 100) and m.kings.size() <= 1 and m.seen.size() <= 1 and m.news.size() <= 1, "left over: %s" % [m])
+		var m := Journey.mend(x, "mika"); ok(m.keys() == Journey.fresh("lok").keys() and m.who == "mika" and Journey.is_open(m, m.at) and Journey.fits(m).has(m.fit), "mended to %s" % [m]); ok(var_to_str(Journey.mend(m, "bao")) == var_to_str(m), "mending twice changes something: %s" % [m]); ok(m.rep.values().all(func(v: Variant) -> bool: return v is int and v >= 0 and v <= 100) and m.kings.size() <= 1 and m.seen.size() <= 1 and m.news.size() <= 1, "left over: %s" % [m])
 	print("world_journey: %d checks, %d failed" % [good + bad, bad]); quit(1 if bad else 0)
