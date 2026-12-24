@@ -173,15 +173,18 @@ static func chance(m: FbSim, p: FbPlayer, at: Vector2, power := 0.6, eye := Vect
 	return best
 
 # ---- after a goal ----
-## The scorer runs to the fence, his friends to him, the others walk back to their places.
+## The scorer runs towards the fence, stops and celebrates, his friends come to him, the others walk back to their places.
+const PARTY_RUN := 28                        # ticks after the goal in which he runs; about a quarter of a second later he stands
+const PARTY_TO := 142                        # and until then he stays
 func _after_goal(m: FbSim, q: Mind, p: FbPlayer, it: FbIntent) -> void:
 	if p.out > 0 or p.act in [A.FALL, A.GETUP]: return
 	var t := 1 - m.starts; var by := m.last_touch if m.last_touch >= 0 and m.players[m.last_touch].team == t else -1
 	for o in m.players: if o.act == A.CELEBRATE: by = o.id
-	if p.team == t and by >= 0 and m.phase_t < 130:
+	if p.team == t and by >= 0 and m.phase_t < PARTY_TO:
 		var s := m.players[by]; var corner := Vector2(FbPitch.goal_x(t) * 0.72, signf(s.pos.y + 0.01) * 6.6)
-		if p.id == by: _go(p, it, corner, 0.6, m.phase_t < 70)
-		elif m.phase_t > 14 + 5 * p.id: _go(p, it, s.pos + (p.pos - s.pos).normalized() * 1.1, 0.5, true)
+		if p.id == by:
+			if m.phase_t < PARTY_RUN: _go(p, it, corner, 0.6, true)          # a few steps, then he stops and lets them come: that is the moment the picture shows
+		elif m.phase_t > 14 + 5 * p.id: _go(p, it, s.pos + (p.pos - s.pos).normalized() * 1.5, 0.5, p.pos.distance_to(s.pos) > 4.0)
 	elif m.phase_t > 30 + 9 * p.id: _go(p, it, Vector2(-FbPitch.ahead(p.team) * (4.0 + 1.5 * (p.id % 3)), (p.id % 3 - 1) * 3.0), 0.5); it.move *= 0.55
 
 # ---- legs ----
