@@ -25,7 +25,8 @@ part fbmatch   "$G" --headless --path game -s ../tests/fb_match.gd
 for n in 1 2 3; do part fbhuman$n "$G" --headless --path game -s ../tests/fb_human.gd -- check=1 matches=4 part=$n; done
 part fbcam     "$G" --headless --path game -s ../tests/fb_cam.gd
 part fbanimult "$G" --headless --path game -s ../tests/fb_anim_ults.gd
-part fbanimrec "$G" --headless --path game -s ../tests/fb_anim_receiver.gd
+part fbanimrec "$G" --headless --path game -s ../tests/fb_anim_receiver.gd -- matches=5
+part fbskill   "$G" --headless --path game -s ../tests/fb_skill.gd
 part fbanimgoal "$G" --headless --path game -s ../tests/fb_anim.gd -- scenes=res://../tests/fb_anim_goals.gd
 part fbanim    "$G" --headless --path game -s ../tests/fb_anim.gd -- seconds=40
 part fbload    "$G" --headless --path game -s ../tests/fb_load.gd
@@ -69,7 +70,10 @@ for n in 1 2 3; do part open$n "$G" --headless --path game -s ../tests/open_look
 part assets python3 tests/assets.py
 part docs python3 tests/docs.py
 for n in 1 2 3; do part sim$n python3 tests/sim_stats.py matches=120 jobs=4 n=$n seed=$((n * 31)); done
-[ -d ../builds/site/b ] && { part loader node tests/loader.mjs; part web node tests/web.mjs; }
+[ -d ../builds/site/b ] && part web node tests/web.mjs
+wait
+# measures how smoothly the bar moves: on its own, or it measures the other tests
+[ -d ../builds/site/b ] && part loader node tests/loader.mjs
 wait
 if [ "$1" = "--long" ]; then
   part mutants python3 tests/mutants.py; wait; part accept_big python3 tests/accept.py; wait; part ladder python3 tests/ai_ladder.py matches=1600; wait; part ladder11 python3 tests/ai_ladder.py matches=1600 near target=11; wait; part acceptai python3 tests/accept_ai.py matches=1400; wait; part balance python3 tests/balance.py matches=350; wait
