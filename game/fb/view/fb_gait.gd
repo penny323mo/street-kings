@@ -2,6 +2,7 @@ class_name FbGait
 extends Gait
 ## The runner of the shared Gait, with a ball at his feet: the strides are stretched or shortened a little so that the foot that has to touch the ball is swinging forward at that moment. It goes through the ball and comes down behind it.
 const AT := 0.66                             # share of the swing that has passed when the foot meets the ball
+const LEG := 7.4                             # m/s a foot in the air passes the body, and 1.6 times his speed on top
 const LEAD := 0.17                           # s before the touch from which the foot heads for the ball
 var tune := 1.0                              # stride rate against the natural one
 var model: CharModel                         # with it, his shoes keep out of the ball
@@ -51,7 +52,9 @@ func follow(sole: Array, clip: Array[Quaternion], phase: float, pos: Vector3, v:
 		if not down[k] and not (hit.get("k", -1) == k and float(hit.left) < LEAD): at[k] = off_floor(was[k], at[k], up_s[k], v.length(), dt); at[k].y = maxf(at[k].y, pos.y + ah + 0.030 * smoothstep(0.03, 0.07, Vector2(at[k].x - was[k].x, at[k].z - was[k].z).length()) * (0.5 if stood[k] else 1.0)); seen[k] = at[k] - pos          # nor does it scrape while it travels
 	if not hit.is_empty() and not down[hit.k]:
 		var k: int = hit.k; var w := smoothstep(LEAD, 0.035, hit.left)
-		if w > 0.0: _put(k, at[k].lerp((hit.at as Vector3) - (hit.v as Vector3) * float(hit.left), w), rot[k].slerp(hit.q, w), pos, ah)
+		if w > 0.0:
+			var to_: Vector3 = at[k].lerp((hit.at as Vector3) - (hit.v as Vector3) * float(hit.left), w); var go: Vector3 = to_ - v * dt - was[k]
+			_put(k, was[k] + v * dt + go.limit_length((LEG + 1.6 * v.length()) * dt), rot[k].slerp(hit.q, w), pos, ah)          # no quicker than a leg, also when the touch has just been moved
 		if hit.left < 0.004:          # there: on it goes, slower and slower, until it stands
 			var sp := v.length(); var r := pace(sp, height) * 0.5; var len_ := clampf((1.0 - _part(phase, sp, k)) / r, 0.07, 0.24)
 			after = {"k": k, "from": hit.at, "q": hit.q, "v": v / maxf(sp, 0.01) * clampf(minf(hit.get("out", 9.0), sp * 1.5 + 0.5), sp * 0.8, 9.0), "d": hit.d, "t": 0.0, "len": len_}

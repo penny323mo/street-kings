@@ -456,13 +456,26 @@ func _lowest(k: int, q: Quaternion) -> float:
 ## The part of the foot for a ball that goes this way.
 func _part(e: Dictionary, face: float) -> String:
 	var a := wrapf(atan2(e.dir.x, e.dir.z) - face, -PI, PI) * (-1.0 if e.k == 1 else 1.0); return "outside" if a > 0.55 else "inside" if a < -0.55 else "push" if pup.vel.length() > 2.2 else "tap"          # above zero: to the side of this foot
+## Sets that part of the foot for the touch e. Back comes how far this is beyond him, 0: he can do it. Too quick for the leg, too far out or across, toes turned further than a hip and a knee go.
+func _strain(e: Dictionary, kind: String, pos: Vector3, left: float) -> float:
+	var sg := 1.0 if e.k == 1 else -1.0; var f3 := fw3(face_now); var rt := Vector3(-f3.z, 0, f3.x) * sg; var d: Vector3 = f3 if kind == "sole" else e.dir; var v := Vector3(pup.vel.x, 0, pup.vel.y); var hs := model.height / 1.85
+	e["kind"] = kind; e["q"] = FbFoot.turn(kind, e.k, d); e["off"] = FbFoot.ankle(model, kind, e.k, e.q, e.at, d, pos.y) - (e.at as Vector3)
+	var a: Vector3 = (e.at as Vector3) + (e.off as Vector3); var hip_ := pos + v * left + rt * 0.09 * hs; var side := (a - hip_).dot(rt) / hs; var need := 0.0
+	if foot_was[e.k] != Vector3.INF: var go: Vector3 = (a - (foot_was[e.k] as Vector3)) / maxf(left, 0.016) - v; go.y = 0.0; need = go.length()
+	var z: Vector3 = (e.q as Quaternion) * Vector3.BACK; var toes := -sg * wrapf(atan2(z.x, z.z) - face_now, -PI, PI)
+	return maxf(need - FbGait.LEG - 1.6 * v.length(), 0.0) * 0.25 + maxf(side - 0.46, 0.0) * 10.0 + maxf(-0.30 - side, 0.0) * 10.0 + maxf(toes - 1.75, 0.0) * 2.5 + maxf(-1.10 - toes, 0.0) * 2.5
 ## A touch inside the stride: which part of the foot, where the ankle is then.
 func _touch(e: Dictionary, pos: Vector3) -> void:
 	var left: float = (e.t as float) - now; if left > FbGait.LEAD or left < -0.02: return
 	if not e.has("off"):
-		e["kind"] = _part(e, face_now); e["q"] = FbFoot.turn(e.kind, e.k, e.dir); e["off"] = FbFoot.ankle(model, e.kind, e.k, e.q, e.at, e.dir, pos.y) - (e.at as Vector3)
+		var best := _part(e, face_now); var x := _strain(e, best, pos, left)
+		if x > 0.0:          # he changed his mind when the foot was on its way: the part of it that still gets there
+			for kind: String in ["inside", "outside", "push", "tap", "sole"]:
+				var y := _strain(e, kind, pos, left); if y < x - 0.05: x = y; best = kind
+		_strain(e, best, pos, left)
 	var far: Vector3 = (e.at as Vector3) + (e.off as Vector3) - pos - Vector3(pup.vel.x, 0, pup.vel.y) * left; far.y = 0.0; if far.length() > 0.95 * leg_len(): return          # nobody reaches that
-	fg.hit = {"k": e.k, "out": Vector2(ball_v.x, ball_v.z).length() if left < 0.004 else 9.0, "d": e.dir, "left": left, "at": (e.at as Vector3) + (e.off as Vector3), "q": e.q, "v": (e.dir as Vector3) * (pup.vel.length() * 1.25 + 0.8)}
+	fg.hit = {"k": e.k, "out": Vector2(ball_v.x, ball_v.z).length() if left < 0.004 else 9.0, "d": e.dir, "left": left, "at": (e.at as Vector3) + (e.off as Vector3), "q": e.q, "v": (e.dir as Vector3) * (pup.vel.length() * 1.25 + 0.8) if e.kind != "sole" else Vector3(pup.vel.x, 0, pup.vel.y)}
+	if e.kind == "sole": fg.hit.d = Vector3.ZERO          # it lies on the ball, not behind it
 
 const LEG_KICK := 20.0; const LEG_SWING := 7.4          # m/s past the body: a leg that strikes, and any other
 var pivot: Array[float] = [0.0, 0.0]         # how far each has gone round since it was put down
