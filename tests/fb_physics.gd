@@ -87,7 +87,7 @@ func _walls() -> void:
 		for k in 40:
 			b.step(); var e2 := energy(b)
 			if e2 > e + (0.13 if b.in_goal() else 0.02) + e * 0.002:          # a stretched net gives back what it has stored: 0.5 m/s at most, that is 0.125 J/kg
-			 more += 1; print("    more energy ", e, " -> ", e2, " at ", b.pos, b.hits)
+				more += 1; print("    more energy ", e, " -> ", e2, " at ", b.pos, b.hits)
 			e = e2
 	ok(more == 0, "no contact ever adds energy (3,000 balls, 40 steps each)", "%d times" % more)
 
