@@ -25,7 +25,7 @@ const LIST: Array[Dictionary] = [
 	{"id": "lammau", "name": ["林茂塘球場", "Lam Mau Court"], "pt": "CAMPO DE LAM MAU", "area": ["林茂塘、沙梨頭", "Patane"], "real": "seen", "sports": ["basketball"], "court": "", "pitch": "", "at": Vector2(-14.2, 2.4), "next": ["sankio", "patos"], "need": {"sankio": 20},
 		"b": {"king": "chiu", "team": ["chiu", "lok", "imani"], "level": 2},
 		"about": ["內港船塘旁邊的臨時休憩區，海風大，三分要計埋風。", "A temporary leisure ground beside the inner harbour dock. Allow for the wind on a three."]},
-	{"id": "kuniam", "name": ["觀音像海濱球場", "Kun Iam Waterfront"], "pt": "CAMPO KUN IAM", "area": ["新口岸", "Outer Harbour"], "real": "seen", "sports": ["basketball", "football"], "court": "kuniam", "pitch": "", "at": Vector2(8.6, -1.4), "next": ["tapseac", "southshore"], "need": {"tapseac": 40},
+	{"id": "kuniam", "name": ["觀音像海濱球場", "Kun Iam Waterfront"], "pt": "CAMPO KUN IAM", "area": ["新口岸", "Outer Harbour"], "real": "seen", "sports": ["basketball", "football"], "court": "kuniam", "pitch": "", "street": true, "at": Vector2(8.6, -1.4), "next": ["tapseac", "southshore"], "need": {"tapseac": 40},
 		"b": {"king": "mika", "team": ["mika", "chiu", "bao"], "level": 2}, "f": {"king": "mika", "team": ["mika", "lok", "chiu"], "level": 2},
 		"about": ["科學館旁邊的多功能場，籃球、足球、排球共用一塊地。", "One court for basketball, football and volleyball beside the Science Center."]},
 	{"id": "southshore", "name": ["南岸波地", "South Shore"], "pt": "CAMPO DA MARGEM SUL", "area": ["南灣海濱", "Nam Van Waterfront"], "real": "seen", "sports": ["football", "basketball"], "court": "", "pitch": "southshore", "at": Vector2(8.4, 6.0), "next": ["kuniam", "saivan", "taipa"], "need": {"kuniam": 20}, "street": true,

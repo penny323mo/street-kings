@@ -9,7 +9,7 @@ static func build(make: Array) -> ArrayMesh:
 		match q[0]:
 			"skirt": f.skirt(Vector2(q[1], q[2]), q[3], q[4], q[5], Color(q[6]), q[7] if q.size() > 7 else -180.0, q[8] if q.size() > 8 else 180.0)
 			"streets": f.streets(q[1], q[2], q[3], q[4], q[5], Color(q[6]), int(q[7]))
-			"ring": f.ring(Vector2(q[1], q[2]), q[3], q[4], q[5], q[6], Color(q[7]), int(q[8]), Color(q[9]), int(q[10]) == 1, int(q[11]))
+			"ring": f.ring(Vector2(q[1], q[2]), q[3], q[4], q[5], q[6], Color(q[7]), int(q[8]), Color(q[9]), int(q[10]) == 1, int(q[11]), q[12] if q.size() > 12 else -180.0, q[13] if q.size() > 13 else 180.0)
 	if f.v.is_empty(): return null
 	var a := []; a.resize(Mesh.ARRAY_MAX); a[Mesh.ARRAY_VERTEX] = f.v; a[Mesh.ARRAY_COLOR] = f.c; a[Mesh.ARRAY_TEX_UV] = f.uv; a[Mesh.ARRAY_INDEX] = f.ix; var m := ArrayMesh.new(); m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a); return m
 ## Four corners against the clock as somebody sees them who looks at the front.
@@ -32,13 +32,15 @@ func streets(x0: float, z0: float, x1: float, z1: float, y: float, col: Color, s
 		var j := 0; var z := z0
 		while z < z1: var k := shade(col, 0.80 if i % 4 == 1 or j % 3 == 2 else r.randf_range(0.94, 1.08)); quad(Vector3(x, y, z + W), Vector3(x + W, y, z + W), Vector3(x + W, y, z), Vector3(x, y, z), k, k); z += W; j += 1
 		x += W; i += 1
-func ring(o: Vector2, far: float, y: float, lo: float, hi: float, col: Color, towers: int, wall: Color, night: bool, s: int) -> void:
+func ring(o: Vector2, far: float, y: float, lo: float, hi: float, col: Color, towers: int, wall: Color, night: bool, s: int, from: float, to: float) -> void:
+	var a0 := deg_to_rad(from); var part := deg_to_rad(to - from)
 	r.seed = s; var q: Array[float] = [r.randf() * TAU, r.randf() * TAU, r.randf() * TAU]
 	for layer in 2:
-		var d := far - 8.0 * layer; var n := roundi(TAU * d / [7.0, 3.2][layer]); var tone: float = [1.10, 0.92][layer]; var H := PackedFloat32Array()
-		for i in n: var a := TAU * i / n; var w := clampf(0.5 + 0.24 * sin(2.0 * a + q[0]) + 0.16 * sin(5.0 * a + q[1]) + 0.10 * sin(11.0 * a + q[2]), 0.0, 1.0); H.append(maxf(lerpf(lo, hi, w) * [1.0, 0.56][layer], lo * [1.0, 0.6][layer]) + r.randf_range(-1, 1) * [0.5, 1.1][layer])
-		for i in n: var a := TAU * i / n; var b := TAU * (i + 1) / n; var t := tone * r.randf_range(0.95, 1.05); quad(at(o, b, d, y), at(o, a, d, y), at(o, a, d, H[i]), at(o, b, d, H[(i + 1) % n]), shade(col, t * 1.06), shade(col, t * 0.94), LEAVES)
-	for i in towers: _tower(at(o, TAU * (i + r.randf_range(0.2, 0.8)) / towers, far - 11.0, 0.0), o, y, lo + r.randf_range(0.9, 2.1) * (hi - lo), shade(wall, r.randf_range(0.92, 1.06)), night)
+		var d := far - 8.0 * layer; var n := roundi(part * d / [7.0, 3.2][layer]); var tone: float = [1.10, 0.92][layer]; var H := PackedFloat32Array()
+		for i in n + 1: var a := a0 + part * i / n; var w := clampf(0.5 + 0.24 * sin(2.0 * a + q[0]) + 0.16 * sin(5.0 * a + q[1]) + 0.10 * sin(11.0 * a + q[2]), 0.0, 1.0); H.append(maxf(lerpf(lo, hi, w) * [1.0, 0.56][layer], lo * [1.0, 0.6][layer]) + r.randf_range(-1, 1) * [0.5, 1.1][layer])
+		if part > 6.2: H[n] = H[0]
+		for i in n: var a := a0 + part * i / n; var b := a0 + part * (i + 1) / n; var t := tone * r.randf_range(0.95, 1.05); quad(at(o, b, d, y), at(o, a, d, y), at(o, a, d, H[i]), at(o, b, d, H[i + 1]), shade(col, t * 1.06), shade(col, t * 0.94), LEAVES)
+	for i in towers: _tower(at(o, a0 + part * (i + r.randf_range(0.2, 0.8)) / towers, far - 11.0, 0.0), o, y, lo + r.randf_range(0.9, 2.1) * (hi - lo), shade(wall, r.randf_range(0.92, 1.06)), night)
 func _tower(p: Vector3, o: Vector2, y: float, top: float, k: Color, night: bool) -> void:
 	var f := Vector3(o.x - p.x, 0, o.y - p.z).normalized(); var s := Vector3(f.z, 0, -f.x); var w := r.randf_range(8.0, 14.0); var h := w * 0.5; var U := Vector3.UP          # f: to the middle, s: to the right for somebody who looks at it from there
 	quad(p - s * h + U * y, p + s * h + U * y, p + s * h + U * top, p - s * h + U * top, k, k); var side := shade(k, 0.84); var b := f * -9.0

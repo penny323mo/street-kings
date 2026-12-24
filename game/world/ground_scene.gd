@@ -8,7 +8,7 @@ var wait := 0.0
 func build(s: Stage, place: String) -> StreetScene:
 	stage = s; var P := Street.plan_of(place); var walls: Material = s.back.material_override; var night: bool = _look().stars > 0.0
 	var b := _add(_without(s.back.mesh, P.get("drop", [])), walls); s.back.mesh = null; b.name = "Fourth"          # the match takes this side away for its camera
-	people = s.crowd_mat; Thin.put(people); if s.people != null: _folk(_fewer(s)); s.people.mesh = null; s.people = null; s.crowd_ix = PackedInt32Array()
+	people = s.crowd_mat; Thin.put(people, people.shader.resource_path.ends_with("crowd.gdshader")); if s.people != null: _folk(_fewer(s)); s.people.mesh = null; s.people = null; s.crowd_ix = PackedInt32Array()
 	var fe := ShaderMaterial.new(); fe.shader = load("res://world/shaders/fence.gdshader"); fe.set_shader_parameter("chain", Stage.chain()); fe.set_shader_parameter("net", _look().get("net", 0.4) if not s is FbStage else 0.4)
 	for c in s.get_children(): if c is MeshInstance3D and c.material_override is StandardMaterial3D and (c.material_override as StandardMaterial3D).transparency == BaseMaterial3D.TRANSPARENCY_ALPHA: c.material_override = fe          # a net right before the lens is only a grey bar
 	var sg := StandardMaterial3D.new(); sg.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; sg.albedo_texture = load(DIR + "ground_signs.jpg"); if night: sg.albedo_color = Color(NIGHT, NIGHT, NIGHT)

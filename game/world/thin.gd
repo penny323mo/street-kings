@@ -8,10 +8,13 @@ var mats: Array[ShaderMaterial] = []
 var now := Vector2.ZERO
 ## Between the lens and him: with a wall at its back the camera comes close, and then so does all this, or whoever he talks to would fade.
 static func at(d: float) -> Vector2: return Vector2(minf(GONE, d * 0.6), minf(WHOLE, d * 0.9))
-static func put(m: ShaderMaterial) -> void:
+## The people round a basketball court have lost whatever the cameras of a match never see: hems, shoulders, hair at the back. Where the outside is missing, somebody who walks behind them sees the inside of the cloth, a little darker, and in a head only the dark, but not the sky.
+const INSIDE := [["cull_back", "cull_disabled"], ["n = normalize(nrm);", "n = normalize(nrm) * (FRONT_FACING ? 1.0 : -1.0); if (!FRONT_FACING) c = q.y < 0.75 ? vec3(0.07, 0.055, 0.06) : c * 0.72;"], ["float f = 1.0 - clamp(dot(normalize(NORMAL), VIEW), 0.0, 1.0);", "float f = FRONT_FACING ? 1.0 - clamp(dot(normalize(NORMAL), VIEW), 0.0, 1.0) : 0.0;"]]
+static func put(m: ShaderMaterial, inside := false) -> void:
 	var k := m.shader.resource_path; if k == "": return          # it has been here before
 	if not made.has(k):
 		var s := Shader.new(); made[k] = s; s.code = m.shader.code.replace('#include "', '#include "' + k.get_base_dir() + "/").replace("void fragment() {", "uniform vec2 thin = vec2(1.5, 2.4);\nvoid fragment() {\n\tif (fract(52.9829189 * fract(dot(floor(FRAGCOORD.xy), vec2(0.06711056, 0.00583715)))) >= %s) discard;" % RULE)
+		if inside: for q: Array in INSIDE: assert(q[0] in s.code); s.code = s.code.replace(q[0], q[1])
 	m.shader = made[k]; assert(RULE in m.shader.code)
 ## Everything a body is painted with: skin and clothes, face, ink line, what he wears.
 static func body(c: CharModel) -> Array[ShaderMaterial]:

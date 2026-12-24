@@ -17,7 +17,7 @@ const FOLK := [9.0, 22.0]                  # m from the camera: full, half, a fi
 func build(s: Stage, place: String) -> StreetScene:
 	stage = s; var C: Dictionary = Stage.COURTS[Stage.now]; var f := DIR + "street_%s" % place; var m := Stage._mesh(f + ".stg"); var g := {"lit": C.lit, "shade": C.shade, "pano": Stage.pano(Stage.now), "grain": load("res://assets/env/grain.jpg")}
 	var list: Array = Street.data(place).get("blocks", []); blocks = StreetBlocks.new(); add_child(blocks); blocks.build(m, list, s.back.material_override)          # the same material as in a match, so the court looks the same
-	people = s.crowd_mat; Thin.put(people)
+	people = s.crowd_mat; Thin.put(people, people.shader.resource_path.ends_with("crowd.gdshader"))
 	var sg := StandardMaterial3D.new(); sg.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; sg.albedo_texture = load(f + "_signs.jpg")
 	var fe := ShaderMaterial.new(); fe.shader = load("res://world/shaders/fence.gdshader"); fe.set_shader_parameter("chain", Stage.chain()); fe.set_shader_parameter("net", C.net)
 	for k: String in m:
