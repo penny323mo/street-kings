@@ -102,6 +102,15 @@ static func settle(cfg: Dictionary, s: MatchSim) -> Array:           # lines sho
 	for b in BALLS: if before < b.need and now >= b.need: out.append([Tx.s("line.ball"), Tx.s("ball." + b.id)])
 	return out
 
+## What a match on the map of Macau brought (CR-050).
+static func world_lines(cfg: Dictionary, w: Dictionary) -> Array:
+	var out := []; var j := Journey.of(d().world, cfg.home[0])
+	if w.crown: out.append([Tx.s("world.crown"), Tx.s("world.crown_d", [Places.title(cfg.place), Journey.crowns(j)])])
+	out.append([Tx.s("world.rep"), Tx.s("world.rep_d", [Places.title(cfg.place), w.gain, w.rep]) if w.gain > 0 else Tx.s("world.rep_full", [Places.title(cfg.place), w.rep])])
+	if not w.opened.is_empty(): out.append([Tx.s("world.open"), Tx.s("list").join(w.opened.map(Places.title))])
+	elif Journey.king_ready(j, cfg.place, cfg.sport) and w.rep - w.gain < Journey.KING_AT: out.append([Tx.s("world.king"), Tx.s("world.king_d", [Roster.title(Places.rivals(cfg.place, cfg.sport, [cfg.home[0]]).king)])])
+	return out
+
 # ---------------------------------------------------------------- hold the court
 static func new_run(me: String, mates: Array) -> Dictionary: return {"streak": 0, "me": me, "mates": mates, "cards": [], "seed": randi()}
 static func run_match(r: Dictionary) -> Dictionary:

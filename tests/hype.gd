@@ -64,8 +64,8 @@ func _rules() -> void:
 func _ai() -> void:
 	var R := {}; var fires := 0; var games := 0; var on := 0; var live := 0
 	for h: String in Hype.HOUSE:
-		var c := {"n": 0, "three": 0, "rim": 0, "style": 0, "made": 0, "odd": 0, "over": 0}
-		for g in 6:
+		var c := {"n": 0, "three": 0, "rim": 0, "style": 0, "made": 0, "odd": 0, "over": 0, "games": 18 if h in ["", "paint"] else 6}          # six matches are too few to tell 5 % more at the ring from luck
+		for g: int in c.games:
 			var ids := [0, 1, 2, 3, 4, 5]; var r := RandomNumberGenerator.new(); r.seed = 70 + g
 			for i in range(5, 0, -1): var j := r.randi() % (i + 1); var x: int = ids[i]; ids[i] = ids[j]; ids[j] = x
 			var L := ids.map(func(i: int) -> Dictionary: return Roster.LIST[i]); var m := MatchSim.new(); var ai := AIDirector.new(); m.setup(L.slice(0, 3), L.slice(3, 6), 300 + g, {"target": 0, "time": 180.0, "house": h}); ai.setup(m, [3, 3, 3, 3, 3, 3], 400 + g); var its := []; for i in 6: its.append(Intent.new())
@@ -81,7 +81,7 @@ func _ai() -> void:
 			for t in 2: c.odd += int(int(m.stats[t * 3].pts) + int(m.stats[t * 3 + 1].pts) + int(m.stats[t * 3 + 2].pts) != m.score[t])
 		R[h] = c; print("  day %-6s shots %3d, from three %4.1f %%, at the rim %4.1f %%, stylish baskets %d of %d" % [h, c.n, 100.0 * c.three / c.n, 100.0 * c.rim / c.n, c.style, c.made])
 	var share := func(h: String, k: String) -> float: return float(R[h][k]) / R[h].n
-	ok(Hype.HOUSE.all(func(h: String) -> bool: return R[h].over == 6 and R[h].odd == 0), "G2 every match ends and the score is the sum of its players")
+	ok(Hype.HOUSE.all(func(h: String) -> bool: return R[h].over == R[h].games and R[h].odd == 0), "G2 every match ends and the score is the sum of its players")
 	ok(share.call("long", "three") > share.call("", "three") * 1.15, "G2 the AI goes outside on long day", "%.2f against %.2f" % [share.call("long", "three"), share.call("", "three")])
 	ok(share.call("paint", "rim") > share.call("", "rim") * 1.05, "G2 the AI goes to the ring on paint day", "%.2f against %.2f" % [share.call("paint", "rim"), share.call("", "rim")])
 	ok(R.flash.style >= R.flash.made * 0.15, "G2 the AI finds stylish baskets on style day", "%d of %d" % [R.flash.style, R.flash.made])
