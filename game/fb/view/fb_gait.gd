@@ -25,7 +25,6 @@ func follow(sole: Array, clip: Array[Quaternion], phase: float, pos: Vector3, v:
 	if not hit.is_empty() and hit.left > 0.0 and hit.left < LEAD * 0.8 and down[hit.k]: gone[hit.k] = true          # it leaves the floor in time
 	var was := [at[0], at[1]]; var stood := [down[0], down[1]]
 	super(sole, clip, phase, pos, v, face, height, ah, wide, push, joint, leg, pelvis, dt)
-	for k in 2: if not down[k]: _point(k, joint[k], leg, face)
 	for k in 2:
 		if down[k] and not stood[k]:          # it stands where it came down: the ball may have kept it from the place it was meant for
 			var b: Vector3 = was[k] + rot[k] * Vector3(0, 0, BALL); b.y = pos.y; ball[k] = b + (Vector3(ball[k].x, pos.y, ball[k].z) - b).limit_length(0.012); at[k] = _stand(ball[k], rot[k], pos.y, ah); seen[k] = at[k] - pos
@@ -44,9 +43,5 @@ func follow(sole: Array, clip: Array[Quaternion], phase: float, pos: Vector3, v:
 		var h: int = next.k; if (at[h] - bp).dot(next.d) < 0.12: at[h] = FbFoot.behind(model, h, at[h], rot[h], bp, next.d)
 		at[h] = FbFoot.out(model, h, at[h], rot[h], bp, pos.y); seen[h] = at[h] - pos
 	if model: for k in 2: if not down[k] and k != after.get("k", -1): at[k] = FbFoot.out(model, k, at[k], rot[k], bp, pos.y); seen[k] = at[k] - pos          # and nobody swings a foot through a ball
-## The shared gait lets an ankle stretch 58 degrees and no more, but it counts toes that point back and up (the heel under the buttocks in the clip) as toes pulled up and leaves them: the foot stood on its head for some frames. Here they count as stretched too far.
-func _point(k: int, hip_: Vector3, leg: float, face: float) -> void:
-	var hip := hip_ - at[k]; var rt := Vector3(-cos(face), 0, sin(face)); var su := hip.normalized().rotated(rt, -acos(clampf(hip.length() / leg, 0.0, 1.0))); var sf := Vector3(sin(face), 0, cos(face)); sf = (sf - su * sf.dot(su)).normalized()
-	var toe_ := rot[k] * Vector3.BACK; var point := atan2(toe_.dot(su), toe_.dot(sf)); if point > 1.7: rot[k] = Quaternion(sf.cross(su).normalized(), -0.98 - (point - TAU)) * rot[k]
 func _put(k: int, a: Vector3, q: Quaternion, pos: Vector3, ah: float) -> void:
 	var toe := q * Vector3(0, -ah, BALL + 0.06); var heel := q * Vector3(0, -ah, HEEL); a.y = maxf(a.y, pos.y - minf(toe.y, heel.y) + 0.012); at[k] = a; rot[k] = q; seen[k] = a - pos
