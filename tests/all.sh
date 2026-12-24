@@ -29,6 +29,8 @@ part fbanimrec "$G" --headless --path game -s ../tests/fb_anim_receiver.gd -- ma
 part fbults    "$G" --headless --path game -s ../tests/fb_ults.gd
 part fbskill   "$G" --headless --path game -s ../tests/fb_skill.gd
 part fbanimgoal "$G" --headless --path game -s ../tests/fb_anim.gd -- scenes=res://../tests/fb_anim_goals.gd
+part fbmoods "$G" --headless --path game -s ../tests/fb_anim_moods.gd
+part fbmoodsb "$G" --headless --path game -s ../tests/fb_anim.gd -- scenes=res://../tests/fb_anim_moods.gd
 part fbanim    "$G" --headless --path game -s ../tests/fb_anim.gd -- seconds=40
 part fbload    "$G" --headless --path game -s ../tests/fb_load.gd
 part fbstage   "$G" --headless --path game -s ../tests/fb_stage.gd
