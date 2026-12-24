@@ -3,7 +3,7 @@ extends RefCounted
 ## What stands in the way in a street, seen from above, in metres: walls that also stop the camera, and small things that only stop the feet. Pure data and geometry; Explore asks it every tick.
 ## The list is baked together with the houses (tools/pipeline/world_street.py -> assets/world/street_<place>.json): box [x0, z0, x1, z1, from, up to, stops the camera], round [x, z, radius, height]
 const PLAN := {"tapseac": {
-	"area": [-19.6, -7.2, 20.2, 58.5],
+	"area": [-19.6, -7.2, 20.2, 58.5], "road": [-46.0, -13.0, 46.0, -7.6],          # where one can walk; where the cars of the avenue drive
 	"air": [-19.7, -11.5, 27.4, 58.6],                                                                                            # where the camera may be: also over the avenue and the road
 	"spawn": {"": [2.2, 21.6, PI], "court": [2.2, 13.4, PI], "bus": [14.6, 29.6, -PI / 2], "cage": [0.0, 37.0, 0.0]},
 	"crew": {"basketball": [[8.9, 10.9, 0.3], [9.9, 10.5, -0.4], [10.6, 11.4, -1.3]], "football": [[2.3, 41.5, -2.3], [3.3, 40.9, -2.0], [3.7, 42.1, -2.2]]},          # the three who wait for a game: x, z, which way they look
@@ -18,7 +18,7 @@ var thick: Array = []                       # [x, z, r]: trunks, piers, the kios
 var grid := {}                             # cell -> [boxes, rounds] that touch it: only the neighbours are asked
 var plan := {}
 func _init(place: String) -> void:
-	plan = PLAN[place]; var d: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://assets/world/street_%s.json" % place)); box = d.box; rnd = d.round
+	plan = PLAN[place]; var d := data(place); box = d.box; rnd = d.round
 	for i in box.size(): if box[i][4] < 1.8: _note(i, 0, box[i][0], box[i][1], box[i][2], box[i][3])
 	for q: Array in box: if not q[6] and q[5] > 2.2 and q[2] - q[0] < 1.6 and q[3] - q[1] < 1.6: thick.append([(q[0] + q[2]) * 0.5, (q[1] + q[3]) * 0.5, maxf(q[2] - q[0], q[3] - q[1]) * 0.5])
 	for q: Array in rnd: if q[2] > 0.4 and q[3] > 2.2: thick.append([q[0], q[1], q[2]])
@@ -27,6 +27,7 @@ func _note(i: int, k: int, x0: float, z0: float, x1: float, z1: float) -> void:
 	for a in range(floori((x0 - 0.6) / CELL), floori((x1 + 0.6) / CELL) + 1): for b in range(floori((z0 - 0.6) / CELL), floori((z1 + 0.6) / CELL) + 1):
 		var q := Vector2i(a, b); if not grid.has(q): grid[q] = [[], []]
 		grid[q][k].append(i)
+static func data(place: String) -> Dictionary: return JSON.parse_string(FileAccess.get_file_as_string("res://assets/world/street_%s.json" % place))
 ## Somebody who stands about is in the way as well.
 func add_round(x: float, z: float, r: float) -> void: rnd.append([x, z, r, 1.8]); _note(rnd.size() - 1, 1, x - r, z - r, x + r, z + r)
 static func has(place: String) -> bool: return PLAN.has(place)

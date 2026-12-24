@@ -12,7 +12,8 @@ const HINT := 7.0
 const ARRIVE := 5.2                       # seconds the plate with the name of the place is there
 const NEAR := 5.4                          # so close the three are looked at
 const CALL := [2.0, 7.5, 18.0]             # seconds: he has come and nobody has spoken yet, how long they call, when they try again with somebody who has never played
-const LINE := 6.5                          # m: further off the ink round a figure is thinner than a pixel
+const LINE := 6.5                          # m from him: so close they have a dark patch under their feet
+const INK := 8.6                           # m from the camera: further off the ink round a figure is thinner than a pixel, and it costs as much as the figure
 const TINY := 26.0
 var who := "lok"
 var place := "tapseac"
@@ -30,6 +31,9 @@ var over := Control.new()
 var sheet: Control                         # the question of the three, null when nobody asks
 var hoop_casts: Array = []                 # what of the hoop throws a shadow; from far away nothing does
 var hoop_shade := true
+var hoop_far: MeshInstance3D               # the same in one piece
+var hoop_parts: Array = []                 # what it stands for
+const HOOP := 26.0                         # m from the camera
 var gangs: Array = []                      # who waits for a game: {sport, offer: the match they propose, sim, men: [{model, anim, p, home, late}], fine}
 var caller := {}                           # the gang that calls him over now
 var call_t := 0.0                          # seconds of this call, or since the last one
@@ -58,6 +62,9 @@ func setup(who_: String, place_: String, spawn := "", progress := {}) -> Explore
 	m.phase = MatchSim.Phase.LIVE; m.cleared = true; m.owner = -1; m.ball.pos = Vector3(b[0], Court.R, b[1]); BallPlay.set_free(m, MatchSim.B.LOOSE, Vector3.ZERO); m.events.clear(); run.human_input = _fill
 	view = StreetView.new(); view.street = street; add_child(view); view.setup(run); view.ball_skin(SaveGame.data.settings.ball); view.shake_scale = SaveGame.data.settings.shake; view.fx.on = SaveGame.data.settings.fx
 	run.happened.connect(func(e: Dictionary) -> void: stage.event(e)); add_child(input); input.enabled = false; input.me = m.players[0]; input.assist = SaveGame.data.settings.assist; input.offset_ms = SaveGame.data.settings.offset_ms
+	for c in view.get_children(): if c is MeshInstance3D and c.scale.x < 0.02: c.visible = false          # the speck that keeps the close-up picture of the matches warm
+	for l: FbLod in view.lods: if l.shade != null: l.shade.mesh = _one(view.chars[0].head.id, l.shade.mesh)
+	_far_hoop()
 	hoop_casts = view.hoop.find_children("*", "MeshInstance3D", true, false).filter(func(m: MeshInstance3D) -> bool: return m.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_ON); if d.fit != "own": view.chars[0].body_mat.set_shader_parameter("kit", Journey.kit(d))          # the outfit he has earned; in a match he wears the kit of his team
 	_crew(); _overlay(); var s: Dictionary = d.street.get(place, {}); if spawn != "" or s.is_empty() or not restore(s): var a: Array = street.plan.spawn.get(spawn, street.plan.spawn[""]); _stand(Vector2(a[0], a[1]), a[2], a[2])
 	for g: Dictionary in gangs: _gang_step(g, 0.0)
@@ -85,31 +92,53 @@ func _crew() -> void:
 		for i in m.players.size():
 			var s: Array = street.plan.crew[sport][i]; var c := CharModel.new().build(g.offer.away[i]); c.dress(1); add_child(c);          # the kit of the other side: who waits for a game is seen from afar
 			c.rim(Stage.COURTS[Stage.now].rim, 0.75); var p := m.players[i]; p.pos = Vector2(s[0], s[1]); p.was = p.pos; p.vel = Vector2.ZERO; p.face = s[2]
-			var b := MatchView.blob(0.42); add_child(b); b.position = Vector3(s[0], 0.012, s[1]); g.men.append({"model": c, "anim": Animator.new(c), "p": p, "home": float(s[2]), "late": 0.0, "blob": b}); street.add_round(s[0], s[1], 0.34); _lighten(c)
+			g.men.append({"model": c, "anim": Animator.new(c), "p": p, "home": float(s[2]), "late": 0.0, "ink": false}); street.add_round(s[0], s[1], 0.34); _lighten(c)
+		g.blob = _patches(street.plan.crew[sport])
+## The dark patches under the feet of the three, in one piece: they stand still.
+func _patches(at: Array) -> MeshInstance3D:
+	var b := MatchView.blob(0.42); var st := SurfaceTool.new(); for s: Array in at: st.append_from(b.mesh, 0, Transform3D(Basis.IDENTITY, Vector3(s[0], 0.012, s[1])))
+	b.mesh = st.commit(); add_child(b); return b
+## From across the square the hoop is a few pixels: what is painted alike is drawn in one piece then.
+func _far_hoop() -> void:
+	var by := {}; for n: MeshInstance3D in view.hoop.find_children("*", "MeshInstance3D", true, false): if n != view.hoop.net: by.get_or_add(n.material_override, []).append(n)
+	for mat: Material in by:
+		if by[mat].size() < 2: continue
+		var st := SurfaceTool.new(); for n: MeshInstance3D in by[mat]: st.append_from(n.mesh, 0, view.hoop.global_transform.affine_inverse() * n.global_transform)
+		hoop_far = MeshInstance3D.new(); hoop_far.mesh = st.commit(); hoop_far.material_override = mat; hoop_far.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; hoop_far.visible = false; view.hoop.add_child(hoop_far); hoop_parts = by[mat]; return
 func gang(sport: String) -> Dictionary:
 	for g: Dictionary in gangs: if g.sport == sport: return g
 	return {}
 ## Fewer triangles for whoever is far from the camera and a coarse figure for his shadow. Football brings them; without football he is drawn as in a match and the three get their lines and shadows only close by.
 func _lighten(m: CharModel) -> void:
 	if not ResourceLoader.exists(LOD): return
-	var l: RefCounted = (load(LOD) as GDScript).new(m); if l.light != null: lods.append([l, m])
+	var l: RefCounted = (load(LOD) as GDScript).new(m); if l.light != null: lods.append([l, m, l.shade.mesh]); l.shade.mesh = _one(m.head.id, l.shade.mesh)
 ## Who waits always has the lighter body: its head has every triangle of the full one, and it is the head one looks at. At the far end of the street the figure of the shadow is enough and needs no shadow. He himself is served by MatchView.
-func _light(l: RefCounted, m: CharModel) -> void:
+func _light(l: RefCounted, m: CharModel, small: Mesh) -> void:
 	var tiny := view.cam.position.distance_to(m.position + Vector3.UP) > TINY; l.step(99.0); (l.shade as MeshInstance3D).visible = not tiny
-	if tiny: m.mesh.mesh = l.shade.mesh
-	elif m.mesh.mesh == l.shade.mesh: m.mesh.mesh = l.light
+	if tiny: m.mesh.mesh = small
+	elif m.mesh.mesh == small: m.mesh.mesh = l.light
+## The figure that only the sun sees needs no surfaces of its own for skin and clothes: one is drawn in one go.
+static var _shades := {}
+static func _one(id: String, m: Mesh) -> Mesh:
+	if _shades.has(id): return _shades[id]
+	var out := m.surface_get_arrays(0); var how: int = (m as ArrayMesh).surface_get_format(0) & Mesh.ARRAY_FLAG_USE_8_BONE_WEIGHTS
+	for s in range(1, m.get_surface_count()):
+		var a := m.surface_get_arrays(s); var n: int = out[Mesh.ARRAY_VERTEX].size(); var ix: PackedInt32Array = a[Mesh.ARRAY_INDEX]; for i in ix.size(): ix[i] += n
+		a[Mesh.ARRAY_INDEX] = ix; for k: int in [Mesh.ARRAY_VERTEX, Mesh.ARRAY_NORMAL, Mesh.ARRAY_BONES, Mesh.ARRAY_WEIGHTS, Mesh.ARRAY_INDEX]: var to: Variant = out[k]; to.append_array(a[k]); out[k] = to
+	for k in Mesh.ARRAY_MAX: if not k in [Mesh.ARRAY_VERTEX, Mesh.ARRAY_NORMAL, Mesh.ARRAY_BONES, Mesh.ARRAY_WEIGHTS, Mesh.ARRAY_INDEX]: out[k] = null
+	var one := ArrayMesh.new(); one.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, out, [], {}, how); _shades[id] = one; return one
 func _crew_step(dt: float) -> void:
 	for g: Dictionary in gangs: _gang_step(g, dt)
-	var plain: bool = AutoQuality.rung < 3 or gangs.any(func(g: Dictionary) -> bool: return g.fine); stage.simple(plain or me().pos.y > 24.0); scene.lod.step(view.cam.position, plain); var hoop_near := view.cam.position.distance_to(view.hoop.global_position) < 13.0
-	if hoop_near != hoop_shade: hoop_shade = hoop_near; for m: MeshInstance3D in hoop_casts: m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if hoop_near else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	          # with somebody close by the crowd at the court is the plain one
+	var plain: bool = AutoQuality.rung < 3 or gangs.any(func(g: Dictionary) -> bool: return g.fine); stage.simple(plain or me().pos.y > 24.0); scene.lod.step(view.cam.position, plain); scene.blocks.step(view.cam.position); var off := view.cam.position.distance_to(view.hoop.global_position); var casts := off < 13.0          # with somebody close by the crowd at the court is the plain one
+	if casts != hoop_shade: hoop_shade = casts; for m: MeshInstance3D in hoop_casts: m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if casts else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	if hoop_far != null and hoop_far.visible != (off > HOOP): hoop_far.visible = off > HOOP; for m: MeshInstance3D in hoop_parts: m.visible = off <= HOOP
 func _gang_step(g: Dictionary, dt: float) -> void:
 	var p := me(); var men: Array = g.men; var near: float = men.reduce(func(a: float, c: Dictionary) -> float: return minf(a, p.pos.distance_to(c.p.pos)), 99.0); var eye := view.chars[0].position + Vector3(0, 1.55, 0); g.far = near
 	g.fine = near < (NEAR + 0.6 if g.fine else NEAR)          # only close by they are drawn like players of a match; further off the ink line is thinner than a pixel
 	var seen := near < 9.0 or view.cam.is_position_behind(men[1].model.position + Vector3.UP) == false          # who stands behind the camera costs nothing
+	g.blob.visible = near < LINE or near > TINY - 5.0 or lods.is_empty()          # in between their shadows do alone, further off they have none
 	for c: Dictionary in men:
-		c.blob.visible = near < LINE or near > TINY - 5.0 or lods.is_empty()          # in between his shadow does alone, further off he has none
-		c.model.outline(AutoQuality.rung > 1 and near < LINE and (g.fine or not lods.is_empty()))
+		c.ink = view.cam.position.distance_to(c.model.position + Vector3.UP) < (INK + 0.3 if c.ink else INK); c.model.outline(AutoQuality.rung > 1 and c.ink and (g.fine or not lods.is_empty()))
 		if lods.is_empty(): c.model.mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if g.fine else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	for i in men.size():
 		var c: Dictionary = men[i]; var q: PlayerSim = c.p; var to := p.pos - q.pos; var goal: float = Court.yaw(to) if near < 4.2 or is_same(g, caller) else c.home; q.face = lerp_angle(q.face, goal, 1.0 - exp(-dt * 4.0)); c.late += dt
@@ -287,7 +316,7 @@ func _marks() -> void:
 		var s := view.cam.unproject_position(w); var r := clampf(150.0 / far, 11.0, 21.0); Ink.disc(over, s + Vector2(1.5, 2.5), r, Color(0, 0, 0, 0.25 * al)); Ink.disc(over, s, r, Color(Kit.INK, 0.82 * al)); Wx.icon(over, q[2], s, r * 0.66, al)
 func _process(dt: float) -> void:
 	if view == null: return
-	dt = minf(dt, 0.1); clock += dt; hint_t += dt; _call_step(dt); _crew_step(dt); scene.step(dt, me().pos, me().vel.length(), street); for l: Array in lods: _light(l[0], l[1]); var p := view.chars[0].position; var ball := run.sim.ball.pos; view.walker().eye = Vector3.INF if with_ball else ball if ball.distance_to(p) < 5.0 else _other_eyes() if talking != "" or _crew_far() < 5.0 else p + Vector3(sin(me().face), 0, cos(me().face)) * 6.0 + Vector3(0, 1.6, 0)
+	dt = minf(dt, 0.1); clock += dt; hint_t += dt; _call_step(dt); _crew_step(dt); scene.step(dt, me().pos, me().vel.length(), street); for l: Array in lods: _light(l[0], l[1], l[2]); var p := view.chars[0].position; var ball := run.sim.ball.pos; view.walker().eye = Vector3.INF if with_ball else ball if ball.distance_to(p) < 5.0 else _other_eyes() if talking != "" or _crew_far() < 5.0 else p + Vector3(sin(me().face), 0, cos(me().face)) * 6.0 + Vector3(0, 1.6, 0)
 	var n := near(); pad.word = n.get("word", ""); pad.icon = n.get("icon", ""); pad.thumbs = device == "touch"; pad.key = ({"keys": "F" if with_ball else "Space", "pad": "↓" if with_ball else "A"} as Dictionary).get(device, ""); touch.visible = with_ball and device == "touch"
 	var j := Vector2(Input.get_joy_axis(0, JOY_AXIS_RIGHT_X), Input.get_joy_axis(0, JOY_AXIS_RIGHT_Y)); var t := Vector2(float(_key(KEY_E)) - float(_key(KEY_Q)), 0.0); if j.length() > 0.2 and not with_ball: t += j * Vector2(1.0, 0.6)
 	if t != Vector2.ZERO: view.turn(t * dt * 2.6)

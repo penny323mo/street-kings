@@ -20,16 +20,17 @@ func _go() -> void:
 	assert(n <= 262144, "more triangles than colours")
 	await process_frame; var out := FileAccess.open(arg[1], FileAccess.WRITE)
 	if out == null: printerr("ERROR: cannot write ", arg[1]); quit(1); return
-	out.store_line(JSON.stringify(first.merged({"end": n}))); var shots := 0; var A: Array = st.plan.area; var x: float = A[0]
+	var spots: Array = []; var A: Array = st.plan.area; var x: float = A[0]
 	while x <= A[2]:
 		var z: float = A[1]
 		while z <= A[3]:
-			var q := st.push(Vector2(x, z), 0.28)
-			if q.distance_to(Vector2(x, z)) < 1.4 and q.x >= A[0] and q.x <= A[2] and q.y <= A[3]:
-				for y: float in [0.8, 2.3, 3.4]:
-					for d in 4: cams[d].position = Vector3(q.x, y, q.y); cams[d].rotation = Vector3(0.22 if y < 2.0 else -0.10, PI * 0.5 * d + y, 0)
-					await RenderingServer.frame_post_draw
-					for d in 4: var im := vps[d].get_texture().get_image(); im.convert(Image.FORMAT_RGB8); var pack := im.get_data().compress(FileAccess.COMPRESSION_DEFLATE); out.store_32(pack.size()); out.store_buffer(pack); shots += 1
+			var q := st.push(Vector2(x, z), 0.28); if q.distance_to(Vector2(x, z)) < 1.4 and q.x >= A[0] and q.x <= A[2] and q.y <= A[3]: spots.append(q)
 			z += 3.3
 		x += 3.3
+	out.store_line(JSON.stringify(first.merged({"end": n, "at": spots.map(func(q: Vector2) -> Array: return [q.x, q.y])}))); var shots := 0          # at: where the pictures were taken, twelve from every spot
+	for q: Vector2 in spots:
+		for y: float in [0.8, 2.3, 3.4]:
+			for d in 4: cams[d].position = Vector3(q.x, y, q.y); cams[d].rotation = Vector3(0.22 if y < 2.0 else -0.10, PI * 0.5 * d + y, 0)
+			await RenderingServer.frame_post_draw
+			for d in 4: var im := vps[d].get_texture().get_image(); im.convert(Image.FORMAT_RGB8); var pack := im.get_data().compress(FileAccess.COMPRESSION_DEFLATE); out.store_32(pack.size()); out.store_buffer(pack); shots += 1
 	out.store_32(0); out.close(); print("cull: %d pictures" % shots); quit()

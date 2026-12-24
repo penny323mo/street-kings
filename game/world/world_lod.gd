@@ -1,14 +1,15 @@
 class_name WorldLod
 extends RefCounted
 ## Lighter meshes for what is far from the camera, made while a place is built (about 50 ms for a street on this Mac). The distance decides, not the size of the screen, so the weight of a picture is the same everywhere.
-var list: Array = []                       # {node, box (where it stands), m: [ArrayMesh, the full one first], d: [m from the camera where the next one begins], now}
-func add(node: MeshInstance3D, box: AABB, m: Array, d: Array) -> void: list.append({"node": node, "box": box, "m": m, "d": d, "now": 0})
+var list: Array = []                       # {node, box (where it stands), m: [ArrayMesh, the full one first], d: [m from the camera where the next one begins], now, keep}
+## keep: only the distance counts, `plain` does not.
+func add(node: MeshInstance3D, box: AABB, m: Array, d: Array, keep := false) -> void: list.append({"node": node, "box": box, "m": m, "d": d, "now": 0, "keep": keep})
 ## plain: a weaker device, or somebody close by needs the triangles more: the full mesh is not used.
 func step(cam: Vector3, plain: bool) -> void:
 	for l: Dictionary in list:
 		var box: AABB = l.box; var far := cam.distance_to(cam.clamp(box.position, box.end)); var k := 0
 		for i in l.d.size(): if far > float(l.d[i]) * (0.94 if l.now > i else 1.0): k = i + 1          # a little slack, or it would flicker on the line
-		if plain: k = maxi(k, 1)
+		if plain and not l.keep: k = maxi(k, 1)
 		if k != l.now: l.now = k; (l.node as MeshInstance3D).mesh = l.m[k]
 ## The same surface with about these shares of the triangles; whatever the engine cannot make coarser without harm stays as it is.
 static func coarser(m: ArrayMesh, shares: Array) -> Array:
@@ -37,13 +38,12 @@ static func cut(a: Array, of: PackedInt32Array) -> ArrayMesh:
 	var m := ArrayMesh.new(); m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, out, [], {}, _how(a)); return m
 ## The room people need who sway, jump and throw their arms up.
 static func room(m: ArrayMesh) -> AABB: var b := m.get_aabb(); return AABB(b.position - Vector3(0.3, 0.1, 0.3), b.size + Vector3(0.6, 1.1, 0.6))
-## What stands left and what stands right.
-static func halves(m: ArrayMesh) -> Array:
-	var a := m.surface_get_arrays(0); var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]; var ix: PackedInt32Array = a[Mesh.ARRAY_INDEX]; var l := PackedInt32Array(); var r := PackedInt32Array()
-	for i in range(0, ix.size(), 3):
-		if v[ix[i]].x < 0.0: l.append(ix[i]); l.append(ix[i + 1]); l.append(ix[i + 2])
-		else: r.append(ix[i]); r.append(ix[i + 1]); r.append(ix[i + 2])
-	return [l, r].filter(func(q: PackedInt32Array) -> bool: return not q.is_empty()).map(func(q: PackedInt32Array) -> ArrayMesh: return cut(a, q))
+## Two meshes with the same kinds of arrays in one.
+static func join(m: ArrayMesh, n: ArrayMesh) -> ArrayMesh:
+	var a := m.surface_get_arrays(0); var b := n.surface_get_arrays(0); var by: int = a[Mesh.ARRAY_VERTEX].size(); var ix: PackedInt32Array = b[Mesh.ARRAY_INDEX]; for i in ix.size(): ix[i] += by
+	b[Mesh.ARRAY_INDEX] = ix
+	for k in Mesh.ARRAY_MAX: if a[k] != null: var to: Variant = a[k]; to.append_array(b[k]); a[k] = to
+	var out := ArrayMesh.new(); out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a, [], {}, _how(a)); return out
 ## People of one mesh in groups by where they stand, cells of `size` metres: each has a number of his own in the fraction of UV.x (folk.py).
 static func groups(m: ArrayMesh, size: float) -> Array:
 	var a := m.surface_get_arrays(0); var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]; var uv: PackedVector2Array = a[Mesh.ARRAY_TEX_UV]; var ix: PackedInt32Array = a[Mesh.ARRAY_INDEX]; var where := {}; var cells := {}
