@@ -115,7 +115,10 @@ func _learn(sim: FbSim, p: FbPlayer, pos: Vector3, face: float) -> void:
 
 ## The contact a plan was made for will not happen: his action is over before it, or the simulation has given up the place for it.
 func _left_behind(pos: Vector3) -> bool:
-	for k in 2: if plan.stands(k) and Vector2(plan.at[k].x - pos.x, plan.at[k].z - pos.z).length() > 0.80 * leg_len(): return true
+	var out_ := Vector3(cos(face_now), 0, -sin(face_now))          # to his left
+	for k in 2:
+		if not plan.stands(k): continue
+		var d: Vector3 = plan.at[k] - pos; if Vector2(d.x, d.z).length() > 0.80 * leg_len() or d.dot(out_) * (1.0 if k == 0 else -1.0) < -0.30: return true          # too far, or on the wrong side of him
 	return false
 var for_touch := false                       # the plan plays a touch of the dribble, not an action
 func _called_off(p: FbPlayer) -> bool:
