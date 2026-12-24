@@ -36,14 +36,23 @@ var ui := CanvasLayer.new()
 var over := Control.new()                  # names of the places
 var card := Control.new()
 var tools_ := Control.new()
-var nodes := {}                            # id -> {root, ring, crown}
+var nodes := {}                            # id -> {i, at, col, pop, crown}
+var rings: MultiMesh
+var crowns: MultiMesh
+var pips: MultiMesh                        # the stones of all paths
 var dots: Dictionary = {}                  # "a+b" -> {mm, n, open}
 var clock := 0.0
 var fleet: Array = []                      # things on rails: {node, path, len, s, v}
-var clouds: Array = []
+var ships := {}                            # kind -> MultiMesh
+var sky: MultiMesh                         # the clouds, seen on the whole map only
+const CLOUDS := [[-24.0, 7.5, -13.0, 6.0], [18.0, 8.5, -13.0, 7.5], [30.0, 9.5, 25.0, 6.5], [6.0, 8.0, 20.0, 5.0], [52.0, 8.0, 1.0, 6.5]]
 var sea: ShaderMaterial
 var shadow: MeshInstance3D
-var device := "keys"
+var device := "":                          # keys, pad or touch: what he used last. "" = nothing yet
+	set(v):
+		if v != device: device = v; hint_t = 0.0
+var hint_t := 0.0
+const HINT := 7.0                          # a thumb is told once how it works, then the line goes away
 var about: Label
 var in_card := false                       # keys and pad: the focus is on the buttons of the card
 var finger := -(1 << 40)
@@ -62,7 +71,8 @@ static func ready_kit() -> Dictionary:
 	return kit
 func setup(who_: String, progress: Dictionary) -> WorldMap:
 	who = who_; d = progress; d.merge(Journey.mend(progress, who_)); d.who = who_; at = d.at; look = at; ready_kit(); _build(); news = d.news.duplicate()
-	pos = _node_at(at); focus = pos; _figure(); _nodes(); _paths(); _overlay(); _card(); _aim(1.0); return self
+	pos = _node_at(at); focus = pos
+	device = Main.inst.input.device if Main.inst != null else "touch" if DisplayServer.is_touchscreen_available() else ""; _figure(); _nodes(); _paths(); _overlay(); _card(); _aim(1.0); return self
 static func _v3(a: Array) -> Vector3: return Vector3(a[0], a[1], a[2])
 func _node_at(id: String) -> Vector3: return _v3(kit.plan.nodes[id])
 
@@ -77,51 +87,76 @@ static func _flat(c: Color) -> StandardMaterial3D: var m := StandardMaterial3D.n
 func _build() -> void:
 	var M: Dictionary = kit.m; var B: Array = kit.plan.box; var e := WorldEnvironment.new(); var env := Environment.new(); env.background_mode = Environment.BG_COLOR; env.background_color = Color("2a7496"); env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR; env.ambient_light_color = Color("9a9cc4"); env.ambient_light_energy = 0.8; e.environment = env; add_child(e)
 	var sun := DirectionalLight3D.new(); sun.rotation_degrees = Vector3(-42, 38, 0); sun.light_color = Color("fff0d6"); sun.light_energy = 0.95; add_child(sun)
-	var walls := Stage._sm("env", {"detail": load("res://assets/env/detail.png")}); _inst(M.solid, walls); _inst(M.land, _sm("land", {"tex": load(DIR + "map_land.jpg")}))
+	var walls := Stage._sm("env", {"detail": load("res://assets/env/detail.png")}); var flats := _sm("town")
+	for k: String in ["_w", "_e"]: _inst(M["solid" + k], walls); _inst(M["town" + k], flats)          # two halves: close up only one island is drawn
+	var cuts: Texture2D = load(DIR + "map_cut.png"); _inst(M.floor, _sm("land", {"tex": cuts})); _inst(M.trees, _sm("cut", {"tex": cuts})); _inst(M.land, _sm("land", {"tex": load(DIR + "map_land.jpg")}))
 	sea = _sm("sea", {"shore": load(DIR + "map_sea.png"), "box": Vector4(B[0], B[2], B[1] - B[0], B[3] - B[2])}); var pl := PlaneMesh.new(); pl.size = Vector2(320, 300); var s := _inst(pl, sea); s.position = Vector3(12, 0, 4)
 	for k: String in kit.plan.lanes:
 		var i := 0
 		for lane: Array in kit.plan.lanes[k]:
 			var c := Curve3D.new(); var n := lane.size()
 			for j in n + 1: var t := (_v3(lane[(j + 1) % n]) - _v3(lane[(j + n - 1) % n])) / 6.0; c.add_point(_v3(lane[j % n]), -t, t)
-			for q in {"fish": 2, "ferry": 2, "dragon": 1}[k]: fleet.append({"node": _inst(M["solid_" + k], walls), "path": c, "len": c.get_baked_length(), "s": c.get_baked_length() * (q * 0.5 + i * 0.2), "v": {"fish": 0.45, "ferry": 1.5, "dragon": 0.9}[k], "y": 0.0, "amp": 0.03})
+			for q in {"fish": 2, "ferry": 2, "dragon": 1}[k]: fleet.append({"kind": k, "path": c, "len": c.get_baked_length(), "s": c.get_baked_length() * (q * 0.5 + i * 0.2), "v": {"fish": 0.45, "ferry": 1.5, "dragon": 0.9}[k], "y": 0.0, "amp": 0.03})
 			i += 1
-	var pn := _inst(M.solid_plane, walls); var r: Array = kit.plan.runway; var a := Vector3(r[0][0], 0.7, r[0][1]); var b := Vector3(r[1][0], 0.7, r[1][1]); var c2 := Curve3D.new(); c2.add_point(a - (b - a) * 5.0 + Vector3(0, 16, 0)); c2.add_point(a - (b - a) * 1.2 + Vector3(0, 3.4, 0)); c2.add_point(a, Vector3(-1.2, 0.02, -1.6), Vector3(1.2, 0, 1.6)); c2.add_point(b, Vector3(-1.2, 0, -1.6), Vector3(1.2, 0.02, 1.6)); c2.add_point(b + (b - a) * 1.2 + Vector3(0, 4.0, 0)); c2.add_point(b + (b - a) * 6.0 + Vector3(0, 18, 0))
-	fleet.append({"node": pn, "path": c2, "len": c2.get_baked_length(), "s": 30.0, "v": 4.2, "y": 0.0, "amp": 0.0, "pause": 14.0})
-	var cm := _flat(Color(1, 1, 1)); cm.vertex_color_use_as_albedo = true; cm.vertex_color_is_srgb = false
-	for q: Array in [[-24, 7.5, -10, 1.5], [18, 8.5, -11, 1.9], [30, 9.5, 27, 1.6], [6, 8.0, 21, 1.2], [52, 8.0, 4, 1.7]]: var cl := _inst(M.solid_cloud, cm); cl.scale = Vector3.ONE * float(q[3]); cl.position = Vector3(q[0], q[1], q[2]); clouds.append(cl)
+	var r: Array = kit.plan.runway; var a := Vector3(r[0][0], 0.7, r[0][1]); var b := Vector3(r[1][0], 0.7, r[1][1]); var c2 := Curve3D.new(); c2.add_point(a - (b - a) * 5.0 + Vector3(0, 16, 0)); c2.add_point(a - (b - a) * 1.2 + Vector3(0, 3.4, 0)); c2.add_point(a, Vector3(-1.2, 0.02, -1.6), Vector3(1.2, 0, 1.6)); c2.add_point(b, Vector3(-1.2, 0, -1.6), Vector3(1.2, 0.02, 1.6)); c2.add_point(b + (b - a) * 1.2 + Vector3(0, 4.0, 0)); c2.add_point(b + (b - a) * 6.0 + Vector3(0, 18, 0))
+	fleet.append({"kind": "plane", "path": c2, "len": c2.get_baked_length(), "s": 30.0, "v": 4.2, "y": 0.0, "amp": 0.0, "pause": 14.0})
+	for f: Dictionary in fleet: f.i = int(ships.get(f.kind, 0)); ships[f.kind] = f.i + 1
+	for k: String in ships: ships[k] = _many(M["solid_" + k], walls, ships[k])
+	var cell := PlaneMesh.new(); cell.size = Vector2(1, 1); cell.orientation = PlaneMesh.FACE_Z; var cm := StandardMaterial3D.new(); cm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; cm.albedo_texture = cuts; cm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; cm.uv1_scale = Vector3(0.496, 0.246, 1); cm.uv1_offset = Vector3(0.002, 0.252, 0); cm.no_depth_test = true; sky = _many(cell, cm, CLOUDS.size())
 	add_child(cam); cam.fov = 30.0; cam.near = 0.5; cam.far = 260.0; cam.current = true
 func _figure() -> void:
 	model = CharModel.new().build(who); add_child(model); anim = Animator.new(model)
 	sim = MatchSim.new(); sim.setup([Roster.by_id(who)], [], 1, {"practice": true}); sim.owner = -1; sim.bstate = MatchSim.B.DEAD
 	var g := GradientTexture2D.new(); g.fill = GradientTexture2D.FILL_RADIAL; g.fill_from = Vector2(0.5, 0.5); g.fill_to = Vector2(1.0, 0.5); g.gradient = Gradient.new(); g.gradient.colors = PackedColorArray([Color(0.10, 0.08, 0.20, 0.62), Color(0.10, 0.08, 0.20, 0.0)])
 	var m := _flat(Color.WHITE); m.albedo_texture = g; m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; var p := PlaneMesh.new(); p.size = Vector2(1.5, 1.2); shadow = _inst(p, m)
+## Many of one thing cost one order to the renderer.
+func _many(m: Mesh, mat: Material, n: int) -> MultiMesh:
+	var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_colors = true; mm.mesh = m; mm.instance_count = n; var i := MultiMeshInstance3D.new(); i.multimesh = mm; i.material_override = mat; i.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; i.custom_aabb = AABB(Vector3(-60, -5, -60), Vector3(150, 60, 130)); add_child(i)
+	for k in n: mm.set_instance_color(k, Color.WHITE); mm.set_instance_transform(k, GONE)
+	return mm
+const GONE := Transform3D(Vector3.ZERO, Vector3.ZERO, Vector3.ZERO, Vector3(0, -50, 0))
+static func _lit() -> StandardMaterial3D: var m := StandardMaterial3D.new(); m.roughness = 0.9; m.specular_mode = BaseMaterial3D.SPECULAR_DISABLED; m.vertex_color_use_as_albedo = true; m.vertex_color_is_srgb = true; return m
+static func _rim(n: int) -> ArrayMesh:                                       # a low rounded rim round a place
+	var P := [Vector2(1.14, 0.0), Vector2(1.20, 0.12), Vector2(1.33, 0.13), Vector2(1.45, 0.0)]; var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for i in n: for j in 3: for q: Array in [[0, 0], [1, 0], [1, 1], [0, 0], [1, 1], [0, 1]]: var a: float = TAU * (i + q[0]) / n; var p: Vector2 = P[j + q[1]]; st.set_smooth_group(0); st.add_vertex(Vector3(sin(a) * p.x, p.y, cos(a) * p.x))
+	st.index(); st.generate_normals(); return st.commit()
+static func _pip(n: int) -> CylinderMesh: var c := CylinderMesh.new(); c.top_radius = 0.0; c.bottom_radius = 0.165; c.height = 0.045; c.radial_segments = n; c.rings = 0; c.cap_bottom = false; c.cap_top = false; return c
+var close := {}                            # the small things in two versions: {ring, pip, crown} as [close up, on the whole map]
+var is_close := true
+func _swap(on: bool) -> void: if on != is_close: is_close = on; var i := 0 if on else 1; rings.mesh = close.ring[i]; pips.mesh = close.pip[i]; crowns.mesh = close.crown[i]
 func _nodes() -> void:
-	var tm := TorusMesh.new(); tm.inner_radius = 1.16; tm.outer_radius = 1.44; tm.rings = 28; tm.ring_segments = 6
-	for id: String in Places.ids():
-		var r := Node3D.new(); add_child(r); r.position = _node_at(id); var m := StandardMaterial3D.new(); m.roughness = 0.9; m.specular_mode = BaseMaterial3D.SPECULAR_DISABLED; var ring := _inst(tm, m, r); ring.scale.y = 0.62; ring.position.y = 0.03
-		var c := Node3D.new(); r.add_child(c); c.position.y = 2.2; _crown(c); nodes[id] = {"root": r, "ring": ring, "mat": m, "crown": c}
+	close = {"ring": [_rim(22), _rim(14)], "pip": [_pip(9), _pip(6)], "crown": [_crown(true), _crown(false)]}; rings = _many(close.ring[0], _lit(), Places.LIST.size()); crowns = _many(close.crown[0], _gold(), Places.LIST.size())
+	for id: String in Places.ids(): nodes[id] = {"i": nodes.size(), "at": _node_at(id), "col": Color.WHITE, "pop": 1.0, "crown": false}
 	_dress()
-static func _crown(to: Node3D) -> void:
-	var g := StandardMaterial3D.new(); g.albedo_color = Kit.GOLD; g.roughness = 0.5; g.emission_enabled = true; g.emission = Color("7a4d08"); var b := CylinderMesh.new(); b.top_radius = 0.36; b.bottom_radius = 0.30; b.height = 0.20; b.radial_segments = 20; var bi := MeshInstance3D.new(); bi.mesh = b; bi.material_override = g; to.add_child(bi)
+static func _gold() -> StandardMaterial3D: var g := _lit(); g.albedo_color = Kit.GOLD; g.emission_enabled = true; g.emission = Color("7a4d08"); return g
+static func _crown(fine: bool) -> ArrayMesh:
+	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES); var b := CylinderMesh.new(); b.top_radius = 0.36; b.bottom_radius = 0.30; b.height = 0.20; b.radial_segments = 12; b.rings = 0; b.cap_bottom = false; st.append_from(b, 0, Transform3D.IDENTITY)
 	for i in 5:
-		var a := TAU * i / 5.0; var c := CylinderMesh.new(); c.top_radius = 0.0; c.bottom_radius = 0.13; c.height = 0.30; c.radial_segments = 8; var q := MeshInstance3D.new(); q.mesh = c; q.material_override = g; q.position = Vector3(sin(a) * 0.28, 0.23, cos(a) * 0.28); to.add_child(q)
-		var s := SphereMesh.new(); s.radius = 0.055; s.height = 0.11; s.radial_segments = 8; s.rings = 4; var p := MeshInstance3D.new(); p.mesh = s; p.material_override = g; p.position = Vector3(sin(a) * 0.29, 0.40, cos(a) * 0.29); to.add_child(p)
+		var a := TAU * i / 5.0; var c := CylinderMesh.new(); c.top_radius = 0.0; c.bottom_radius = 0.13; c.height = 0.30; c.radial_segments = 5; c.rings = 0; c.cap_bottom = false; c.cap_top = false; st.append_from(c, 0, Transform3D(Basis.IDENTITY, Vector3(sin(a) * 0.28, 0.23, cos(a) * 0.28)))
+		if not fine: continue
+		var s := SphereMesh.new(); s.radius = 0.065; s.height = 0.13; s.radial_segments = 5; s.rings = 1; st.append_from(s, 0, Transform3D(Basis.IDENTITY, Vector3(sin(a) * 0.29, 0.40, cos(a) * 0.29)))
+	return st.commit()
+func _place(id: String) -> void:
+	var n: Dictionary = nodes[id]; rings.set_instance_transform(n.i, Transform3D(Basis().scaled(Vector3.ONE * float(n.pop)), n.at + Vector3(0, 0.01, 0))); rings.set_instance_color(n.i, n.col)
 func shown_open(id: String) -> bool: return Journey.is_open(d, id) and not id in news
+## The colour of a marker says at a glance where he can play now: gold where he is king, orange where a match can start, pale where nothing is built yet, grey where he may not go.
+func tint(id: String) -> Color:
+	if not shown_open(id): return Color("9a9eac")
+	return Kit.GOLD if Journey.rank(d, id) == 4 else Kit.ORANGE if not Places.ready(id).is_empty() else Color("cfc8b8")
 func _dress() -> void:
-	for id: String in nodes: var n: Dictionary = nodes[id]; var k := Journey.rank(d, id) == 4; n.crown.visible = k; n.mat.albedo_color = Color("aeb2bd") if not shown_open(id) else (Kit.GOLD if k else Kit.ORANGE)
+	for id: String in nodes: var n: Dictionary = nodes[id]; n.crown = Journey.rank(d, id) == 4; n.col = tint(id); _place(id)
 ## A row of round stones on every path: warm where he can go, grey where he cannot yet.
 func _paths() -> void:
-	var cy := CylinderMesh.new(); cy.top_radius = 0.15; cy.bottom_radius = 0.17; cy.height = 0.07; cy.radial_segments = 12; cy.rings = 1
-	for k: String in kit.plan.ways:
-		var P := _line(k); var l := _length(P); var n := int((l - 2.7) / 0.62); var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_colors = true; mm.mesh = cy; mm.instance_count = maxi(n, 0)
-		var mi := MultiMeshInstance3D.new(); mi.multimesh = mm; var m := _flat(Color.WHITE); m.vertex_color_use_as_albedo = true; m.vertex_color_is_srgb = true; mi.material_override = m; mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(mi); dots[k] = {"mm": mm, "line": P, "len": l, "n": n}; _stones(k, 1.0)
+	var sum := 0
+	for k: String in kit.plan.ways: var P := _line(k); var l := _length(P); var n := maxi(int((l - 2.7) / 0.62), 0); dots[k] = {"from": sum, "line": P, "len": l, "n": n}; sum += n
+	var m := _flat(Color.WHITE); m.vertex_color_use_as_albedo = true; m.vertex_color_is_srgb = true; pips = _many(close.pip[0], m, sum)
+	for k: String in dots: _stones(k, 1.0)
 func _way_open(k: String) -> bool: var a := k.split("+"); return shown_open(a[0]) and shown_open(a[1])
 func _stones(k: String, part: float) -> void:
-	var q: Dictionary = dots[k]; var on := _way_open(k)
+	var q: Dictionary = dots[k]; var on := _way_open(k); var both := Array(k.split("+")).all(func(p: String) -> bool: return not Places.ready(p).is_empty())
 	for i: int in q.n:
-		var p := _along(q.line, 1.35 + (q.len - 2.7) * (i + 0.5) / q.n); var pop := clampf(part * q.n - i, 0.0, 1.0); var c := Color("f27a1a") if i % 2 else Color("ffd28a")
-		q.mm.set_instance_transform(i, Transform3D(Basis().scaled(Vector3.ONE * (1.0 if not on else 0.4 + 0.6 * pop)), p + Vector3(0, 0.05, 0))); q.mm.set_instance_color(i, c if on and pop > 0.0 else Color("b9b2a6"))
+		var p := _along(q.line, 1.35 + (q.len - 2.7) * (i + 0.5) / q.n); var pop := clampf(part * q.n - i, 0.0, 1.0); var c := Color("ffd28a") if i % 2 == 0 else Color("f27a1a") if both else Color("f3e2bd")
+		pips.set_instance_transform(q.from + i, Transform3D(Basis().scaled(Vector3.ONE * (1.0 if not on else 0.4 + 0.6 * pop)), p + Vector3(0, 0.05, 0))); pips.set_instance_color(q.from + i, c if on and pop > 0.0 else Color("b9b2a6"))
 
 # ---------------------------------------------------------------- paths
 func _line(k: String) -> PackedVector3Array: return PackedVector3Array(kit.plan.ways[k].map(func(a: Array) -> Vector3: return _v3(a)))
@@ -159,7 +194,8 @@ func go(id: String) -> void:
 	var r := find(at, id); if id == at: look = at; _card(); return
 	if r.is_empty(): look = id; _card(); return
 	route = r; _start(); look = id; _leave_card(); _card(); Wx.ping("ui", 0.5)
-func _start() -> void: way = _between(at, route[0]); run_l = _length(way); run_s = 0.0; walking = true
+var walked := false                        # he has found out how to walk
+func _start() -> void: walked = true; way = _between(at, route[0]); run_l = _length(way); run_s = 0.0; walking = true
 func _arrive() -> void:
 	at = route.pop_front(); d.at = at
 	if route.is_empty(): walking = false; look = at; _card(); Wx.ping("ui_ok", 0.5)
@@ -178,7 +214,7 @@ func step(v: Vector2) -> void:
 
 # ---------------------------------------------------------------- every frame
 func _process(dt: float) -> void:
-	dt = minf(dt, 0.1); clock += dt; intro = minf(intro + dt / 1.6, 1.0); said.t += dt; bump = maxf(bump - dt * 3.0, 0.0); sea.set_shader_parameter("now", fmod(clock, 4000.0)); _news(dt)
+	dt = minf(dt, 0.1); clock += dt; intro = minf(intro + dt / 1.6, 1.0); said.t += dt; hint_t += dt; bump = maxf(bump - dt * 3.0, 0.0); sea.set_shader_parameter("now", fmod(clock, 4000.0)); _news(dt)
 	var want := 0.0
 	if walking:
 		var left := run_l - run_s; for i in range(1, route.size()): left += 3.0
@@ -191,11 +227,13 @@ func _process(dt: float) -> void:
 	var there := Vector3(pl.pos.x, 0, pl.pos.y); model.transform = Transform3D(Basis(Vector3.UP, face), there); anim.update(sim, pl, there, face, there + Vector3(sin(face) * 5.0, 1.6, cos(face) * 5.0), 1.0, dt)          # the legs are worked out in life size on a floor of their own
 	model.transform = Transform3D(Basis(Vector3.UP, face).scaled(Vector3.ONE * TALL), pos + Vector3(0, 0.04, 0)); shadow.position = pos + Vector3(0, 0.055, 0)
 	for f: Dictionary in fleet:
-		f.s = fmod(f.s + f.v * dt, f.len + f.get("pause", 0.0) * f.v); var s: float = minf(f.s, f.len - 0.01); var a: Vector3 = f.path.sample_baked(s); var b: Vector3 = f.path.sample_baked(minf(s + 0.3, f.len)); var nd: MeshInstance3D = f.node; nd.visible = f.s < f.len
-		nd.position = a + Vector3(0, sin(clock * 1.7 + f.len) * f.amp, 0); var v := b - a
-		if v.length() > 0.02: nd.basis = Basis(Vector3.UP, atan2(-v.z, v.x)) * Basis(Vector3.BACK, asin(clampf(v.y / v.length(), -0.5, 0.5)))
-	for c: MeshInstance3D in clouds: c.visible = zoom < 0.55; c.position.x += dt * 0.22; if c.position.x > 64.0: c.position.x = -40.0
-	for id: String in nodes: if nodes[id].crown.visible: nodes[id].crown.rotation.y = clock * 0.9; nodes[id].crown.position.y = (3.55 if pos.distance_to(_node_at(id)) < 1.6 else 1.5) + sin(clock * 1.8) * 0.08
+		f.s = fmod(f.s + f.v * dt, f.len + f.get("pause", 0.0) * f.v); var s: float = minf(f.s, f.len - 0.01); var a: Vector3 = f.path.sample_baked(s); var v: Vector3 = f.path.sample_baked(minf(s + 0.3, f.len)) - a
+		if v.length() > 0.02: f.basis = Basis(Vector3.UP, atan2(-v.z, v.x)) * Basis(Vector3.BACK, asin(clampf(v.y / v.length(), -0.5, 0.5)))
+		ships[f.kind].set_instance_transform(f.i, Transform3D(f.get("basis", Basis.IDENTITY), a + Vector3(0, sin(clock * 1.7 + f.len) * f.amp, 0)) if f.s < f.len else GONE)
+	for i in CLOUDS.size(): var c: Array = CLOUDS[i]; sky.set_instance_transform(i, Transform3D(Basis(Vector3.RIGHT, deg_to_rad(-55.0)).scaled(Vector3(c[3], c[3] * 0.5, c[3] * 0.5)), Vector3(fposmod(c[0] + clock * 0.22 + 40.0, 104.0) - 40.0, c[1], c[2])) if zoom < 0.55 else GONE)
+	var kings: Array = nodes.values().filter(func(n: Dictionary) -> bool: return n.crown); crowns.visible_instance_count = kings.size()
+	for i in kings.size(): var n: Dictionary = kings[i]; crowns.set_instance_transform(i, Transform3D(Basis(Vector3.UP, clock * 0.9), n.at + Vector3(0, (3.55 if pos.distance_to(n.at) < 1.6 else 1.5) + sin(clock * 1.8) * 0.08, 0)))
+	model.outline(zoom > 0.4); _swap(zoom > 0.4)
 	_aim(dt); over.queue_redraw(); _read_stick()
 ## The camera follows him, leaves room for the card and comes down from the whole map at the start.
 func _aim(dt: float) -> void:
@@ -206,12 +244,12 @@ func _news(dt: float) -> void:
 	if news.is_empty() or intro < 1.0 or walking: return
 	if news_t < 0.0: news_t = 0.0; said = {"s": Wx.s("map.new", [Places.title(news[0])]), "t": 0.0}
 	var was := news_t; news_t += dt
-	if was < 0.7 and news_t >= 0.7: var id: String = news[0]; news.remove_at(0); _dress(); news.push_front(id); nodes[id].mat.albedo_color = Kit.ORANGE; Wx.ping("ui_ok", 0.8)
+	if was < 0.7 and news_t >= 0.7: var id: String = news[0]; news.remove_at(0); _dress(); news.push_front(id); nodes[id].col = Kit.ORANGE if not Places.ready(id).is_empty() else Color("cfc8b8"); _place(id); Wx.ping("ui_ok", 0.8)
 	if news_t > 0.7:
 		var id: String = news[0]; var q := clampf((news_t - 0.7) / 0.9, 0.0, 1.0); news.remove_at(0)
 		for k: String in dots: if id in k.split("+"): _stones(k, q)
-		news.push_front(id); nodes[id].root.scale = Vector3.ONE * (1.0 + sin(minf(q * 1.6, 1.0) * PI) * 0.35)
-	if news_t > 2.3: nodes[news[0]].root.scale = Vector3.ONE; d.news.erase(news[0]); news.remove_at(0); news_t = -1.0; _dress(); _card()
+		news.push_front(id); nodes[id].pop = 1.0 + sin(minf(q * 1.6, 1.0) * PI) * 0.35; _place(id)
+	if news_t > 2.3: nodes[news[0]].pop = 1.0; d.news.erase(news[0]); news.remove_at(0); news_t = -1.0; _dress(); _card()
 
 # ---------------------------------------------------------------- overlay
 func _overlay() -> void:
@@ -229,17 +267,22 @@ func _draw_over() -> void:
 	var a := Kit.safe(over); var right := a.end.x - CARD_W - 16.0 if card.visible else a.end.x; Kit.hold(); var small := zoom < 0.5
 	for id: String in Places.ids():
 		var p := _screen(_node_at(id) + Vector3(0, 0, 1.55)); if p.x < -80 or p.x > right + 20.0 or p.y < 40 or p.y > over.size.y + 20: continue
-		var open := shown_open(id); var s := Places.title(id); var f := 17 if small else 21; var w := Kit.width(s, f); var P := Places.by_id(id); var n: int = P.sports.size(); var bw := w + 26.0 + n * (f + 7.0); var hh := f + 15.0; var r := Rect2(p.x - bw / 2, p.y + 4.0, bw, hh); var hot := id == look
+		var open := shown_open(id); var s := Places.title(id); var f := 17 if small else 21; var w := Kit.width(s, f); var P := Places.by_id(id); var n: int = P.sports.size(); var bw := w + 26.0 + n * (f + 7.0); var hh := f + 15.0; var r := Rect2(p.x - bw / 2, p.y + 4.0, bw, hh); var hot := id == look; var live := open and not Places.ready(id).is_empty()
 		if hot and not open: r.position.x += sin(bump * 25.0) * bump * 7.0
-		Kit.panel(over, Rect2(r.position + Vector2(3, 4), r.size), Color(0, 0, 0, 0.25)); Kit.panel(over, r, Color(Kit.ORANGE if hot and open else Kit.INK, 0.94 if open else 0.70)); var x := r.position.x + 10.0 + f * 0.5
+		Kit.panel(over, Rect2(r.position + Vector2(3, 4), r.size), Color(0, 0, 0, 0.25)); Kit.panel(over, r, Color(Kit.ORANGE if hot and live else Color("6d7284") if hot else Kit.INK, 0.94 if live or hot else 0.62)); var x := r.position.x + 10.0 + f * 0.5
 		if open:
 			for sp: String in P.sports: Wx.icon(over, sp, Vector2(x, r.get_center().y), f * 0.56, 1.0 if Places.built(id, sp) else 0.40); x += f + 7.0
 		else: Wx.icon(over, "lock", Vector2(x + n * (f + 7.0) * 0.5 - f * 0.5, r.get_center().y), f * 0.52, 0.8)
-		Kit.text(over, s, Vector2(r.position.x + bw - 11.0 - w, r.get_center().y), f, Color(Kit.MIST, 1.0 if open else 0.75), null, 0)
+		Kit.text(over, s, Vector2(r.position.x + bw - 11.0 - w, r.get_center().y), f, Color(Kit.MIST, 1.0 if live or hot else 0.72), null, 0)
 	var x0 := a.position.x + 156.0; Kit.panel(over, Rect2(x0, a.position.y, 392, 60), Color(Kit.INK, 0.90)); Kit.text(over, Wx.s("map.title"), Vector2(x0 + 24, a.position.y + 21), 23, Kit.MIST, null, 0, 0, Kit.INK, 200.0)
 	Kit.text(over, Roster.title(who) + Tx.s("gap") + Wx.s("city.%d" % Journey.city_rank(d)), Vector2(x0 + 22, a.position.y + 45), 17, Kit.GOLD, Kit.body, 0, 0, Kit.INK, 230.0); Wx.icon(over, "crown", Vector2(x0 + 296, a.position.y + 30), 17.0); Kit.text(over, "%d / %d" % [Journey.crowns(d), _all_crowns()], Vector2(x0 + 320, a.position.y + 31), 22, Kit.MIST, Kit.num, 0)
 	if said.t < 2.6: var w2 := Kit.width(said.s, 26) + 70.0; var r2 := Rect2((right + a.position.x) / 2 - w2 / 2, a.position.y + 96, w2, 58); Kit.panel(over, r2, Color(Kit.TEAL, 0.96 * clampf((2.6 - said.t) * 3.0, 0.0, 1.0))); Kit.text(over, said.s, r2.get_center(), 26, Kit.MIST)
-	var hint := Wx.s("map." + device); var hw := Kit.width(hint, 17, Kit.body); Kit.panel(over, Rect2(a.position.x + 152, a.end.y - 40, hw + 40, 34), Color(Kit.INK, 0.62)); Kit.text(over, hint, Vector2(a.position.x + 172, a.end.y - 23), 17, Color(Kit.MIST, 0.9), Kit.body, 0); Kit.flush(over)
+	var hint := hint_now()
+	if hint != "": var k := 1.0 if device != "touch" else clampf(HINT - hint_t, 0.0, 1.0); var hw := Kit.width(hint, 18, Kit.body); Kit.panel(over, Rect2(a.position.x + 152, a.end.y - 42, hw + 40, 36), Color(Kit.INK, 0.66 * k)); Kit.text(over, hint, Vector2(a.position.x + 172, a.end.y - 24), 18, Color(Kit.MIST, 0.95 * k), Kit.body, 0)
+	Kit.flush(over)
+## The line at the bottom belongs to what he holds in his hands: keys, a pad, or nothing at all.
+func hint_now() -> String: return "" if device == "" or device == "touch" and (hint_t >= HINT or walked) else Wx.s("map." + device)
+
 static func _all_crowns() -> int:
 	var n := 0
 	for p in Places.LIST: n += p.sports.size()
@@ -256,10 +299,15 @@ func _card() -> void:
 	if Places.has_street(look): list.append([Wx.s("card.walk"), Wx.s("card.walk_sub"), Kit.ORANGE.darkened(0.25), func() -> void: explore.emit(look, who)])
 	for i in range(P.sports.size() - 1, -1, -1):
 		var sp: String = P.sports[i]; if not Places.built(look, sp): continue
-		if Journey.king_ready(d, look, sp): list.append([Wx.s("card.king", [Roster.title(Places.rivals(look, sp, [who]).king)]), Wx.s("card.king_sub", [Places.title(look)]), Kit.RED.darkened(0.12), func() -> void: play.emit(Journey.cfg(d, look, sp, true))])
-		var c := Journey.cfg(d, look, sp); list.append([Wx.s("card.play", [Wx.s("sport." + sp)]), Wx.s("card.play_sub", [Tx.s("level.%d" % c.level)]), Kit.TEAL.darkened(0.18), func() -> void: play.emit(Journey.cfg(d, look, sp))])
+		if Journey.king_ready(d, look, sp): list.append([Wx.s("card.king", [Roster.title(Places.rivals(look, sp, [who]).king)]), Wx.s("card.king_sub", [Tx.s("level.%d" % Places.rivals(look, sp, [who]).level), Journey.CROWN]), Kit.RED.darkened(0.12), func() -> void: play.emit(Journey.cfg(d, look, sp, true))])
+		var c := Journey.cfg(d, look, sp); list.append([Wx.s("card.play", [Wx.s("sport." + sp)]), _brings(c), Kit.TEAL.darkened(0.18), func() -> void: play.emit(Journey.cfg(d, look, sp))])
 	var h := 78.0 if list.size() < 5 else 66.0
 	for e: Array in list: y -= h; _btn(e[0], y, h - 8.0, e[1], e[2], e[3], here); y -= 2.0
+## The line under a button: who comes next and what a win brings.
+func _brings(c: Dictionary) -> String:
+	var lv := Tx.s("level.%d" % c.level); var gain := mini(Journey.WIN, Journey.TOP - Journey.rep(d, c.place))
+	if Journey.is_king(d, c.place, c.sport): return Wx.s("card.next_king", [lv]) if gain <= 0 else Wx.s("card.next_king_rep", [lv, gain])
+	return Wx.s("card.next", [lv, gain]) if gain > 0 else Wx.s("card.next_full", [lv])
 func _draw_card() -> void:
 	var r := _box(); var open := shown_open(look); var P := Places.by_id(look); Kit.hold(); Kit.panel(card, Rect2(r.position + Vector2(-6, 6), r.size), Color(0, 0, 0, 0.25), 0.03); Kit.panel(card, r, Color(Kit.INK, 0.93), 0.03); Ink.box(card, Rect2(r.position + Vector2(24, 78), Vector2(r.size.x - 48, 3)), Kit.ORANGE)
 	var x := r.position.x + 36; var y := r.position.y; Kit.text(card, Places.title(look), Vector2(x, y + 30), 34, Kit.MIST, null, 0, 0, Kit.INK, r.size.x - 60); Kit.text(card, Places.area(look), Vector2(x, y + 60), 18, Kit.GOLD, Kit.body, 0)
@@ -309,7 +357,7 @@ func _input(e: InputEvent) -> void:
 	elif e is InputEventJoypadMotion and absf(e.axis_value) > 0.5:
 		device = "pad"
 		if not in_card and e.axis in [JOY_AXIS_LEFT_X, JOY_AXIS_LEFT_Y]: _done()
-	elif e is InputEventScreenTouch: device = "touch"
+	elif e is InputEventScreenTouch or e is InputEventMouseButton and e.device != InputEvent.DEVICE_ID_EMULATION: device = "touch"
 func _read_stick() -> void:
 	for p in Input.get_connected_joypads():
 		var v := Vector2(Input.get_joy_axis(p, JOY_AXIS_LEFT_X), Input.get_joy_axis(p, JOY_AXIS_LEFT_Y))

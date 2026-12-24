@@ -66,13 +66,14 @@ static func city_rank(d: Dictionary) -> int:
 static func king_ready(d: Dictionary, place: String, sport: String) -> bool: return Places.built(place, sport) and rep(d, place) >= KING_AT and not is_king(d, place, sport)
 static func fits(d: Dictionary) -> Array: return FITS.filter(func(f: Dictionary) -> bool: return crowns(d) >= f.crowns).map(func(f: Dictionary) -> String: return f.id)
 
-## The match he can start there. king: against the king and his team; otherwise whoever is at the ground today, a level lower.
+## The match he can start there. king: against the king and his team; otherwise whoever is at the ground today: a level lower, or as good as the king was once the crown is his.
 ## Basketball is what Main.start_match takes, football is {"sport": "football", "pitch", "home", "away", "level"}; both carry place and king for settle().
 static func cfg(d: Dictionary, place: String, sport: String, king := false) -> Dictionary:
 	var me: String = d.who; var not_me := [me] if me != MyPlayer.ID else [MyPlayer.look()]; var r := Places.rivals(place, sport, not_me); var away: Array = r.team; var level: int = r.level
 	var all: Array = Roster.LIST.map(func(c: Dictionary) -> String: return c.id).filter(func(i: String) -> bool: return not i in not_me)
 	if not king:
-		level = maxi(level - 1, 0); var n := int(d.won.get(key(place, sport), 0)) + int(d.lost.get(key(place, sport), 0)); var trio := []
+		if not is_king(d, place, sport): level = maxi(level - 1, 0)          # who comes for his crown is as good as the king was
+		var n := int(d.won.get(key(place, sport), 0)) + int(d.lost.get(key(place, sport), 0)); var trio := []
 		for i in all.size(): for j in range(i + 1, all.size()): for k in range(j + 1, all.size()): trio.append([all[i], all[j], all[k]])
 		away = trio[(n * 7 + Places.ids().find(place) * 3) % trio.size()]
 	var home := [me]; for i: String in all: if not i in away and home.size() < 3: home.append(i)

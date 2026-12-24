@@ -1,5 +1,5 @@
 extends SceneTree
-## godot --path game -s ../tests/world_shot_map.gd -- outdir WxH who script [progress.json]   Pictures of the map. Script: comma list of wait:<frames> | sec:<seconds> | go:<place> | put:<place> | step:<l|r|u|d> | all (overview) | card | tap:<x>:<y> | snap:<name> | lang:<en> | perf
+## godot --path game -s ../tests/world_shot_map.gd -- outdir WxH who script [progress.json]   Pictures of the map. Script: comma list of wait:<frames> | sec:<seconds> | go:<place> | put:<place> | step:<l|r|u|d> | pan:<x>:<z> | fov:<degrees> | all (overview) | card | tap:<x>:<y> | snap:<name> | lang:<en> | perf
 var map: WorldMap
 var q: Array = []
 var out := ""
@@ -20,6 +20,8 @@ func _process(_d: float) -> bool:
 		"go": map.go(s[1])
 		"put": map.at = s[1]; map.look = s[1]; map.d.at = s[1]; map.pos = map._node_at(s[1]); map.focus = map.pos; map._card()
 		"step": map.step({"l": Vector2.LEFT, "r": Vector2.RIGHT, "u": Vector2.UP, "d": Vector2.DOWN}[s[1]])
+		"pan": map.pan = Vector3(float(s[1]), 0, float(s[2]))
+		"fov": map.cam.fov = float(s[1])
 		"all": map.overview()
 		"card": map._enter_card()
 		"wait": hold = int(s[1])

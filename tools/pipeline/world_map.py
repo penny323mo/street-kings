@@ -1,6 +1,7 @@
 """The map on which the player chooses where to play: Macau, Taipa and Coloane as a little model. North is up and to the left, nothing is to scale, directions are true.
 Everything is made here: the land from hand-drawn outlines, the houses and landmarks from the same kit as the courts, the ground picture and the depth of the sea from the same outlines.
-Output: game/assets/world/map.stg, map_land.jpg, map_sea.png, map.json. Usage: world_map.py"""
+The camera never turns, so a house has a front, two sides and a roof and no back; windows are drawn by town.gdshader, trees, clouds and courts are pictures (map_cut.png).
+Output: game/assets/world/map.stg, map_land.jpg, map_sea.png, map_cut.png, map.json. Usage: world_map.py"""
 import json, numpy as np
 from PIL import Image, ImageDraw, ImageFilter
 import world_lib as W
@@ -64,64 +65,112 @@ def beach(x, z):
 # ---------------------------------------------------------------- pieces
 TH = dict(sun=E.SUN, light=np.array([1.10, 1.02, .88]), shade=np.array([.62, .58, .76]), haze=h('#efc09a'), haze_d=900, haze_k=0., glow=0, shutters=[], arcade=[])
 WALL = ['#f7ead0', '#f3cb80', '#f0b48c', '#ea9c86', '#b9d8c4', '#a9cfd2', '#fbf3e4', '#e6b7b0', '#f0d684', '#c5cfe2']; ROOF = ['#c8694a', '#b85a42', '#d17d56']; GLASS = h('#50677a')
+FLOORS = W.Mesh(dict(sun=E.SUN, light=1, shade=1))
 SHADE = []                                                               # what throws a shadow on the ground picture: corners seen from above, height
 def shadow(x, z, w, d, t, yaw=0.): c, s = np.cos(yaw), np.sin(yaw); SHADE.append(([(x + a * c + b * s, z - a * s + b * c) for a, b in ((-w, -d), (w, -d), (w, d), (-w, d))], t))
-def house(m, x, z, w, d, t, col, yaw=0., roof=None, y=None):
-    """A little block of flats: soft corners, rows of windows where the camera can see them, something on the roof."""
-    y = float(ground(x, z)) if y is None else y; k = len(m.v); a, b = w / 2, d / 2; m.mat = PLASTER; m.rbox((-a, -.3, -b), (a, t, b), col, min(.09, w * .16), 2, col * 1.04, True, .035); m.mat = PLAIN
-    n = max(1, int(t / .34)); q = max(2, int(w / .30)); g = (t - .12) / n
-    for i in range(n):
-        v = .10 + i * g
-        for j in range(q): u = -a + (j + .5) * w / q; flatq(m, u - .32 * w / q, u + .32 * w / q, v, v + g * .52, b + .006, GLASS if (i * 7 + j * 3 + int(x * 5)) % 6 else h('#ffe0a0'), lit=False)
-        for s in (-1, 1):
-            r = max(1, int(d / .34))
-            for j in range(r): c = -b + (j + .5) * d / r; e = .30 * d / r; P = [(s * (a + .006), v, c + e), (s * (a + .006), v, c - e), (s * (a + .006), v + g * .52, c - e), (s * (a + .006), v + g * .52, c + e)]; m.quad(*(P if s > 0 else [P[1], P[0], P[3], P[2]]), GLASS * (1. if s > 0 else .72), lit=False)
-    if roof is not None: tiled(m, -a - .05, a + .05, -b - .05, b + .05, t, min(w, d) * .34, roof)
-    elif t > 1.0: m.box((-a * .5, t, -b * .5), (a * .1, t + .16, b * .2), col * .92, 'xXyYzZ'); m.cyl((a * .5, t, 0), (a * .5, t + .15, 0), .10, .10, h('#8aa0a8'), 6); m.cyl((a * .5, t + .15, 0), (a * .5, t + .17, 0), .10, .02, h('#8aa0a8'), 6)
-    else: m.box((-a * .6, t, -b * .6), (a * .2, t + .10, b * .3), h(['#8fb0a0', '#c98d6a', '#a9b6be'][int(abs(x * 7 + z * 3)) % 3]), 'xXyYzZ')
+def shell(m, a, b, t, col, r, win=None, off=(0., 0., 0.)):
+    """The walls of a house with round corners at the front, and its flat top. win: windows across the front, across a side, floors. uv counts windows and floors, 1000 apart from house to house; uv.y < 0 is bare wall."""
+    X, Y, Z = off; q, e, n = win or (0, 0, 0); s = 1000. * (len(SHADE) % 60); A = np.array([0, np.pi / 4, np.pi / 2]); y0 = -.3 if Y == 0 else 0.
+    P = [(-a, -b)] + [(-a + r - r * np.cos(v), b - r + r * np.sin(v)) for v in A] + [(a - r + r * np.sin(v), b - r + r * np.cos(v)) for v in A] + [(a, -b)]; N = [(-1, 0)] + [(-np.cos(v), np.sin(v)) for v in A] + [(np.sin(v), np.cos(v)) for v in A] + [(1, 0)]; U = {0: e, 3: q, 6: e} if win else {}
+    for j in range(7): (x0, z0), (x1, z1) = P[j], P[j + 1]; c = U.get(j); uv = [(0, -1)] * 4 if c is None else [(s + j * 50 + u, v) for u, v in ((0, -.18), (c, -.18), (c, n), (0, n))]; y1 = y0 if c is None else -.05; m.tri([(X + x0, Y + y1, Z + z0), (X + x1, Y + y1, Z + z1), (X + x1, Y + t, Z + z1), (X + x0, Y + t, Z + z0)], [(p, 0, o) for p, o in (N[j], N[j + 1], N[j + 1], N[j])], [[0, 2, 1], [0, 3, 2]], col, uv)
+    m.tri([(X + u, Y + t, Z + v) for u, v in P], [[0, 1, 0]] * 8, [[0, i + 1, i] for i in range(1, 7)], col * 1.05, [(0, -1)] * 8)
+def house(m, x, z, w, d, t, col, yaw=0., roof=None, y=None):               # a little block of flats: a flat roof with its shed and tank, or a tiled one
+    y = float(ground(x, z)) if y is None else y; k = len(m.v); a, b = w / 2, d / 2; shell(m, a, b, t, col, min(.13, w * .20), (max(2, round(w / .29)), max(2, round(d / .33)), max(1, round(t / .33))))
+    if roof is None:
+        c = h(['#8fb0a0', '#c98d6a', '#a9b6be'][int(abs(x * 7 + z * 3)) % 3]); g = [(-a * .6, -b * .5), (-a * .6, b * .2), (a * .15, b * .2), (a * .15, -b * .5)]; H = t + .13
+        for i in range(3): m.tri([(g[i][0], t, g[i][1]), (g[i + 1][0], t, g[i + 1][1]), (g[i + 1][0], H, g[i + 1][1]), (g[i][0], H, g[i][1])], [[(-1, 0, 0), (0, 0, 1), (1, 0, 0)][i]] * 4, [[0, 2, 1], [0, 3, 2]], c, [(0, -1)] * 4)
+        m.tri([(u, H, v) for u, v in g], [[0, 1, 0]] * 4, [[0, 2, 1], [0, 3, 2]], c * 1.08, [(0, -1)] * 4)
+        if t > 1.0: v = np.linspace(-1.9, 1.9, 5); R = np.array([(a * .52 + .09 * np.sin(o), .09 * np.cos(o)) for o in v]); [m.tri([(*R[i][:1], t, R[i][1]), (R[i + 1][0], t, R[i + 1][1]), (R[i + 1][0], t + .16, R[i + 1][1]), (R[i][0], t + .16, R[i][1])], [(np.sin(v[i]), 0, np.cos(v[i])), (np.sin(v[i + 1]), 0, np.cos(v[i + 1]))] * 2, [[0, 2, 1], [0, 3, 2]], h('#93a9b2'), [(0, -1)] * 4) for i in range(4)]; m.tri([(u, t + .16, o) for u, o in R], [[0, 1, 0]] * 5, [[0, 2, 1], [0, 3, 2], [0, 4, 3]], h('#aebfc6'), [(0, -1)] * 5)
+    else: tiled(m, -a - .05, a + .05, -b - .05, b + .05, t, min(w, d) * .34, roof)
     m.turned(k, yaw, (x, y, z)); shadow(x, z, a, b, t, yaw)
 def tiled(m, x0, x1, z0, z1, y, rise, c):                                  # a hipped roof
-    q = min((x1 - x0), (z1 - z0)) * .45; zm = (z0 + z1) / 2; m.mat = PLASTER; m.quad((x0, y, z1), (x1, y, z1), (x1 - q, y + rise, zm), (x0 + q, y + rise, zm), c); m.quad((x1, y, z0), (x0, y, z0), (x0 + q, y + rise, zm), (x1 - q, y + rise, zm), c * .9)
-    m.tri([(x1, y, z1), (x1, y, z0), (x1 - q, y + rise, zm)], [[.7, .7, 0]] * 3, [[0, 2, 1]], c); m.tri([(x0, y, z0), (x0, y, z1), (x0 + q, y + rise, zm)], [[-.7, .7, 0]] * 3, [[0, 2, 1]], c); m.quad((x0, y - .04, z1), (x1, y - .04, z1), (x1, y, z1), (x0, y, z1), c * .7); m.mat = PLAIN
-def tree(m, x, z, s=1., col=None, y=None):
-    y = float(ground(x, z)) if y is None else y; c = h(['#7fbe5c', '#69ac58', '#9ac85e', '#5c9f5c'][rng.integers(4)]) if col is None else col; m.cyl((x, y - .05, z), (x, y + .22 * s, z), .045 * s, .035 * s, h('#7a5f48'), 5); m.mat = LEAVES; j = int(rng.integers(999)); m.blob((x, y + .42 * s, z), (.27 * s, .25 * s, .27 * s), c, j, 8, 5); m.blob((x + .12 * s, y + .60 * s, z - .05 * s), (.17 * s, .16 * s, .17 * s), c * 1.10, j + 1, 7, 4); m.mat = PLAIN; shadow(x, z, .2 * s, .2 * s, .45 * s)
-def palm(m, x, z, s=1.):
-    y = float(ground(x, z)); m.cyl((x, y, z), (x + .10 * s, y + .75 * s, z), .04 * s, .028 * s, h('#9a7f5e'), 5)
-    for a in np.arange(0, 6.2, .9): d = np.array([np.cos(a), 0, np.sin(a)]); o = np.array([x + .10 * s, y + .75 * s, z]); p = o + d * .26 * s + [0, .07 * s, 0]; q = o + d * .46 * s - [0, .10 * s, 0]; e = np.cross(d, [0, 1, 0]) * .06 * s; m.tri([o, p + e, q, p - e], [[0, 1, 0]] * 4, [[0, 1, 2], [0, 2, 3], [0, 2, 1], [0, 3, 2]], h('#5f9a4b'))
-    shadow(x, z, .16 * s, .16 * s, .6 * s)
+    q = min((x1 - x0), (z1 - z0)) * .45; zm = (z0 + z1) / 2; B = [(0, -1)] * 4; m.quad((x0, y, z1), (x1, y, z1), (x1 - q, y + rise, zm), (x0 + q, y + rise, zm), c, B); m.quad((x1, y, z0), (x0, y, z0), (x0 + q, y + rise, zm), (x1 - q, y + rise, zm), c * .9, B)
+    m.tri([(x1, y, z1), (x1, y, z0), (x1 - q, y + rise, zm)], [[.7, .7, 0]] * 3, [[0, 2, 1]], c, B[:3]); m.tri([(x0, y, z0), (x0, y, z1), (x0 + q, y + rise, zm)], [[-.7, .7, 0]] * 3, [[0, 2, 1]], c, B[:3]); m.quad((x0, y - .05, z1), (x1, y - .05, z1), (x1, y, z1), (x0, y, z1), c * .7, B)
+CUT = []                                                                  # pictures that stand in the map: (x, y, z of the foot, width, height, cell, tint)
+def cut(x, y, z, w, hh, cell, tint=(1., 1., 1.)): CUT.append((x, y, z, w, hh, cell, tint))
+def tree(m, x, z, s=1., col=None, y=None): y = float(ground(x, z)) if y is None else y; g = rng.uniform(.90, 1.08); cut(x, y - .03, z, .80 * s, .92 * s, int(rng.integers(3)), (g * rng.uniform(.94, 1.06), g, g * .97)); shadow(x, z, .2 * s, .2 * s, .45 * s)
+def palm(m, x, z, s=1.): cut(x, float(ground(x, z)) - .03, z, 1.25 * s, 1.30 * s, 3); shadow(x, z, .16 * s, .16 * s, .6 * s)
+# map_cut.png: 512 x 512. Row 0: three trees, a palm (128 px each). Row 1: a cloud (256 x 128). Rows 2 and 3: courts seen from above (256 x 160)
+CELL = [(0, 0, 128, 128), (128, 0, 128, 128), (256, 0, 128, 128), (384, 0, 128, 128), (0, 128, 256, 128)]; FLOOR = dict(blue=(0, 256, 256, 128), red=(256, 256, 256, 128), teal=(0, 384, 256, 128), football=(256, 384, 256, 128)); ATLAS = 512
+def uv_of(c): x, y, w, hh = c; e = 1.5; return (x + e) / ATLAS, (y + e) / ATLAS, (x + w - e) / ATLAS, (y + hh - e) / ATLAS
+def pictures():
+    S = 6; im = Image.new('RGBA', (ATLAS * S, ATLAS * S), (0, 0, 0, 0)); g = np.random.default_rng(21); rgb = lambda c: tuple(int(v) for v in (np.clip(c, 0, 1) * 255).round())
+    def cell(c, back): x, y, w, hh = c; q = Image.new('RGBA', (w * S, hh * S), rgb(h(back)) + (0,)); return q, ImageDraw.Draw(q), w * S, hh * S
+    def crown(d, cx, cy, rx, ry, dark, mid, light, n=230):              # leaves in three layers: dark all over, the lit side on top (the sun stands to the right, above)
+        for k in range(n * 3):
+            layer = k // n; a = g.uniform(0, 2 * np.pi); q = np.sqrt(g.random()); ux, uy = q * np.cos(a), q * np.sin(a); r = rx * g.uniform(.13, .21) * (1 - .15 * layer); lum = ux * .55 - uy * .75
+            if layer == 1 and lum < -.42 or layer == 2 and lum < .12: continue
+            x, y = cx + ux * (rx - r), cy + uy * (ry - r); c = [dark, mid, light][layer] * g.uniform(.93, 1.07); d.ellipse([x - r, y - r * .82, x + r, y + r * .82], fill=rgb(c) + (255,))
+    for i, (dk, md, lt) in enumerate((('#3c7048', '#5d9c50', '#96c860'), ('#35694c', '#4f8f56', '#82bb62'), ('#4a7440', '#77a748', '#b4cf62'))):
+        q, d, w, hh = cell(CELL[i], '#4f8a4c'); d.polygon([(w * .46, hh * .99), (w * .475, hh * .6), (w * .525, hh * .6), (w * .54, hh * .99)], fill=rgb(h('#6d5442')) + (255,)); crown(d, w * .5, hh * .42, w * (.46, .40, .47)[i], hh * (.38, .41, .33)[i], h(dk), h(md), h(lt))
+        if i != 1: crown(d, w * (.33 if i else .66), hh * .56, w * .27, hh * .20, h(dk), h(md), h(lt), 90)
+        im.paste(q, (CELL[i][0] * S, 0))
+    q, d, w, hh = cell(CELL[3], '#5f9a4b'); P = W.smooth([(.44, .99), (.47, .75), (.50, .50), (.52, .36)], 8); [d.line([(P[k][0] * w, P[k][1] * hh), (P[k + 1][0] * w, P[k + 1][1] * hh)], fill=rgb(h('#a08560') * (.9 + .2 * (k % 2))) + (255,), width=int(w * (.052 - .0008 * k))) for k in range(len(P) - 1)]
+    for a, l, c in ((3.0, .44, '#3f7a44'), (.15, .44, '#3f7a44'), (2.5, .43, '#4c8b48'), (.65, .43, '#5d9c4c'), (3.6, .40, '#4c8b48'), (-.45, .42, '#76b254'), (4.2, .34, '#6aa650'), (-1.1, .34, '#8cc25c'), (-1.6, .30, '#7cb655')):
+        L = [(.52 + np.cos(a) * l * s, .33 + (-np.sin(a) if a > 1.5 and a < 3.3 or 0 < a < 1 else np.sin(a)) * l * s * .55 + .34 * s * s * (.55 + .45 * abs(np.cos(a)))) for s in np.linspace(0, 1, 9)]; W_ = [.012 + .050 * np.sin(np.pi * min(1, s * 1.05)) for s in np.linspace(0, 1, 9)]; d.polygon([((x) * w, (y - k * .55) * hh) for (x, y), k in zip(L, W_)] + [((x) * w, (y + k * .75) * hh) for (x, y), k in reversed(list(zip(L, W_)))], fill=rgb(h(c)) + (255,))
+    im.paste(q, (CELL[3][0] * S, 0)); q, d, w, hh = cell(CELL[4], '#f4f2f6'); B = [(.24, .62, .20), (.42, .46, .30), (.62, .42, .32), (.80, .62, .20), (.50, .66, .26), (.34, .68, .20), (.68, .68, .22)]
+    for dy, c, f in ((.05, '#c3c4de', 1.), (.0, '#e9e8f3', .97), (-.05, '#fffdf8', .86)): [d.ellipse([(x * w - r * hh * f), ((y + dy) * hh - r * hh * f), (x * w + r * hh * f), ((y + dy) * hh + r * hh * f)], fill=rgb(h(c)) + (255,)) for x, y, r in B]
+    im.paste(q, (CELL[4][0] * S, CELL[4][1] * S)); LN = rgb(h('#fbf6ea')) + (255,)
+    for name, c in FLOOR.items():
+        q, d, w, hh = cell(c, '#4a7f70'); col = h(dict(blue='#2f63a6', red='#b8553c', teal='#2f8f88', football='#3a8a63')[name]); d.rectangle([0, 0, w, hh], fill=rgb(h('#e9e0cc') if name != 'football' else col * .86) + (255,)); e = .055 * hh; t_ = int(.026 * hh); d.rectangle([e, e, w - e, hh - e], fill=rgb(col) + (255,)); arc = lambda cx, cy, r, a0, a1: d.arc([cx - r, cy - r, cx + r, cy + r], a0, a1, fill=LN, width=t_)
+        if name == 'football': [d.rectangle([e + (w - 2 * e) * k / 8, e, e + (w - 2 * e) * (k + 1) / 8, hh - e], fill=rgb(col * 1.10) + (255,)) for k in range(0, 8, 2)]
+        else: [d.rectangle([x0, hh * .36, x0 + w * .19, hh * .64], fill=rgb(h('#e98a3a')) + (255,), outline=LN, width=t_) for x0 in (e, w - e - w * .19)]; arc(e + w * .19, hh / 2, hh * .14, -90, 90); arc(w - e - w * .19, hh / 2, hh * .14, 90, 270)
+        d.rectangle([e, e, w - e, hh - e], outline=LN, width=t_); d.line([(w / 2, e), (w / 2, hh - e)], fill=LN, width=t_); arc(w / 2, hh / 2, hh * .15, 0, 360); R = hh * (.38 if name != 'football' else .30); x = e + (w * .05 if name != 'football' else 0); arc(x, hh / 2, R, -90, 90); arc(w - x, hh / 2, R, 90, 270)
+        if name != 'football': [d.line([(u, v), (x if u < w / 2 else w - x, v)], fill=LN, width=t_) for u in (e, w - e) for v in (hh / 2 - R + t_ / 2, hh / 2 + R - t_ / 2)]
+        im.paste(q, (c[0] * S, c[1] * S))
+    a = np.asarray(im).astype('f4'); al = a[..., 3:] / 255; n = ATLAS; B = lambda v: v.reshape(n, S, n, S, -1).mean((1, 3)); A = B(al); rgb_ = np.where(A > .004, B(a[..., :3] * al) / np.maximum(A, .004), B(a[..., :3])); Image.fromarray(np.dstack([rgb_, A * 255]).round().clip(0, 255).astype('u1')).save(OUT + 'map_cut.png', optimize=True)
+def standing(th):                                                         # the trees as one mesh, the far ones first, so that they may cover each other
+    m = W.Mesh(th); lean = np.radians(24); up = np.array([0, np.cos(lean), -np.sin(lean)]) / np.cos(np.radians(27))
+    for x, y, z, w, hh, c, tint in sorted(CUT, key=lambda q: q[2]): u0, v0, u1, v1 = uv_of(CELL[c]); p = np.array([x, y, z]); a = np.array([w / 2, 0, 0]); m.tri([p - a, p + a, p + a + up * hh, p - a + up * hh], [[0, 0, 1]] * 4, [[0, 2, 1], [0, 3, 2]], np.clip(np.array(tint) * .90, 0, 1), [(u0, v1), (u1, v1), (u1, v0), (u0, v0)], lit=False)
+    return m
 def court(m, x, z, kind, col, yaw=0., s=1.):
-    """A tiny ground beside its node, so that one sees from afar what is played there."""
-    y = float(ground(x, z)); k = len(m.v); a, b = 1.05, .66; m.rbox((-a - .12, -.3, -b - .12), (a + .12, .05, b + .12), h('#e9e0cc'), .12, 3, h('#d9d0bb'), True, .02); m.quad((-a, .055, b), (a, .055, b), (a, .055, -b), (-a, .055, -b), col, lit=False); L = h('#fbf6ea')
-    t = .032; flat = lambda x0, z0, x1, z1, c, y=.060: m.quad((x0, y, z1), (x1, y, z1), (x1, y, z0), (x0, y, z0), c, lit=False)
-    def line(x0, z0, x1, z1): flat(min(x0, x1) - t / 2, min(z0, z1) - t / 2, max(x0, x1) + t / 2, max(z0, z1) + t / 2, L, .064)
-    def arc(x, z, r, a0, a1, n=12): g = np.linspace(a0, a1, n + 1); [m.quad(*[(x + np.cos(q) * w, .064, z + np.sin(q) * w) for q, w in ((v, r + t / 2), (v, r - t / 2), (u, r - t / 2), (u, r + t / 2))], L, lit=False) for u, v in zip(g, g[1:])]
-    A, B = a - .07, b - .07; [line(*q) for q in ((-A, -B, A, -B), (-A, B, A, B), (-A, -B, -A, B), (A, -B, A, B), (0, -B, 0, B))]; arc(0, 0, .17, 0, 2 * np.pi, 16); I = h('#4a5560')
+    """A tiny ground beside its node, so that one sees from afar what is played there. col: which of the painted floors."""
+    y = float(ground(x, z)); k = len(m.v); kf = len(FLOORS.v); a, b = 1.05, .56; I, L = h('#4a5560'), h('#fbf6ea'); m.box((-a - .08, -.2, -b - .08), (a + .08, .05, b + .08), h('#e3d9c2'), 'xXYZ'); u0, v0, u1, v1 = uv_of(FLOOR[col]); FLOORS.tri([(-a, .062, b), (a, .062, b), (a, .062, -b), (-a, .062, -b)], [[0, 1, 0]] * 4, [[0, 2, 1], [0, 3, 2]], (1, 1, 1), [(u0, v1), (u1, v1), (u1, v0), (u0, v0)], lit=False)
     for e in (-1, 1):
         if kind == 'football':
-            line(e * A, -.34, e * (A - .24), -.34); line(e * A, .34, e * (A - .24), .34); line(e * (A - .24), -.34, e * (A - .24), .34); N_ = h('#dfe6e8')
-            for w in (-.26, .26): m.cyl((e * a, .05, w), (e * a, .40, w), .026, .026, L, 6)
-            m.cyl((e * a, .40, -.27), (e * a, .40, .27), .026, .026, L, 6)
-            for s_ in (1, -1): m.quad((e * (a + .15), .05, .26 * s_), (e * (a + .15), .05, -.26 * s_), (e * (a + .02), .39, -.26 * s_), (e * (a + .02), .39, .26 * s_), N_, lit=False)
+            for w in (-.24, .24): m.cyl((e * a, .05, w), (e * a, .38, w), .026, .026, L, 5)
+            m.cyl((e * a, .38, -.25), (e * a, .38, .25), .026, .026, L, 5); q = [(e * (a + .14), .05, .24), (e * (a + .14), .05, -.24), (e * (a + .01), .37, -.24), (e * (a + .01), .37, .24)]; m.quad(*q, h('#dfe6e8'), lit=False); m.quad(*q[::-1], h('#dfe6e8'), lit=False)
         else:
-            flat(min(e * A, e * (A - .36)), -.16, max(e * A, e * (A - .36)), .16, h('#e98a3a')); line(e * A, -.16, e * (A - .36), -.16); line(e * A, .16, e * (A - .36), .16); line(e * (A - .36), -.16, e * (A - .36), .16); arc(e * (A - .10), 0, .47, np.pi / 2 if e > 0 else -np.pi / 2, np.pi * 1.5 if e > 0 else np.pi / 2)
-            m.cyl((e * (a + .06), .05, 0), (e * (a + .06), .66, 0), .032, .028, I, 6); m.cyl((e * (a + .06), .62, 0), (e * (a - .06), .70, 0), .022, .022, I, 5); m.box((e * (a - .06) - .018, .56, -.21), (e * (a - .06) + .018, .86, .21), h('#fbf8f0'), 'xXyYzZ'); m.box((e * (a - .085) - .010, .62, -.08), (e * (a - .085) + .010, .73, .08), h('#e4572e'), 'xX'); m.cyl((e * (a - .20), .60, 0), (e * (a - .20), .63, 0), .10, .10, h('#e4572e'), 10); m.cyl((e * (a - .20), .48, 0), (e * (a - .20), .60, 0), .06, .10, h('#f4f1ea'), 8)
+            m.cyl((e * (a + .05), .05, 0), (e * (a + .05), .70, 0), .032, .028, I, 5); X = e * (a - .05); q = [(X, .54, .20), (X, .54, -.20), (X, .84, -.20), (X, .84, .20)]; g = [(X - e * .006, .60, .08), (X - e * .006, .60, -.08), (X - e * .006, .73, -.08), (X - e * .006, .73, .08)]
+            for f, c in ((q, h('#fbf8f0')), (g, h('#e4572e'))): m.quad(*f, c, lit=False); m.quad(*f[::-1], c, lit=False)
+            m.cyl((e * (a - .15), .47, 0), (e * (a - .15), .59, 0), .055, .095, L, 7); m.cyl((e * (a - .15), .59, 0), (e * (a - .15), .615, 0), .10, .10, h('#e4572e'), 7)
     if kind == 'football':                                                 # the wire round a cage
-        for u in np.linspace(-a - .08, a + .08, 6): m.cyl((u, .05, -b - .08), (u, .48, -b - .08), .012, .012, h('#2b5546'), 4)
-        for v in (.26, .48): m.cyl((-a - .08, v, -b - .08), (a + .08, v, -b - .08), .010, .010, h('#2b5546'), 4)
-    m.turned(k, yaw, (x, y, z), s)
+        for u in np.linspace(-a - .06, a + .06, 5): m.cyl((u, .05, -b - .06), (u, .48, -b - .06), .014, .012, h('#2b5546'), 3)
+        for v in (.27, .48): m.cyl((-a - .06, v, -b - .06), (a + .06, v, -b - .06), .010, .010, h('#2b5546'), 3)
+    m.turned(k, yaw, (x, y, z), s); FLOORS.turned(kf, yaw, (x, y, z), s)
 
-def ruins(m, x, z, s=1.):                                                  # the front of St. Paul's on its stairs
-    k = len(m.v); S, D = h('#e6cfa2'), h('#5a4f4c'); m.mat = PLASTER
-    for i in range(7): m.box((-1.5 + i * .02, -.3, .15 + (6 - i) * .16 - .16), (1.5 - i * .02, .06 + i * .075, .15 + (6 - i) * .16), S * .93, 'xXYZ')
-    m.box((-1.7, -.3, -.55), (1.7, .52, .15), S * .9, 'xXYZ'); y = .52
-    for j, (w, t, n) in enumerate(((1.35, .62, 3), (1.35, .58, 5), (.88, .46, 3), (.56, .36, 1))):
-        m.box((-w, y, -.12), (w, y + t, .0), S, 'xXYzZ'); m.box((-w - .05, y + t - .07, -.15), (w + .05, y + t, .05), S * 1.05, 'xXYyzZ')
-        for u in np.linspace(-w + .06, w - .06, 2 + 2 * max(1, 3 - j)): m.cyl((u, y, .03), (u, y + t - .07, .03), .045, .038, S * 1.06, 7)
-        for q in range(n): u = (q - (n - 1) / 2) * (2 * w / (n + .35)); g = .13 if j else .17; flatq(m, u - g, u + g, y + (.0 if j == 0 else .10), y + t * .70, .012, D if j != 2 or q != 1 else h('#5f7f86'), lit=False)
-        y += t
-    m.tri([(-.60, y, .0), (.60, y, .0), (0, y + .34, .0)], [[0, 0, 1]] * 3, [[0, 2, 1]], S); m.tri([(.60, y, -.1), (-.60, y, -.1), (0, y + .34, -.1)], [[0, 0, -1]] * 3, [[0, 2, 1]], S); m.quad((-.60, y, .02), (0, y + .34, .02), (0, y + .34, -.12), (-.60, y, -.12), S * 1.08); m.quad((0, y + .34, .02), (.60, y, .02), (.60, y, -.12), (0, y + .34, -.12), S * 1.08); m.cyl((0, y + .32, -.05), (0, y + .62, -.05), .022, .022, S, 4); m.cyl((-.09, y + .50, -.05), (.09, y + .50, -.05), .022, .022, S, 4)
-    for s_ in (-1, 1): m.cyl((s_ * .95, .52 + 1.20, -.05), (s_ * .95, .52 + 1.56, -.05), .06, .015, S, 5)
-    m.mat = PLAIN; m.turned(k, 0., (x, float(ground(x, z)), z), s); shadow(x, z - .1 * s, 1.35 * s, .10 * s, 2.3 * s)
+def ruins(m, x, z, s=1.):
+    """The front of St. Paul's, five storeys of granite: ten columns and three doors, ten columns and three windows with four saints between them, then the scrolls that narrow it, two storeys with a niche each, and the gable with its cross. Broad steps lead up."""
+    k = len(m.v); S, L, D, B = h('#dcc79c'), h('#f2e4c2'), h('#4b4350'), h('#5d7a72'); G_ = h('#cfc6b4'); m.mat = PLASTER; y = .62
+    n = 9                                                                  # the steps, their edges worn round, between two low walls
+    for q in range(n): u = .62 / n; f = .10 + (n - q) * .155; w = 1.62 + .012 * (n - q); m.quad((-w, q * u, f), (w, q * u, f), (w, (q + .72) * u, f), (-w, (q + .72) * u, f), G_ * .78); m.quad((-w, (q + .72) * u, f), (w, (q + .72) * u, f), (w, (q + 1) * u, f - .035), (-w, (q + 1) * u, f - .035), G_ * 1.06); m.quad((-w, (q + 1) * u, f - .035), (w, (q + 1) * u, f - .035), (w, (q + 1) * u, f - .155), (-w, (q + 1) * u, f - .155), G_)
+    m.box((-1.9, -.3, -.5), (1.9, .62, .10), G_ * .96, 'xXYZ')
+    for e in (-1, 1): P = [(e * 1.80, .10, 1.62), (e * 1.80, .74, .14)]; m.cyl(*P, .085, .085, L, 7); m.cyl((e * 1.80, -.2, 1.62), (e * 1.80, .14, 1.62), .11, .11, S, 7); m.blob((e * 1.80, .22, 1.62), (.11, .11, .11), L, 1, 7, 4)
+    F, K = .0, -.20                                                        # the wall: its front and its back
+    arc = lambda cx, cy, r, a0=0., a1=np.pi, c=9: [(cx + r * np.cos(a), cy + r * np.sin(a)) for a in np.linspace(a0, a1, c)]
+    def face(P, zz, c, lit=True): P = np.array(P, float); m.tri([(*P.mean(0), zz)] + [(u, v, zz) for u, v in P], [[0, 0, 1]] * (len(P) + 1), [[0, 1 + (q + 1) % len(P), 1 + q] for q in range(len(P))], c, lit=lit)
+    def opening(u, v0, w, t, c=D):                                         # a round-headed door, window or niche in its frame
+        r = w / 2; A = [(u + r, v0)] + arc(u, v0 + t - r, r) + [(u - r, v0)]; face(A, F + .008, c, False); O = [(u + r + .045, v0)] + arc(u, v0 + t - r, r + .045) + [(u - r - .045, v0)]
+        for (a, b), (c0, c1) in zip(zip(A, O), list(zip(A, O))[1:]): m.quad((*a, F + .035), (*b, F + .035), (*c1, F + .035), (*c0, F + .035), L)
+        face([(u + r, v0 + t * .72)] + arc(u, v0 + t - r, r) + [(u - r, v0 + t * .72)], F + .010, c * .74, False)          # the shade under the arch
+    def saint(u, v0, t, c=B): m.cyl((u, v0, F + .05), (u, v0 + t * .70, F + .05), t * .15, t * .10, c, 6); m.blob((u, v0 + t * .84, F + .05), (t * .10, t * .12, t * .10), c, 3, 6, 4)
+    def column(u, v0, t, r=.040):
+        A = np.linspace(-np.pi / 2, np.pi / 2, 4); R = lambda q, v: [(u + q * np.sin(a), v, F + .035 + q * np.cos(a)) for a in A]; prof = [(r * 1.5, 0), (r * 1.5, .05), (r, .08), (r * .86, t - .10), (r * 1.55, t)]
+        V = np.array([R(q, v0 + v) for q, v in prof]); N = np.tile(np.array([(np.sin(a), 0, np.cos(a)) for a in A]), (len(prof), 1, 1)); m.sheet(V, N, L)
+    def cornice(w, v): m.sheet(np.array([[(-w - o, v + q, F + o), (w + o, v + q, F + o)] for o, q in ((.02, 0), (.05, .02), (.09, .045), (.10, .075), (.02, .09))]), np.array([[(0, a, b)] * 2 for a, b in ((-.5, .8), (-.4, .9), (-.2, 1), (.4, .9), (1, .1))]), L * 1.03); [m.quad(*(q if e > 0 else q[::-1]), L * .95) for e in (-1, 1) for q in [[(e * (w + .09), v + .02, F + .08), (e * (w + .09), v + .02, K), (e * (w + .09), v + .085, K), (e * (w + .09), v + .085, F + .08)]]]; m.quad((-w - .09, v + .09, F + .02), (w + .09, v + .09, F + .02), (w + .09, v + .09, K), (-w - .09, v + .09, K), L * 1.04)
+    def wall(w, v0, v1): m.quad((-w, v0, F), (w, v0, F), (w, v1, F), (-w, v1, F), S); m.quad((w, v0, F), (w, v0, K), (w, v1, K), (w, v1, F), S * .96); m.quad((-w, v0, K), (-w, v0, F), (-w, v1, F), (-w, v1, K), S * .96)
+    def scroll(a, b, v0, v1):                                              # from the broad storey to the narrow one in a hollow curve that ends in a snail
+        for e in (-1, 1):
+            C = [(b + (a - b) * (1 - np.sin(q)), v0 + (v1 - v0) * (1 - np.cos(q)) ** .9) for q in np.linspace(0, np.pi / 2, 9)]; P = [(e * u, v) for u, v in C] + [(e * b, v0)]; face(P if e > 0 else P[::-1], F - .02, S * 1.03); m.sheet(np.array([[(e * u, v, zz) for zz in ((F - .02, K) if e < 0 else (K, F - .02))[::-1]] for u, v in C]), np.array([[(e * .7, .7, 0)] * 2 for _ in C]), L); m.cyl((e * (a - .07), v0 + .08, F - .02), (e * (a - .07), v0 + .08, F + .03), .085, .085, L, 10); face([(e * (a - .07) + .055 * np.cos(q), v0 + .08 + .055 * np.sin(q)) for q in np.linspace(0, 2 * np.pi, 8, False)], F + .034, S * .88); face([(e * (a - .07) + .085 * np.cos(q), v0 + .08 + .085 * np.sin(q)) for q in np.linspace(0, 2 * np.pi, 10, False)], F + .031, L * 1.03)
+    def needle(u, v0): m.cyl((u, v0, -.09), (u, v0 + .12, -.09), .085, .07, L, 6); m.cyl((u, v0 + .12, -.09), (u, v0 + .50, -.09), .062, .012, S * 1.05, 6); m.blob((u, v0 + .52, -.09), (.04, .04, .04), L, 2, 6, 4)
+    wall(1.36, y, y + .74); opening(0, y, .44, .60); [opening(e * .74, y, .30, .48) for e in (-1, 1)]; [column(e * u, y, .74) for e in (-1, 1) for u in (.32, .46, 1.0, 1.16, 1.30)]; y += .74; cornice(1.36, y); y += .09
+    wall(1.36, y, y + .64); [opening(u, y + .10, .24, .44) for u in (-.74, 0, .74)]
+    for e in (-1, 1): [(opening(e * u, y + .14, .13, .34, S * .62), saint(e * u, y + .15, .30)) for u in (.39, 1.08)]; [column(e * u, y, .64, .034) for u in (.24, .54, .96, 1.20, 1.31)]
+    y += .64; cornice(1.36, y); y += .09; scroll(1.22, .84, y, y + .50); [needle(e * 1.29, y) for e in (-1, 1)]
+    wall(.84, y, y + .52); opening(0, y + .06, .26, .42, S * .60); saint(0, y + .08, .36); [column(e * u, y, .52, .030) for e in (-1, 1) for u in (.24, .50, .78)]; [m.cyl((e * .64, y + .26, F), (e * .64, y + .26, F + .03), .075, .06, L, 9) for e in (-1, 1)]; y += .52; cornice(.84, y); y += .09; scroll(.80, .54, y, y + .36); [needle(e * .82, y) for e in (-1, 1)]
+    wall(.54, y, y + .40); opening(0, y + .05, .20, .32, S * .60); saint(0, y + .06, .26); [column(e * u, y, .40, .026) for e in (-1, 1) for u in (.20, .34, .49)]; y += .40; cornice(.54, y); y += .09
+    G = [(.60, y), (.44, y + .10), (.24, y + .23), (0, y + .36), (-.24, y + .23), (-.44, y + .10), (-.60, y)]; face(G, F + .01, S * 1.05); [m.quad((a[0], a[1], F + .06), (a[0], a[1], K), (b[0], b[1], K), (b[0], b[1], F + .06), L) for a, b in zip(G, G[1:])]; [m.quad((b[0], b[1] - .05, F + .06), (a[0], a[1] - .05, F + .06), (a[0], a[1], F + .06), (b[0], b[1], F + .06), L) for a, b in zip(G, G[1:])]; m.cyl((0, y + .14, F + .01), (0, y + .14, F + .05), .075, .06, B, 8)
+    m.cyl((0, y + .34, -.08), (0, y + .66, -.08), .026, .022, L, 5); m.cyl((-.10, y + .54, -.08), (.10, y + .54, -.08), .022, .022, L, 5); m.mat = PLAIN; m.turned(k, 0., (x, float(ground(x, z)), z), s); shadow(x, z - .1 * s, 1.40 * s, .10 * s, 2.5 * s)
 def lighthouse(m, x, z, s=.30):
     k = len(m.v); GU.lighthouse(E, m, 0, 0, 0); m.turned(k, 0., (x, float(ground(x, z)) - .05, z), s); shadow(x, z, .4, .4, 2.); W_, O = h('#f7f3e8'), h('#dfa94e'); y = float(ground(x, z)); m.box((x - 1.25, y - .3, z - .05), (x - .55, y + .42, z + .42), W_, 'xXYzZ'); tiled(m, x - 1.30, x - .50, z - .10, z + .47, y + .42, .20, h(ROOF[0])); flatq(m, x - .98, x - .82, y, y + .26, z + .426, h('#5a4032'), lit=False)
 def tower(m, x, z, s=1.):                                                  # the observation tower by the water
@@ -163,12 +212,10 @@ def institute(m, x, z, s=.22):                                             # the
             m.cyl((u - .1667, b - .02, z + .02), (u - .1667, b + .34, z + .02), .020, .018, L, 5)
     m.tri([(x - .5, y + .85, z + .03), (x + .5, y + .85, z + .03), (x, y + 1.10, z + .03)], [[0, 0, 1]] * 3, [[0, 2, 1]], O * 1.05); m.mat = PLAIN; shadow(x, z - .25, 1.5, .25, .85)
 def hotel(m, x, z, w, d, t, col, trim):                                    # big and golden, belongs to nobody
-    y = float(ground(x, z)); m.rbox((x - w * .75, y - .2, z - d * .7), (x + w * .75, y + .35, z + d * .8), trim, .2, 3, trim * .9, True, .05)
-    for a in (-1, 0, 1): e = 0 if a else .22; m.rbox((x + a * w * .34 - w * .20, y, z - d / 2 + e * .5), (x + a * w * .34 + w * .20, y + t * (1 if a == 0 else .84), z + d / 2 - (0 if a == 0 else .15)), col, .12, 3, trim, True, .05)
-    for a in (-1, 0, 1):
-        q = t * (1 if a == 0 else .84); f = z + d / 2 - (0 if a == 0 else .15) + .008
-        for v in np.arange(.45, q - .1, .17): flatq(m, x + a * w * .34 - w * .16, x + a * w * .34 + w * .16, y + v, y + v + .085, f, GLASS * 1.15, lit=False)
-    m.cyl((x, y + t, z), (x, y + t + .30, z), .22, .02, trim * 1.1, 10); shadow(x, z, w * .55, d / 2, t)
+    y = float(ground(x, z)); k = len(m.v); shell(m, w * .75, d * .75, .36, trim, .20)
+    for a in (-1, 0, 1): v = t * (1 if a == 0 else .84); shell(m, w * .20, d * .5, v, col, .13, (round(w * 3.2), round(d * 4), round(v / .20)), (a * w * .34, .02, 0 if a == 0 else -.10))
+    c = np.linspace(-np.pi / 2, np.pi / 2, 6); [m.tri([(.24 * np.sin(p), t, .24 * np.cos(p)), (.24 * np.sin(q), t, .24 * np.cos(q)), (0, t + .42, 0)], [(np.sin(p), .5, np.cos(p)), (np.sin(q), .5, np.cos(q)), (0, 1, 0)], [[0, 2, 1]], trim * 1.15, [(0, -1)] * 3) for p, q in zip(c, c[1:])]
+    m.turned(k, 0., (x, y, z)); shadow(x, z, w * .55, d / 2, t)
 def road_bridge(m, P, w, hump, col, cable=False):
     """P: the curve of the middle of the deck (x, y, z). Piers stand in the sea; a cable-stayed bridge gets two towers with fans of ropes."""
     n = len(P); dn = np.gradient(P, axis=0); s = np.stack([dn[:, 2], 0 * dn[:, 0], -dn[:, 0]], 1); s /= np.linalg.norm(s, axis=1, keepdims=True)
@@ -176,7 +223,7 @@ def road_bridge(m, P, w, hump, col, cable=False):
         L0, R0, L1, R1 = p - a * w, p + a * w, q - b * w, q + b * w; dy = np.array([0, .10, 0]); up = lambda A, B, C, D_, c: m.tri([A, B, C, D_], [[0, 1, 0]] * 4, [[0, 1, 2], [0, 2, 3]], c)
         quad = lambda A, B, C, D_, o, c: m.tri([A, B, C, D_], [o] * 4, [[0, 1, 2], [0, 2, 3]] if np.cross(B - A, C - A) @ o < 0 else [[0, 2, 1], [0, 3, 2]], c)
         quad(L0, R0, R1, L1, np.array([0, 1., 0]), h('#83878f')); quad(L0 - dy, L1 - dy, L1 + dy * .8, L0 + dy * .8, -a, col); quad(R0 - dy, R1 - dy, R1 + dy * .8, R0 + dy * .8, a, col); quad(L0 + dy * .8, L1 + dy * .8, L1 + b * .05 + dy * .8, L0 + a * .05 + dy * .8, np.array([0, 1., 0]), col * 1.05); quad(R0 + dy * .8, R1 + dy * .8, R1 - b * .05 + dy * .8, R0 - a * .05 + dy * .8, np.array([0, 1., 0]), col * 1.05)
-    for i in range(3, n - 3, 4):
+    for i in range(2, n - 2, 2 if n > 16 else 1):
         if sdf(P[i][0], P[i][2]) < .1: [m.cyl((P[i][0] + s[i][0] * e, -.4, P[i][2] + s[i][2] * e), (P[i][0] + s[i][0] * e, P[i][1] - .05, P[i][2] + s[i][2] * e), .07, .06, col * .95, 6) for e in (-w * .6, w * .6)]
     if cable:
         for i in (int(n * .38), int(n * .62)):
@@ -185,7 +232,7 @@ def road_bridge(m, P, w, hump, col, cable=False):
             t = p + [0, 1.45, 0]; m.cyl(t - a * w, t + a * w, .06, .06, col * 1.05, 5); m.cyl(p + [0, .85, 0] - a * w, p + [0, .85, 0] + a * w, .05, .05, col * 1.05, 5)
             for j in range(1, 6):
                 for g in (-1, 1):
-                    q = min(max(i + g * j * 2, 0), n - 1); [m.cyl(p + a * w * e + np.array([0, 1.45 - j * .06, 0]), P[q] + s[q] * w * e, .010, .010, h('#f4efe2'), 3) for e in (-1, 1)]
+                    q = min(max(i + g * j, 0), n - 1); [m.cyl(p + a * w * e + np.array([0, 1.45 - j * .06, 0]), P[q] + s[q] * w * e, .010, .010, h('#f4efe2'), 3) for e in (-1, 1)]
 def boat(m, kind, s=1.):                                                   # looks along +x, floats at y 0
     k = len(m.v)
     if kind == 'fish':
@@ -194,16 +241,12 @@ def boat(m, kind, s=1.):                                                   # loo
         L = h('#f5f3ec'); E.loft(m, [((-1.0, .20, 0), .30, .14), ((-.7, .20, 0), .34, .16), ((.6, .20, 0), .32, .16), ((1.05, .26, 0), .12, .10), ((1.2, .30, 0), .02, .04)], L, 12, 4.); m.box((-1.0, .10, -.345), (.6, .16, .345), h('#d8503c'), 'zZ'); E.loft(m, [((-.85, .44, 0), .24, .10), ((-.6, .46, 0), .28, .14), ((.35, .46, 0), .27, .14), ((.62, .40, 0), .18, .06)], L, 10, 4.); m.box((-.75, .42, -.284), (.40, .52, .284), GLASS, 'zZ'); m.box((-.2, .60, -.12), (.25, .74, .12), L, 'xXYzZ')
     elif kind == 'dragon':
         E.loft(m, [((-.9, .14, 0), .05, .05), ((-.5, .08, 0), .10, .07), ((.5, .08, 0), .10, .07), ((.9, .16, 0), .05, .05)], h('#c23f34'), 8, 3.); m.cyl((.9, .16, 0), (1.08, .40, 0), .05, .045, h('#e2a63a'), 6); E.loft(m, [((1.0, .42, 0), .05, .05), ((1.2, .42, 0), .06, .06), ((1.36, .38, 0), .035, .03)], h('#e2a63a'), 8, 2.5)
-        for i in range(7): x = -.6 + i * .19; m.blob((x, .24, 0), (.045, .07, .05), h(['#f4f1ea', '#1fa39a'][i % 2]), i, 6, 4); m.blob((x, .34, 0), (.035, .035, .035), h('#d9a077'), i, 6, 4); m.cyl((x + .02, .24, .05), (x + .06, .06, .22), .010, .010, h('#e8d9b0'), 3); m.cyl((x + .02, .24, -.05), (x + .06, .06, -.22), .010, .010, h('#e8d9b0'), 3)
+        for i in range(6): x = -.58 + i * .22; m.cyl((x, .14, 0), (x, .32, 0), .05, .03, h(['#f4f1ea', '#1fa39a'][i % 2]), 5); m.blob((x, .35, 0), (.036, .036, .036), h('#d9a077'), i, 5, 3); m.cyl((x + .02, .24, .05), (x + .06, .06, .22), .010, .010, h('#e8d9b0'), 3); m.cyl((x + .02, .24, -.05), (x + .06, .06, -.22), .010, .010, h('#e8d9b0'), 3)
     m.turned(k, 0., (0, 0, 0), s)
 def plane(m):
     L = h('#f7f5ef'); E.loft(m, [((-1.0, .06, 0), .03, .04), ((-.7, .02, 0), .10, .10), ((.6, 0, 0), .13, .13), ((.9, -.02, 0), .09, .09), ((1.05, -.04, 0), .02, .02)], L, 12, 2.)
     for s in (-1, 1): m.tri([(.25, 0, s * .1), (-.15, 0, s * .1), (-.50, .06, s * 1.0), (-.32, .06, s * 1.0)], [[0, 1, 0]] * 4, [[0, 1, 2], [0, 2, 3], [0, 2, 1], [0, 3, 2]], L * .96); m.tri([(-.72, .04, s * .05), (-.92, .04, s * .05), (-1.05, .08, s * .36), (-.95, .08, s * .36)], [[0, 1, 0]] * 4, [[0, 1, 2], [0, 2, 3], [0, 2, 1], [0, 3, 2]], L * .96); m.cyl((-.02, -.06, s * .42), (.18, -.06, s * .42), .055, .055, h('#8f9aa4'), 7)
     m.tri([(-.65, .08, 0), (-.92, .08, 0), (-1.10, .42, 0), (-.98, .42, 0)], [[0, 0, 1]] * 4, [[0, 1, 2], [0, 2, 3], [0, 2, 1], [0, 3, 2]], h('#e2574a'))
-def cloud(m, r):                                                          # round heaps, white above and lilac below
-    U = np.linspace(0, 2 * np.pi, 17); V = np.linspace(0, np.pi, 9); X, Y = np.meshgrid(U, V); N = np.stack([np.cos(X) * np.sin(Y), np.cos(Y), np.sin(X) * np.sin(Y)], 2).reshape(-1, 3); T_ = [t for j in range(8) for i in range(16) for t in ([j * 17 + i, j * 17 + i + 1, j * 17 + i + 18], [j * 17 + i, j * 17 + i + 18, j * 17 + i + 17])]
-    k = np.clip(N[:, 1:2] * .7 + .55, 0, 1); C = np.array([.80, .82, .92]) * (1 - k) + np.array([1., .99, .96]) * k
-    for x, y, z, a in ((0, .12, 0, .62), (-.75, 0, .1, .46), (.72, .02, .05, .50), (-.30, .0, .42, .44), (.35, .0, .40, .42), (1.25, -.06, .12, .30), (-1.25, -.06, .16, .28)): m.tri(N * [a, a * .72, a * .82] + [x, y, z], N, T_, C, lit=False)
 
 # ---------------------------------------------------------------- the whole thing
 def way(a, b):                                                            # the path from a to b with its height; on water it lies on the bridge
@@ -212,7 +255,7 @@ def way(a, b):                                                            # the 
     for _ in range(3): y = np.r_[y[0], (y[:-2] + y[1:-1] * 2 + y[2:]) / 4, y[-1]]
     return np.c_[C[:, 0], y, C[:, 1]]
 def build():
-    P = W.places(); m = W.Mesh(TH); V = W.Mesh(TH); ways = {}
+    P = W.places(); m = W.Mesh(TH); C_ = W.Mesh(TH); ways = {}
     for a in P:
         for b in P[a][2]:
             if b + '+' + a not in ways: ways[a + '+' + b] = way(a, b)
@@ -224,23 +267,23 @@ def build():
         return all(np.hypot(x - a, z - b) > r + q for a, b, q in taken)
     def put(x, z, r): taken.append((x, z, r))
     # bridges first: their curve is the path itself or a free line
-    old = ways.get('southshore+taipa'); old = old if old is not None else ways['taipa+southshore'][::-1]; road_bridge(m, old[(old[:, 0] > 9.4) & (old[:, 0] < 19.2)] - [0, .02, 0], .26, True, h('#e8e2d2'))
-    def line(pts, y0, hump): C = W.smooth(pts, 14); s = np.linspace(0, 1, len(C)); return np.c_[C[:, 0], y0 + hump * np.sin(np.pi * s) ** .8, C[:, 1]]
+    old = ways.get('southshore+taipa'); old = old if old is not None else ways['taipa+southshore'][::-1]; road_bridge(m, old[(old[:, 0] > 9.4) & (old[:, 0] < 19.2)][::2] - [0, .02, 0], .26, True, h('#e8e2d2'))
+    def line(pts, y0, hump): C = W.smooth(pts, 7); s = np.linspace(0, 1, len(C)); return np.c_[C[:, 0], y0 + hump * np.sin(np.pi * s) ** .8, C[:, 1]]
     road_bridge(m, line([(10.2, -8.4), (15.5, -8.2), (22.0, -4.6), (26.6, .8)], LAND - .02, .75), .24, True, h('#e8e2d2'))
     road_bridge(m, line([(4.4, 13.4), (9.6, 13.6), (15.0, 12.2), (20.4, 10.6)], LAND - .02, .75), .24, True, h('#e8e2d2'), True)
     # courts beside their nodes
-    AT = dict(tapseac=((-2.2, 1.05), .0), guia=((2.15, .25), 0), sankio=((-2.2, .1), 0), areia=((2.2, .35), .1), patos=((-2.15, -.4), .2), lammau=((-2.1, 1.0), .1), kuniam=((2.2, .35), 0), southshore=((1.45, 1.75), 1.15), saivan=((-2.2, .1), .1), taipa=((-2.1, 1.45), .1), coloane=((-2.15, .75), .25), hacsa=((2.1, .9), -.3)); COL = ['#2f63a6', '#3a8a63', '#b0523a', '#3c7f8c']
+    AT = dict(tapseac=((-2.2, 1.05), .0), guia=((2.15, .25), 0), sankio=((-2.2, .1), 0), areia=((2.2, .35), .1), patos=((-2.15, -.4), .2), lammau=((-2.1, 1.0), .1), kuniam=((2.2, .35), 0), southshore=((1.45, 1.75), 1.15), saivan=((-2.2, .1), .1), taipa=((-2.1, 1.45), .1), coloane=((-2.15, .75), .25), hacsa=((2.1, .9), -.3))
     for i, (k, ((dx, dz), yaw)) in enumerate(AT.items()):
         if k not in P: continue
-        x, z, _ = P[k]; both = k in ('tapseac', 'areia', 'patos', 'saivan', 'taipa', 'coloane', 'hacsa', 'southshore', 'kuniam'); first = 'football' if k in ('areia', 'patos', 'southshore', 'taipa', 'hacsa') else 'basketball'; court(m, x + dx, z + dz, first, h(COL[1 if first == 'football' else i % 3 * 2 % 4]), yaw, .82); put(x + dx, z + dz, 1.0)
+        x, z, _ = P[k]; both = k in ('tapseac', 'areia', 'patos', 'saivan', 'taipa', 'coloane', 'hacsa', 'southshore', 'kuniam'); first = 'football' if k in ('areia', 'patos', 'southshore', 'taipa', 'hacsa') else 'basketball'; court(m, x + dx, z + dz, first, 'football' if first == 'football' else ('blue', 'red', 'teal')[i % 3], yaw, .82); put(x + dx, z + dz, 1.0)
     # landmarks
-    L = [(lambda: institute(m, -1.8, -3.35), -1.8, -3.6, 1.5), (lambda: ruins(m, -6.0, 3.4, 1.05), -6.0, 3.3, 1.9), (lambda: lighthouse(m, .55, -7.35, .36), .5, -7.3, 1.2), (lambda: chapel(m, -4.5, 9.9, h('#efe6d2'), 1.2), -4.5, 9.8, 1.2), (lambda: tower(m, 6.0, 12.0, .98), 6.0, 12.0, 1.1), (lambda: science(m, 12.3, .9), 12.0, .9, 1.4),
+    L = [(lambda: institute(m, -1.8, -3.35), -1.8, -3.6, 1.5), (lambda: ruins(m, -6.0, 2.9, 1.12), -6.0, 3.4, 2.05), (lambda: lighthouse(m, .55, -7.35, .36), .5, -7.3, 1.2), (lambda: chapel(m, -4.5, 9.9, h('#efe6d2'), 1.2), -4.5, 9.8, 1.2), (lambda: tower(m, 6.0, 12.0, .98), 6.0, 12.0, 1.1), (lambda: science(m, 12.3, .9), 12.0, .9, 1.4),
          (lambda: goddess(m, 13.7, 3.6, .30, 1.15, h('#d9a441'), h('#d6d2c4')), 13.7, 3.6, .7), (lambda: gate(m, -20.4, -14.4), -20.4, -14.4, 1.0), (lambda: temple(m, -5.8, 12.2, 1.15), -5.8, 12.2, 1.1), (lambda: temple(m, 30.2, 20.3, .8), 30.2, 20.3, .8), (lambda: chapel(m, 35.0, 16.9, h('#f3dd9a'), 1.05), 35.0, 16.6, 1.0), (lambda: chapel(m, 24.9, 4.6, h('#f1d48a'), .85), 24.9, 4.4, .8),
          (lambda: goddess(m, 39.2, 15.4, float(ground(39.2, 15.4)) - .05, 1.0, h('#f6f4ee'), h('#e9e4d8')), 39.2, 15.4, .6), (lambda: chapel(m, -2.6, 4.9, h('#f0cf7a'), .85), -2.6, 4.7, .8)]
     for f, x, z, r in L: f(); put(x, z, r)
-    for i in range(5): house(m, 21.4 + i * .78, 9.9 + i * .12, .52, .5, .55, h('#9fc7a4'), 0., h(ROOF[1])); put(21.4 + i * .78, 9.9 + i * .12, .45)          # the green houses of Taipa, by the water
+    for i in range(5): house(C_, 21.4 + i * .78, 9.9 + i * .12, .52, .5, .55, h('#9fc7a4'), 0., h(ROOF[1])); put(21.4 + i * .78, 9.9 + i * .12, .45)          # the green houses of Taipa, by the water
     for x, z, w, d, t, c, r in ((29.6, 13.4, 1.6, 1.0, 2.6, '#e9c675', '#c9983f'), (34.6, 9.6, 1.7, 1.1, 3.1, '#e6b9a0', '#b9826c'), (34.9, 13.0, 1.5, 1.0, 2.3, '#d9d2e2', '#9a8fb4'), (28.6, 10.4, 1.3, .9, 1.9, '#d2b77a', '#a98a48')):
-        hotel(m, x, z, w, d, t, h(c), h(r)); put(x, z, w * .8)
+        hotel(C_, x, z, w, d, t, h(c), h(r)); put(x, z, w * .8)
     # the airport: a runway in the sea and its little terminal
     for i in range(9): t = (i + .5) / 9; x, z = 35.0 + 6.0 * t, -1.2 + 8.0 * t; yaw = -np.arctan2(8., 6.); m.tri([(x + a * np.cos(yaw) + b * np.sin(yaw), LAND + .012, z - a * np.sin(yaw) + b * np.cos(yaw)) for a, b in ((-.28, -.05), (.28, -.05), (.28, .05), (-.28, .05))], [[0, 1, 0]] * 4, [[0, 1, 2], [0, 2, 3]], h('#f7f3e8'), lit=False)
     # houses: rows along the old streets, taller in the north, lower and older in the west and on the islands
@@ -253,7 +296,7 @@ def build():
             front = [1 for a, b in nodes if abs(a - x) < 2.6 and 0 < z - b < 3.4 + t * .8]          # keep the view on a node open
             if front: t = min(t, .5)
             if any(abs(a - x) < w and 0 < z - b < t * .9 for a, b in road[::3]): t = min(t, .62)
-            house(m, x, z, w, d, t, h(cols[rng.integers(len(cols))]), 0., h(ROOF[rng.integers(3)]) if rng.random() < roofs and t < 1.2 else None); put(x, z, q); k += 1
+            house(C_, x, z, w, d, t, h(cols[rng.integers(len(cols))]), 0., h(ROOF[rng.integers(3)]) if rng.random() < roofs and t < 1.2 else None); put(x, z, q); k += 1
         return k
     N = [fill(46, (-24, -6, -15, -4), (.62, .95), (1.1, 2.3), .05, WALL), fill(40, (-22, -8, -4, 6), (.55, .85), (.7, 1.6), .25, WALL), fill(46, (-10, 8, -12, 6), (.55, .85), (.6, 1.4), .45, WALL), fill(18, (6, 13.5, -9, 3), (.75, 1.05), (1.3, 2.5), 0, ['#e8dfd0', '#cfd8dc', '#e6c9a8', '#d8c7bd']), fill(26, (-10, 5, 5, 14), (.5, .8), (.5, 1.1), .6, WALL),
          fill(34, (18, 32, 1, 12), (.62, .9), (1.0, 2.1), .1, WALL), fill(12, (28, 37, 8, 16), (.8, 1.1), (1.2, 2.2), 0, ['#e6cfa0', '#e9d7c4', '#d6d3dc']), fill(20, (29, 36, 16, 22), (.42, .62), (.32, .55), .9, ['#f3dd9a', '#f5ebd8', '#e8a988', '#bcd4d0', '#f0cf9c']), fill(8, (42, 48, 10, 17), (.6, .8), (.8, 1.3), .2, WALL)]
@@ -269,15 +312,26 @@ def build():
         c = h(['#e4572e', '#f4c542', '#1fa39a', '#f4f1ea'][i % 4]); x, z = x - .55, z - .30; y = float(ground(x, z)); m.cyl((x, y, z), (x, y + .34, z), .012, .012, h('#f4f1ea'), 3); m.cyl((x, y + .28, z), (x, y + .40, z), .22, .01, c, 9); shadow(x, z, .16, .16, .3)
     for x, z in ((9.9, 9.2), (9.3, 10.2), (11.2, 6.8), (2.0, 13.4), (45.6, 17.6), (44.4, 19.4), (18.9, 7.8), (12.7, 3.0), (12.9, -2.4)): palm(m, x, z, 1.1)
     # things that move: one mesh each, the game carries them along their way
-    out = dict(solid=m.pack())
-    for name, f in (('fish', lambda q: boat(q, 'fish', 1.15)), ('ferry', lambda q: boat(q, 'ferry', 1.15)), ('dragon', lambda q: boat(q, 'dragon', .72)), ('plane', plane), ('cloud', lambda q: cloud(q, np.random.default_rng(4)))): q = W.Mesh(TH); f(q); out['solid_' + name] = q.pack()
+    out = dict(**W.halves('solid', m.pack(), 15.), **W.halves('town', C_.pack(), 15.), floor=FLOORS.pack(), trees=standing(TH).pack()); pictures()
+    for name, f in (('fish', lambda q: boat(q, 'fish', 1.15)), ('ferry', lambda q: boat(q, 'ferry', 1.15)), ('dragon', lambda q: boat(q, 'dragon', .72)), ('plane', plane)): q = W.Mesh(TH); f(q); out['solid_' + name] = q.pack()
     # land: a grid that ends just under the water, light from its own slope
-    s = .40; xs = np.arange(X0, X1 + .01, s); zs = np.arange(Z0, Z1 + .01, s); X, Z = np.meshgrid(xs, zs); f = sdf(X, Z); Y = ground(X, Z); e = .05; Nn = np.stack([-(ground(X + e, Z) - ground(X - e, Z)) / (2 * e), np.ones_like(X), -(ground(X, Z + e) - ground(X, Z - e)) / (2 * e)], 2); Nn /= np.linalg.norm(Nn, axis=2, keepdims=True); keep = f > -.75; ix = np.full(X.shape, -1); T_ = []
-    for j in range(X.shape[0] - 1):
-        for i in range(X.shape[1] - 1):
-            if keep[j:j + 2, i:i + 2].any(): a, b, c, d = (j, i), (j, i + 1), (j + 1, i + 1), (j + 1, i); T_ += [[a, b, c], [a, c, d]] if (i + j) % 2 else [[a, b, d], [b, c, d]]
-    T_ = np.array(T_); flat_ = T_[:, :, 0] * X.shape[1] + T_[:, :, 1]; u, ix = np.unique(flat_, return_inverse=True); G = W.Mesh(TH); v = np.c_[X.ravel(), Y.ravel(), Z.ravel()][u]; nn = Nn.reshape(-1, 3)[u]
-    lit = np.clip((nn @ TH['sun'] + .02) / .62, 0, 1)[:, None]; white = TH['shade'] * (1 - lit) + np.array([1.04, 1.0, .93]) * lit; G.tri(v, nn, ix.reshape(-1, 3), np.clip(white, 0, 1), np.c_[(v[:, 0] - X0) / (X1 - X0), (v[:, 2] - Z0) / (Z1 - Z0)], lit=False); out['land'] = G.pack()
+    fine, cells, e = .84, [], .05; X_ = lambda i: X0 + np.asarray(i, float) * fine; Z_ = lambda j: Z0 + np.asarray(j, float) * fine; probe = lambda i, j, s, n: np.meshgrid(np.linspace(X_(i), X_(i + s), n), np.linspace(Z_(j), Z_(j + s), n))
+    def split(i, j, s):
+        X, Z = probe(i, j, s, 2 * s + 1); f = sdf(X, Z)
+        if f.max() < -.30: return
+        x, z = X.mean(), Z.mean(); over = z > 11.5 + (x + 34) * .27 and x < 13 or z < -16 - (x + 24) * .06          # beyond the border one looks less closely
+        if s <= (2 if over else 1) or f.min() > .42 and hills(X, Z).max() < .004: cells.append((i, j, s))
+        else: [split(i + a * s // 2, j + b * s // 2, s // 2) for a in (0, 1) for b in (0, 1)]
+    [split(i * 16, j * 16, 16) for i in range(int((X1 - X0) / fine / 16) + 1) for j in range(int((Z1 - Z0) / fine / 16) + 1)]
+    corners = {(i + a * s, j + b * s) for i, j, s in cells for a in (0, 1) for b in (0, 1)}; ix, T_ = {}, []; at = lambda i, j: ix.setdefault((i, j), len(ix))
+    for i, j, s in cells:                                                  # every corner of a neighbour on my edge becomes a corner of mine: no gaps
+        ring = [(i + k, j) for k in range(s)] + [(i + s, j + k) for k in range(s)] + [(i + s - k, j + s) for k in range(s)] + [(i, j + s - k) for k in range(s)]; ring = [at(*q) for q in ring if q in corners]
+        if len(ring) == 4: T_ += [[ring[0], ring[1], ring[2]], [ring[0], ring[2], ring[3]]] if (i + j) % 2 else [[ring[0], ring[1], ring[3]], [ring[1], ring[2], ring[3]]]
+        else: mid = at(i + s / 2, j + s / 2); T_ += [[mid, a, b] for a, b in zip(ring, ring[1:] + ring[:1])]
+    K = np.array(sorted(ix, key=ix.get), float); X, Z = X_(K[:, 0]), Z_(K[:, 1])
+    for _ in range(3): f = sdf(X, Z); gx, gz = (sdf(X + .1, Z) - sdf(X - .1, Z)) / .2, (sdf(X, Z + .1) - sdf(X, Z - .1)) / .2; q = (np.abs(f) < .52 * fine) * f / np.maximum(gx * gx + gz * gz, .3); X, Z = X - q * gx, Z - q * gz          # corners close to the coast move onto it
+    v = np.c_[X, ground(X, Z), Z]; nn = np.stack([-(ground(X + e, Z) - ground(X - e, Z)) / (2 * e), np.ones_like(X), -(ground(X, Z + e) - ground(X, Z - e)) / (2 * e)], 1); nn /= np.linalg.norm(nn, axis=1, keepdims=True); T_ = np.array(T_); G = W.Mesh(TH)
+    lit = np.clip((nn @ TH['sun'] + .02) / .62, 0, 1)[:, None]; white = TH['shade'] * (1 - lit) + np.array([1.04, 1.0, .93]) * lit; G.tri(v, nn, T_, np.clip(white, 0, 1), np.c_[(v[:, 0] - X0) / (X1 - X0), (v[:, 2] - Z0) / (Z1 - Z0)], lit=False); out['land'] = G.pack()
     W.write('map', out); picture(ways, P); depth()
     H = dict(box=[X0, X1, Z0, Z1], nodes={k: [round(p[0], 2), round(float(ground(p[0], p[1])), 3), round(p[1], 2)] for k, p in P.items()}, ways={k: np.round(w, 3).tolist() for k, w in ways.items()},
         lanes=dict(fish=[[[-23, .0, 9], [-16, 0, 10.4], [-10, 0, 13], [-8, 0, 17], [-13, 0, 16], [-22, 0, 13.4]], [[44, 0, 27], [34, 0, 27], [25, 0, 23], [26.5, 0, 17], [23, 0, 20], [32, 0, 30]]], ferry=[[[13.5, 0, -12], [22, 0, -14], [34, 0, -12], [46, 0, -10], [54, 0, -16], [40, 0, -20], [22, 0, -20], [13, 0, -16]]], dragon=[[[4.6, 0, 7.2], [5.6, 0, 6.8], [6.4, 0, 7.9], [6.0, 0, 9.4], [5.0, 0, 9.0]]]), runway=[[35.0, -1.2], [41.0, 6.8]])

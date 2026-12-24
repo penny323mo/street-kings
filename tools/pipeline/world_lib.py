@@ -22,19 +22,23 @@ class Mesh(E.Mesh):
         for j in s.d:
             if j >= k: s.d[j] = s.d[j] * f
         s.move(k, yaw, off)
-def write(name, surf, spots=(), nolight=('solid', 'live')):
+def write(name, surf, spots=(), nolight=('solid', 'live', 'town', 'trees', 'floor', 'land')):
     """surf: name -> packed mesh. Surfaces whose light is baked keep no normals: their names begin with one of nolight."""
     b = bytearray(); H = {'surfaces': {}, 'spots': list(spots)}; G = E.GRAIN
     for k, p in surf.items():
         q = dict(nv=len(p['v']), ni=len(p['i'])); flat = k.startswith(tuple(nolight))
         for a, t in (('v', '<f4'), ('n', '<f4'), ('uv', '<f4'), ('uv2', '<f4'), ('x', '<f4')):
             if a not in p or a == 'n' and flat: continue
-            raw = a == 'uv' and k.startswith(('signs', 'live', 'crowd', 'land', 'floor')); y = p[a].astype(t); y = y if raw else np.round(y * G[a]) / G[a]; q[a] = len(b); b += y.astype(t).tobytes(); q['xw'] = y.shape[1] if a == 'x' else q.get('xw', 3)
+            raw = a == 'uv' and k.startswith(('signs', 'live', 'crowd', 'land', 'floor', 'town', 'trees')); y = p[a].astype(t); y = y if raw else np.round(y * G[a]) / G[a]; q[a] = len(b); b += y.astype(t).tobytes(); q['xw'] = y.shape[1] if a == 'x' else q.get('xw', 3)
         q['c'] = len(b); b += np.c_[(p['c'] * 255).round().astype('u1'), (255 - 50 * p['m']).astype('u1')].tobytes(); q['i'] = len(b); b += p['i'].astype('<i4').tobytes(); H['surfaces'][k] = q
         if 'built' in p: H['built'] = p['built']
         if 'lo' in p: q['lo'] = len(b); q['nlo'] = len(p['lo']); b += p['lo'].astype('<i4').tobytes()
         assert np.isfinite(p['v']).all(), k
     os.makedirs(OUT, exist_ok=True); E.save(OUT + name + '.stg', H, b); print(name, {k: v['ni'] // 3 for k, v in H['surfaces'].items()}, 'all', sum(v['ni'] // 3 for v in H['surfaces'].values()), os.path.getsize(OUT + name + '.stg') // 1024, 'KB')
+def halves(name, p, x):                                                    # name_w and name_e: what lies left and right of x, so that the far island need not be drawn
+    I = p['i'].reshape(-1, 3); left = p['v'][I][:, :, 0].mean(1) < x; out = {}
+    for k, on in (('_w', left), ('_e', ~left)): u, q = np.unique(I[on], return_inverse=True); out[name + k] = {**{a: v[u] for a, v in p.items() if a != 'i'}, 'i': q.ravel().astype('i4')}
+    return out
 def places():
     """id -> (x, z, neighbours), read from the game's own list so that nothing has to be written twice"""
     t = open(D + '/../../game/world/places.gd', encoding='utf8').read(); P = {}
