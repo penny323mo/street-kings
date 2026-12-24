@@ -177,10 +177,10 @@ func _draw_call(a: Rect2) -> void:
 	if caller.is_empty() or sheet != null: return
 	var al := smoothstep(0.0, 0.25, call_t) * smoothstep(CALL[1], CALL[1] - 0.5, call_t); var c := call_spot(a); var side: int = c.side; var s := Wx.s("street.call" if caller.sport == "basketball" else "street.call_f"); var w := Kit.width(s, 22) + 78.0; var hop := 3.0 * sin(call_t * 5.0); var tip: Vector2 = c.at
 	var r := Rect2(clampf(tip.x - w / 2, a.position.x, a.end.x - w), tip.y - 66.0 + hop, w, 44) if side == 0 else Rect2(tip.x - w - 18.0 - hop if side > 0 else tip.x + 18.0 + hop, tip.y - 22.0, w, 44); var col := Color(Kit.MIST, 0.95 * al)
-	Kit.panel(over, Rect2(r.position + Vector2(3, 4), r.size), Color(0, 0, 0, 0.28 * al), 0.10)
+	_over_icons(r.grow(18.0)); Kit.panel(over, Rect2(r.position + Vector2(3, 4), r.size), Color(0, 0, 0, 0.28 * al), 0.10)
 	if side == 0: var x := clampf(tip.x, r.position.x + 26.0, r.end.x - 26.0); Ink.tri(over, Vector2(x - 11, r.end.y - 1), Vector2(x + 11, r.end.y - 1), Vector2(tip.x, r.end.y + 15), col)
 	else: var x := r.end.x if side > 0 else r.position.x; Ink.tri(over, Vector2(x - 4 * side, r.position.y + 6), Vector2(x - 4 * side, r.end.y - 6), Vector2(x + 17 * side, tip.y), Color(Kit.GOLD, al))
-	Kit.panel(over, r, col, 0.10); Ink.disc(over, Vector2(r.position.x + 28, r.get_center().y), 15, Color(Kit.INK, al)); Wx.icon(over, caller.sport, Vector2(r.position.x + 28, r.get_center().y), 11, al); Kit.text(over, s, Vector2(r.position.x + 28 + (w - 28) / 2, r.get_center().y), 22, Color(Kit.INK, al), null, 1, 0, Kit.INK)
+	Kit.panel(over, r, col, 0.10); Ink.disc(over, Vector2(r.position.x + 28, r.get_center().y), 15, Color(Kit.INK, al)); icons.append([caller.sport, Vector2(r.position.x + 28, r.get_center().y), 11.0, al]); Kit.text(over, s, Vector2(r.position.x + 28 + (w - 28) / 2, r.get_center().y), 22, Color(Kit.INK, al), null, 1, 0, Kit.INK)
 func _nearest() -> Dictionary: return gangs.reduce(func(a: Dictionary, g: Dictionary) -> Dictionary: return g if a.is_empty() or g.far < a.far else a, {})
 func _crew_far() -> float: var g := _nearest(); return g.get("far", 99.0)
 static func middle(men: Array) -> Vector2: return men.reduce(func(a: Vector2, c: Dictionary) -> Vector2: return a + c.p.pos, Vector2.ZERO) / men.size()
@@ -331,8 +331,14 @@ func _draw_over() -> void:
 	_draw_call(a)
 	var s := hint_now()
 	if s != "": var q := clampf(HINT - hint_t, 0.0, 1.0); var w := Kit.width(s, 18, Kit.body) + 44.0; var r := Rect2(over.size.x / 2 - w / 2, top, w, 36); Kit.panel(over, r, Color(Kit.INK, 0.66 * q)); Kit.text(over, s, r.get_center(), 18, Color(Kit.MIST, 0.95 * q), Kit.body)
-	Kit.flush(over)
+	_icons(); Kit.flush(over)
 	if fade > 0.0: Ink.box(over, Rect2(Vector2.ZERO, over.size), Color(Kit.INK, fade))
+## The icons are another picture than the plates under them, and every change of the picture is an order of its own: they wait and are drawn together, unless something is to lie over one of them.
+var icons: Array = []                      # [name, place, radius, alpha]
+func _icons() -> void:
+	for i: Array in icons: Wx.icon(over, i[0], i[1], i[2], i[3])
+	icons.clear()
+func _over_icons(r: Rect2) -> void: if icons.any(func(i: Array) -> bool: return r.grow(i[2]).has_point(i[1])): _icons()
 ## Over the heads: who has something new to tell, and what is played where the three stand. Only what he could see from there; near by the button says it.
 func _marks() -> void:
 	var L: Array = []
@@ -343,10 +349,10 @@ func _marks() -> void:
 	for q: Array in L:
 		var at: Vector2 = q[0]; var w := Vector3(at.x, float(q[1]) + 0.45 + 0.05 * sin(clock * 2.6 + at.x), at.y); var far := view.cam.position.distance_to(w); var near_ := at.distance_to(me().pos); var al := clampf((near_ - 2.4) / 1.2, 0.0, 1.0) * clampf((34.0 - far) / 8.0, 0.0, 1.0)
 		if al <= 0.0 or view.cam.is_position_behind(w) or street.sight(view.cam.position, w, 0.02) < 0.99: continue
-		var s := view.cam.unproject_position(w); var r := clampf(150.0 / far, 11.0, 21.0); Ink.disc(over, s + Vector2(1.5, 2.5), r, Color(0, 0, 0, 0.25 * al)); Ink.disc(over, s, r, Color(Kit.INK, 0.82 * al)); Wx.icon(over, q[2], s, r * 0.66, al)
+		var s := view.cam.unproject_position(w); var r := clampf(150.0 / far, 11.0, 21.0); _over_icons(Rect2(s - Vector2(r, r), Vector2(r, r) * 2.0)); Ink.disc(over, s + Vector2(1.5, 2.5), r, Color(0, 0, 0, 0.25 * al)); Ink.disc(over, s, r, Color(Kit.INK, 0.82 * al)); icons.append([q[2], s, r * 0.66, al])
 func _process(dt: float) -> void:
 	if view == null: return
-	dt = minf(dt, 0.1); clock += dt; hint_t += dt; fade = maxf(fade - dt * 3.0, 0.0); _call_step(dt); _crew_step(dt); scene.step(dt, me().pos, me().vel.length(), street); for l: Array in lods: _light(l[0], l[1], l[2]); var p := view.chars[0].position; var ball := run.sim.ball.pos; view.walker().eye = Vector3.INF if with_ball else ball if ball.distance_to(p) < 5.0 else _other_eyes() if talking != "" or _crew_far() < 5.0 else p + Vector3(sin(me().face), 0, cos(me().face)) * 6.0 + Vector3(0, 1.6, 0)
+	dt = minf(dt, 0.1); clock += dt; hint_t += dt; fade = maxf(fade - dt * 3.0, 0.0); pad.modulate.a = 1.0 - fade; _call_step(dt); _crew_step(dt); scene.step(dt, me().pos, me().vel.length(), street); for l: Array in lods: _light(l[0], l[1], l[2]); var p := view.chars[0].position; var ball := run.sim.ball.pos; view.walker().eye = Vector3.INF if with_ball else ball if ball.distance_to(p) < 5.0 else _other_eyes() if talking != "" or _crew_far() < 5.0 else p + Vector3(sin(me().face), 0, cos(me().face)) * 6.0 + Vector3(0, 1.6, 0)
 	var n := near(); pad.word = n.get("word", ""); pad.icon = n.get("icon", ""); pad.thumbs = device == "touch"; pad.key = ({"keys": "F" if with_ball else "Space", "pad": "↓" if with_ball else "A"} as Dictionary).get(device, ""); touch.visible = with_ball and device == "touch"
 	var j := Vector2(Input.get_joy_axis(0, JOY_AXIS_RIGHT_X), Input.get_joy_axis(0, JOY_AXIS_RIGHT_Y)); var t := Vector2(float(_key(KEY_E)) - float(_key(KEY_Q)), 0.0); if j.length() > 0.2 and not with_ball: t += j * Vector2(1.0, 0.6)
 	if t != Vector2.ZERO: view.turn(t * dt * 2.6)
