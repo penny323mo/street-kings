@@ -141,6 +141,7 @@ func _all() -> void:
 		e.act(); go(2.0); asked += 1; var heads := []; var men: Array = e.gang("basketball").men; for m: CharModel in [e.view.chars[0], men[0].model, men[1].model, men[2].model]: var s := e.view.cam.unproject_position(m.position + Vector3(0, 1.5, 0)); heads.append(s); low += int(s.y > e._sheet_box(2).position.y or s.y < 20.0 or s.x < 20.0 or s.x > e.over.size.x - 20.0)
 		for a in 4: for b in range(a + 1, 4): hidden += int(absf(heads[a].x - heads[b].x) < 22.0)
 		e.close_sheet()
+	ok(e.scene.court.parts >= 10, "the court is not drawn in quarters: %d" % e.scene.court.parts); for l: Dictionary in e.scene.lod.list: for i in range(1, l.m.size()): ok(l.m[i].surface_get_array_index_len(0) <= l.m[i - 1].surface_get_array_index_len(0) and l.m[i].surface_get_array_index_len(0) > l.m[0].surface_get_array_index_len(0) * 0.08, "the lighter mesh %d of %s" % [i, l.node])
 	await _neighbours(); await _cage(); _camera_runs(); await _birds(); await _toy()
 	ok(asked > 12 and low == 0, "asked from %d spots, %d heads outside or behind the card" % [asked, low]); ok(hidden <= asked / 4, "%d pairs of heads lie on each other in %d questions" % [hidden, asked])
 	# the words on a phone

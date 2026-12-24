@@ -1,0 +1,54 @@
+class_name WorldLod
+extends RefCounted
+## Lighter meshes for what is far from the camera, made while a place is built (about 50 ms for a street on this Mac). The distance decides, not the size of the screen, so the weight of a picture is the same everywhere.
+var list: Array = []                       # {node, box (where it stands), m: [ArrayMesh, the full one first], d: [m from the camera where the next one begins], now}
+func add(node: MeshInstance3D, box: AABB, m: Array, d: Array) -> void: list.append({"node": node, "box": box, "m": m, "d": d, "now": 0})
+## plain: a weaker device, or somebody close by needs the triangles more: the full mesh is not used.
+func step(cam: Vector3, plain: bool) -> void:
+	for l: Dictionary in list:
+		var box: AABB = l.box; var far := cam.distance_to(cam.clamp(box.position, box.end)); var k := 0
+		for i in l.d.size(): if far > float(l.d[i]) * (0.94 if l.now > i else 1.0): k = i + 1          # a little slack, or it would flicker on the line
+		if plain: k = maxi(k, 1)
+		if k != l.now: l.now = k; (l.node as MeshInstance3D).mesh = l.m[k]
+## The same surface with about these shares of the triangles; whatever the engine cannot make coarser without harm stays as it is.
+static func coarser(m: ArrayMesh, shares: Array) -> Array:
+	var a := m.surface_get_arrays(0); var full: PackedInt32Array = a[Mesh.ARRAY_INDEX]; var im := ImporterMesh.new(); im.add_surface(Mesh.PRIMITIVE_TRIANGLES, a, [], {}, null, "", _how(a)); im.generate_lods(25.0, 60.0, []); var out := [m]
+	for s: float in shares:
+		var best := full
+		for i in im.get_surface_lod_count(0): var g := im.get_surface_lod_indices(0, i); if absf(g.size() - full.size() * s) < absf(best.size() - full.size() * s): best = g
+		out.append(m if best.size() == full.size() else cut(a, best))
+	return out
+static func _how(a: Array) -> int: return 0 if a[Mesh.ARRAY_CUSTOM0] == null else (Mesh.ARRAY_CUSTOM_RGBA_FLOAT if a[Mesh.ARRAY_CUSTOM0].size() == 4 * a[Mesh.ARRAY_VERTEX].size() else Mesh.ARRAY_CUSTOM_RGB_FLOAT) << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT
+## These triangles as a mesh of their own, with the points they need and no others.
+static func cut(a: Array, of: PackedInt32Array) -> ArrayMesh:
+	var ix := of.duplicate(); var nv: int = (a[Mesh.ARRAY_VERTEX] as PackedVector3Array).size(); var to := PackedInt32Array(); to.resize(nv); to.fill(-1); for i in ix: to[i] = 0
+	var runs := PackedInt32Array(); var n := 0; var i := 0                   # runs of points that are used: whole pieces are copied, one by one would be slow
+	while i < nv:
+		if to[i] < 0: i += 1; continue
+		var from := i
+		while i < nv and to[i] == 0: to[i] = n; n += 1; i += 1
+		runs.append(from); runs.append(i)
+	for j in ix.size(): ix[j] = to[ix[j]]
+	var out := []; out.resize(Mesh.ARRAY_MAX); out[Mesh.ARRAY_INDEX] = ix
+	for k: int in [Mesh.ARRAY_VERTEX, Mesh.ARRAY_NORMAL, Mesh.ARRAY_COLOR, Mesh.ARRAY_TEX_UV, Mesh.ARRAY_TEX_UV2, Mesh.ARRAY_CUSTOM0]:
+		if a[k] == null: continue
+		var w: int = a[k].size() / nv; var b: Variant = a[k].slice(0, 0); for j in range(0, runs.size(), 2): b.append_array(a[k].slice(runs[j] * w, runs[j + 1] * w))
+		out[k] = b
+	var m := ArrayMesh.new(); m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, out, [], {}, _how(a)); return m
+## The room people need who sway, jump and throw their arms up.
+static func room(m: ArrayMesh) -> AABB: var b := m.get_aabb(); return AABB(b.position - Vector3(0.3, 0.1, 0.3), b.size + Vector3(0.6, 1.1, 0.6))
+## What stands left and what stands right.
+static func halves(m: ArrayMesh) -> Array:
+	var a := m.surface_get_arrays(0); var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]; var ix: PackedInt32Array = a[Mesh.ARRAY_INDEX]; var l := PackedInt32Array(); var r := PackedInt32Array()
+	for i in range(0, ix.size(), 3):
+		if v[ix[i]].x < 0.0: l.append(ix[i]); l.append(ix[i + 1]); l.append(ix[i + 2])
+		else: r.append(ix[i]); r.append(ix[i + 1]); r.append(ix[i + 2])
+	return [l, r].filter(func(q: PackedInt32Array) -> bool: return not q.is_empty()).map(func(q: PackedInt32Array) -> ArrayMesh: return cut(a, q))
+## People of one mesh in groups by where they stand, cells of `size` metres: each has a number of his own in the fraction of UV.x (folk.py).
+static func groups(m: ArrayMesh, size: float) -> Array:
+	var a := m.surface_get_arrays(0); var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]; var uv: PackedVector2Array = a[Mesh.ARRAY_TEX_UV]; var ix: PackedInt32Array = a[Mesh.ARRAY_INDEX]; var where := {}; var cells := {}
+	for i in range(0, ix.size(), 3):
+		var who := roundi(fposmod(uv[ix[i]].x, 1.0) * 10000.0); if not where.has(who): var p := v[ix[i]]; where[who] = Vector2i(floori(p.x / size), floori(p.z / size))
+		var c: Vector2i = where[who]; if not cells.has(c): cells[c] = PackedInt32Array()
+		cells[c].append_array(ix.slice(i, i + 3))
+	return cells.values().map(func(q: PackedInt32Array) -> ArrayMesh: return cut(a, q))

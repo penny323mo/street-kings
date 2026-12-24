@@ -1,5 +1,5 @@
 extends SceneTree
-## Which triangles of the free-roam street can be seen by somebody who walks there? The same way as cull.gd: every triangle has a colour of its own, the colours that appear stay. The court of the match hides things, but is not cut again.
+## Which triangles of the free-roam street can be seen by somebody who walks there? The same way as cull.gd: every triangle has a colour of its own, the colours that appear stay. The court of the match is looked at in the same way; what of it can be seen goes into a list, its own file stays as it is.
 ## Usage: godot --path game --rendering-method gl_compatibility -s ../tools/pipeline/world_cull.gd -- <place> <file>; world_street.py cull reads the file: a line of JSON, then for every picture its length (32 bit) and the zlib data, at the end the length 0.
 ## An ordinary file and not a pipe: Godot opens only ordinary files.
 const W := 1024
@@ -11,9 +11,9 @@ func _go() -> void:
 	for i in range(1, 4): vps[i].world_3d = vp.find_world_3d()
 	var e := WorldEnvironment.new(); var env := Environment.new(); env.background_mode = Environment.BG_COLOR; env.background_color = Color.BLACK; e.environment = env; vp.add_child(e)
 	var sh := Shader.new(); sh.code = "shader_type spatial; render_mode unshaded, cull_back; varying flat vec3 id; void vertex() { id = COLOR.rgb; } void fragment() { ALBEDO = id; }"; var mat := ShaderMaterial.new(); mat.shader = sh; var n := 1; var first := {}
-	var dark := ShaderMaterial.new(); dark.shader = Shader.new(); dark.shader.code = "shader_type spatial; render_mode unshaded, cull_back; void fragment() { ALBEDO = vec3(0.0); }"; var o := MeshInstance3D.new(); o.mesh = c0.solid; o.material_override = dark; vp.add_child(o)
+	var dark := ShaderMaterial.new(); dark.shader = Shader.new(); dark.shader.code = "shader_type spatial; render_mode unshaded, cull_back; void fragment() { ALBEDO = vec3(0.0); }"; var o := MeshInstance3D.new(); o.mesh = c0.back; o.material_override = dark; o.visible = false; vp.add_child(o); m["court"] = c0.solid          # the fourth side of the match is not there when one walks
 	for k: String in m:
-		if not m[k] is Mesh or not (k.begins_with("solid") or k == "floor_paving"): continue
+		if not m[k] is Mesh or not (k.begins_with("solid") or k in ["floor_paving", "court"]): continue
 		var a: Array = (m[k] as ArrayMesh).surface_get_arrays(0); var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]; var ix: PackedInt32Array = a[Mesh.ARRAY_INDEX]; var p := PackedVector3Array(); var c := PackedColorArray(); first[k] = n
 		for i in ix.size(): p.append(v[ix[i]]); var q := n + i / 3; c.append(Color8(128 + (q & 63) * 2, 128 + (q >> 6 & 63) * 2, 128 + (q >> 12) * 2))
 		n += ix.size() / 3; var b := []; b.resize(Mesh.ARRAY_MAX); b[Mesh.ARRAY_VERTEX] = p; b[Mesh.ARRAY_COLOR] = c; var am := ArrayMesh.new(); am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, b); var mi := MeshInstance3D.new(); mi.mesh = am; mi.material_override = mat; vp.add_child(mi)

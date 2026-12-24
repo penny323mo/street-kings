@@ -230,9 +230,9 @@ def raw():
     rail(m, (17.55, 17.2), (17.55, 25.4)); rail(m, (17.55, 34.4), (17.55, 36.6)); rail(m, (17.55, 47.), (17.55, 58.4)); rail(m, (17.6, 17.2), (20.4, 17.2)); rail(m, (-19.4, -7.45), (-13.3, -7.45)); rail(m, (13.3, -7.45), (20.3, -7.45))
     cage(m, S, F, G['gate'], CZ); T.mast(E, m, -14.6, 55.6, 10.5, np.pi - .6); T.mast(E, m, 14.6, 55.6, 10.5, np.pi + .6); [stand(s * 14.6, 55.6, .75, 11) for s in (-1, 1)]
     # the hill, its houses and the wall in front of them: the fourth side of the court, further off
-    b = B.macau(E, m, N, TH, np.random.default_rng(91)); b.finish()
+    nets = len(F.v); b = B.macau(E, m, F, TH, np.random.default_rng(91)); b.finish()
     for v in b.v: z = v[:, 2].mean(); v += np.array([0, 0, 39.2 if z < 22 else 34. if z < 60 else 15.], 'f4')
-    for v in N.v: v += np.array([0, 0, 39.2], 'f4')
+    for v in F.v[nets:]: v += np.array([0, 0, 39.2], 'f4')          # the net of the fourth side goes with its houses
     # what is in the way
     wall(-32, -9.4, -19.3, 10.6, 9, 1); wall(20.2, -9, 34, 17.4, 11, 1); wall(-34, 58.6, 34, 61, 4.3, 1); wall(-40, -9, 40, -7.35, 1.1); wall(-13.3, -7.4, 13.3, -7.0, 4.3); wall(13.0, -7.4, 13.4, 12.35, 4.3); wall(-10.2, -7.4, -9.8, 12.85, 4.3); wall(-8.45, -7.4, 8.45, -4.2, 1.3); wall(10.35, -2.1, 13.2, 9.3, 1.3); wall(17.45, 17.1, 40, 60, 1.); wall(27.4, 24.5, 40, 70, 20, 1); [stand(*p, 4.) for p in ((-14.5, -5.6, .62), (16.3, -5.4, .62), (-14.1, 6.5, .62), (17.1, 10.5, .62), (-11.6, -6.1, .72), (11.9, -6.1, .72))]; stand(0., -2.2, .24, 3.4)
     wall(-12.4, -7.4, -10.8, -6.1, 4.); wall(11.1, -7.4, 12.7, -6.1, 4.); [wall(-19.8, z - .3, x, z + .3, 1.7) for x, z in ((-18.9, 17.6), (-18.6, 27.6))]          # no gap that is narrower than he is
@@ -241,12 +241,12 @@ def raw():
     for k, who, sit in (('keeper', 'grandpa', False), ('auntie', 'auntie', False), ('uncle', 'uncle', True), ('kid', 'lad', False)): SPOT[k] = Mesh(TH); n += people(SPOT[k], [(0, 0, 0, 0., sit, who)], 40 + len(k), True)
     print('people', n)
     # one mesh for each part of the ground, so that what is behind the camera costs nothing
-    mp = m.pack(); have = baked('macau'); I = missing(full['solid'], have); fs = full['solid']; c = fs['v'][I].mean(1); on = (np.abs(c[:, 0]) < 36) & (c[:, 2] > -11) & (c[:, 1] < 13); I = I[on]; surf = {}
-    allv = {a: np.vstack([fs[a], mp[a]]) if fs[a].ndim > 1 else np.r_[fs[a], mp[a]] for a in ('v', 'n', 'c', 'uv', 'm')}; J = np.vstack([I, mp['i'].reshape(-1, 3) + len(fs['v'])]); c = allv['v'][J].mean(1); cell = np.where(c[:, 2] < 19, 0, np.where(c[:, 2] < 37.5, 1, 2)) * 3 + np.where(c[:, 0] < -14, 0, np.where(c[:, 0] < 16, 1, 2))
-    for k in range(9):
+    mp, bp = m.pack(), b.pack(); have = baked('macau'); I = missing(full['solid'], have); fs = full['solid']; c = fs['v'][I].mean(1); on = (np.abs(c[:, 0]) < 36) & (c[:, 2] > -11) & (c[:, 1] < 13); I = I[on]; surf = {}
+    allv = {a: (np.vstack if fs[a].ndim > 1 else np.concatenate)([fs[a], mp[a], bp[a]]) for a in ('v', 'n', 'c', 'uv', 'm')}; J = np.vstack([I, mp['i'].reshape(-1, 3) + len(fs['v']), bp['i'].reshape(-1, 3) + len(fs['v']) + len(mp['v'])]); c = allv['v'][J].mean(1); cell = np.where(c[:, 2] < 30, 0, 2) + np.where(c[:, 0] < -6, 0, 1)
+    for k in range(4):
         if (cell == k).any(): u, q = np.unique(J[cell == k], return_inverse=True); surf[f'solid_{k}'] = {**{a: v[u] for a, v in allv.items()}, 'i': q.ravel().astype('i4')}
     f = missing(full['fence'], (np.zeros((3, 3), 'f4'), np.arange(3))) if 0 else None
-    surf.update(solid_far=b.pack(), fence=F.pack(), fence_far=N.pack(), live=V.pack(), signs=S.pack(), floor_paving=G1.pack(), floor_waves=G2.pack(), floor_tiles=G3.pack(), floor_pitch=G4.pack(), folk_w=C.pack(), folk_e=C2.pack(), **{f'crowd_{k}': v.pack() for k, v in SPOT.items()}); write(NAME, surf)
+    surf.update(fence=F.pack(), live=V.pack(), signs=S.pack(), floor_paving=G1.pack(), floor_waves=G2.pack(), floor_tiles=G3.pack(), floor_pitch=G4.pack(), folk_w=C.pack(), folk_e=C2.pack(), **{f'crowd_{k}': v.pack() for k, v in SPOT.items()}); write(NAME, surf)
     at = np.array([0, 28.4]); json.dump({'box': box, 'round': rnd}, open(OUT + NAME + '.json', 'w'), separators=(',', ':'))
     pictures(pl)
 def pictures(pl):
@@ -262,14 +262,29 @@ def cull(pics, W=1024):                                                  # takes
             q = zlib.decompress(f.read(z)); assert len(q) == k
             q = np.frombuffer(q, 'u1').reshape(-1, 3); q = q[q[:, 0] > 100].astype('i4'); d = (q - 128) >> 1; assert not ((q - 128) & 1).any(), 'a colour between two numbers'; c = d[:, 0] | d[:, 1] << 6 | d[:, 2] << 12; assert not len(c) or c.max() < first['end'], 'a colour that is no triangle'; seen[c] = True; shots += 1
     assert shots > 500 and seen[first['floor_paving']:first['floor_paving'] + 2].all() and seen.sum() > 5000, 'the ground is not where it should be'
+    quarters(seen[first['court']:])
     out = bytearray(); was = {}; W_ = {'v': ('<f4', 3), 'n': ('<f4', 3), 'uv': ('<f4', 2), 'uv2': ('<f4', 2), 'x': ('<f4', 0), 'c': ('u1', 4)}
     for s, g in H['surfaces'].items():
         X = {a: np.frombuffer(b, t, g['nv'] * (w or g['xw']), g[a]).reshape(g['nv'], -1) for a, (t, w) in W_.items() if a in g}; I = np.frombuffer(b, '<i4', g['ni'], g['i']).reshape(-1, 3); was[s] = len(I)
         if s.startswith('solid'):
-            keep = seen[first[s]:first[s] + len(I)].copy(); V = X['v'][I]; N = np.cross(V[:, 1] - V[:, 0], V[:, 2] - V[:, 0]); N /= np.maximum(np.linalg.norm(N, axis=1, keepdims=True), 1e-9); pair = ((I[:-1, :, None] == I[1:, None, :]).any(2).sum(1) == 2) & ((N[:-1] * N[1:]).sum(1) > .999); keep[:-1] |= pair & keep[1:]; keep[1:] |= pair & keep[:-1]
+            keep = halves(X['v'], I, seen[first[s]:first[s] + len(I)])
             I = I[keep]; u, I = np.unique(I, return_inverse=True); I = I.reshape(-1, 3); X = {a: x[u] for a, x in X.items()}
         q = dict(nv=len(X['v']), ni=I.size, xw=g.get('xw', 3))
         for a, x in X.items(): q[a] = len(out); out += x.tobytes()
         q['i'] = len(out); out += I.astype('<i4').tobytes(); H['surfaces'][s] = q
     E.save(p, H, out); now = {s: q['ni'] // 3 for s, q in H['surfaces'].items()}; print(shots, 'pictures, culled', {s: f'{was[s]} -> {now[s]}' for s in now if was[s] != now[s]}, 'all', sum(now.values()), os.path.getsize(p) // 1024, 'KB')
+def halves(v, I, keep):                                                  # both halves of a wall stay or none
+    keep = keep.copy(); V = v[I]; N = np.cross(V[:, 1] - V[:, 0], V[:, 2] - V[:, 0]); N /= np.maximum(np.linalg.norm(N, axis=1, keepdims=True), 1e-9)
+    pair = ((I[:-1, :, None] == I[1:, None, :]).any(2).sum(1) == 2) & ((N[:-1] * N[1:]).sum(1) > .999); keep[:-1] |= pair & keep[1:]; keep[1:] |= pair & keep[:-1]; return keep
+def quarters(seen):                                                      # which triangles of the court game/world/court_parts.gd shows, in quarters: runs (first, how many)
+    H, b = E.load(E.G + 'env/macau.stg'); S = H['surfaces']; arr = lambda g, k, w, t='<f4', n='nv': np.frombuffer(b, t, g[n] * (w if n == 'nv' else 1), g[k]).reshape(-1, w); runs, head = [], {'key': [S[k]['ni'] // 3 for k in ('solid', 'live', 'crowd')]}
+    def put(name, on, where):
+        head[name] = []
+        for q in np.unique(where[on]):
+            i = np.flatnonzero(on & (where == q)); cut = np.flatnonzero(np.diff(i) > 1) + 1; a = i[np.r_[0, cut]]; z = i[np.r_[cut - 1, len(i) - 1]]; head[name].append([len(runs), len(a)]); runs.extend(zip(a.tolist(), (z - a + 1).tolist()))
+    for k, bins in (('solid', (0,)), ('live', (-5, 7))): g = S[k]; I = arr(g, 'i', 3, '<i4', 'ni'); c = arr(g, 'v', 3)[I].mean(1); put(k, halves(arr(g, 'v', 3), I, seen[:len(I)]) if k == 'solid' else np.ones(len(I), bool), np.digitize(c[:, 0], bins) * 2 + (c[:, 2] > -7.0) * (k == 'solid'))          # what stands behind the stands and what stands beside the court
+    g = S['crowd']; v = arr(g, 'v', 3); who, W = np.unique(np.round(arr(g, 'uv', 2)[:, 0] % 1, 4), return_inverse=True); W = W.ravel(); mid = np.array([v[W == i].mean(0) for i in range(len(who))]); side = np.where(mid[:, 0] < -9.5, 0, np.where(mid[:, 0] > 9.3, 2, np.where(mid[:, 0] < -.5, 1, 3)))
+    o = np.lexsort((mid[:, 0] + mid[:, 2], side)); stay = np.zeros(len(who), bool); stay[o[np.arange(len(o)) % 5 != 1]] = True; stay[o[np.arange(len(o)) % 5 == 3]] = False          # three of five stay when nobody plays, evenly along every bench
+    for k, n in (('crowd', 'ni'), ('crowd_lo', 'nlo')): I = arr(g, 'i' if n == 'ni' else 'lo', 3, '<i4', n); p = W[I[:, 0]]; put(k, stay[p], side[p])
+    f = OUT + NAME + '_court.bin'; open(f, 'wb').write(json.dumps(head).encode() + b'\n' + np.array(runs, '<i4').tobytes()); print(len(who), 'people on the benches,', stay.sum(), 'stay; walls seen', seen.sum(), {k: len(q) for k, q in head.items()}, os.path.getsize(f) // 1024, 'KB')
 if __name__ == '__main__': cull(sys.argv[2]) if sys.argv[1:2] == ['cull'] else raw()

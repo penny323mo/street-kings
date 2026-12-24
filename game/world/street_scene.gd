@@ -8,6 +8,9 @@ var locals := {}                           # who -> {node, p, home}
 var people: ShaderMaterial
 var birds: Pigeons
 var toy: CageBall                          # null without the football half of the game
+var court: CourtParts
+var lod := WorldLod.new()
+const FOLK := [9.0, 22.0]                  # m from the camera: full, half, a fifth of the triangles
 func build(s: Stage, place: String) -> StreetScene:
 	stage = s; var C: Dictionary = Stage.COURTS[Stage.now]; var f := DIR + "street_%s" % place; var m := Stage._mesh(f + ".stg"); var g := {"lit": C.lit, "shade": C.shade, "pano": Stage.pano(Stage.now), "grain": load("res://assets/env/grain.jpg")}
 	var walls := Stage._sm("env", {"detail": load("res://assets/env/detail.png")}); people = s.crowd_mat
@@ -18,12 +21,13 @@ func build(s: Stage, place: String) -> StreetScene:
 		if k.begins_with("solid"): _add(m[k], walls)
 		elif k.begins_with("fence"): _add(m[k], fe)
 		elif k == "signs": _add(m[k], sg)
-		elif k == "live": _add(m[k], s.live_mat).custom_aabb = AABB(Vector3(-40, -1, 5), Vector3(80, 16, 60))
-		elif k.begins_with("folk"): _add(m[k], people)
+		elif k == "live": _leaves(m[k])
+		elif k.begins_with("folk"): _folk(m[k])
 		elif k.begins_with("floor_"): var w := k.trim_prefix("floor_"); _add(m[k], Stage._sm("ground", g.merged({"tex": load("res://assets/env/%s.jpg" % C.ground if w == "paving" else DIR + "floor_%s.jpg" % w), "gloss": C.gloss * (0.6 if w in ["paving", "waves"] else 1.0), "wet": 0.0, "calm": 0.8 if w in ["paving", "waves"] else 0.0})))
-		elif k.begins_with("crowd_"): var who := k.trim_prefix("crowd_"); var a: Array = LOCALS[who]; var i := _add(m[k], people); i.position = Vector3(a[0], 0, a[1]); i.rotation.y = a[2]; locals[who] = {"node": i, "p": Vector2(a[0], a[1]), "home": float(a[2]), "yaw": float(a[2])}
+		elif k.begins_with("crowd_"): var who := k.trim_prefix("crowd_"); var a: Array = LOCALS[who]; var i := _add(m[k], people); i.position = Vector3(a[0], 0, a[1]); i.rotation.y = a[2]; lod.add(i, AABB(i.position + Vector3(-0.4, 0, -0.4), Vector3(0.8, 1.7, 0.8)), WorldLod.coarser(m[k], [0.45, 0.2]), FOLK); locals[who] = {"node": i, "p": Vector2(a[0], a[1]), "home": float(a[2]), "yaw": float(a[2])}
 	var q: Array = LOCALS.cat; locals["cat"] = {"node": null, "p": Vector2(q[0], q[1]), "home": 0.0, "yaw": 0.0}          # it lies on the seat of a scooter and is part of what moves there
 	birds = Pigeons.new().build(Street.PLAN[place].birds, Street.new(place), C.lit, C.shade); add_child(birds); toy = CageBall.make(Street.PLAN[place].cage); if toy != null: add_child(toy)
+	court = CourtParts.new(); add_child(court); court.build(s, place, lod)
 	s.back.mesh = null                                     # the fourth side of the match is built anew further off, and its net goes with it
 	for c in s.get_children(): if c is MeshInstance3D and c.material_override is StandardMaterial3D and (c.material_override as StandardMaterial3D).transparency == BaseMaterial3D.TRANSPARENCY_ALPHA: c.mesh = _until(c.mesh, 19.0); c.material_override = fe
 	for c in s.get_children(): if c is MeshInstance3D and c.mesh is SphereMesh: c.position = Vector3(0, -4, 22); c.scale = Vector3.ONE * 1.15; _clear(c)          # the sky goes with him: the hill stands further off than in a match
@@ -43,11 +47,13 @@ static func _until(m: ArrayMesh, z: float) -> ArrayMesh:
 	var a := m.surface_get_arrays(0); var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]; var ix: PackedInt32Array = a[Mesh.ARRAY_INDEX]; var keep := PackedInt32Array()
 	for i in range(0, ix.size(), 3): if minf(v[ix[i]].z, minf(v[ix[i + 1]].z, v[ix[i + 2]].z)) < z: keep.append_array(ix.slice(i, i + 3))
 	a[Mesh.ARRAY_INDEX] = keep; var out := ArrayMesh.new(); out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a); return out
+func _leaves(m: ArrayMesh) -> void: for q: ArrayMesh in WorldLod.halves(m): _add(q, stage.live_mat).custom_aabb = q.get_aabb().grow(1.2)
+func _folk(m: ArrayMesh) -> void: for q: ArrayMesh in WorldLod.groups(m, 20.0): var i := _add(q, people); i.custom_aabb = WorldLod.room(q); lod.add(i, i.custom_aabb, WorldLod.coarser(q, [0.45, 0.2]), FOLK)
 func _add(m: Mesh, mat: Material) -> MeshInstance3D: var i := MeshInstance3D.new(); i.mesh = m; i.material_override = mat; i.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(i); return i
 ## The locals turn to whoever comes close, the birds go up before whoever runs.
 func step(dt: float, who: Vector2, v: float, street: Street) -> void:
 	if birds.step(dt, who, v, street): Wx.ping("whoosh", 0.35)
-	if toy != null: toy.show_(dt)
+	if toy != null: toy.visible = who.distance_to(Vector2(toy.p.x, toy.p.z)) < 30.0; toy.show_(dt)
 	for k: String in locals:
 		var l: Dictionary = locals[k]; if l.node == null: continue
 		var to := who - (l.p as Vector2); var goal: float = Court.yaw(to) if to.length() < 3.6 and k != "uncle" else l.home; l.yaw = lerp_angle(l.yaw, goal, 1.0 - exp(-dt * 3.5)); (l.node as Node3D).rotation.y = l.yaw
