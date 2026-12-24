@@ -64,12 +64,12 @@ def hang(t, bg, fg, w=98, hh=284):                                       # a sig
     q = 3; im = Image.new('RGB', (w * q, hh * q), mixc(rgb(bg), .72)); d = ImageDraw.Draw(im); d.rounded_rectangle([5 * q, 5 * q, (w - 5) * q, (hh - 5) * q], 14 * q, fill=bg); d.rounded_rectangle([10 * q, 10 * q, (w - 10) * q, (hh - 10) * q], 10 * q, outline=fg, width=2 * q); n = len(t); z = min(w * .70, (hh - 34) / n * .92)
     for i, ch in enumerate(t): d.text((w * q / 2, (17 + (i + .5) * (hh - 34) / n) * q), ch, font=font(z * q, 800), fill=fg, anchor='mm')
     return Image.fromarray((np.asarray(im.resize((w, hh), Image.LANCZOS)) * WARM).clip(0, 255).astype('u1'))
-def route(w=460, hh=300):                                                # the line that passes every ground of the map, names from places.gd
+def route(w=460, hh=300, here=0):                                        # the line that passes every ground of the map, names from places.gd
     t = open(D + '/../../game/world/places.gd', encoding='utf8').read(); A = [q for q in re.findall(r'"area": \["([^"]+)", "([^"]+)"\]', t)]; q = 3; im = Image.new('RGB', (w * q, hh * q), '#f4f0e2'); d = ImageDraw.Draw(im); d.rectangle([0, 0, w * q, 46 * q], fill='#1f5140'); d.text((16 * q, 23 * q), '街場線', font=font(27 * q, 800), fill='#f4efdf', anchor='lm'); d.text((118 * q, 24 * q), 'LINHA DOS CAMPOS', font=font(17 * q, 700), fill='#f2c14e', anchor='lm')
     n = 6; X = lambda i: (42 + i * 75) * q; L = [(X(i), 112 * q) for i in range(n)] + [(X(n - 1) + 24 * q, 160 * q)] + [(X(i), 208 * q) for i in range(n)][::-1]; d.line(L, fill='#d8503c', width=9 * q, joint='curve')
     for i, (zh, pt) in enumerate(A[:12]):
-        x, y = (X(i), 112 * q) if i < n else (X(2 * n - 1 - i), 208 * q); r = (12 if i == 0 else 8) * q; d.ellipse([x - r, y - r, x + r, y + r], fill='#f4f0e2', outline='#2b3244', width=4 * q); zh = zh.split('、')[0]; d.text((x, y - 27 * q if i < n else y + 26 * q), zh, font=font((15 if len(zh) < 5 else 13) * q, 800), fill='#2b3244', anchor='mm')
-        if i == 0: d.ellipse([x - 5 * q, y - 5 * q, x + 5 * q, y + 5 * q], fill='#d8503c'); d.text((x, y + 26 * q), '你在這裏', font=font(13 * q, 800), fill='#d8503c', anchor='mm')
+        x, y = (X(i), 112 * q) if i < n else (X(2 * n - 1 - i), 208 * q); r = (12 if i == here else 8) * q; d.ellipse([x - r, y - r, x + r, y + r], fill='#f4f0e2', outline='#2b3244', width=4 * q); zh = zh.split('、')[0]; d.text((x, y - 27 * q if i < n else y + 26 * q), zh, font=font((15 if len(zh) < 5 else 13) * q, 800), fill='#2b3244', anchor='mm')
+        if i == here: d.ellipse([x - 5 * q, y - 5 * q, x + 5 * q, y + 5 * q], fill='#d8503c'); d.text((x, y + (26 if i < n else -25) * q), '你在這裏', font=font(13 * q, 800), fill='#d8503c', anchor='mm')
     d.text((w * q / 2, 274 * q), '下車就是波地', font=font(18 * q, 800), fill='#1f5140', anchor='mm'); return Image.fromarray((np.asarray(im.resize((w, hh), Image.LANCZOS)) * WARM).clip(0, 255).astype('u1'))
 def poster(kind, w=240, hh=300):
     q = 3; S = lambda *p: [v * q for v in p]

@@ -58,6 +58,8 @@
 | `team_kits.gd` | 隊衫（CR-052）：有對手時同隊同色、兩隊一明一暗、色弱的人也分得到、號碼看得清、膚色和頭髮不變、練習時穿自己的球衣 |
 | `pass_mark.gd` | 傳球對象的標記（CR-053）：按下傳球時被標記的隊友就是接球的人；只標隊友；搖桿不動時標記不閃 |
 | `world_walk.gd` | 真實主程式內的自由探索：地圖 → 街道 → 籃球賽 → 回到原位 → 足球籠 → 回到街道 → 地圖 → 選單 |
+| `world_ride.gd` | 巴士（CR-056）：塔石和每個地點之間來回，手指、鍵盤、手掣；下車時看得到角色 |
+| `world_grounds.gd` | 塔石以外可以走的地點：找人開賽、拿球、閘門、比賽後回到原位；參數是地點，`-- saivan` |
 | `world_street.gd` | 塔石街道：碰撞、鏡頭、拿球、找人開賽、街坊、手指和手掣操作 |
 | `world_weight.gd`、`world_horizon.gd` | 街道的畫面負擔（每個視角最多 220,000 個三角形、80 次繪製）和街尾有沒有露出天空。要開視窗，所以不在 `all.sh`；足球版本發佈前由人手執行：`godot --path game --rendering-method gl_compatibility --resolution 844x390 -s ../tests/world_weight.gd -- 0/2`（再執行 `1/2`） |
 | `world_journey.gd` | 名聲、皇冠、開放地點、小故事和造型的規則 |

@@ -1,13 +1,13 @@
 class_name Street
 extends RefCounted
 ## What stands in the way in a street, seen from above, in metres: walls that also stop the camera, and small things that only stop the feet. Pure data and geometry; Explore asks it every tick.
-## The list is baked together with the houses (tools/pipeline/world_street.py -> assets/world/street_<place>.json): box [x0, z0, x1, z1, from, up to, stops the camera], round [x, z, radius, height]
+## For Tap Seac the list is baked together with the houses (tools/pipeline/world_street.py -> assets/world/street_<place>.json): box [x0, z0, x1, z1, from, up to, stops the camera], round [x, z, radius, height]
 const PLAN := {"tapseac": {
 	"area": [-19.6, -7.2, 20.2, 58.5], "road": [-46.0, -13.0, 46.0, -7.6],          # where one can walk; where the cars of the avenue drive
 	"air": [-19.7, -11.5, 27.4, 58.6],                                                                                            # where the camera may be: also over the avenue and the road
-	"spawn": {"": [2.2, 21.6, PI], "court": [2.2, 13.4, PI], "bus": [14.6, 29.6, -PI / 2], "cage": [0.0, 37.0, 0.0]},
+	"spawn": {"": [2.2, 21.6, PI], "court": [2.2, 13.4, PI], "bus": [13.9, 29.4, -2.75], "cage": [0.0, 37.0, 0.0]},
 	"crew": {"basketball": [[8.9, 10.9, 0.3], [9.9, 10.5, -0.4], [10.6, 11.4, -1.3]], "football": [[2.3, 41.5, -2.3], [3.3, 40.9, -2.0], [3.7, 42.1, -2.2]]},          # the three who wait for a game: x, z, which way they look
-	"bus": [16.6, 29.9],
+	"bus": [16.6, 29.9], "solid": [[18.1, 26.4, 20.5, 36.0, 0.0, 3.1, 1]],          # where one asks for the bus, and the bus itself: nobody can walk to it, but the camera did stand in it
 	"cage": [-13.0, 39.0, 13.0, 54.0],                                                                                             # inside the boards of the football ground
 	"birds": [[2.6, 28.4], [-5.4, 24.2], [11.4, 33.6], [-2.4, 33.6]],
 	"ball": [3.4, 5.6]}}
@@ -18,7 +18,9 @@ var thick: Array = []                       # [x, z, r]: trunks, piers, the kios
 var grid := {}                             # cell -> [boxes, rounds] that touch it: only the neighbours are asked
 var plan := {}
 func _init(place: String) -> void:
-	plan = PLAN[place]; var d := data(place); box = d.box; rnd = d.round
+	plan = plan_of(place)
+	if PLAN.has(place): var d := data(place); box = d.box + plan.get("solid", []); rnd = d.round
+	else: box = plan.box.duplicate(); rnd = plan.round.duplicate(); _made(); _cage()
 	for i in box.size(): if box[i][4] < 1.8: _note(i, 0, box[i][0], box[i][1], box[i][2], box[i][3])
 	for q: Array in box: if not q[6] and q[5] > 2.2 and q[2] - q[0] < 1.6 and q[3] - q[1] < 1.6: thick.append([(q[0] + q[2]) * 0.5, (q[1] + q[3]) * 0.5, maxf(q[2] - q[0], q[3] - q[1]) * 0.5])
 	for q: Array in rnd: if q[2] > 0.4 and q[3] > 2.2: thick.append([q[0], q[1], q[2]])
@@ -27,10 +29,34 @@ func _note(i: int, k: int, x0: float, z0: float, x1: float, z1: float) -> void:
 	for a in range(floori((x0 - 0.6) / CELL), floori((x1 + 0.6) / CELL) + 1): for b in range(floori((z0 - 0.6) / CELL), floori((z1 + 0.6) / CELL) + 1):
 		var q := Vector2i(a, b); if not grid.has(q): grid[q] = [[], []]
 		grid[q][k].append(i)
+## Every other ground: one table each in assets/world/grounds.json, written by hand, read by world_ground.py as well.
+static var _grounds := {}
+static func grounds() -> Dictionary:
+	if _grounds.is_empty(): _grounds = JSON.parse_string(FileAccess.get_file_as_string("res://assets/world/grounds.json")); _grounds.erase("about")
+	return _grounds
+static func plan_of(place: String) -> Dictionary: return PLAN[place] if PLAN.has(place) else grounds()[place]
+static func places() -> Array: return PLAN.keys() + grounds().keys()
+## What world_ground.py has built there is in the way as well.
+const RAIL := 0.07
+func _made() -> void:
+	for q: Array in plan.make:
+		match q[0]:
+			"rail", "posts": box.append([minf(q[1], q[3]) - RAIL, minf(q[2], q[4]) - RAIL, maxf(q[1], q[3]) + RAIL, maxf(q[2], q[4]) + RAIL, 0.0, 1.05 if q[0] == "rail" else 0.9, 0])
+			"plant": box.append([q[1], q[2], q[3], q[4], 0.0, 1.1, 0])
+			"tree": rnd.append([q[1], q[2], 0.105 * float(q[3]), 4.0])
+			"stop": var s := 1.0 if q[3] == "s" else -1.0; var a: float = q[2] - 0.95 * s; var b: float = q[2] - 0.15 * s; box.append([q[1] - 2.2, minf(a, b), q[1] + 2.2, maxf(a, b), 0.0, 2.5, 0]); rnd.append([q[1] - 3.0 * s, q[2] + 0.5 * s, 0.12, 3.0])          # the shelter with its bench, and the sign on its pole
+## The cage of a football ground: boards all round, the goals, and one bay of the near side open.
+func _cage() -> void:
+	if not plan.has("cage"): return
+	var c: Array = plan.cage; var g := gate(plan); var t := 0.1; var m: float = (c[1] + c[3]) * 0.5
+	box.append([c[0] - t, c[1] - t, c[2] + t, c[1] + t, 0.0, 4.5, 0]); box.append([c[0] - t, c[3] - t, g.x, c[3] + t, 0.0, 4.5, 0]); box.append([g.y, c[3] - t, c[2] + t, c[3] + t, 0.0, 4.5, 0])
+	for x: float in [c[0], c[2]]: var out := -1.0 if x < 0.0 else 1.0; box.append([x - t, c[1], x + t, m - 1.36, 0.0, 4.5, 0]); box.append([x - t, m + 1.36, x + t, c[3], 0.0, 4.5, 0]); box.append([minf(x, x + out), m - 1.45, maxf(x, x + out), m + 1.45, 0.0, 1.8, 0])
+## From where to where the open bay reaches, x and y: along the near boards.
+static func gate(plan_: Dictionary) -> Vector2: var c: Array = plan_.cage; var w: float = (c[2] - c[0]) / 12.0; var x: float = c[2] - w * float(plan_.gate); return Vector2(x - w + 0.06, x - 0.06)
 static func data(place: String) -> Dictionary: return JSON.parse_string(FileAccess.get_file_as_string("res://assets/world/street_%s.json" % place))
 ## Somebody who stands about is in the way as well.
 func add_round(x: float, z: float, r: float) -> void: rnd.append([x, z, r, 1.8]); _note(rnd.size() - 1, 1, x - r, z - r, x + r, z + r)
-static func has(place: String) -> bool: return PLAN.has(place)
+static func has(place: String) -> bool: return PLAN.has(place) or grounds().has(place)
 ## The nearest place to p where a body of radius r touches nothing. Three rounds settle a corner; what is left over is a hair's breadth.
 func push(p: Vector2, r: float) -> Vector2:
 	for _i in 3:
@@ -68,14 +94,24 @@ func between(a: Vector3, b: Vector3) -> bool:
 			var u: float = (from[k] - a[k]) / d[k]; var v: float = (to[k] - a[k]) / d[k]; lo = maxf(lo, minf(u, v)); hi = minf(hi, maxf(u, v))
 		if lo < hi: return true
 	return false
+## m from the eye p to the nearest thing with an inside (wall, trunk, pier, bench, floor), at most `most`. A fence and a post are not counted: right before the lens they are only a bar over the picture, and what is nearer than cam.near is not drawn.
+const FENCE := 0.42                        # m: a tall box no thicker than this is wire and pipes
+func room(p: Vector3, most: float) -> float:
+	var d := clampf(p.y, 0.0, most)
+	for q: Array in box:
+		var x := maxf(maxf(q[0] - p.x, p.x - q[2]), 0.0); var z := maxf(maxf(q[1] - p.z, p.z - q[3]), 0.0)
+		if x >= d or z >= d or not q[6] and q[5] > 2.0 and q[4] <= 0.0 and minf(q[2] - q[0], q[3] - q[1]) <= FENCE: continue
+		d = minf(d, Vector3(x, maxf(maxf(q[4] - p.y, p.y - q[5]), 0.0), z).length())
+	for q: Array in rnd: if q[2] > 0.14: var l := maxf(Vector2(p.x - q[0], p.z - q[1]).length() - q[2], 0.0); if l < d: d = minf(d, Vector2(l, maxf(p.y - q[3], 0.0)).length())
+	return d
 ## How far one can see from a towards b, 0..1, before a wall is nearer than r. Only walls count: a post between him and the camera passes by, a camera that jumps for it is worse.
 func sight(a: Vector3, b: Vector3, r: float) -> float:
 	var best := 1.0; var d := b - a
 	for q: Array in box:
 		if not q[6]: continue
-		var t0 := 0.0; var t1 := best; var hit := true
+		var t0 := 0.0; var t1 := best; var hit := true; var gap := maxf(maxf(q[0] - a.x, a.x - q[2]), maxf(maxf(q[1] - a.z, a.z - q[3]), maxf(q[4] - a.y, a.y - q[5]))); var w := r if gap <= 0.0 else minf(r, gap - 0.004)          # an eye that push() keeps off a corner by r is nearer than r to both walls: it still stands outside
 		for k in 3:
-			var lo: float = [q[0] - r, q[4] - r, q[1] - r][k]; var hi: float = [q[2] + r, q[5] + r, q[3] + r][k]
+			var lo: float = [q[0] - w, q[4] - w, q[1] - w][k]; var hi: float = [q[2] + w, q[5] + w, q[3] + w][k]
 			if absf(d[k]) < 1e-6:
 				if a[k] < lo or a[k] > hi: hit = false; break
 				continue
