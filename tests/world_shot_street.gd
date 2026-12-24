@@ -1,7 +1,7 @@
 extends SceneTree
 ## godot --path game -s ../tests/world_shot_street.gd -- outdir WxH who script [progress.json]   Pictures of the free-roam street, by a clock of its own so that a slow Mac shows the same.
-## Script: comma list of run:<seconds>:<stick x>:<stick y> (y up is -1) | at:<x>:<z>:<yaw in degrees, 180 is north> | look:<yaw>:<pitch> | act | dev:<keys|pad|touch> | shoot:<ticks held> | snap:<name> | perf | lang:en | in:<place> | by:bus | top:<x>:<z>:<height> | eye:<x>:<y>:<z>:<x>:<y>:<z> (from, to: a close look) | cage (somebody waits there) | clock:<seconds since he came>
-var e: Explore; var q: Array = []; var out := ""; var hold := 0; var stick := Vector2.ZERO; var left := 0; var trig := 0; var above := Vector3.ZERO; var to := Vector3.ZERO
+## Script: comma list of run:<seconds>:<stick x>:<stick y> (y up is -1) | at:<x>:<z>:<yaw in degrees, 180 is north> | look:<yaw>:<pitch> | act | dev:<keys|pad|touch> | shoot:<ticks held> | snap:<name> | perf | lang:en | in:<place> | by:bus | top:<x>:<z>:<height> | eye:<x>:<y>:<z>:<x>:<y>:<z> (from, to: a close look) | plain (the lighter bodies of a weaker device) | cage (somebody waits there) | clock:<seconds since he came>
+var e: Explore; var q: Array = []; var out := ""; var hold := 0; var stick := Vector2.ZERO; var left := 0; var trig := 0; var above := Vector3.ZERO; var to := Vector3.ZERO; var plain := false
 func _initialize() -> void: _go.call_deferred()
 func _go() -> void:
 	var a := OS.get_cmdline_user_args(); out = a[0]; var wh := a[1].split("x"); root.size = Vector2i(int(wh[0]), int(wh[1])); DisplayServer.window_set_size(root.size); q = Array(a[3].split(",")); SaveGame.path = "user://test_world_street.json"; SaveGame.load_all(); seed(4)
@@ -44,7 +44,8 @@ func _process(_dt: float) -> bool:
 				"shadow": for l in get_nodes_in_group("sun"): l.shadow_enabled = false
 				"simple": e.stage.simple(true)
 			hold = 4
-		"eye": above = Vector3(float(s[1]), float(s[2]), float(s[3])); to = Vector3(float(s[4]), float(s[5]), float(s[6])); hold = 3; e.view.cam.look_at_from_position(above, to); e.scene.lod.step(above, true); if e.scene.blocks != null: e.scene.blocks.step(above)          # what is drawn finely goes by this eye, not by him
+		"plain": plain = true
+		"eye": above = Vector3(float(s[1]), float(s[2]), float(s[3])); to = Vector3(float(s[4]), float(s[5]), float(s[6])); hold = 3; e.view.cam.look_at_from_position(above, to); e.scene.lod.step(above, plain); if e.scene.blocks != null: e.scene.blocks.step(above)          # what is drawn finely goes by this eye, not by him
 		"top": to = Vector3.ZERO; above = Vector3(float(s[1]), float(s[3]), float(s[2])); hold = 3
 		"snap": print(s[1], " ", e.state(), " cam ", e.view.cam.position.snappedf(0.1), " word ", e.pad.word); root.get_texture().get_image().save_png("%s/%s.png" % [out, s[1]])
 		"perf": print("draw %d  tris %d  fps %d" % [Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME), Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME), Engine.get_frames_per_second()])

@@ -55,8 +55,8 @@ def stop(m, S, F, G, x, z, side, i):                                          # 
     for j in stray: S.v[j] = S.v[j] * 0.
     a, c, b, d = HERE(i); Y, Z = lambda v: 2.05 - 1.43 * v / 300, lambda u: -.17 - 1.79 * u / 460; E.sign(S, G['here_up' if i < 6 else 'here_down'], (-.688, Y(d), Z(a)), (-.688, Y(d), Z(b)), (-.688, Y(c), Z(b)), (-.688, Y(c), Z(a)))
     for q, j in ((m, k), (S, ks), (F, kf)): q.move(j, yaw, (x, 0, z))
-def poster(S, G, x, z, yaw, y0, hh):                                       # paper on a wall that has nothing else to show
-    u = np.array([np.cos(yaw), 0, -np.sin(yaw)]) * hh * .4; o = np.array([x, 0, z]); a, b = np.array([0, y0, 0]), np.array([0, y0 + hh, 0]); E.sign(S, G['dusk'], o - u + a, o + u + a, o + u + b, o - u + b)
+def poster(S, uv, x, z, yaw, y0, hh, w=.8):                                       # paper on a wall that has nothing else to show
+    u = np.array([np.cos(yaw), 0, -np.sin(yaw)]) * hh * w / 2; o = np.array([x, 0, z]); a, b = np.array([0, y0, 0]), np.array([0, y0 + hh, 0]); E.sign(S, uv, o - u + a, o + u + a, o + u + b, o - u + b)
 def raw(place):
     """Slow, so with RAW=<folder> in the environment the result is kept there."""
     import pickle; f = os.path.join(os.environ['RAW'], place + '.raw') if 'RAW' in os.environ else ''
@@ -111,7 +111,8 @@ def build(only=()):
             elif q[0] in ('rail', 'plant', 'tree'): continue                 # one piece for all grounds, set down by the game (GroundScene)
             elif q[0] == 'posts': posts(m, *q[1:])
             elif q[0] == 'pave': pave(m, *q[1:])
-            elif q[0] == 'poster': poster(S, g, *q[1:])
+            elif q[0] == 'poster': poster(S, g['dusk'], *q[1:])
+            elif q[0] == 'plate': poster(S, g['bus'], *q[1:], 1.02)
             elif q[0] == 'stop': stop(m, S, F, g, *q[1:], LINE.index(p))
             elif q[0] == 'wood': wood(m, *q[1:], i + 3)
             elif q[0] == 'land': land(m, *q[1:])

@@ -55,7 +55,9 @@ func _look() -> Dictionary: return FbStage.PITCHES[FbStage.here] if stage is FbS
 func _fewer(s: Stage) -> ArrayMesh:
 	if s.crowd_ix.is_empty(): return s.fine
 	return WorldLod.cut(s.fine.surface_get_arrays(0), s.crowd_ix)
-func _folk(m: ArrayMesh) -> void: for q: ArrayMesh in WorldLod.groups(m, CELL): var i := _add(q, people); i.custom_aabb = WorldLod.room(q); lod.add(i, i.custom_aabb, WorldLod.coarser(q, [0.5, 0.25]), FOLK)
+func _folk(m: ArrayMesh) -> void:
+	var light := WorldLod.cells(m, CELL); var fine := WorldLod.cells(stage.fine, CELL)          # whom he stands before is drawn as in a match seen from close by
+	for c: Vector2i in light: var i := _add(fine.get(c, light[c]), people); i.custom_aabb = WorldLod.room(light[c]); lod.add(i, i.custom_aabb, [fine.get(c, light[c])] + WorldLod.people(light[c], [0.5, 0.25]), [FACE] + FOLK)
 ## Who stands at the side is in the way: x, z of everybody whose feet are on the ground and who is not on a bench the table already has.
 static func feet(s: Stage) -> Array: return s.spots.filter(func(p: Variant) -> bool: return _v(p).y < 2.1).map(func(p: Variant) -> Vector2: return Vector2(_v(p).x, _v(p).z))
 static func _v(p: Variant) -> Vector3: return p if p is Vector3 else Vector3(p[0], p[1], p[2])
