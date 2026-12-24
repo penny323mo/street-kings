@@ -15,7 +15,8 @@ var height := 1.8
 static func _load(id: String) -> Dictionary:
 	if cache.has(id): return cache[id]
 	var b := FileAccess.get_file_as_bytes("res://assets/chars/%s.skm" % id)
-	assert(b.slice(0, 4).get_string_from_ascii() == "SKM1")
+	if b.slice(0, 4).get_string_from_ascii() == "SKM2": b = b.slice(8).decompress(b.decode_u32(4), FileAccess.COMPRESSION_DEFLATE)          # packed as a whole (tools/pipeline/skm.py); inside is the plain layout
+	if b.slice(0, 4).get_string_from_ascii() != "SKM1": push_error("assets/chars/%s.skm is neither SKM1 nor SKM2, or it is damaged" % id); return {}
 	var n := b.decode_u32(4)
 	var hd: Dictionary = JSON.parse_string(b.slice(8, 8 + n).get_string_from_utf8())
 	var am := ArrayMesh.new()
