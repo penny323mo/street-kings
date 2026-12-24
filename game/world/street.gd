@@ -10,7 +10,7 @@ const PLAN := {"tapseac": {
 		[-10.2, 12.8, -9.8, 19.5, 4.3, true], [13.0, 12.3, 13.4, 19.5, 4.3, true]],                                              # railings; the camera stays inside as well, the outside of the walls is not built
 	"round": [[-14.5, -5.6, 0.62, 4.0], [16.3, -5.4, 0.62, 4.0], [-14.1, 6.5, 0.62, 4.0], [17.1, 10.5, 0.62, 4.0], [0.0, -2.2, 0.24, 3.4], [-11.6, -6.1, 0.72, 11.0], [11.9, -6.1, 0.72, 11.0]],
 	"area": [-9.8, -7.0, 13.0, 19.4],
-	"spawn": {"": [3.6, 13.2, PI], "court": [3.6, 13.2, PI], "back": [2.0, 17.4, PI]},
+	"spawn": {"": [2.2, 13.4, PI], "court": [2.2, 13.4, PI], "back": [2.0, 17.4, PI]},
 	"crew": [[8.9, 10.9, 0.3], [9.9, 10.5, -0.4], [10.6, 11.4, -1.3]],                                                             # the three who wait for a game: x, z, which way they look
 	"ball": [3.4, 5.6]}}
 const CELL := 3.0

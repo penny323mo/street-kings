@@ -3,7 +3,7 @@ extends MatchView
 ## The picture of the street: everything a match shows (body, ball, ring, sparks) with a camera of its own that stays behind one man. Yaw as everywhere: the way it looks is (sin, cos).
 class Walker extends Animator:             # a man in the street does not follow a ball with his eyes that lies fifty steps away
 	var eye := Vector3.INF
-	func update(m: MatchSim, p: PlayerSim, pos: Vector3, face: float, ball: Vector3, alpha: float, dt: float) -> void: super(m, p, pos, face, eye if eye != Vector3.INF else ball, alpha, dt)
+	func update(m: MatchSim, p: PlayerSim, pos: Vector3, face: float, ball: Vector3, alpha: float, dt: float) -> void: super(m, p, pos, face, StreetView.gaze(pos, eye) if eye != Vector3.INF else ball, alpha, dt)
 const WALK := {"far": 4.5, "up": 0.20, "fov": 50.0, "head": 1.42, "side": 0.34}
 const BALL := {"far": 7.4, "up": 0.36, "fov": 46.0, "head": 1.30, "side": 0.0}
 const SKIN := 0.28                        # the camera keeps this far from a wall
@@ -22,6 +22,8 @@ var talk := 0.0                            # 1 while a question stands at the bo
 var talk_yaw := INF                        # and the camera comes round to where they and he are both seen; INF = nobody talks
 func setup(r: MatchRunner) -> void:
 	super(r); anims[0] = Walker.new(chars[0]); close.render_target_update_mode = SubViewport.UPDATE_DISABLED
+## What the Animator is told to be the ball when he looks at somebody: the same way, but out of reach, or he would stretch his hands out for it.
+static func gaze(from: Vector3, to: Vector3) -> Vector3: var v := Vector3(to.x - from.x, 0, to.z - from.z); return Vector3(from.x, to.y, from.z) + (v.normalized() * maxf(v.length(), 2.6) if v.length() > 0.01 else Vector3(0, 0, 2.6))
 func show_close(_k: String) -> void: pass  # nobody draws the close-up here
 ## A new body on a new spot: the old one would drag its feet there.
 func fresh() -> void: anims[0] = Walker.new(chars[0])

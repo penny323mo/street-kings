@@ -9,6 +9,7 @@ signal map
 const BODY := 0.30                         # half his width against walls
 const EDGE := Rect2(-8.6, -2.4, 17.2, 13.4)          # where the free court holds a player (MatchSim._separate)
 const HINT := 7.0
+const NEAR := 5.4                          # so close the three are looked at
 var who := "lok"
 var place := "tapseac"
 var d := {}
@@ -33,6 +34,7 @@ var put := false                           # he wants to put it down as soon as 
 var held_a := false
 var clock := 0.0
 var hint_t := 0.0
+var fine := false
 var device := "":                          # keys, pad or touch: what he used last. "" = nothing yet, and nothing is explained
 	set(v): if v != device: device = v; hint_t = 0.0
 
@@ -69,12 +71,15 @@ func _crew() -> void:
 		var b := MatchView.blob(0.42); add_child(b); b.position = Vector3(s[0], 0.012, s[1]); crew.append({"model": c, "anim": Animator.new(c), "p": p, "home": float(s[2]), "late": 0.0}); street.add_round(s[0], s[1], 0.34)
 func _crew_step(dt: float) -> void:
 	var p := me(); var near := _crew_far(); var eye := view.chars[0].position + Vector3(0, 1.55, 0)
+	fine = near < (NEAR + 0.6 if fine else NEAR)          # only close by they are drawn like players of a match, and then the crowd behind them is the plain one; further off the ink line is thinner than a pixel
+	for c: Dictionary in crew: c.model.outline(fine and AutoQuality.rung > 1); c.model.mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if fine else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	stage.simple(fine or AutoQuality.rung < 3)
 	for i in crew.size():
-		var c: Dictionary = crew[i]; c.model.outline(near < 9.0 and AutoQuality.rung > 1); c.model.mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if near < 9.0 else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF          # from there the ink line is thinner than a pixel
+		var c: Dictionary = crew[i]
 		var q: PlayerSim = c.p; var to := p.pos - q.pos; var goal: float = Court.yaw(to) if near < 4.2 else c.home; q.face = lerp_angle(q.face, goal, 1.0 - exp(-dt * 4.0)); c.late += dt
 		if near > 14.0 and (Engine.get_process_frames() + i) % 3 != 0: continue          # far away nobody sees the difference
 		var at := Vector3(q.pos.x, 0, q.pos.y); var other: PlayerSim = crew[(i + 1) % crew.size()].p; c.model.transform = Transform3D(Basis(Vector3.UP, q.face), at)
-		c.anim.update(crew_sim, q, at, q.face, eye if near < 7.0 else Vector3(other.pos.x, 1.5, other.pos.y), 1.0, c.late); c.late = 0.0
+		c.anim.update(crew_sim, q, at, q.face, StreetView.gaze(at, eye if near < 7.0 else Vector3(other.pos.x, 1.5, other.pos.y)), 1.0, c.late); c.late = 0.0
 func _crew_far() -> float: return crew.reduce(func(a: float, c: Dictionary) -> float: return minf(a, me().pos.distance_to(c.p.pos)), 99.0)
 
 # ---------------------------------------------------------------- his body, sixty times a second
@@ -146,16 +151,25 @@ func _start(king: bool) -> void: _remember(); d.at = place; play.emit(Journey.cf
 ## The three ask: who they are, how good, what a win brings.
 func ask() -> void:
 	if sheet != null: return
-	var to := Vector2.ZERO; for c: Dictionary in crew: to += (c.p.pos - me().pos) / crew.size()
-	var side := wrapf(view.yaw - Court.yaw(to), -PI, PI); view.talk_yaw = wrapf(Court.yaw(to) + (0.62 if side >= 0.0 else -0.62), -PI, PI)
+	view.talk_yaw = _best_yaw()
 	pad.let_go(); sheet = Control.new(); sheet.mouse_filter = Control.MOUSE_FILTER_IGNORE; ui.add_child(sheet); sheet.size = over.size; sheet.draw.connect(_draw_sheet); var L := [[Wx.s("street.yes"), Wx.brings(d, offer), Kit.TEAL.darkened(0.18), func() -> void: _start(false)]]
 	if Journey.king_ready(d, place, "basketball"): var r := Places.rivals(place, "basketball", [who]); L.append([Wx.s("card.king", [Roster.title(r.king)]), Wx.s("card.king_sub", [Tx.s("level.%d" % r.level), Journey.CROWN]), Kit.RED.darkened(0.12), func() -> void: _start(true)])
 	L.append([Wx.s("street.later"), "", Kit.INK, close_sheet]); var box := _sheet_box(L.size()); var w := (box.size.x - 40.0 - 12.0 * (L.size() - 1)) / L.size(); var i := 0
 	for e: Array in L: var b := SlantButton.make(e[0], e[3], Vector2(w, 76), e[1], e[2]); b.fsize = 24; b.position = Vector2(box.position.x + 20 + i * (w + 12.0), box.end.y - 92); b.size = b.custom_minimum_size; sheet.add_child(b); i += 1
 	if device != "touch": (sheet.get_child(0) as Control).grab_focus()
+## From where all four are seen best: nobody hides another, a wall is not in the back, and the camera does not travel far.
+func _best_yaw() -> float:
+	var at := me().pos; var best := view.yaw; var top := -INF; var all: Array = crew.map(func(c: Dictionary) -> Vector2: return c.p.pos); var mid: Vector2 = (all[0] + all[1] + all[2]) / 3.0 - at; all.append(at)
+	for i in range(-8, 9):
+		var y := Court.yaw(mid) + i * 0.16; var f := Court.dir(y); var o := Vector3(at.x, 1.4, at.y); var room := street.sight(o, o - Vector3(f.x, 0, f.y) * StreetView.WALK.far, 0.26); var cam := at - f * StreetView.WALK.far * room; var gap := 1.0
+		for a in all.size(): for b in range(a + 1, all.size()): gap = minf(gap, absf((all[a] - cam).angle_to(all[b] - cam)))
+		var v := minf(gap, 0.13) * 6.0 + room * 1.2 - absf(wrapf(y - view.yaw, -PI, PI)) * 0.12 - absf(i) * 0.02
+		if v > top: top = v; best = y
+	return wrapf(best, -PI, PI)
 func close_sheet() -> void: if sheet != null: Wx.ping("ui_back", 0.4); sheet.queue_free(); sheet = null; view.talk_yaw = INF
 func _sheet_box(n: int) -> Rect2: var a := Kit.safe(over); var w := minf(420.0 * n, a.size.x - 40.0); return Rect2(a.get_center().x - w / 2, a.end.y - 214, w, 206)
 func _draw_sheet() -> void:
+	if sheet == null: return
 	var n := sheet.get_children().filter(func(c: Node) -> bool: return c is SlantButton).size(); var r := _sheet_box(n); Kit.hold(); Kit.panel(sheet, Rect2(r.position + Vector2(5, 6), r.size), Color(0, 0, 0, 0.28), 0.06); Kit.panel(sheet, r, Color(Kit.INK, 0.94), 0.06)
 	Kit.text(sheet, Wx.s("street.ask"), Vector2(r.position.x + 38, r.position.y + 36), 26, Kit.MIST, null, 0, 0, Kit.INK, r.size.x - 76); Kit.text(sheet, Tx.s("gap").join(offer.away.map(Roster.title)), Vector2(r.position.x + 36, r.position.y + 76), 20, Kit.GOLD, Kit.body, 0, 0, Kit.INK, r.size.x - 72); Kit.flush(sheet)
 

@@ -23,13 +23,16 @@ func _process(_dt: float) -> bool:
 	var s: PackedStringArray = q.pop_front().split(":"); hold = 2
 	match s[0]:
 		"run": left = int(float(s[1]) * 60.0); stick = Vector2(float(s[2]), float(s[3])) if s.size() > 3 else Vector2.ZERO
-		"at": e._stand(Vector2(float(s[1]), float(s[2])), deg_to_rad(float(s[3])), deg_to_rad(float(s[3]))); left = 20
+		"at": e.close_sheet(); e._stand(Vector2(float(s[1]), float(s[2])), deg_to_rad(float(s[3])), deg_to_rad(float(s[3]))); left = 20
 		"look": e.view.yaw = deg_to_rad(float(s[1])); e.view.pitch = float(s[2]); e.view.jump(); hold = 3
 		"act": e.act(); hold = 3
 		"dev": e.device = s[1]
 		"shoot": e.touch.held[5] = {"b": "shoot", "o": Vector2.ZERO, "used": false, "ball": true, "age": 0}; trig = int(s[1]); left = trig + 1
 		"hide":
 			match s[1]:
+				"crewshadow": for c: Dictionary in e.crew: c.model.mesh.cast_shadow = 0
+				"meshadow": e.view.chars[0].mesh.cast_shadow = 0
+				"outline": for c: Dictionary in e.crew: c.model.outline(false)
 				"crew": for c: Dictionary in e.crew: c.model.visible = false
 				"crowd": e.stage.people.visible = false
 				"me": e.view.chars[0].scale = Vector3.ZERO

@@ -82,6 +82,15 @@ func _all() -> void:
 		await tap(button(Wx.s("street.later")).get_global_rect().get_center()); ok(e.sheet == null, "%s: later" % wh); await tap(e.over.get_child(0).get_global_rect().get_center()); ok(got.size() == 2 and got[1][0] == "map", "%s: the map button" % wh)
 		var s := e.state(); ok(d.street.has("tapseac") and d.street.tapseac == s, "where he stood is not in the journey"); await make(JSON.parse_string(JSON.stringify(d))); ok(e.me().pos.distance_to(Vector2(s.x, s.z)) < 0.02 and absf(e.view.yaw - float(s.yaw)) < 0.02, "he comes back to %s, not to %s" % [e.me().pos, s])
 	for s: Variant in [{}, {"x": 1.0}, {"x": 0.0, "z": -5.0, "face": 0.0, "yaw": 0.0}, {"x": NAN, "z": 3.0, "face": 0.0, "yaw": 0.0}, {"x": 500.0, "z": 3.0, "face": 0.0, "yaw": 0.0}, {"x": "a", "z": 3.0, "face": 0.0, "yaw": 0.0}]: ok(not e.restore(s), "restored to %s" % [s])
+	# the question: from wherever he asks, the four are seen side by side and not behind the card
+	await make(Journey.fresh("lok")); var hidden := 0; var low := 0; var asked := 0
+	for i in 24:
+		var q := e.street.push(Vector2(9.8, 10.9) + Vector2.from_angle(TAU * i / 24.0) * 1.9, Explore.BODY); if q.x > 10.0 and q.y < 10.0: continue
+		e._stand(q, 0.0, TAU * i / 7.0); go(0.1); if e.near().get("icon", "") != "talk": continue
+		e.act(); go(2.0); asked += 1; var heads := []; for m: CharModel in [e.view.chars[0], e.crew[0].model, e.crew[1].model, e.crew[2].model]: var s := e.view.cam.unproject_position(m.position + Vector3(0, 1.5, 0)); heads.append(s); low += int(s.y > e._sheet_box(2).position.y or s.y < 20.0 or s.x < 20.0 or s.x > e.over.size.x - 20.0)
+		for a in 4: for b in range(a + 1, 4): hidden += int(absf(heads[a].x - heads[b].x) < 22.0)
+		e.close_sheet()
+	ok(asked > 12 and low == 0, "asked from %d spots, %d heads outside or behind the card" % [asked, low]); ok(hidden <= asked / 4, "%d pairs of heads lie on each other in %d questions" % [hidden, asked])
 	# the words on a phone
 	root.size = Vector2i(844, 390); Kit.side = 47.0
 	for l: String in Tx.LANGS:
