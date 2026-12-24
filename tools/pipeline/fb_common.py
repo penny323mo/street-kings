@@ -10,7 +10,7 @@ def measures():
     t = open(D + '/../../game/fb/sim/fb_pitch.gd', encoding='utf8').read(); return {k: float(v) for k, v in re.findall(r'^const (HALF_L|HALF_W|GOAL_W|GOAL_H|GOAL_D|POST|BOARD_H|CAGE_H|R) := ([\d.]+)', t, re.M)}
 M = measures(); HL, HW, GW, GH, GD, BH, CH = (M[k] for k in ('HALF_L', 'HALF_W', 'GOAL_W', 'GOAL_H', 'GOAL_D', 'BOARD_H', 'CAGE_H'))
 def key(id_):                                                         # where the light of a pitch comes from: read from FbStage as well, so walls, painted shadows and players have one sun
-    t = open(D + '/../../game/fb/view/stage/fb_stage.gd', encoding='utf8').read(); t = t[t.index(f'"{id_}": {{"name"'):]; t = t[:t.index('"steel"')]; k = re.search(r'"key": Vector3\(([^)]*)\)', t); v = np.array([float(x) for x in k[1].split(',')]) if k else np.array(E.SUN, 'f8'); return v / np.linalg.norm(v)
+    t = open(D + '/../../game/fb/view/stage/fb_stage.gd', encoding='utf8').read(); t = t[t.index('const PITCHES'):]; t = t[t.index(f'"{id_}": {{'):]; t = t[:t.index('"steel"')]; k = re.search(r'"key": Vector3\(([^)]*)\)', t); v = np.array([float(x) for x in k[1].split(',')]) if k else np.array(E.SUN, 'f8'); return v / np.linalg.norm(v)
 EDGE = 2.0                                                           # the floor picture goes that far beyond the boards; FbStage.EDGE is the same number and tests/fb_stage.gd compares them
 font = lambda s, w=800: (lambda f: (f.set_variation_by_axes([w]), f)[1])(ImageFont.truetype(E.FONT, s))
 def noise(shape, p, seed, lo=1., sx=1., sy=1.):                      # smooth noise with mean 0 and deviation 1; a larger p is softer
