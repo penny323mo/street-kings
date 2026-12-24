@@ -571,11 +571,20 @@ func _clear(p: PlayerSim, pos: Vector3) -> void:
 		var f := 15 if k == 0 else 18; var was: Vector3 = drawn[k]
 		if not p.air and beside[k] != Vector3.INF and not p.act in [Act.FALL, Act.STUMBLE] and fdt > 0.0:
 			var go: Vector3 = gp[f] - pos - beside[k]; var most := ((4.5 if p.act == Act.SPIN else FLICK) + 1.6 * p.vel.length()) * fdt
-			if go.length() > most: var to: Vector3 = pos + beside[k] + go * (most / go.length()); to.y = maxf(to.y, pos.y + model.ankle); var shin := g[f - 1]; _ik(L_LEG if k == 0 else R_LEG, to, 1.0, Vector3.DOWN); if to.y > pos.y + model.ankle + 0.03: g[f] = g[f - 1] * shin.inverse() * g[f]          # the foot turns with the shin
+			if go.length() > most:
+				var to: Vector3 = pos + beside[k] + go * (most / go.length()); to.y = maxf(to.y, pos.y + model.ankle); var shin := g[f - 1]
+				if p.act == Act.SPIN: _knee_front(k, to)
+				_ik(L_LEG if k == 0 else R_LEG, to, 1.0, Vector3.DOWN); if to.y > pos.y + model.ankle + 0.03: g[f] = g[f - 1] * shin.inverse() * g[f]          # the foot turns with the shin
 		if not p.air and was != Vector3.INF and not (gait.on or slide.on or steps.on or foot.on) and p.act != Act.FALL:
 			var soon := p.act in [Act.BLOCK, Act.REBOUND]; var need := 0.055 * smoothstep(0.006 if soon else 0.025, 0.03 if soon else 0.08, Vector2(gp[f].x - was.x, gp[f].z - was.z).length()); var y := gp[f].y - pos.y - model.ankle
 			if y < need: _ik(L_LEG if k == 0 else R_LEG, gp[f] + Vector3.UP * (need - y), 1.0, Vector3.DOWN)
 		drawn[k] = gp[f]; beside[k] = gp[f] - pos
+
+## The body turns quicker than the foot may follow: the knee stays before the hip, or it folds the wrong way.
+func _knee_front(k: int, to: Vector3) -> void:
+	var a: int = L_LEG if k == 0 else R_LEG; var u := (to - gp[a]).normalized(); var n := Joints._neutral(g[0], u); var e := gp[a + 1] - gp[a]; var f := e - u * e.dot(u)
+	if f.length() < 0.02: return
+	var by := n.signed_angle_to(f, u); gp[a + 1] = gp[a] + e.rotated(u, clampf(by, -0.70, 0.70) - by)
 
 ## The recorded pivot of a spin takes one foot through the other knee, at the crossing and again when he steps out: there both feet go a little wider.
 var part := 0.0
