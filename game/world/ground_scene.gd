@@ -14,6 +14,7 @@ func build(s: Stage, place: String) -> StreetScene:
 	var sg := StandardMaterial3D.new(); sg.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; sg.albedo_texture = load(DIR + "ground_signs.jpg"); if night: sg.albedo_color = Color(NIGHT, NIGHT, NIGHT)
 	var f := DIR + "ground_%s.stg" % place
 	if FileAccess.file_exists(f): var m := Stage._mesh(f); for k: String in ["solid", "live", "signs", "fence"]: if m.has(k): _add(m[k], {"solid": walls, "live": s.live_mat, "signs": sg, "fence": fe}[k])
+	var beyond := FarSide.build(P.get("make", [])); if beyond != null: _add(beyond, walls).name = "Beyond"
 	_pieces(P.get("make", []), walls, night); for c in s.get_children(): if c is MeshInstance3D and c.material_override == s.live_mat: c.mesh = _bare(c.mesh, P.make.filter(func(q: Array) -> bool: return q[0] == "tree"))
 	if s is FbStage and P.has("cage"): GateCage.put_into(s, int(P.gate)); toy = CageBall.make(P.cage); if toy != null: add_child(toy)
 	return self
