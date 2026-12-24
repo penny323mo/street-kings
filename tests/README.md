@@ -46,6 +46,7 @@
 | `sim_stats.py`、`ai_ladder.py`、`balance.py` | AI 對 AI：完場率、難度階梯、分隊及戰術平衡（SIMULATED） |
 | `world_flow.gd` | 澳門地圖在遊戲內的整個流程（CR-050）：選單、揀角色、地圖、比賽、結果、返回地圖、每名角色各自的進度、舊存檔和損壞的存檔 |
 | `world_map.gd`、`world_places.gd`、`world_text.gd` | 地圖的走法和按鈕、十二個地點的資料、兩種語言的文字和位置 |
+| `team_kits.gd` | 隊衫（CR-052）：有對手時同隊同色、兩隊一明一暗、色弱的人也分得到、號碼看得清、膚色和頭髮不變、練習時穿自己的球衣 |
 | `lighter.gd` | 遠處用較輕的身體和影子（CR-051）：每名角色都有、頭部不減、六人的三角形上限、近鏡用完整身體、空氣感不影響球場；`fb_make_lods.gd` 在角色模型改動後重新製作 |
 | `mutants.py` | 在副本植入缺陷，確認測試會捉到 |
 | `assets.py`、`docs.py`、`web.mjs` | 素材授權及雜湊、文件追蹤、Web 載入器 |
