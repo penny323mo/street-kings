@@ -1,11 +1,11 @@
 extends SceneTree
 ## CR-055: names of team-mates outside the picture. godot --headless --path game -s ../tests/away_tags.gd ; exit 1 on failure.
-## A1 wherever he is, the tag stands inside the free zone and beside the buttons, for both hands and three screens. A2 in matches: a tag for each team-mate outside the picture while my team attacks, none for one inside, none in defence, never for an opponent. A3 the arrow points to him. A4 tags do not jump.
+## A1 wherever he is, the tag stands inside the free zone and beside the buttons, always at the edge, for both hands and three screens. A2 in matches: a tag for each team-mate outside the picture while my team attacks, none for one inside, none in defence, never for an opponent. A3 the arrow points to him. A4 tags do not jump.
 var bad := 0
 func ok(c: bool, n: String, s := "") -> void: print("%s %s  %s" % ["PASS" if c else "FAIL", n, s]); bad += int(not c)
 func _initialize() -> void: _go.call_deferred()
 func _go() -> void:
-	SaveGame.path = "user://test_away.json"; var rng := RandomNumberGenerator.new(); rng.seed = 55; var outside := []; var under := []; var n := 0; var touch := TouchControls.new(); var hud := Hud.new(); root.add_child(hud); root.add_child(touch); hud.touch = touch
+	SaveGame.path = "user://test_away.json"; var rng := RandomNumberGenerator.new(); rng.seed = 55; var outside := []; var under := []; var inland := []; var n := 0; var touch := TouchControls.new(); var hud := Hud.new(); root.add_child(hud); root.add_child(touch); hud.touch = touch
 	for sz: Vector2i in [Vector2i(1688, 780), Vector2i(2000, 1406), Vector2i(1280, 720)]:
 		root.size = sz; await process_frame; await process_frame; var full := hud.get_viewport_rect()
 		for flip in [false, true]:
@@ -14,8 +14,9 @@ func _go() -> void:
 				var q := full.get_center() + Vector2.from_angle(rng.randf() * TAU) * rng.randf_range(0.5, 2.5) * full.size.x * 0.5; if full.has_point(q): continue
 				var w := rng.randf_range(40.0, 130.0); var p := AwayTags.place(q, w, zone, keep); var h := Vector2(w / 2.0 + AwayTags.TIP, AwayTags.TALL + AwayTags.TIP); n += 1
 				if not zone.grow(0.5).encloses(Rect2(p - h, h * 2.0)): outside.append([sz, flip, q, p])
+				var z := zone.grow_individual(-h.x, -h.y, -h.x, -h.y); if z.grow(-0.5).has_point(p): inland.append([sz, flip, q, p])
 				for c: Array in keep: if ((c[0] as Vector2).clamp(p - h, p + h) - c[0]).length() < c[1] - 0.5: under.append([sz, flip, q, p, c])
-	ok(n > 5000 and outside.is_empty(), "A1 inside the free zone", "%d places, outside %s" % [n, str(outside.slice(0, 2))]); ok(under.is_empty(), "A1 beside the buttons", "%d under a button %s" % [under.size(), str(under.slice(0, 2))]); touch.flip = false
+	ok(n > 5000 and outside.is_empty(), "A1 inside the free zone", "%d places, outside %s" % [n, str(outside.slice(0, 2))]); ok(under.is_empty(), "A1 beside the buttons", "%d under a button %s" % [under.size(), str(under.slice(0, 2))]); ok(inland.is_empty(), "A1 always at the edge, never further in where it would name somebody else", "%d %s" % [inland.size(), str(inland.slice(0, 2))]); touch.flip = false
 	root.size = Vector2i(1688, 780); await process_frame; var missing := 0; var extra := 0; var defence := 0; var foe := 0; var wrong := 0; var jump := 0.0; var some := 0; var total := 0; var need := 0; var faces := 0; var over := 0; var stick := Vector2.ZERO
 	for sd in 6:
 		var run := MatchRunner.new(); root.add_child(run); run.set_physics_process(false); run.start([Roster.LIST[sd], Roster.LIST[(sd + 2) % 6], Roster.LIST[(sd + 4) % 6]], [Roster.LIST[1], Roster.LIST[3], Roster.LIST[5]], [3, 3, 3, 3, 3, 3], sd + 11, {"human": 0}); run.human_input = func(it: Intent) -> void: it.clear(); it.move = stick

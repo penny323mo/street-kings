@@ -40,7 +40,7 @@
 | `hype.gd` | 氣勢及街頭規則（CR-028 G1、G2）：重複遞減、不影響射球、每條規則的分數、AI 有否遵守、標準模式不變 |
 | `arc.gd` | 一場波的起承轉合（CR-029）：場長及舊存檔、賽點、絕殺慢鏡、完場重播與原賽逐 tick 相同、一按跳過、結果先存檔 |
 | `combo.gd` | 花式接射波、接上籃是否連貫（CR-029 D3）：11 款花式，經真人觸控輸入 |
-| `anatomy.py`、`anatomy.gd` | 逐幀檢查關節角度、手臂及球有沒有穿過身體（CR-027）；四個種子並行，`seconds=` 設定每個種子的秒數 |
+| `anatomy.py`、`anatomy.gd` | 逐幀檢查關節角度、手臂及球有沒有穿過身體（CR-027）；四個種子並行，`seconds=` 設定每個種子的秒數，`from=` 換另一組種子 |
 | `accept_ai.py`、`accept_ai.gd` | 電腦判斷、擋拆、協防、性格、默契及花式攻防的驗收（SIMULATED）；各部分並行，`matches=` 設定 006 場數 |
 | `dribble_hand.gd` | 運球的手：轉向後用對手、球不在對手一邊、不會亂換（CR-049）；`-- seed 秒數` |
 | `sim_stats.py`、`ai_ladder.py`、`balance.py` | AI 對 AI：完場率、難度階梯、分隊及戰術平衡（SIMULATED） |
