@@ -72,12 +72,13 @@ static func _pin(q: Place, pos: Vector3, here: Vector3) -> void:
 func stands(k: int) -> bool: var l: Array = feet[k]; return not l.is_empty() and (l[i[k]] as Place).rest
 
 ## The body at the time now: 15 numbers, smooth through its keys.
-func pose_at(now: float) -> Array:
-	var x := now - T; var n := body.size(); var out := []
+func pose_at(now: float) -> Array: return sample(body, now - T)
+static func sample(rows: Array, x: float) -> Array:
+	var n := rows.size(); var out := []
 	if n == 0: return out
 	var j := 0
-	while j < n - 2 and x > body[j + 1][0]: j += 1
-	var a: Array = body[j]; var b: Array = body[mini(j + 1, n - 1)]; var z: Array = body[maxi(j - 1, 0)]; var c: Array = body[mini(j + 2, n - 1)]; var d := maxf(b[0] - a[0], 0.001); var u := clampf((x - a[0]) / d, 0.0, 1.0); var u2 := u * u; var u3 := u2 * u
+	while j < n - 2 and x > rows[j + 1][0]: j += 1
+	var a: Array = rows[j]; var b: Array = rows[mini(j + 1, n - 1)]; var z: Array = rows[maxi(j - 1, 0)]; var c: Array = rows[mini(j + 2, n - 1)]; var d := maxf(b[0] - a[0], 0.001); var u := clampf((x - a[0]) / d, 0.0, 1.0); var u2 := u * u; var u3 := u2 * u
 	for m in range(1, a.size()):
 		var s0: float = (b[m] - z[m]) / maxf(b[0] - z[0], 0.001) * d if j > 0 else 0.0; var s1: float = (c[m] - a[m]) / maxf(c[0] - a[0], 0.001) * d if j + 2 < n else 0.0
 		out.append(a[m] * (2.0 * u3 - 3.0 * u2 + 1.0) + s0 * (u3 - 2.0 * u2 + u) + b[m] * (3.0 * u2 - 2.0 * u3) + s1 * (u3 - u2))

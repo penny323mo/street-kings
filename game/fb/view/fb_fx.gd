@@ -3,7 +3,6 @@ extends Fx
 ## What football looks like at the moment it happens (FB-CAM-01). The same pieces as in basketball (Pop, ribbon, focus lines), other events.
 const FLOOR_DUST := Color(0.92, 0.88, 0.80, 0.62)
 const HARD := 0.55                           # power from which a shot leaves a ribbon
-const SIGN := {"phantom": Color("7de3ff"), "rain": Color("ffd257"), "bull": Color("ff6a3d"), "sky": Color("b79bff"), "gift": Color("6ff0b4"), "quake": Color("ffa52e")}
 var slide_t := 0.0
 func dust(at: Vector3, n: int, speed: float, size: float, dir := Vector3.ZERO) -> void:          # the football grounds are none of the three courts Fx knows
 	if not on: return
@@ -34,8 +33,6 @@ func play(e: Dictionary, sim: FbSim, b: Vector3, chars: Array) -> void:
 		"FALL": dust(man, 8, 1.7, 0.22)
 		"STUMBLE": dust(man, 4, 1.4, 0.17)
 		"GOAL": tr_left = 0.0; goal(b, int(e.get("team", 0)))
-		"ULT":
-			var c: Color = SIGN.get(e.get("kind", ""), Kit.GOLD); var f := Vector3(man.x, 0.03, man.z); ring(f, c, 1.7); ring(f, Color.WHITE, 1.0); rays(f + Vector3(0, 1.1, 0), 24, 0.7, 0.6, 7.0, 0.024, [c, Color.WHITE], 0.45); glow(f + Vector3(0, 1.0, 0), 1.5, Color(c, 0.8), 0.5); dust(f, 10, 3.0, 0.28)
 func _kick(b: Vector3, to: Vector3, p: float) -> void:          # the crack of a foot on a ball: a star, and short lines the way it goes
 	halo(b, Color(1, 1, 1, 0.55 + 0.4 * p), 0.24 + 0.30 * p, 0.20); if p > 0.45: bang(b - to * 0.05, 0.20 + 0.22 * p, Color(1.0, 0.86, 0.40), 0.20)
 	for i in int(4 + p * 8.0): var o := Vector3(randfn(0, 0.09), randfn(0, 0.09), randfn(0, 0.09)); line(b + o, -to * (0.07 + 0.12 * p), to * (3.0 + 6.0 * p) * randf_range(0.6, 1.1), 0.010, Color(1, 1, 1, 0.85), 0.14 + 0.06 * randf())

@@ -1,0 +1,106 @@
+class_name FbUlts
+extends RefCounted
+## What the signature moves look like while they run (FB-CAM-01). One picture for each, that says what it does, and the same person keeps his picture from the basketball side: Lok leaves images of himself, Imani has wings, the floor breaks under Bao.
+## Reads only p.ult (ticks left), p.data.fb.ult and the event ULT; nothing here changes the match.
+const COL := {"phantom": Color("7de3ff"), "bend": Color("ff7ad9"), "iron": Color("8fbcf0"), "sky": Color("b79bff"), "tide": Color("3fb8ff"), "quake": Color("ffa52e")}
+const SECOND := {"phantom": Color("a06bff"), "bend": Color("ffd257"), "iron": Color("ffb040"), "sky": Color.WHITE, "tide": Color("bff4ff"), "quake": Color("d9541e")}
+const FLOOR := 0.03
+const GHOST_GAP := 0.95                      # m between two images: apart enough to be seen as figures
+const GHOST_LIFE := 0.50
+var fx: FbFx
+var ghosts := Ghosts.new()                   # the pool of the basketball side; it is told here when to leave one
+var t := 0.0
+var beat := 0.0
+var last := {}                               # player -> place where he left the last image, crack or wave
+var foot := {}                               # player -> which foot was down last
+var shot := ""                               # the ult of the man who has just kicked the ball: it flies with his mark
+var shot_t := 0.0
+var turn := 0
+var lit := {}                                # whose edges shine in the colour of his ult
+var rim_ := Color.WHITE                      # the light of the place, for afterwards
+static func kind(p: FbPlayer) -> String: return p.data.get("fb", {}).get("ult", "") if p.ult > 0 else ""
+
+func event(e: Dictionary, sim: FbSim, b: Vector3, chars: Array) -> void:
+	if not fx.on: return
+	var id: int = e.get("id", -1); if id < 0 or id >= sim.players.size():
+		if e.type in ["GOAL", "KICKOFF", "OUT", "NET"]: shot = ""
+		return
+	var p := sim.players[id]; var k := kind(p) if e.type != "ULT" else String(e.get("kind", p.data.get("fb", {}).get("ult", ""))); var at: Vector3 = (chars[id] as Node3D).position
+	match e.type as String:
+		"ULT": if COL.has(k): start(at, k)
+		"SHOT", "PASS":
+			shot = k; shot_t = 0.0; if k == "": return
+			var v := sim.ball.vel; var to := v.normalized() if v.length() > 0.5 else Vector3.RIGHT; var c: Color = COL[k]
+			match k:
+				"quake": if e.type == "SHOT": _cracks(b, 9, 1.9, to); fx.ring(Vector3(b.x, FLOOR, b.z), c, 1.8); fx.dust(b, 12, 3.4, 0.30); fx.ribbon(Color(c, 0.78), 0.15, 20, 1.6); fx.lines_to(b, 0.7, 0.30, c.lerp(Color.WHITE, 0.4))
+				"bend": fx.ribbon(Color(c, 0.80), 0.10, 34, 2.4); fx.slash(b, 0.55, c)
+				"tide": fx.ribbon(Color(c, 0.75), 0.12, 26, 2.0); for i in 3: fx.ring(Vector3(b.x, FLOOR, b.z), c if i % 2 == 0 else SECOND[k], 0.6 + 0.45 * i)
+				_: fx.ribbon(Color(c, 0.65), 0.085, 18, 1.4)
+		"TACKLE", "SLIDE", "BLOCK", "STEAL", "INTERCEPT":
+			shot = ""; if k == "iron" and e.get("ok", true): _sparks(b, 18, Vector3.UP); fx.bang(b, 0.62, COL.iron); fx.ring(Vector3(at.x, FLOOR, at.z), COL.iron, 1.5)
+		"TOUCH", "TRAP", "GOAL", "NET": shot = ""
+
+## The moment it begins: the same shape for all (a column of light and two rings), and then its own sign.
+func start(at: Vector3, k: String) -> void:
+	var c: Color = COL[k]; var d: Color = SECOND[k]; var f := Vector3(at.x, FLOOR, at.z)
+	for i in 30: var a := TAU * i / 30.0; var r := randf_range(0.40, 0.75); fx.line(f + Vector3(cos(a) * r, 0.2, sin(a) * r), Vector3(0, randf_range(0.25, 0.6), 0), Vector3(0, randf_range(3.5, 7.5), 0), 0.016, c if i % 3 else Color.WHITE, randf_range(0.35, 0.6), randf() * 0.12)
+	fx.ring(f, c, 1.9); fx.ring(f, d, 1.1); fx.glow(f + Vector3(0, 1.0, 0), 1.5, Color(c, 0.75), 0.5); fx.dust(f, 9, 3.0, 0.26)
+	match k:
+		"quake": _cracks(f, 11, 2.5); fx.dust(f, 14, 4.6, 0.40)
+		"iron": _sparks(f + Vector3(0, 0.2, 0), 26, Vector3.UP)
+		"tide": for i in 4: fx.ring(f, c if i % 2 else d, 1.2 + 0.7 * i)
+		"bend": for i in 3: fx.slash(f + Vector3(0, 0.45 + 0.40 * i, 0), 0.62, c if i % 2 == 0 else d, false, 0.34 + 0.06 * i)
+
+## Jagged cracks run out over the floor and stay for a moment; towards: they go mostly that way.
+func _cracks(at: Vector3, n: int, len_: float, towards := Vector3.ZERO) -> void:
+	for i in n:
+		var a := TAU * (i + randf() * 0.6) / n if towards == Vector3.ZERO else atan2(towards.z, towards.x) + randf_range(-0.9, 0.9); var p := Vector2(at.x, at.z) + Vector2.from_angle(a) * 0.18; var l := len_ * randf_range(0.6, 1.0) / 4.0
+		for j in 4:
+			a += randf_range(-0.55, 0.55); var q := p + Vector2.from_angle(a) * l; var c := (p + q) * 0.5; var d := (q - p) * 0.55; fx.line(Vector3(c.x, FLOOR, c.y), Vector3(d.x, 0, d.y), Vector3.ZERO, 0.052 - 0.009 * j, COL.quake if j % 2 == 0 else SECOND.quake, 1.5, 0.03 * j); p = q
+func _sparks(at: Vector3, n: int, up: Vector3) -> void:
+	for i in n: var a := randf() * TAU; var o := (Vector3(cos(a), 0, sin(a)) * randf_range(0.5, 1.0) + up * randf_range(0.2, 0.9)).normalized(); fx.line(at + o * 0.10, o * 0.12, o * randf_range(2.5, 5.0) + Vector3(0, 0.6, 0), 0.022, SECOND.iron if i % 3 else Color.WHITE, randf_range(0.18, 0.34))
+
+## Once a frame. anims: where feet and head are drawn.
+func step(sim: FbSim, chars: Array, anims: Array, b: Vector3, dt: float) -> void:
+	ghosts.on = fx.on; ghosts.step(dt); if not fx.on or dt <= 0.0: return
+	t += dt; beat += dt; shot_t += dt; var tick := beat > 0.045; if tick: beat = 0.0
+	if shot != "": _ball(sim, b, tick)
+	for p: FbPlayer in sim.players:
+		var k := kind(p); if lit.get(p.id, "") != k: lit[p.id] = k; (chars[p.id] as CharModel).rim(COL.get(k, rim_), 1.9 if COL.has(k) else 0.75)
+		if not COL.has(k): last.erase(p.id); foot.erase(p.id); continue
+		var c: CharModel = chars[p.id]; var an: FbAnimator = anims[p.id]; var at := c.position; var f := Vector3(sin(c.rotation.y), 0, cos(c.rotation.y)); var r := Vector3(-f.z, 0, f.x); var col: Color = COL[k]; var two: Color = SECOND[k]; var sp := p.vel.length(); var way := Vector3(p.vel.x, 0, p.vel.y) / maxf(sp, 0.01); var hs := c.height / 1.85
+		var was: Vector3 = last.get(p.id, at + Vector3(9, 0, 0)); var far := at.distance_to(was); var down := -1          # a foot that has just come down
+		for q in 2: var y: float = an.gp[15 if q == 0 else 18].y - at.y; if y < c.ankle + 0.035 and foot.get(p.id, -1) != q and an.gp[18 if q == 0 else 15].y - at.y > y + 0.02: down = q
+		if down >= 0: foot[p.id] = down
+		var sole := an.gp[15 if down <= 0 else 18]; sole.y = FLOOR; var v := Vector3(p.vel.x, 0, p.vel.y); var frame := maxf(dt * 1.5, 0.02)
+		if tick: var a := randf() * TAU; fx.line(at + Vector3(cos(a) * 0.48, 0.15, sin(a) * 0.48), Vector3(0, 0.17, 0), v * 0.9 + Vector3(0, randf_range(1.2, 2.4), 0), 0.022, col if randf() < 0.7 else two, 0.45)          # it rises from him as long as it lasts
+		match k:
+			"phantom":                             # he is already gone from where you see him
+				if far > GHOST_GAP: turn += 1; ghosts.leave(c, col.lerp(two, 0.65 * float(turn % 2)), GHOST_LIFE, 0.85); last[p.id] = at
+				if tick and sp > 3.0: fx.line(at + Vector3(0, randf_range(0.3, 1.5) * hs, 0) - way * 0.35, -way * 0.32, -way * 0.8, 0.014, col, 0.24)
+			"bend":                                # everything about him goes in curves: two half moons turn round his feet and round the ball while it is his
+				if tick: var mine: bool = sim.owner == p.id; var mid := b if mine else at; var rad := 0.46 if mine else 0.88; turn += 1; for i in 2: fx.pop.add(Pop.K.SLASH, Vector3(mid.x, 0.07 + 0.10 * i, mid.z) + v * 0.02, rad, rad * 1.06, 0.13, col if i else two, v, 0.0, true, t * 13.0 + PI * i)
+			"iron":                                # a bent shield in front of his chest and sparks where his feet strike the ground
+				for i in 5: var a := lerpf(-1.05, 1.05, i / 4.0); var o := (f * cos(a) + r * sin(a)) * 0.68 * hs; fx.still(at + o + Vector3(0, (0.95 - 0.06 * absf(a)) * hs, 0), Vector3(0, 0.50 * hs * (1.0 - 0.30 * absf(a)), 0), 0.17, Color(col if i % 2 == 0 else Color.WHITE, 0.80 + 0.15 * sin(t * 6.0 + i)), frame)
+				if down >= 0 and sp > 1.2: _sparks(sole, 7, Vector3.UP * 0.5)
+			"sky":                                 # wings: folded while he runs, spread in the air
+				var open := 1.0 if p.air else 0.62; var flap := sin(t * (7.0 if p.air else 11.0)) * 0.20; var back := at + Vector3(0, c.height * 0.76 + (an.gp[0].y - at.y - model_hip(c)), 0) - f * 0.14
+				for s: float in [-1.0, 1.0]:
+					for i in 5: var a := lerpf(1.10, -0.30, i / 4.0) + flap; var d := (r * s * cos(a) * open + Vector3.UP * sin(a) - f * 0.35 * (1.6 - open)).normalized(); var l := lerpf(0.88, 0.46, i / 4.0) * lerpf(0.55, 1.0, open) * hs; fx.still(back + r * s * 0.10 + d * l, d * l, 0.125, Color(col, 0.88) if i % 2 else Color(1, 1, 1, 0.80), frame)
+				if down >= 0 and sp > 3.0: fx.ring(sole, Color(col, 0.7), 0.42)
+			"tide":                                # rings go out from every step as on water, and a wave runs over the floor to each of his own
+				if down >= 0: fx.ring(sole, col, 0.75); fx.ring(sole, Color(two, 0.7), 0.42)
+				if tick: for m: FbPlayer in sim.players: if m.team == p.team and m.id != p.id: var o: Vector3 = (chars[m.id] as Node3D).position; var go := o - at; go.y = 0.0; var u := fposmod(t * 1.1 + m.id * 0.37, 1.0); var q := at + go * u; var ac := Vector3(-go.z, 0, go.x).normalized(); fx.line(Vector3(q.x, FLOOR, q.z) + ac * 0.10 * sin(t * 16.0), go.normalized() * minf(0.45, go.length() * 0.2), go * 0.35, 0.060, Color(col if m.id % 2 else two, 0.8), 0.42)
+			"quake":                               # the floor gives way under every step
+				if down >= 0 and sp > 1.0: _cracks(sole, 3, 0.75); fx.dust(sole, 3, 1.7, 0.20)
+## The ball while it flies with a mark.
+func _ball(sim: FbSim, b: Vector3, tick: bool) -> void:
+	var v := sim.ball.vel; if shot_t > 2.6 or sim.owner >= 0 and shot_t > 0.2 or v.length() < 2.0 and shot_t > 0.2: shot = ""; return
+	if not tick or shot == "": return
+	var to := v.normalized(); var a1 := to.cross(Vector3.UP).normalized() if absf(to.y) < 0.95 else Vector3.RIGHT; var a2 := a1.cross(to); var c: Color = COL[shot]; var d: Color = SECOND[shot]
+	match shot:
+		"bend": for i in 2: var a := t * 20.0 + PI * i; var o := a1 * cos(a) + a2 * sin(a); fx.line(b + o * 0.24, (-a1 * sin(a) + a2 * cos(a)) * 0.15 - to * 0.10, Vector3.ZERO, 0.032, c if i else d, 0.42)          # a screw round its path
+		"quake": for i in 3: var a := randf() * TAU; var o := a1 * cos(a) + a2 * sin(a); fx.line(b + o * 0.13, -to * 0.24, -to * 1.5 + o * 0.8, 0.045, c if i else d, 0.28)
+		"tide": if b.y < 0.6: fx.ring(Vector3(b.x, FLOOR, b.z), Color(c, 0.7), 0.45)
+		_: fx.line(b - to * 0.2, -to * 0.22, Vector3.ZERO, 0.022, c, 0.26)
+static func model_hip(c: CharModel) -> float: return c.hip
