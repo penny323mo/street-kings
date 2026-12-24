@@ -68,6 +68,7 @@ part accsim "$G" --headless --path game -s ../tests/accept_sim.gd -- only=core00
 for n in 1 2 3 4; do part accpass$n "$G" --headless --path game -s ../tests/accept_sim.gd -- only=phys004 share=$n; done
 for n in 004 005 006b 006c 013 014; do part ai$n "$G" --headless --path game -s ../tests/accept_ai.gd -- part=$n; done
 for n in 1 2 3; do part open$n "$G" --headless --path game -s ../tests/open_looks.gd -- $n; done
+part away "$G" --headless --path game -s ../tests/away_tags.gd
 part assets python3 tests/assets.py
 part docs python3 tests/docs.py
 for n in 1 2 3; do part sim$n python3 tests/sim_stats.py matches=120 jobs=4 n=$n seed=$((n * 31)); done

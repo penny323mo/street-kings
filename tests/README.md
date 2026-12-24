@@ -57,6 +57,7 @@
 | `world_street.gd` | 塔石街道：碰撞、鏡頭、拿球、找人開賽、街坊、手指和手掣操作 |
 | `world_weight.gd`、`world_horizon.gd` | 街道的畫面負擔（每個視角最多 220,000 個三角形、80 次繪製）和街尾有沒有露出天空。要開視窗，所以不在 `all.sh`；足球版本發佈前由人手執行：`godot --path game --rendering-method gl_compatibility --resolution 844x390 -s ../tests/world_weight.gd -- 0/2`（再執行 `1/2`） |
 | `world_journey.gd` | 名聲、皇冠、開放地點、小故事和造型的規則 |
+| `away_tags.gd` | 出了畫面的隊友（CR-055）：名牌在畫面內、不遮按鈕、進攻時才有、箭嘴方向正確、大招特寫時沒有標記 |
 | `loader.mjs` | 網絡差時的載入（CR-054）：慢速、中途停頓、斷線、離開再回來、換新版本、損壞或缺少的部分、舊瀏覽器和不能儲存的瀏覽器 |
 | `lighter.gd` | 遠處用較輕的身體和影子（CR-051）：每名角色都有、頭部不減、六人的三角形上限、近鏡用完整身體、空氣感不影響球場；`fb_make_lods.gd` 在角色模型改動後重新製作 |
 | `mutants.py` | 在副本植入缺陷，確認測試會捉到 |
