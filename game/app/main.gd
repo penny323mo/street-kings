@@ -5,6 +5,7 @@ var world: Node3D
 var run: MatchRunner
 var view: MatchView
 var stage: Stage
+var fb: FbMatch                          # the football match on the screen, null in basketball (ADR-017)
 var hud: Hud
 var touch: TouchControls
 var input := PlayerInput.new()
@@ -35,7 +36,7 @@ func _ready() -> void:
 	add_child(sound); add_child(input); add_child(layer)
 	hud = Hud.new(); hud.process_mode = PROCESS_MODE_PAUSABLE; layer.add_child(hud); hud.pause_pressed.connect(pause)
 	touch = TouchControls.new(); touch.process_mode = PROCESS_MODE_PAUSABLE; layer.add_child(touch); touch.owner_input = input; input.touch = touch
-	screens = ExtraScreens.new(); screens.main = self; layer.add_child(screens)
+	screens = FbScreens.new() if SportFlags.football() else ExtraScreens.new(); screens.main = self; layer.add_child(screens)
 	if OS.is_debug_build(): var ov := AIOverlay.new(); ov.main = self; layer.add_child(ov)
 	get_tree().root.size_changed.connect(apply_settings); apply_settings(); _demo(); screens.go("title")
 	if OS.has_feature("web"):
@@ -59,7 +60,7 @@ func apply_settings() -> void:
 func _clear() -> void:
 	Engine.time_scale = 1.0; slow_t = 0.0
 	if world: world.queue_free(); world = null
-	run = null; view = null; coach = null; sound.run = null; hud.run = null; hud.pops.clear(); hud.tags.clear(); hud.timing = {}; hud.hint = ""; over_t = -1.0
+	run = null; view = null; coach = null; fb = null; sound.run = null; hud.run = null; hud.pops.clear(); hud.tags.clear(); hud.timing = {}; hud.hint = ""; over_t = -1.0
 
 func _build(home: Array, away: Array, levels: Array, seed_: int, opts: Dictionary, court: String) -> void:
 	_clear()
@@ -79,6 +80,7 @@ func _demo() -> void:
 ## cfg: kind, home[ids] with the player first, away[ids], level, mate_level, rules (see RuleSet), court
 func start_match(c: Dictionary) -> void:
 	cfg = c; demo = false; show_rec = null; resume()          # a replay on the screen ends here
+	if c.get("sport", "") == "football": _football(c); return
 	var levels := []
 	for i in c.home.size(): levels.append(c.get("mate_level", c.level))
 	for i in c.away.size(): levels.append(c.level)
@@ -97,6 +99,10 @@ func start_match(c: Dictionary) -> void:
 	hud.tip = Tx.s("practice.tip." + input.device) if run.sim.free else ""; hud.tip_t = 0.0
 	if c.kind == "tutorial": coach = Coach.new(); coach.setup(self); world.add_child(coach)
 	screens.go("none")
+
+func _football(c: Dictionary) -> void:
+	_clear(); hud.visible = false; touch.visible = false; world = Node3D.new(); world.process_mode = PROCESS_MODE_PAUSABLE; add_child(world); move_child(world, 0)
+	fb = FbMatch.new(); world.add_child(fb); fb.setup(c, sound); fb.pause_pressed.connect(pause); fb.over.connect(func(res: Dictionary) -> void: screens.go("fb_results", res)); sound.play_music("game"); sound.ambience(true); screens.go("none")
 
 static func team_names(c: Dictionary) -> Array:
 	match c.get("kind", ""):
@@ -165,7 +171,7 @@ func pause() -> void:
 	if demo or over_t >= 0.0 or paused: return
 	paused = true; get_tree().paused = true; screens.go("pause")
 func resume() -> void:
-	paused = false; get_tree().paused = false; input.drop(); input.reset_clock(); touch.let_go()
+	paused = false; get_tree().paused = false; input.drop(); input.reset_clock(); touch.let_go(); if fb: fb.let_go()
 	if screens.current != "none": screens.go("none")
 ## From the pause menu. A hold-the-court run does not survive either way out.
 func restart() -> void:
