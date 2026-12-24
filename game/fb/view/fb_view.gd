@@ -61,15 +61,31 @@ func draw(dt: float) -> void:
 		var p := sim.players[i]; var at: Vector3 = run.pos_of(i, a); var f: float = run.face_of(i, a); chars[i].position = at; chars[i].rotation.y = f; anims[i].show(sim, p, at, f, bp, a, bt)
 	Animator.make_room(anims, puppets, bt)
 	ball.step(bp, sim.ball.spin, sim.ball.vel, 0.0 if still else dt); ball_at = bp
-	_mark(sim, bp); fx.runners(sim, chars, dt); ults.step(sim, chars, anims, bp, 0.0 if still else dt); fx.step(bp, cam, dt); _camera(sim, bp, dt); for i in lods.size(): lods[i].step(cam.position.distance_to(chars[i].position + Vector3.UP))
+	mark_dt = dt; _mark(sim, bp); fx.runners(sim, chars, dt); ults.step(sim, chars, anims, bp, 0.0 if still else dt); fx.step(bp, cam, dt); _camera(sim, bp, dt); for i in lods.size(): lods[i].step(cam.position.distance_to(chars[i].position + Vector3.UP))
 
+func _in_picture(q: Vector3) -> bool:
+	var s := size_ if size_ != Vector2.ZERO else get_viewport().get_visible_rect().size; var l := cam.global_transform.affine_inverse() * q; var th := -l.z * tan(deg_to_rad(cam.fov * 0.5)); return l.z < -0.1 and absf(l.y) < th * 0.97 and absf(l.x) < th * 0.97 * s.x / maxf(s.y, 1.0)
+## Whom a pass of the player's man goes to: the one the simulation would choose for his stick now, or has chosen; -1 when he has no ball to pass.
+func receiver() -> int:
+	var sim: FbSim = run.sim; var me: int = run.human; if me < 0 or sim.phase != FbSim.Phase.LIVE: return -1
+	var p := sim.players[me]; if sim.passing.get("by", -1) == me: return sim.passing.get("to", -1)
+	if p.info.get("pass", false) and p.act != FbPlayer.Act.NONE and p.t <= int(p.info.get("hit", 0)): return p.info.get("mate", -1)
+	if p.kick.get("k", "") == "pass" and p.kick.has("mate"): return p.kick.mate
+	return FbKick.choose(sim, p, p.it.move, p.it.pass_to, p.it.pass_kind) if sim.owner == me or sim.coming(p) else -1
+var lit := [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]          # how much each is shown as the one who gets it
+var mark_dt := 0.0
 func _mark(sim: FbSim, bp: Vector3) -> void:
 	marks.begin(); var dark := Color(0.05, 0.04, 0.10)
 	for i in chars.size(): var q := anims[i].gp[0]; var up := chars[i].position.y; marks.put(FbMarks.K.SHADOW, Vector3(lerpf(chars[i].position.x, q.x, 0.6), 0, lerpf(chars[i].position.z, q.z, 0.6)), 0.46 * clampf(1.0 - up * 0.30, 0.5, 1.0), Color(dark, 0.50 * clampf(1.0 - up * 0.45, 0.35, 1.0)))
 	marks.put(FbMarks.K.SHADOW, bp, 0.19 + clampf(bp.y - 0.11, 0.0, 3.0) * 0.05, Color(dark, 0.78 / (1.0 + maxf(bp.y - 0.11, 0.0) * 0.55)))
 	var me: int = run.human; var quiet := sim.phase == FbSim.Phase.OVER or orbit >= 0.0
 	if not quiet:
-		for i in chars.size(): if i != me: marks.put(FbMarks.K.TEAM, chars[i].position, 0.44, Color(FbMarks.TEAM_COL[sim.players[i].team], 0.55))
+		var to := receiver() if hint else -1
+		for i in chars.size():
+			lit[i] = move_toward(lit[i], 1.0 if i == to else 0.0, mark_dt / 0.10); var w: float = lit[i]; var tm: int = sim.players[i].team
+			if i != me: marks.put(FbMarks.K.TEAM, chars[i].position, 0.46 + 0.17 * w + 0.02 * w * sin(clock * 7.0), Color(FbMarks.TEAM_COL[tm], lerpf(0.72, 1.0, w)), 0.0, 0.0, FbMarks.EDGE[tm])
+			if w > 0.05 and me >= 0 and not _in_picture(chars[i].position + Vector3.UP): var o := chars[i].position - chars[me].position; o.y = 0.0; o = o.normalized(); marks.put(FbMarks.K.POINT, chars[me].position + o * 1.25, 0.42, Color(FbMarks.TEAM_COL[0], w), atan2(o.x, o.z))          # he cannot be seen: this way
+			if w > 0.05: var h2 := anims[i].gp[4]; marks.put(FbMarks.K.ARROW, Vector3(h2.x, h2.y + 0.44 + 0.03 * sin(clock * 7.0), h2.z), 0.15 * w, Color(FbMarks.TEAM_COL[0], w))          # teal as the pass button, the same mark as in basketball
 		if me >= 0 and hint:
 			marks.put(FbMarks.K.MINE, chars[me].position, 0.66, Color(FbMarks.MINE, 0.95), chars[me].rotation.y)
 			if target >= 0 and target != me: marks.put(FbMarks.K.TARGET, chars[target].position, 0.60, Color(1, 1, 1, 0.90), 0.0, clock * 1.6)
