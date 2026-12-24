@@ -12,7 +12,11 @@ const PITCHES := {
 	"tapseac": {"name": {"zh": "塔石小型足球場", "en": "Tap Seac Five-a-side"}, "sub": {"zh": "荷蘭園黃昏", "en": "St. Lazarus, dusk"},
 		"bloom": 0.0, "rim": Color("ffcf8a"), "sun": Color("ffe2bd"), "energy": 1.0, "top": Color("4f7db8"), "mid": Color("e9b59a"), "low": Color("ffdca6"), "cloud": Color("ffe0c6"), "lit": Color("fff0d8"), "shade": Color("7d749c"), "stars": 0.0, "gloss": 0.18, "wet": 0.0, "worn": 0.8, "wire_k": 0.62,
 		"court": {"tex": "res://assets/env/court_macau.jpg", "rect": Rect2(-9.0, -26.0, 18.0, 14.4)},          # the basketball court of Stage lies right behind the far boards
-		"steel": Color("2b5546"), "rail": Color("2f6a55"), "board_back": Color("a88a4c"), "wire": Color("2c5445"), "lid": Color("37463f"), "post": Color("f3efe4"), "band": Color("2c56a8"), "foot": Color("8c8a80"), "stay": Color("c9c6ba"), "net": Color("f6f3e8"), "chalk": Color("f8f3e4")}}
+		"steel": Color("2b5546"), "rail": Color("2f6a55"), "board_back": Color("a88a4c"), "wire": Color("2c5445"), "lid": Color("37463f"), "post": Color("f3efe4"), "band": Color("2c56a8"), "foot": Color("8c8a80"), "stay": Color("c9c6ba"), "net": Color("f6f3e8"), "chalk": Color("f8f3e4")},
+	"southshore": {"name": {"zh": "南岸波地", "en": "South Shore Pitch"}, "sub": {"zh": "南灣海濱入夜", "en": "Nam Van waterfront, nightfall"},
+		"haze": Vector3(34, 95, 0.80), "key": Vector3(0.35, 0.80, 0.48), "sun_at": Vector4(0.74, 0.03, -0.67, 0.95), "glow": Color("ff9a5e"),          # "key" is the light of the masts, "sun_at" where the day went down
+		"bloom": 0.0, "rim": Color("a9c4ff"), "sun": Color("eef0ff"), "energy": 1.0, "top": Color("101f4a"), "mid": Color("474c8c"), "low": Color("b57a92"), "cloud": Color("8a6a94"), "lit": Color("fbf8f4"), "shade": Color("76799f"), "stars": 0.5, "gloss": 0.20, "wet": 0.10, "worn": 0.35, "wire_k": 0.62,
+		"steel": Color("2c6f56"), "rail": Color("e9ddc8"), "board_back": Color("24466e"), "wire": Color("2f6a58"), "lid": Color("37505a"), "post": Color("f3efe4"), "band": Color("d8503c"), "foot": Color("8c8a90"), "stay": Color("c9c6c4"), "net": Color("f6f3e8"), "chalk": Color("fbf8f0")}}
 var pitch := "areia"
 var cage: FbCage
 var goals: Array[FbGoal] = []                             # left, right
@@ -55,7 +59,8 @@ func _place(id: String, C: Dictionary, base: Dictionary, pano: Texture2D) -> voi
 	var folk := {"folk": load("res://assets/env/folk.png"), "lit": C.lit, "shade": C.shade, "rim_col": C.rim}; crowd_mat = shader("fb_crowd", folk.merged(_haze(C)).merged({"key": _key(C)})) if thick else _sm("crowd", folk); live_mat = _sm("live"); spots = m.spots; crowd_ix = m.get("crowd_lo", PackedInt32Array())
 	if m.has("crowd"): people = _inst(m.crowd, crowd_mat); fine = m.crowd
 	if m.has("live"): var l := _inst(m.live, live_mat); l.custom_aabb = AABB(Vector3(-160, -5, -120), Vector3(320, 60, 240))
-	if m.has("water"): _inst(m.water, _sm("water", {"pano": pano}))
+	if m.has("water"): _inst(m.water, shader("fb_water", _haze(C)) if thick else _sm("water", {"pano": pano}))
+	if m.has("halo"): var h := _inst(m.halo, shader("fb_halo")); h.custom_aabb = AABB(Vector3(-160, -5, -160), Vector3(320, 60, 240)); (h.material_override as Material).render_priority = 1          # after the wire, whose edges are see-through as well
 	if m.has("signs") and thick: _inst(m.signs, shader("fb_sign", {"art": tex(id + "_signs.jpg")}.merged(_haze(C))))
 	elif m.has("signs"): var sg := StandardMaterial3D.new(); sg.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; sg.albedo_texture = tex(id + "_signs.jpg"); _inst(m.signs, sg)
 	if C.has("court"):
