@@ -5,6 +5,7 @@ const TIMES := [120, 180, 300]
 const GOALS := [3, 5, 7, 0]
 var fb_sel := 0
 var district := -1
+var from_fb := false                       # the page of accessories was opened from here and goes back here
 var sure := false                          # giving up a season asks twice
 func _s_menu() -> void:
 	super(); var a := area(); var b := btn(FbText.s("menu"), Vector2(a.end.x - 380, a.position.y + 8), func() -> void: go("fb_hub"), Vector2(370, 66), FbText.s("menu_sub"), Kit.TEAL); b.left = true
@@ -50,7 +51,7 @@ func _fb_league(c: Control, se: Dictionary) -> void:
 	for i in 4:
 		var r: Dictionary = se.rows[t[i]]; var me: bool = t[i] == 0; Kit.panel(c, Rect2(0, y - 22, 620, 46), Color(Kit.GOLD if me else Kit.INK, 0.30 if me else 0.72)); Kit.panel(c, Rect2(0, y - 22, 14, 46), Kit.TEAL if i < 2 else Kit.GREY)
 		Kit.text(c, str(i + 1), Vector2(36, y), 25, Kit.GOLD if i < 2 else Kit.GREY, Kit.num, 1); Kit.text(c, FbCareer.team_title(se, t[i]), Vector2(62, y), 21, Kit.MIST, null, 0, 0, Kit.INK, 230.0)
-		for k: Array in [[r.w, 330.0], [r.l, 400.0], ["%+d" % (r.gf - r.ga), 480.0], [r.pts, 570.0]]: Kit.text(c, str(k[0]), Vector2(k[1], y), 25, Color.WHITE, Kit.num, 1)
+		for k: Array in [[r.w, 330.0], [r.l, 400.0], ["0" if r.gf == r.ga else "%+d" % (r.gf - r.ga), 480.0], [r.pts, 570.0]]: Kit.text(c, str(k[0]), Vector2(k[1], y), 25, Color.WHITE, Kit.num, 1)
 		y += 52
 
 # ---- growth, feats, records ----
@@ -62,6 +63,7 @@ func _s_fb_chars() -> void:
 		var g: String = FbCareer.GROW[i]; var up := int(s.up.get(g, 0)); var b := btn("%s %d" % [FbText.s("grow." + g), d.fb[g]], Vector2(x + (i % 3) * 272, y + (i / 3) * 66), _fb_train.bind(i, g), Vector2(264, 58), Tx.s("plus", [up]) if up > 0 else "", Kit.TEAL if up > 0 else Kit.INK); b.fsize = 21
 		if i == fb_sel: first = b
 	btn(Tx.s("chars.reset"), Vector2(x, y + 276), func() -> void: FbCareer.reset(who); go("fb_chars"), Vector2(200, 50)).fsize = 19
+	btn(Tx.s("wear.title"), Vector2(x + 272, y + 276), func() -> void: from_fb = true; go("wear"), Vector2(200, 50), "", Kit.TEAL).fsize = 21          # accessories, the same ones as in basketball (CR-059)
 func _fb_train(i: int, key: String) -> void:
 	fb_sel = i
 	if FbCareer.train(who, key): go("fb_chars")
@@ -119,4 +121,5 @@ func back() -> void:
 		"fb_results": main.sound.play("ui_back", 0.6); main.to_menu()
 		"fb_league", "fb_setup", "fb_chars", "fb_feats", "fb_records": main.sound.play("ui_back", 0.6); SaveGame.store(); go("fb_hub")
 		"fb_hub": main.sound.play("ui_back", 0.6); go("menu")
+		"wear" when from_fb: from_fb = false; main.sound.play("ui_back", 0.6); go("fb_chars")
 		_: super()

@@ -24,8 +24,11 @@ func play_out(mine := false) -> void:
 	r.tick(); ok(r.sim.phase == FbSim.Phase.OVER, "F1 the match ends", str(n)); main.fb.over_t = 4.1; await frames(); ok(main.screens.current == "fb_results", "F1 results appear", main.screens.current)
 func finger(b: String, down: bool, id := -3) -> void:
 	var e := InputEventScreenTouch.new(); e.index = id; e.pressed = down; e.position = main.fb.touch.spots()[b][0]; main.fb.touch._input(e)
+func _look() -> void:
+	main.screens.go("fb_chars"); await frames(); await press(Tx.s("wear.title")); var there: String = main.screens.current; main.screens.back(); await frames(); ok(there == "wear" and main.screens.current == "fb_chars", "F5 the accessories open from football and lead back there (CR-059)", "%s, %s" % [there, main.screens.current])
+	main.screens.go("chars"); await frames(); await press(Tx.s("wear.title")); main.screens.back(); await frames(); ok(main.screens.current == "chars", "F5 and from basketball back to basketball", main.screens.current)
 func _go() -> void:
-	ok(SportFlags.football(), "football is on in a debug run"); main = Main.new(); root.add_child(main); await frames(); SaveGame.data.flags.tutorial = true; main.screens.go("menu"); await frames(); await press(FbText.s("menu")); ok(main.screens.current == "fb_hub", "F1 the football page"); await press(FbText.s("hub.quick")); ok(main.screens.current == "fb_setup", "F1 the choice"); await press(FbText.s("setup.start"))
+	ok(SportFlags.football(), "football is on in a debug run"); main = Main.new(); root.add_child(main); await frames(); SaveGame.data.flags.tutorial = true; await _look(); main.screens.go("menu"); await frames(); await press(FbText.s("menu")); ok(main.screens.current == "fb_hub", "F1 the football page"); await press(FbText.s("hub.quick")); ok(main.screens.current == "fb_setup", "F1 the choice"); await press(FbText.s("setup.start"))
 	ok(main.fb != null and main.run == null and not main.hud.visible and not main.touch.visible, "F1 a football match and nothing of basketball"); var s := main.fb.run.sim; ok(s.players.size() == 6 and s.players[0].data.id == SaveGame.data.last.me, "F1 six players, mine first")
 	main.pause(); await frames(1); ok(main.paused and main.screens.current == "pause", "F1 it pauses"); var t := s.tick; await frames(4); ok(s.tick == t, "F1 and stands still"); main.resume(); await frames(); ok(not main.paused and main.screens.current == "none", "F1 it goes on")
 	# buttons

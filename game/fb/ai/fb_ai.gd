@@ -39,9 +39,11 @@ var minds: Array[Mind] = []
 var roles := [{}, {}]                        # per team: id -> role: ball, press, lane, last, run, back
 var side := -1                               # who has the ball: 0, 1 or -1 (nobody)
 var side_at := 0
+var free_at: Array[int] = []                 # id -> the last tick at which an opponent stood near him
 var times := {}                              # id -> ticks he needs to get to the ball
 
 func setup(m: FbSim, levels: Array, seed_: int) -> void:
+	free_at.clear()
 	rng.seed = seed_; minds.clear()
 	for p in m.players:
 		var q := Mind.new(); q.id = p.id; q.level = clampi(levels[p.id] if p.id < levels.size() else 2, 0, LEVELS.size() - 1); q.L = LEVELS[q.level]; q.next = p.id * 3; q.goal = p.pos; minds.append(q)
@@ -88,6 +90,8 @@ func _read(m: FbSim) -> void:
 	if s != side: side = s; side_at = m.tick
 	if m.tick % 6 != 0 and not times.is_empty(): return
 	times.clear()
+	if free_at.size() != m.players.size(): free_at.resize(m.players.size()); free_at.fill(0)
+	for p in m.players: if room(m, p.team, p.pos) < 1.8: free_at[p.id] = m.tick
 	for p in m.players: times[p.id] = ticks_to_ball(m, p)
 	for t in 2: _jobs(m, t)
 
@@ -168,6 +172,8 @@ static func goalside(m: FbSim, p: FbPlayer, c: FbPlayer) -> int:
 	var own := FbPitch.own(p.team); var n := 0
 	for o in m.players: if o.team == p.team and o.id != p.id and o.out <= 0 and o.act != A.FALL and o.pos.distance_to(own) < c.pos.distance_to(own) - 0.3 and o.pos.distance_to(c.pos) < 5.0: n += 1
 	return n
+## Men close to the line step into it. Of the shots with nobody there 45 in 100 went in, with one man 16, with two or three none (430 shots at level 3): two men in the way are no gap to aim at.
+const CROWD := [1.0, 0.80, 0.30, 0.15]
 ## Chance of a shot from here, and where to aim: the widest gap between posts and bodies, against how much his shots stray.
 static func chance(m: FbSim, p: FbPlayer, at: Vector2, power := 0.6, eye := Vector2.ZERO, wait := 0.0, heel := false) -> Dictionary:          # wait: seconds until his foot is at the ball, the others use them; heel: he has his back to the goal and can only use the heel
 	var g := FbPitch.goal_x(p.team); var x := absf(g - at.x); if x < 0.4: return {"p": 0.0, "aim": Vector2(g, 0)}
@@ -176,12 +182,12 @@ static func chance(m: FbSim, p: FbPlayer, at: Vector2, power := 0.6, eye := Vect
 	var best := {"p": 0.0, "aim": Vector2(g, 0)}; var s := signf(g)
 	for i in 7:
 		var z := lerpf(-1.05, 1.05, i / 6.0); var to := Vector2(g, z); var d := to - at; var l := d.length(); var a := (Vector2(g, -FbPitch.GOAL_W * 0.5 + 0.12) - at).angle_to(d) * s; var b := d.angle_to(Vector2(g, FbPitch.GOAL_W * 0.5 - 0.12) - at) * s
-		var gap := minf(absf(a), absf(b)); var q := 1.0
+		var gap := minf(absf(a), absf(b)); var q := 1.0; var men := 0
 		for o in m.players:
 			if o.team == p.team or o.out > 0 or o.act in [A.FALL, A.GETUP]: continue
 			var e := o.pos + eye - at; var on := e.dot(d) / l; if on < 0.35 or on > l + 0.2: continue
-			var off := absf(e.cross(d) / l) - 0.30 - minf(1.1 * maxf(on / v - 0.10, 0.0) * 4.0, 0.5) - minf(wait * 1.3, 0.7) * clampf(on / 1.5, 0.0, 1.0); q *= clampf(0.5 + off / maxf(sd * on, 0.05) * 0.42, 0.04, 1.0)
-		var hit := clampf(gap / sd * 0.62, 0.0, 1.0); hit = hit * (2.0 - hit); var c := hit * q * clampf(1.15 - l0 / 26.0, 0.2, 1.0)
+			var off := absf(e.cross(d) / l) - 0.30 - minf(1.1 * maxf(on / v - 0.10, 0.0) * 4.0, 0.5) - minf(wait * 1.3, 0.7) * clampf(on / 1.5, 0.0, 1.0); q *= clampf(0.5 + off / maxf(sd * on, 0.05) * 0.42, 0.04, 1.0); men += int(on < l - 0.3 and absf(e.cross(d) / l) < 0.9)
+		var hit := clampf(gap / sd * 0.62, 0.0, 1.0); hit = hit * (2.0 - hit); q *= CROWD[mini(men, 3)]; var c := hit * q * clampf(1.15 - l0 / 26.0, 0.2, 1.0)
 		if c > best.p: best = {"p": c, "aim": to}
 	return best
 

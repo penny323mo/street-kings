@@ -115,9 +115,22 @@ func _learn(sim: FbSim, p: FbPlayer, pos: Vector3, face: float) -> void:
 	if plan.on and now < plan.T - 0.012 and not plan.floor_ and _called_off(p): plan.on = false          # the ball has been taken: he pulls out of it and runs
 	if plan.on and now > plan.T + 0.05 and p.act != FbPlayer.Act.FALL and _left_behind(pos): plan.on = false          # he slides on and the foot he stands on stays: time for a step
 	if plan.on and plan.end > plan.T and now > plan.T + 0.09 and not plan.floor_ and p.act == FbPlayer.Act.NONE and touches.size() and (touches[0].t as float) - now < 0.32: plan.on = false          # the next touch is due: he runs on
-	if not plan.on and p.act == FbPlayer.Act.NONE and touches.size() and not gait.on:          # too slow or too much across for a runner's touch: he stands on one foot and plays it with the other
+	if not plan.on and p.act == FbPlayer.Act.NONE and touches.size() and (not gait.on or fg.hit.is_empty() and (touches[0].t as float) - now > 0.15 and p.vel.dot(p.fwd()) < 0.5 * p.vel.length()):          # also who is about to drop out of his run, as long as the run has not begun the touch. Too slow or too much across for a runner's touch: he stands on one foot and plays it with the other
 		var e := touches[0]; var left: float = (e.t as float) - now; var sp := p.vel.length()
-		if left > 0.03 and left < 0.22 and Vector2(e.at.x - pos.x - p.vel.x * left, e.at.z - pos.z - p.vel.y * left).length() < 0.85 and (sp < 1.35 or Vector2(p.vel.x, p.vel.y).dot(Vector2(sin(face), cos(face))) < 0.72 * sp): for_touch = true; face_then = INF; _kick_at(FbMoves.KICK.tap, e.t, e.k, e.at, e.dir, clampf(p.vel.length() / 2.0, 0.0, 1.0), pos, face, _part(e, face))
+		if left > 0.03 and left < 0.22 and Vector2(e.at.x - pos.x - p.vel.x * left, e.at.z - pos.z - p.vel.y * left).length() < 0.85 and (sp < 1.35 or Vector2(p.vel.x, p.vel.y).dot(Vector2(sin(face), cos(face))) < 0.72 * sp): for_touch = true; face_then = _face_in(p, face, left); _stand_touch(e, p, pos)
+
+## A touch out of the stand. Where the ball has to come back past him there is no time to get a foot behind it: the sole goes on it and draws it back.
+const BACKWARDS := 1.9                       # rad from the way he faces
+func _stand_touch(e: Dictionary, p: FbPlayer, pos: Vector3) -> void:
+	var away := absf(wrapf(atan2(e.dir.x, e.dir.z) - face_then, -PI, PI)); var hard := clampf(p.vel.length() / 2.0, 0.0, 1.0)
+	if away > BACKWARDS: _kick_at(FbTricks.SPEC.pull, e.t, e.k, e.at, e.dir, hard, pos, face_then)
+	else: _kick_at(FbMoves.KICK.tap, e.t, e.k, e.at, e.dir, hard, pos, face_then, _part(e, face_then))
+## The way he will face in s seconds: the turn of the simulation (FbPlayer.move), run ahead. Who still turns plays the ball from there, not from where he looks now.
+func _face_in(p: FbPlayer, face: float, s: float) -> float:
+	var f := face; var w := p.wv; var turn := lerpf(9.0, 14.0, p.r.agility)
+	for i in roundi(s / FbPitch.TICK):
+		var da := wrapf(p.look - f, -PI, PI); w = move_toward(w, signf(da) * minf(turn, absf(da) * 16.0), FbPlayer.SPIN_UP * FbPitch.TICK); f += w * FbPitch.TICK
+	return wrapf(f, -PI, PI)
 
 ## The contact a plan was made for will not happen: his action is over before it, or the simulation has given up the place for it.
 func _left_behind(pos: Vector3) -> bool:

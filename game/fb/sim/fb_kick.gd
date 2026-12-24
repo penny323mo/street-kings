@@ -128,26 +128,37 @@ static func choose(m: FbSim, p: FbPlayer, stick: Vector2, to: int, kind: int) ->
 ## 0..1: how free the way of a pass is. Opponents run: what counts is how near one of them can be to the ball while it is on its way, not where he stands now.
 static func lane(m: FbSim, team: int, a: Vector2, b: Vector2, over := false) -> float:
 	var out := 1.0; var d := b - a; var l := d.length(); if l < 0.5: return 1.0
-	var u := d / l; var v := clampf(6.0 + 0.45 * l, 7.0, 12.0) if not over else 9.0; var end := l / v
+	var u := d / l; var v := clampf(6.0 + 0.45 * l, 7.0, 12.0) if not over else l / (0.34 + 0.31 * sqrt(l)); var end := l / v
 	for o in m.players:
 		if o.team == team or o.out > 0 or o.act in [A.FALL, A.GETUP]: continue
 		var r := o.pos - a; var run := o.vel * 0.85; var w := run - u * v; var t0 := clampf(-r.dot(w) / w.length_squared(), 0.0, end)
 		for i in 3:
 			var t := lerpf(t0, end, i * 0.5); var way := t * v
-			if over and way > 1.8 and l - way > 1.6: continue
+			if over and way > 1.8: continue          # over their heads; who is there when it comes down is another question (FbAttack.pass_odds)
 			var s := maxf(t - 0.15, 0.0); out = minf(out, ((o.pos + run * minf(t, 0.55)).distance_to(a + u * way) - 0.55 - minf(4.5 * s * s, 5.0 * s)) / 0.9 + 0.15)
 	return clampf(out, 0.0, 1.0)
 ## Where to play it for a man who runs, and how long it is on its way.
 static func lead(m: FbSim, p: FbPlayer, q: FbPlayer, kind: int, weight: float) -> Dictionary:
 	var from := m.ball.flat(); var to := q.pos; var v := 9.0; var s := 0.5
 	for i in 3:
-		var l := (to - from).length(); v = clampf((5.2 + 0.52 * l) * lerpf(0.92, 1.28, weight), 5.5, 16.0); s = _time(l, v) if kind != FbIntent.PassKind.LOFTED else 0.45 + l * 0.062
+		var l := (to - from).length(); v = clampf((5.2 + 0.52 * l) * lerpf(0.92, 1.28, weight), 5.5, 16.0); s = _time(l, v) if kind != FbIntent.PassKind.LOFTED else 0.34 + 0.31 * sqrt(l)
 		var run := q.vel * minf(s, 0.9) * 0.9
 		if kind == FbIntent.PassKind.THROUGH: run = q.vel * s * 0.7 + (Vector2(FbPitch.ahead(p.team), 0.0) * 0.9 + (FbPitch.goal(p.team) - q.pos).normalized() * 0.4) * (1.3 + 1.6 * weight)
 		to = FbPitch.clamp_in(q.pos + run, 0.7)
 	return {"p": to, "v": v, "s": s}
 static func _time(l: float, v: float) -> float: return l / maxf(v * 0.80 - 0.03 * l * 4.0 * 0.5, 2.0)
 
+## A high ball has to come down on the man it is for, chest to knee, not two metres in front of him where the first opponent takes it: how fast (along, up), from the flight itself.
+const DROP := 1.0
+static func loft(ball: FbBall, dir: Vector2, l: float) -> Vector2:
+	var up_ := deg_to_rad(lerpf(48.0, 31.0, clampf((l - 4.0) / 14.0, 0.0, 1.0))); l = maxf(l, 2.0); var u := sqrt(l * G / sin(2.0 * up_)); var g := FbBall.new()
+	for i in 4:
+		g.spin = ball.spin; var at := ball.pos; var v := FbPitch.up(dir * u * cos(up_), u * sin(up_))
+		for k in 150:
+			v += (g._air(v) - Vector3(0.0, G, 0.0)) * FbPitch.TICK; at += v * FbPitch.TICK
+			if v.y < 0.0 and at.y < DROP: break
+		u = minf(u * clampf(sqrt(l / maxf(Vector2(at.x - ball.pos.x, at.z - ball.pos.z).length(), 0.5)), 0.75, 1.3), 19.0)
+	return Vector2(u * cos(up_), u * sin(up_))
 static func _pass(m: FbSim, p: FbPlayer) -> void:
 	var i := p.info; var from := m.ball.flat(); var to := Vector2.ZERO; var v := 9.0; var kind: int = i.kind; var q: FbPlayer = null; var via := {}
 	if i.mate >= 0: q = m.players[i.mate]; var a := lead(m, p, q, kind, i.power); to = a.p; v = a.v
@@ -158,8 +169,7 @@ static func _pass(m: FbSim, p: FbPlayer) -> void:
 	m.ball.spin = Vector3.ZERO
 	if p.act == A.HEADER: m.ball.vel = FbPitch.up(dir.rotated(yaw) * minf(v * 0.8, 9.0) * w, 0.6)
 	elif kind == FbIntent.PassKind.LOFTED:
-		var l := maxf((to - from).length() - 0.8, 2.0); var up_ := deg_to_rad(lerpf(46.0, 36.0, clampf(l / 14.0, 0.0, 1.0))); var u := sqrt(l * G / sin(2.0 * up_)) * (1.0 + 0.011 * l); u = minf(u, 13.2)
-		m.ball.vel = FbPitch.up(dir.rotated(yaw) * u * cos(up_) * w, u * sin(up_)); m.ball.spin = Vector3(dir.y, 0, -dir.x) * -14.0; m.ball.pos.y += 0.0
+		m.ball.spin = Vector3(dir.y, 0, -dir.x) * -14.0; var up_ := loft(m.ball, dir, (to - from).length()); m.ball.vel = FbPitch.up(dir.rotated(yaw) * up_.x * w, up_.y)
 	else:
 		if not via.is_empty(): v = clampf(v * 1.25 + 0.8, 7.0, 16.0)
 		m.ball.vel = FbPitch.up(dir.rotated(yaw) * v * w, m.rng.randf_range(0.0, 0.5) if m.ball.pos.y < 0.2 else 0.0); m.ball.spin = FbBall.rolling(dir * v) * 0.35

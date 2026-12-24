@@ -53,7 +53,10 @@ func _ball() -> void:
 			var b := m.ball.pos; var v := m.ball.vel; var plan := {}
 			for p in m.players: if not p.next_touch.is_empty(): plan[p.id] = p.next_touch.duplicate()
 			ai.think(m, its); m.step(its)
-			if m.live() and b.distance_to(m.ball.pos) > maxf(v.length(), m.ball.vel.length()) * DT + 0.02: jump += 1
+			var push := 0.0; var other := false          # a body and then the boards in one and the same step: in between the ball was faster than before and after it, by the speed of the knock. A body alone: the speed after the step contains the knock
+			for h: Array in m.ball.hits: push += float(h[1]) if h[0] == "BODY" else 0.0; other = other or h[0] != "BODY"
+			if not other: push = 0.0
+			if m.live() and b.distance_to(m.ball.pos) > (maxf(v.length(), m.ball.vel.length()) + push) * DT + 0.02: jump += 1
 			for p in m.players:
 				if p.next_touch.is_empty(): known.erase(p.id); continue
 				var k: int = p.next_touch.tick

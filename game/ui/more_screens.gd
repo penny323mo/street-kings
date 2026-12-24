@@ -93,6 +93,25 @@ func _s_chars() -> void:
 	lab(Tx.s("chars.chem"), Vector2(x + 196, y + 396), 17, Kit.GREY); lab(Tx.s("gap").join(ch), Vector2(x + 196, y + 420), 19)
 	var open := Career.BALLS.filter(func(b: Dictionary) -> bool: return Career.stars() >= b.need); var ids := open.map(func(b: Dictionary) -> String: return b.id)
 	pick(Tx.s("chars.ball"), x, y + 464, open.map(func(b: Dictionary) -> String: return Tx.s("ball." + b.id)), maxi(ids.find(SaveGame.data.settings.ball), 0), func(i: int) -> void: SaveGame.data.settings.ball = ids[i]; main.view.ball_skin(ids[i]); SaveGame.store(), 300)
+	btn(Tx.s("wear.title"), Vector2(x + 320, y + 464), func() -> void: go("wear"), Vector2(200, 50), "", Kit.TEAL).fsize = 21
+
+## Accessories (CR-059): what the character wears in every match, on the map and in the street.
+func _s_wear() -> void:
+	head(Tx.s("wear.title")); var a := area(); if who == "": who = SaveGame.data.last.me
+	var x := a.position.x + 390; var y := a.position.y + 78; var w := Wear.of(who); if not Wear.open(w.col): w.col = 0
+	char_view = CharView.new(Vector2(370, 600)); add(char_view, Vector2(a.position.x + 6, size.y - 612)); char_view.size = Vector2(370, 600); char_view.show_char(who); var ppl := people(); var cw := minf(136.0, (a.end.x - x) / ppl.size())
+	for i in ppl.size(): var c: Dictionary = ppl[i]; var b := btn(Roster.title(c.id), Vector2(x + i * cw, y), func() -> void: who = c.id; go("wear"), Vector2(cw - 6, 50)); b.fsize = 19; b.on = c.id == who; if b.on: first = b
+	lab(Tx.s("wear.about"), Vector2(x, y + 62), 20); y += 108
+	for k: String in Wear.SLOTS: pick(Tx.s("wear." + k), x, y, Wear.SLOTS[k].map(func(o: String) -> String: return Tx.s("wear." + o)), w[k], func(i: int) -> void: _dress(w, k, i), 470); y += 62
+	lab(Tx.s("wear.col"), Vector2(x + 4, y + 10), 20); var name_ := lab(Tx.s("dye." + Wear.COLOURS[w.col][0]), Vector2(x + 108 + 8 * 68, y + 10), 20); var row: Array[Swatch] = []
+	for i in Wear.COLOURS.size():
+		var c: Array = Wear.COLOURS[i]; var b := Swatch.new(); b.tint = c[1]; b.trim = c[2]; b.on = i == w.col; b.need = 0 if Wear.open(i) else int(c[3]); b.disabled = b.need > 0; b.label = Tx.s("dye." + c[0]); b.custom_minimum_size = Vector2(66, 54); b.size = Vector2(66, 54); row.append(b); add(b, Vector2(x + (108.0 if Tx.en() else 86.0) + i * 68, y))
+		b.pressed.connect(func() -> void: _dress(w, "col", i); name_.text = b.label; for o in row: o.on = o == b; o.queue_redraw())
+	y += 74; btn(Tx.s("wear.turn"), Vector2(x, y), func() -> void: char_view.yaw += PI, Vector2(226, 54)).fsize = 20; btn(Tx.s("wear.off"), Vector2(x + 236, y), func() -> void: SaveGame.data.wear.erase(who); SaveGame.store(); go("wear"), Vector2(226, 54)).fsize = 20
+func _dress(w: Dictionary, k: String, v: int) -> void:
+	w[k] = v; SaveGame.data.wear[who] = w
+	if Wear.bare(w) and w.col == 0: SaveGame.data.wear.erase(who)
+	Wear.put(char_view.model, w); SaveGame.store()
 
 func _s_challenges() -> void:
 	head(Tx.s("menu.challenges")); var a := area(); var w := minf((a.size.x - 20) / 3.0, 430.0); lab(Tx.s("chal.hint", [Career.stars()]), a.position + Vector2(24, 66), 20, Kit.GOLD)
