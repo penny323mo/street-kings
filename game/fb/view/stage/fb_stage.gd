@@ -7,7 +7,11 @@ const DIR := "res://assets/fb/"
 const PITCHES := {
 	"areia": {"name": {"zh": "永寧波地", "en": "Tranquilidade Cage"}, "sub": {"zh": "黑沙環黃昏", "en": "Areia Preta, dusk"},
 		"bloom": 0.0, "rim": Color("ffcf8a"), "sun": Color("ffe2bd"), "energy": 1.0, "top": Color("4f7db8"), "mid": Color("e9b59a"), "low": Color("ffdca6"), "cloud": Color("ffe0c6"), "lit": Color("fff0d8"), "shade": Color("7d749c"), "stars": 0.0, "gloss": 0.16, "wet": 0.0, "worn": 1.0, "wire_k": 0.62,
-		"steel": Color("2f5b49"), "rail": Color("d9a441"), "board_back": Color("4d6c80"), "wire": Color("2c5445"), "lid": Color("37463f"), "post": Color("f3efe4"), "band": Color("d8503c"), "foot": Color("8c8a80"), "stay": Color("c9c6ba"), "net": Color("f6f3e8"), "chalk": Color("f8f3e4")}}
+		"steel": Color("2f5b49"), "rail": Color("d9a441"), "board_back": Color("4d6c80"), "wire": Color("2c5445"), "lid": Color("37463f"), "post": Color("f3efe4"), "band": Color("d8503c"), "foot": Color("8c8a80"), "stay": Color("c9c6ba"), "net": Color("f6f3e8"), "chalk": Color("f8f3e4")},
+	"tapseac": {"name": {"zh": "塔石小型足球場", "en": "Tap Seac Five-a-side"}, "sub": {"zh": "荷蘭園黃昏", "en": "St. Lazarus, dusk"},
+		"bloom": 0.0, "rim": Color("ffcf8a"), "sun": Color("ffe2bd"), "energy": 1.0, "top": Color("4f7db8"), "mid": Color("e9b59a"), "low": Color("ffdca6"), "cloud": Color("ffe0c6"), "lit": Color("fff0d8"), "shade": Color("7d749c"), "stars": 0.0, "gloss": 0.18, "wet": 0.0, "worn": 0.8, "wire_k": 0.62,
+		"court": {"tex": "res://assets/env/court_macau.jpg", "rect": Rect2(-9.0, -26.0, 18.0, 14.4)},          # the basketball court of Stage lies right behind the far boards
+		"steel": Color("2b5546"), "rail": Color("2f6a55"), "board_back": Color("a88a4c"), "wire": Color("2c5445"), "lid": Color("37463f"), "post": Color("f3efe4"), "band": Color("2c56a8"), "foot": Color("8c8a80"), "stay": Color("c9c6ba"), "net": Color("f6f3e8"), "chalk": Color("f8f3e4")}}
 var pitch := "areia"
 var cage: FbCage
 var goals: Array[FbGoal] = []                             # left, right
@@ -46,6 +50,8 @@ func _place(id: String, C: Dictionary, base: Dictionary, pano: Texture2D) -> voi
 	if m.has("live"): var l := _inst(m.live, live_mat); l.custom_aabb = AABB(Vector3(-160, -5, -120), Vector3(320, 60, 240))
 	if m.has("water"): _inst(m.water, _sm("water", {"pano": pano}))
 	if m.has("signs"): var sg := StandardMaterial3D.new(); sg.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; sg.albedo_texture = tex(id + "_signs.jpg"); _inst(m.signs, sg)
+	if C.has("court"):
+		var k: Rect2 = C.court.rect; var p := PlaneMesh.new(); p.size = k.size; _inst(p, _sm("ground", {"lit": C.lit, "shade": C.shade, "pano": pano, "grain": load("res://assets/env/grain.jpg"), "tex": load(C.court.tex), "gloss": 0.0, "wet": 0.0})).position = Vector3(k.get_center().x, -0.01, k.get_center().y)
 	if m.has("wire"): _inst(m.wire, shader("fb_wire", {"strength": 1.0}))
 ## Where the ball is and how fast it flies: call it every frame of the picture, also in slow motion and in replays.
 func ball_at(pos: Vector3, vel: Vector3) -> void: _ball = pos; _bv = vel; _fed = true
