@@ -476,7 +476,7 @@ func _feet(p: PlayerSim, pos: Vector3, dt: float) -> void:
 		var hy := model.hip * lerpf(0.945, 0.92, smoothstep(1.8, 2.8, sp)) + Gait.bob(phase, sp) * (0.45 if p.stance or crouch > 0.5 else 1.0) - sq - tip.length() * model.hip * lerpf(0.12, 0.32, smoothstep(0.0, 0.2, -tip.dot(p.vel / sp))) - (gp[0].y - pos.y); hy *= lerpf(1.0, tall, crouch); for i in NB: gp[i].y += hy          # in a guard he stays as low as the slide beside it
 		var across := Vector3(-v3.z, 0, v3.x) / sp
 		var push_ := tip.dot(p.vel / sp) * model.hip * 1.1; if push_ < 0.0: push_ = -minf(-push_, _stop(sp) + 0.14)
-		gait.follow(sole, cq, phase, pos, v3, face_now, model.height, model.ankle, lerpf(0.12, 0.085, smoothstep(1.5, 4.0, sp)) * model.height / 1.85, v3 / sp * push_ + across * tip.dot(Vector2(across.x, across.z)) * model.hip * 0.6, [gp[13], gp[16]], (rest[14].length() + rest[15].length()) * 0.985 + 0.02, g[0], dt)
+		gait.follow(sole, cq, phase, pos, v3, face_now, model.height, model.ankle, lerpf(0.12, 0.085, smoothstep(1.5, 4.0, sp)) * model.height / 1.85, v3 / sp * push_ + across * tip.dot(Vector2(across.x, across.z)) * model.hip * 0.84, [gp[13], gp[16]], (rest[14].length() + rest[15].length()) * 0.985 + 0.02, g[0], dt)
 		for k in 2: sole[k] = gait.at[k]; foot_pin[k] = Vector3.INF; foot_off[k] = Vector3.ZERO; foot_lift[k] = 0.0; foot_cool[k] = 0.0
 	elif gait.on: gait.on = false; was_move = not foot.on and not steps.on
 	if key == "loco" and not go and not steps.on and not foot.on and sp > 0.9:          # sideways, slanting, backwards
