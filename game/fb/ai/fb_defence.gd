@@ -3,8 +3,9 @@ extends RefCounted
 ## Without the ball: one goes to the man on the ball, one shuts a lane, one stays between the ball and the goal. The jobs change hands as play moves (FbAI._jobs).
 const A := FbPlayer.Act
 
-static func play(ai: FbAI, m: FbSim, q: FbAI.Mind, p: FbPlayer, it: FbIntent) -> void:
+static func play(ai: FbAI, m: FbSim, q: FbAI.Mind, p: FbPlayer, it: FbIntent, stay := false) -> void:
 	q.plan = {"k": "none"}
+	if stay: _last(ai, m, q, p, it); return
 	match ai.roles[p.team].get(p.id, "lane"):
 		"press", "ball": _press(ai, m, q, p, it)
 		"last": _last(ai, m, q, p, it)
@@ -15,19 +16,31 @@ static func _carrier(m: FbSim, p: FbPlayer) -> FbPlayer:
 	if not m.passing.is_empty() and m.passing.to >= 0 and m.players[m.passing.by].team != p.team: return m.players[m.passing.to]
 	return null
 
+## To the man on the ball. Beaten: the shortest way to where he can still be cut off. In front of him: stay there at his pace, eyes on the ball, and go in when it is away from his feet.
 static func _press(ai: FbAI, m: FbSim, q: FbAI.Mind, p: FbPlayer, it: FbIntent) -> void:
-	var c := _carrier(m, p); var b := m.ball.flat(); var own := FbPitch.own(p.team)
+	var c := _carrier(m, p); var b := m.ball.flat(); var own := FbPitch.own(p.team); var L := q.L
 	if c == null: ai._go(p, it, FbAI.keep_off(m, p, b), 0.3, true); return
-	var seen := c.pos + c.vel * 0.22 + q.err * 0.35; var gap := p.pos.distance_to(b)
-	var way := (own - seen).normalized(); var stand := lerpf(1.0, 1.9, clampf((c.pos.distance_to(own) - 4.0) / 6.0, 0.0, 1.0)); var to := seen + way * stand
-	it.shield = gap < 2.4 and p.pos.distance_to(own) < c.pos.distance_to(own) + 0.4          # in front of him he goes sideways, eyes on the ball
-	ai._go(p, it, FbAI.keep_off(m, p, to), 0.15, gap > 2.2 or p.pos.distance_to(own) > c.pos.distance_to(own))
+	var seen := c.pos + c.vel * 0.12 + q.err * 0.35; var u := (own - seen).normalized(); var rel := p.pos - seen; var on := rel.dot(u); var off := absf(rel.cross(u)); var gap := p.pos.distance_to(b)
+	var pace := maxf(c.vel.dot(u), 0.0); var top := p.vmax * 0.92
+	if on < 0.5 or off > 0.7 + 0.45 * on:                     # he is past him, or not yet in his way
+		var to := own + (seen - own).normalized() * 1.3; var far := seen.distance_to(own)
+		for i in 14:
+			var d := 0.9 + float(L.space) * 0.5 + i * 0.8
+			if d > far - 0.8: break
+			if (seen + u * d).distance_to(p.pos) / top + 0.10 < d / maxf(pace, 1.6): to = seen + u * d; break
+		ai._go(p, it, FbAI.keep_off(m, p, to), 0.15, true); it.move *= float(L.back)
+	else:
+		var far := seen.distance_to(own); var high := clampf((far - 12.0) / 4.0, 0.0, 1.0); var stand := 0.95 + 0.7 * clampf((far - 4.0) / 5.0, 0.0, 1.0) * (1.0 - high) + float(L.space)          # high up the pitch he may lose him: there he goes close
+		var to := FbAI.keep_off(m, p, seen + u * stand); var v := c.vel * 0.85 * clampf(1.6 - 0.2 * on, 0.0, 1.0) + (to - p.pos) * 3.2          # with him, step by step
+		it.sprint = v.length() > p.vmax * 0.66; it.move = (v / (p.vmax * (1.0 if it.sprint else 0.7))).limit_length(1.0); it.shield = gap < 2.6 and v.length() < p.vmax * 0.5
 	if m.circle >= 0 or m.only >= 0 or p.act != A.NONE: return
-	if (c.act in [A.SHOT, A.CHIP, A.VOLLEY] and c.t < c.info.hit - 3 or c.charge > 0.25) and gap < 3.2 and ai.rng.randf() < 0.10 * q.L.read: it.slide = true; return          # a leg that swings back is there to be seen
-	if gap > 1.35 or m.tick - q.tackled < 42 or m.owner < 0: return
-	var off := b.distance_to(c.pos); var next: int = c.next_touch.get("tick", m.tick + 20) - m.tick
-	var good := (off > 0.62 or next > 14) and gap < 1.10 and absf(p.fwd().angle_to(b - p.pos)) < 0.8 and FbControl._clear(m, p, b) and not c.it.shield
-	if good and ai.rng.randf() < 0.16 * q.L.read * (1.0 + 0.5 * float(p.data.fb.ai.press)) or ai.rng.randf() < q.L.bite * FbPitch.TICK: it.tackle = true; q.tackled = m.tick
+	if c.act in [A.SHOT, A.CHIP, A.VOLLEY] and c.t < c.info.hit - 3 and gap < 3.2 and ai.rng.randf() < 0.6 * L.read: it.slide = true; return          # a leg that swings back is there to be seen
+	if m.tick - q.tackled < 42 or m.owner < 0: return
+	var n := FbPitch.TICK * 8.0; var bb := m.ball_at(m.tick + 8); var then := Vector2(bb.x, bb.z); var way := then - p.pos - p.vel * n * 0.6
+	if way.length() > 1.25: return
+	var away := maxf(then.distance_to(c.pos + c.vel * n), b.distance_to(c.pos)); var next: int = c.next_touch.get("tick", m.tick + 20) - m.tick
+	var good := (away > 0.60 or next > 12) and way.length() < 1.0 and absf(p.fwd().angle_to(then - p.pos)) < 1.2 and FbControl._clear(m, p, then) and not c.guard
+	if good and ai.rng.randf() < L.read * (1.0 + 0.5 * float(p.data.fb.ai.press)) * (1.5 if seen.distance_to(own) > 13.0 else 1.0) or ai.rng.randf() < L.bite * FbPitch.TICK: it.tackle = true; q.tackled = m.tick
 
 ## Goal side of the most dangerous man without the ball, a step into the lane to him.
 static func _lane(ai: FbAI, m: FbSim, q: FbAI.Mind, p: FbPlayer, it: FbIntent) -> void:
@@ -37,14 +50,16 @@ static func _lane(ai: FbAI, m: FbSim, q: FbAI.Mind, p: FbPlayer, it: FbIntent) -
 		var v := FbAI.value(o.team, o.pos) * 3.0 + 0.5 * FbKick.lane(m, o.team, b, o.pos) - 0.06 * o.pos.distance_to(p.pos)
 		if v > best: best = v; man = o
 	if man == null: _last(ai, m, q, p, it); return
-	var at := man.pos + man.vel * 0.25 + q.err * 0.5; var to := at + (own - at).normalized() * 1.2 + (b - at).normalized() * 1.1
+	var at := man.pos + man.vel * 0.25 + q.err * 0.5; var near := clampf((9.0 - at.distance_to(own)) / 5.0, 0.0, 1.0); var to := at + (own - at).normalized() * lerpf(1.3, 0.75, near) + (b - at).normalized() * lerpf(1.1, 0.55, near) + (at - own).normalized() * float(q.L.space) * 0.5          # the nearer to the goal, the closer to the man
 	ai._go(p, it, FbAI.keep_off(m, p, to), 0.4, to.distance_to(p.pos) > 2.6); it.shield = to.distance_to(p.pos) < 1.0
 
 ## The last man: on the line from the ball to the middle of the goal, further out the further the ball is. He is a footballer, not a goalkeeper: he goes with the play.
 static func _last(ai: FbAI, m: FbSim, q: FbAI.Mind, p: FbPlayer, it: FbIntent) -> void:
 	var b := m.ball.flat() + q.err * 0.3; var own := FbPitch.own(p.team); var d := b - own; var l := d.length()
-	var out := clampf(l * 0.46, 1.5, 9.0); var to := own + d / maxf(l, 0.1) * minf(out, maxf(l - 1.0, 0.9))
+	var out := clampf(l * 0.46, 1.5, 5.6); var foe := FbAI.deepest(m, p.team); if foe != null and foe.id != m.owner: out = lerpf(out, minf(out, maxf(foe.pos.distance_to(own) - 0.5, 2.6)), q.L.guard)
+	var to := own + d / maxf(l, 0.1) * minf(out, maxf(l - 1.0, 0.9))
 	var c := _carrier(m, p)
-	if c != null and c.pos.distance_to(own) < 5.0 and p.pos.distance_to(c.pos) < 2.6 and ai.times.get(p.id, 99) < 20: _press(ai, m, q, p, it); return          # he is through: out to him
-	ai._go(p, it, FbAI.keep_off(m, p, to), 0.25, to.distance_to(p.pos) > 1.8); it.shield = to.distance_to(p.pos) < 1.2 and l < 9.0
-	if c != null and p.act == A.NONE and l < 8.0 and (c.act in [A.SHOT, A.VOLLEY] and c.t < c.info.hit - 2) and ai.rng.randf() < 0.05 * q.L.read: it.slide = true
+	if c != null and p.pos.distance_to(c.pos) < 3.0 and FbAI.goalside(m, p, c) == 0: _press(ai, m, q, p, it); return          # he is through: out to him
+	ai._go(p, it, FbAI.keep_off(m, p, to), 0.25, to.distance_to(p.pos) > 1.8); if to.distance_to(p.pos) > 1.8: it.move *= float(q.L.back)
+	it.shield = to.distance_to(p.pos) < 1.2 and l < 9.0
+	if c != null and p.act == A.NONE and l < 8.0 and (c.act in [A.SHOT, A.VOLLEY] and c.t < c.info.hit - 2) and ai.rng.randf() < 0.3 * q.L.read: it.slide = true

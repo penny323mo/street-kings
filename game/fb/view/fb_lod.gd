@@ -20,8 +20,17 @@ static func lists(id: String, m: ArrayMesh) -> Array:
 	var f := FileAccess.open_compressed(p, FileAccess.READ, FileAccess.COMPRESSION_ZSTD); var d: Variant = f.get_var() if f else null
 	if not d is Dictionary or d.key != key(m): push_warning("fb_lod: %s has a new body, run tests/fb_make_lods.gd" % id); return []
 	var out := [ArrayMesh.new(), ArrayMesh.new()]
-	for w in 2: for s in m.get_surface_count(): var a := m.surface_get_arrays(s); a[Mesh.ARRAY_INDEX] = d[["main", "shade"][w]][s]; (out[w] as ArrayMesh).add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a, [], {}, m.surface_get_format(s) & Mesh.ARRAY_FLAG_USE_8_BONE_WEIGHTS)
+	for w in 2: for s in m.get_surface_count(): var a := _part(m.surface_get_arrays(s), d[["main_v", "shade_v"][w]][s], d[["main", "shade"][w]][s]); (out[w] as ArrayMesh).add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a, [], {}, m.surface_get_format(s) & Mesh.ARRAY_FLAG_USE_8_BONE_WEIGHTS)
 	made[id] = out; return out
+## The arrays with these vertices only.
+static func _part(a: Array, keep: PackedInt32Array, idx: PackedInt32Array) -> Array:
+	var n := (a[Mesh.ARRAY_VERTEX] as PackedVector3Array).size(); var o := []; o.resize(Mesh.ARRAY_MAX); o[Mesh.ARRAY_INDEX] = idx
+	for k in Mesh.ARRAY_INDEX:
+		if a[k] == null: continue
+		var from: Variant = a[k]; var per: int = from.size() / n; var to: Variant = from.duplicate(); to.resize(keep.size() * per); var j := 0
+		for i in keep: for q in per: to[j] = from[i * per + q]; j += 1
+		o[k] = to
+	return o
 func _init(m: CharModel) -> void:
 	c = m; full = m.mesh.mesh; var l := lists(m.head.id, full)
 	if l.is_empty(): return

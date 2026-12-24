@@ -21,9 +21,11 @@ part fbflow    "$G" --headless --path game -s ../tests/fb_flow.gd
 part fbphys    "$G" --headless --path game -s ../tests/fb_physics.gd
 part fbplay    "$G" --headless --path game -s ../tests/fb_play.gd
 part fbmatch   "$G" --headless --path game -s ../tests/fb_match.gd
+for n in 1 2 3; do part fbhuman$n "$G" --headless --path game -s ../tests/fb_human.gd -- check=1 matches=4 part=$n; done
 part fbcam     "$G" --headless --path game -s ../tests/fb_cam.gd
 part fbload    "$G" --headless --path game -s ../tests/fb_load.gd
 part fbstage   "$G" --headless --path game -s ../tests/fb_stage.gd
+part lighter   "$G" --headless --path game -s ../tests/lighter.gd
 part worldflow "$G" --headless --path game -s ../tests/world_flow.gd
 part worldmap "$G" --headless --path game -s ../tests/world_map.gd
 part places  "$G" --headless --path game -s ../tests/world_places.gd
@@ -58,7 +60,7 @@ for n in 004 005 006b 006c 013 014; do part ai$n "$G" --headless --path game -s 
 for n in 1 2 3; do part open$n "$G" --headless --path game -s ../tests/open_looks.gd -- $n; done
 part assets python3 tests/assets.py
 part docs python3 tests/docs.py
-for n in 1 2 3; do part sim$n python3 tests/sim_stats.py matches=120 jobs=2 n=$n seed=$((n * 31)); done
+for n in 1 2 3; do part sim$n python3 tests/sim_stats.py matches=120 jobs=4 n=$n seed=$((n * 31)); done
 [ -d ../builds/site/b ] && part web node tests/web.mjs
 wait
 if [ "$1" = "--long" ]; then
