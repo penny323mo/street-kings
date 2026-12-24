@@ -300,14 +300,9 @@ func _card() -> void:
 	for i in range(P.sports.size() - 1, -1, -1):
 		var sp: String = P.sports[i]; if not Places.built(look, sp): continue
 		if Journey.king_ready(d, look, sp): list.append([Wx.s("card.king", [Roster.title(Places.rivals(look, sp, [who]).king)]), Wx.s("card.king_sub", [Tx.s("level.%d" % Places.rivals(look, sp, [who]).level), Journey.CROWN]), Kit.RED.darkened(0.12), func() -> void: play.emit(Journey.cfg(d, look, sp, true))])
-		var c := Journey.cfg(d, look, sp); list.append([Wx.s("card.play", [Wx.s("sport." + sp)]), _brings(c), Kit.TEAL.darkened(0.18), func() -> void: play.emit(Journey.cfg(d, look, sp))])
+		var c := Journey.cfg(d, look, sp); list.append([Wx.s("card.play", [Wx.s("sport." + sp)]), Wx.brings(d, c), Kit.TEAL.darkened(0.18), func() -> void: play.emit(Journey.cfg(d, look, sp))])
 	var h := 78.0 if list.size() < 5 else 66.0
 	for e: Array in list: y -= h; _btn(e[0], y, h - 8.0, e[1], e[2], e[3], here); y -= 2.0
-## The line under a button: who comes next and what a win brings.
-func _brings(c: Dictionary) -> String:
-	var lv := Tx.s("level.%d" % c.level); var gain := mini(Journey.WIN, Journey.TOP - Journey.rep(d, c.place))
-	if Journey.is_king(d, c.place, c.sport): return Wx.s("card.next_king", [lv]) if gain <= 0 else Wx.s("card.next_king_rep", [lv, gain])
-	return Wx.s("card.next", [lv, gain]) if gain > 0 else Wx.s("card.next_full", [lv])
 func _draw_card() -> void:
 	var r := _box(); var open := shown_open(look); var P := Places.by_id(look); Kit.hold(); Kit.panel(card, Rect2(r.position + Vector2(-6, 6), r.size), Color(0, 0, 0, 0.25), 0.03); Kit.panel(card, r, Color(Kit.INK, 0.93), 0.03); Ink.box(card, Rect2(r.position + Vector2(24, 78), Vector2(r.size.x - 48, 3)), Kit.ORANGE)
 	var x := r.position.x + 36; var y := r.position.y; Kit.text(card, Places.title(look), Vector2(x, y + 30), 34, Kit.MIST, null, 0, 0, Kit.INK, r.size.x - 60); Kit.text(card, Places.area(look), Vector2(x, y + 60), 18, Kit.GOLD, Kit.body, 0)

@@ -1,0 +1,96 @@
+extends SceneTree
+## godot --headless --path game -s ../tests/world_street.gd   Free roam: nobody gets stuck or walks through a wall, the camera stays in the street with him in sight, the ball can be taken, shot and put down with keys, pad and thumbs,
+## the three who wait start the match the map would start, and he comes back to where he stood.
+const DT := 1.0 / 60.0
+var good := 0; var bad := 0; var e: Explore; var got := []; var rng := RandomNumberGenerator.new(); var spy: Array = []
+func ok(c: bool, what: String) -> void:
+	if c: good += 1
+	else: bad += 1; print("FAIL ", what)
+func _initialize() -> void: _all.call_deferred()
+func frames(n: int) -> void: for i in n: await process_frame
+func make(d: Dictionary, who := "lok", spawn := "") -> void:
+	if e: e.queue_free(); await frames(2)
+	got = []; e = Explore.new(); root.add_child(e); e.setup(who, "tapseac", spawn, d); e.set_physics_process(false); e.set_process(false); e.view.set_process(false); e.run.fixed_alpha = 1.0
+	e.play.connect(func(c: Dictionary) -> void: got.append(["play", c])); e.map.connect(func() -> void: got.append(["map"]))
+func steer(v: Vector2) -> void: var c: Control = e.touch if e.with_ball else e.pad; e.touch.stick_id = TouchControls.NONE; e.pad.stick_id = TouchControls.NONE; if v != Vector2.ZERO: c.stick_id = 1; c.stick_v = v
+func beat(show := true) -> void: e.tick(); if show: e.view._process(DT); e._process(DT)
+func go(t: float, v := Vector2.ZERO, show := true) -> void: for i in roundi(t * 60.0): steer(v); beat(show)
+func key(k: Key, down: bool) -> void: var q := InputEventKey.new(); q.physical_keycode = k; q.keycode = k; q.pressed = down; Input.parse_input_event(q); Input.flush_buffered_events()
+func press(k: Key) -> void: key(k, true); await process_frame; key(k, false); await process_frame
+func pad(b: JoyButton) -> void: for down: bool in [true, false]: var q := InputEventJoypadButton.new(); q.button_index = b; q.pressed = down; Input.parse_input_event(q); Input.flush_buffered_events(); await process_frame
+func finger(p: Vector2, down: bool, id := 3) -> void: var q := InputEventScreenTouch.new(); q.index = id; q.position = root.get_final_transform() * p; q.pressed = down; Input.parse_input_event(q); Input.flush_buffered_events()
+func tap(p: Vector2) -> void: finger(p, true); await process_frame; finger(p, false); await process_frame
+func button(w: String) -> SlantButton:
+	if e.sheet != null: for c in e.sheet.get_children(): if c is SlantButton and w in c.label: return c
+	return null
+## With the ball on the floor beside him, takes it and waits until he has it.
+func fetch() -> float:
+	e._stand(Vector2(3.4, 6.8), PI, PI); var m := e.run.sim; if m.owner < 0: m.ball.pos = Vector3(3.0, Court.R, 5.6); m.ball.vel = Vector3.ZERO
+	if not e.with_ball: e._process(DT); e.act()
+	for i in 300: beat(); if m.owner == 0: return i / 60.0
+	return 99.0
+func _all() -> void:
+	SaveGame.path = "user://test_world_street.json"; SaveGame.load_all(); root.size = Vector2i(1280, 720); Tx.set_lang("zh"); rng.seed = 11; seed(11)
+	await make(Journey.fresh("lok")); var p := e.me(); var st := e.street; e.device = ""; go(0.2); ok(e.hint_now() == "" and e.pad.key == "", "a hint before anything was touched")
+	for s: String in st.plan.spawn: var a: Array = st.plan.spawn[s]; ok(st.free_at(Vector2(a[0], a[1]), Explore.BODY), "the spot '%s' lies in a wall" % s)
+	for a: Array in st.plan.crew: ok(Street.new("tapseac").free_at(Vector2(a[0], a[1]), 0.34), "one of the three stands in something: %s" % [a])
+	# speeds
+	e._stand(Vector2(-7.0, 13.0), PI / 2, PI / 2); go(1.0, Vector2(0, -0.5)); var walk := p.vel.length(); go(1.0, Vector2(0, -1.0)); var jog := p.vel.length(); go(0.8, Vector2(0, -1.5)); var run := p.vel.length(); ok(walk > 1.0 and walk < 2.2 and jog > 3.4 and jog < 5.6 and run > jog + 0.8, "walk %.1f, run %.1f, sprint %.1f m/s" % [walk, jog, run]); go(0.8); ok(p.vel.length() < 0.05, "he does not stop")
+	# a long walk without aim: never in a wall, never a jump, never stuck, the camera in the street and nothing but air between it and him
+	var stuck := 0; var in_wall := 0; var leap := 0.0; var out := 0; var blind := 0; var cam_out := 0; var cam_leap := 0.0; var close := 0; var n := 0; var worst := ""; var jump := ""
+	for part in 40:
+		var v := Vector2.from_angle(rng.randf() * TAU) * float([0.5, 1.0, 1.5][part % 3]); var from := p.pos; e.view.turn(Vector2(rng.randf_range(-1.5, 1.5), rng.randf_range(-0.2, 0.2))); var cp := Vector3.INF
+		for i in 150:
+			var was := p.pos; steer(v); beat(); n += 1; leap = maxf(leap, was.distance_to(p.pos)); in_wall += int(not st.push(p.pos, Explore.BODY - 0.012).is_equal_approx(p.pos)); out += int(not e._inside(p.pos))
+			var c := e.view.cam.position; var o := e.view.chars[0].position + Vector3(0, 1.42, 0); if st.sight(o, c, 0.05) < 0.999: blind += 1; worst = "%s from %s" % [c, o]
+			cam_out += int(not e._inside(Vector2(c.x, c.z)) or c.y < 0.2); close += int(c.distance_to(o) < 1.6); if cp != Vector3.INF and i > 30 and cp.distance_to(c) > cam_leap: cam_leap = cp.distance_to(c); jump = "from %s to %s, he %s, yaw %.2f, part %d tick %d" % [cp, c, p.pos, e.view.yaw, part, i]
+			cp = c
+		var stood := p.pos; var best := 0.0
+		for a in 8: e._stand(stood, 0.0, 0.0); go(0.7, Vector2.from_angle(TAU * a / 8.0), false); best = maxf(best, p.pos.distance_to(stood))
+		stuck += int(best < 0.9); e._stand(stood, 0.0, e.view.yaw)
+	ok(in_wall == 0 and out == 0, "in %d ticks he was %d times in a wall and %d times out of the street" % [n, in_wall, out]); ok(leap < 0.16, "he jumped %.2f m in a tick" % leap); ok(stuck == 0, "%d of 40 places hold him fast" % stuck)
+	ok(blind == 0 and cam_out == 0, "the camera: %d times behind a wall, %d times outside, of %d; %s" % [blind, cam_out, n, worst]); ok(close == 0, "%d frames with the camera nearer than 1.6 m to his head" % close); ok(cam_leap < 0.9, "the camera jumps %.2f m in a frame %s" % [cam_leap, jump])
+	# the ball
+	for i in 8:
+		var t := fetch(); ok(t < 3.0, "ball taken after %.1f s" % t); go(0.6, Vector2(-0.4, -0.8)); ok(e.run.sim.owner == 0, "he lost it walking")
+		if i % 2 == 0:
+			e._process(DT); ok(e.pad.word == Wx.s("street.put"), "the button says " + e.pad.word); e.act(); go(5.0)
+			var b := e.run.sim.ball; ok(not e.with_ball and e.run.sim.owner < 0 and b.pos.y < Court.R + 0.02 and b.vel.length() < 0.05 and Court.flat(b.pos).distance_to(p.pos) < 4.0, "put down: %s, ball at %s, speed %s" % [not e.with_ball, b.pos, b.vel])
+		else:
+			e.touch.held[5] = {"b": "shoot", "o": Vector2.ZERO, "used": false, "ball": true, "age": 0}; go(0.4, Vector2.ZERO); e.touch.visible = true; e.device = "touch"; e.touch.held[5] = {"b": "shoot", "o": Vector2.ZERO, "used": false, "ball": true, "age": 0}; go(0.45); e.touch.held.clear(); go(0.5); ok(e.run.sim.owner < 0, "SHOOT does not shoot")
+			go(6.0); ok(not e.with_ball or e.run.sim.owner == 0 or Court.flat(e.run.sim.ball.pos).distance_to(p.pos) < 3.2, "the ball lies far away and he may not leave: ball %s, he %s, state %d, ticks %d" % [e.run.sim.ball.pos, p.pos, e.run.sim.bstate, e.away_t]); var b := e.run.sim.ball.pos; ok(absf(b.x) < 10.0 and b.z > -4.5 and b.z < 12.5 and b.y < 4.0, "the ball lies at %s" % b)
+	fetch(); go(3.5, Vector2(0.2, 1.0)); ok(not e.with_ball and p.pos.y > 11.05, "out of the court with the ball: still held %s at %s" % [e.with_ball, p.pos]); var bz := e.run.sim.ball.pos.z; ok(bz < 12.5, "the ball stays at the court")
+	# left to itself: its own clock, as in the game
+	await make(Journey.fresh("lok")); e.run.fixed_alpha = -1.0; e.set_physics_process(true); e.set_process(true); e.view.set_process(true); steer(Vector2(0, -1)); var z0 := e.me().pos.y; for i in 90: await physics_frame
+	ok(e.me().pos.y < z0 - 2.0, "left to itself he does not walk: %.2f m" % (z0 - e.me().pos.y)); ok(e.view.cam.position.distance_to(e.view.chars[0].position) < 6.0, "the camera did not follow")
+	# keys
+	await make(Journey.fresh("lok")); p = e.me(); e.device = ""; key(KEY_W, true); await process_frame; for i in 40: beat()
+	key(KEY_W, false); await process_frame; ok(p.vel.length() > 2.0 and p.pos.y < 13.0, "W does not walk: %s" % p.pos); ok(e.hint_now() == Wx.s("street.hint_keys"), "keys are not explained"); fetch(); ok(e.with_ball, "no ball by key"); await press(KEY_F); go(0.8); ok(not e.with_ball, "F does not put it down")
+	e._stand(Vector2(8.2, 12.6), 0.0, PI); go(0.1); ok(e.pad.word == Wx.s("street.game"), "beside the three the button says '%s'" % e.pad.word); await press(KEY_SPACE); ok(e.sheet != null and button(Wx.s("street.yes")).has_focus(), "Space does not ask"); await press(KEY_ESCAPE); ok(e.sheet == null and got.is_empty(), "Esc does not close the question")
+	await press(KEY_SPACE); await press(KEY_ENTER); ok(got.size() == 1 and got[0][0] == "play", "Enter does not start: %s" % [got]); await press(KEY_M); ok(got.size() == 2 and got[1][0] == "map", "M does not open the map")
+	# the pad
+	await make(Journey.fresh("mika"), "mika"); e._stand(Vector2(8.2, 12.6), 0.0, PI); go(0.1); await pad(JOY_BUTTON_A); ok(e.sheet != null and e.device == "pad", "A does not ask"); await pad(JOY_BUTTON_B); ok(e.sheet == null and got.is_empty(), "B does not close the question"); await pad(JOY_BUTTON_B); ok(got == [["map"]], "B does not open the map: %s" % [got])
+	# thumbs, on every shape of screen; the match is the one of the map
+	for wh: Vector2i in [Vector2i(844, 390), Vector2i(1280, 720), Vector2i(1024, 768)]:
+		root.size = wh; var d := Journey.fresh("lok"); d.rep.tapseac = 60; await make(d); p = e.me(); e.device = "touch"; go(0.1); var u := e.pad.unit(); var o := Vector2(17 * u, e.over.size.y - 24 * u)
+		finger(o, true, 1); var g := InputEventScreenDrag.new(); g.index = 1; g.position = root.get_final_transform() * (o + Vector2(0, -9 * u)); Input.parse_input_event(g); Input.flush_buffered_events(); await process_frame; for i in 40: beat()
+		ok(p.vel.length() > 2.0 and p.pos.y < 12.5, "%s: the thumb does not walk him: %s" % [wh, p.pos]); var y0 := e.view.yaw; finger(Vector2(e.over.size.x * 0.6, 200), true, 2); var g2 := InputEventScreenDrag.new(); g2.index = 2; g2.position = root.get_final_transform() * Vector2(e.over.size.x * 0.6 + 120, 200); Input.parse_input_event(g2); Input.flush_buffered_events(); await process_frame
+		ok(absf(wrapf(e.view.yaw - y0, -PI, PI)) > 0.2, "%s: a drag does not turn the camera" % wh); finger(Vector2(e.over.size.x * 0.6, 200), false, 2); finger(o, false, 1); await process_frame; ok(not e.pad.steering(), "the thumb left and he still walks")
+		e._stand(Vector2(8.2, 12.6), 0.0, PI); go(0.1); await tap(e.pad.spot()[0]); ok(e.sheet != null, "%s: the button does not ask" % wh); await frames(2)
+		if e.sheet == null: continue
+		var ref := Journey.cfg(d, "tapseac", "basketball", true); ok(button("挑戰") != null, "the king is ready and nobody says so"); var b := button("挑戰"); await tap(b.get_global_rect().get_center()); ok(got.size() == 1 and got[0][0] == "play" and got[0][1] == ref, "%s: the match is not the one of the map: %s" % [wh, got])
+		await tap(button(Wx.s("street.later")).get_global_rect().get_center()); ok(e.sheet == null, "%s: later" % wh); await tap(e.over.get_child(0).get_global_rect().get_center()); ok(got.size() == 2 and got[1][0] == "map", "%s: the map button" % wh)
+		var s := e.state(); ok(d.street.has("tapseac") and d.street.tapseac == s, "where he stood is not in the journey"); await make(JSON.parse_string(JSON.stringify(d))); ok(e.me().pos.distance_to(Vector2(s.x, s.z)) < 0.02 and absf(e.view.yaw - float(s.yaw)) < 0.02, "he comes back to %s, not to %s" % [e.me().pos, s])
+	for s: Variant in [{}, {"x": 1.0}, {"x": 0.0, "z": -5.0, "face": 0.0, "yaw": 0.0}, {"x": NAN, "z": 3.0, "face": 0.0, "yaw": 0.0}, {"x": 500.0, "z": 3.0, "face": 0.0, "yaw": 0.0}, {"x": "a", "z": 3.0, "face": 0.0, "yaw": 0.0}]: ok(not e.restore(s), "restored to %s" % [s])
+	# the words on a phone
+	root.size = Vector2i(844, 390); Kit.side = 47.0
+	for l: String in Tx.LANGS:
+		Tx.set_lang(l); for dev: String in ["keys", "pad", "touch"]:
+			var d := Journey.fresh("lok"); d.rep.tapseac = 60; await make(d); e.device = dev; e._stand(Vector2(8.2, 12.6), 0.0, PI)
+			for with: bool in [false, true]:
+				if with: e.act()
+				go(0.05); e.pad.pop = 0.0; spy = []; Kit.spy = spy; e.over.queue_redraw(); e.pad.queue_redraw(); if e.sheet: e.sheet.queue_redraw(); for c in e.sheet.get_children(): c.queue_redraw()
+				await frames(2); Kit.spy = null; ok(spy.size() >= 3, "%s %s: only %d texts" % [l, dev, spy.size()])
+				for t: Dictionary in spy: var r: Rect2 = (t.c as CanvasItem).get_global_transform() * (t.r as Rect2); ok(t.size >= Kit.SMALL and Rect2(Vector2.ZERO, e.over.size).encloses(r) and (t.max <= 0.0 or r.size.x <= t.max + 1.0), "%s %s: '%s' does not fit: %s" % [l, dev, t.s, r]); if t.c is SlantButton: ok((t.c as Control).get_global_rect().grow(1).encloses(r), "%s: '%s' sticks out of its button" % [l, t.s])
+				for a in spy: for b in spy: if a.s != b.s and a.c == b.c: ok(not (a.r as Rect2).grow(-1.5).intersects((b.r as Rect2).grow(-1.5)), "%s %s: '%s' lies on '%s'" % [l, dev, a.s, b.s])
+	ok(Wx.missing.is_empty(), "no text for %s" % [Wx.missing.keys()]); print("world_street: %d checks, %d failed" % [good + bad, bad]); quit(1 if bad else 0)

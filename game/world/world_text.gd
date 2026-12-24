@@ -28,6 +28,16 @@ const TABLE := {
 	"card.walk_sub": ["在街上自由走動", "Explore the street"],
 	"card.locked": ["未開放", "Not open yet"],
 	"card.locked_d": ["先在{0}打出名堂（名聲 {1}）", "Make a name at {0} first (reputation {1})"],
+	"street.map": ["地圖", "Map"],
+	"street.take": ["拿波", "Get ball"],
+	"street.put": ["放低波", "Put down"],
+	"street.game": ["開波", "Play"],
+	"street.ask": ["三個夠人，打返場？", "We are three. Want a game?"],
+	"street.yes": ["開波", "Let's play"],
+	"street.later": ["遲啲先", "Later"],
+	"street.hint_keys": ["WASD：行　Shift：跑　Q、E：望周圍　M：地圖", "WASD: walk   Shift: run   Q, E: look around   M: map"],
+	"street.hint_pad": ["左搖桿：行　RT：跑　右搖桿：望周圍　B：地圖", "Left stick: walk   RT: run   Right stick: look   B: map"],
+	"street.hint_touch": ["左邊推住行，推盡就跑；右邊拖動望周圍", "Left thumb walks, push far to run; drag on the right to look"],
 	"rank.0": ["無名小卒", "Nobody"],
 	"rank.1": ["街坊識你", "Known face"],
 	"rank.2": ["波地常客", "Regular"],
@@ -42,6 +52,11 @@ static var missing := {}
 static func s(key: String, args: Array = []) -> String:
 	if not TABLE.has(key): missing[key] = true; return key
 	return Tx.fill(TABLE[key][Tx.col], args)
+## Who comes next and what a win brings: the line under every button that starts a match.
+static func brings(d: Dictionary, c: Dictionary) -> String:
+	var lv := Tx.s("level.%d" % c.level); var gain := mini(Journey.WIN, Journey.TOP - Journey.rep(d, c.place))
+	if Journey.is_king(d, c.place, c.sport): return s("card.next_king", [lv]) if gain <= 0 else s("card.next_king_rep", [lv, gain])
+	return s("card.next", [lv, gain]) if gain > 0 else s("card.next_full", [lv])
 ## A sound of the game's own, when the game is there.
 static func ping(name_: String, v := 0.6) -> void: if Main.inst != null and Main.inst.sound != null: Main.inst.sound.play(name_, v)
 ## One of the small pictures of tools/pipeline/world_icons.py, r is half its side. All of them lie in one texture, so they are drawn in one go.
