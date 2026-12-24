@@ -45,7 +45,8 @@ func _all() -> void:
 	# what cannot be played yet says so, has no button and a paler marker; where he is king the next rival and the gain are told
 	d0 = rich(); d0.kings = ["guia/basketball"]; await make(d0); settle_(); for id: String in Places.ids():
 		map.at = id; map.look = id; map._card(); var n := map.card.get_children().filter(func(c: Node) -> bool: return c is SlantButton and not c.is_queued_for_deletion()).size(); var live := not Places.ready(id).is_empty(); ok((n > 0) == (live or Places.has_street(id)), "%s: %d buttons, playable %s" % [id, n, live]); ok(live == (map.tint(id) in [Kit.ORANGE, Kit.GOLD]), id + ": the marker does not tell whether he can play")
-	ok(Wx.s("card.soon", ["籃球"]).contains("即將開放"), "coming soon")
+	ok(Wx.s("card.soon", ["籃球"]).contains("即將開放"), "coming soon"); map.at = "guia"; map.look = "guia"; map._card(); var kb := button("開波"); ok(kb != null and "挑戰者" in kb.sub and "名聲" in kb.sub, "the king is told: " + (kb.sub if kb else "nothing")); ok(Journey.cfg(d0, "guia", "basketball").level == Places.rivals("guia", "basketball").level, "a king meets better teams")
+	d0.rep.guia = 100; map._card(); kb = button("開波"); ok("王座" in kb.sub and not "+0" in kb.sub, "with full reputation: " + kb.sub)
 	# far away: through open places only
 	var d := rich(0); await make(d); settle_(); ok(map.find("tapseac", "guia").is_empty() and map.find("tapseac", "hacsa").is_empty(), "no way into a closed place"); d.rep.tapseac = 60; ok(map.find("guia", "sankio") == ["tapseac", "sankio"], "the way leads through open places"); d = rich(); await make(d); ok(map.find("tapseac", "hacsa").size() >= 4, "to the last place")
 	# news are shown once
