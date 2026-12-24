@@ -31,6 +31,7 @@ var mvp := -1
 var starts := 0                              # the team that kicks off
 var circle := -1                             # at a kick-off: only this team may come near the ball until it is played
 var only := -1; var only_t := 0              # after a foul: only this team may touch the ball, for so many ticks at most
+var began := 0                               # tick of the last kick-off
 var direct := -1                             # who took the kick-off, until somebody else has touched it: no goal straight from it
 var passing := {}                            # the pass on its way: by, to, tick, at, bank
 var made := {}                               # the last pass that arrived: by, to, tick (assists)
@@ -130,7 +131,8 @@ func step(intents: Array) -> void:
 		if phase == Phase.OVER or i >= intents.size(): p.it.clear()
 		else: p.it.copy_from(intents[i]); p.it.move = p.it.move.limit_length(1.0)
 		if phase == Phase.KICKOFF: p.it.clear()
-	if phase == Phase.KICKOFF and phase_t >= WAIT: phase = Phase.LIVE; phase_t = 0; emit("KICKOFF", _kicker().id, {"team": starts})
+		p.guard = false; _remember(p)
+	if phase == Phase.KICKOFF and phase_t >= WAIT: phase = Phase.LIVE; phase_t = 0; began = tick; emit("KICKOFF", _kicker().id, {"team": starts})
 	if phase == Phase.GOAL and phase_t >= PARTY: _after_goal()
 	for p in players: _play(p)
 	for p in players: p.motor()
@@ -140,6 +142,15 @@ func step(intents: Array) -> void:
 	if ball.scored >= 0: _scored(ball.scored)
 	if phase == Phase.LIVE: _watch()
 
+## A press that comes a moment too early, while he is still busy, is not lost.
+func _remember(p: FbPlayer) -> void:
+	for k: String in p.ask.keys():
+		p.ask[k] -= 1
+		if p.ask[k] <= 0 or phase != Phase.LIVE: p.ask.erase(k)
+	if not p.busy() or phase != Phase.LIVE: return
+	if p.it.tackle: p.ask["tackle"] = 12
+	if p.it.slide: p.ask["slide"] = 12
+	if p.it.skill != FbIntent.Skill.NONE: p.ask["skill"] = 12; p.ask_skill = p.it.skill
 func _kicker() -> FbPlayer:
 	var best: FbPlayer = players[0]; var d := INF
 	for p in players: if p.team == starts and p.pos.length() < d: d = p.pos.length(); best = p
@@ -320,7 +331,7 @@ func _line_up() -> void:
 	ball.place(Vector2.ZERO); fresh(); _done = tick
 	for p in players:
 		var i := p.id % maxi(n, 1); var s := FbPitch.ahead(p.team); p.finish(); p.next_touch = {}; p.kick = {}; p.charge = 0.0; p.lock = 0; p.aware = 0; p.out = 0; p.slow = 0; p.vel = Vector2.ZERO; p.y = 0.0; p.vy = 0.0; p.air = false; p.wv = 0.0; p.touched = -999; p.it.clear()
-		var spots: Array = [Vector2(-0.62, 0.10), Vector2(-3.4, 3.4), Vector2(-4.6, -2.8)] if p.team == starts else [Vector2(-3.7, 0.0), Vector2(-5.6, 2.6), Vector2(-7.6, -1.6)]
+		var spots: Array = [Vector2(-0.62, 0.10), Vector2(-3.4, 3.4), Vector2(-4.6, -2.8)] if p.team == starts else [Vector2(-3.5, 0.35), Vector2(-5.4, -2.7), Vector2(-7.4, 0.0)]
 		p.pos = Vector2(spots[i % 3].x * s, spots[i % 3].y * s); p.face = FbPitch.yaw(-p.pos); p.look = p.face
 	direct = _kicker().id
 
