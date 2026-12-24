@@ -34,7 +34,7 @@ const TABLE := {
 	"world.who": ["誰出場？", "Who is walking?"],
 	"world.new": ["未開始", "Not started"],
 	"world.crowns": ["皇冠 {0}", "{0} crown|{0} crowns"],
-	"world.about": ["在地圖上走遍澳門的街場。贏了比賽，名聲會上升，新的地點會開放；名聲夠高，場主就會應戰。每名角色的進度分開保存。", "Walk from court to court across Macau. Wins raise your name and open new places; with enough of it the king of the court accepts. Every character keeps a journey of their own."],
+	"world.about": ["在地圖上走遍澳門的街場。贏了比賽，名聲上升，開放新地點；名聲夠高，場主就會應戰。\n每名角色的進度分開保存。", "Walk from court to court across Macau. Wins raise your name and open new places; with enough of it the king of the court accepts.\nEvery character keeps a journey of their own."],
 	"world.start": ["出發", "Set out"],
 	"world.go_on": ["繼續", "Continue"],
 	"world.rep": ["名聲", "Reputation"],
