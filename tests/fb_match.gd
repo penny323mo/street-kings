@@ -36,7 +36,7 @@ func _go() -> void:
 				if e.type == "STEAL": lost[e.from] = m.tick
 				elif e.type in ["TRAP", "TOUCH", "TACKLE"]: lost.erase(e.id)
 				elif e.type in ["PASS", "SHOT"]:
-					var p := m.players[e.id]; late += int(m.tick - lost.get(e.id, -99) < 24); bare += int(not p.act in FOLLOW or p.t != p.info.get("hit", -1))
+					var p := m.players[e.id]; late += int(m.tick - lost.get(e.id, -99) < 24); bare += int(m.phase == FbSim.Phase.LIVE and (not p.act in FOLLOW or p.t != p.info.get("hit", -1)))          # not in the step in which time runs out: they already stand on their spots
 				if e.type == "SHOT": struck += 1; stray += int(Vector2(e.dir.x, e.dir.z).angle_to(FbPitch.goal(m.players[e.id].team) - m.ball.flat()) > 0.7 or Vector2(e.dir.x, e.dir.z).angle_to(FbPitch.goal(m.players[e.id].team) - m.ball.flat()) < -0.7)
 				if e.type == "SHOT": kinds[A.keys()[e.kind]] = kinds.get(A.keys()[e.kind], 0) + 1
 				if e.type == "GOAL": hero = -1 if e.own else e.by
