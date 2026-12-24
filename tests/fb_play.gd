@@ -13,7 +13,7 @@ func pct(a: Array, k: float) -> float:
 func _go() -> void:
 	var a := OS.get_cmdline_user_args(); var part := a[0] if a.size() else ""
 	if part in ["", "ball"]: _ball()
-	if part in ["", "kick"]: _kick()
+	if part in ["", "kick"]: _kick(); _first_time()
 	if part in ["", "duel"]: _duel()
 	if part in ["", "match"]: _match()
 	print("fb_play: %d failed" % bad); quit(1 if bad else 0)
@@ -171,6 +171,36 @@ func _kick() -> void:
 	ok(has(ev, "MISS_KICK") and not has(ev, "SHOT"), "if the ball is gone when the leg comes through, he kicks air")
 
 ## Shots from the same place: spread of the direction (degrees), speed, mean error.
+## SHOOT without the ball: a loose ball or a pass near him is struck first time, however long the button is held.
+func _first_time() -> void:
+	for kind: String in ["a ball that rolls towards him", "a ball that rolls across", "a pass from the side", "a ball that bounces"]:
+		var yes := []
+		for hold: int in [4, 12, 22]:
+			var shots := 0
+			for i in 12:
+				var m := scene([man(["mika", "bao", "imani", "rocco"][i % 4]), man("chiu")], [man("lok")]); var p := put(m, 0, Vector2(4.5 + 0.08 * i, 0.25 * (i - 6)), Vector2.RIGHT); put(m, 1, Vector2(-9, -5), Vector2.RIGHT); put(m, 2, Vector2(-11, 5), Vector2.RIGHT); var b := p.pos + Vector2(2.4, 0.13 * (i - 6)); var v := (p.pos - b).normalized() * 4.0
+				if kind.ends_with("across"): b = p.pos + Vector2(1.6, -2.6); v = Vector2(0, 4.5)
+				if kind.begins_with("a pass"): b = p.pos + Vector2(3.0, -5.5); v = (p.pos + Vector2(0.6, 0) - b).normalized() * 9.0
+				m.ball.place(b); m.ball.vel = FbPitch.up(v); m.ball.spin = FbBall.rolling(v)
+				if kind.ends_with("bounces"): m.ball.pos.y = 1.1; m.ball.vel = Vector3(-2.5, 1.5, 0); m.ball.spin = Vector3.ZERO
+				m.owner = -1; m.last_touch = 1; m.fresh(); p.aware = m.tick + 4
+				if kind.begins_with("a pass"): m.passing = {"by": 1, "to": 0, "tick": m.tick, "at": p.pos, "bank": false}
+				var goal := (FbPitch.goal(0) - p.pos).normalized(); var ev := go(m, 80, func(j: int) -> void: its[0].move = goal; its[0].shoot = j < hold)
+				for e: Dictionary in ev:
+					if e.get("id", -1) == 0 and e.type in ["SHOT", "TRAP", "TOUCH"]: shots += int(e.type == "SHOT"); break
+			yes.append(shots)
+		ok(yes.min() >= 8, "SHOOT without the ball: %s is struck first time" % kind, "%s of 12, button held 4, 12 and 22 ticks" % str(yes))
+
+	# running to the ball one way and aiming another; and calling the shot off with SKILL before the ball is there
+	var off := []; var shots := 0
+	for i in 24:
+		var m := scene([man(["mika", "bao", "imani", "rocco"][i % 4]), man("chiu")], [man("lok")]); var p := put(m, 0, Vector2(5, 3), Vector2.RIGHT); put(m, 1, Vector2(-9, -5), Vector2.RIGHT); put(m, 2, Vector2(-11, 5), Vector2.RIGHT); m.ball.place(Vector2(6.6, 4.6)); m.owner = -1; m.last_touch = 1; m.fresh()
+		var ev := go(m, 80, func(j: int) -> void: its[0].move = (m.ball.flat() - p.pos).normalized() if m.shot.is_empty() else Vector2.ZERO; its[0].aim = (FbPitch.goal(0) - m.ball.flat()).normalized(); its[0].shoot = j < 8); var e := first(ev, "SHOT")
+		if not e.is_empty(): off.append(absf(rad_to_deg(Vector2(e.dir.x, e.dir.z).angle_to(FbPitch.goal(0) - Vector2(6.6, 4.6)))))
+		m = scene([man("mika"), man("chiu")], [man("lok")]); p = put(m, 0, Vector2(5, 3), Vector2.RIGHT); put(m, 1, Vector2(-9, -5), Vector2.RIGHT); put(m, 2, Vector2(-11, 5), Vector2.RIGHT); m.ball.place(Vector2(7.4, 4.6)); m.owner = -1; m.last_touch = 1; m.fresh()
+		ev = go(m, 80, func(j: int) -> void: its[0].move = (m.ball.flat() - p.pos).normalized(); its[0].shoot = j < 6; its[0].skill = FbIntent.Skill.AUTO if j == 6 else FbIntent.Skill.NONE); shots += int(has(ev, "SHOT"))
+	ok(off.size() >= 18 and pct(off, 0.5) < 12.0, "he runs to the ball one way and strikes it where he aims", "%d shots of 24, half within %.1f degrees" % [off.size(), pct(off, 0.5) if off.size() else -1.0]); ok(shots == 0, "SKILL before the ball is there calls the shot off", "%d shots of 24" % shots)
+
 func _spread(o: Dictionary, n := 90) -> Array:
 	var a := []; var v := 0.0
 	for i in n:
