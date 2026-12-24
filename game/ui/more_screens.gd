@@ -105,7 +105,7 @@ func _s_wear() -> void:
 	for k: String in Wear.SLOTS: pick(Tx.s("wear." + k), x, y, Wear.SLOTS[k].map(func(o: String) -> String: return Tx.s("wear." + o)), w[k], func(i: int) -> void: _dress(w, k, i), 470); y += 62
 	lab(Tx.s("wear.col"), Vector2(x + 4, y + 10), 20); var name_ := lab(Tx.s("dye." + Wear.COLOURS[w.col][0]), Vector2(x + 108 + 8 * 68, y + 10), 20); var row: Array[Swatch] = []
 	for i in Wear.COLOURS.size():
-		var c: Array = Wear.COLOURS[i]; var b := Swatch.new(); b.tint = c[1]; b.trim = c[2]; b.on = i == w.col; b.need = 0 if Wear.open(i) else int(c[3]); b.disabled = b.need > 0; b.label = Tx.s("dye." + c[0]); b.custom_minimum_size = Vector2(60, 50); b.size = Vector2(60, 50); row.append(b); add(b, Vector2(x + (108.0 if Tx.en() else 86.0) + i * 68, y))
+		var c: Array = Wear.COLOURS[i]; var b := Swatch.new(); b.tint = c[1]; b.trim = c[2]; b.on = i == w.col; b.need = 0 if Wear.open(i) else int(c[3]); b.disabled = b.need > 0; b.label = Tx.s("dye." + c[0]); b.custom_minimum_size = Vector2(66, 54); b.size = Vector2(66, 54); row.append(b); add(b, Vector2(x + (108.0 if Tx.en() else 86.0) + i * 68, y))
 		b.pressed.connect(func() -> void: _dress(w, "col", i); name_.text = b.label; for o in row: o.on = o == b; o.queue_redraw())
 	y += 74; btn(Tx.s("wear.turn"), Vector2(x, y), func() -> void: char_view.yaw += PI, Vector2(226, 54)).fsize = 20; btn(Tx.s("wear.off"), Vector2(x + 236, y), func() -> void: SaveGame.data.wear.erase(who); SaveGame.store(); go("wear"), Vector2(226, 54)).fsize = 20
 func _dress(w: Dictionary, k: String, v: int) -> void:

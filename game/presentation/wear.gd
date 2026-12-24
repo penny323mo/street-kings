@@ -16,11 +16,13 @@ static func mend(v: Variant) -> Dictionary:
 static func bare(w: Dictionary) -> bool: return w.head == 0 and w.arm == 0 and w.leg == 0
 static func open(col: int) -> bool: return Career.stars() >= int(COLOURS[col][3])
 
+## Left arm, right arm, left calf, right calf. Mika has a black sleeve of her own on the right arm, so a single one goes on the left.
+static func tight(id: String, piece: String) -> Vector4: return Vector4(1, 0, 0, 0) if id == "mika" and piece == "sleeve" else TIGHT.get(piece, Vector4.ZERO)
 ## Puts w on a built character; what he wore before comes off. Bands and knot together are one mesh.
 static func put(m: CharModel, w: Dictionary) -> void:
 	var old := m.skel.get_node_or_null("wear"); if old: m.skel.remove_child(old); old.free()
 	var c: Array = COLOURS[w.col]; var t := Vector4.ZERO
-	for slot: String in SLOTS: t += TIGHT.get(SLOTS[slot][w[slot]], Vector4.ZERO)
+	for slot: String in SLOTS: t += tight(m.head.id, SLOTS[slot][w[slot]])
 	m.body_mat.set_shader_parameter("tight", t); m.body_mat.set_shader_parameter("cloth", c[1]); m.body_mat.set_shader_parameter("trim", c[2])
 	if w.head == 0 and SLOTS.arm[w.arm] != "wrist": return
 	var o := MeshInstance3D.new(); o.name = "wear"; o.mesh = _mesh(m.head.id, w); o.skin = m.mesh.skin; m.skel.add_child(o); o.skeleton = NodePath(".."); o.custom_aabb = m.mesh.custom_aabb

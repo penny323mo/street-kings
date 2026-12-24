@@ -79,7 +79,7 @@ func _through() -> void:
 	ok(float(out) / maxi(seen, 1) < 0.002, "W2 nor in a match: less than 0.2 %% come through by over 2 mm", "%d of %d, worst %.1f mm, %s" % [out, seen, worst * 1000.0, who]); run.free(); view.free()
 ## The painted sleeves: where they lie, on every body.
 func _paint() -> void:
-	var few := 99999; var off := 0
+	var few := 99999; var off := 0; var hid := []
 	for c: Dictionary in Roster.LIST:
 		var hd: Dictionary = CharModel._load(c.id).hd; var a := (CharModel._load(c.id).mesh as ArrayMesh).surface_get_arrays(0); var u: PackedVector2Array = a[Mesh.ARRAY_TEX_UV2]; var uv: PackedVector2Array = a[Mesh.ARRAY_TEX_UV]; var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]; var n4 := [0, 0, 0, 0]
 		for i in u.size():
@@ -89,7 +89,13 @@ func _paint() -> void:
 				var right := u[i][k] > 0.0; n4[k * 2 + int(right)] += 1; var joint: String = [["uarm", "farm", "hand"], ["thigh", "shin", "foot"]][k][mini(int(at), 1)] + ("R" if right else "L"); var next: String = [["uarm", "farm", "hand"], ["thigh", "shin", "foot"]][k][mini(int(at), 1) + 1] + ("R" if right else "L")
 				var b0: Array = hd.bind[hd.bones.find(joint)]; var b1: Array = hd.bind[hd.bones.find(next)]; var p0 := Vector3(b0[9], b0[10], b0[11]); var p1 := Vector3(b1[9], b1[10], b1[11]); off += int((p0.lerp(p1, at - mini(int(at), 1)) - v[i]).length() > 0.16)
 		few = mini(few, n4.min())
-	ok(few >= 40 and off == 0, "W2 the painted sleeves lie on the right limb of every body", "at least %d places on each limb, %d far from it" % [few, off])
+		var ix: PackedInt32Array = a[Mesh.ARRAY_INDEX]; var area := [Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO]          # on each limb: skin, cloth of his own
+		for t in range(0, ix.size(), 3):
+			for k in 2:
+				var at := (u[ix[t]][k] + u[ix[t + 1]][k] + u[ix[t + 2]][k]) / 3.0; if absf(at) < [0.52, 1.20][k] or absf(at) > [1.93, 1.72][k]: continue
+				area[k * 2 + int(at > 0.0)][0 if uv[ix[t]].x < 0.0625 and uv[ix[t]].y > 0.75 else 1] += (v[ix[t + 1]] - v[ix[t]]).cross(v[ix[t + 2]] - v[ix[t]]).length()
+		for piece: String in ["sleeve", "calf"]: var on := Wear.tight(c.id, piece); for k in 4: if on[k] > 0.5 and area[k].y > area[k].x * 0.6: hid.append("%s %s" % [c.id, piece])
+	ok(few >= 40 and off == 0, "W2 the painted sleeves lie on the right limb of every body", "at least %d places on each limb, %d far from it" % [few, off]); ok(hid.is_empty(), "W2 a single sleeve is on the side where it is seen", str(hid))
 func _save() -> void:
 	ok(Wear.mend(null) == Wear.NONE and Wear.mend({"head": 9, "arm": -1, "leg": "x", "col": 3.0}) == {"head": 0, "arm": 0, "leg": 0, "col": 3}, "W3 only what is there"); var d := SaveGame.DEFAULTS.duplicate(true); d.wear = {"lok": {"head": 1, "arm": 2, "leg": 1, "col": 2}, "nobody": {"head": 1}, "bao": 7}
 	var r: Dictionary = SaveGame.decode(SaveGame.encode(d)).data; ok(r.wear.lok == {"head": 1, "arm": 2, "leg": 1, "col": 2} and not r.wear.has("nobody") and Wear.bare(Wear.mend(r.wear.get("bao"))), "W3 through the file", str(r.wear)); var old := SaveGame.DEFAULTS.duplicate(true); old.erase("wear"); ok(SaveGame.decode(SaveGame.encode(old)).data.wear == {}, "W3 a save from before")
