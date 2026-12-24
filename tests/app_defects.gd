@@ -95,6 +95,10 @@ func _saves() -> void:
 			ok(not main.demo and main.run.sim.players.size() == 2 * int(d.last.mode), w + ": a match starts", str(main.run.sim.players.size())); main.to_menu(); await process_frame; clean(w)
 	# the good save itself passes through untouched
 	var t := JSON.stringify(SaveGame.decode(SaveGame.encode(good)).data, "", true); ok(JSON.stringify(JSON.parse_string(t), "", true) == JSON.stringify(JSON.parse_string(JSON.stringify(SaveGame.merge(SaveGame.DEFAULTS, good))), "", true), "2 a good save is not changed", t.left(300))
+	var later := good.duplicate(true); later["next"] = {"totals": {"goals": 12}, "season": {"me": "lok", "rows": [[3, 1], [0, 0]]}}; later["fb"] = later.next.duplicate(true); var known := SaveGame.DEFAULTS.has("fb"); later["junk"] = 5; later["huge"] = {"x": "y".repeat(1 << 17)}; var once: Dictionary = SaveGame.decode(SaveGame.encode(later)).data; var twice: Dictionary = SaveGame.decode(SaveGame.encode(once)).data
+	if known: ok(twice.fb.totals.goals == 12 and twice.fb.season.is_empty(), "and football, which this version knows, keeps what is right in it")
+	else: ok(JSON.stringify(twice.get("fb"), "", true) == JSON.stringify(JSON.parse_string(JSON.stringify(later.fb)), "", true), "a football career goes through a version without football")
+	ok(JSON.stringify(twice.get("next"), "", true) == JSON.stringify(JSON.parse_string(JSON.stringify(later.next)), "", true) and not twice.has("junk") and not twice.has("huge"), "a part of a later version goes through the save unchanged (CR-057)", JSON.stringify(twice.get("next")).left(120)); later.erase("fb"); later.erase("next"); later.erase("junk"); later.erase("huge")
 	var lost := SaveGame.decode(SaveGame.encode(over(good, {"chars": {"lok": {"points": 1, "earned": 6, "up": []}}}))).data as Dictionary; ok(lost.chars.has("lok") and lost.chars.lok.earned == 6 and lost.chars.lok.points == 6, "2 unreadable training gives its points back", str(lost.chars.get("lok")))
 func num(v: Variant, lo: float, hi: float) -> bool: return (v is int or v is float) and v >= lo and v <= hi
 func _legal(d: Dictionary) -> String:

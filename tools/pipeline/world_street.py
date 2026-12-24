@@ -4,8 +4,9 @@ The court was baked without what its match cameras never see; walking round it o
 Writes game/assets/world/street_tapseac.{stg,json} and its pictures. Usage: world_street.py raw | world_street.py cull <pictures of world_cull.gd> (world_street.sh does both)"""
 import zlib, json, os, sys, hashlib, numpy as np
 from PIL import Image
-import env as E, tapseac as T, back as B, folk, world_shops as P, world_art as A
+import env as E, tapseac as T, back as B, folk, world_blocks, world_shops as P, world_art as A
 from world_lib import Mesh, write, OUT, D
+from world_bus import disc, tyre, bus, display, number
 from tapseac import flatq, PLASTER, WHITE, OCHRE, IRON, GREEN
 L = np.pi / 2; h = E.hexc; NAME = 'street_tapseac'
 TH = dict(sun=E.SUN, light=np.array([1.10, .99, .83]), shade=np.array([.55, .50, .66]), haze=h('#efc09a'), haze_d=80, haze_k=.62, glow=.2, shutters=[h('#2f5c48')], arcade=[(.98, .74, .40)])
@@ -148,11 +149,6 @@ class Limbs:                                                             # a mes
     def __getattr__(s, k): return getattr(s.m, k)
     def cyl(s, a, b, r0, r1, *q, **w):
         a, b = np.array(a, float), np.array(b, float); u = (b - a) / np.linalg.norm(b - a); on = min(r0, r1) > .045; s.m.cyl(a - u * r0 * .45 * on, b + u * r1 * .45 * on, r0, r1, *q, **w)
-def disc(m, c, r, ax, s, col, r0=0., t0=0., t1=2 * np.pi, n=20, lit=True):          # flat and round, or a piece of a ring, looking to side s of axis ax ('X' or 'Z')
-    t = np.linspace(t0, t1, n + 1); o = 0 * t; P = lambda q: np.stack([o, np.sin(t) * q, np.cos(t) * q] if ax == 'X' else [np.cos(t) * q, np.sin(t) * q, o], 1) + np.array(c); m.sheet(np.stack([P(r0), P(r)]), np.tile([s, 0., 0.] if ax == 'X' else [0., 0., s], (2, n + 1, 1)), col, lit=lit)
-def tyre(m, c, r, w, ax):                                                # the side of a tyre with its rim and hub: the wheels of the match are only seen from far off and are open there
-    K, G = h('#1d1e23'), h('#a9adb0')
-    for s in (-1, 1): q = lambda d: np.array(c) + (np.array([s * (w + d), 0, 0]) if ax == 'X' else np.array([0, 0, s * (w + d)])); disc(m, q(.001), r * .82, ax, s, K, r * .58); disc(m, q(.002), r * .60, ax, s, G); disc(m, q(.004), r * .50, ax, s, G * .72, r * .40); disc(m, q(.006), r * .16, ax, s, K * 1.8, n=10)
 def cat(V, x, z, yaw):                                                   # 籃板, the cat of the poster, asleep on the seat of a scooter; only its tail is awake
     k = len(V.v); O, D, W, K = h('#e0954a'), h('#b0682a'), h('#f6e8cc'), h('#2a2338'); y = .80; R = lambda P, c, n=12, sq=2.2: E.loft(V, P, c, n, sq)
     R([((0, y + .05, -.63), .02, .02), ((0, y + .08, -.60), .075, .070), ((0, y + .10, -.50), .105, .100), ((0, y + .10, -.36), .110, .100), ((0, y + .09, -.24), .092, .088), ((0, y + .08, -.16), .060, .060)], O, 14)
@@ -168,7 +164,7 @@ def cage(m, S, F, uv, z0):
     def side(a, b, n):                                                    # boards and net from a to b, the inside on the left hand
         a, b = np.array(a, float), np.array(b, float); d = (b - a) / np.linalg.norm(b - a); l = np.linalg.norm(b - a); k, kf = len(m.v), len(F.v)
         for i in range(n):
-            x0, x1 = l * i / n, l * (i + 1) / n; q = Y if (i + n) % 4 == 1 else A; m.box((x0 + .03, .06, -.04), (x1 - .03, BH - .05, .04), q, 'xXzZ'); m.box((x0 + .16, BH * .42, -.052), (x1 - .16, BH * .58, .052), W * .97, 'zZ')
+            x0, x1 = l * i / n, l * (i + 1) / n; q = Y if (i + n) % 4 == 1 else A; m.box((x0 + .03, .06, -.04), (x1 - .03, BH - .05, .04), q, 'xXzZ'); m.box((x0 + .16, BH * .42, -.052), (x1 - .16, BH * .58, .052), W * .97, 'zZ'); i and m.box((x0 - .032, .06, -.025), (x0 + .032, BH - .05, .025), c * .8, 'zZ')          # no slit between two boards
         m.box((0, BH - .06, -.055), (l, BH, .055), c, 'xXYyzZ'); g = max(2, round(l / 2.9)) + 1
         for x in np.linspace(0, l, g): m.cyl((x, 0, 0), (x, CH, 0), .05, .05, c, 6)
         for y in ((BH + CH) / 2, CH): m.cyl((0, y, 0), (l, y, 0), .028, .028, c, 5)
@@ -212,14 +208,14 @@ class Plates:                                                             # name
 def raw():
     r = np.random.default_rng(31); full = court(); near = lambda c: c[1] < 3.4 and -20 < c[0] < 18 and 12 < c[2] < 59; m, S, F, V, C, N = Mesh(TH, near), Mesh(TH), Mesh(TH), Mesh(TH), Mesh(TH), Mesh(TH); pl = Plates(); CZ = 46.5
     G = {'lane': pl.tile('街坊巷', ['TRAVESSA DOS', 'VIZINHOS'], 'tile'), 'route': pl.pic(A.route()), 'board': pl.board(), 'bus': pl.tile('巴士', ['TODOS OS CAMPOS'], 'enamel', 300, 292)}; G |= {k: pl.pic(A.hang(*A.SIGNS[k])) for k in list(A.SIGNS)[:5]}
-    G |= {'gate': pl.tile('塔石足球場', ['CAMPO DE FUTEBOL'], 'enamel', 640, 157), 'dusk': pl.pic(A.poster('dusk')), 'paper': pl.pic(A.hang(*A.SIGNS['paper'])), 'cat': pl.pic(A.poster('cat').resize((90, 112), Image.LANCZOS)), 'wall': (.501, .501, .999, .999)}
+    G |= {'gate': pl.tile('塔石足球場', ['CAMPO DE FUTEBOL'], 'enamel', 640, 157), 'dusk': pl.pic(A.poster('dusk')), 'paper': pl.pic(A.hang(*A.SIGNS['paper'])), 'cat': pl.pic(A.poster('cat').resize((90, 112), Image.LANCZOS)), 'line': pl.pic(display()), 'plate': pl.pic(number()), 'wall': (.501, .501, .999, .999)}
     # ground: the concrete of the court goes on, a square in waves, tiles under the arcade, the painted floor of the cage, the road
     G1, G2, G3, G4 = (Mesh(TH) for _ in range(4)); flat = lambda q, x0, x1, z0, z1, y, uv: q.quad((x0, y, z1), (x1, y, z1), (x1, y, z0), (x0, y, z0), (1, 1, 1), uv, lit=False)
-    flat(G1, -45, 45, 30, 62, -.02, [(-15, 62 / 3), (15, 62 / 3), (15, 10), (-15, 10)]); wv = lambda x0, x1, z0, z1: [(x0 / 8, z1 / 8), (x1 / 8, z1 / 8), (x1 / 8, z0 / 8), (x0 / 8, z0 / 8)]
+    flat(G1, -45, 45, 30, 78, -.02, [(-15, 26), (15, 26), (15, 10), (-15, 10)]); wv = lambda x0, x1, z0, z1: [(x0 / 8, z1 / 8), (x1 / 8, z1 / 8), (x1 / 8, z0 / 8), (x0 / 8, z0 / 8)]
     flat(G2, -16.4, 16.4, 20, 36.4, 0, wv(-16.4, 16.4, 20, 36.4)); flat(G3, -19.75, -16.95, 12.8, 57., .012, [(0, 44.2 / 1.6), (1.75, 44.2 / 1.6), (1.75, 0), (0, 0)]); flat(G4, -13.5, 13.5, CZ - 8, CZ + 8, .004, [(0, 1), (1, 1), (1, 0), (0, 0)])
     for a, b, c, d in ((-16.75, 16.75, 19.65, 20.), (-16.75, 16.75, 36.4, 36.75), (-16.75, -16.4, 20., 36.4), (16.4, 16.75, 20., 36.4)): m.box((a, -.01, c), (b, .012, d), h('#8d877c'), 'Y')          # a frame of dark stone
-    road = h('#5a5c62'); K = h('#c8c0ae'); m.quad((17.8, -.01, 80), (24.2, -.01, 80), (24.2, -.01, 17.4), (17.8, -.01, 17.4), road); m.quad((24.2, -.01, 24.0), (62, -.01, 24.0), (62, -.01, 17.4), (24.2, -.01, 17.4), road)
-    m.box((17.5, -.02, 17.1), (17.8, .10, 80), K, 'xXYz'); m.box((17.5, -.02, 17.1), (62, .10, 17.4), K, 'YZzx'); m.box((24.2, -.02, 24.0), (62, .10, 24.3), K, 'Yz'); m.box((24.2, -.02, 24.0), (24.5, .10, 80), K, 'Yx'); m.quad((24.5, -.005, 80), (40, -.005, 80), (40, -.005, 24.3), (24.5, -.005, 24.3), h('#cfc4ae'))
+    road = h('#5a5c62'); K = h('#c8c0ae'); m.quad((17.8, -.01, 80), (24.2, -.01, 80), (24.2, -.01, 17.4), (17.8, -.01, 17.4), road); m.quad((24.2, -.01, 24.0), (45.2, -.01, 24.0), (45.2, -.01, 17.4), (24.2, -.01, 17.4), road); m.quad((42.8, -.012, 40.), (45.2, -.012, 40.), (45.2, -.012, 24.), (42.8, -.012, 24.), road)
+    m.box((17.5, -.02, 17.1), (17.8, .10, 80), K, 'xXYz'); m.box((17.5, -.02, 17.1), (45.2, .10, 17.4), K, 'YZzx'); m.box((24.2, -.02, 24.0), (42.8, .10, 24.3), K, 'Yz'); m.box((45.2, -.02, 10.), (47.2, .10, 40.), K, 'Yx'); m.box((24.2, -.02, 24.0), (24.5, .10, 80), K, 'Yx'); m.quad((24.5, -.005, 80), (40, -.005, 80), (40, -.005, 24.3), (24.5, -.005, 24.3), h('#cfc4ae'))
     for i in range(12): m.quad((20.94, -.004, 27 + i * 4.), (21.06, -.004, 27 + i * 4.), (21.06, -.004, 25.2 + i * 4.), (20.94, -.004, 25.2 + i * 4.), h('#e9e4d6'))
     for i in range(6): m.quad((18.2 + i, -.004, 40.), (18.7 + i, -.004, 40.), (18.7 + i, -.004, 37.), (18.2 + i, -.004, 37.), h('#e9e4d6'))          # crossing
     # houses
@@ -227,16 +223,15 @@ def raw():
     m.box((-19.9, 0, 10.2), (-19.4, 3.2, z0 + .02), h('#e9dfc6'), 'XYxzZ'); E.sign(S, q, (-19.385, 1.7, z0 - .25), (-19.385, 1.7, 10.65), (-19.385, 2.55, 10.65), (-19.385, 2.55, z0 - .25))
     pal = ['#cdb9a2', '#a9b3ad', '#d3c9b4', '#c9b0a0']; [(lambda k: m.move(k, -L, (27.5, 0, z)))(T.flats(E, m, w, f, h(pal[i]), r, f)) for i, (z, w, f) in enumerate(((33., 14., 5), (47.6, 13., 6), (62., 14., 4)))]
     k = T.flats(E, m, 13., 5, h(pal[1]), r, 5); m.move(k, L, (-31, 0, 20)); m.move(flank(m, S, -7.4, -.6, 17.8, 0, h(pal[0]), r), np.pi, (27.5, 0, 26.0)); m.move(flank(m, S, -7.4, -.6, 17.8, 0, h(pal[0]), r), 0, (35.2, 0, 40.0))
+    q = np.random.default_rng(57); [m.move(T.flats(E, m, w, f, h(c), q, f), yaw, (x, 0, z)) for x, z, yaw, w, f, c in ((47., 21.6, -L, 17., 5, '#d9a78d'), (37.9, 15.6, 0, 18., 4, '#c9b0a0'), (38.8, 26., np.pi, 7.8, 5, '#a9b3ad'), (50., -12., -L, 17., 6, '#cdb9a2'), (39.8, -14.2, 0, 19., 4, '#c4bbab'), (-26., -14.2, 0, 13., 4, '#d3c9b4'), (-31., 64.6, L, 15.4, 5, '#cdb9a2'))]; [m.quad((34., 0, z0), (34., 0, z1), (34., 11, z1), (34., 11, z0), h('#b3a796')) for z0, z1 in ((39.0, 42.0), (53.2, 55.8))]; flatq(m, 1.5, 10.5, 0, 7., -15.7, h('#cbbba0')); flatq(m, 9.4, 28., 0, 8., -16.9, h('#4a3d33')); m.quad((44.5, -.03, 13.5), (50.3, -.03, 13.5), (50.3, -.03, -20.8), (44.5, -.03, -20.8), K)          # and what closes the two alleys and the slits beside the garden wall; then the dark room behind the arches of the library, and the ground up to the house at the east end of the avenue          # where the roads ended in the air: the side street turns off behind its corner, the avenue meets a cross street
     x0, x1, y0, y1 = 20.75, 28.35, 1.35, 8.95; c = h(WHITE); [m.box((a, b, 14.9), (d, e, 15.12), c, 'xXyYZ') for a, b, d, e in ((x0 - .16, y0 - .16, x1 + .16, y0), (x0 - .16, y1, x1 + .16, y1 + .16), (x0 - .16, y0, x0, y1), (x1, y0, x1 + .16, y1))]; E.sign(S, G['wall'], (x0, y0, 15.05), (x1, y0, 15.05), (x1, y1, 15.05), (x0, y1, 15.05))          # the tile wall on the side of the school
     [E.sign(S, P.front_uv(k), (27.44, .05, z - 1.45), (27.44, .05, z + 1.45), (27.44, 2.95, z + 1.45), (27.44, 2.95, z - 1.45)) for k, z in (('shutter', 28.2), ('noodles', 31.6), ('door', 35.), ('store', 38.4), ('shoes', 43.0), ('shutter', 46.4), ('paper', 49.8), ('tea', 57.2), ('bikes', 60.8))]          # shops across the road
+    [E.sign(S, P.front_uv(k), (46.94, .1, z - 1.45), (46.94, .1, z + 1.45), (46.94, 3.0, z + 1.45), (46.94, 3.0, z - 1.45)) for k, z in (('tea', 17.2), ('door', 20.4), ('store', 23.6), ('noodles', 26.8))]; [E.sign(S, P.front_uv(k), (x - 1.45, .05, 15.66), (x + 1.45, .05, 15.66), (x + 1.45, 2.95, 15.66), (x - 1.45, 2.95, 15.66)) for k, x in (('shoes', 32.), ('shutter', 35.6), ('paper', 39.2), ('bikes', 42.8))]          # and at the end of the side street
+    [E.sign(S, P.front_uv(k), (x - 1.45, .12, -14.14), (x + 1.45, .12, -14.14), (x + 1.45, 3.02, -14.14), (x - 1.45, 3.02, -14.14)) for k, x in (('shutter', -30.4), ('tea', -26.8), ('door', -23.2), ('store', 32.6), ('door', 36.2), ('bikes', 39.8), ('noodles', 43.4), ('shutter', 47.))]; [E.sign(S, P.front_uv(k), (49.94, .1, z - 1.45), (49.94, .1, z + 1.45), (49.94, 3., z + 1.45), (49.94, 3., z - 1.45)) for k, z in (('paper', -12.4), ('shoes', -8.8))]          # and on the avenue
     # what stands in the square
     lamps = [(-15.2, 21.2), (-15.2, 35.2), (15.2, 21.2), (15.2, 35.2), (-5., 36.0), (5., 36.0), (15.6, 47.), (-15.2, 52.)]; [lamp(m, *p) for p in lamps]; kiosk(m, S, 9.6, 25.2); chess(m, S, G['board'], -11.0, 24.2)
     for i, (x, z, H, R, d) in enumerate(((-9.6, 31.4, 6.4, 3.3, .85), (15.4, 40.6, 6.0, 2.8, .55), (-14.6, 38.2, 4.9, 2.0, .45), (15.6, 53.6, 6.2, 2.8, .5))): k = len(V.v); T.banyan(E, Limbs(V), x, z, H, R, r, d); V.tag(k, E.TREE, i * .31 + .1, lambda v: v[:, 1] / 9, (x, 0, z)); stand(x, z, .7, 4); i or ring_bench(m, x, z)
-    bus_stop(m, S, F, G, 16.2, 29.6); k = len(m.v); T.bus(E, m); [tyre(m, (x, .46, s * 1.04), .46, .13, 'Z') for x in (-2.9, 2.9) for s in (-1, 1)]; [disc(m, (x, .46, s * 1.152), .60, 'Z', s, h('#20242b'), .44, -.12, np.pi + .12, lit=False) for x in (-2.9, 2.9) for s in (-1, 1)]
-    for x, s, w, y0, y1 in ((-4.675, -1, .74, 1.62, 2.50), (4.695, 1, .80, 1.42, 2.40)):                       # its ends, which nobody sees in a match: a pane at the back and in front, lamps, the plate
-        q = h('#4b5f69'); m.quad(*[(x, y, z * -s) for y, z in ((y0, -w), (y0, w), (y1, w * .94), (y1, -w * .94))], q, lit=False); m.quad(*[(x + s * .004, y, z * -s) for y, z in ((y0 + .06, -w * .6), (y0 + .06, -w * .25), (y1 - .06, -w * .02), (y1 - .06, -w * .37))], q * 1.35, lit=False); m.box((x - .01, .60, -.26), (x + .03 * s + .01, .74, .26), h('#f2efe2'), 'xXyYzZ')
-        [m.cyl((x - .02 * s, 1.02, u * .74), (x + .05 * s, 1.02, u * .74), .11, .095, h('#c8402f' if s < 0 else '#fff3cf'), 10, lit=s < 0) for u in (-1, 1)]
-    m.box((4.62, 2.50, -.62), (4.70, 2.74, .62), h('#2b2f36'), 'XyYzZ'); m.quad((4.705, 2.54, .56), (4.705, 2.54, -.56), (4.705, 2.70, -.56), (4.705, 2.70, .56), h('#f2a83a'), lit=False); m.move(k, -L, (19.3, 0, 31.2)); k = len(m.v); T.taxi(E, m); [tyre(m, (x, .32, s * .74), .32, .09, 'Z') for x in (-1.3, 1.3) for s in (-1, 1)]; m.move(k, L, (22.9, 0, 44.))
+    bus_stop(m, S, F, G, 16.2, 29.6); k, ks = len(m.v), len(S.v); bus(m, S, G); m.move(k, L, (19.3, 0, 31.2)); S.move(ks, L, (19.3, 0, 31.2)); k = len(m.v); T.taxi(E, m); [tyre(m, (x, .32, s * .74), .32, .09, 'Z') for x in (-1.3, 1.3) for s in (-1, 1)]; m.move(k, -L, (22.9, 0, 44.))          # traffic keeps left: the bus goes north with its doors to the pavement, the taxi south
     for i, c in enumerate(('#b8433a', '#3b4148', '#d9d5c8', '#3d6f86', '#d8a43a')): z = 41.6 + i * .95; E.scooter(m, 16.75, z, L + .25, h(c)); k = len(m.v); [tyre(m, (0, .25, q), .25, .055, 'X') for q in (-.62, .62)]; m.move(k, L + .25, (16.75, 0, z)); wall(16.0, z - .4, 17.5, z + .4, 1.1) if i in (0, 2, 4) else None; i == 2 and cat(V, 16.75, z, L + .25)
     rail(m, (17.55, 17.2), (17.55, 25.4)); rail(m, (17.55, 34.4), (17.55, 36.6)); rail(m, (17.55, 47.), (17.55, 58.4)); rail(m, (17.6, 17.2), (20.4, 17.2)); rail(m, (-19.4, -7.45), (-13.3, -7.45)); rail(m, (13.3, -7.45), (20.3, -7.45))
     cage(m, S, F, G['gate'], CZ); T.mast(E, m, -14.6, 55.6, 10.5, np.pi - .6); T.mast(E, m, 14.6, 55.6, 10.5, np.pi + .6); [stand(s * 14.6, 55.6, .75, 11) for s in (-1, 1)]
@@ -252,7 +247,7 @@ def raw():
     for k, who, sit in (('keeper', 'grandpa', False), ('auntie', 'auntie', False), ('uncle', 'uncle', True), ('kid', 'lad', False)): SPOT[k] = Mesh(TH); n += people(SPOT[k], [(0, 0, 0, 0., sit, who)], 40 + len(k), True)
     print('people', n)
     # one mesh for each part of the ground, so that what is behind the camera costs nothing
-    mp, bp = m.pack(), b.pack(); have = baked('macau'); I = missing(full['solid'], have); fs = full['solid']; c = fs['v'][I].mean(1); on = (np.abs(c[:, 0]) < 36) & (c[:, 2] > -11) & (c[:, 1] < 13); I = I[on]; surf = {}
+    mp, bp = m.pack(), b.pack(); have = baked('macau'); I = missing(full['solid'], have); fs = full['solid']; c = fs['v'][I].mean(1); on = (np.abs(c[:, 0]) < 36) & (c[:, 2] > -17) & (c[:, 1] < 13); I = I[on]; surf = {}
     allv = {a: (np.vstack if fs[a].ndim > 1 else np.concatenate)([fs[a], mp[a], bp[a]]) for a in ('v', 'n', 'c', 'uv', 'm')}; J = np.vstack([I, mp['i'].reshape(-1, 3) + len(fs['v']), bp['i'].reshape(-1, 3) + len(fs['v']) + len(mp['v'])]); c = allv['v'][J].mean(1); cell = np.where(c[:, 2] < 30, 0, np.where(c[:, 2] < 46, 2, 4)) + np.where(c[:, 0] < -6, 0, 1)
     for k in range(6):
         if (cell == k).any(): u, q = np.unique(J[cell == k], return_inverse=True); surf[f'solid_{k}'] = {**{a: v[u] for a, v in allv.items()}, 'i': q.ravel().astype('i4')}
@@ -265,39 +260,42 @@ def raw():
 def pictures(pl):
     S = Image.new('RGB', (ATLAS, ATLAS), '#8a8072'); f = P.fronts().resize((2048, 1024), Image.LANCZOS); S.paste(f, (0, 0)); t = pl.sg.im.crop((0, 0, 1024, 1024)).convert('RGBA'); S.paste(t, (0, 1024), t); S.paste(A.tile_wall(), (1024, 1024)); S.save(OUT + NAME + '_signs.jpg', quality=88)
     w = P.waves(); w.save(OUT + 'floor_waves.jpg', quality=84); P.tiles().save(OUT + 'floor_tiles.jpg', quality=84); P.pitch().save(OUT + 'floor_pitch.jpg', quality=86)
-def cull(pics, W=1024):                                                  # takes the triangles away that no picture shows; both halves of a wall stay or none
+def cull(pics, W=1024):                                                  # takes the triangles away that no picture shows; both halves of a wall stay or none. What stands still is put into blocks together with the court
     p = OUT + NAME + '.stg'; H, b = E.load(p); k = W * W * 3; shots = 0
     with open(pics, 'rb') as f:
-        first = json.loads(f.readline()); seen = np.zeros(first['end'] + 1, bool)
+        first = json.loads(f.readline()); at = np.array(first['at']); S = np.zeros((len(at), first['end'] + 1), bool)
         while True:
             q = f.read(4); assert len(q) == 4, 'the pictures stopped half way: nothing is taken away'; z = int.from_bytes(q, 'little')
             if not z: break
             q = zlib.decompress(f.read(z)); assert len(q) == k
-            q = np.frombuffer(q, 'u1').reshape(-1, 3); q = q[q[:, 0] > 100].astype('i4'); d = (q - 128) >> 1; assert not ((q - 128) & 1).any(), 'a colour between two numbers'; c = d[:, 0] | d[:, 1] << 6 | d[:, 2] << 12; assert not len(c) or c.max() < first['end'], 'a colour that is no triangle'; seen[c] = True; shots += 1
-    assert shots > 500 and seen[first['floor_paving']:first['floor_paving'] + 2].all() and seen.sum() > 5000, 'the ground is not where it should be'
-    quarters(seen[first['court']:])
-    out = bytearray(); was = {}; W_ = {'v': ('<f4', 3), 'n': ('<f4', 3), 'uv': ('<f4', 2), 'uv2': ('<f4', 2), 'x': ('<f4', 0), 'c': ('u1', 4)}
-    for s, g in H['surfaces'].items():
-        X = {a: np.frombuffer(b, t, g['nv'] * (w or g['xw']), g[a]).reshape(g['nv'], -1) for a, (t, w) in W_.items() if a in g}; I = np.frombuffer(b, '<i4', g['ni'], g['i']).reshape(-1, 3); was[s] = len(I)
-        if s.startswith('solid'):
-            keep = halves(X['v'], I, seen[first[s]:first[s] + len(I)])
-            I = I[keep]; u, I = np.unique(I, return_inverse=True); I = I.reshape(-1, 3); X = {a: x[u] for a, x in X.items()}
-        q = dict(nv=len(X['v']), ni=I.size, xw=g.get('xw', 3))
-        for a, x in X.items(): q[a] = len(out); out += x.tobytes()
-        q['i'] = len(out); out += I.astype('<i4').tobytes(); H['surfaces'][s] = q
-    E.save(p, H, out); now = {s: q['ni'] // 3 for s, q in H['surfaces'].items()}; print(shots, 'pictures, culled', {s: f'{was[s]} -> {now[s]}' for s in now if was[s] != now[s]}, 'all', sum(now.values()), os.path.getsize(p) // 1024, 'KB')
+            q = np.frombuffer(q, 'u1').reshape(-1, 3); q = q[q[:, 0] > 100].astype('i4'); d = (q - 128) >> 1; assert not ((q - 128) & 1).any(), 'a colour between two numbers'; c = d[:, 0] | d[:, 1] << 6 | d[:, 2] << 12; assert not len(c) or c.max() < first['end'], 'a colour that is no triangle'; S[shots // 12, c] = True; shots += 1
+    seen = S.any(0); assert shots == 12 * len(at) > 500 and seen[first['floor_paving']:first['floor_paving'] + 2].all() and seen.sum() > 5000, 'the ground is not where it should be'
+    quarters(); out = bytearray(); W_ = {'v': ('<f4', 3), 'n': ('<f4', 3), 'uv': ('<f4', 2), 'uv2': ('<f4', 2), 'x': ('<f4', 0), 'c': ('u1', 4)}; still = []; surf = {}; was = 0
+    def arrays(H, b, s): g = H['surfaces'][s]; return {a: np.frombuffer(b, t, g['nv'] * (w or g['xw']), g[a]).reshape(g['nv'], -1) for a, (t, w) in W_.items() if a in g}, np.frombuffer(b, '<i4', g['ni'], g['i']).reshape(-1, 3)
+    for s in H['surfaces']:
+        X, I = arrays(H, b, s)
+        if s.startswith('solid'): still.append((X, I, first[s])); was += len(I)
+        elif s == 'live': surf |= world_blocks.moving(X, I)
+        else: surf[s] = {**X, 'i': I}
+    still.append((*arrays(*E.load(E.G + 'env/macau.stg'), 'solid'), first['court'])); at0 = np.cumsum([0] + [len(X['v']) for X, _, _ in still]); ids = np.concatenate([n + np.arange(len(I)) for _, I, n in still])
+    new, blocks = world_blocks.build({a: np.concatenate([X[a] for X, _, _ in still]) for a in ('v', 'uv', 'c')}, np.concatenate([I + o for (_, I, _), o in zip(still, at0)]), S[:, ids], at, halves); J = json.load(open(OUT + NAME + '.json')); J['blocks'] = blocks; json.dump(J, open(OUT + NAME + '.json', 'w'), separators=(',', ':'))
+    for s, X in {**new, **surf}.items():
+        q = dict(nv=len(X['v']), ni=X['i'].size, xw=X['x'].shape[1] if 'x' in X else 3) | ({'nlo': X['lo'].size} if 'lo' in X else {})
+        for a, x in X.items(): q[a] = len(out); out += np.ascontiguousarray(x).tobytes()
+        surf[s] = q
+    H['surfaces'] = {s: surf[s] for s in [*new, *(k for k in surf if k not in new)]}; E.save(p, H, out); print(shots, 'pictures; still things of the street', was, 'with the court', sum(len(X['i']) for X in new.values()), 'all', sum(q['ni'] // 3 for q in H['surfaces'].values()), os.path.getsize(p) // 1024, 'KB')
 def halves(v, I, keep):                                                  # both halves of a wall stay or none
     keep = keep.copy(); V = v[I]; N = np.cross(V[:, 1] - V[:, 0], V[:, 2] - V[:, 0]); N /= np.maximum(np.linalg.norm(N, axis=1, keepdims=True), 1e-9)
     pair = ((I[:-1, :, None] == I[1:, None, :]).any(2).sum(1) == 2) & ((N[:-1] * N[1:]).sum(1) > .999); keep[:-1] |= pair & keep[1:]; keep[1:] |= pair & keep[:-1]; return keep
-def quarters(seen):                                                      # which triangles of the court game/world/court_parts.gd shows, in quarters: runs (first, how many)
+def quarters():                                                          # who of the crowd stays when nobody plays, and what moves at the court, in parts for game/world/court_parts.gd: runs (first, how many)
     H, b = E.load(E.G + 'env/macau.stg'); S = H['surfaces']; arr = lambda g, k, w, t='<f4', n='nv': np.frombuffer(b, t, g[n] * (w if n == 'nv' else 1), g[k]).reshape(-1, w); runs, head = [], {'key': [S[k]['ni'] // 3 for k in ('solid', 'live', 'crowd')]}
     def put(name, on, where):
         head[name] = []
         for q in np.unique(where[on]):
             i = np.flatnonzero(on & (where == q)); cut = np.flatnonzero(np.diff(i) > 1) + 1; a = i[np.r_[0, cut]]; z = i[np.r_[cut - 1, len(i) - 1]]; head[name].append([len(runs), len(a)]); runs.extend(zip(a.tolist(), (z - a + 1).tolist()))
-    for k, bins in (('solid', (0,)), ('live', (-5, 7))): g = S[k]; I = arr(g, 'i', 3, '<i4', 'ni'); c = arr(g, 'v', 3)[I].mean(1); put(k, halves(arr(g, 'v', 3), I, seen[:len(I)]) if k == 'solid' else np.ones(len(I), bool), np.digitize(c[:, 0], bins) * 2 + (c[:, 2] > -7.0) * (k == 'solid'))          # what stands behind the stands and what stands beside the court
+    g = S['live']; X = {'v': arr(g, 'v', 3), 'uv': arr(g, 'uv', 2), 'c': arr(g, 'c', 4, 'u1')}; I = arr(g, 'i', 3, '<i4', 'ni'); T = X['v'][I]; k = world_blocks.kinds(X)[I[:, 0]]; on = (k != world_blocks.CROSS) | world_blocks.south(T); part = np.where(k != world_blocks.TREE, 1, np.where(T[:, :, 0].mean(1) < 0, 0, 2)); put('live', on, part); lo = world_blocks.light(X, I[(part == 1) & ((k != world_blocks.CROSS) | world_blocks.south(T, False))], world_blocks.CUBE)
     g = S['crowd']; v = arr(g, 'v', 3); who, W = np.unique(np.round(arr(g, 'uv', 2)[:, 0] % 1, 4), return_inverse=True); W = W.ravel(); mid = np.array([v[W == i].mean(0) for i in range(len(who))]); side = np.where(mid[:, 0] < -9.5, 0, np.where(mid[:, 0] > 9.3, 2, np.where(mid[:, 0] < -.5, 1, 3)))
     o = np.lexsort((mid[:, 0] + mid[:, 2], side)); stay = np.zeros(len(who), bool); stay[o[np.arange(len(o)) % 5 != 1]] = True; stay[o[np.arange(len(o)) % 5 == 3]] = False          # three of five stay when nobody plays, evenly along every bench
     for k, n in (('crowd', 'ni'), ('crowd_lo', 'nlo')): I = arr(g, 'i' if n == 'ni' else 'lo', 3, '<i4', n); p = W[I[:, 0]]; put(k, stay[p], side[p])
-    f = OUT + NAME + '_court.bin'; open(f, 'wb').write(json.dumps(head).encode() + b'\n' + np.array(runs, '<i4').tobytes()); print(len(who), 'people on the benches,', stay.sum(), 'stay; walls seen', seen.sum(), {k: len(q) for k, q in head.items()}, os.path.getsize(f) // 1024, 'KB')
+    head['traffic'] = [len(runs) * 2, lo.size]; f = OUT + NAME + '_court.bin'; open(f, 'wb').write(json.dumps(head).encode() + b'\n' + np.array(runs, '<i4').tobytes() + lo.astype('<i4').tobytes()); print(len(who), 'people on the benches,', stay.sum(), 'stay', {k: len(q) for k, q in head.items()}, os.path.getsize(f) // 1024, 'KB')
 if __name__ == '__main__': cull(sys.argv[2]) if sys.argv[1:2] == ['cull'] else raw()

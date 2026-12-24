@@ -26,7 +26,7 @@ var spec := {}
 var shift := Vector3.ZERO                    # hips over the standing foot
 
 func _init(m: CharModel) -> void:
-	super(m); gait = fg; joints = fj; fg.model = m
+	super(m); gait = fg; joints = fj; fg.model = m; steps = FbStepper.new(); slide = FbSlide.new()
 	if ms == null: ms = MatchSim.new(); ms.owner = -1; ms.phase = MatchSim.Phase.LIVE; ms.bstate = MatchSim.B.PASS
 func leg_len() -> float: return rest[14].length() + rest[15].length()
 func fw3(f: float) -> Vector3: return Vector3(sin(f), 0, cos(f))
@@ -40,7 +40,7 @@ func show(sim: FbSim, p: FbPlayer, pos: Vector3, look_: float, bp: Vector3, alph
 	ms.tick = sim.tick; ms.offense = p.team; pup.calling = p.calling if "calling" in p else 0; var al_ := _shared(p, alpha); now = (sim.tick - 1 + alpha) * FbPitch.TICK; ball = bp; ball_v = sim.ball.vel
 	for k in 2: var f := 15 if k == 0 else 18; if foot_was[k] != Vector3.INF and dt > 0.0: foot_v[k] = (gp[f] - (foot_was[k] as Vector3)) / dt
 	for k in 2: foot_was[k] = gp[15 if k == 0 else 18] if gp[15] != Vector3.ZERO else Vector3.INF; foot_q[k] = g[15 if k == 0 else 18]
-	_learn(sim, p, pos, face); _cheer(sim, p, pos, face, dt)
+	_learn(sim, p, pos, face); _cheer(sim, p, pos, face, dt); _mood(sim, p, pos, face, dt)
 	if put_: for i in 6: update(ms, pup, pos, face, _gaze(p, pos, face), al_, 1.0 / 60.0)          # just put there: his legs find their place before anybody sees him, or a knee points backwards in the first picture
 	update(ms, pup, pos, face, _gaze(p, pos, face), al_, dt)
 
@@ -49,7 +49,7 @@ var hips_ := 0.0                             # turn of the drawn body against th
 func _hips(p: FbPlayer, look_: float, dt: float) -> float:
 	var v := p.vel.length(); var to := 0.0; var most := 9.0
 	if show_to != INF: to = wrapf(show_to - look_, -PI, PI); to = to if absf(to) < 2.5 or hips_ == 0.0 else absf(to) * signf(hips_); most = 5.5
-	elif v > 1.6 and p.act in [FbPlayer.Act.NONE, FbPlayer.Act.CELEBRATE, FbPlayer.Act.STUMBLE] and not p.air and not plan.on:
+	elif v > 1.6 and not heavy and p.act in [FbPlayer.Act.NONE, FbPlayer.Act.CELEBRATE, FbPlayer.Act.STUMBLE] and not p.air and not plan.on:
 		var a := wrapf(atan2(p.vel.x, p.vel.y) - look_, -PI, PI); if absf(a) > 2.5 and hips_ != 0.0: a = absf(a) * signf(hips_)          # nearly straight back: he does not change the shoulder he looks over
 		var free := lerpf(PI, 0.42, smoothstep(1.6, 2.5, v)); if absf(a) > 2.0 and v < 3.2 and absf(hips_) < 0.4: free = PI          # a few steps backwards
 		to = a - clampf(a, -free, free)
@@ -60,8 +60,9 @@ func _hips(p: FbPlayer, look_: float, dt: float) -> float:
 var place_l := Vector3.INF
 var root_was := Vector3.ZERO                 # his place one picture ago
 func _fresh() -> void:
-	place_l = Vector3.INF; hips_was = Vector3.INF; toes_was = [INF, INF]; toes_up = [0.0, 0.0]; toes_off = [0.0, 0.0]; arm_was = []; hips_ = 0.0; steps = Stepper.new(); slide = Slide.new(); foot = Footwork.new(); fg = FbGait.new(); fg.model = model; gait = fg; fj = FbJoints.new(); joints = fj; plan.clear(); touches.clear(); act_l = -1; act_t0 = -1.0; spec = {}
+	place_l = Vector3.INF; hips_was = Vector3.INF; toes_was = [INF, INF]; toes_up = [0.0, 0.0]; toes_off = [0.0, 0.0]; arm_was = []; hips_ = 0.0; steps = FbStepper.new(); slide = FbSlide.new(); foot = Footwork.new(); fg = FbGait.new(); fg.model = model; gait = fg; fj = FbJoints.new(); joints = fj; plan.clear(); touches.clear(); act_l = -1; act_t0 = -1.0; spec = {}
 	foot_last = [Vector3.INF, Vector3.INF]; foot_pin = [Vector3.INF, Vector3.INF]; foot_off = [Vector3.ZERO, Vector3.ZERO]; foot_was = [Vector3.INF, Vector3.INF]; foot_v = [Vector3.ZERO, Vector3.ZERO]; foot_cool = [0.0, 0.0]; toe_w = [0.0, 0.0]; knee = [Vector3.ZERO, Vector3.ZERO]
+	mw = 0.0; mb = []; out_s = -1.0; bites = false; heavy = false; fooled_l = 0; cw = 0.0; cb = []; stood = 0.0; stood_l = [false, false]; kept_off = [false, false]          # neither what he felt nor his cheer: a goal that does not count puts everybody back at once, also who sat out
 	key = ""; decay = 0.0; was_move = false; ride = -1.0; air_gap = 0.0; floor_s = 0.0; under = Vector3.ZERO; stretch = Vector3.ZERO; shift = Vector3.ZERO; met = Vector3.ZERO; pw = 0.0; pw0 = 0.0; bv = []; plan_of = -1.0; acc = Vector2.ZERO; acc_t = -1; tip = Vector2.ZERO; tip_v = Vector2.ZERO; vel_s = Vector2.ZERO; face_l = INF; sink = 0.0; sink_v = 0.0; gp[15] = Vector3.ZERO; gp[18] = Vector3.ZERO; hip_seen = model.hip * 0.97
 
 ## What the shared Animator can show without a ball is left to it: stumbling, falling and getting up, celebrating. Its fall is one act of 64 ticks, here it is two.
@@ -81,6 +82,7 @@ func _shared(p: FbPlayer, alpha: float) -> float:
 func _gaze(p: FbPlayer, pos: Vector3, face: float) -> Vector3:
 	if p.act == FbPlayer.Act.CELEBRATE:          # to the people behind the boards; in a bow to the floor
 		var bow: float = smoothstep(0.30, 0.50, now - plan.T) * smoothstep(1.10, 0.90, now - plan.T) if plan.on and spec.has("bow") else 0.0; return pos + fw3(face) * lerpf(6.0, 0.9, bow) + Vector3.UP * lerpf(1.9, 0.0, bow)
+	if out_s > 0.95 and p.out > 26 and p.vel.length() > 0.6: return pos + fw3(face) * 2.4 + Vector3.UP * 0.2          # sent off for a while: he looks at the floor in front of him
 	var d := Vector2(ball.x - pos.x, ball.z - pos.z).length()
 	if touches.size() and d < 1.6: var near := smoothstep(0.30, 0.10, absf((touches[0].t as float) - now)); return ball.lerp(pos + fw3(face) * 5.0 + Vector3.UP * 0.9, 0.65 * (1.0 - near))
 	return ball + Vector3.UP * 0.2
@@ -273,11 +275,14 @@ func _kick_at(s: Dictionary, t: float, k: int, at: Vector3, d: Vector3, power: f
 	plan.add(k, FbPlan.key(t + (s.tl as float), ks * (s.land[0] as float) * L + Vector3.UP * ah + fd * (s.land[1] as float) * L, Quaternion(Vector3.UP, fa - sg * 0.12), false, Vector3.ZERO))
 ## A plan whose feet are not tied to a ball on the floor (FbMoves.FREE).
 func _free(name: String, sim: FbSim, p: FbPlayer, pos: Vector3, face: float) -> void:
-	var party: bool = not FbMoves.FREE.has(name); var s: Dictionary = FbCheer.STAND[name] if party else FbMoves.FREE[name]; var q := p.info; var k := 1 if float(q.get("foot", 1)) > 0.0 else 0; var sg := 1.0 if k == 1 else -1.0; var L := leg_len(); var ah := model.ankle; var t := now if party else act_t0 + float(q.get("hit", 0)) * FbPitch.TICK; var v := Vector3(pup.vel.x, 0, pup.vel.y); var fl := pos.y - p.y
+	var party: bool = not FbMoves.FREE.has(name); var s: Dictionary = FbMoves.FREE[name] if not party else FbCheer.STAND[name] if FbCheer.STAND.has(name) else FbMoods.PLAN[name]; var q := p.info; var k := 1 if float(q.get("foot", 1)) > 0.0 else 0; var sg := 1.0 if k == 1 else -1.0; var L := leg_len(); var ah := model.ankle; var t := now if party else act_t0 + float(q.get("hit", 0)) * FbPitch.TICK; var v := Vector3(pup.vel.x, 0, pup.vel.y); var fl := pos.y - p.y
 	if s.has("turns"):          # he turns to the people: the foot on that side goes first, or his legs cross
 		var by := wrapf(face - face_now, -PI, PI); if absf(by) > 0.5: var first := 0 if by > 0.0 else 1; k = first if s.leave[0] <= s.leave[1] else 1 - first; sg = 1.0 if k == 1 else -1.0
+	var wrong := Vector3.ZERO
+	if s.has("wrong"):          # the leg on the side he falls for, or he would step across himself; if he runs straight on, the one that is behind
+		wrong = Vector3(p.fool.x, 0, p.fool.y); var a_ := (_drawn(1) - _drawn(0)).dot(wrong); k = (1 if p.fool.dot(p.right()) > 0.0 else 0) if absf(p.fool.dot(p.right())) > 0.20 else 1 if a_ < 0.0 else 0; sg = 1.0 if k == 1 else -1.0
 	if name in ["rise", "wake"]: k = plan.kick; sg = 1.0 if k == 1 else -1.0
-	if name == "block": var r := Vector3(-cos(face), 0, sin(face)); k = 1 if (ball - pos).dot(r) > 0.0 else 0; sg = 1.0 if k == 1 else -1.0
+	if name == "block": var r := Vector3(-cos(face), 0, sin(face)); k = (1 if float(q.side) > 0.0 else 0) if q.has("side") else 1 if (ball - pos).dot(r) > 0.0 else 0; sg = 1.0 if k == 1 else -1.0          # the leg that stops the ball in the simulation
 	var d := _way(sim, p, pos, face); c_at = q.get("at", ball); c_d = d; c_off = Vector3.ZERO; spec = s; var end: float = s.end; var up := 0.0
 	if name == "header": up = sqrt(2.0 * maxf(float(q.get("jump", 0.1)), 0.04) / 9.81); end = up + 0.16
 	plan.begin(now, t, t + end, k, sg); plan.body = s.body; plan.fade = s.fade; plan.floor_ = s.has("floor"); plan.meets = s.get("meets", ""); plan.fw = fw3(face); plan.ax = Vector3(-plan.fw.z, 0, plan.fw.x) * sg; plan.strike = name == "bicycle" or name == "slide"
@@ -288,7 +293,8 @@ func _free(name: String, sim: FbSim, p: FbPlayer, pos: Vector3, face: float) -> 
 		for r: Array in rows:
 			if not done and r[0] > 0.0: done = true; plan.add(f, _over(k, d, t))
 			if t + (r[0] as float) < now + 0.03: continue
-			var stand: bool = r[7] > 0; var w := plan.ax * (r[1] as float) * L * (1.0 if f == k else 1.0) + plan.fw * (r[3] as float) * L + Vector3.UP * (ah if stand else (r[2] as float) * L); var qf := FbMoves.turn(plan.fw, 1.0 if f == 1 else -1.0, [r[4], r[5], r[6]])
+			var stand: bool = r[7] > 0; var w := plan.ax * (r[1] as float) * L * (1.0 if f == k else 1.0) + plan.fw * (r[3] as float) * L + Vector3.UP * (ah if stand else (r[2] as float) * L); if s.has("wrong"): w += (wrong - plan.ax) * (r[1] as float) * L + plan.ax * (0.13 if f == k else -0.13) * L
+			var qf := FbMoves.turn(plan.fw, 1.0 if f == 1 else -1.0, [r[4], r[5], r[6]])
 			if stand:
 				var e := FbPlan.key(t + (r[0] as float), w, qf, false, Vector3(0, -0.3, 0)); e.land = true; var l: Array = plan.feet[f]; var z: FbPlan.Place = l[-1]
 				if party and l.size() < 3 and not z.land: var go_: float = maxf(now, t + (s.leave[0 if f == k else 1] as float)); if e.t - go_ > 0.08: plan.add(f, FbPlan.key((go_ + e.t) * 0.5, (here - pos).lerp(w, 0.5) + Vector3.UP * maxf(ah + 0.085 - (here.y - pos.y + w.y) * 0.5, 0.0), foot_q[f].slerp(qf, 0.5)))          # a step is lifted over the floor
@@ -312,7 +318,7 @@ func _fk(pos: Vector3, face: float) -> void:
 	var t := tip; tip *= 1.0 - 0.7 * pw; super(pos, face); tip = t
 func _body(m: MatchSim, p: PlayerSim, pos: Vector3, face: float, gaze: Vector3, dt: float, has: bool) -> void:
 	super(m, p, pos, face, gaze, dt, has)
-	_cheer_pose(); _plan_pose(dt); if pw <= 0.0: return
+	_over_run(mb, mw); var h_ := both_hands; both_hands = false; _over_run(cb, cw); both_hands = h_; _plan_pose(dt); if pw <= 0.0: return
 	var s := plan.side; var pel := _tpr(-s * bv[0], bv[1], -s * bv[2]); var che := _tpr(-s * bv[6], bv[7], -s * bv[8])
 	pose[0] = pose[0].slerp(pel, pw); var sp := pose[1] * pose[2]; var to := sp.slerp(pose[0].inverse() * che, pw); var half := Quaternion.IDENTITY.slerp(to, 0.5); pose[1] = pose[1].slerp(half, pw); pose[2] = pose[1].inverse() * to
 	var aw := pw * (maxf(smoothstep(0.0, 0.16, now - plan.start), pw0) if plan.on else 1.0)
@@ -340,10 +346,36 @@ func _cheer(sim: FbSim, p: FbPlayer, pos: Vector3, face: float, dt: float) -> vo
 	if cheered and plan.on and spec.has("leave") and p.vel.length() > 0.6 and p.want.length() > 0.9: plan.on = false; cheered = now - plan.T > 0.40          # he walks back to the middle: the legs at once, or the foot he stood on is dragged along; the little steps on arrival are not that
 	var on := who > 0 and not cheered and t > 12 and t < 132 and (who == 1 or p.vel.length() > 1.5); cw = move_toward(cw, 1.0 if on else 0.0, dt / 0.28); if not on: return
 	var rows: Array = FbCheer.RUN.get(id, FbCheer.FRIEND) if who == 1 else FbCheer.FRIEND; cb = FbPlan.sample(rows, fmod((t - 12) * FbPitch.TICK + p.id * 0.13, rows[-1][0]))
-func _cheer_pose() -> void:
-	if cw <= 0.0 or cb.is_empty(): return
-	var u := smoothstep(0.0, 1.0, cw); var q := Quaternion.IDENTITY.slerp(_tpr(-cb[0], cb[1], -cb[2]), 0.5 * u); pose[1] = pose[1] * q; pose[2] = pose[2] * q
-	for k in 2: var j := 3 if k == 1 else 7; _arm(k, cb[j], cb[j + 1], cb[j + 2], cb[j + 3], u, cb.slice(11) if k == 1 else [])
+func _over_run(b: Array, w: float) -> void:          # chest and arms over the legs that walk or run: a row of FbCheer.RUN
+	if w <= 0.0 or b.is_empty(): return
+	var u := smoothstep(0.0, 1.0, w); var q := Quaternion.IDENTITY.slerp(_tpr(-b[0], b[1], -b[2]), 0.5 * u); pose[1] = pose[1] * q; pose[2] = pose[2] * q
+	for k in 2: var j := 3 if k == 1 else 7; _arm(k, b[j], b[j + 1], b[j + 2], b[j + 3], u, b.slice(11) if k == 1 or both_hands else [])
+## Fooled, or out for a while after a foul: FbMoods.
+var fooled_l := 0
+var bites := false                           # he has just been fooled, his feet have not shown it yet
+var heavy := false                           # and until his legs obey him again
+var out_s := -1.0                            # s since he had to go out, -1: he plays
+var mw := 0.0
+var mb: Array = []
+var both_hands := false                      # the hand of the row is meant for both
+func _mood(sim: FbSim, p: FbPlayer, pos: Vector3, face: float, dt: float) -> void:
+	if p.fooled > fooled_l: bites = true; heavy = true
+	fooled_l = p.fooled
+	if p.fooled <= 5: bites = false
+	if p.slow <= 0 and p.fooled <= 0 or p.act != FbPlayer.Act.NONE: heavy = false
+	if bites and p.act == FbPlayer.Act.NONE and (not plan.on or now > plan.T + 0.06) and not p.air: bites = false; _free("bite" if absf(p.fool.dot(p.right())) > 0.62 else "lunge", sim, p, pos, face)
+	out_s = -1.0 if p.out <= 0 else maxf(out_s, 0.0) + dt; var rows: Array = []; var at := 0.0; var most := 1.0
+	if out_s >= 0.0 and p.act == FbPlayer.Act.NONE and p.out > 26:          # he may play again in a moment: he gets ready before that
+		var v := p.vel.length(); most = 1.0 - smoothstep(3.6, 5.5, v)          # who is steered at a run looks like a runner
+		if out_s < 0.95: rows = FbMoods.ME; at = out_s
+		elif v > 0.6: rows = FbMoods.OFF; at = fmod(out_s, 1.0)
+		else: rows = FbMoods.WAIT; at = fmod(out_s, 1.8)
+	elif heavy: rows = FbMoods.HEAVY; most = 0.8
+	both_hands = rows == FbMoods.ME; mw = move_toward(mw, most if rows.size() else 0.0, dt / 0.25)
+	if rows.is_empty(): return
+	var to := FbPlan.sample(rows, at); while to.size() < 13: to.append(0.0)
+	if mb.is_empty() or mw <= 0.04: mb = to
+	else: for i in to.size(): mb[i] = lerpf(mb[i], to[i], 1.0 - exp(-dt * 12.0))
 ## The body of the plan and how far it is shown. One plan goes over into the next, and one that is cut short is let go of slowly.
 var pw0 := 0.0                               # what was shown when this plan began
 var bv0: Array = []
@@ -363,7 +395,12 @@ func _plan_pose(dt: float) -> void:
 static func _tpr(y: float, p: float, r: float) -> Quaternion: return Quaternion(Vector3.UP, y) * Quaternion(Vector3.BACK, r) * Quaternion(Vector3.RIGHT, p)
 
 # ---------------------------------------------------------------- feet
-func _feet(p: PlayerSim, pos: Vector3, dt: float) -> void: _steps(p, pos, dt); _calm(p, pos, dt)
+func _feet(p: PlayerSim, pos: Vector3, dt: float) -> void:
+	_steps(p, pos, dt); _calm(p, pos, dt)
+	for k in 2:
+		var d: bool = gait.on and gait.down[k] or slide.on and slide.down[k]; var up: float = fg.up_s[k] if gait.on else (slide as FbSlide).up_s[k] if slide.on else 9.0
+		fj.stands[k] = stood_l[k] and (d or up < 0.05); stood_l[k] = d or stood_l[k] and up < 0.05          # one that has just come down is let in softly, one that has just left is speeded up by off_floor()
+var stood_l := [false, false]
 ## The hips are heavy: whatever put them where they are, from one picture to the next they do not go further than a body can. The feet stay where they are.
 var hips_was := Vector3.INF
 func _calm(p: PlayerSim, pos: Vector3, dt: float) -> void:
@@ -387,7 +424,15 @@ func _steps(p: PlayerSim, pos: Vector3, dt: float) -> void:
 		if now > (nx.t as float) + 0.004 and touches.size() > 1: nx = touches[1]
 		fg.lock(phase, sp, model.height, nx.k, (nx.t as float) - now, dt); fg.next = {"k": nx.k, "left": (nx.t as float) - now, "d": Vector3(nx.dir.x, 0, nx.dir.z).normalized()}; _touch(nx, pos)
 	else: fg.loose(dt)
+	for k in 2:          # whoever moves the feet next starts from the way they point now
+		var z: Vector3 = (foot_q[k] as Quaternion) * Vector3.BACK; var y := atan2(z.x, z.z) if foot_was[k] != Vector3.INF and Vector2(z.x, z.z).length() > 0.35 else INF
+		(steps as FbStepper).drawn[k] = y; (slide as FbSlide).drawn[k] = y; fg.drawn[k] = y
+		if foot_was[k] != Vector3.INF and foot_last[k] != Vector3.INF: foot_last[k] = foot_was[k]          # and from the place it was drawn at, not from where it was asked to be: the joints may have held it back
 	var ran := gait.on; super._feet(p, pos, dt)
+	if steps.on and steps.w < 1.0 and dt > 0.0:          # the clip has no say in the way a foot points while the steps take over
+		for k in 2:
+			if foot_was[k] == Vector3.INF: continue
+			var f := 15 if k == 0 else 18; var on_ := smoothstep(0.03, 0.0, gp[f].y - pos.y - model.ankle); g[f] = g[f].slerp((foot_q[k] as Quaternion).slerp(Quaternion(Vector3.UP, steps.yaw[k]), 1.0 - exp(-dt * 25.0)), maxf(on_, 0.6))
 	if gait.on and not ran: key = "start"          # the clips go on from another place: the pose is carried over
 	if not gait.on: fg.after = {}
 	toe_w = [0.0, 0.0]; if not fg.hit.is_empty(): toe_w[fg.hit.k] = smoothstep(FbGait.LEAD, 0.05, fg.hit.left)
@@ -398,8 +443,7 @@ func _level(k: int, floor_y: float) -> void:
 	var a: int = L_LEG if k == 0 else R_LEG; var f := a + 2
 	for n in 2:
 		var low := _lowest(k, g[f]) + gp[f].y - floor_y; if low > -0.004: return
-		var q0 := g[f]; var z := q0 * Vector3.BACK; var yaw := wrapf(atan2(z.x, z.z) - face_now, -PI, PI) if Vector2(z.x, z.z).length() > 0.25 else 0.0; if absf(yaw) > 1.2: yaw = 0.0          # toes past straight down seem to point behind him
-		var flat := Quaternion(Vector3.UP, face_now + yaw); var lo := 0.0; var hi := 1.0
+		var q0 := g[f]; var flat := Quaternion(Vector3.UP, 2.0 * atan2(q0.y, q0.w)); var lo := 0.0; var hi := 1.0          # the turn about the vertical alone: toes past straight down only seem to point behind him
 		for i in 7:
 			var m := (lo + hi) * 0.5; var q := q0.slerp(flat, m)
 			if _lowest(k, q) + gp[f].y - floor_y < -0.004 and _bend(a, q) < 0.61: lo = m
@@ -413,15 +457,29 @@ func _lowest(k: int, q: Quaternion) -> float:
 ## The part of the foot for a ball that goes this way.
 func _part(e: Dictionary, face: float) -> String:
 	var a := wrapf(atan2(e.dir.x, e.dir.z) - face, -PI, PI) * (-1.0 if e.k == 1 else 1.0); return "outside" if a > 0.55 else "inside" if a < -0.55 else "push" if pup.vel.length() > 2.2 else "tap"          # above zero: to the side of this foot
+## Sets that part of the foot for the touch e. Back comes how far this is beyond him, 0: he can do it. Too quick for the leg, too far out or across, toes turned further than a hip and a knee go.
+func _strain(e: Dictionary, kind: String, pos: Vector3, left: float) -> float:
+	var sg := 1.0 if e.k == 1 else -1.0; var f3 := fw3(face_now); var rt := Vector3(-f3.z, 0, f3.x) * sg; var d: Vector3 = f3 if kind == "sole" else e.dir; var v := Vector3(pup.vel.x, 0, pup.vel.y); var hs := model.height / 1.85
+	e["kind"] = kind; e["q"] = FbFoot.turn(kind, e.k, d); e["off"] = FbFoot.ankle(model, kind, e.k, e.q, e.at, d, pos.y) - (e.at as Vector3)
+	var a: Vector3 = (e.at as Vector3) + (e.off as Vector3); var hip_ := pos + v * left + rt * 0.09 * hs; var side := (a - hip_).dot(rt) / hs; var need := 0.0
+	if foot_was[e.k] != Vector3.INF: var go: Vector3 = (a - (foot_was[e.k] as Vector3)) / maxf(left, 0.016) - v; go.y = 0.0; need = go.length()
+	var z: Vector3 = (e.q as Quaternion) * Vector3.BACK; var toes := -sg * wrapf(atan2(z.x, z.z) - face_now, -PI, PI)
+	return maxf(need - FbGait.LEG - 1.6 * v.length(), 0.0) * 0.25 + maxf(side - 0.46, 0.0) * 10.0 + maxf(-0.30 - side, 0.0) * 10.0 + maxf(toes - 1.75, 0.0) * 2.5 + maxf(-1.10 - toes, 0.0) * 2.5
 ## A touch inside the stride: which part of the foot, where the ankle is then.
 func _touch(e: Dictionary, pos: Vector3) -> void:
 	var left: float = (e.t as float) - now; if left > FbGait.LEAD or left < -0.02: return
 	if not e.has("off"):
-		e["kind"] = _part(e, face_now); e["q"] = FbFoot.turn(e.kind, e.k, e.dir); e["off"] = FbFoot.ankle(model, e.kind, e.k, e.q, e.at, e.dir, pos.y) - (e.at as Vector3)
+		var best := _part(e, face_now); var x := _strain(e, best, pos, left)
+		if x > 0.0:          # he changed his mind when the foot was on its way: the part of it that still gets there
+			for kind: String in ["inside", "outside", "push", "tap", "sole"]:
+				var y := _strain(e, kind, pos, left); if y < x - 0.05: x = y; best = kind
+		_strain(e, best, pos, left)
 	var far: Vector3 = (e.at as Vector3) + (e.off as Vector3) - pos - Vector3(pup.vel.x, 0, pup.vel.y) * left; far.y = 0.0; if far.length() > 0.95 * leg_len(): return          # nobody reaches that
-	fg.hit = {"k": e.k, "out": Vector2(ball_v.x, ball_v.z).length() if left < 0.004 else 9.0, "d": e.dir, "left": left, "at": (e.at as Vector3) + (e.off as Vector3), "q": e.q, "v": (e.dir as Vector3) * (pup.vel.length() * 1.25 + 0.8)}
+	fg.hit = {"k": e.k, "out": Vector2(ball_v.x, ball_v.z).length() if left < 0.004 else 9.0, "d": e.dir, "left": left, "at": (e.at as Vector3) + (e.off as Vector3), "q": e.q, "v": (e.dir as Vector3) * (pup.vel.length() * 1.25 + 0.8) if e.kind != "sole" else Vector3(pup.vel.x, 0, pup.vel.y)}
+	if e.kind == "sole": fg.hit.d = Vector3.ZERO          # it lies on the ball, not behind it
 
 const LEG_KICK := 20.0; const LEG_SWING := 7.4          # m/s past the body: a leg that strikes, and any other
+var pivot: Array[float] = [0.0, 0.0]         # how far each has gone round since it was put down
 func _planned(p: PlayerSim, pos: Vector3, dt: float) -> void:
 	var v := Vector3(p.vel.x, 0, p.vel.y); var k := plan.kick; var o := 1 - k; fj.strike[k] = plan.strike and now > plan.T - 0.16 and now < plan.T + 0.14
 	if spec.has("v"): plan.in_step(now, pos, v, leg_len(), c_at if spec.has("plant") and spec.get("on", "") != "root" else Vector3.INF, Vector3(-c_d.z, 0, c_d.x).normalized() * (1.0 if plan.kick == 1 else -1.0) * (-1.0 if spec.has("rev") else 1.0))          # a ball played backwards has its sides the other way round
@@ -444,13 +502,15 @@ func _planned(p: PlayerSim, pos: Vector3, dt: float) -> void:
 	if plan.on and not plan.floor_ and x_ > float(spec.get("hold", 0.10)) and plan.stands(o) and pup.vel.length() > 1.0 and Vector2(plan.at[o].x - gp[0].x, plan.at[o].z - gp[0].z).length() > 0.62 * leg: plan.end = minf(plan.end, now)          # his body has gone on: from here he runs
 	for f in 2:
 		var a: int = L_LEG if f == 0 else R_LEG; var to := plan.at[f]; var q := plan.rot[f]
-		if plan.stands(f) and p.act != Act.FALL and not plan.floor_ and trick_n >= 0:          # he turns on it: it goes round on its ball as far as the ankle asks for
-			var yq := 2.0 * atan2(q.y, q.w); var lag := wrapf(yq - face_now, -PI, PI); var s_ := 1.0 if f == 0 else -1.0; var ok_ := clampf(lag * s_, -0.45, 0.62) * s_
-			if absf(lag - ok_) > 0.001: var piv := to + q * Vector3(0, -ah, Gait.BALL); q = Quaternion(Vector3.UP, ok_ - lag) * q; to = piv - q * Vector3(0, -ah, Gait.BALL)
+		if plan.stands(f) and p.act != Act.FALL and (not plan.floor_ or gp[0].y - pos.y > model.hip * 0.72):          # he turns on it: it goes round on its ball as far as hip and ankle ask for, and not all at once
+			var yq := 2.0 * atan2(q.y, q.w); var lag := wrapf(yq - face_now, -PI, PI); var s_ := 1.0 if f == 0 else -1.0; var ok_ := (clampf(lag * s_, -0.45, 0.62) if trick_n >= 0 else clampf(lag * s_, -0.60, 0.95)) * s_
+			pivot[f] = ok_ - lag if trick_n >= 0 else move_toward(pivot[f], ok_ - lag, dt * FbStepper.PIVOT)
+			if absf(pivot[f]) > 0.001: var piv := to + q * Vector3(0, -ah, Gait.BALL); q = Quaternion(Vector3.UP, pivot[f]) * q; to = piv - q * Vector3(0, -ah, Gait.BALL)
+		else: pivot[f] = 0.0
 		if plan.stands(f):          # the heel comes up when his body has gone on
 			var ball_ := to + q * Vector3(0, -ah, Gait.BALL); var more := 0.0
 			while more < 0.9 and (to - gp[a]).length() > leg: more += 0.10; var q2 := q * Quaternion(Vector3.RIGHT, more); to = Gait._stand(ball_, q2, pos.y, ah); if (to - gp[a]).length() <= leg or more >= 0.9: q = q2
-		else: var x := minf((q * Vector3(0, -ah, 0.20)).y, minf((q * Vector3(0, -ah, Gait.HEEL)).y, (q * Vector3(0, -ah, Gait.BALL)).y)); to.y = maxf(to.y, pos.y - x + (0.004 if f == k and absf(now - plan.T) < 0.03 else 0.014))
+		else: var x := minf((q * Vector3(0, -ah, 0.20)).y, minf((q * Vector3(0, -ah, Gait.HEEL)).y, (q * Vector3(0, -ah, Gait.BALL)).y)); var fast := Vector2(to.x - foot_was[f].x, to.z - foot_was[f].z).length() if foot_was[f] != Vector3.INF else 0.0; to.y = maxf(to.y, pos.y - x + (0.004 if f == k and absf(now - plan.T) < 0.03 else lerpf(0.014, 0.034, smoothstep(0.03, 0.08, fast) * (smoothstep(0.03, 0.08, absf(now - plan.T)) if f == k else 1.0))))          # the faster, the higher over the floor
 		if not plan.stands(f) and not (f == k and absf(now - plan.T) < 0.008): to = (FbFoot.behind(model, f, to, q, ball, c_d) if to.distance_to(ball) < 0.45 else to) if f == k and now > plan.T and now < plan.T + 0.25 and not plan.floor_ and not spec.has("roll") else FbFoot.out(model, f, to, q, ball, pos.y)
 		if foot_was[f] != Vector3.INF:          # as fast as a leg can swing, whatever the plan says; also a foot that should stand already and is not there yet
 			var go := to - (foot_was[f] as Vector3) - (pos - root_was); var most := dt * (LEG_KICK if f == k and plan.strike and absf(x_) < 0.17 else LEG_SWING + 1.6 * v.length()); if go.length() > most: to -= go.normalized() * (go.length() - most)
@@ -513,17 +573,25 @@ func _toes_calm(dt: float) -> void:
 		toes_was[k] = yaw; toes_up[k] = move_toward(toes_up[k], want_up, dt * 0.75)
 		if toes_up[k] > 0.0005: var q := g[f]; _ik(a, gp[f] + Vector3.UP * (toes_up[k] as float), 1.0, Vector3.DOWN); g[f] = q
 ## The runner and the plan keep the shoes out of the ball, but the foot has been turned since: looked at once more as it is drawn. Not for a foot that stands (it would slide) and not at the contact itself.
+var kept_off := [false, false]               # the ball has moved this foot, and it is not back yet where the joints want it
 func _shoes_out(dt: float) -> void:
-	if dt <= 0.0 or pup.act == Act.FALL or plan.on and plan.floor_: return
+	if dt <= 0.0 or pup.act == Act.FALL or plan.on and plan.floor_: kept_off = [false, false]; return
 	for k in 2:
-		var f := 15 if k == 0 else 18; if gp[f].distance_squared_to(ball) > 0.20 or (plan.stands(k) if plan.on else fg.down[k] or not gait.on): continue
-		if absf(now - plan.T) < 0.012 and plan.kick == k if plan.on else fg.hit.get("k", -1) == k and float(fg.hit.left) < 0.012: continue
+		var f := 15 if k == 0 else 18; var a: int = L_LEG if k == 0 else R_LEG; var stands_: bool = plan.stands(k) if plan.on else fg.down[k] or not gait.on
+		if absf(now - plan.T) < 0.012 and plan.kick == k if plan.on else fg.hit.get("k", -1) == k and float(fg.hit.left) < 0.012: kept_off[k] = false; continue
 		var to := gp[f]
-		if plan.on and k == plan.kick and now > plan.T and now < plan.T + 0.25 and not spec.has("roll"): to = FbFoot.behind(model, k, to, g[f], ball, c_d)
-		elif not plan.on and fg.after.get("k", -1) == k: to = FbFoot.behind(model, k, to, g[f], ball, fg.after.d)
-		to = FbFoot.out(model, k, to, g[f], ball, place_l.y); if to.distance_squared_to(gp[f]) < 1e-6: continue
-		if foot_was[k] != Vector3.INF: var from := (foot_was[k] as Vector3) + place_l - root_was; to = from + (to - from).limit_length(maxf(dt * LEG_SWING, gp[f].distance_to(from)))
-		var q := g[f]; var down_ := to.y < gp[f].y - 0.002; _ik(L_LEG if k == 0 else R_LEG, to, 1.0, Vector3.DOWN); g[f] = q; if down_ and not pup.air: _level(k, place_l.y)
+		if not stands_ and to.distance_squared_to(ball) <= 0.20:
+			if plan.on and k == plan.kick and now > plan.T and now < plan.T + 0.25 and not spec.has("roll"): to = FbFoot.behind(model, k, to, g[f], ball, c_d)
+			elif not plan.on and fg.after.get("k", -1) == k: to = FbFoot.behind(model, k, to, g[f], ball, fg.after.d)
+			to = FbFoot.out(model, k, to, g[f], ball, place_l.y)
+		var from := (foot_was[k] as Vector3) + place_l - root_was if foot_was[k] != Vector3.INF else to
+		if to.distance_squared_to(gp[f]) >= 1e-6: to = from + (to - from).limit_length(dt * (LEG_SWING + 1.5 * pup.vel.length()) if kept_off[k] else maxf(dt * LEG_SWING, gp[f].distance_to(from))); kept_off[k] = true
+		elif not kept_off[k]: continue
+		else:          # the ball has let go of it: it goes back as fast as a leg does, not in one picture
+			var most := dt * (LEG_SWING + 1.5 * pup.vel.length()); var go := to - from
+			if go.length() <= most: kept_off[k] = false; continue
+			to = from + go.normalized() * most; to.y = maxf(to.y, place_l.y + model.ankle + 0.035)
+		var q := g[f]; var down_ := to.y < gp[f].y - 0.002; _ik(a, to, 1.0, Vector3.DOWN); g[f] = q; if down_ and not pup.air: _level(k, place_l.y)
 func _write(dt: float) -> void:
 	_arms_calm(dt); _toes_calm(dt)
 	if plan.on and dt > 0.0:          # the legs have been kept apart since the plan was made: still no foot faster than a leg can swing
@@ -531,6 +599,11 @@ func _write(dt: float) -> void:
 			if plan.stands(k) or foot_was[k] == Vector3.INF: continue
 			var a: int = L_LEG if k == 0 else R_LEG; var from := (foot_was[k] as Vector3) + place_l - root_was; var go := gp[a + 2] - from; var most := dt * (LEG_KICK + 0.8); if go.length() > most: var q := g[a + 2]; _ik(a, from + go.normalized() * most, 1.0, Vector3.DOWN); g[a + 2] = q
 	if not pup.air: for k in 2: _level(k, place_l.y)          # the joints may have turned the ankle again
+	if plan.on and dt > 0.0 and not pup.air and not plan.floor_:          # and pushed the toes down: a foot that travels does not scrape
+		for k in 2:
+			if plan.stands(k) or foot_was[k] == Vector3.INF or k == plan.kick and absf(now - plan.T) < 0.03: continue
+			var a: int = L_LEG if k == 0 else R_LEG; var need := 0.024 * smoothstep(0.03, 0.06, Vector2(gp[a + 2].x - foot_was[k].x, gp[a + 2].z - foot_was[k].z).length()) * (smoothstep(0.03, 0.07, absf(now - plan.T)) if k == plan.kick else 1.0); var low := _lowest(k, g[a + 2]) + gp[a + 2].y - place_l.y
+			if low < need: var q := g[a + 2]; _ik(a, gp[a + 2] + Vector3.UP * minf(need - low, dt * 1.6), 1.0, Vector3.DOWN); g[a + 2] = q
 	_shoes_out(dt)
 	super(dt)
 	for k in 2: if toe_w[k] > 0.0: model.skel.set_bone_pose_rotation(19 + k, model.skel.get_bone_pose_rotation(19 + k).slerp(Quaternion.IDENTITY, toe_w[k]))

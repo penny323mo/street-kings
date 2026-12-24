@@ -29,6 +29,28 @@ func fetch() -> float:
 	if not e.with_ball: e._process(DT); e.act()
 	for i in 300: beat(); if m.owner == 0: return i / 60.0
 	return 99.0
+## The houses in blocks: close by every triangle is drawn, further off a piece cut from the front of the same list, and a place is never drawn twice nor left out.
+func _blocks() -> void:
+	var b := e.scene.blocks; var list: Array = Street.data("tapseac").blocks; ok(b.count == list.size() and b.count >= 12, "%d blocks of %d" % [b.count, list.size()])
+	for l: Dictionary in list: ok(l.tris[0] <= l.tris[1] and l.tris[1] <= l.tris[2] and l.tris[2] <= l.tris[3], "the versions of %s do not lie in each other: %s" % [l.name, l.tris])
+	var all := 0; var light := 0
+	for q: Dictionary in b.quarters:
+		for k: Dictionary in q.blocks:
+			var full: Mesh = k.m[0]; all += full.surface_get_array_index_len(0) / 3; light += k.m[2].surface_get_array_index_len(0) / 3
+			for m: ArrayMesh in k.m:
+				var a := m.surface_get_arrays(0); var top := 0
+				for i: int in a[Mesh.ARRAY_INDEX]: top = maxi(top, i)
+				ok(top == a[Mesh.ARRAY_VERTEX].size() - 1 and full.get_aabb().grow(0.01).encloses(m.get_aabb()), "a version needs points it does not have: %d of %d" % [top, a[Mesh.ARRAY_VERTEX].size()])
+	ok(light < all * 0.75, "from afar still %d of %d triangles" % [light, all]); var near := 0; var far := 0
+	for i in 60:
+		var c := Vector3(rng.randf_range(-16, 26), 3.0, rng.randf_range(-10, 66)); b.step(c)
+		for q: Dictionary in b.quarters:
+			var off: bool = q.node != null and q.node.visible; far += int(off); ok(not off or StreetBlocks.off(c, q.box) > StreetBlocks.WHOLE, "a quarter close by is drawn as if it were far away")
+			for k: Dictionary in q.blocks: var d := StreetBlocks.off(c, k.box); ok(k.node.visible != off, "a block is drawn twice or not at all"); near += int(d < StreetBlocks.HALF); ok(d >= StreetBlocks.HALF or off or k.node.mesh == k.m[0], "a block %.1f m away is not whole" % d); ok(d <= StreetBlocks.FAR * StreetBlocks.SLACK or off or k.node.mesh == k.m[2], "a block %.1f m away is not light" % d)
+	ok(near > 60 and far > 10, "blocks: %d close by, %d quarters from afar" % [near, far])
+	# the cars: one mesh that the shader drives along the whole avenue, so the renderer must take the avenue for its place, or a car would vanish in the picture
+	var road := e.scene.lod.list.filter(func(l: Dictionary) -> bool: return l.d == CourtParts.ROAD); ok(road.size() == 1, "%d meshes of traffic" % road.size())
+	for l: Dictionary in road: var r: Array = Street.PLAN.tapseac.road; ok(l.node.custom_aabb.encloses(AABB(Vector3(r[0], 0, r[1]), Vector3(r[2] - r[0], 4, r[3] - r[1]))), "the cars leave their box %s" % l.node.custom_aabb); ok(l.m[1].surface_get_array_index_len(0) < l.m[0].surface_get_array_index_len(0) * 0.6, "the cars have no lighter version")
 ## Everybody in the street can be reached and says something; a story is told once and is kept in the journey; the cat of the poster can be found.
 func _neighbours() -> void:
 	var d := Journey.fresh("lok"); await make(d); e.device = "touch"; var said := {}
@@ -75,6 +97,17 @@ func _camera_runs() -> void:
 	e.close_sheet(); e._stand(Vector2(-12.0, 28.5), PI / 2, PI / 2); go(1.0); var f0 := e.view.cam.fov; go(1.5, Vector2(0, -0.5)); ok(absf(e.view.cam.fov - f0) < 0.6, "walking opens the picture by %.1f" % (e.view.cam.fov - f0)); e._stand(Vector2(-12.0, 28.5), PI / 2, PI / 2); go(1.0); var fast := 0.0; var last := e.view.cam.fov
 	for i in 150: go(DT, Vector2(0, -1)); fast = maxf(fast, absf(e.view.cam.fov - last)); last = e.view.cam.fov
 	ok(last - f0 > 4.5 and last - f0 < 7.5, "running opens it by %.1f degrees" % (last - f0)); ok(fast < 0.25, "it opens by %.2f degrees in one frame" % fast); go(4.0); ok(e.view.cam.fov - f0 < 0.8, "it stays open: %.1f" % (e.view.cam.fov - f0))
+## The call: who has just come hears where to go, wherever he looks; one of them waves; somebody who knows the street hears it once, and nobody is called who is there already.
+func _call() -> void:
+	await make(Journey.fresh("lok")); e.device = "touch"; go(1.0); ok(e.caller.is_empty(), "they call before he has looked round"); go(1.4); ok(not e.caller.is_empty() and e.caller.sport == "basketball", "nobody calls him over"); if e.caller.is_empty(): return
+	var p: PlayerSim = e.caller.men[1].p; ok(p.act == PlayerSim.Act.CELEBRATE, "nobody waves"); go(0.3); ok(p.t > 10, "the arm stands still"); var a := Kit.safe(e.over); var sides := {}
+	for i in 24:
+		e.view.yaw = TAU * i / 24.0; e.view.jump(); go(DT); var c := e.call_spot(a); sides[c.side] = true; ok(a.grow(1.0).has_point(c.at), "the call is outside the picture at %d degrees: %s" % [15 * i, c])
+		if c.side != 0: var f := Vector2(sin(e.view.yaw), cos(e.view.yaw)); var to := Explore.middle(e.caller.men) - e.me().pos; ok(signf(Vector2(-f.y, f.x).dot(to)) == signf(c.side), "the arrow points the wrong way at %d degrees" % (15 * i))
+	ok(sides.size() == 3, "seen ahead, to the left and to the right: %s" % [sides.keys()]); go(Explore.CALL[1]); ok(e.caller.is_empty() and p.act == PlayerSim.Act.NONE, "the call does not end"); go(8.0); ok(e.caller.is_empty(), "they call without a pause"); go(11.0); ok(not e.caller.is_empty() and e.calls == 2, "somebody new is not called again")
+	e._stand(e.street.push(Explore.middle(e.caller.men) + Vector2(-2.0, 1.0), Explore.BODY), 0.0, 0.0); go(0.1); ok(e.caller.is_empty(), "they shout at somebody who stands before them")
+	var d := Journey.fresh("lok"); d.won["tapseac/basketball"] = 1; await make(d); go(2.6); ok(not e.caller.is_empty(), "no greeting for a regular"); go(Explore.CALL[1] + Explore.CALL[2] + 2.0); ok(e.caller.is_empty() and e.calls == 1, "a regular is called again and again: %d" % e.calls)
+	await make(Journey.fresh("lok"), "lok", "bus"); go(2.6); ok(not e.caller.is_empty() and e.caller.sport == "football", "nearest to the bus stop is the cage: %s" % [e.caller.get("sport", "nobody")])
 func _all() -> void:
 	SaveGame.path = "user://test_world_street.json"; SaveGame.load_all(); root.size = Vector2i(1280, 720); Tx.set_lang("zh"); rng.seed = 11; seed(11)
 	await make(Journey.fresh("lok")); var p := e.me(); var st := e.street; e.device = ""; go(0.2); ok(e.hint_now() == "" and e.pad.key == "", "a hint before anything was touched")
@@ -141,8 +174,9 @@ func _all() -> void:
 		e.act(); go(2.0); asked += 1; var heads := []; var men: Array = e.gang("basketball").men; for m: CharModel in [e.view.chars[0], men[0].model, men[1].model, men[2].model]: var s := e.view.cam.unproject_position(m.position + Vector3(0, 1.5, 0)); heads.append(s); low += int(s.y > e._sheet_box(2).position.y or s.y < 20.0 or s.x < 20.0 or s.x > e.over.size.x - 20.0)
 		for a in 4: for b in range(a + 1, 4): hidden += int(absf(heads[a].x - heads[b].x) < 22.0)
 		e.close_sheet()
-	ok(e.scene.court.parts >= 10, "the court is not drawn in quarters: %d" % e.scene.court.parts); for l: Dictionary in e.scene.lod.list: for i in range(1, l.m.size()): ok(l.m[i].surface_get_array_index_len(0) <= l.m[i - 1].surface_get_array_index_len(0) and l.m[i].surface_get_array_index_len(0) > l.m[0].surface_get_array_index_len(0) * 0.08, "the lighter mesh %d of %s" % [i, l.node])
-	await _neighbours(); await _cage(); _camera_runs(); await _birds(); await _toy()
+	ok(e.lods.size() == e.gangs.size() * 3 and e.view.lods.size() == 1, "light bodies: %d for who waits, %d for him" % [e.lods.size(), e.view.lods.size()])
+	ok(e.scene.court.parts == 7 and e.scene.blocks.count >= 12, "the court is not drawn in parts: %d of trees, traffic and benches, %d of houses" % [e.scene.court.parts, e.scene.blocks.count]); for l: Dictionary in e.scene.lod.list: for i in range(1, l.m.size()): ok(l.m[i].surface_get_array_index_len(0) <= l.m[i - 1].surface_get_array_index_len(0) and l.m[i].surface_get_array_index_len(0) > l.m[0].surface_get_array_index_len(0) * 0.08, "the lighter mesh %d of %s" % [i, l.node])
+	_blocks(); await _neighbours(); await _cage(); _camera_runs(); await _birds(); await _call(); await _toy()
 	ok(asked > 12 and low == 0, "asked from %d spots, %d heads outside or behind the card" % [asked, low]); ok(hidden <= asked / 4, "%d pairs of heads lie on each other in %d questions" % [hidden, asked])
 	# the words on a phone
 	root.size = Vector2i(844, 390); Kit.side = 47.0
