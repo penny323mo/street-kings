@@ -45,6 +45,7 @@ func _event(e: Dictionary) -> void:
 		"ULT": cam.shake = maxf(cam.shake, 0.08); if id >= 0: chars[id].expression(1)
 		"GOAL":
 			cam.shake = 0.26; cam.push_in(Vector3(b.x, 0.9, b.z * 0.6), 1.0); run.hold = maxi(run.hold, 5); goal_t = 0.0; scorer = id if not e.get("own", false) else -1
+			for i in anims.size(): anims[i].cheer = 1 if i == scorer else 2 if sim.players[i].team == int(e.team) else 0
 			for i in chars.size(): chars[i].expression(1 if sim.players[i].team == int(e.team) else 2)
 		"KICKOFF": scorer = -1; cam.follow = -1; for c in chars: c.expression(0)
 		"GAME_OVER": orbit_in = maxf(orbit_in, 1.2); for i in chars.size(): chars[i].expression(1 if sim.players[i].team == int(e.get("winner", 0)) else 2)

@@ -40,7 +40,7 @@ func show(sim: FbSim, p: FbPlayer, pos: Vector3, look_: float, bp: Vector3, alph
 	ms.tick = sim.tick; ms.offense = p.team; pup.calling = p.calling if "calling" in p else 0; var al_ := _shared(p, alpha); now = (sim.tick - 1 + alpha) * FbPitch.TICK; ball = bp; ball_v = sim.ball.vel
 	for k in 2: var f := 15 if k == 0 else 18; if foot_was[k] != Vector3.INF and dt > 0.0: foot_v[k] = (gp[f] - (foot_was[k] as Vector3)) / dt
 	for k in 2: foot_was[k] = gp[15 if k == 0 else 18] if gp[15] != Vector3.ZERO else Vector3.INF; foot_q[k] = g[15 if k == 0 else 18]
-	_learn(sim, p, pos, face)
+	_learn(sim, p, pos, face); _cheer(sim, p, pos, face, dt)
 	update(ms, pup, pos, face, _gaze(p, pos, face), al_, dt)
 
 ## Nobody runs sideways at speed. The simulation keeps his face on the ball; drawn, his hips turn into the run and he looks over his shoulder. In a kick they are where the simulation has him, unless the ball goes far to the side. Slow steps to the side and backwards stay what they are.
@@ -71,7 +71,7 @@ func _shared(p: FbPlayer, alpha: float) -> float:
 		A.FALL: pup.act = PlayerSim.Act.FALL; x = minf((p.t + alpha) * 30.0 / maxf(p.act_len, 1.0), 30.0)
 		A.GETUP: if down == A.FALL: pup.act = PlayerSim.Act.FALL; x = 30.0 + (p.t + alpha) * 34.0 / maxf(p.act_len, 1.0)
 		A.STUMBLE: pup.act = PlayerSim.Act.STUMBLE; x = p.t + alpha
-		A.CELEBRATE: if p.vel.length() < 1.2: pup.act = PlayerSim.Act.CELEBRATE; x = p.t + alpha
+		A.CELEBRATE: if p.vel.length() < 1.2 and not FbCheer.STAND.has(p.data.id): pup.act = PlayerSim.Act.CELEBRATE; x = p.t + alpha
 	if x < 0.0: pup.t = 0; return alpha
 	pup.t = int(x); return x - pup.t
 
@@ -206,6 +206,7 @@ func _start(sim: FbSim, p: FbPlayer, pos: Vector3, face: float) -> void:
 			if down == A.SLIDE: _free("rise", sim, p, pos, face)
 			elif down == A.BICYCLE: _free("wake", sim, p, pos, face)
 			else: plan.on = false
+		A.CELEBRATE: pass          # his leg swings out after the shot
 		_: plan.on = false
 
 ## Which way the ball will go. The simulation knows it only at the contact; until then he aims at what his man aims at.
@@ -268,7 +269,7 @@ func _kick_at(s: Dictionary, t: float, k: int, at: Vector3, d: Vector3, power: f
 	plan.add(k, FbPlan.key(t + (s.tl as float), ks * (s.land[0] as float) * L + Vector3.UP * ah + fd * (s.land[1] as float) * L, Quaternion(Vector3.UP, fa - sg * 0.12), false, Vector3.ZERO))
 ## A plan whose feet are not tied to a ball on the floor (FbMoves.FREE).
 func _free(name: String, sim: FbSim, p: FbPlayer, pos: Vector3, face: float) -> void:
-	var s: Dictionary = FbMoves.FREE[name]; var q := p.info; var k := 1 if float(q.get("foot", 1)) > 0.0 else 0; var sg := 1.0 if k == 1 else -1.0; var L := leg_len(); var ah := model.ankle; var t := act_t0 + float(q.get("hit", 0)) * FbPitch.TICK; var v := Vector3(pup.vel.x, 0, pup.vel.y); var fl := pos.y - p.y
+	var party: bool = not FbMoves.FREE.has(name); var s: Dictionary = FbCheer.STAND[name] if party else FbMoves.FREE[name]; var q := p.info; var k := 1 if float(q.get("foot", 1)) > 0.0 else 0; var sg := 1.0 if k == 1 else -1.0; var L := leg_len(); var ah := model.ankle; var t := now if party else act_t0 + float(q.get("hit", 0)) * FbPitch.TICK; var v := Vector3(pup.vel.x, 0, pup.vel.y); var fl := pos.y - p.y
 	if name in ["rise", "wake"]: k = plan.kick; sg = 1.0 if k == 1 else -1.0
 	if name == "block": var r := Vector3(-cos(face), 0, sin(face)); k = 1 if (ball - pos).dot(r) > 0.0 else 0; sg = 1.0 if k == 1 else -1.0
 	var d := _way(sim, p, pos, face); c_at = q.get("at", ball); c_d = d; c_off = Vector3.ZERO; spec = s; var end: float = s.end; var up := 0.0
@@ -277,7 +278,7 @@ func _free(name: String, sim: FbSim, p: FbPlayer, pos: Vector3, face: float) -> 
 	for f in 2:
 		var rows: Array = s.foot if f == k else s.other; var here := _drawn(f); var lifted: bool = here.y > fl + ah + 0.03 or p.air
 		plan.add(f, FbPlan.key(now, here - pos, foot_q[f], false, (foot_v[f] as Vector3) - v if lifted else -v)); var done := f != k or plan.meets != "foot"
-		if name == "header" and not p.air: var leave := t - up; if leave > now + 0.05: plan.feet[f] = [FbPlan.key(now, here, foot_q[f], true, Vector3.ZERO, true), FbPlan.key(leave, here, foot_q[f], true, Vector3(v.x, 1.0, v.z))]
+		if s.has("leave") or name == "header" and not p.air: var leave: float = t + (s.leave[0 if f == k else 1] as float) if s.has("leave") else t - up; if leave > now + 0.05: plan.feet[f] = [FbPlan.key(now, here, foot_q[f], true, Vector3.ZERO, true), FbPlan.key(leave, here, foot_q[f], true, Vector3(v.x, 1.0, v.z))]
 		for r: Array in rows:
 			if not done and r[0] > 0.0: done = true; plan.add(f, _over(k, d, t))
 			if t + (r[0] as float) < now + 0.03: continue
@@ -304,13 +305,30 @@ func _fk(pos: Vector3, face: float) -> void:
 	var t := tip; tip *= 1.0 - 0.7 * pw; super(pos, face); tip = t
 func _body(m: MatchSim, p: PlayerSim, pos: Vector3, face: float, gaze: Vector3, dt: float, has: bool) -> void:
 	super(m, p, pos, face, gaze, dt, has)
-	_plan_pose(dt); if pw <= 0.0: return
+	_cheer_pose(); _plan_pose(dt); if pw <= 0.0: return
 	var s := plan.side; var pel := _tpr(-s * bv[0], bv[1], -s * bv[2]); var che := _tpr(-s * bv[6], bv[7], -s * bv[8])
 	pose[0] = pose[0].slerp(pel, pw); var sp := pose[1] * pose[2]; var to := sp.slerp(pose[0].inverse() * che, pw); var half := Quaternion.IDENTITY.slerp(to, 0.5); pose[1] = pose[1].slerp(half, pw); pose[2] = pose[1].inverse() * to
 	var aw := pw * (maxf(smoothstep(0.0, 0.16, now - plan.start), pw0) if plan.on else 1.0)
-	for k in 2:
-		var j := 9 if (k == 1) == (s > 0.0) else 12; var a := L_ARM if k == 0 else R_ARM; var sg := 1.0 if k == 0 else -1.0
-		pose[a] = pose[a].slerp(Quaternion.IDENTITY, aw * 0.7); pose[a + 1] = pose[a + 1].slerp(Quaternion(Vector3.RIGHT, -(bv[j + 1] as float)) * Quaternion(Vector3.BACK, sg * ((bv[j] as float) - PI * 0.5)), aw); pose[a + 2] = pose[a + 2].slerp(Quaternion(Vector3.UP, -sg * (bv[j + 2] as float)), aw)
+	for k in 2: var r_ := (k == 1) == (s > 0.0); var j := 9 if r_ else 12; _arm(k, bv[j], bv[j + 1], bv[j + 2], bv[15 if r_ else 16] if bv.size() > 16 else 0.0, aw)
+func _arm(k: int, out: float, fwd: float, elbow: float, turn: float, w: float) -> void:
+	var a := L_ARM if k == 0 else R_ARM; var sg := 1.0 if k == 0 else -1.0
+	pose[a] = pose[a].slerp(Quaternion.IDENTITY, w * 0.7); pose[a + 1] = pose[a + 1].slerp(Quaternion(Vector3.RIGHT, -fwd) * Quaternion(Vector3.BACK, sg * (out - PI * 0.5)) * Quaternion(Vector3.RIGHT, -turn), w); pose[a + 2] = pose[a + 2].slerp(Quaternion(Vector3.UP, -sg * elbow), w)
+## After a goal. While he runs, chest and arms are those of FbCheer.RUN; when he stops, the whole body does its STAND once.
+var cheer := 0                               # set by the view: 1 he has scored, 2 a friend has
+var cheered := false                         # he has had his moment
+var cw := 0.0
+var cb: Array = []
+func _cheer(sim: FbSim, p: FbPlayer, pos: Vector3, face: float, dt: float) -> void:
+	var A := FbPlayer.Act; var t := sim.phase_t; var id: String = p.data.id; var party := sim.phase == FbSim.Phase.GOAL and p.out <= 0; if not party: cheered = false
+	var who := 0 if not party or p.act not in [A.NONE, A.CELEBRATE] else 1 if p.act == A.CELEBRATE else cheer
+	if who == 1 and not cheered and not plan.on and t > 40 and t < 112 and p.vel.length() < 0.9 and p.want.length() < 0.6 and FbCheer.STAND.has(id): cheered = true; _free(id, sim, p, pos, face)
+	if cheered and plan.on and spec.has("leave") and p.want.length() > 0.9: plan.end = minf(plan.end, now + plan.fade[1])          # he walks back to the middle
+	var on := who > 0 and not cheered and t > 12 and t < 132 and (who == 1 or p.vel.length() > 1.5); cw = move_toward(cw, 1.0 if on else 0.0, dt / 0.28); if not on: return
+	var rows: Array = FbCheer.RUN.get(id, FbCheer.FRIEND) if who == 1 else FbCheer.FRIEND; cb = FbPlan.sample(rows, fmod((t - 12) * FbPitch.TICK + p.id * 0.13, rows[-1][0]))
+func _cheer_pose() -> void:
+	if cw <= 0.0 or cb.is_empty(): return
+	var u := smoothstep(0.0, 1.0, cw); var q := Quaternion.IDENTITY.slerp(_tpr(-cb[0], cb[1], -cb[2]), 0.5 * u); pose[1] = pose[1] * q; pose[2] = pose[2] * q
+	for k in 2: var j := 3 if k == 1 else 7; _arm(k, cb[j], cb[j + 1], cb[j + 2], cb[j + 3], u)
 ## The body of the plan and how far it is shown. One plan goes over into the next, and one that is cut short is let go of slowly.
 var pw0 := 0.0                               # what was shown when this plan began
 var bv0: Array = []
@@ -321,9 +339,10 @@ func _plan_pose(dt: float) -> void:
 	if plan_of != plan.start:
 		plan_of = plan.start; pw0 = pw if bv.size() else 0.0; bv0 = bv.duplicate()
 		if side_l != plan.side and bv0.size(): for i: int in [0, 2, 3, 6, 8]: bv0[i] = -bv0[i]
-		if side_l != plan.side and bv0.size(): bv0 = bv0.slice(0, 9) + bv0.slice(12, 15) + bv0.slice(9, 12)          # the other foot: left and right change places
+		if side_l != plan.side and bv0.size(): bv0 = bv0.slice(0, 9) + bv0.slice(12, 15) + bv0.slice(9, 12) + ([bv0[16], bv0[15]] if bv0.size() > 16 else [])          # the other foot: left and right change places
 		side_l = plan.side
 	var to := plan.pose_at(now); var u := smoothstep(0.0, maxf(plan.fade[0], 0.03), now - plan.start); if to.is_empty(): pw = 0.0; return
+	while bv0.size() < to.size(): bv0.append(0.0)
 	if pw0 > 0.0: for i in to.size(): to[i] = lerpf(bv0[i], to[i], u)
 	bv = to; pw = lerpf(pw0, 1.0, u) * (1.0 if plan.fade[1] <= 0.0 else 1.0 - smoothstep(plan.end - plan.fade[1], plan.end, now))
 static func _tpr(y: float, p: float, r: float) -> Quaternion: return Quaternion(Vector3.UP, y) * Quaternion(Vector3.BACK, r) * Quaternion(Vector3.RIGHT, p)
