@@ -394,7 +394,12 @@ func _plan_pose(dt: float) -> void:
 static func _tpr(y: float, p: float, r: float) -> Quaternion: return Quaternion(Vector3.UP, y) * Quaternion(Vector3.BACK, r) * Quaternion(Vector3.RIGHT, p)
 
 # ---------------------------------------------------------------- feet
-func _feet(p: PlayerSim, pos: Vector3, dt: float) -> void: _steps(p, pos, dt); _calm(p, pos, dt)
+func _feet(p: PlayerSim, pos: Vector3, dt: float) -> void:
+	_steps(p, pos, dt); _calm(p, pos, dt)
+	for k in 2:
+		var d: bool = gait.on and gait.down[k] or slide.on and slide.down[k]; var up: float = fg.up_s[k] if gait.on else (slide as FbSlide).up_s[k] if slide.on else 9.0
+		fj.stands[k] = stood_l[k] and (d or up < 0.05); stood_l[k] = d or stood_l[k] and up < 0.05          # one that has just come down is let in softly, one that has just left is speeded up by off_floor()
+var stood_l := [false, false]
 ## The hips are heavy: whatever put them where they are, from one picture to the next they do not go further than a body can. The feet stay where they are.
 var hips_was := Vector3.INF
 func _calm(p: PlayerSim, pos: Vector3, dt: float) -> void:
@@ -491,7 +496,7 @@ func _planned(p: PlayerSim, pos: Vector3, dt: float) -> void:
 		if plan.stands(f):          # the heel comes up when his body has gone on
 			var ball_ := to + q * Vector3(0, -ah, Gait.BALL); var more := 0.0
 			while more < 0.9 and (to - gp[a]).length() > leg: more += 0.10; var q2 := q * Quaternion(Vector3.RIGHT, more); to = Gait._stand(ball_, q2, pos.y, ah); if (to - gp[a]).length() <= leg or more >= 0.9: q = q2
-		else: var x := minf((q * Vector3(0, -ah, 0.20)).y, minf((q * Vector3(0, -ah, Gait.HEEL)).y, (q * Vector3(0, -ah, Gait.BALL)).y)); to.y = maxf(to.y, pos.y - x + (0.004 if f == k and absf(now - plan.T) < 0.03 else 0.014))
+		else: var x := minf((q * Vector3(0, -ah, 0.20)).y, minf((q * Vector3(0, -ah, Gait.HEEL)).y, (q * Vector3(0, -ah, Gait.BALL)).y)); var fast := Vector2(to.x - foot_was[f].x, to.z - foot_was[f].z).length() if foot_was[f] != Vector3.INF else 0.0; to.y = maxf(to.y, pos.y - x + (0.004 if f == k and absf(now - plan.T) < 0.03 else lerpf(0.014, 0.034, smoothstep(0.03, 0.08, fast) * (smoothstep(0.03, 0.08, absf(now - plan.T)) if f == k else 1.0))))          # the faster, the higher over the floor
 		if not plan.stands(f) and not (f == k and absf(now - plan.T) < 0.008): to = (FbFoot.behind(model, f, to, q, ball, c_d) if to.distance_to(ball) < 0.45 else to) if f == k and now > plan.T and now < plan.T + 0.25 and not plan.floor_ and not spec.has("roll") else FbFoot.out(model, f, to, q, ball, pos.y)
 		if foot_was[f] != Vector3.INF:          # as fast as a leg can swing, whatever the plan says; also a foot that should stand already and is not there yet
 			var go := to - (foot_was[f] as Vector3) - (pos - root_was); var most := dt * (LEG_KICK if f == k and plan.strike and absf(x_) < 0.17 else LEG_SWING + 1.6 * v.length()); if go.length() > most: to -= go.normalized() * (go.length() - most)
@@ -572,6 +577,11 @@ func _write(dt: float) -> void:
 			if plan.stands(k) or foot_was[k] == Vector3.INF: continue
 			var a: int = L_LEG if k == 0 else R_LEG; var from := (foot_was[k] as Vector3) + place_l - root_was; var go := gp[a + 2] - from; var most := dt * (LEG_KICK + 0.8); if go.length() > most: var q := g[a + 2]; _ik(a, from + go.normalized() * most, 1.0, Vector3.DOWN); g[a + 2] = q
 	if not pup.air: for k in 2: _level(k, place_l.y)          # the joints may have turned the ankle again
+	if plan.on and dt > 0.0 and not pup.air and not plan.floor_:          # and pushed the toes down: a foot that travels does not scrape
+		for k in 2:
+			if plan.stands(k) or foot_was[k] == Vector3.INF or k == plan.kick and absf(now - plan.T) < 0.03: continue
+			var a: int = L_LEG if k == 0 else R_LEG; var need := 0.024 * smoothstep(0.03, 0.06, Vector2(gp[a + 2].x - foot_was[k].x, gp[a + 2].z - foot_was[k].z).length()) * (smoothstep(0.03, 0.07, absf(now - plan.T)) if k == plan.kick else 1.0); var low := _lowest(k, g[a + 2]) + gp[a + 2].y - place_l.y
+			if low < need: var q := g[a + 2]; _ik(a, gp[a + 2] + Vector3.UP * minf(need - low, dt * 1.6), 1.0, Vector3.DOWN); g[a + 2] = q
 	_shoes_out(dt)
 	super(dt)
 	for k in 2: if toe_w[k] > 0.0: model.skel.set_bone_pose_rotation(19 + k, model.skel.get_bone_pose_rotation(19 + k).slerp(Quaternion.IDENTITY, toe_w[k]))
