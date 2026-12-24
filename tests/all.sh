@@ -18,6 +18,7 @@ part move_feet "$G" --headless --path game -s ../tests/move_feet.gd
 part passes "$G" --headless --path game -s ../tests/passes.gd
 part ink "$G" --headless --path game -s ../tests/ink.gd
 part airborne "$G" --headless --path game -s ../tests/airborne.gd
+part fbdrill   "$G" --headless --path game -s ../tests/fb_drill.gd
 part fbflow    "$G" --headless --path game -s ../tests/fb_flow.gd
 part fbcareer  "$G" --headless --path game -s ../tests/fb_career.gd
 part fbwords   "$G" --headless --path game -s ../tests/fb_words.gd

@@ -34,7 +34,7 @@ static func decide(ai: FbAI, m: FbSim, q: FbAI.Mind, p: FbPlayer) -> void:
 	var danger := 0.08 + own * 0.35 + FbAI.value(1 - t, at) * (1.0 if FbAI.behind(m, p) > 0 else 1.5)          # what it costs to lose the ball here: with nobody behind him in front of his own goal it is a goal
 	# shoot
 	var fresh: bool = m.tick - m.began < 240
-	if m.direct < 0 and at.distance_to(goal) < 13.0:
+	if m.direct < 0 and at.distance_to(goal) < 13.0 and not ai.only_passes:
 		var full := clampf(0.18 + at.distance_to(goal) * 0.040, 0.26, 0.75); var foes_ := m.players.filter(func(o: FbPlayer) -> bool: return o.team != t and o.out <= 0 and not o.act in [A.FALL, A.GETUP])
 		for pw: float in [full, 0.25] if full > 0.34 and at.distance_to(goal) < 8.0 and near < 2.2 else [full]:          # with a proper swing, or near the goal quickly before the man is there
 			var hold := maxi(int(pw * FbKick.FULL), 6); var c := _strike(m, p, at, goal, pw, hold, q.err * 0.3); var rob := 0.0
@@ -139,7 +139,7 @@ static func meet(ai: FbAI, m: FbSim, q: FbAI.Mind, p: FbPlayer, it: FbIntent) ->
 		q.first_to = m.tick + 40
 		if ai.rng.randf() > q.L.one: return
 		var at := Vector2(f.at.x, f.at.z); var c := FbAI.chance(m, p, at, 0.55, q.err * 0.3)
-		if at.distance_to(FbPitch.goal(p.team)) < 10.0 and c.p > 0.25 and m.tick - m.began > 240: q.plan = {"k": "shoot", "aim": c.aim + Vector2(0, rng_n(ai) * float(q.L.aim)), "from": at, "go": m.tick + clampi(f.k - 13, 3, 15), "to_tick": m.tick + 44, "p": c.p, "first": true}; return
+		if at.distance_to(FbPitch.goal(p.team)) < 10.0 and c.p > 0.25 and m.tick - m.began > 240 and not ai.only_passes: q.plan = {"k": "shoot", "aim": c.aim + Vector2(0, rng_n(ai) * float(q.L.aim)), "from": at, "go": m.tick + clampi(f.k - 13, 3, 15), "to_tick": m.tick + 44, "p": c.p, "first": true}; return
 		if FbAI.room(m, p.team, at) < 1.6 and not m.passing.is_empty():
 			for o in m.players:
 				if o.team != p.team or o.id == p.id or o.out > 0: continue

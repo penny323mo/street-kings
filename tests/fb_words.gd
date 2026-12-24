@@ -31,7 +31,7 @@ func _pages() -> void:
 			for lang: String in Tx.LANGS:
 				SaveGame.data = SaveGame.DEFAULTS.duplicate(true); if full: _long()
 				SaveGame.data.settings.lang = lang; SaveGame.data.settings.text = 1.4; main.apply_settings(); var at := " %s %s" % [shape[0], "full" if full else "new"]; main.screens.who = "me" if full else "lok"; main.screens.district = -1; SaveGame.data.last.me = "me" if full else "bao"
-				for s: String in ["menu", "fb_hub", "fb_league", "fb_chars", "fb_feats", "fb_records", "fb_setup"]: await open(s, null, s + at)
+				for s: String in ["menu", "fb_hub", "fb_league", "fb_chars", "fb_feats", "fb_records", "fb_setup", "fb_train", "fb_duel"]: await open(s, null, s + at)
 				for i in 4:
 					seed(i); var se := FbCareer.new_season(i, SaveGame.data.last.me); FbCareer.d().season = se
 					for m in 4:
@@ -41,8 +41,12 @@ func _pages() -> void:
 				FbCareer.d().season = FbCareer.new_season(3, SaveGame.data.last.me); await open("fb_hub", null, "football page in a season" + at); main.screens.go("fb_league"); await frames(2)
 				for b: Node in all_items(main.screens): if b is SlantButton and b.label == FbText.s("lg.quit"): b.pressed.emit()
 				await check("giving up" + at, main.screens)
+				for k: Dictionary in FbDrill.LIST:
+					for n: int in [0, k.stars[2]]:
+						SaveGame.data.fb = FbCareer.FRESH.duplicate(true); if full: _long()
+						var me: String = SaveGame.data.last.me; await open("fb_results", {"cfg": FbDrill.cfg(k.id, me, "areia"), "drill": FbDrill.settle(k.id, n, me), "n": n, "won": true, "lines": []}, "exercise %s %d%s" % [k.id, n, at])
 				for won in [true, false]:
-					for kind: String in ["league", "football"]:
+					for kind: String in ["league", "football", "duel"]:
 						SaveGame.data.fb = FbCareer.FRESH.duplicate(true); if full: _long(); FbCareer.d().feats = {}
 						for id: String in FbCareer.d().chars: FbCareer.d().chars[id] = {"points": 0, "earned": 3, "up": {}}
 						FbCareer.d().season = FbCareer.new_season(1, SaveGame.data.last.me)
