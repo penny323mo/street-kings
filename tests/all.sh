@@ -51,6 +51,7 @@ part dribble_hand "$G" --headless --path game -s ../tests/dribble_hand.gd
 part calm "$G" --headless --path game -s ../tests/calm.gd
 part weight "$G" --headless --path game -s ../tests/weight.gd
 part l10n "$G" --headless --path game -s ../tests/l10n.gd
+part wear "$G" --headless --path game -s ../tests/wear.gd
 part appdef "$G" --headless --path game -s ../tests/app_defects.gd
 part leak "$G" --headless --path game -s ../tests/leak.gd
 part quality "$G" --headless --path game -s ../tests/quality.gd
