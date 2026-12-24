@@ -34,10 +34,19 @@ def write(id_, surf, sg, spots, note=None):
     os.makedirs(OUT, exist_ok=True); a = np.asarray(sg.im)[..., 3]; used = min(2048, int(np.ceil((np.argwhere(a.any(1)).max() + 1) / 64) * 64)); surf['signs']['uv'] = surf['signs']['uv'] * [1, 2048 / used]; E.write('../fb/' + id_, surf, sg, spots); os.remove(OUT + id_ + '_signs.png'); q = OUT + id_ + '_signs.jpg'; sg.im.crop((0, 0, 1024, used)).convert('RGB').save(q, quality=86); print('signs', used, 'lines', os.path.getsize(q) // 1024, 'KB'); p = OUT + id_ + '.stg'; H, b = E.load(p); H['pitch'] = M; H.update(note or {}); E.save(p, H, b)
 def cull(id_, pics):
     E.cull('../fb/' + id_, pics); tidy(id_)
+def whole(x, a, T):
+    """thin() can leave a point whose own triangles have no area, and with it no normal: it gets the one of its neighbours."""
+    n = x.copy() if a == 'n' else np.stack([x[:, 3].astype('i8') // d % 128 - 64. for d in (16384, 128, 1)], 1); lost = np.flatnonzero(np.linalg.norm(n, axis=1) < 1e-6)
+    for k in lost:
+        near = np.setdiff1d(T[(T == k).any(1)], lost); m = n[near].sum(0) if len(near) else np.array([0, 1., 0]); m = m / max(np.linalg.norm(m), 1e-6)
+        if a == 'n': x[k] = m
+        else: x[k, 3] = sum((np.round(c * 60) + 64) * d for c, d in zip(m, (16384, 128, 1)))
+    return x
 def tidy(id_):
     p = OUT + id_ + '.stg'; H, b = E.load(p); b = bytearray(b); q = H['surfaces'].get('crowd')          # the people are the largest part of the file: 4 mm, one normal in 32 steps and one in 16 are fine enough 20 m away
     for a, w, g in (('v', 3, 256), ('n', 3, 32), ('x', 4, 128)) if q else ():
         x = np.frombuffer(b, '<f4', q['nv'] * w, q[a]).reshape(-1, w).copy()
+        if a != 'v': x = whole(x, a, np.frombuffer(b, '<i4', q['ni'], q['i']).reshape(-1, 3))
         if a == 'x': k = x[:, 3].astype('i8'); x[:, 3] = sum((np.clip(np.round((k // d % 128 - 64) / 4) * 4, -60, 60) + 64) * d for d in (16384, 128, 1)); x[:, :3] = np.round(x[:, :3] * g) / g
         else: x = np.round(x * g) / g
         y = (x + 0.).astype('<f4').tobytes(); b[q[a]:q[a] + len(y)] = y

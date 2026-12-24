@@ -22,23 +22,7 @@ var party := true                                          # the switch for effe
 var spots: Array = []                                      # heads of the crowd: a phone flashes there after a great play
 var burning := {}                            # teams that are on fire: nobody sits down (Hype)
 
-static func _mesh(path: String) -> Dictionary:
-	var b := FileAccess.get_file_as_bytes(path); assert(b.slice(0, 4).get_string_from_ascii() == "STG2"); b = b.slice(8).decompress(b.decode_u32(4), FileAccess.COMPRESSION_GZIP)
-	var n := b.decode_u32(0); var hd: Dictionary = JSON.parse_string(b.slice(4, 4 + n).get_string_from_utf8()); var o := 4 + n; var out := {}
-	for k: String in hd.surfaces:
-		var s: Dictionary = hd.surfaces[k]; var nv := int(s.nv); var a := []; a.resize(Mesh.ARRAY_MAX)
-		a[Mesh.ARRAY_VERTEX] = b.slice(o + int(s.v), o + int(s.v) + nv * 12).to_vector3_array(); a[Mesh.ARRAY_TEX_UV] = b.slice(o + int(s.uv), o + int(s.uv) + nv * 8).to_vector2_array()
-		var q := b.slice(o + int(s.c), o + int(s.c) + nv * 4); q.resize((nv + 1023) / 1024 * 4096); var im := Image.create_from_data(1024, (nv + 1023) / 1024, false, Image.FORMAT_RGBA8, q); im.convert(Image.FORMAT_RGBAF); a[Mesh.ARRAY_COLOR] = im.get_data().slice(0, nv * 16).to_color_array()          # the engine reads the bytes: a loop over every point is slow on a phone
-		a[Mesh.ARRAY_INDEX] = b.slice(o + int(s.i), o + int(s.i) + int(s.ni) * 4).to_int32_array()
-		if s.has("n"): a[Mesh.ARRAY_NORMAL] = b.slice(o + int(s.n), o + int(s.n) + nv * 12).to_vector3_array()
-		if s.has("uv2"): a[Mesh.ARRAY_TEX_UV2] = b.slice(o + int(s.uv2), o + int(s.uv2) + nv * 8).to_vector2_array()
-		var how := 0
-		if s.has("x"): a[Mesh.ARRAY_CUSTOM0] = b.slice(o + int(s.x), o + int(s.x) + nv * 4 * int(s.xw)).to_float32_array(); how = (Mesh.ARRAY_CUSTOM_RGBA_FLOAT if int(s.xw) == 4 else Mesh.ARRAY_CUSTOM_RGB_FLOAT) << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT
-		var m := ArrayMesh.new(); m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a, [], {}, how); out[k] = m
-		if s.has("lo"): out[k + "_lo"] = b.slice(o + int(s.lo), o + int(s.lo) + int(s.nlo) * 4).to_int32_array()
-	out["built"] = hd.get("built", [])
-	out["spots"] = hd.get("spots", []).map(func(q: Array) -> Vector3: return Vector3(q[0], q[1], q[2]))
-	return out
+static func _mesh(path: String) -> Dictionary: return Stg.open(path)
 static func _sm(path: String, p := {}) -> ShaderMaterial:
 	var m := ShaderMaterial.new(); m.shader = load("res://shaders/%s.gdshader" % path)
 	for k: String in p: m.set_shader_parameter(k, p[k])
@@ -78,7 +62,7 @@ func build(id := "macau") -> Stage:
 ## Below the standard level everybody is drawn with half of the triangles (CR-034, CR-035): at 560 lines nobody can tell. That mesh is only built on a device that needs it.
 func simple(on: bool) -> void:
 	if on and coarse == null and not crowd_ix.is_empty():
-		var a := fine.surface_get_arrays(0); a[Mesh.ARRAY_INDEX] = crowd_ix; coarse = ArrayMesh.new(); coarse.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a, [], {}, Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT)
+		var a := fine.surface_get_arrays(0); a[Mesh.ARRAY_INDEX] = crowd_ix; coarse = ArrayMesh.new(); coarse.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a, [], {}, Stg.FLAGS_PEOPLE)
 	if people: people.mesh = coarse if on and coarse != null else fine
 func cheer(v: float) -> void: beat = maxf(beat, v)
 ## What happened on the court, for the people round it. A great moment by the lake is answered over the water.

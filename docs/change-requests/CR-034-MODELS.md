@@ -23,7 +23,7 @@ CR-030 T4、CR-031 T4 及 CR-033 R6 規定每個球場 ≤ 55,932 個三角形�
 ## 做法
 - **人**（`tools/pipeline/folk.py`）：18 個街坊加一個電單車手，全部由 `build_chars.py`、`head.py`、`face.py` 產生；手腳沿骨重新取樣成乾淨的管；其餘部分用引擎內置的 meshoptimizer 逐件簡化（`lod.gd`）；屈曲的關節沿關節旋轉插值；兩個姿勢（平時、歡呼），面孔同時換成張口。
 - **光**：`crowd.gdshader` 用球員同樣的平面明暗、描邊及邊光。
-- **檔案**：`.stg` 改為 STG2（數值取整後 gzip）。
+- **檔案**：`.stg` 改為 STG2（數值取整後 gzip）。2026-12-24 起為 STG3：數值不變，體積約一半（見 `tools/pipeline/stg.py`、`game/presentation/stg.gd`）。
 
 ## 環境模型的做法與結果（2026-12-23）
 - `tools/pipeline/materials.py`（新）用程式畫出 `game/assets/env/detail.png`：批盪、葉、木紋、瓦各佔一個色版，平均值固定在中灰。物料編號放在頂點顏色的 alpha，`env.gdshader` 每點只多讀一次貼圖。**顏色本身沒有改**，Owner 滿意的塔石色調保留。
