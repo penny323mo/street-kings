@@ -24,7 +24,8 @@ func setup(c: Dictionary, snd: Sound) -> void:
 	var layer := CanvasLayer.new(); layer.layer = 0; add_child(layer); layer.add_child(hud); layer.add_child(touch); add_child(input)
 	hud.bind(run, view); hud.names = [FbText.s("us"), FbText.s("them")]; hud.target = int(c.get("target", 5)); hud.pause_pressed.connect(func() -> void: pause_pressed.emit())
 	touch.size_k = S.touch_size; touch.alpha = S.touch_alpha; touch.flip = S.flip; hud.fps_on = S.fps; touch.visible = DisplayServer.is_touchscreen_available() or OS.has_feature("mobile")
-	input.touch = touch; input.sim = run.sim; input.me = maxi(run.human, 0); run.human_input = input.fill; run.held = func() -> void: input.q.clear(); run.happened.connect(_on)
+	input.touch = touch; input.sim = run.sim; input.me = maxi(run.human, 0); run.human_input = input.fill; run.happened.connect(_on)
+	run.held = func() -> void: input.q.clear()
 	hud.tip = FbText.s("tip." + ("touch" if touch.visible else input.device)); hud.tip_t = 0.0
 
 func _on(e: Dictionary) -> void:

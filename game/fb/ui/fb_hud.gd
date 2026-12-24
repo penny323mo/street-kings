@@ -46,7 +46,7 @@ func _input(e: InputEvent) -> void:
 
 func _draw() -> void:
 	if run == null: return
-	Kit.hold(); _score(); _power(); Kit.flush(self); Kit.hold(); _pops(); Kit.flush(self)
+	Kit.hold(); _score(); _power(); _lost(); Kit.flush(self); Kit.hold(); _pops(); Kit.flush(self)
 	var s := Kit.safe(self); var r := pause_rect(); Kit.panel(self, r, Color(Kit.INK, 0.75)); for k in 2: Ink.box(self, Rect2(r.get_center() + Vector2(-9 + k * 11, -9), Vector2(6, 18)), Kit.MIST)
 	if fps_on: Kit.text(self, "%d FPS" % Engine.get_frames_per_second(), Vector2(s.position.x + 64, s.position.y + 22), 18, Kit.MIST, Kit.num, 0, 4)
 	if tip != "" and tip_t < 7.0:
@@ -70,6 +70,14 @@ func _power() -> void:
 	var q: Dictionary = view.screen_of(run.human, p.height + 0.55)
 	if not q.inside: return
 	var at: Vector2 = q.at; var r := Rect2(at.x - 46, at.y - 6, 92, 12); Kit.panel(self, r.grow(3), Color(Kit.INK, 0.85), 0.3); var f := minf(p.charge, 1.2) / 1.2; Kit.panel(self, Rect2(r.position, Vector2(92 * f, 12)), Kit.RED if p.charge > 1.0 else (Kit.GOLD if p.charge > 0.75 else Kit.TEAL), 0.3); Ink.box(self, Rect2(r.position.x + 92 / 1.2, r.position.y - 3, 2, 18), Color.WHITE)
+## When my man is out of the picture, an arrow at the edge says where he is.
+func _lost() -> void:
+	if run.human < 0: return
+	var q: Dictionary = view.screen_of(run.human, 1.0); var box := Kit.safe(self).grow(-26.0); var at: Vector2 = q.at
+	if q.inside and get_viewport_rect().grow(-6.0).has_point(at): return
+	var c := size * 0.5; var d := (at - c).normalized() if q.get("front", true) else (c - at).normalized(); if d == Vector2.ZERO: d = Vector2.DOWN
+	var k := minf(box.size.x * 0.5 / maxf(absf(d.x), 0.001), box.size.y * 0.5 / maxf(absf(d.y), 0.001)); var p := box.get_center() + d * k; var n := d.orthogonal()
+	Ink.disc(self, p - d * 6.0, 23.0, Color(Kit.INK, 0.8)); Ink.tri(self, p + d * 15.0, p - d * 12.0 + n * 14.0, p - d * 12.0 - n * 14.0, Kit.GOLD)
 func _pops() -> void:
 	var y := size.y * 0.25
 	for p: Dictionary in pops:
