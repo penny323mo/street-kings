@@ -34,7 +34,7 @@ def parts(d):
         idx[n] = dict(size=len(b), sha256=s, parts=L)
     json.dump(idx, open(d + '/parts.json', 'w')); print('parts', {n: f"{len(x['parts'])}, {sum(p[1] for p in x['parts']) / 1e6:.1f} MB" for n, x in idx.items()})
 def web(info):
-    tmp = B + '/web'; shutil.rmtree(tmp, ignore_errors=True); export('Web', tmp + '/index.html'); parts(tmp); files, dg = digest(tmp); site = B + '/site'; dst = f'{site}/b/{dg[:16]}'
+    tmp = B + '/web'; shutil.rmtree(tmp, ignore_errors=True); export('Web', tmp + '/index.html'); h = open(tmp + '/index.html', encoding='utf8').read(); assert h.count('__VERSION__') == 1; open(tmp + '/index.html', 'w', encoding='utf8').write(h.replace('__VERSION__', VERSION)); parts(tmp); files, dg = digest(tmp); site = B + '/site'; dst = f'{site}/b/{dg[:16]}'
     json.dump(dict(files=files, artifact_digest=dg), open(tmp + '/manifest.json', 'w')); 
     if not os.path.isdir(dst): shutil.copytree(tmp, dst)
     assert digest(dst)[1] == dg, 'copy differs'

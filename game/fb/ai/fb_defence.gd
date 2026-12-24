@@ -34,7 +34,7 @@ static func _press(ai: FbAI, m: FbSim, q: FbAI.Mind, p: FbPlayer, it: FbIntent) 
 		var to := FbAI.keep_off(m, p, seen + u * stand); var v := c.vel * 0.85 * clampf(1.6 - 0.2 * on, 0.0, 1.0) + (to - p.pos) * 3.2          # with him, step by step
 		it.sprint = v.length() > p.vmax * 0.66; it.move = (v / (p.vmax * (1.0 if it.sprint else 0.7))).limit_length(1.0); it.shield = gap < 2.6 and v.length() < p.vmax * 0.5
 	if m.circle >= 0 or m.only >= 0 or p.act != A.NONE: return
-	if c.act in [A.SHOT, A.CHIP, A.VOLLEY] and c.t < c.info.hit - 3 and gap < 3.2 and ai.rng.randf() < 0.6 * L.read: it.slide = true; return          # a leg that swings back is there to be seen
+	if gap < 3.2 and _block(m, p, c) and ai.rng.randf() < 0.6 * L.read: it.slide = true; return
 	if m.tick - q.tackled < 42 or m.owner < 0: return
 	var n := FbPitch.TICK * 8.0; var bb := m.ball_at(m.tick + 8); var then := Vector2(bb.x, bb.z); var way := then - p.pos - p.vel * n * 0.6
 	if way.length() > 1.25: return
@@ -62,4 +62,25 @@ static func _last(ai: FbAI, m: FbSim, q: FbAI.Mind, p: FbPlayer, it: FbIntent) -
 	if c != null and p.pos.distance_to(c.pos) < 3.0 and FbAI.goalside(m, p, c) == 0: _press(ai, m, q, p, it); return          # he is through: out to him
 	ai._go(p, it, FbAI.keep_off(m, p, to), 0.25, to.distance_to(p.pos) > 1.8); if to.distance_to(p.pos) > 1.8: it.move *= float(q.L.back)
 	it.shield = to.distance_to(p.pos) < 1.2 and l < 9.0
-	if c != null and p.act == A.NONE and l < 8.0 and (c.act in [A.SHOT, A.VOLLEY] and c.t < c.info.hit - 2) and ai.rng.randf() < 0.3 * q.L.read: it.slide = true
+	if c != null and l < 8.0 and _block(m, p, c) and ai.rng.randf() < 0.3 * q.L.read: it.slide = true
+
+
+## Throw himself in the way? A leg that swings back is there to be seen. Only who stands in the line of the shot, and only one of them: somebody has to be on his feet for the rebound.
+static func _block(m: FbSim, p: FbPlayer, c: FbPlayer) -> bool:
+	if p.act != A.NONE or not c.act in [A.SHOT, A.VOLLEY] or c.t >= c.info.hit - 2: return false
+	for o in m.players: if o.team == p.team and o.id != p.id and o.act in [A.BLOCK, A.SLIDE] and o.t < 14: return false
+	var b := m.ball.flat(); var u := (FbPitch.own(p.team) - b).normalized(); var d := p.pos - b; return d.dot(u) > 0.3 and absf(d.cross(u)) < 0.35 + 0.14 * d.dot(u)
+
+## A shot is on its way: to the first place on its path he can be at in time. Bodies stop balls, and a foot that is there takes it down.
+static func save(ai: FbAI, m: FbSim, p: FbPlayer, it: FbIntent) -> bool:
+	var own := FbPitch.own(p.team); if m.ball.vel.x * FbPitch.ahead(p.team) > -1.0: return false
+	var best := INF; var to := Vector2.ZERO
+	for k in range(2, 80, 2):
+		var b := m.ball_at(m.tick + k); var f := Vector2(b.x, b.z)
+		if absf(b.x) > absf(own.x) - 0.1: break
+		if b.y > 1.7: continue
+		var late := (f.distance_to(p.pos + p.vel * 0.1) - 0.3) / (p.vmax * 0.75) + 0.08 - k * FbPitch.TICK
+		if late < best: best = late; to = f
+		if late < 0.0: break
+	if best > 0.45: return false
+	ai._go(p, it, to, 0.05, true); return true

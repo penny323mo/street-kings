@@ -27,10 +27,11 @@ const NEAR := 2.7                            # m: a man further off does not fal
 static func buttons(m: FbSim, p: FbPlayer) -> void:
 	var fresh := p.it.skill != K.NONE; var k: int = p.it.skill if fresh else (p.ask_skill if p.ask.has("skill") else K.NONE)
 	if k == K.NONE: return
+	if fresh and p.off: k = K.FAKE_SHOT
 	if m.owner != p.id or p.busy() and not (p.act == A.TRAP and p.t > p.info.hit):
 		if fresh and (m.owner == p.id or m.coming(p)): p.ask["skill"] = 26; p.ask_skill = k          # asked for while the ball is still on its way to him
 		return
-	if m.tick - p.skilled < REST or p.stamina < 0.08 or not p.kick.is_empty() or p.charge > 0.0: p.ask.erase("skill"); return
+	if m.tick - p.skilled < (REST if not FbUlt.on(p, "phantom") else REST / 3) or p.stamina < 0.08 or not p.kick.is_empty() or p.charge > 0.0: p.ask.erase("skill"); return
 	var c := pick(m, p, k)
 	if start(m, p, c[0], c[1]): p.ask.erase("skill")
 	elif fresh: p.ask["skill"] = 26; p.ask_skill = k          # no foot gets to it yet: at the next touch
@@ -133,8 +134,8 @@ static func odds(p: FbPlayer, o: FbPlayer, k: int) -> float:
 		K.ROULETTE: fit = 0.20 * float(l < 1.35) - 0.30 * clampf(l - 1.5, 0.0, 1.0)
 		K.FAKE_SHOT: fit = 0.24 * clampf((11.0 - p.pos.distance_to(FbPitch.goal(p.team))) / 6.0, -0.5, 1.0)
 	var q: float = M.base + fit + 0.42 * (0.6 * p.r.technique + 0.4 * p.r.dribbling - 0.5 * o.r.interception - 0.3 * o.r.agility - 0.2 * o.r.balance)
-	q += (0.22 if o.act == A.TACKLE else 0.0) - (0.15 if o.stance else 0.0) - 0.12 * minf(p.shown.get(o.id * 100 + k, 0), 4.0) + (0.18 if p.ult > 0 and p.data.fb.ult == "phantom" else 0.0) - 0.10 * p.tired()
-	return clampf(q, 0.05, 0.85)
+	q += (0.22 if o.act == A.TACKLE else 0.0) - (0.15 if o.stance else 0.0) - 0.12 * minf(p.shown.get(o.id * 100 + k, 0), 4.0) + (0.35 if FbUlt.on(p, "phantom") else 0.0) - 0.10 * p.tired()
+	return clampf(q, 0.05, 0.92 if FbUlt.on(p, "phantom") else 0.85)
 static func _trick(m: FbSim, p: FbPlayer) -> void:
 	var i := p.info; var u: Vector2 = i.u; var r := Vector2(-u.y, u.x) * float(i.side); var k: int = i.skill
 	for o in m.players:
@@ -143,7 +144,7 @@ static func _trick(m: FbSim, p: FbPlayer) -> void:
 		if l > NEAR or absf(u.angle_to(d)) > 1.35 and l > 1.0 or absf(o.fwd().angle_to(-d)) > 1.3: continue          # who does not look at him sees nothing
 		var hit := m.rng.randf() < odds(p, o, k); var key := o.id * 100 + k; p.shown[key] = p.shown.get(key, 0) + 1
 		if not hit: continue
-		o.fooled = roundi(lerpf(15.0, 25.0, p.r.technique) * lerpf(1.15, 0.85, o.r.agility)); o.slow = o.fooled + 10; o.fool = -r
+		o.fooled = roundi(lerpf(15.0, 25.0, p.r.technique) * lerpf(1.15, 0.85, o.r.agility) * (1.5 if FbUlt.on(p, "phantom") else 1.0)); o.slow = o.fooled + 10; o.fool = -r
 		if k in [K.DRAG_BACK, K.STOP_GO, K.CUT, K.FAKE_SHOT]: o.fool = (-d / maxf(l, 0.1) - r * (0.6 if k != K.STOP_GO else 0.3)).normalized()          # he runs on
 		if o.act == A.TACKLE and o.t < o.info.hit: o.info["at"] = o.info.at - FbPitch.up(r * 0.3)
-		p.energy = minf(p.energy + 5.0, 100.0); m.emit("FOOLED", o.id, {"by": p.id, "skill": k})
+		FbUlt.gain(p, 6.0); m.emit("FOOLED", o.id, {"by": p.id, "skill": k})

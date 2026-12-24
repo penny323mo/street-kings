@@ -47,14 +47,17 @@
 | `world_flow.gd` | 澳門地圖在遊戲內的整個流程（CR-050）：選單、揀角色、地圖、比賽、結果、返回地圖、每名角色各自的進度、舊存檔和損壞的存檔 |
 | `world_map.gd`、`world_places.gd`、`world_text.gd` | 地圖的走法和按鈕、十二個地點的資料、兩種語言的文字和位置 |
 | `fb_flow.gd` | 足球在遊戲內的整個流程：選單、比賽、暫停、結果、再玩、由地圖開始、之後的籃球不受影響、觸控按鈕 |
-| `fb_physics.gd`、`fb_play.gd`、`fb_match.gd` | 足球的球、控球和射門、電腦對電腦的整場比賽 |
+| `fb_physics.gd`、`fb_play.gd`、`fb_skill.gd`、`fb_ults.gd`、`fb_match.gd` | 足球的球、控球和射門、花式、六個大招的實際效果、電腦對電腦的整場比賽 |
 | `fb_human.gd` | 有替身玩家的足球比賽：觸球次數、叫波、每級難度的分別、開波 |
-| `fb_cam.gd`、`fb_load.gd`、`fb_stage.gd` | 足球的鏡頭、畫面負擔、球場；`fb_anim.gd`（動作）仍有不合格項目，未放入 `all.sh` |
+| `fb_cam.gd`、`fb_load.gd`、`fb_stage.gd` | 足球的鏡頭、畫面負擔、球場 |
+| `fb_anim.gd`、`fb_anim_goals.gd`、`fb_anim_receiver.gd`、`fb_anim_ults.gd`、`fb_anim_moods.gd` | 足球動作：腳有沒有真的碰到球、站穩、關節；入球慶祝；傳球標記就是接球的人；六個大招各有外觀 |
 | `team_kits.gd` | 隊衫（CR-052）：有對手時同隊同色、兩隊一明一暗、色弱的人也分得到、號碼看得清、膚色和頭髮不變、練習時穿自己的球衣 |
 | `pass_mark.gd` | 傳球對象的標記（CR-053）：按下傳球時被標記的隊友就是接球的人；只標隊友；搖桿不動時標記不閃 |
 | `world_walk.gd` | 真實主程式內的自由探索：地圖 → 街道 → 籃球賽 → 回到原位 → 足球籠 → 回到街道 → 地圖 → 選單 |
 | `world_street.gd` | 塔石街道：碰撞、鏡頭、拿球、找人開賽、街坊、手指和手掣操作 |
+| `world_weight.gd`、`world_horizon.gd` | 街道的畫面負擔（每個視角最多 220,000 個三角形、80 次繪製）和街尾有沒有露出天空。要開視窗，所以不在 `all.sh`；足球版本發佈前由人手執行：`godot --path game --rendering-method gl_compatibility --resolution 844x390 -s ../tests/world_weight.gd -- 0/2`（再執行 `1/2`） |
 | `world_journey.gd` | 名聲、皇冠、開放地點、小故事和造型的規則 |
+| `away_tags.gd` | 出了畫面的隊友（CR-055）：名牌在畫面內、不遮按鈕、進攻時才有、箭嘴方向正確、大招特寫時沒有標記 |
 | `loader.mjs` | 網絡差時的載入（CR-054）：慢速、中途停頓、斷線、離開再回來、換新版本、損壞或缺少的部分、舊瀏覽器和不能儲存的瀏覽器 |
 | `lighter.gd` | 遠處用較輕的身體和影子（CR-051）：每名角色都有、頭部不減、六人的三角形上限、近鏡用完整身體、空氣感不影響球場；`fb_make_lods.gd` 在角色模型改動後重新製作 |
 | `mutants.py` | 在副本植入缺陷，確認測試會捉到 |
