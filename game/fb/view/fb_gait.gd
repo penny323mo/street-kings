@@ -1,0 +1,43 @@
+class_name FbGait
+extends Gait
+## The runner of the shared Gait, with a ball at his feet: the strides are stretched or shortened a little so that the foot that has to touch the ball is swinging forward at that moment. It goes through the ball and comes down behind it.
+const AT := 0.66                             # share of the swing that has passed when the foot meets the ball
+const LEAD := 0.17                           # s before the touch from which the foot heads for the ball
+var tune := 1.0                              # stride rate against the natural one
+var model: CharModel                         # with it, his shoes keep out of the ball
+var bp := Vector3(0, -9, 0)                  # the ball
+var hit := {}                                # the touch that comes: k, left (s to it), at (ankle, world), q, v (of the foot, world), d (the way the ball goes), out (its speed then)
+var after := {}                              # the foot that has just played it, on its way down: k, from, q, s (how far it goes on), d, t, len
+func pace(v: float, height: float) -> float: return super(v, height) * tune
+
+## left: s until foot k touches. Works out how much quicker or slower he has to step.
+func lock(phase: float, v: float, height: float, k: int, left: float, dt: float) -> void:
+	var to := 1.0
+	if left > 0.02:
+		var d := of(DUTY, v); var x := _part(phase, v, k); var r := super.pace(v, height) * 0.5
+		var e := wrapf(d + AT * (1.0 - d) - x - r * left, -0.5, 0.5); to = clampf(1.0 + e / maxf(r * left, 0.05), 0.62, 1.45)
+	tune = move_toward(tune, to, dt * 9.0)
+func loose(dt: float) -> void: tune = move_toward(tune, 1.0, dt * 4.0)
+static func _part(phase: float, v: float, k: int) -> float: return fposmod(phase - of(MID, v) - 0.5 * k + of(DUTY, v) * 0.5, 1.0)          # share of the stride since this foot came down
+
+func follow(sole: Array, clip: Array[Quaternion], phase: float, pos: Vector3, v: Vector3, face: float, height: float, ah: float, wide: float, push: Vector3, joint: Array, leg: float, pelvis: Quaternion, dt: float) -> void:
+	if not hit.is_empty() and hit.left > 0.0 and hit.left < LEAD * 0.8 and down[hit.k]: gone[hit.k] = true          # it leaves the floor in time
+	var was := [at[0], at[1]]; var stood := [down[0], down[1]]
+	super(sole, clip, phase, pos, v, face, height, ah, wide, push, joint, leg, pelvis, dt)
+	for k in 2:
+		if down[k] and not stood[k]:          # it stands where it came down: the ball may have kept it from the place it was meant for
+			var b: Vector3 = was[k] + rot[k] * Vector3(0, 0, BALL); b.y = pos.y; ball[k] = b + (Vector3(ball[k].x, pos.y, ball[k].z) - b).limit_length(0.012); at[k] = _stand(ball[k], rot[k], pos.y, ah); seen[k] = at[k] - pos
+			if after.get("k", -1) == k: after = {}
+	if not hit.is_empty() and not down[hit.k]:
+		var k: int = hit.k; var w := smoothstep(LEAD, 0.035, hit.left)
+		if w > 0.0: _put(k, at[k].lerp((hit.at as Vector3) - (hit.v as Vector3) * float(hit.left), w), rot[k].slerp(hit.q, w), pos, ah)
+		if hit.left < 0.004:          # there: on it goes, slower and slower, until it stands
+			var sp := v.length(); var r := pace(sp, height) * 0.5; var len_ := clampf((1.0 - _part(phase, sp, k)) / r, 0.07, 0.24)
+			after = {"k": k, "from": hit.at, "q": hit.q, "v": v / maxf(sp, 0.01) * clampf(minf(hit.get("out", 9.0), sp * 1.5 + 0.5), sp * 0.8, 9.0), "d": hit.d, "t": 0.0, "len": len_}
+	elif not after.is_empty() and not down[after.k]:
+		var k: int = after.k; after.t += dt; var u := clampf(after.t / after.len, 0.0, 1.0); var flat := Quaternion(Vector3.UP, face)
+		var e := maxf(minf(u, 0.92) - 0.35, 0.0); var to: Vector3 = (after.from as Vector3) + (after.v as Vector3) * float(after.len) * (minf(u, 0.35) + e - e * e / 1.14); to.y = lerpf(after.from.y, pos.y + ah, smoothstep(0.0, 0.92, u)); _put(k, to, (after.q as Quaternion).slerp(flat, smoothstep(0.1, 0.95, u)), pos, ah)
+		if model: at[k] = FbFoot.behind(model, k, at[k], rot[k], bp, after.d); seen[k] = at[k] - pos
+	if model: for k in 2: if not down[k] and k != hit.get("k", -1) and k != after.get("k", -1): at[k] = FbFoot.out(model, k, at[k], rot[k], bp, pos.y); seen[k] = at[k] - pos          # and nobody swings a foot through a ball
+func _put(k: int, a: Vector3, q: Quaternion, pos: Vector3, ah: float) -> void:
+	var toe := q * Vector3(0, -ah, BALL + 0.06); var heel := q * Vector3(0, -ah, HEEL); a.y = maxf(a.y, pos.y - minf(toe.y, heel.y) + 0.012); at[k] = a; rot[k] = q; seen[k] = a - pos
