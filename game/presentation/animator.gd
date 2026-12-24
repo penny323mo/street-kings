@@ -115,7 +115,8 @@ func _loco(p: PlayerSim, v2: Vector2, dt: float, has: bool) -> String:
 	for e in list:
 		var c: ClipLib.Clip = ClipLib.clips[e[0]]
 		if c.speed > 0.0: stride += e[2] * c.speed * c.dur * model.hip; tw += e[2]
-	gait.quick = move_toward(gait.quick, smoothstep(0.10, 0.34, tip.dot(p.vel) / maxf(sp, 0.01)), dt * 8.0)
+	rested = 0.0 if foot.on else move_toward(rested, 1.0, dt * 1.4)          # straight out of a dribble move he stays low, a shot may follow
+	var hard := smoothstep(0.10, 0.34, tip.dot(p.vel) / maxf(sp, 0.01)); gait.quick = move_toward(gait.quick, hard, dt * (8.0 if hard > gait.quick else QUICK_OFF))          # the steps grow longer over the next few, a foot already down is not left waiting
 	if gait.on: phase = fposmod(phase + gait.pace(sp, model.height) * 0.5 * dt, 1.0)
 	elif slide.on: phase = fposmod(phase + Slide.rate(sp, absf(r) / maxf(sp, 0.01), model.height) * 0.5 * dt, 1.0)
 	elif tw > 0.0: phase = fposmod(phase + sp * dt / clampf(stride / tw, 0.4, 6.0), 1.0)
@@ -234,6 +235,8 @@ const REACH := 0.075                        # s: how far ahead of him the feet c
 const LEAN := 0.78                          # share of atan(a / g) the legs take; the rest is bent hips and arms
 const BOW := 1.00                           # rad: as far as the trunk comes forward on a man who stands on his feet
 const SPRING := 15.0; const DAMP := 0.72
+const QUICK_OFF := 1.6
+var rested := 1.0                           # 0 while a dribble move runs, 1 from 0.7 s after it
 var acc := Vector2.ZERO                     # m/s2 of the last tick
 var acc_v := Vector2.ZERO
 var acc_t := -1
@@ -475,7 +478,7 @@ func _feet(p: PlayerSim, pos: Vector3, dt: float) -> void:
 	if go:
 		var v3 := Vector3(p.vel.x, 0, p.vel.y); var cq: Array[Quaternion] = [g[15], g[18]]
 		if not gait.on: phase = gait.begin(foot_last[0] if foot_last[0] != Vector3.INF else sole[0], foot_last[1] if foot_last[1] != Vector3.INF else sole[1], v3 / sp, sp, pos.y, face_now, model.ankle)
-		var hy := model.hip * lerpf(0.945, 0.92, smoothstep(1.8, 2.8, sp)) + Gait.bob(phase, sp) * (0.45 if p.stance or crouch > 0.5 else 1.0) - sq * (1.0 - 0.9 * gait.quick) - tip.length() * model.hip * lerpf(0.08, 0.32, smoothstep(0.0, 0.2, -tip.dot(p.vel / sp))) - (gp[0].y - pos.y); hy *= lerpf(1.0, tall, crouch); for i in NB: gp[i].y += hy          # in a guard he stays as low as the slide beside it
+		var hy := model.hip * lerpf(0.945, 0.92, smoothstep(1.8, 2.8, sp)) + Gait.bob(phase, sp) * (0.45 if p.stance or crouch > 0.5 else 1.0) - sq * (1.0 - 0.5 * gait.quick * rested) - tip.length() * model.hip * lerpf(0.08, 0.32, smoothstep(0.0, 0.2, -tip.dot(p.vel / sp))) - (gp[0].y - pos.y); hy *= lerpf(1.0, tall, crouch); for i in NB: gp[i].y += hy          # in a guard he stays as low as the slide beside it
 		var across := Vector3(-v3.z, 0, v3.x) / sp
 		var push_ := tip.dot(p.vel / sp) * model.hip * 1.1; if push_ < 0.0: push_ = -minf(-push_, _stop(sp) + 0.14)
 		gait.follow(sole, cq, phase, pos, v3, face_now, model.height, model.ankle, lerpf(0.12, 0.085, smoothstep(1.5, 4.0, sp)) * model.height / 1.85, v3 / sp * push_ + across * tip.dot(Vector2(across.x, across.z)) * model.hip * 0.84, [gp[13], gp[16]], (rest[14].length() + rest[15].length()) * 0.985 + 0.02, g[0], dt)
