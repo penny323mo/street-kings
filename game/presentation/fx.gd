@@ -13,7 +13,7 @@ var tr_left := 0.0                                        # seconds it still sho
 var ember := 0.0
 const RIM := Vector3(0, Court.HOOP_Y, 0)
 const ULT_COL := {"phantom": Color("7de3ff"), "rain": Color("ffd257"), "bull": Color("ff6a3d"), "sky": Color("b79bff"), "gift": Color("6ff0b4"), "quake": Color("ffa52e")}
-const DUST := {"macau": Color(0.90, 0.83, 0.74, 0.70), "harbor": Color(0.70, 0.86, 1.0, 0.62), "kuniam": Color(0.86, 0.90, 0.88, 0.66), "rooftop": Color(0.96, 0.87, 0.72, 0.70)}
+const DUST := {"macau": Color(0.90, 0.83, 0.74, 0.70), "harbor": Color(0.70, 0.86, 1.0, 0.62), "kuniam": Color(0.86, 0.90, 0.88, 0.66), "rooftop": Color(0.96, 0.87, 0.72, 0.70), "coloane": Color(0.78, 0.82, 0.86, 0.60)}
 
 func _ready() -> void:
 	add_child(pop); var m := StandardMaterial3D.new(); m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; m.vertex_color_use_as_albedo = true; m.cull_mode = BaseMaterial3D.CULL_DISABLED; m.no_depth_test = false
