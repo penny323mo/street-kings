@@ -60,3 +60,5 @@ R1 原文保存在 commit `736e7ed`。以下同樣全部 **PROPOSED**。
 | CR-046 | [球不穿過人，停波後企直](CR-046-NOT-THROUGH-PEOPLE.md)（狀態：已實作，rc.26，待 Owner 確認） | PHYS、ANIM-003 | 保留舊做法：球直穿身體，停波後全隊半蹲 | 模擬有小改動（拋球、扣籃落點、細微修正），平衡要重新量度 | 新增 `tests/ball_body.gd` |
 | CR-047 | [手跟着球，手腳不會快過真人](CR-047-HANDS-AND-FEET.md)（狀態：已實作，rc.27，待 Owner 確認） | PHYS、ANIM-003 | 保留舊做法：手肘和腳掌間中閃動，抄截的手不看球 | 模擬有小改動（頭頂傳球的時間、上籃出手高度），平衡要重新量度 | 新增 `tests/hands_feet.gd` |
 | CR-048 | [假投籃似投籃，起步不再跪低，腳掌不再閃位](CR-048-FAKES-AND-STARTS.md)（狀態：已實作，rc.28，待 Owner 確認） | PHYS、ANIM-003 | 保留舊做法：假投籃時球推到一臂之外，起步時膝頭差不多貼地 | 模擬有小改動（假投籃時球的位置），平衡要重新量度；W1 改了量度方法 | `tests/hands_feet.gd` 加 H6 至 H8、收緊 H4；`tests/weight.gd` W1 改由着地的腳量起 |
+| CR-049 | [運球跟着去向和對手換手](CR-049-DRIBBLE-HAND.md)（狀態：已實作，rc.29，待 Owner 確認） | PHYS、ANIM-003、SKILL | 保留舊做法：轉向哪一邊都用右手運球 | 模擬有改動（運球的手），平衡要重新量度 | 新增 `tests/dribble_hand.gd` |
+| CR-050 | [澳門地圖選場](CR-050-MACAU-MAP.md)（狀態：已實作，rc.30，待 Owner 確認） | UI、CAREER | 保留舊做法：只可以在選單揀球場名稱 | 存檔加一個欄位，舊存檔照樣可用；比賽模擬沒有改動 | 新增 `tests/world_flow.gd`、`world_map.gd`、`world_places.gd`、`world_text.gd` |

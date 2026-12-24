@@ -3,6 +3,7 @@ extends SceneTree
 ## F1 nothing pushes back in the air: a turn that is not there at the take-off cannot be started there. Finishes that are thrown as a spin (spin, spin360, reverse) are left out: their turn begins on the floor.
 ## F2 so a blocker comes down about as he went up; his head follows the ball. F3 a rebound is kept at the chin, not at the waist. F4 nobody lands on his knees.
 const STARTS := 9.0                         # rad/s2: what swinging arms and legs can do
+const OVER := 0.35                         # m beside his head: a ball straight above him has no side, its bearing turns over within a few ticks
 const KNEE := 0.17                          # of his height
 var bad := 0
 func ok(c: bool, what: String, d := "") -> void: print("%s %s  %s" % ["PASS" if c else "FAIL", what, d]); bad += int(not c)
@@ -25,7 +26,7 @@ func _go() -> void:
 					if p.act == PlayerSim.Act.REBOUND and m.owner == p.id and m.hold_blend == 0: chin.append((m.ball.pos.y - p.y) / p.data.height)
 					if p.act == PlayerSim.Act.BLOCK and o.n > 12:
 						var to := m.ball.pos - v.anims[p.id].gp[4]; var side := absf(rad_to_deg(wrapf(atan2(to.x, to.z) - p.face, -PI, PI)))
-						if side > 40.0 and side < 120.0: saw += 1; var h: Vector3 = v.anims[p.id].g[4] * Vector3(0, 0, 1); lost += int(absf(rad_to_deg(wrapf(atan2(h.x, h.z) - atan2(to.x, to.z), -PI, PI))) > 60.0)
+						if side > 40.0 and side < 120.0 and Vector2(to.x, to.z).length() > OVER: saw += 1; var h: Vector3 = v.anims[p.id].g[4] * Vector3(0, 0, 1); lost += int(absf(rad_to_deg(wrapf(atan2(h.x, h.z) - atan2(to.x, to.z), -PI, PI))) > 60.0)
 				elif on.has(p.id):
 					var o: Dictionary = on[p.id]; on.erase(p.id); if not o.thrown: var k: String = PlayerSim.Act.keys()[o.act]; if not turned.has(k): turned[k] = []
 					if not o.thrown: turned[PlayerSim.Act.keys()[o.act]].append(rad_to_deg(absf(o.sum)))

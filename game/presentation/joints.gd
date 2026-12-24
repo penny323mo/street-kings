@@ -20,6 +20,7 @@ var arm_z := [Vector3.ZERO, Vector3.ZERO]             # the way the forearm fold
 var arm_u := [Vector3.ZERO, Vector3.ZERO]
 var swivel := [0.0, 0.0]
 var twist := [0.0, 0.0]
+var turn_most := TURN                                # a reach for the ball turns the forearm less, the wrist does the rest
 var top := 9.0                                       # the fastest a hand travels past the body, m/s; a throw is quicker
 var hand_l := [Vector3.INF, Vector3.INF]              # hand from the hips, last shown, turned with the body
 var elbow_l := [Vector3.INF, Vector3.INF]             # and the elbow
@@ -136,7 +137,7 @@ func arm(an: Animator, k: int, dt: float, hold: bool) -> void:
 		var fo := (Quaternion(ua, fa) if ua.dot(fa) > -0.999 else Quaternion.IDENTITY) * up
 		# hand against the forearm: turn, then bend
 		var q := fo.inverse() * hq; var raw := 2.0 * atan2(q.x, q.w); var tw: float = twist[k]
-		if pass_ == 0: tw += wrapf(raw - tw, -PI, PI); tw = clampf(tw, -TURN, TURN) if absf(tw) < 4.2 else clampf(wrapf(raw, -PI, PI), -TURN, TURN); tw = move_toward(twist[k], tw, dt * 30.0); twist[k] = tw
+		if pass_ == 0: tw += wrapf(raw - tw, -PI, PI); tw = clampf(tw, -turn_most, turn_most) if absf(tw) < 4.2 else clampf(wrapf(raw, -PI, PI), -turn_most, turn_most); tw = move_toward(twist[k], tw, dt * 30.0); twist[k] = tw
 		var fi := Quaternion(Vector3.RIGHT, -tw) * q * Vector3(s, 0, 0); var fx: float = lerpf(FLEX, 0.45, easy[k]); var fl := clampf(asin(clampf(fi.y, -1.0, 1.0)), -fx, fx); var sx: float = lerpf(SIDE, 0.40, easy[k]); var si := clampf(atan2(fi.z, absf(fi.x)), -sx, sx)
 		var to := Vector3(cos(fl) * cos(si) * s, sin(fl), cos(fl) * sin(si)); var hand := fo * Quaternion(Vector3.RIGHT, tw) * Quaternion(Vector3(s, 0, 0), to)
 		gp[a + 1] = el; gp[a + 2] = w; g[a] = up; g[a + 1] = fo * Quaternion(Vector3.RIGHT, tw * 0.5); g[a + 2] = hand

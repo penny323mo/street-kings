@@ -212,6 +212,7 @@ func result(kind: String, n: int, win: bool) -> Dictionary:
 	var cfg := {"kind": kind, "home": home, "away": away, "level": 4, "stage": 6, "court": "macau"}; if kind == "htc": cfg.run = {"streak": 12, "me": home[0], "mates": home.slice(1), "cards": of(Career.CARDS).slice(0, 4), "seed": 3}
 	var rec := Replay.new(); rec.marks = [{"tick": 5, "v": 1.0, "k": "dunk", "win": true, "who": 0}]
 	var lines := [[Tx.s("line.points", [2]), Tx.s("line.points_d", [Roster.title("me")])], [Tx.s("line.chem"), Tx.s("line.chem_d", [Roster.title("me"), Roster.title("rocco"), 3])], ["★★☆", Tx.s("line.stage", [Career.goal_text(6), Tx.s("line.unmet"), 4])], [Tx.s("line.challenge"), Tx.s("line.challenge_d", [Career.challenge_title(Career.CHALLENGES[11]), Career.challenge_text(Career.CHALLENGES[11])])]]
+	if kind == "world": cfg.merge({"sport": "basketball", "place": "kuniam"}); lines = Career.world_lines(cfg, {"crown": win, "gain": 30 if win else 0, "rep": 100, "opened": ["kuniam", "saivan", "hacsa"] if win else []}) + lines.slice(0, 1)
 	return {"cfg": cfg, "won": win, "score": [21, 19] if win else [19, 21], "stats": st, "ids": home + away, "teams": range(n * 2).map(func(i: int) -> int: return int(i >= n)), "mvp": 0, "why": ["TARGET", "TIME", "GOLDEN"][n - 1], "rec": rec, "lines": lines, "tape": findings().slice(0, 3)}
 func findings() -> Array:
 	var o := []
@@ -228,11 +229,11 @@ func _screens() -> void:
 				SaveGame.data = SaveGame.DEFAULTS.duplicate(true); if full: rich()
 				SaveGame.data.settings.lang = lang; SaveGame.data.settings.text = 1.4; main.apply_settings(); main.screens.next_run = {}; main.screens.who = "me" if full else "lok"; main.screens.sel = 0; var at := " %s %s" % [shape[0], "full" if full else "new"]
 				main.screens.title_t = 1.0
-				for s: String in ["title", "menu", "career", "htc", "setup", "chars", "challenges", "records", "settings", "keys", "mine", "wipe", "tutorial_done"]: await open(s, null, s + at)
+				for s: String in ["title", "menu", "career", "htc", "setup", "chars", "challenges", "records", "settings", "keys", "mine", "wipe", "tutorial_done", "world"]: await open(s, null, s + at)
 				for i in Career.STAGES.size(): main.screens.who = ""; await open("stage", i, "stage %d%s" % [i, at])
 				for m in [1, 2, 3]: SaveGame.data.last.mode = m; SaveGame.data.last.me = "imani" if m < 3 else "lok"; SaveGame.data.last.mates = [[], ["mika"], ["mika", "rocco"]][m - 1]; SaveGame.data.last.court = "harbor" if full else "macau"; SaveGame.data.last.def = 2; SaveGame.data.settings.level = 2; SaveGame.data.last.std = true; await open("setup", null, "setup %d%s" % [m, at])
 				for k in 12: SaveGame.data.mine = {"made": true, "body": Roster.LIST[k % 6].id, "style": k % 5, "traits": [["deep", "mid", "rim", "glue"], ["eyes", "lock", "thief", "tower"], ["glass", "bolt"]][k % 3], "kit": k % 7, "name": k}; await open("mine", null, "mine %d%s" % [k, at])
-				for x: Array in [["quick", 1, true], ["quick", 2, false], ["career", 3, true], ["htc", 3, true], ["htc", 3, false]]: await open("results", result(x[0], x[1], x[2]), "results %s%s" % [x, at])
+				for x: Array in [["quick", 1, true], ["quick", 2, false], ["career", 3, true], ["htc", 3, true], ["htc", 3, false], ["world", 3, true], ["world", 3, false]]: await open("results", result(x[0], x[1], x[2]), "results %s%s" % [x, at])
 				for i in 7: var fr := findings(); await open("tape", {"tape": [fr[i], fr[(i + 1) % 7], fr[(i + 2) % 7]], "cfg": {}, "rec": null}, "breakdown %d%s" % [i, at])
 				for k in 7: await open("card", {"streak": k + 1, "me": "me", "mates": ["mika", "rocco"], "cards": cards.slice(0, k), "seed": k}, "card %d%s" % [k, at])
 				await open("card", {"streak": 88, "me": "lok", "mates": ["mika", "rocco"], "cards": cards, "seed": 1}, "last card" + at)
