@@ -19,6 +19,8 @@ part passes "$G" --headless --path game -s ../tests/passes.gd
 part ink "$G" --headless --path game -s ../tests/ink.gd
 part airborne "$G" --headless --path game -s ../tests/airborne.gd
 part fbflow    "$G" --headless --path game -s ../tests/fb_flow.gd
+part fbcareer  "$G" --headless --path game -s ../tests/fb_career.gd
+part fbwords   "$G" --headless --path game -s ../tests/fb_words.gd
 part fbphys    "$G" --headless --path game -s ../tests/fb_physics.gd
 part fbplay    "$G" --headless --path game -s ../tests/fb_play.gd
 part fbmatch   "$G" --headless --path game -s ../tests/fb_match.gd

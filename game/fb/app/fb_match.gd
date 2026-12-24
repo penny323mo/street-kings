@@ -19,7 +19,7 @@ func setup(c: Dictionary, snd: Sound) -> void:
 	cfg = c; sound = snd; var lv := []; var S: Dictionary = SaveGame.data.settings
 	for i: String in c.home: lv.append(int(c.get("mate_level", c.level)))
 	for i: String in c.away: lv.append(int(c.level))
-	add_child(run); run.start(c.home.map(Roster.by_id), c.away.map(Roster.by_id), lv, int(c.get("seed", randi())), {"human": int(c.get("human", 0)), "time": float(c.get("time", 180.0)), "target": int(c.get("target", 5))})
+	add_child(run); run.start(c.home.map(FbCareer.rated), c.away.map(Roster.by_id), lv, int(c.get("seed", randi())), {"human": int(c.get("human", 0)), "time": float(c.get("time", 180.0)), "target": int(c.get("target", 5))})
 	stage.build(c.get("pitch", "areia")); add_child(stage); stage.party = S.fx; add_child(view); view.setup(run); view.shake_scale = S.shake; view.fx.on = S.fx
 	var layer := CanvasLayer.new(); layer.layer = 0; add_child(layer); layer.add_child(hud); layer.add_child(touch); add_child(input)
 	hud.bind(run, view); hud.names = [FbText.s("us"), FbText.s("them")]; hud.target = int(c.get("target", 5)); hud.pause_pressed.connect(func() -> void: pause_pressed.emit())
@@ -46,9 +46,10 @@ func _process(dt: float) -> void:
 func _exit_tree() -> void: Engine.time_scale = 1.0
 
 func result() -> Dictionary:
-	var s := run.sim; var r := {"cfg": cfg, "lines": [], "score": s.score.duplicate(), "won": s.winner == 0, "mvp": s.mvp, "ids": [], "teams": [], "stats": []}
+	var s := run.sim; var r := {"cfg": cfg, "lines": [], "score": s.score.duplicate(), "won": s.winner == 0, "mvp": s.mvp, "kept": s.kept.duplicate(), "gold": s.over_reason == "golden", "ids": [], "teams": [], "stats": []}
 	for p in s.players: r.ids.append(p.data.id); r.teams.append(p.team); r.stats.append(p.stats.duplicate())
 	if cfg.get("kind", "") == "world": r["world"] = Journey.settle(Journey.of(SaveGame.data.world, cfg.home[0]), cfg, r.won, absi(s.score[0] - s.score[1]) * 2); r.lines = Career.world_lines(cfg, r.world); SaveGame.store()
+	if run.human == 0: r.lines += FbCareer.settle(cfg, r); SaveGame.store()          # a match that plays itself brings nothing
 	return r
 
 ## Sounds of basketball that fit, until football has its own.
