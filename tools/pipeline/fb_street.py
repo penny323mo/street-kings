@@ -246,9 +246,55 @@ def treebed(K, H=6.2, R=2.8, dense=.7, seed=1, bed=True, leaves=.5):            
     finally: T.crown, E.Mesh.cyl = was, cyl
     V.tag(k, E.TREE, seed * .37, lambda v: v[:, 1] / 9, (0, 0, 0)); m = K.solid
     if bed: m.box((-.95, 0, -.95), (.95, .05, .95), h('#4c8a63'), 'xXYzZ'); m.quad((-.7, .055, .7), (.7, .055, .7), (.7, .055, -.7), (-.7, .055, -.7), h('#5a4634'))
-def kiosk(K):                                                                  # orange stand for papers and drinks
-    m = K.solid; O, W = h('#e0762c'), h('#f3e6cc'); m.rbox((0, 0, -2.0), (3.0, .95, 0), O, .28, 4, lip=.0); m.rbox((.06, .95, -1.95), (2.94, 2.25, -.35), h('#ffe2a8'), .2, 3, lit=False); m.rbox((-.35, 2.25, -2.3), (3.35, 2.75, .55), O, .42, 5, lip=.10, under=True); m.box((-.05, .92, -.4), (3.05, 1.0, .22), W, 'xXyYZ'); r = K.r
-    goods(K, .3, 2.7, 1.15, 2.2, -.38, 3, GOODS, r); [T.flatq(m, .15 + i * .29, .38 + i * .29, .22 + .38 * j, .54 + .38 * j, .008, h(GOODS[(i * 3 + j) % 8])) for i in range(9) for j in range(2)]; hang(K, two(K.sg, '報紙汽水', 'JORNAIS E BEBIDAS', '#e0762c', '#fff6df', 420, 72), .25, 2.75, 2.30, 2.70, .555)
+def paper(m, o, u, v, i, r):                                                  # a newspaper or a magazine: a band for the name, a picture, lines. Nothing on it can be read. o: lower left corner, u along, v up, n out of the sheet
+    o, u, v = (np.array(q, 'f8') for q in (o, u, v)); n = np.cross(u, v); n /= np.linalg.norm(n); news = i % 3 != 2; C = h(('#cfc6b0', '#c9bfae', GOODS[i % 8])[i % 3]) * (1. if news else .80)
+    def bit(a, b, c, d, col, up): m.quad(*[o + u * s + v * t + n * up for s, t in ((a, b), (c, b), (c, d), (a, d))], col)
+    bit(0, 0, 1, 1, C, 0); ink = h('#4a4648'); bit(.08, .82, .92, .93, h(('#a83a2e', '#33507a', '#e8dcc0')[i % 3]), .004)
+    if news: bit(.08, .42, .62, .76, h(GOODS[(i * 5 + 2) % 8]) * .72, .004); [bit(.68, y, .92, y + .05, ink, .004) for y in (.70, .58, .46)]; [bit(.08, y, .92 - .2 * (y < .15), y + .05, ink, .004) for y in (.30, .20, .10)]
+    else: bit(.18, .12, .82, .72, h(GOODS[(i * 5 + 3) % 8]) * .85, .004)
+def leaf(m, a, b, y0, y1, col, n=7):                                          # a wing of a folding shutter from a to b (x, z), its face to the left of that way: a frame and slats that lie over each other. Seen from both sides
+    a, b = np.array(a, 'f8'), np.array(b, 'f8'); u = (b - a); w = np.linalg.norm(u); u = u / w; o = np.array([-u[1], u[0]]); P = lambda s, y, q: (a[0] + u[0] * s + o[0] * q, y, a[1] + u[1] * s + o[1] * q); d = (y1 - y0 - .12) / n
+    for s in (0, w): m.cyl(P(s, y0, 0), P(s, y1, 0), .032, .032, col * 1.12, 6)
+    for y in (y0 + .03, y1 - .03): m.cyl(P(0, y, 0), P(w, y, 0), .03, .03, col * 1.12, 6)
+    for i in range(n):
+        y = y0 + .06 + i * d
+        for q, k in ((1, 1.), (-1, .88)):
+            for (y2, o2), (y3, o3), c in (((y + .022, .030), (y + d, .008), 1.), ((y, .008), (y + .022, .030), .42)): A, B, C, D_ = P(0, y2, o2 * q), P(w, y2, o2 * q), P(w, y3, o3 * q), P(0, y3, o3 * q); m.quad(*((B, A, D_, C) if q > 0 else (A, B, C, D_)), col * k * c)
+def kiosk(K):                                                                  # the orange stand of the square, for papers and drinks: ribbed sheet with round corners, a round roof, shutters folded to the sides. People walk round it: it has four sides, and no colour so bright that the low sun burns it flat
+    m = K.solid; r = np.random.default_rng(31); O, D_, W, G = h('#a3512e'), h('#6b3527'), h('#d9c7a2'), h('#33645c'); shut = G * .92; O_ = lambda e=0., c=.30: m.outline(-e, 3 + e, -2 - e, e, c + e, 4, True)
+    m.band(O_(.03), 0, [(0, 0), (0, .10), (-.03, .13)], h('#4b4744')); [(m.band(O_(), .13 + i * .148, [(-.010, .014), (.010, .035), (.018, .074), (.010, .115), (-.010, .134)], O), m.band(O_(-.012), .13 + i * .148, [(0, -.014), (0, .014)], O * .45)) for i in range(5)]; m.band(O_(), 0, [(.0, .87), (.045, .89), (.045, .95), (.012, .97), (-.07, .97)], W)          # plinth, body in five round ribs, the rail under the counter
+    # ------ upper house: round posts at the corners, a wall behind and at both sides, the front open
+    I = m.outline(.06, 2.94, -1.94, -.06, .24, 4, True); P, N = I; back = lambda k: P[k, 1] < -.29          # everything but the front
+    J = [k for k in range(len(P)) if back(k)]; J = J[J.index(next(k for k in J if (k - 1) % len(P) not in J and k)):] + J[:J.index(next(k for k in J if (k - 1) % len(P) not in J and k))] if 0 in J and len(P) - 1 in J else J
+    [m.band((P[J], N[J]), 0, [(-.004, a), (.012, a + .02), (.012, b - .02), (-.004, b)], O * .96) for a, b in ((.97, 1.45), (1.47, 1.94), (1.96, 2.44))]; [m.band((P[J], N[J]), 0, [(-.004, y - .012), (-.004, y + .012)], O * .45) for y in (1.46, 1.95)]; m.band((P[J][::-1] - N[J][::-1] * .05, -N[J][::-1]), 0, [(0, .10), (0, 2.44)], h('#b98f5c'), lit=False)
+    for x in (.11, 2.89): m.cyl((x, .97, -.13), (x, 2.44, -.13), .055, .055, W, 8)
+    m.quad((.08, 2.43, -1.9), (2.92, 2.43, -1.9), (2.92, 2.43, -.1), (.08, 2.43, -.1), h('#7a5a3c'), lit=False); m.cyl((1.5, 2.43, -.7), (1.5, 2.30, -.7), .01, .01, h('#2a2a2c'), 4); m.blob((1.5, 2.24, -.7), (.075, .085, .075), h('#fff0c4'), 0, 8, 5)
+    goods(K, .3, 2.7, 1.18, 2.36, -1.62, 3, GOODS, K.r); m.box((.12, .90, -.62), (2.88, .985, .20), W * .98, 'xXyYZz')                   # shelves on the far wall, the counter
+    for s in (0, 1): [paper(m, (2.87 if s else .13, y, (-1.42 + i * .33) if s else (-1.14 + i * .33)), (0, 0, .28 if s else -.28), (0, .36, 0), i * 2 + j + s, r) for j, y in enumerate((1.36, 1.84)) for i in range(4)]          # magazines on the walls at both sides
+    # ------ what lies on the counter: piles of papers, bottles, a jar
+    for i, (x, z, k) in enumerate(((.42, -.02, 5), (.86, .0, 3), (1.30, -.03, 6))):
+        y = .985 + .022 * k; a = r.uniform(-.10, .10); c, q = np.cos(a), np.sin(a); R = lambda u, v: (x + c * u - q * v, z + q * u + c * v); B = [R(-.17, .15), R(.17, .15), R(.17, -.15), R(-.17, -.15)]; [m.quad((*[B[j][0], .985, B[j][1]],), (B[(j + 1) % 4][0], .985, B[(j + 1) % 4][1]), (B[(j + 1) % 4][0], y, B[(j + 1) % 4][1]), (B[j][0], y, B[j][1]), h('#b9b09c')) for j in range(4)]
+        paper(m, (B[0][0], y, B[0][1]), np.array([B[1][0] - B[0][0], 0, B[1][1] - B[0][1]]), np.array([B[3][0] - B[0][0], 0, B[3][1] - B[0][1]]), i, r)
+    for i in range(6): x, z = 1.92 + i * .125, -.02 - .10 * (i % 2); c = h(('#8c3b2c', '#3f7a4e', '#c98f35')[i % 3]); m.cyl((x, .985, z), (x, 1.13, z), .034, .034, c, 6); m.cyl((x, 1.13, z), (x, 1.21, z), .034, .014, c, 6); m.cyl((x, 1.21, z), (x, 1.235, z), .018, .018, W, 5)
+    # ------ the rack before the counter: two rows of papers that overlap, leaning back
+    for j in range(2):
+        y = .20 + .33 * j; z = .15 - .055 * j; m.cyl((.30, y - .015, z + .02), (2.70, y - .015, z + .02), .014, .014, h('#4b4744'), 5); [m.cyl((x, y - .015, z + .02), (x, y - .015, -.02), .012, .012, h('#4b4744'), 4) for x in (.32, 1.5, 2.68)]
+        for i in range(8): x = .30 + i * .305 + r.normal(0, .008); paper(m, (x, y, z + .004 * (i % 2)), (.27, 0, 0), (0, .31, -.075), i * 2 + j, r)
+    # ------ shutters: two wings at each side, folded like a screen, magazines clipped to those that look to the front
+    for s in (0, 1): X = lambda x: 3 - x if s else x; A, B, C = (X(.10), -.04), (X(-.10), .30), (X(.02), .50); [leaf(m, p, q, 1.02, 2.36, shut * k) if s else leaf(m, q, p, 1.02, 2.36, shut * k) for p, q, k in ((A, B, 1.), (B, C, 1.08))]
+    # ------ awning: a round fall of striped cloth with a scalloped hem; it hangs out of the way of a head
+    t = np.linspace(0, 1, 6); Z = .02 + .78 * np.sin(t * np.pi / 2 * .96); Y = 2.47 - .36 * (1 - np.cos(t * np.pi / 2 * .96)); nz, ny = -np.gradient(Y), np.gradient(Z); l = np.hypot(nz, ny); n = 14; e = 3.24 / n; hem = [(u, -.085 * np.sin(np.pi * u)) for u in np.linspace(0, 1, 6)]
+    for i in range(n):
+        a, b = -.12 + i * e, -.12 + (i + 1) * e; col = W if i % 2 else D_ * 1.25; V = np.stack([np.stack([np.full(6, x), Y, Z], 1) for x in (a, b)], 1); N_ = np.stack([np.stack([np.zeros(6), ny / l, nz / l], 1)] * 2, 1); m.sheet(V, N_, col); m.sheet(V - N_ * .012, -N_, col * .62)
+        H = [(a + e * u, Y[-1] + v, Z[-1]) for u, v in hem]; k = len(H); [m.tri(H, [[0, .2 * g, g]] * k, [[0, j, j + 1] if g < 0 else [0, j + 1, j] for j in range(1, k - 1)], col * (.70 if g < 0 else 1.)) for g in (1, -1)]
+    for x in (-.10, 3.10): m.cyl((x, 2.40, .0), (x, Y[-1] + .02, Z[-1] - .02), .013, .013, h('#4b4744'), 4)
+    # ------ the board and the round roof, a fan on top
+    m.band(O_(.05), 0, [(0, 2.42), (.02, 2.46), (.02, 3.00)], D_); m.cap(O_(.05), 2.42, D_ * .8, -1); hang(K, two(K.sg, '報紙汽水', 'JORNAIS E BEBIDAS', '#7c3324', '#f3e2bd', 420, 72), .42, 2.58, 2.60, 2.96, .078)
+    m.band(O_(.05), 0, [(.02, 3.00), (.17, 3.01), (.23, 3.06), (.22, 3.13), (.13, 3.19), (-.12, 3.26), (-.45, 3.31), (-.80, 3.33)], O * 1.02); m.cap(O_(.05, .30), 3.33, O * 1.02, 1, .80); m.cyl((.8, 3.31, -1.2), (.8, 3.48, -1.2), .13, .13, h('#8d9296'), 8); m.blob((.8, 3.50, -1.2), (.19, .07, .19), h('#9ba0a3'), 2, 9, 5)
+    # ------ the right side: a board for notices in a frame, flat and free, the walk through the city puts its poster there (world_ground.py). The left side: slats. Behind: a door
+    k = len(m.v); m.ring(-.62, .62, .95, 2.26, .06, [(0, .0), (0, .035), (.03, .045), (.06, .035), (.06, .018)], W * .92, 2); T.flatq(m, -.56, .56, 1.01, 2.20, .020, h('#8f7a5c')); [paper(m, (x, y, .024), (.24, .01 * s, 0), (-.01 * s, .32, 0), i, r) for i, (x, y, s) in enumerate(((-.40, 1.70, 1), (.10, 1.66, -1), (-.16, 1.18, 1)))]; m.move(k, L, (2.94, 0, -1.155))
+    k = len(m.v); [m.quad((-.60, 1.12 + i * .15 + a, z0), (.60, 1.12 + i * .15 + a, z0), (.60, 1.12 + i * .15 + b, z1), (-.60, 1.12 + i * .15 + b, z1), shut * c) for i in range(7) for a, b, z0, z1, c in ((.03, .15, .05, .014, 1.), (0, .03, .014, .05, .42))]; m.ring(-.66, .66, 1.06, 2.24, .06, [(0, .0), (0, .05), (.03, .06), (.06, .05), (.06, .012)], W * .92, 2); m.move(k, -L, (.06, 0, -1.0))
+    k = len(m.v); m.ring(-.46, .46, .14, 2.20, .08, [(0, .0), (0, .10), (.03, .11), (.05, .10), (.06, .06)], D_, 3); T.flatq(m, -.42, .42, .16, 2.16, .066, shut); [m.quad((-.30, y + a, z0), (.30, y + a, z0), (.30, y + b, z1), (-.30, y + b, z1), shut * c) for y in np.arange(1.35, 1.95, .09) for a, b, z0, z1, c in ((.022, .09, .095, .068, 1.1), (0, .022, .068, .095, .42))]; m.blob((-.33, 1.10, .10), (.035, .035, .03), W, 1, 7, 4); m.move(k, 2 * L, (1.9, 0, -2.0))
 def cat(K, col='#d98a4a', sit=True):                                             # sits and looks at the pitch (+z)
     m = K.solid; C, W, B = h(col), h('#f3ead8'), h('#2a2420'); E.loft(m, [((0, .02, -.16), .10, .04), ((0, .11, -.13), .115, .11), ((0, .20, -.02), .10, .13), ((0, .28, .06), .075, .09)], C, 10, 2.4); m.blob((0, .37, .09), (.085, .075, .08), C, 3, 10, 6); m.blob((0, .345, .15), (.045, .035, .035), W, 2, 7, 4); m.blob((0, .20, .085), (.055, .10, .05), W, 4, 7, 4)
     for s in (-1, 1): m.tri([(s * .075, .40, .08), (s * .02, .43, .08), (s * .065, .50, .075)], [[0, .3, 1]] * 3, [[0, 1, 2]] if s < 0 else [[0, 2, 1]], C); m.tri([(s * .075, .40, .075), (s * .02, .43, .075), (s * .065, .50, .072)], [[0, .3, -1]] * 3, [[0, 2, 1]] if s < 0 else [[0, 1, 2]], C * .8); m.cyl((s * .045, 0, .11), (s * .04, .20, .08), .025, .032, W if s < 0 else C, 6); m.blob((s * .033, .385, .158), (.012, .014, .008), B, 0, 5, 3)
