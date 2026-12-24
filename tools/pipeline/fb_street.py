@@ -28,8 +28,13 @@ class Kit:
         for a, b in zip(X, X[1:]):
             for c, d in zip(Z, Z[1:]): g.quad((a, y, d), (b, y, d), (b, y, c), (a, y, c), h(col) if isinstance(col, str) else col)
         s.join(s.m[into], g, np.eye(3, dtype='f4'), np.zeros(3, 'f4'), False)
-    def crowd(s): E.crowd(s.m['crowd'], s.people, s.r); return s.m['crowd'].spots
-    def write(s, id_): sp = s.crowd(); write(id_, {k: m.pack() for k, m in s.m.items() if m.v}, s.sg, sp)
+    def crowd(s, far=None):                                             # far(x, z): those who are so far away that the simple body is enough
+        near = [q for q in s.people if not (far and far(q[0], q[2]))]; E.crowd(s.m['crowd'], near, s.r); away = [q for q in s.people if far and far(q[0], q[2])]
+        if away: s.away = E.Mesh(s.th); was = [(f, f.lod) for f in folk.CAST.values()]; [setattr(f, 'lod', [l[1], l[1]]) for f, l in was]; E.crowd(s.away, away, s.r); [setattr(f, 'lod', l) for f, l in was]; _merge(s.m['crowd'], s.away)
+        return s.m['crowd'].spots
+    def write(s, id_, far=None): sp = s.crowd(far); write(id_, {k: m.pack() for k, m in s.m.items() if m.v}, s.sg, sp)
+def _merge(a, b):                                                         # the people of b behind the people of a
+    n, k = len(a.v), a.k; a.v += b.v; a.n += b.n; a.c += b.c; a.uv += b.uv; a.m += b.m; a.i += [i + k for i in b.i]; a.k += b.k; a.lo += [l + k for l in b.lo]; a.built += b.built; a.spots += b.spots; a.x.update({j + n: x for j, x in b.x.items()}); a.u2.update({j + n: x for j, x in b.u2.items()})
 class Part:
     def __init__(s, th, K): s.solid, s.live, s.signs, s.wire = (E.Mesh(th) for _ in range(4)); s.sg = K.sg; s.r = K.r; s.people = []; s.th = th
 
