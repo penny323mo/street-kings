@@ -10,6 +10,7 @@ var puppets: Array[PlayerSim] = []
 var ball := FbBallView.new()
 var marks := FbMarks.new()
 var fx := FbFx.new()
+var ults := FbUlts.new()
 var cam := FbCamera.new()
 var auto := AutoQuality.new()
 var shake_scale := 1.0
@@ -23,7 +24,7 @@ var clock := 0.0
 var size_ := Vector2.ZERO                    # tests: a picture of this size
 var fresh := true
 func setup(r: Node) -> void:
-	run = r; var sim: FbSim = r.sim; add_child(marks); add_child(fx)
+	run = r; var sim: FbSim = r.sim; add_child(marks); add_child(fx); ults.fx = fx; ults.rim_ = Stage.COURTS.get(Stage.now, Stage.COURTS.macau).rim; add_child(ults.ghosts)
 	for p in sim.players:
 		var c := CharModel.new().build(p.data.id); add_child(c); chars.append(c); var an := FbAnimator.new(c); anims.append(an); lods.append(FbLod.new(c)); puppets.append(an.pup); an.pup.setup(p.id, p.team, p.data); c.rim(Stage.COURTS.get(Stage.now, Stage.COURTS.macau).rim, 0.75)
 	add_child(ball); ball.skin("classic"); add_child(cam); cam.current = true; auto.chars = chars; add_child(auto); auto.extras.call_deferred(); fx.warm.call_deferred(Vector3(0, 0.5, 0)); run.happened.connect(_event)
@@ -35,7 +36,7 @@ func screen_of(i: int, up := 0.0) -> Dictionary:
 	var p := cam.unproject_position(q); return {"at": p, "inside": Rect2(Vector2.ZERO, s).has_point(p)}
 
 func _event(e: Dictionary) -> void:
-	var sim: FbSim = run.sim; var b: Vector3 = sim.ball.pos if e.type in ["SHOT", "PASS", "POST", "BAR", "WALL", "NET", "BOUNCE", "GOAL"] else ball_at; fx.play(e, sim, b, chars); var id: int = e.get("id", -1)
+	var sim: FbSim = run.sim; var b: Vector3 = sim.ball.pos if e.type in ["SHOT", "PASS", "POST", "BAR", "WALL", "NET", "BOUNCE", "GOAL"] else ball_at; fx.play(e, sim, b, chars); ults.event(e, sim, b, chars); var id: int = e.get("id", -1)
 	match e.type as String:
 		"SHOT": if id >= 0 and float(e.get("power", 0.0)) > 0.75: cam.shake = maxf(cam.shake, 0.05); run.hold = maxi(run.hold, 2)
 		"POST", "BAR": cam.shake = maxf(cam.shake, 0.16); run.hold = maxi(run.hold, 3)
@@ -58,7 +59,7 @@ func draw(dt: float) -> void:
 		var p := sim.players[i]; var at: Vector3 = run.pos_of(i, a); var f: float = run.face_of(i, a); chars[i].position = at; chars[i].rotation.y = f; anims[i].show(sim, p, at, f, bp, a, bt)
 	Animator.make_room(anims, puppets, bt)
 	ball.step(bp, sim.ball.spin, sim.ball.vel, 0.0 if still else dt); ball_at = bp
-	_mark(sim, bp); fx.runners(sim, chars, dt); fx.step(bp, cam, dt); _camera(sim, bp, dt); for i in lods.size(): lods[i].step(cam.position.distance_to(chars[i].position + Vector3.UP))
+	_mark(sim, bp); fx.runners(sim, chars, dt); ults.step(sim, chars, anims, bp, 0.0 if still else dt); fx.step(bp, cam, dt); _camera(sim, bp, dt); for i in lods.size(): lods[i].step(cam.position.distance_to(chars[i].position + Vector3.UP))
 
 func _mark(sim: FbSim, bp: Vector3) -> void:
 	marks.begin(); var dark := Color(0.05, 0.04, 0.10)
@@ -73,6 +74,7 @@ func _mark(sim: FbSim, bp: Vector3) -> void:
 		var v := sim.ball.vel
 		if bp.y > 0.9 and v.length() > 1.0: var fall := (v.y + sqrt(maxf(v.y * v.y + 19.62 * (bp.y - FbPitch.R), 0.0))) / 9.81; var l := bp + v * fall; if absf(l.x) < FbPitch.HALF_L and absf(l.z) < FbPitch.HALF_W: marks.put(FbMarks.K.LAND, l, 0.42, Color(1, 1, 1, 0.75), 0.0, 0.0, clampf(fall / 1.2, 0.0, 1.0))
 		if me >= 0 and hint: var h := anims[me].gp[4]; marks.put(FbMarks.K.ARROW, Vector3(h.x, h.y + 0.46 + 0.03 * sin(clock * 5.0), h.z), 0.15, Color(FbMarks.MINE, 1.0))
+	for i in chars.size(): var k := FbUlts.kind(sim.players[i]); if FbUlts.COL.has(k): marks.put(FbMarks.K.TARGET, chars[i].position, 0.84 + 0.04 * sin(clock * 6.0), Color(FbUlts.COL[k], 0.95), 0.0, clock * 2.2)
 	marks.end()
 
 func _camera(sim: FbSim, bp: Vector3, dt: float) -> void:
