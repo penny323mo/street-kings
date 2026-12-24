@@ -24,6 +24,7 @@ part fbmatch   "$G" --headless --path game -s ../tests/fb_match.gd
 part fbcam     "$G" --headless --path game -s ../tests/fb_cam.gd
 part fbload    "$G" --headless --path game -s ../tests/fb_load.gd
 part fbstage   "$G" --headless --path game -s ../tests/fb_stage.gd
+part lighter   "$G" --headless --path game -s ../tests/lighter.gd
 part worldflow "$G" --headless --path game -s ../tests/world_flow.gd
 part worldmap "$G" --headless --path game -s ../tests/world_map.gd
 part places  "$G" --headless --path game -s ../tests/world_places.gd
