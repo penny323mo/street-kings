@@ -25,6 +25,7 @@ for n in 1 2 3; do part fbhuman$n "$G" --headless --path game -s ../tests/fb_hum
 part fbcam     "$G" --headless --path game -s ../tests/fb_cam.gd
 part fbload    "$G" --headless --path game -s ../tests/fb_load.gd
 part fbstage   "$G" --headless --path game -s ../tests/fb_stage.gd
+part kits      "$G" --headless --path game -s ../tests/team_kits.gd
 part lighter   "$G" --headless --path game -s ../tests/lighter.gd
 part worldflow "$G" --headless --path game -s ../tests/world_flow.gd
 part worldmap "$G" --headless --path game -s ../tests/world_map.gd
