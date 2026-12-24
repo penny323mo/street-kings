@@ -13,8 +13,9 @@ const KIND := {
 	"chip": {"out": 0.20, "down": 0.30, "sup": 0.0, "at": Vector3(-0.010, -0.070, 0.190), "low": 0.045},
 	"volley": {"out": 0.10, "down": 0.95, "sup": 0.0, "at": Vector3(-0.010, -0.022, 0.110), "low": 0.0},
 	"toe": {"out": 0.0, "down": 0.05, "sup": 0.0, "at": Vector3(-0.018, -0.080, 0.210), "low": 0.0},
-	"heel": {"out": 0.10, "down": 0.12, "sup": 0.0, "at": Vector3(0.0, -0.065, -0.085), "low": 0.0},
-	"sole": {"out": 0.10, "down": -0.34, "sup": 0.0, "at": Vector3(-0.012, -0.120, 0.105), "low": 0.0}}
+	"poke": {"out": 0.45, "down": -0.04, "sup": 0.0, "at": Vector3(0.020, -0.080, 0.165), "low": 0.0},
+	"heel": {"out": 3.04, "down": 0.12, "sup": 0.0, "at": Vector3(0.0, -0.065, -0.085), "low": 0.0},
+	"sole": {"out": 0.10, "down": -0.34, "sup": 0.0, "at": Vector3(-0.012, -0.120, 0.105), "low": -0.075}}
 static var shapes := {}
 
 ## The points of both shoes of a character, thinned out to one in a centimetre and a half: [left, right].

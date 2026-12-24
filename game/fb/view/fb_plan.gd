@@ -10,6 +10,7 @@ class Place:
 	var q := Quaternion.IDENTITY
 	var rest := false                        # it stands here until the next key
 	var ball := false                        # it meets the ball here
+	var land := false                        # it comes down here, wherever he is then, and stands from that moment on
 static func key(t_: float, p_: Vector3, q_: Quaternion, world_ := false, v_ := Vector3.ZERO, rest_ := false) -> Place: var k := Place.new(); k.t = t_; k.p = p_; k.q = q_; k.world = world_; k.v = v_; k.rest = rest_; return k
 var on := false
 var feet: Array = [[], []]                   # keys of the left and the right foot
@@ -25,11 +26,14 @@ var fade := [0.10, 0.20]                     # s in which the body takes the pos
 var side := 1.0                              # 1: written as it is, for the right foot; -1 mirrored
 var kick := 1                                # the foot that plays the ball, 0 left, 1 right
 var strike := false                            # strike: no limit on the speed of that leg
-var low := 0.0                               # hips, share of their height lower than standing, filled by the body track
+var floor_ := false                          # he may go down to the floor
+var meets := ""                              # the part of the body that touches the ball when it is not a foot on the floor: head, chest, thigh; foot: over his head
+var ax := Vector3.RIGHT                      # to the kicking side and forward, over the floor: the hips are given along these
+var fw := Vector3.BACK
 
 func clear() -> void: on = false; feet = [[], []]; body = []
 func begin(now: float, t_: float, end_: float, k: int, side_: float) -> void:
-	on = true; start = now; T = t_; end = end_; kick = k; side = side_; feet = [[], []]; i = [0, 0]; from = [Vector3.INF, Vector3.INF]; strike = false; fade = [0.10, 0.20]; body = []
+	on = true; start = now; T = t_; end = end_; kick = k; side = side_; feet = [[], []]; i = [0, 0]; from = [Vector3.INF, Vector3.INF]; strike = false; fade = [0.10, 0.20]; body = []; floor_ = false; meets = ""
 func add(k: int, key: Place) -> void: feet[k].append(key)
 
 static func _root(pos: Vector3, vel: Vector3, dt: float) -> Vector3: return Vector3(pos.x + vel.x * dt, pos.y, pos.z + vel.z * dt)
@@ -41,12 +45,16 @@ func follow(now: float, pos: Vector3, vel: Vector3) -> void:
 		var l: Array = feet[k]
 		if l.is_empty(): continue
 		if now < start + 1e-5 or i[k] == 0 and from[k] == Vector3.INF: from[k] = _seen(l[0], now, pos, v)
-		while i[k] < l.size() - 1 and now >= l[i[k] + 1].t: i[k] += 1; from[k] = _seen(l[i[k]], now, pos, v)
+		while i[k] < l.size() - 1 and now >= l[i[k] + 1].t: i[k] += 1; _pin(l[i[k]], pos); from[k] = _seen(l[i[k]], now, pos, v)
 		var a: Place = l[i[k]]
 		if i[k] == l.size() - 1 or a.rest: at[k] = a.p if a.world else pos + a.p; rot[k] = a.q; continue
 		var b: Place = l[i[k] + 1]; var d := maxf(b.t - a.t, 0.001); var u := clampf((now - a.t) / d, 0.0, 1.0); var u2 := u * u; var u3 := u2 * u
-		var p1 := _seen(b, now, pos, v); var m0: Vector3 = (a.v - v if a.world else a.v) * d; var m1: Vector3 = (b.v - v if b.world else b.v) * d
+		var p1 := _seen(b, now, pos, v); var m0: Vector3 = (a.v - v if a.world else a.v) * d; var m1: Vector3 = (b.v - v if b.world or b.land else b.v) * d
 		at[k] = pos + (from[k] as Vector3) * (2.0 * u3 - 3.0 * u2 + 1.0) + m0 * (u3 - 2.0 * u2 + u) + p1 * (3.0 * u2 - 2.0 * u3) + m1 * (u3 - u2); rot[k] = a.q.slerp(b.q, u)
+## The ball will be somewhere else than he thought: the contact goes there, and the foot beside it as far as it is not down yet.
+func move(by: Vector3, now: float, beside: bool) -> void:
+	for k in 2: for q: Place in feet[k]: if q.t > now + 0.01 and q.world and (q.ball or beside and q.rest): q.p += by if q.ball else Vector3(by.x, 0, by.z)
+static func _pin(q: Place, pos: Vector3) -> void: if q.land and not q.world: q.p += pos; q.world = true; q.rest = true; q.v = Vector3.ZERO
 func stands(k: int) -> bool: var l: Array = feet[k]; return not l.is_empty() and (l[i[k]] as Place).rest
 
 ## The body at the time now: 15 numbers, smooth through its keys.
