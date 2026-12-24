@@ -1,0 +1,92 @@
+class_name FbView
+extends Node3D
+## Draws a running football match: characters, ball, marks on the floor, effects and the camera. The shape of MatchView: setup(run), cam, chars, anims, ball, ball_skin(id), shake_scale, fx.on, thumb, orbit_in.
+## run: anything with the public shape of MatchRunner over an FbSim (sim, human, hold, happened, alpha(), pos_of, face_of, ball_at). The pitch itself is FbStage and stands beside this node.
+var run: Node
+var chars: Array[CharModel] = []
+var anims: Array[FbAnimator] = []
+var lods: Array[FbLod] = []
+var puppets: Array[PlayerSim] = []
+var ball := FbBallView.new()
+var marks := FbMarks.new()
+var fx := FbFx.new()
+var cam := FbCamera.new()
+var auto := AutoQuality.new()
+var shake_scale := 1.0
+var thumb := 1.0                             # where the buttons are: 1 right, -1 left, 0 none on the screen
+var orbit_in := -1.0                         # s until the camera goes to the winners
+var orbit := -1.0
+var target := -1                             # the man a pass would go to now; written by whoever reads the input
+var hint := true                             # ring, arrow and target of the player's man
+var ball_at := Vector3.ZERO                  # as drawn
+var clock := 0.0
+var size_ := Vector2.ZERO                    # tests: a picture of this size
+var fresh := true
+func setup(r: Node) -> void:
+	run = r; var sim: FbSim = r.sim; add_child(marks); add_child(fx)
+	for p in sim.players:
+		var c := CharModel.new().build(p.data.id); add_child(c); chars.append(c); var an := FbAnimator.new(c); anims.append(an); lods.append(FbLod.new(c)); puppets.append(an.pup); an.pup.setup(p.id, p.team, p.data); c.rim(Stage.COURTS.get(Stage.now, Stage.COURTS.macau).rim, 0.75)
+	add_child(ball); ball.skin("classic"); add_child(cam); cam.current = true; auto.chars = chars; add_child(auto); auto.extras.call_deferred(); fx.warm.call_deferred(Vector3(0, 0.5, 0)); run.happened.connect(_event)
+func ball_skin(id: String) -> void: ball.skin(id)
+## Where a man or the ball (-1) is on the screen, for the HUD: x, y in pixels; inside says whether it is in the picture.
+func screen_of(i: int, up := 0.0) -> Dictionary:
+	var q := (chars[i].position if i >= 0 else ball_at) + Vector3.UP * up; var s := get_viewport().get_visible_rect().size
+	if cam.is_position_behind(q): return {"at": s * 0.5, "inside": false}
+	var p := cam.unproject_position(q); return {"at": p, "inside": Rect2(Vector2.ZERO, s).has_point(p)}
+
+func _event(e: Dictionary) -> void:
+	var sim: FbSim = run.sim; var b: Vector3 = sim.ball.pos if e.type in ["SHOT", "PASS", "POST", "BAR", "WALL", "NET", "BOUNCE", "GOAL"] else ball_at; fx.play(e, sim, b, chars); var id: int = e.get("id", -1)
+	match e.type as String:
+		"SHOT": if id >= 0 and float(e.get("power", 0.0)) > 0.75: cam.shake = maxf(cam.shake, 0.05); run.hold = maxi(run.hold, 2)
+		"POST", "BAR": cam.shake = maxf(cam.shake, 0.16); run.hold = maxi(run.hold, 3)
+		"BLOCK": cam.shake = maxf(cam.shake, 0.08); run.hold = maxi(run.hold, 2)
+		"TACKLE", "SLIDE": if e.get("ok", false): cam.shake = maxf(cam.shake, 0.05); run.hold = maxi(run.hold, 2)
+		"ULT": cam.shake = maxf(cam.shake, 0.08); if id >= 0: chars[id].expression(1)
+		"GOAL":
+			cam.shake = 0.26; cam.push_in(Vector3(b.x, 0.9, b.z * 0.6), 1.0); run.hold = maxi(run.hold, 5); goal_t = 0.0; scorer = id if not e.get("own", false) else -1
+			for i in chars.size(): chars[i].expression(1 if sim.players[i].team == int(e.team) else 2)
+		"KICKOFF": scorer = -1; cam.follow = -1; for c in chars: c.expression(0)
+		"GAME_OVER": orbit_in = maxf(orbit_in, 1.2); for i in chars.size(): chars[i].expression(1 if sim.players[i].team == int(e.get("winner", 0)) else 2)
+var goal_t := 9.0
+var scorer := -1
+
+func _process(dt: float) -> void: if run != null and not run.before.is_empty(): draw(dt)
+## One picture. Tests call it themselves.
+func draw(dt: float) -> void:
+	var a: float = run.alpha(); var sim: FbSim = run.sim; var bp: Vector3 = run.ball_at(a); clock += dt; goal_t += dt; var still: bool = run.hold > 0; var bt := dt * (0.04 if still else 1.0)          # the picture stands for a few frames on a hard contact, the men with it
+	for i in chars.size():
+		var p := sim.players[i]; var at: Vector3 = run.pos_of(i, a); var f: float = run.face_of(i, a); chars[i].position = at; chars[i].rotation.y = f; anims[i].show(sim, p, at, f, bp, a, bt)
+	Animator.make_room(anims, puppets, bt)
+	ball.step(bp, sim.ball.spin, sim.ball.vel, 0.0 if still else dt); ball_at = bp
+	_mark(sim, bp); fx.runners(sim, chars, dt); fx.step(bp, cam, dt); _camera(sim, bp, dt); for i in lods.size(): lods[i].step(cam.position.distance_to(chars[i].position + Vector3.UP))
+
+func _mark(sim: FbSim, bp: Vector3) -> void:
+	marks.begin(); var dark := Color(0.05, 0.04, 0.10)
+	for i in chars.size(): var q := anims[i].gp[0]; var up := chars[i].position.y; marks.put(FbMarks.K.SHADOW, Vector3(lerpf(chars[i].position.x, q.x, 0.6), 0, lerpf(chars[i].position.z, q.z, 0.6)), 0.46 * clampf(1.0 - up * 0.30, 0.5, 1.0), Color(dark, 0.50 * clampf(1.0 - up * 0.45, 0.35, 1.0)))
+	marks.put(FbMarks.K.SHADOW, bp, 0.19 + clampf(bp.y - 0.11, 0.0, 3.0) * 0.05, Color(dark, 0.78 / (1.0 + maxf(bp.y - 0.11, 0.0) * 0.55)))
+	var me: int = run.human; var quiet := sim.phase == FbSim.Phase.OVER or orbit >= 0.0
+	if not quiet:
+		for i in chars.size(): if i != me: marks.put(FbMarks.K.TEAM, chars[i].position, 0.44, Color(FbMarks.TEAM_COL[sim.players[i].team], 0.55))
+		if me >= 0 and hint:
+			marks.put(FbMarks.K.MINE, chars[me].position, 0.66, Color(FbMarks.MINE, 0.95), chars[me].rotation.y)
+			if target >= 0 and target != me: marks.put(FbMarks.K.TARGET, chars[target].position, 0.60, Color(1, 1, 1, 0.90), 0.0, clock * 1.6)
+		var v := sim.ball.vel
+		if bp.y > 0.9 and v.length() > 1.0: var fall := (v.y + sqrt(maxf(v.y * v.y + 19.62 * (bp.y - FbPitch.R), 0.0))) / 9.81; var l := bp + v * fall; if absf(l.x) < FbPitch.HALF_L and absf(l.z) < FbPitch.HALF_W: marks.put(FbMarks.K.LAND, l, 0.42, Color(1, 1, 1, 0.75), 0.0, 0.0, clampf(fall / 1.2, 0.0, 1.0))
+		if me >= 0 and hint: var h := anims[me].gp[4]; marks.put(FbMarks.K.ARROW, Vector3(h.x, h.y + 0.46 + 0.03 * sin(clock * 5.0), h.z), 0.15, Color(FbMarks.MINE, 1.0))
+	marks.end()
+
+func _camera(sim: FbSim, bp: Vector3, dt: float) -> void:
+	var s := size_ if size_ != Vector2.ZERO else get_viewport().get_visible_rect().size if is_inside_tree() else Vector2(1280, 720); var asp := s.x / maxf(s.y, 1.0); cam.shake_scale = shake_scale; cam.buttons = thumb if thumb != 0.0 else 1.0; cam.thumbs = 1.0 if thumb != 0.0 else 0.0
+	if orbit_in >= 0.0: orbit_in -= dt; if orbit_in < 0.0: orbit = 0.0
+	var me: int = run.human; var who := me; var man := bp; var mv := Vector3.ZERO; cam.follow = -1
+	if orbit >= 0.0:
+		orbit += dt; var win := 0 if sim.score[0] >= sim.score[1] else 1
+		for i in chars.size(): if sim.players[i].team == win: who = i; break
+		cam.follow = who
+	elif sim.phase == FbSim.Phase.GOAL and scorer >= 0 and goal_t > 1.3: who = scorer; cam.follow = who
+	cam.own = me >= 0 and who == me
+	if who >= 0: man = Vector3(chars[who].position.x, 0, chars[who].position.z); mv = Vector3(sim.players[who].vel.x, 0, sim.players[who].vel.y)
+	var seen: Array[Vector3] = []
+	for i in chars.size(): if i != who and Vector2(chars[i].position.x - bp.x, chars[i].position.z - bp.z).length() < 8.5: seen.append(Vector3(chars[i].position.x, 0, chars[i].position.z))
+	if fresh: fresh = false; cam.cut(bp)
+	cam.step(bp, sim.ball.vel, man, mv, seen, asp, dt if run.hold <= 0 else dt * 0.25)

@@ -1,0 +1,99 @@
+class_name FbCamera
+extends Camera3D
+## The camera of a football match (FB-CAM-01): from the +z side, a little raised, the goals left and right. Its direction hardly changes, so it can never flip; it moves along with a blend of ball, own man and the room ahead of the play,
+## goes back when the play spreads and comes in when it is close, and all of that with a limit on speed. The ball and the player's own man, from his feet to his head, are always in the part of the picture that is free of thumbs:
+## first it moves over, then it goes back; if both do not fit, the ball stays.
+const FOV := 34.0
+const PITCH := 0.560                         # rad under the horizon
+const NEAR := 9.6; const FAR := 15.5         # least and greatest distance to the place it looks at, m
+const FARTHEST := 21.0                       # and as far as it goes when ball and own man are at two ends of the pitch
+const TOP_V := 15.0; const TOP_A := 90.0     # of that place, m/s and m/s2
+const ZOOM_V := 5.0                          # m/s
+const SIDE := 0.055                          # rad: it looks a little towards the goal at the end it is at
+const EDGE := 0.84                           # what matters stays inside this share of the picture, counted from the middle: 8 % away from the edges
+const BUTTON_X := 0.40; const BUTTON_Y := 0.20          # the buttons: the outer 30 % of the width, from 40 % of the height down
+const STICK_X := 0.72; const STICK_Y := -0.20          # the stick: 14 % of the width, from 60 % of the height down
+const ROOM := 0.06                          # it aims this much further in
+var at := Vector3(0, 0.6, 0)                 # the place it looks at
+var at_v := Vector3.ZERO
+var dist := 12.0
+var yaw := 0.0
+var shake := 0.0
+var shake_scale := 1.0
+var push := 0.0                              # goals: how far it comes in, 0..1
+var push_t := 9.0
+var push_at := Vector3.ZERO
+var follow := -1                             # a man it stays with while the ball is dead: the scorer
+var thumbs := 1.0                            # 0: nobody plays with his fingers on the glass
+var buttons := 1.0                           # the side of the buttons: 1 right, -1 left. They take more room than the stick
+var look := {}                               # what it wants, for tests
+func _init() -> void: fov = FOV; near = 0.2; far = 220.0
+func cut(ball: Vector3) -> void: at = _keep(Vector3(ball.x, 0.6, ball.z), dist, 2.0); at_v = Vector3.ZERO; yaw = 0.0
+func push_in(where: Vector3, k: float) -> void: push = k; push_t = 0.0; push_at = where
+static func basis_of(y: float) -> Basis: return Basis(Vector3.UP, y) * Basis(Vector3.RIGHT, -PITCH)
+## Not further out over the boards than it has to be.
+static func _keep(p: Vector3, d: float, asp: float) -> Vector3:
+	var half := d * tan(deg_to_rad(FOV * 0.5)) * asp; var x := maxf(FbPitch.HALF_L + 1.6 - half * 0.72, 0.0); return Vector3(clampf(p.x, -x, x), p.y, clampf(p.z, -3.6, 4.4))
+
+const AHEAD := 0.25                          # s: it follows that much late, so it aims that much ahead
+const TALL := 1.78
+var own := false                             # me is a man somebody plays, not the ball
+var fits := true                             # ball and own man are both in the free part
+var last := Vector2i.ZERO                    # the parts they were in: it does not change its mind for nothing
+## The free part of the picture as rectangles [x from, x to, y from, y to], -1..1 from the middle, y up. What is inside one of them is clear of the thumbs.
+static func parts(thumbs_: float, buttons_: float, room := 0.0) -> Array:
+	var e := EDGE - room
+	if thumbs_ <= 0.0: return [[-e, e, -e, e]]
+	var out := [[-STICK_X + room, BUTTON_X - room, -e, e], [-e, BUTTON_X - room, STICK_Y + room, e], [-e, e, BUTTON_Y + room, e]]
+	if buttons_ < 0.0: for r: Array in out: var a: float = r[0]; r[0] = -(r[1] as float); r[1] = -a
+	return out
+static func clear(p: Vector2, thumbs_: float, buttons_: float) -> bool:
+	for r: Array in parts(thumbs_, buttons_): if p.x >= r[0] and p.x <= r[1] and p.y >= r[2] and p.y <= r[3]: return true
+	return false
+## The place to look at and the distance from which every group of points is in one free part, as near as can be to what it wants anyway: [place, distance, whether there is one].
+func _frame(want: Vector3, d0: float, asp: float, groups: Array) -> Array:
+	var b := basis_of(yaw); var th := tan(deg_to_rad(FOV * 0.5)); var rs := parts(thumbs, buttons, ROOM); var best := INF; var out := [want, d0, false]; var pick := Vector2i.ZERO; var seen: Array = []; var n := rs.size()
+	for g: Array in groups: seen.append(g.map(func(p: Vector3) -> Vector3: var q := p - want; return Vector3(q.dot(b.x), q.dot(b.y), -q.dot(b.z))))          # right, up, away
+	var d := d0
+	while d <= FARTHEST + 0.01 and (d - d0) * BACK < best:
+		for i in n:
+			for j in (n if groups.size() > 1 else 1):
+				var x0 := -INF; var x1 := INF; var y0 := -INF; var y1 := INF
+				for k in groups.size():
+					var r: Array = rs[i if k == 0 else j]
+					for q: Vector3 in seen[k]: var h := maxf(d + q.z, 2.0) * th; x0 = maxf(x0, q.x - r[1] * h * asp); x1 = minf(x1, q.x - r[0] * h * asp); y0 = maxf(y0, q.y - r[3] * h); y1 = minf(y1, q.y - r[2] * h)
+				if x0 > x1 or y0 > y1: continue
+				var s := Vector2(clampf(0.0, x0, x1), clampf(0.0, y0, y1)); var c := s.length() + (d - d0) * BACK - (0.6 if Vector2i(i, j) == last else 0.0)
+				if c < best: best = c; out = [want + b.x * s.x + b.y * s.y, d, true]; pick = Vector2i(i, j)
+		d += 0.5
+	if out[2]: last = pick
+	return out
+const BACK := 1.6                            # going back a metre is worth moving over so many
+## ball, ball_v: as drawn, m and m/s; me: the player's man or the ball; ways: 1 when his team attacks +x; seen: the others who matter.
+func step(ball: Vector3, ball_v: Vector3, me: Vector3, me_v: Vector3, seen: Array[Vector3], asp: float, dt: float) -> void:
+	if dt <= 0.0: return
+	push_t += dt; shake *= exp(-dt * 6.0)
+	var lead := Vector3(ball_v.x, 0, ball_v.z) * 0.32 + Vector3(me_v.x, 0, me_v.z) * 0.16; lead = lead.limit_length(3.2)
+	var want := ball * 0.62 + me * 0.38 + lead; want.y = 0.6 + clampf(ball.y - 1.2, 0.0, 3.0) * 0.45
+	# how far back: the ball and the own man must be in it, the others if that does not make everybody small
+	var th := tan(deg_to_rad(FOV * 0.5)); var b := basis_of(yaw); var f := -b.z; var need := NEAR; var soft := NEAR
+	for i in seen.size() + 2:
+		var q: Vector3 = (ball if i == 0 else me + Vector3.UP if i == 1 else seen[i - 2] + Vector3.UP * 0.9) - want; var x := absf(q.dot(b.x)); var y := absf(q.dot(b.y)); var d := maxf(x / (th * asp * (0.70 if i < 2 else 0.88)), y / (th * (0.72 if i < 2 else 0.88))) - q.dot(f)
+		if i < 2: need = maxf(need, d)
+		else: soft = maxf(soft, d)
+	var far_ := clampf(maxf(need, minf(soft, lerpf(NEAR, FAR, 0.62))), NEAR, FAR)
+	if follow >= 0: want = me + Vector3(0, 0.9, 0); far_ = 7.6
+	want = _keep(want, far_, asp)
+	if follow < 0:
+		var bv := (Vector3(ball_v.x, 0, ball_v.z) * AHEAD).limit_length(2.4); var mv := Vector3(me_v.x, 0, me_v.z) * AHEAD
+		var both: Array = [[ball, ball + bv], [me, me + Vector3.UP * TALL, me + mv, me + mv + Vector3.UP * TALL]] if own else [[ball, ball + bv]]
+		var got := _frame(want, far_, asp, both)
+		if not got[2] and own: got = _frame(want, far_, asp, [[ball, ball + bv]])          # the two do not fit: the ball stays, the overlay shows where his man is
+		fits = got[2]; want = got[0]; far_ = got[1]
+	var kick := push * smoothstep(0.0, 0.16, push_t) * (1.0 - smoothstep(0.75, 1.5, push_t)) * clampf(shake_scale, 0.0, 1.0)
+	look = {"at": want, "dist": far_}
+	# a spring without a swing, with limits
+	var w := 7.5; var a := ((want - at) * w * w - at_v * 2.0 * w).limit_length(TOP_A); at_v = (at_v + a * dt).limit_length(TOP_V); at += at_v * dt
+	var back := far_ > dist; dist = move_toward(dist, lerpf(dist, far_, 1.0 - exp(-dt * (6.0 if back else 1.6))), (ZOOM_V * 2.4 if back else ZOOM_V * 0.6) * dt); yaw = lerpf(yaw, clampf(-at.x / FbPitch.HALF_L, -1.0, 1.0) * SIDE, 1.0 - exp(-dt * 2.0))
+	var o := basis_of(yaw); var p := at.lerp(push_at, kick * 0.55); var j := Vector3(randf_range(-1, 1), randf_range(-1, 1), 0) * shake * shake_scale * 0.30
+	transform = Transform3D(o, p + o.z * dist * (1.0 - 0.38 * kick) + j)
