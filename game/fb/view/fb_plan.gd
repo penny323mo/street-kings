@@ -54,6 +54,7 @@ func follow(now: float, pos: Vector3, vel: Vector3) -> void:
 ## The ball will be somewhere else than he thought: the contact goes there, and the foot beside it as far as it is not down yet.
 func move(by: Vector3, now: float, beside: bool) -> void:
 	for k in 2: for q: Place in feet[k]: if q.t > now + 0.01 and q.world and (q.ball or beside and q.rest): q.p += by if q.ball else Vector3(by.x, 0, by.z)
+func reach_to(by: Vector3, now: float) -> void: for q: Place in feet[kick]: if q.ball and q.t > now + 0.01: q.p += by          # only the foot that plays it
 static func _pin(q: Place, pos: Vector3) -> void: if q.land and not q.world: q.p += pos; q.world = true; q.rest = true; q.v = Vector3.ZERO
 func stands(k: int) -> bool: var l: Array = feet[k]; return not l.is_empty() and (l[i[k]] as Place).rest
 
