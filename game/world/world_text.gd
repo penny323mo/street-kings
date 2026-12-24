@@ -8,7 +8,7 @@ const TABLE := {
 	"map.back": ["返回", "Back"],
 	"map.keys": ["方向鍵：走到下一站　Enter：揀場　M：全圖　Esc：返回", "Arrows: walk   Enter: choose   M: overview   Esc: back"],
 	"map.pad": ["搖桿：走到下一站　A：揀場　Y：全圖　B：返回", "Stick: walk   A: choose   Y: overview   B: back"],
-	"map.touch": ["輕觸地點就會走過去，拖動地圖看看四周", "Tap a place to walk there, drag to look around"],
+	"map.touch": ["掂一掂波場就行過去", "Tap a court to walk there"],
 	"map.new": ["新地點開放：{0}", "New place open: {0}"],
 	"sport.basketball": ["籃球", "Basketball"],
 	"sport.football": ["足球", "Football"],

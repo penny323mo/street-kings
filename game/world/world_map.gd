@@ -48,7 +48,11 @@ var sky: MultiMesh                         # the clouds, seen on the whole map o
 const CLOUDS := [[-24.0, 7.5, -13.0, 6.0], [18.0, 8.5, -13.0, 7.5], [30.0, 9.5, 25.0, 6.5], [6.0, 8.0, 20.0, 5.0], [52.0, 8.0, 1.0, 6.5]]
 var sea: ShaderMaterial
 var shadow: MeshInstance3D
-var device := "keys"
+var device := "":                          # keys, pad or touch: what he used last. "" = nothing yet
+	set(v):
+		if v != device: device = v; hint_t = 0.0
+var hint_t := 0.0
+const HINT := 7.0                          # a thumb is told once how it works, then the line goes away
 var about: Label
 var in_card := false                       # keys and pad: the focus is on the buttons of the card
 var finger := -(1 << 40)
@@ -67,7 +71,8 @@ static func ready_kit() -> Dictionary:
 	return kit
 func setup(who_: String, progress: Dictionary) -> WorldMap:
 	who = who_; d = progress; d.merge(Journey.mend(progress, who_)); d.who = who_; at = d.at; look = at; ready_kit(); _build(); news = d.news.duplicate()
-	pos = _node_at(at); focus = pos; _figure(); _nodes(); _paths(); _overlay(); _card(); _aim(1.0); return self
+	pos = _node_at(at); focus = pos
+	device = Main.inst.input.device if Main.inst != null else "touch" if DisplayServer.is_touchscreen_available() else ""; _figure(); _nodes(); _paths(); _overlay(); _card(); _aim(1.0); return self
 static func _v3(a: Array) -> Vector3: return Vector3(a[0], a[1], a[2])
 func _node_at(id: String) -> Vector3: return _v3(kit.plan.nodes[id])
 
@@ -178,7 +183,8 @@ func go(id: String) -> void:
 	var r := find(at, id); if id == at: look = at; _card(); return
 	if r.is_empty(): look = id; _card(); return
 	route = r; _start(); look = id; _leave_card(); _card(); Wx.ping("ui", 0.5)
-func _start() -> void: way = _between(at, route[0]); run_l = _length(way); run_s = 0.0; walking = true
+var walked := false                        # he has found out how to walk
+func _start() -> void: walked = true; way = _between(at, route[0]); run_l = _length(way); run_s = 0.0; walking = true
 func _arrive() -> void:
 	at = route.pop_front(); d.at = at
 	if route.is_empty(): walking = false; look = at; _card(); Wx.ping("ui_ok", 0.5)
@@ -197,7 +203,7 @@ func step(v: Vector2) -> void:
 
 # ---------------------------------------------------------------- every frame
 func _process(dt: float) -> void:
-	dt = minf(dt, 0.1); clock += dt; intro = minf(intro + dt / 1.6, 1.0); said.t += dt; bump = maxf(bump - dt * 3.0, 0.0); sea.set_shader_parameter("now", fmod(clock, 4000.0)); _news(dt)
+	dt = minf(dt, 0.1); clock += dt; intro = minf(intro + dt / 1.6, 1.0); said.t += dt; hint_t += dt; bump = maxf(bump - dt * 3.0, 0.0); sea.set_shader_parameter("now", fmod(clock, 4000.0)); _news(dt)
 	var want := 0.0
 	if walking:
 		var left := run_l - run_s; for i in range(1, route.size()): left += 3.0
@@ -260,7 +266,12 @@ func _draw_over() -> void:
 	var x0 := a.position.x + 156.0; Kit.panel(over, Rect2(x0, a.position.y, 392, 60), Color(Kit.INK, 0.90)); Kit.text(over, Wx.s("map.title"), Vector2(x0 + 24, a.position.y + 21), 23, Kit.MIST, null, 0, 0, Kit.INK, 200.0)
 	Kit.text(over, Roster.title(who) + Tx.s("gap") + Wx.s("city.%d" % Journey.city_rank(d)), Vector2(x0 + 22, a.position.y + 45), 17, Kit.GOLD, Kit.body, 0, 0, Kit.INK, 230.0); Wx.icon(over, "crown", Vector2(x0 + 296, a.position.y + 30), 17.0); Kit.text(over, "%d / %d" % [Journey.crowns(d), _all_crowns()], Vector2(x0 + 320, a.position.y + 31), 22, Kit.MIST, Kit.num, 0)
 	if said.t < 2.6: var w2 := Kit.width(said.s, 26) + 70.0; var r2 := Rect2((right + a.position.x) / 2 - w2 / 2, a.position.y + 96, w2, 58); Kit.panel(over, r2, Color(Kit.TEAL, 0.96 * clampf((2.6 - said.t) * 3.0, 0.0, 1.0))); Kit.text(over, said.s, r2.get_center(), 26, Kit.MIST)
-	var hint := Wx.s("map." + device); var hw := Kit.width(hint, 17, Kit.body); Kit.panel(over, Rect2(a.position.x + 152, a.end.y - 40, hw + 40, 34), Color(Kit.INK, 0.62)); Kit.text(over, hint, Vector2(a.position.x + 172, a.end.y - 23), 17, Color(Kit.MIST, 0.9), Kit.body, 0); Kit.flush(over)
+	var hint := hint_now()
+	if hint != "": var k := 1.0 if device != "touch" else clampf(HINT - hint_t, 0.0, 1.0); var hw := Kit.width(hint, 18, Kit.body); Kit.panel(over, Rect2(a.position.x + 152, a.end.y - 42, hw + 40, 36), Color(Kit.INK, 0.66 * k)); Kit.text(over, hint, Vector2(a.position.x + 172, a.end.y - 24), 18, Color(Kit.MIST, 0.95 * k), Kit.body, 0)
+	Kit.flush(over)
+## The line at the bottom belongs to what he holds in his hands: keys, a pad, or nothing at all.
+func hint_now() -> String: return "" if device == "" or device == "touch" and (hint_t >= HINT or walked) else Wx.s("map." + device)
+
 static func _all_crowns() -> int:
 	var n := 0
 	for p in Places.LIST: n += p.sports.size()
@@ -330,7 +341,7 @@ func _input(e: InputEvent) -> void:
 	elif e is InputEventJoypadMotion and absf(e.axis_value) > 0.5:
 		device = "pad"
 		if not in_card and e.axis in [JOY_AXIS_LEFT_X, JOY_AXIS_LEFT_Y]: _done()
-	elif e is InputEventScreenTouch: device = "touch"
+	elif e is InputEventScreenTouch or e is InputEventMouseButton and e.device != InputEvent.DEVICE_ID_EMULATION: device = "touch"
 func _read_stick() -> void:
 	for p in Input.get_connected_joypads():
 		var v := Vector2(Input.get_joy_axis(p, JOY_AXIS_LEFT_X), Input.get_joy_axis(p, JOY_AXIS_LEFT_Y))
