@@ -3,15 +3,18 @@ extends RefCounted
 ## Passes and shots. A kick is asked for, finds its moment (when a foot can be at the ball), swings, and meets the ball where it really is. If the ball is no longer there, he kicks air.
 const A := FbPlayer.Act
 const G := FbPitch.G
-const FULL := 34                             # ticks of holding SHOOT for full power
-const WILD := [6.4, 2.2]                     # degrees a shot strays, worst and best shooter, with nothing against him
+const FULL := 26                             # ticks of holding SHOOT for full power
+const WILD := [5.0, 1.6]                     # degrees a shot strays, worst and best shooter, with nothing against him
 const TURN := 2.05                           # rad: a kick further round than this goes with the heel
 const FOLLOW := {A.PASS: 9, A.SHOT: 16, A.CHIP: 13, A.VOLLEY: 18, A.HEADER: 12, A.BICYCLE: 40, A.BACKHEEL: 9}
 
 ## Buttons. SHOOT fills the bar while it is held and kicks on release, PASS goes at once and gets its weight from how long it is held during the swing.
 static func buttons(m: FbSim, p: FbPlayer) -> void:
 	var mine := m.owner == p.id or m.coming(p) or _near(m, p)
-	if p.it.shoot and mine: p.charge = minf(p.charge + 1.0 / FULL, 1.2)
+	if p.charge > 0.0 and p.it.skill != FbIntent.Skill.NONE and m.owner == p.id: p.charge = 0.0; p.off = true          # SKILL while the bar fills: he only shows the shot
+	elif not p.it.shoot: p.off = false
+	if p.off: pass
+	elif p.it.shoot and mine: p.charge = minf(p.charge + 1.0 / FULL, 1.2)
 	elif p.it.shoot and p.charge > 0.0 and m.owner >= 0 and m.players[m.owner].team != p.team: p.charge = 0.0          # it was taken off him
 	elif not p.it.shoot:
 		if p.charge > 0.0 and mine: p.kick = {"k": "shot", "power": p.charge, "left": 46, "curl": p.it.curl, "chip": p.it.chip, "aim": p.it.move}
@@ -84,6 +87,7 @@ static func swing(m: FbSim, p: FbPlayer) -> void:
 		elif p.it.move.length() > 0.3: p.look = FbPitch.yaw(p.it.move)
 
 static func hit(m: FbSim, p: FbPlayer) -> void:
+	if p.info.get("miss", false): return          # it was taken off him while he swung: his foot does not go through with it
 	var i := p.info; var b := m.ball.pos; var rel := m.ball.flat() - p.pos; var head := p.act == A.HEADER
 	var near := rel.length() < FbPlayer.REACH + 0.04 and b.y < (p.height + p.y + 0.12 if head else (2.3 if p.act == A.BICYCLE else 1.25)) and (not head or b.y > p.height * 0.7)
 	var held := m.owner >= 0 and m.players[m.owner].team != p.team
@@ -101,6 +105,7 @@ static func _strain(m: FbSim, p: FbPlayer, dir: Vector2) -> float:
 # ---- passes ----
 ## Who gets it: the way of the stick first, then how open the lane is and how free he stands.
 static func choose(m: FbSim, p: FbPlayer, stick: Vector2, to: int, kind: int) -> int:
+	if to == -2: return -1          # to nobody: only away
 	if to >= 0 and to < m.players.size() and m.players[to].team == p.team and to != p.id: return to
 	var best := -INF; var who := -1; var b := m.ball.flat()
 	for q in m.players:
@@ -115,15 +120,18 @@ static func choose(m: FbSim, p: FbPlayer, stick: Vector2, to: int, kind: int) ->
 		s += (0.6 if q.calling > 0 else 0.0) - 0.03 * absf(l - 6.0)
 		if s > best: best = s; who = q.id
 	return who
-## 0..1: how free the way of a pass is. An opponent counts by how far he can get before the ball is past him.
+## 0..1: how free the way of a pass is. Opponents run: what counts is how near one of them can be to the ball while it is on its way, not where he stands now.
 static func lane(m: FbSim, team: int, a: Vector2, b: Vector2, over := false) -> float:
 	var out := 1.0; var d := b - a; var l := d.length(); if l < 0.5: return 1.0
+	var u := d / l; var v := clampf(6.0 + 0.45 * l, 7.0, 12.0) if not over else 9.0; var end := l / v
 	for o in m.players:
 		if o.team == team or o.out > 0 or o.act in [A.FALL, A.GETUP]: continue
-		var x := clampf((o.pos - a).dot(d) / (l * l), 0.0, 1.0); var way := x * l; var s := maxf(way / 10.0 - 0.16, 0.0)
-		if over and way > 1.8 and l - way > 1.6: continue
-		out = minf(out, clampf((o.pos.distance_to(a + d * x) - 0.5 - minf(4.2 * s * s, 5.0 * s)) / 0.9 + 0.15, 0.0, 1.0))
-	return out
+		var r := o.pos - a; var run := o.vel * 0.85; var w := run - u * v; var t0 := clampf(-r.dot(w) / w.length_squared(), 0.0, end)
+		for i in 3:
+			var t := lerpf(t0, end, i * 0.5); var way := t * v
+			if over and way > 1.8 and l - way > 1.6: continue
+			var s := maxf(t - 0.15, 0.0); out = minf(out, ((o.pos + run * minf(t, 0.55)).distance_to(a + u * way) - 0.55 - minf(4.5 * s * s, 5.0 * s)) / 0.9 + 0.15)
+	return clampf(out, 0.0, 1.0)
 ## Where to play it for a man who runs, and how long it is on its way.
 static func lead(m: FbSim, p: FbPlayer, q: FbPlayer, kind: int, weight: float) -> Dictionary:
 	var from := m.ball.flat(); var to := q.pos; var v := 9.0; var s := 0.5
@@ -156,7 +164,7 @@ static func _pass(m: FbSim, p: FbPlayer) -> void:
 
 ## Off the boards when the straight way is shut and that one is open, or when he points at the boards.
 static func bank(m: FbSim, p: FbPlayer, from: Vector2, to: Vector2, stick: Vector2) -> Dictionary:
-	var straight := lane(m, p.team, from, to); var best := {}; var score := straight + 0.30
+	var straight := lane(m, p.team, from, to); var best := {}; var score := straight + 0.45
 	var w := FbPitch.HALF_W - FbPitch.R
 	for s: float in [-1.0, 1.0]:
 		# the boards give back about 0.6 of the speed across and keep about 0.8 along: the far side counts longer
@@ -187,7 +195,7 @@ static func _shot(m: FbSim, p: FbPlayer) -> void:
 		A.VOLLEY: v *= 1.05; wild *= lerpf(2.0, 1.35, tech); high = lerpf(0.5, 1.2, power)
 		A.HEADER: v = lerpf(8.5, 13.5, minf(power, 1.0)) * lerpf(0.92, 1.08, p.r.strength); wild *= 1.5; high = 0.5
 		A.BICYCLE: v *= 0.92; wild *= lerpf(2.6, 1.5, tech); high = lerpf(0.6, 1.3, power)
-		A.BACKHEEL: v = lerpf(9.0, 13.0, minf(power, 1.0)); wild *= 1.5; high = 0.2
+		A.BACKHEEL: v = lerpf(7.5, 11.0, minf(power, 1.0)); wild *= 2.2; high = 0.2
 	v *= 1.0 - 0.10 * p.tired(); if i.foot != p.foot and a != A.HEADER: v *= lerpf(0.86, 0.98, p.r.weak_foot)
 	wild *= _strain(m, p, d)
 	if a in [A.SHOT, A.VOLLEY] and absf(i.curl) > 0.1: spin = Vector3(0, -i.curl * lerpf(30.0, 160.0, p.r.curve), 0); v *= 0.92

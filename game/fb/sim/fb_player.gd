@@ -61,6 +61,7 @@ var prev_shoot := false
 var prev_pass := false
 var prev_ult := false
 var charge := 0.0                            # 0..1.2 while he holds SHOOT: the bar of the interface
+var off := false                             # the shot was called off with SKILL: SHOOT has to be let go before the bar fills again
 var calling := 0                             # ticks left of a call for the ball
 var kick := {}                               # a kick asked for that waits for the ball: kind, left (ticks)
 var lock := 0                                # tick until which he cannot play the ball
