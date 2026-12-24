@@ -55,6 +55,18 @@ func dodge(o: Vector2, back: Vector2, far: float, was: float) -> Vector2:
 		var s := -signf(side) if absf(side) > 0.25 or was == 0.0 else signf(was); var a := atan2(need, along) * smoothstep(0.4, 1.3, along) + atan2(side, along) * s          # so far that the edge of it lies beside the line
 		if a > absf(best.x): best.x = a * s
 	best.x = clampf(best.x, -1.0, 1.0); return best
+## Does something as high as a chest stand between a and b? Boards, walls, the kiosk; not a post one looks past.
+func between(a: Vector2, b: Vector2) -> bool:
+	for q: Array in box:
+		if q[5] < 0.7 or q[4] > 1.2 or maxf(q[2] - q[0], q[3] - q[1]) < 0.7 or b.x > q[0] and b.x < q[2] and b.y > q[1] and b.y < q[3]: continue          # nor what b itself lies on
+		var lo := 0.0; var hi := 1.0; var d := b - a
+		for k in 2:
+			if absf(d[k]) < 1e-6:
+				if a[k] < q[k] or a[k] > q[k + 2]: hi = -1.0
+				continue
+			var u: float = (q[k] - a[k]) / d[k]; var v: float = (q[k + 2] - a[k]) / d[k]; lo = maxf(lo, minf(u, v)); hi = minf(hi, maxf(u, v))
+		if lo < hi: return true
+	return false
 ## How far one can see from a towards b, 0..1, before a wall is nearer than r. Only walls count: a post between him and the camera passes by, a camera that jumps for it is worse.
 func sight(a: Vector3, b: Vector3, r: float) -> float:
 	var best := 1.0; var d := b - a

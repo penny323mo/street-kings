@@ -142,6 +142,16 @@ def flank(m, S, x0, x1, H, z, col, r):                                    # the 
         for x in (x0 + (x1 - x0) * .50, x0 + (x1 - x0) * .54): m.cyl((x, 0, .07), (x, H, .07), .05, .05, col * .88, 6)
         for j in range(5): m.box((x0 + (x1 - x0) * .48, 2.5 + j * 3.1, 0), (x0 + (x1 - x0) * .56, 2.58 + j * 3.1, .13), col * .80, 'xXyYZ')
     return k0
+class Limbs:                                                             # a mesh whose thick round pieces reach into each other, so that a bend in a branch shows no open end
+    def __init__(s, m): s.m = m
+    def __getattr__(s, k): return getattr(s.m, k)
+    def cyl(s, a, b, r0, r1, *q, **w):
+        a, b = np.array(a, float), np.array(b, float); u = (b - a) / np.linalg.norm(b - a); on = min(r0, r1) > .045; s.m.cyl(a - u * r0 * .45 * on, b + u * r1 * .45 * on, r0, r1, *q, **w)
+def disc(m, c, r, ax, s, col, r0=0., t0=0., t1=2 * np.pi, n=20, lit=True):          # flat and round, or a piece of a ring, looking to side s of axis ax ('X' or 'Z')
+    t = np.linspace(t0, t1, n + 1); o = 0 * t; P = lambda q: np.stack([o, np.sin(t) * q, np.cos(t) * q] if ax == 'X' else [np.cos(t) * q, np.sin(t) * q, o], 1) + np.array(c); m.sheet(np.stack([P(r0), P(r)]), np.tile([s, 0., 0.] if ax == 'X' else [0., 0., s], (2, n + 1, 1)), col, lit=lit)
+def tyre(m, c, r, w, ax):                                                # the side of a tyre with its rim and hub: the wheels of the match are only seen from far off and are open there
+    K, G = h('#1d1e23'), h('#a9adb0')
+    for s in (-1, 1): q = lambda d: np.array(c) + (np.array([s * (w + d), 0, 0]) if ax == 'X' else np.array([0, 0, s * (w + d)])); disc(m, q(.001), r * .82, ax, s, K, r * .58); disc(m, q(.002), r * .60, ax, s, G); disc(m, q(.004), r * .50, ax, s, G * .72, r * .40); disc(m, q(.006), r * .16, ax, s, K * 1.8, n=10)
 def cat(V, x, z, yaw):                                                   # 籃板, the cat of the poster, asleep on the seat of a scooter; only its tail is awake
     k = len(V.v); O, D, W, K = h('#e0954a'), h('#b0682a'), h('#f6e8cc'), h('#2a2338'); y = .80; R = lambda P, c, n=12, sq=2.2: E.loft(V, P, c, n, sq)
     R([((0, y + .05, -.63), .02, .02), ((0, y + .08, -.60), .075, .070), ((0, y + .10, -.50), .105, .100), ((0, y + .10, -.36), .110, .100), ((0, y + .09, -.24), .092, .088), ((0, y + .08, -.16), .060, .060)], O, 14)
@@ -220,13 +230,13 @@ def raw():
     [E.sign(S, P.front_uv(k), (27.44, .05, z - 1.45), (27.44, .05, z + 1.45), (27.44, 2.95, z + 1.45), (27.44, 2.95, z - 1.45)) for k, z in (('shutter', 28.2), ('noodles', 31.6), ('door', 35.), ('store', 38.4), ('shoes', 43.0), ('shutter', 46.4), ('paper', 49.8), ('tea', 57.2), ('bikes', 60.8))]          # shops across the road
     # what stands in the square
     lamps = [(-15.2, 21.2), (-15.2, 35.2), (15.2, 21.2), (15.2, 35.2), (-5., 36.0), (5., 36.0), (15.6, 47.), (-15.2, 52.)]; [lamp(m, *p) for p in lamps]; kiosk(m, S, 9.6, 25.2); chess(m, S, G['board'], -11.0, 24.2)
-    for i, (x, z, H, R, d) in enumerate(((-9.6, 31.4, 6.4, 3.3, .85), (15.4, 40.6, 6.0, 2.8, .55), (-14.6, 38.2, 4.9, 2.0, .45), (15.6, 53.6, 6.2, 2.8, .5))): k = len(V.v); T.banyan(E, V, x, z, H, R, r, d); V.tag(k, E.TREE, i * .31 + .1, lambda v: v[:, 1] / 9, (x, 0, z)); stand(x, z, .7, 4); i or ring_bench(m, x, z)
-    bus_stop(m, S, F, G, 16.2, 29.6); k = len(m.v); T.bus(E, m)
+    for i, (x, z, H, R, d) in enumerate(((-9.6, 31.4, 6.4, 3.3, .85), (15.4, 40.6, 6.0, 2.8, .55), (-14.6, 38.2, 4.9, 2.0, .45), (15.6, 53.6, 6.2, 2.8, .5))): k = len(V.v); T.banyan(E, Limbs(V), x, z, H, R, r, d); V.tag(k, E.TREE, i * .31 + .1, lambda v: v[:, 1] / 9, (x, 0, z)); stand(x, z, .7, 4); i or ring_bench(m, x, z)
+    bus_stop(m, S, F, G, 16.2, 29.6); k = len(m.v); T.bus(E, m); [tyre(m, (x, .46, s * 1.04), .46, .13, 'Z') for x in (-2.9, 2.9) for s in (-1, 1)]; [disc(m, (x, .46, s * 1.152), .60, 'Z', s, h('#20242b'), .44, -.12, np.pi + .12, lit=False) for x in (-2.9, 2.9) for s in (-1, 1)]
     for x, s, w, y0, y1 in ((-4.675, -1, .74, 1.62, 2.50), (4.695, 1, .80, 1.42, 2.40)):                       # its ends, which nobody sees in a match: a pane at the back and in front, lamps, the plate
         q = h('#4b5f69'); m.quad(*[(x, y, z * -s) for y, z in ((y0, -w), (y0, w), (y1, w * .94), (y1, -w * .94))], q, lit=False); m.quad(*[(x + s * .004, y, z * -s) for y, z in ((y0 + .06, -w * .6), (y0 + .06, -w * .25), (y1 - .06, -w * .02), (y1 - .06, -w * .37))], q * 1.35, lit=False); m.box((x - .01, .60, -.26), (x + .03 * s + .01, .74, .26), h('#f2efe2'), 'xXyYzZ')
         [m.cyl((x - .02 * s, 1.02, u * .74), (x + .05 * s, 1.02, u * .74), .11, .095, h('#c8402f' if s < 0 else '#fff3cf'), 10, lit=s < 0) for u in (-1, 1)]
-    m.box((4.62, 2.50, -.62), (4.70, 2.74, .62), h('#2b2f36'), 'XyYzZ'); m.quad((4.705, 2.54, .56), (4.705, 2.54, -.56), (4.705, 2.70, -.56), (4.705, 2.70, .56), h('#f2a83a'), lit=False); m.move(k, -L, (19.3, 0, 31.2)); k = len(m.v); T.taxi(E, m); m.move(k, L, (22.9, 0, 44.))
-    for i, c in enumerate(('#b8433a', '#3b4148', '#d9d5c8', '#3d6f86', '#d8a43a')): z = 41.6 + i * .95; E.scooter(m, 16.75, z, L + .25, h(c)); wall(16.0, z - .4, 17.5, z + .4, 1.1) if i in (0, 2, 4) else None; i == 2 and cat(V, 16.75, z, L + .25)
+    m.box((4.62, 2.50, -.62), (4.70, 2.74, .62), h('#2b2f36'), 'XyYzZ'); m.quad((4.705, 2.54, .56), (4.705, 2.54, -.56), (4.705, 2.70, -.56), (4.705, 2.70, .56), h('#f2a83a'), lit=False); m.move(k, -L, (19.3, 0, 31.2)); k = len(m.v); T.taxi(E, m); [tyre(m, (x, .32, s * .74), .32, .09, 'Z') for x in (-1.3, 1.3) for s in (-1, 1)]; m.move(k, L, (22.9, 0, 44.))
+    for i, c in enumerate(('#b8433a', '#3b4148', '#d9d5c8', '#3d6f86', '#d8a43a')): z = 41.6 + i * .95; E.scooter(m, 16.75, z, L + .25, h(c)); k = len(m.v); [tyre(m, (0, .25, q), .25, .055, 'X') for q in (-.62, .62)]; m.move(k, L + .25, (16.75, 0, z)); wall(16.0, z - .4, 17.5, z + .4, 1.1) if i in (0, 2, 4) else None; i == 2 and cat(V, 16.75, z, L + .25)
     rail(m, (17.55, 17.2), (17.55, 25.4)); rail(m, (17.55, 34.4), (17.55, 36.6)); rail(m, (17.55, 47.), (17.55, 58.4)); rail(m, (17.6, 17.2), (20.4, 17.2)); rail(m, (-19.4, -7.45), (-13.3, -7.45)); rail(m, (13.3, -7.45), (20.3, -7.45))
     cage(m, S, F, G['gate'], CZ); T.mast(E, m, -14.6, 55.6, 10.5, np.pi - .6); T.mast(E, m, 14.6, 55.6, 10.5, np.pi + .6); [stand(s * 14.6, 55.6, .75, 11) for s in (-1, 1)]
     # the hill, its houses and the wall in front of them: the fourth side of the court, further off

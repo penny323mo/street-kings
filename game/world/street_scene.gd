@@ -13,7 +13,7 @@ var lod := WorldLod.new()
 const FOLK := [9.0, 22.0]                  # m from the camera: full, half, a fifth of the triangles
 func build(s: Stage, place: String) -> StreetScene:
 	stage = s; var C: Dictionary = Stage.COURTS[Stage.now]; var f := DIR + "street_%s" % place; var m := Stage._mesh(f + ".stg"); var g := {"lit": C.lit, "shade": C.shade, "pano": Stage.pano(Stage.now), "grain": load("res://assets/env/grain.jpg")}
-	var walls := Stage._sm("env", {"detail": load("res://assets/env/detail.png")}); people = s.crowd_mat
+	var walls := Stage._sm("env", {"detail": load("res://assets/env/detail.png")}); people = s.crowd_mat; _thin(people)
 	var sg := StandardMaterial3D.new(); sg.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; sg.albedo_texture = load(f + "_signs.jpg")
 	var fe := ShaderMaterial.new(); fe.shader = load("res://world/shaders/fence.gdshader"); fe.set_shader_parameter("chain", Stage.chain()); fe.set_shader_parameter("net", C.net)
 	for k: String in m:
@@ -42,6 +42,11 @@ static var _sky: Shader
 func _clear(c: MeshInstance3D) -> void:
 	var m := c.material_override as ShaderMaterial; if _sky == null: _sky = Shader.new(); _sky.code = m.shader.code.replace("render_mode unshaded,", "render_mode unshaded, fog_disabled,")
 	assert("fog_disabled" in _sky.code); var n := m.duplicate() as ShaderMaterial; n.shader = _sky; c.material_override = n
+## Somebody who stands right before the camera is seen through, or his face would fill the picture. Only the stage of a walk has it: the shader of the match, word for word, with one line more.
+static var _crowd: Shader
+static func _thin(m: ShaderMaterial) -> void:
+	if _crowd == null: _crowd = Shader.new(); _crowd.code = m.shader.code.replace("void fragment() {", "void fragment() {\n\tif (fract(52.9829189 * fract(dot(floor(FRAGCOORD.xy), vec2(0.06711056, 0.00583715)))) >= smoothstep(0.75, 1.9, length(VERTEX))) discard;")
+	assert("discard" in _crowd.code); m.shader = _crowd
 ## The same mesh without what lies beyond z.
 static func _until(m: ArrayMesh, z: float) -> ArrayMesh:
 	var a := m.surface_get_arrays(0); var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]; var ix: PackedInt32Array = a[Mesh.ARRAY_INDEX]; var keep := PackedInt32Array()
