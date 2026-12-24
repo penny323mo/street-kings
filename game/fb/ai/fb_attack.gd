@@ -21,7 +21,8 @@ static func act(ai: FbAI, m: FbSim, q: FbAI.Mind, p: FbPlayer, it: FbIntent) -> 
 			if m.tick < pl.go - 1 and p.charge > 0.12 and m.tick % int(q.L.think) == 0 and pl.get("p", 0.0) > 0.0 and ai.rng.randf() < q.L.trick and m.tick - p.skilled > FbSkill.REST:          # a second look while he swings: is the way still open?
 				var c := _strike(m, p, m.ball.flat(), FbPitch.goal(p.team), 0.4, pl.go - m.tick, q.err * 0.3)
 				if c.p < 0.40 * pl.p and c.p < 0.30: it.skill = FbIntent.Skill.FAKE_SHOT; it.move = _side(m, p); q.plan = {"k": "drive", "dir": it.move, "fast": false, "to_tick": m.tick + 40}; q.next = m.tick + 40; return
-			var d: Vector2 = pl.aim - m.ball.flat(); it.move = d.normalized(); it.sprint = m.tick < pl.go and pl.get("run", false); it.shoot = m.tick < pl.go; it.curl = pl.get("curl", 0.0); it.chip = pl.get("chip", false)
+			if m.tick == pl.go and not pl.get("first", false) and pl.get("late", 0) < 12 and absf(p.fwd().angle_to(pl.aim - m.ball.flat())) > FbKick.TURN - 0.15: pl.go += 3; pl.to_tick += 3; pl["late"] = pl.get("late", 0) + 3          # not yet round: a moment longer rather than with the heel
+			var from: Vector2 = pl.get("from", m.ball.flat() + p.vel * 0.25); var d: Vector2 = pl.aim - from; it.move = d.normalized(); it.aim = it.move; it.sprint = m.tick < pl.go and pl.get("run", false); it.shoot = m.tick < pl.go; it.curl = pl.get("curl", 0.0); it.chip = pl.get("chip", false)
 		"pass":
 			it.move = pl.dir; it.pass_ball = m.tick < pl.go; it.pass_to = pl.to; it.pass_kind = pl.kind
 		"hold": it.shield = true; it.move = pl.dir * 0.5
@@ -123,12 +124,12 @@ static func meet(ai: FbAI, m: FbSim, q: FbAI.Mind, p: FbPlayer, it: FbIntent) ->
 	var f := _reach(m, p, it)
 	if f.is_empty(): return
 	# time to think about playing it first time
-	if f.k < 30 and f.k > 9 and m.tick >= q.first_to and not m.passing.is_empty() and m.only < 0:
+	if f.k < 30 and f.k > 9 and m.tick >= q.first_to and m.only < 0 and (not m.passing.is_empty() or ai._first(m, 1 - p.team) > f.k + 8):
 		q.first_to = m.tick + 40
 		if ai.rng.randf() > q.L.one: return
 		var at := Vector2(f.at.x, f.at.z); var c := FbAI.chance(m, p, at, 0.55, q.err * 0.3)
-		if at.distance_to(FbPitch.goal(p.team)) < 10.0 and c.p > 0.25 and m.tick - m.began > 240: q.plan = {"k": "shoot", "aim": c.aim, "go": m.tick + clampi(f.k - 13, 3, 15), "to_tick": m.tick + 44, "p": c.p, "first": true}; return
-		if FbAI.room(m, p.team, at) < 1.6:
+		if at.distance_to(FbPitch.goal(p.team)) < 10.0 and c.p > 0.25 and m.tick - m.began > 240: q.plan = {"k": "shoot", "aim": c.aim + Vector2(0, rng_n(ai) * float(q.L.aim)), "from": at, "go": m.tick + clampi(f.k - 13, 3, 15), "to_tick": m.tick + 44, "p": c.p, "first": true}; return
+		if FbAI.room(m, p.team, at) < 1.6 and not m.passing.is_empty():
 			for o in m.players:
 				if o.team != p.team or o.id == p.id or o.out > 0: continue
 				var to: Vector2 = FbKick.lead(m, p, o, K.GROUND, 0.2).p

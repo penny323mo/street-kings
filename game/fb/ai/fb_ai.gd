@@ -67,6 +67,7 @@ func think(m: FbSim, intents: Array, skip := []) -> void:
 		elif opening and _keeper(m, p): FbDefence.play(self, m, q, p, it, true)
 		elif q.sees == p.team: FbAttack.support(self, m, q, p, it)
 		else: FbDefence.play(self, m, q, p, it)
+		if p.charge > 0.0 and not it.shoot and q.plan.k != "shoot" and it.skill == FbIntent.Skill.NONE: it.skill = FbIntent.Skill.FAKE_SHOT          # he has thought better of it: letting go of the button would be a shot
 
 ## Is this a moment in which his signature move is worth something?
 func _moment(m: FbSim, p: FbPlayer) -> bool:

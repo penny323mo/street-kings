@@ -191,6 +191,7 @@ func _play(p: FbPlayer) -> void:
 
 func _run(p: FbPlayer) -> void:
 	if owner == p.id and phase == Phase.LIVE: FbControl.dribble(self, p); return
+	if phase == Phase.LIVE and p.charge > 0.0 and FbKick.last_call(self, p): FbKick.swing(self, p); return
 	if phase == Phase.LIVE and p.kick.is_empty() and FbControl.take(self, p): _meet(p); return
 	_walk(p)
 	if (p.charge > 0.0 or not p.kick.is_empty()) and coming(p): p.want *= 0.5; p.look = FbPitch.yaw(ball.flat() - p.pos)          # who waits to strike a ball watches it come
