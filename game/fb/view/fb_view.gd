@@ -24,7 +24,7 @@ var clock := 0.0
 var size_ := Vector2.ZERO                    # tests: a picture of this size
 var fresh := true
 func setup(r: Node) -> void:
-	run = r; var sim: FbSim = r.sim; add_child(marks); add_child(fx); ults.fx = fx; ults.rim_ = Stage.COURTS.get(Stage.now, Stage.COURTS.macau).rim; add_child(ults.ghosts)
+	run = r; var sim: FbSim = r.sim; add_child(marks); add_child(fx); ults.fx = fx; ults.rim_ = FbStage.rim(); add_child(ults.ghosts)
 	for p in sim.players:
 		var c := CharModel.new().build(p.data.id); add_child(c); chars.append(c); var an := FbAnimator.new(c); anims.append(an); lods.append(FbLod.new(c)); puppets.append(an.pup); an.pup.setup(p.id, p.team, p.data); c.rim(FbStage.rim(), 0.75)
 	CharModel.dress_teams(chars, sim.players)
