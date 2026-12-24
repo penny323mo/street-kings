@@ -1,11 +1,12 @@
 extends SceneTree
 ## godot --path game -s ../tests/world_shot_street.gd -- outdir WxH who script [progress.json]   Pictures of the free-roam street, by a clock of its own so that a slow Mac shows the same.
-## Script: comma list of run:<seconds>:<stick x>:<stick y> (y up is -1) | at:<x>:<z>:<yaw in degrees, 180 is north> | look:<yaw>:<pitch> | act | dev:<keys|pad|touch> | shoot:<ticks held> | snap:<name> | perf | lang:en | top:<x>:<z>:<height>
+## Script: comma list of run:<seconds>:<stick x>:<stick y> (y up is -1) | at:<x>:<z>:<yaw in degrees, 180 is north> | look:<yaw>:<pitch> | act | dev:<keys|pad|touch> | shoot:<ticks held> | snap:<name> | perf | lang:en | top:<x>:<z>:<height> | cage (somebody waits there) | clock:<seconds since he came>
 var e: Explore; var q: Array = []; var out := ""; var hold := 0; var stick := Vector2.ZERO; var left := 0; var trig := 0; var above := Vector3.ZERO
 func _initialize() -> void: _go.call_deferred()
 func _go() -> void:
 	var a := OS.get_cmdline_user_args(); out = a[0]; var wh := a[1].split("x"); root.size = Vector2i(int(wh[0]), int(wh[1])); DisplayServer.window_set_size(root.size); q = Array(a[3].split(",")); SaveGame.path = "user://test_world_street.json"; SaveGame.load_all(); seed(4)
 	if "lang:en" in q: Tx.set_lang("en")
+	if "cage" in q: Places._pitch_ids = ["tapseac"]          # as if the football ground were there already
 	var d := Journey.fresh(a[2]); if a.size() > 4: d = Journey.mend(JSON.parse_string(FileAccess.get_file_as_string(a[4])), a[2])
 	var t := Time.get_ticks_msec(); e = Explore.new(); root.add_child(e); e.setup(a[2], "tapseac", "", d); print("street built in %d ms" % (Time.get_ticks_msec() - t)); e.set_physics_process(false); e.run.fixed_alpha = 1.0; e.set_process(false); e.view.set_process(false)
 	e.play.connect(func(c: Dictionary) -> void: print("PLAY ", c)); e.map.connect(func() -> void: print("MAP ", e.d.street)); hold = 4
@@ -28,6 +29,7 @@ func _process(_dt: float) -> bool:
 		"act": e.act(); hold = 3
 		"dev": e.device = s[1]
 		"shoot": e.touch.held[5] = {"b": "shoot", "o": Vector2.ZERO, "used": false, "ball": true, "age": 0}; trig = int(s[1]); left = trig + 1
+		"clock": e.clock = float(s[1]); hold = 3
 		"hide":
 			match s[1]:
 				"crewshadow": for c: Dictionary in e.crew: c.model.mesh.cast_shadow = 0

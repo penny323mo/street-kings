@@ -8,6 +8,8 @@ const PLAN := {"tapseac": {
 	"spawn": {"": [2.2, 21.6, PI], "court": [2.2, 13.4, PI], "bus": [14.6, 29.6, -PI / 2], "cage": [0.0, 37.0, 0.0]},
 	"crew": {"basketball": [[8.9, 10.9, 0.3], [9.9, 10.5, -0.4], [10.6, 11.4, -1.3]], "football": [[2.3, 41.5, -2.3], [3.3, 40.9, -2.0], [3.7, 42.1, -2.2]]},          # the three who wait for a game: x, z, which way they look
 	"bus": [16.6, 29.9],
+	"cage": [-13.0, 39.0, 13.0, 54.0],                                                                                             # inside the boards of the football ground
+	"birds": [[2.6, 28.4], [-5.4, 24.2], [11.4, 33.6], [-2.4, 33.6]],
 	"ball": [3.4, 5.6]}}
 const CELL := 3.0
 var box: Array = []

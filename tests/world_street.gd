@@ -52,6 +52,24 @@ func _cage() -> void:
 	if e.sheet != null:
 		await tap(button(Wx.s("street.yes")).get_global_rect().get_center()); ok(got.size() == 1 and got[0][0] == "play" and got[0][1] == Journey.cfg(d, "tapseac", "football"), "not the football match of the map: %s" % [got]); got = []; await tap(button("挑戰").get_global_rect().get_center()); ok(got.size() == 1 and got[0][1].king and got[0][1].sport == "football" and got[0][1].pitch == "tapseac", "the king of the cage: %s" % [got])
 	Places._pitch_ids = was
+## The pigeons walk about, stay when somebody comes quietly, go up all together before whoever runs, and come down on open ground elsewhere.
+func _birds() -> void:
+	await make(Journey.fresh("lok")); var b := e.scene.birds; var c := Vector2(b.spots[b.at][0], b.spots[b.at][1]); e._stand(e.street.push(c + Vector2(0, -7.0), Explore.BODY), 0.0, 0.0); go(3.0); ok(b.took_off == 0 and not b.flying(), "the pigeons fly from somebody who stands far away")
+	var was := b.at; go(1.6, Vector2(0, -1)); ok(b.took_off == 1 and b.flying() and b.at != was, "the pigeons stay when he runs into them"); var top := 0.0
+	for i in 60 * 8: go(DT); for q: Dictionary in b.birds: top = maxf(top, q.p.y)
+	ok(top > 2.0 and top < 8.0, "they fly %.1f m high" % top); ok(not b.flying(), "they never come down"); for q: Dictionary in b.birds: ok(absf(q.p.y) < 0.01 and e.street.free_at(Vector2(q.p.x, q.p.z), 0.05), "a pigeon sits in a wall or in the air: %s" % q.p)
+## The football in the cage: he drives it, it stays inside the boards, a goal counts and the ball comes back; it never goes through him.
+func _toy() -> void:
+	var toy := e.scene.toy; ok(toy != null, "no football in the cage"); if toy == null: return
+	var f := toy.field; var r := RandomNumberGenerator.new(); r.seed = 9; var kicks := 0; var out := 0; var fast := 0.0; var stuck := 0
+	for i in 60 * 90:          # he runs after it for a minute and a half, now and then somewhere else
+		if i % 40 == 0 and (not f.has_point(e.me().pos) or e.me().pos.distance_to(Vector2(toy.p.x, toy.p.z)) > 9.0):          # he may have run out by the gate: back in
+			 e._stand(e.street.push(Vector2(toy.p.x, toy.p.z) + Vector2.from_angle(r.randf() * TAU) * 2.0, Explore.BODY), 0.0, 0.0)
+		var to := Vector2(toy.p.x, toy.p.z) - e.me().pos; var a := Court.yaw(to) + (r.randf() - 0.5) * 0.5; e.view.yaw = a; var v0 := toy.v; go(DT, Vector2(0, -1), false); kicks += int(toy.cool == 9); fast = maxf(fast, toy.v.length()); stuck = stuck + 1 if toy.in_goal == 0 and toy.v.length() < 0.01 and v0.length() < 0.01 else 0
+		if toy.in_goal == 0: out += int(not f.grow(-CageBall.R + 0.01).has_point(Vector2(toy.p.x, toy.p.z)))
+		else: out += int(not f.grow(1.0).has_point(Vector2(toy.p.x, toy.p.z)))
+	ok(kicks > 20, "he touched it %d times" % kicks); ok(out == 0, "the ball left the cage in %d ticks" % out); ok(fast < 14.0, "it flies at %.1f m/s" % fast); ok(stuck < 60 * 12, "it lies where nobody can get it")
+	toy.p = Vector3(f.end.x - 0.6, CageBall.R, f.get_center().y); toy.v = Vector3(5, 0, 0); toy.in_goal = 0; var g := toy.goals; e._stand(e.street.push(Vector2(0, 30), Explore.BODY), 0.0, 0.0); go(1.0); ok(toy.goals == g + 1 and toy.in_goal > 0, "a ball between the posts is no goal"); go(4.0); ok(toy.in_goal == 0 and f.has_point(Vector2(toy.p.x, toy.p.z)), "the ball does not come back")
 ## The picture opens by about six degrees when he runs, slowly, and closes again; it does not while he walks.
 func _camera_runs() -> void:
 	e.close_sheet(); e._stand(Vector2(-12.0, 28.5), PI / 2, PI / 2); go(1.0); var f0 := e.view.cam.fov; go(1.5, Vector2(0, -0.5)); ok(absf(e.view.cam.fov - f0) < 0.6, "walking opens the picture by %.1f" % (e.view.cam.fov - f0)); e._stand(Vector2(-12.0, 28.5), PI / 2, PI / 2); go(1.0); var fast := 0.0; var last := e.view.cam.fov
@@ -123,7 +141,7 @@ func _all() -> void:
 		e.act(); go(2.0); asked += 1; var heads := []; var men: Array = e.gang("basketball").men; for m: CharModel in [e.view.chars[0], men[0].model, men[1].model, men[2].model]: var s := e.view.cam.unproject_position(m.position + Vector3(0, 1.5, 0)); heads.append(s); low += int(s.y > e._sheet_box(2).position.y or s.y < 20.0 or s.x < 20.0 or s.x > e.over.size.x - 20.0)
 		for a in 4: for b in range(a + 1, 4): hidden += int(absf(heads[a].x - heads[b].x) < 22.0)
 		e.close_sheet()
-	await _neighbours(); await _cage(); _camera_runs()
+	await _neighbours(); await _cage(); _camera_runs(); await _birds(); await _toy()
 	ok(asked > 12 and low == 0, "asked from %d spots, %d heads outside or behind the card" % [asked, low]); ok(hidden <= asked / 4, "%d pairs of heads lie on each other in %d questions" % [hidden, asked])
 	# the words on a phone
 	root.size = Vector2i(844, 390); Kit.side = 47.0

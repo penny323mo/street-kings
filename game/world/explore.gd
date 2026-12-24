@@ -118,6 +118,9 @@ func tick() -> void:
 	for g: Dictionary in gangs: g.sim.tick += 1
 	if with_ball: _court()
 	else: _stroll()
+	if scene.toy != null:
+		var s := scene.toy.tick(me(), street); if s == "goal": stage.cheer(0.9); Wx.ping("net", 0.7); Wx.ping("cheer", 0.45)
+		elif s != "": Wx.ping("bounce1" if s == "kick" else "fence", 0.30)
 func _stroll() -> void:
 	run._snap(); var m := run.sim; var p := me(); m.tick += 1; p.was = p.pos; var v := wish(); var l := v.length(); var go := ground(v)
 	p.intent.clear(); p.intent.sprint = l > 1.3; p.stance = false; p.hands_up = false; var top := p.top_speed(false); var pace := 0.0 if l < 0.12 else lerpf(1.0, 1.9, l / 0.6) if l < 0.6 else lerpf(1.9, top, clampf((l - 0.6) / 0.36, 0.0, 1.0))
@@ -195,13 +198,16 @@ func _sheet(L: Array) -> void:
 	for e: Array in L: var b := SlantButton.make(e[0], e[3], Vector2(w, 76 if talking == "" else 58), e[1], e[2]); b.fsize = 24; b.position = Vector2(box.position.x + 20 + i * (w + 12.0), box.end.y - 92) if talking == "" else Vector2(box.end.x - w - 20.0, box.end.y - 72); b.size = b.custom_minimum_size; sheet.add_child(b); i += 1
 	if talking != "": var l := Label.new(); l.text = words; l.add_theme_font_override("font", Kit.body); l.add_theme_font_size_override("font_size", 23); l.add_theme_color_override("font_color", Kit.MIST); l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART if Tx.en() else TextServer.AUTOWRAP_ARBITRARY; l.position = box.position + Vector2(44, 58); l.size = Vector2(box.size.x - 88, 0); l.custom_minimum_size.x = box.size.x - 88; sheet.add_child(l)
 	if device != "touch": (sheet.get_child(0) as Control).grab_focus()
-## From where all four are seen best: nobody hides another, a wall is not in the back, and the camera does not travel far.
+## From where everybody is seen best: nobody hides another, no wall and no passer-by stands before them, and the camera does not travel far. With one neighbour it stands well to the side, so that both faces are seen.
 func _best_yaw(men: Array) -> float:
-	var at := me().pos; var best := view.yaw; var top := -INF; var all: Array = men.duplicate(); var mid: Vector2 = men.reduce(func(a: Vector2, q: Vector2) -> Vector2: return a + q, Vector2.ZERO) / men.size() - at; all.append(at)
-	for i in range(-8, 9):
-		var y := Court.yaw(mid) + i * 0.16; var f := Court.dir(y); var o := Vector3(at.x, 1.4, at.y); var room := street.sight(o, o - Vector3(f.x, 0, f.y) * StreetView.WALK.far, 0.26); var cam := at - f * StreetView.WALK.far * room; var gap := 1.0
+	var at := me().pos; var best := view.yaw; var top := -INF; var all: Array = men.duplicate(); var mid: Vector2 = men.reduce(func(a: Vector2, q: Vector2) -> Vector2: return a + q, Vector2.ZERO) / men.size() - at; all.append(at); var want := 0.13 if men.size() > 1 else 0.24
+	for i in range(-9, 10):
+		var y := Court.yaw(mid) + i * 0.16; var f := Court.dir(y); var o := Vector3(at.x, 1.4, at.y); var room := street.sight(o, o - Vector3(f.x, 0, f.y) * StreetView.WALK.far, 0.26); var cam := at - f * StreetView.WALK.far * room; var gap := 1.0; var way := 0.0
 		for a in all.size(): for b in range(a + 1, all.size()): gap = minf(gap, absf((all[a] - cam).angle_to(all[b] - cam)))
-		var v := minf(gap, 0.13) * 6.0 + room * 1.2 - absf(wrapf(y - view.yaw, -PI, PI)) * 0.12 - absf(i) * 0.02
+		for q: Array in street.rnd:
+			if q[3] < 1.5 or all.any(func(a: Vector2) -> bool: return a.distance_to(Vector2(q[0], q[1])) < 0.2): continue
+			for a: Vector2 in all: way = maxf(way, 1.0 - smoothstep(q[2] * 0.6, q[2] + 0.45, Geometry2D.get_closest_point_to_segment(Vector2(q[0], q[1]), cam, a).distance_to(Vector2(q[0], q[1]))))
+		var v := minf(gap, want) * 0.78 / want + room * 1.2 - way * 1.1 - absf(wrapf(y - view.yaw, -PI, PI)) * 0.12 - absf(i) * 0.02
 		if v > top: top = v; best = y
 	return wrapf(best, -PI, PI)
 func close_sheet() -> void: if sheet != null: Wx.ping("ui_back", 0.4); sheet.queue_free(); sheet = null; view.talk_yaw = INF; talking = ""; asked = {}
@@ -239,7 +245,7 @@ func _marks() -> void:
 		var s := view.cam.unproject_position(w); var r := clampf(150.0 / far, 11.0, 21.0); Ink.disc(over, s + Vector2(1.5, 2.5), r, Color(0, 0, 0, 0.25 * al)); Ink.disc(over, s, r, Color(Kit.INK, 0.82 * al)); Wx.icon(over, q[2], s, r * 0.66, al)
 func _process(dt: float) -> void:
 	if view == null: return
-	dt = minf(dt, 0.1); clock += dt; hint_t += dt; _crew_step(dt); scene.step(dt, me().pos); for l: Array in lods: l[0].step(view.cam.position.distance_to(l[1].position + Vector3.UP)); var p := view.chars[0].position; var ball := run.sim.ball.pos; view.walker().eye = Vector3.INF if with_ball else ball if ball.distance_to(p) < 5.0 else _other_eyes() if talking != "" or _crew_far() < 5.0 else p + Vector3(sin(me().face), 0, cos(me().face)) * 6.0 + Vector3(0, 1.6, 0)
+	dt = minf(dt, 0.1); clock += dt; hint_t += dt; _crew_step(dt); scene.step(dt, me().pos, me().vel.length(), street); for l: Array in lods: l[0].step(view.cam.position.distance_to(l[1].position + Vector3.UP)); var p := view.chars[0].position; var ball := run.sim.ball.pos; view.walker().eye = Vector3.INF if with_ball else ball if ball.distance_to(p) < 5.0 else _other_eyes() if talking != "" or _crew_far() < 5.0 else p + Vector3(sin(me().face), 0, cos(me().face)) * 6.0 + Vector3(0, 1.6, 0)
 	var n := near(); pad.word = n.get("word", ""); pad.icon = n.get("icon", ""); pad.thumbs = device == "touch"; pad.key = ({"keys": "F" if with_ball else "Space", "pad": "↓" if with_ball else "A"} as Dictionary).get(device, ""); touch.visible = with_ball and device == "touch"
 	var j := Vector2(Input.get_joy_axis(0, JOY_AXIS_RIGHT_X), Input.get_joy_axis(0, JOY_AXIS_RIGHT_Y)); var t := Vector2(float(_key(KEY_E)) - float(_key(KEY_Q)), 0.0); if j.length() > 0.2 and not with_ball: t += j * Vector2(1.0, 0.6)
 	if t != Vector2.ZERO: view.turn(t * dt * 2.6)

@@ -9,6 +9,6 @@ void vertex() { vec3 c = COLOR.rgb; col = mix(pow((c + vec3(0.055)) / 1.055, vec
 void fragment() {
 	float d = length(VERTEX), a;
 	if (UV.x < -1.5) { float s = fract(-UV.x * 0.9 + UV.y * 0.55); a = 0.13 + 0.22 * smoothstep(0.30, 0.33, s) * (1.0 - smoothstep(0.44, 0.47, s)) + 0.16 * smoothstep(0.52, 0.54, s) * (1.0 - smoothstep(0.58, 0.60, s)); }
-	else a = texture(chain, UV).a * net * smoothstep(0.7, 3.0, d);
+	else a = texture(chain, UV).a * net * smoothstep(1.0, 4.4, d);
 	ALBEDO = col; ALPHA = a;
 }

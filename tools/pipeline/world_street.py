@@ -2,7 +2,7 @@
 South of the court lies a square paved in waves, west of it a row of houses over a deep arcade with shops, east a road with a bus stop, and behind the square the football cage of the old ground with Guia Hill beyond.
 The court was baked without what its match cameras never see; walking round it one sees all of it, so the missing faces are baked here as well.
 Writes game/assets/world/street_tapseac.{stg,json} and its pictures. Usage: world_street.py raw | world_street.py cull <pictures of world_cull.gd> (world_street.sh does both)"""
-import json, os, sys, hashlib, numpy as np
+import zlib, json, os, sys, hashlib, numpy as np
 from PIL import Image
 import env as E, tapseac as T, back as B, folk, world_shops as P, world_art as A
 from world_lib import Mesh, write, OUT, D
@@ -217,6 +217,7 @@ def raw():
     pal = ['#cdb9a2', '#a9b3ad', '#d3c9b4', '#c9b0a0']; [(lambda k: m.move(k, -L, (27.5, 0, z)))(T.flats(E, m, w, f, h(pal[i]), r, f)) for i, (z, w, f) in enumerate(((33., 14., 5), (47.6, 13., 6), (62., 14., 4)))]
     k = T.flats(E, m, 13., 5, h(pal[1]), r, 5); m.move(k, L, (-31, 0, 20)); m.move(flank(m, S, -7.4, -.6, 17.8, 0, h(pal[0]), r), np.pi, (27.5, 0, 26.0)); m.move(flank(m, S, -7.4, -.6, 17.8, 0, h(pal[0]), r), 0, (35.2, 0, 40.0))
     x0, x1, y0, y1 = 20.75, 28.35, 1.35, 8.95; c = h(WHITE); [m.box((a, b, 14.9), (d, e, 15.12), c, 'xXyYZ') for a, b, d, e in ((x0 - .16, y0 - .16, x1 + .16, y0), (x0 - .16, y1, x1 + .16, y1 + .16), (x0 - .16, y0, x0, y1), (x1, y0, x1 + .16, y1))]; E.sign(S, G['wall'], (x0, y0, 15.05), (x1, y0, 15.05), (x1, y1, 15.05), (x0, y1, 15.05))          # the tile wall on the side of the school
+    [E.sign(S, P.front_uv(k), (27.44, .05, z - 1.45), (27.44, .05, z + 1.45), (27.44, 2.95, z + 1.45), (27.44, 2.95, z - 1.45)) for k, z in (('shutter', 28.2), ('noodles', 31.6), ('door', 35.), ('store', 38.4), ('shoes', 43.0), ('shutter', 46.4), ('paper', 49.8), ('tea', 57.2), ('bikes', 60.8))]          # shops across the road
     # what stands in the square
     lamps = [(-15.2, 21.2), (-15.2, 35.2), (15.2, 21.2), (15.2, 35.2), (-5., 36.0), (5., 36.0), (15.6, 47.), (-15.2, 52.)]; [lamp(m, *p) for p in lamps]; kiosk(m, S, 9.6, 25.2); chess(m, S, G['board'], -11.0, 24.2)
     for i, (x, z, H, R, d) in enumerate(((-9.6, 31.4, 6.4, 3.3, .85), (15.4, 40.6, 6.0, 2.8, .55), (-14.6, 38.2, 4.9, 2.0, .45), (15.6, 53.6, 6.2, 2.8, .5))): k = len(V.v); T.banyan(E, V, x, z, H, R, r, d); V.tag(k, E.TREE, i * .31 + .1, lambda v: v[:, 1] / 9, (x, 0, z)); stand(x, z, .7, 4); i or ring_bench(m, x, z)
@@ -251,13 +252,14 @@ def raw():
 def pictures(pl):
     S = Image.new('RGB', (ATLAS, ATLAS), '#8a8072'); f = P.fronts().resize((2048, 1024), Image.LANCZOS); S.paste(f, (0, 0)); t = pl.sg.im.crop((0, 0, 1024, 1024)).convert('RGBA'); S.paste(t, (0, 1024), t); S.paste(A.tile_wall(), (1024, 1024)); S.save(OUT + NAME + '_signs.jpg', quality=88)
     w = P.waves(); w.save(OUT + 'floor_waves.jpg', quality=84); P.tiles().save(OUT + 'floor_tiles.jpg', quality=84); P.pitch().save(OUT + 'floor_pitch.jpg', quality=86)
-def cull(pipe, W=1024):                                                  # takes the triangles away that no picture shows; both halves of a wall stay or none
+def cull(pics, W=1024):                                                  # takes the triangles away that no picture shows; both halves of a wall stay or none
     p = OUT + NAME + '.stg'; H, b = E.load(p); k = W * W * 3; shots = 0
-    with open(pipe, 'rb') as f:
+    with open(pics, 'rb') as f:
         first = json.loads(f.readline()); seen = np.zeros(first['end'] + 1, bool)
         while True:
-            q = f.read(k)
-            if len(q) < k: break
+            q = f.read(4); assert len(q) == 4, 'the pictures stopped half way: nothing is taken away'; z = int.from_bytes(q, 'little')
+            if not z: break
+            q = zlib.decompress(f.read(z)); assert len(q) == k
             q = np.frombuffer(q, 'u1').reshape(-1, 3); q = q[q[:, 0] > 100].astype('i4'); d = (q - 128) >> 1; assert not ((q - 128) & 1).any(), 'a colour between two numbers'; c = d[:, 0] | d[:, 1] << 6 | d[:, 2] << 12; assert not len(c) or c.max() < first['end'], 'a colour that is no triangle'; seen[c] = True; shots += 1
     assert shots > 500 and seen[first['floor_paving']:first['floor_paving'] + 2].all() and seen.sum() > 5000, 'the ground is not where it should be'
     out = bytearray(); was = {}; W_ = {'v': ('<f4', 3), 'n': ('<f4', 3), 'uv': ('<f4', 2), 'uv2': ('<f4', 2), 'x': ('<f4', 0), 'c': ('u1', 4)}
