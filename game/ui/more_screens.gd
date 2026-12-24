@@ -117,10 +117,10 @@ func _s_challenges() -> void:
 	head(Tx.s("menu.challenges")); var a := area(); var w := minf((a.size.x - 20) / 3.0, 430.0); lab(Tx.s("chal.hint", [Career.stars()]), a.position + Vector2(24, 66), 20, Kit.GOLD)
 	for i in Career.CHALLENGES.size():
 		var c: Dictionary = Career.CHALLENGES[i]; var ok: bool = SaveGame.data.challenges.has(c.id); var b := btn(("★ " if ok else "") + Career.challenge_title(c), a.position + Vector2(16 + (i % 3) * w, 112 + (i / 3) * 104), func() -> void: pass, Vector2(w - 14, 90), Career.challenge_text(c), Kit.TEAL if ok else Kit.INK); b.fsize = 25
-	first = null; var gifts := []
-	for k: String in Career.COURT_NEED: if Career.COURT_NEED[k] > 0: gifts.append("%s ★%d" % [Tx.s("court." + k), Career.COURT_NEED[k]])
-	for b in Career.BALLS: if b.need > 0: gifts.append("%s ★%d" % [Tx.s("ball." + b.id), b.need])
-	lab(Tx.s("chal.unlock", [Tx.s("gap").join(gifts)]), Vector2(a.position.x + 24, a.end.y - 34), 19)
+	first = null; var courts := []; var balls := []          # two lines: with five courts one is too long in English
+	for k: String in Career.COURT_NEED: if Career.COURT_NEED[k] > 0: courts.append("%s ★%d" % [Tx.s("court." + k), Career.COURT_NEED[k]])
+	for b in Career.BALLS: if b.need > 0: balls.append("%s ★%d" % [Tx.s("ball." + b.id), b.need])
+	lab(Tx.s("chal.unlock", [Tx.s("gap").join(courts)]), Vector2(a.position.x + 24, a.end.y - 60), 19); lab(Tx.s("gap").join(balls), Vector2(a.position.x + 24, a.end.y - 34), 19)
 
 func _s_clip() -> void:
 	var a := area(); lab(Tx.s("clip.of", [Tx.s("tape.title") if main.show_ret == "tape" else Tx.s("clips.title"), ctx.i + 1, ctx.n]) if ctx.n > 1 or main.show_ret == "tape" else Tx.s("clips.last"), Vector2(a.position.x + 10, a.position.y - 4), 26, Kit.GOLD, Kit.bold); lab(ctx.name + Tx.s("gap") + ctx.t, Vector2(a.position.x + 10, a.end.y - 40), 26, Kit.MIST, Kit.bold); var b := btn(Tx.s("clip.skip"), Vector2(a.end.x - 130, a.end.y - 43), main.end_highlights, Vector2(126, 42)); b.fsize = 20
