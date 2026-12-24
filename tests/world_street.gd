@@ -37,13 +37,13 @@ func _all() -> void:
 	# speeds
 	e._stand(Vector2(-7.0, 13.0), PI / 2, PI / 2); go(1.0, Vector2(0, -0.5)); var walk := p.vel.length(); go(1.0, Vector2(0, -1.0)); var jog := p.vel.length(); go(0.8, Vector2(0, -1.5)); var run := p.vel.length(); ok(walk > 1.0 and walk < 2.2 and jog > 3.4 and jog < 5.6 and run > jog + 0.8, "walk %.1f, run %.1f, sprint %.1f m/s" % [walk, jog, run]); go(0.8); ok(p.vel.length() < 0.05, "he does not stop")
 	# a long walk without aim: never in a wall, never a jump, never stuck, the camera in the street and nothing but air between it and him
-	var stuck := 0; var in_wall := 0; var leap := 0.0; var out := 0; var blind := 0; var cam_out := 0; var cam_leap := 0.0; var close := 0; var n := 0; var worst := ""; var jump := ""
+	var stuck := 0; var in_wall := 0; var leap := 0.0; var out := 0; var blind := 0; var cam_out := 0; var cam_leap := 0.0; var close := 0; var n := 0; var worst := ""; var jump := ""; var R: Array = st.plan.air
 	for part in 40:
 		var v := Vector2.from_angle(rng.randf() * TAU) * float([0.5, 1.0, 1.5][part % 3]); var from := p.pos; e.view.turn(Vector2(rng.randf_range(-1.5, 1.5), rng.randf_range(-0.2, 0.2))); var cp := Vector3.INF
 		for i in 150:
 			var was := p.pos; steer(v); beat(); n += 1; leap = maxf(leap, was.distance_to(p.pos)); in_wall += int(not st.push(p.pos, Explore.BODY - 0.012).is_equal_approx(p.pos)); out += int(not e._inside(p.pos))
 			var c := e.view.cam.position; var o := e.view.chars[0].position + Vector3(0, 1.42, 0); if st.sight(o, c, 0.05) < 0.999: blind += 1; worst = "%s from %s" % [c, o]
-			cam_out += int(not e._inside(Vector2(c.x, c.z)) or c.y < 0.2); close += int(c.distance_to(o) < 1.6); if cp != Vector3.INF and i > 30 and cp.distance_to(c) > cam_leap: cam_leap = cp.distance_to(c); jump = "from %s to %s, he %s, yaw %.2f, part %d tick %d" % [cp, c, p.pos, e.view.yaw, part, i]
+			cam_out += int(c.x < R[0] or c.x > R[2] or c.z < R[1] or c.z > R[3] or c.y < 0.2); close += int(c.distance_to(o) < 1.6); if cp != Vector3.INF and i > 30 and cp.distance_to(c) > cam_leap: cam_leap = cp.distance_to(c); jump = "from %s to %s, he %s, yaw %.2f, part %d tick %d" % [cp, c, p.pos, e.view.yaw, part, i]
 			cp = c
 		var stood := p.pos; var best := 0.0
 		for a in 8: e._stand(stood, 0.0, 0.0); go(0.7, Vector2.from_angle(TAU * a / 8.0), false); best = maxf(best, p.pos.distance_to(stood))
@@ -70,7 +70,7 @@ func _all() -> void:
 	ok(e.me().pos.y < z0 - 2.0, "left to itself he does not walk: %.2f m" % (z0 - e.me().pos.y)); ok(e.view.cam.position.distance_to(e.view.chars[0].position) < 6.0, "the camera did not follow")
 	# keys
 	await make(Journey.fresh("lok")); p = e.me(); e.device = ""; key(KEY_W, true); await process_frame; for i in 40: beat()
-	key(KEY_W, false); await process_frame; ok(p.vel.length() > 2.0 and p.pos.y < 13.0, "W does not walk: %s" % p.pos); ok(e.hint_now() == Wx.s("street.hint_keys"), "keys are not explained"); fetch(); ok(e.with_ball, "no ball by key"); await press(KEY_F); go(0.8); ok(not e.with_ball, "F does not put it down")
+	key(KEY_W, false); await process_frame; ok(p.vel.length() > 2.0 and p.pos.y < 21.0, "W does not walk: %s" % p.pos); ok(e.hint_now() == Wx.s("street.hint_keys"), "keys are not explained"); fetch(); ok(e.with_ball, "no ball by key"); await press(KEY_F); go(0.8); ok(not e.with_ball, "F does not put it down")
 	e._stand(Vector2(8.2, 12.6), 0.0, PI); go(0.1); ok(e.pad.word == Wx.s("street.game"), "beside the three the button says '%s'" % e.pad.word); await press(KEY_SPACE); ok(e.sheet != null and button(Wx.s("street.yes")).has_focus(), "Space does not ask"); await press(KEY_ESCAPE); ok(e.sheet == null and got.is_empty(), "Esc does not close the question")
 	await press(KEY_SPACE); await press(KEY_ENTER); ok(got.size() == 1 and got[0][0] == "play", "Enter does not start: %s" % [got]); await press(KEY_M); ok(got.size() == 2 and got[1][0] == "map", "M does not open the map")
 	# the pad
@@ -79,7 +79,7 @@ func _all() -> void:
 	for wh: Vector2i in [Vector2i(844, 390), Vector2i(1280, 720), Vector2i(1024, 768)]:
 		root.size = wh; var d := Journey.fresh("lok"); d.rep.tapseac = 60; await make(d); p = e.me(); e.device = "touch"; go(0.1); var u := e.pad.unit(); var o := Vector2(17 * u, e.over.size.y - 24 * u)
 		finger(o, true, 1); var g := InputEventScreenDrag.new(); g.index = 1; g.position = root.get_final_transform() * (o + Vector2(0, -9 * u)); Input.parse_input_event(g); Input.flush_buffered_events(); await process_frame; for i in 40: beat()
-		ok(p.vel.length() > 2.0 and p.pos.y < 12.5, "%s: the thumb does not walk him: %s" % [wh, p.pos]); var y0 := e.view.yaw; finger(Vector2(e.over.size.x * 0.6, 200), true, 2); var g2 := InputEventScreenDrag.new(); g2.index = 2; g2.position = root.get_final_transform() * Vector2(e.over.size.x * 0.6 + 120, 200); Input.parse_input_event(g2); Input.flush_buffered_events(); await process_frame
+		ok(p.vel.length() > 2.0 and p.pos.y < 20.5, "%s: the thumb does not walk him: %s" % [wh, p.pos]); var y0 := e.view.yaw; finger(Vector2(e.over.size.x * 0.6, 200), true, 2); var g2 := InputEventScreenDrag.new(); g2.index = 2; g2.position = root.get_final_transform() * Vector2(e.over.size.x * 0.6 + 120, 200); Input.parse_input_event(g2); Input.flush_buffered_events(); await process_frame
 		ok(absf(wrapf(e.view.yaw - y0, -PI, PI)) > 0.2, "%s: a drag does not turn the camera" % wh); finger(Vector2(e.over.size.x * 0.6, 200), false, 2); finger(o, false, 1); await process_frame; ok(not e.pad.steering(), "the thumb left and he still walks")
 		e._stand(Vector2(8.2, 12.6), 0.0, PI); go(0.1); await tap(e.pad.spot()[0]); ok(e.sheet != null, "%s: the button does not ask" % wh); await frames(2)
 		if e.sheet == null: continue

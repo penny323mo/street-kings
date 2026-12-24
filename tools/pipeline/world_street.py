@@ -98,8 +98,8 @@ def chess(m, S, uv, x, z):                                               # a sto
     c = h('#b9b2a4'); m.cyl((x, 0, z), (x, .10, z), .30, .26, c * .9, 10); m.cyl((x, .10, z), (x, .68, z), .14, .16, c, 9); m.cyl((x, .68, z), (x, .70, z), .30, .50, c * .8, 14); m.cyl((x, .70, z), (x, .78, z), .52, .51, c, 14); m.cyl((x, .78, z), (x, .781, z), .51, .01, c * 1.05, 14)
     E.sign(S, uv, (x - .30, .786, z + .33), (x + .30, .786, z + .33), (x + .30, .786, z - .33), (x - .30, .786, z - .33)); g = np.random.default_rng(6)
     for i in range(13): a, b = g.integers(-4, 5) * .066, g.integers(-5, 5) * .064 + .032; m.cyl((x + a, .787, z + b), (x + a, .81, z + b), .026, .024, h('#e8d2a0'), 7); m.cyl((x + a, .81, z + b), (x + a, .811, z + b), .024, .003, h('#c0392f' if i % 2 else '#2b3a34'), 7)
-    for i in range(4): a = i * L; p, q = x + np.sin(a) * .95, z + np.cos(a) * .95; m.cyl((p, 0, q), (p, .40, q), .15, .20, c * .95, 9); m.cyl((p, .40, q), (p, .44, q), .21, .20, c, 10); m.cyl((p, .44, q), (p, .441, q), .20, .01, c * 1.05, 10); stand(p, q, .22, .5)
-    stand(x, z, .52, .8)
+    for i in range(4): a = i * L; p, q = x + np.sin(a) * .95, z + np.cos(a) * .95; m.cyl((p, 0, q), (p, .40, q), .15, .20, c * .95, 9); m.cyl((p, .40, q), (p, .44, q), .21, .20, c, 10); m.cyl((p, .44, q), (p, .441, q), .20, .01, c * 1.05, 10)
+    stand(x, z, 1.18, .8)          # one thing for the feet: between two stools nobody fits
 def ring_bench(m, x, z, r0=1.15, r1=1.62):                                # stone round a tree, planks on it
     t = np.linspace(0, 2 * np.pi, 25); c = h('#c8c0ae'); up = lambda R, y: [(x + np.cos(a) * R, y, z + np.sin(a) * R) for a in t]; o = np.array([[(np.cos(a), 0, np.sin(a)) for a in t]])
     with m.of(PLASTER): m.sheet(np.array([up(r1 - .06, 0), up(r1 - .06, .36)]), np.vstack([o, o]), c, ao=.3)
@@ -187,7 +187,8 @@ def raw():
     for v in b.v: z = v[:, 2].mean(); v += np.array([0, 0, 39.2 if z < 22 else 34. if z < 60 else 15.], 'f4')
     for v in N.v: v += np.array([0, 0, 39.2], 'f4')
     # what is in the way
-    wall(-32, -9.4, -19.3, 10.6, 9, 1); wall(20.2, -9, 34, 17.4, 11, 1); wall(-34, 58.6, 34, 61, 4.3, 1); wall(-40, -9, 40, -7.35, 1.1); wall(-13.3, -7.4, 13.3, -7.0, 4.3); wall(13.0, -7.4, 13.4, 12.35, 4.3); wall(-10.2, -7.4, -9.8, 12.85, 4.3); wall(-8.45, -6.9, 8.45, -4.2, 1.3); wall(10.35, -2.1, 13.2, 9.3, 1.3); wall(17.45, 17.1, 40, 60, 1.); wall(27.4, 24.5, 40, 70, 20, 1); [stand(*p, 4.) for p in ((-14.5, -5.6, .62), (16.3, -5.4, .62), (-14.1, 6.5, .62), (17.1, 10.5, .62), (-11.6, -6.1, .72), (11.9, -6.1, .72))]; stand(0., -2.2, .24, 3.4)
+    wall(-32, -9.4, -19.3, 10.6, 9, 1); wall(20.2, -9, 34, 17.4, 11, 1); wall(-34, 58.6, 34, 61, 4.3, 1); wall(-40, -9, 40, -7.35, 1.1); wall(-13.3, -7.4, 13.3, -7.0, 4.3); wall(13.0, -7.4, 13.4, 12.35, 4.3); wall(-10.2, -7.4, -9.8, 12.85, 4.3); wall(-8.45, -7.4, 8.45, -4.2, 1.3); wall(10.35, -2.1, 13.2, 9.3, 1.3); wall(17.45, 17.1, 40, 60, 1.); wall(27.4, 24.5, 40, 70, 20, 1); [stand(*p, 4.) for p in ((-14.5, -5.6, .62), (16.3, -5.4, .62), (-14.1, 6.5, .62), (17.1, 10.5, .62), (-11.6, -6.1, .72), (11.9, -6.1, .72))]; stand(0., -2.2, .24, 3.4)
+    wall(-12.4, -7.4, -10.8, -6.1, 4.); wall(11.1, -7.4, 12.7, -6.1, 4.); [wall(-19.8, z - .3, x, z + .3, 1.7) for x, z in ((-18.9, 17.6), (-18.6, 27.6))]          # no gap that is narrower than he is
     P0 = [(-11.0, 0, 23.25, 0., True, 'elder'), (-8.3, .02, 30.55, 2.5, True, 'student'), (-8.0, .02, 31.9, 1.6, True, 'teen'), (-10.9, .02, 32.5, -1.0, True, 'clerk'), (15.9, 0, 28.7, L, True, 'office' if 0 else 'worker'), (16.3, 0, 32.0, L, False, 'office'), (11.6, 0, 26.6, -2.2, False, 'visitor'), (-18.9, 0, 17.6, -1.2, False, 'mum'), (-18.6, 0, 27.6, -1.9, False, 'capman'), (-14.9, 0, 40.8, .8, False, 'girl')]
     C2 = Mesh(TH); n = people(C, [p for p in P0 if p[0] < 0], 12, False) + people(C2, [p for p in P0 if p[0] >= 0], 13, False); [stand(p[0], p[2], .3, 1.7) for p in P0 if not p[4]]
     for k, who, sit in (('keeper', 'grandpa', False), ('auntie', 'auntie', False), ('uncle', 'uncle', True), ('kid', 'lad', False)): SPOT[k] = Mesh(TH); n += people(SPOT[k], [(0, 0, 0, 0., sit, who)], 40 + len(k), True)

@@ -3,7 +3,8 @@ extends RefCounted
 ## What stands in the way in a street, seen from above, in metres: walls that also stop the camera, and small things that only stop the feet. Pure data and geometry; Explore asks it every tick.
 ## The list is baked together with the houses (tools/pipeline/world_street.py -> assets/world/street_<place>.json): box [x0, z0, x1, z1, from, up to, stops the camera], round [x, z, radius, height]
 const PLAN := {"tapseac": {
-	"area": [-19.6, -7.3, 20.2, 58.5],
+	"area": [-19.6, -7.2, 20.2, 58.5],
+	"air": [-19.7, -11.5, 27.4, 58.6],                                                                                            # where the camera may be: also over the avenue and the road
 	"spawn": {"": [2.2, 21.6, PI], "court": [2.2, 13.4, PI], "bus": [14.6, 29.6, -PI / 2], "cage": [0.0, 37.0, 0.0]},
 	"crew": [[8.9, 10.9, 0.3], [9.9, 10.5, -0.4], [10.6, 11.4, -1.3]],                                                             # the three who wait for a game: x, z, which way they look
 	"bus": [16.4, 29.6],
