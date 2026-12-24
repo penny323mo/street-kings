@@ -33,7 +33,7 @@ func _go() -> void:
 	await press("澳門街場"); ok(main.screens.current == "world", "W1 the choice of character"); await press("橘 美嘉"); await press("出發")
 	ok(main.map != null and main.map.who == "mika" and main.screens.current == "none" and not main.demo, "W1 the map is on the screen"); ok(main.run == null and not main.touch.visible and not main.hud.visible, "W1 and nothing of a match")
 	main._page_hidden([]); main.pause(); ok(not main.paused, "W1 the map does not pause")
-	ok(_find(main.map, "四處走走") == null, "W1 no button for a street that does not exist yet"); await press("開波：籃球", main.map)
+	ok(_find(main.map, "四處走走") != null, "W1 there is a street to walk in"); await press("開波：籃球", main.map)
 	ok(main.map == null and main.run != null and main.cfg.court == "macau" and main.run.sim.players[0].data.id == "mika" and main.run.sim.target == 11, "W1 the match of that place", str(main.cfg)); main.pause(); await frames(1); ok(main.paused and main.screens.current == "pause", "W1 a match pauses"); main.leave(); await frames()
 	ok(main.map != null and main.map.who == "mika" and Journey.rep(SaveGame.data.world.by.mika, "tapseac") == 0, "W1 leaving goes back to the map and brings nothing"); await press("開波：籃球", main.map); await win()
 	var j: Dictionary = SaveGame.data.world.by.mika; ok(Journey.rep(j, "tapseac") >= 20, "W1 a win brings reputation", str(j.rep)); ok("塔石球場" in texts() and "松山天台" in texts(), "W1 the result tells it and names the new place", texts()); await press("返回地圖"); ok(main.map != null, "W1 back to the map"); ok(Journey.is_open(j, "guia"), "W1 the roof is open")
