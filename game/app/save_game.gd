@@ -4,10 +4,11 @@ const VERSION := 3                         # 1: up to 1.0.0-rc.1. 2: two languag
 const COPIES := ["", ".bak", ".bak2"]      # newest first
 const DEFAULTS := {
 	"settings": {"music": 0.7, "sfx": 0.9, "shake": 1.0, "timing": true, "offset_ms": 0.0, "ball": "classic", "touch_size": 1.0, "touch_alpha": 0.55, "flip": false, "quality": 1, "auto_quality": true, "fps": false, "text": 1.0, "level": 1, "binds": {}, "assist": false, "fx": true, "lang": "zh"},
-	"last": {"mode": 3, "me": "lok", "mates": [], "court": "macau", "time": 180, "target": 21, "off": 0, "def": 0, "std": false, "house": ""},
+	"last": {"mode": 3, "me": "lok", "mates": [], "court": "macau", "time": 180, "target": 21, "off": 0, "def": 0, "std": false, "house": "", "sport": "basketball"},
 	"flags": {"tutorial": false, "guard": false},
 	"totals": {"games": 0, "wins": 0, "pts": 0, "fgm": 0, "fga": 0, "tpm": 0, "tpa": 0, "reb": 0, "ast": 0, "stl": 0, "blk": 0, "tov": 0, "dunk": 0, "perfect": 0, "best_pts": 0, "streak": 0, "best_streak": 0, "row_won": 0, "row_lost": 0, "row_level": 0},
 	"chars": {}, "career": {}, "htc": {"best": 0}, "chem": {}, "challenges": {}, "mine": {},
+	"fb": {},                                 # football, a part of its own (CR-057): FbCareer fills and mends it
 	"world": {"me": "", "by": {}}}               # the map of Macau: who walked last, and one Journey for every character (CR-050)
 static var path := "user://save.json"
 static var data: Dictionary = DEFAULTS.duplicate(true)
@@ -40,7 +41,14 @@ static func decode(s: String) -> Dictionary:
 	if String(o.body).sha256_text() != o.sum: return {"ok": false, "why": "CHECKSUM"}
 	var b := JSON.new()
 	if b.parse(o.body) != OK or not b.data is Dictionary: return {"ok": false, "why": "PARSE"}
-	return {"ok": true, "data": legal(merge(DEFAULTS, migrate(b.data, int(o.v))))}
+	return {"ok": true, "data": _carry(legal(merge(DEFAULTS, migrate(b.data, int(o.v)))), b.data)}
+## Whole parts this version does not know, such as the football of a later one, are never read here but go back into the file as they came: who returns to an older version loses nothing (CR-057).
+static func _carry(d: Dictionary, raw: Dictionary) -> Dictionary:
+	var n := 0
+	for k: Variant in raw:
+		if DEFAULTS.has(k) or not raw[k] is Dictionary or String(k).length() > 16 or n >= 4 or JSON.stringify(raw[k]).length() > 1 << 16: continue
+		d[k] = raw[k]; n += 1
+	return d
 
 ## Brings the content of an older save up to date, one version at a time. A new version adds one step here and never changes the earlier ones.
 static func migrate(d: Dictionary, from: int) -> Dictionary:
@@ -65,6 +73,7 @@ static func legal(d: Dictionary) -> Dictionary:
 	if not l.me in ids or l.me == MyPlayer.ID and not d.mine.get("made", false): l.me = z.last.me
 	if not Career.COURT_NEED.has(l.court): l.court = z.last.court
 	if not l.house in Hype.HOUSE: l.house = ""
+	if not l.sport in ["basketball", "football"]: l.sport = z.last.sport
 	var seen := [l.me]
 	for m: Variant in l.mates: if m is String and m in ids and m != MyPlayer.ID and not m in seen: seen.append(m)
 	if seen.size() != l.mates.size() + 1 or seen.size() > 3: l.mates = []
@@ -72,6 +81,7 @@ static func legal(d: Dictionary) -> Dictionary:
 	if not _in(d.htc.best, 0, 1e6): d.htc.best = 0
 	var by := {}; for k: Variant in d.world.by: if k in ids and (k != MyPlayer.ID or d.mine.get("made", false)): by[k] = Journey.mend(d.world.by[k], k); by[k].who = k
 	d.world = {"me": d.world.me if by.has(d.world.me) else "", "by": by}
+	if not d.fb.is_empty(): d.fb = FbCareer.mend(d.fb, ids.filter(func(i: String) -> bool: return i != MyPlayer.ID or d.mine.get("made", false)))
 	d.career = _known(d.career, func(k: String) -> bool: return k.is_valid_int() and str(int(k)) == k and int(k) >= 0 and int(k) < Career.STAGES.size(), 0, 3)
 	d.challenges = _known(d.challenges, func(k: String) -> bool: return Career.CHALLENGES.any(func(c: Dictionary) -> bool: return c.id == k), 1, 1)
 	d.chem = _known(d.chem, func(k: String) -> bool: var p := k.split("+"); return p.size() == 2 and p[0] in ids and p[1] in ids and p[0] < p[1], 0, 99)

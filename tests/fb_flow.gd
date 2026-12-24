@@ -17,14 +17,15 @@ func _find(n: Node, l: String) -> SlantButton:
 func press(l: String, from: Node = null) -> void:
 	var b := _find(from if from else main.screens, l); ok(b != null and not b.disabled, "button " + l, main.screens.current)
 	if b: b.pressed.emit(); await frames()
-func play_out() -> void:
-	var r := main.fb.run; r.human = -1; r.sim.clock = minf(r.sim.clock, 20.0); var n := 0
+func play_out(mine := false) -> void:
+	var r := main.fb.run; var who := r.human; r.human = -1; r.sim.clock = minf(r.sim.clock, 20.0); var n := 0
 	while r.sim.phase != FbSim.Phase.OVER and n < 60 * 60 * 6: r.hold = 0; r.tick(); n += 1
+	if mine: r.human = who
 	r.tick(); ok(r.sim.phase == FbSim.Phase.OVER, "F1 the match ends", str(n)); main.fb.over_t = 4.1; await frames(); ok(main.screens.current == "fb_results", "F1 results appear", main.screens.current)
 func finger(b: String, down: bool, id := -3) -> void:
 	var e := InputEventScreenTouch.new(); e.index = id; e.pressed = down; e.position = main.fb.touch.spots()[b][0]; main.fb.touch._input(e)
 func _go() -> void:
-	ok(SportFlags.football(), "football is on in a debug run"); main = Main.new(); root.add_child(main); await frames(); SaveGame.data.flags.tutorial = true; main.screens.go("menu"); await frames(); await press(FbText.s("menu")); ok(main.screens.current == "fb_setup", "F1 the choice"); await press(FbText.s("setup.start"))
+	ok(SportFlags.football(), "football is on in a debug run"); main = Main.new(); root.add_child(main); await frames(); SaveGame.data.flags.tutorial = true; main.screens.go("menu"); await frames(); await press(FbText.s("menu")); ok(main.screens.current == "fb_hub", "F1 the football page"); await press(FbText.s("hub.quick")); ok(main.screens.current == "fb_setup", "F1 the choice"); await press(FbText.s("setup.start"))
 	ok(main.fb != null and main.run == null and not main.hud.visible and not main.touch.visible, "F1 a football match and nothing of basketball"); var s := main.fb.run.sim; ok(s.players.size() == 6 and s.players[0].data.id == SaveGame.data.last.me, "F1 six players, mine first")
 	main.pause(); await frames(1); ok(main.paused and main.screens.current == "pause", "F1 it pauses"); var t := s.tick; await frames(4); ok(s.tick == t, "F1 and stands still"); main.resume(); await frames(); ok(not main.paused and main.screens.current == "none", "F1 it goes on")
 	# buttons
@@ -39,4 +40,18 @@ func _go() -> void:
 	s.owner = -1; main.fb.run.set_physics_process(true); await play_out(); await press(FbText.s("again")); ok(main.fb != null and main.fb.run.sim.score == [0, 0], "F1 again from the start"); main.pause(); await frames(1); main.leave(); await frames(); ok(main.fb == null and main.demo and main.screens.current == "menu", "F1 out of the pause menu")
 	main.screens.quick(); await frames(); ok(main.fb == null and main.run != null and main.hud.visible, "F2 a basketball match afterwards"); ok(Engine.time_scale == 1.0, "F2 at the ordinary speed"); main.to_menu(); await frames()
 	var c := Journey.cfg(Journey.of(SaveGame.data.world, "lok"), "areia", "football"); ok(c.pitch == "areia" and Places.built("areia", "football"), "F4 the ground is built"); main.start_match(c); await frames(); ok(main.fb != null, "F4 the map starts a football match"); await play_out(); ok(Journey.rep(SaveGame.data.world.by.lok, "areia") > 0, "F4 it brings reputation", str(SaveGame.data.world)); await press(Tx.s("res.map")); ok(main.map != null and main.map.who == "lok", "F4 back to the map")
-	print("fb_flow: %d checks, %d failed" % [done, fails]); _wipe(); quit(int(fails > 0))
+	await _league(); print("fb_flow: %d checks, %d failed" % [done, fails]); _wipe(); quit(int(fails > 0))
+## F6 a whole season through the screens: start, play, table, next, given up; a match one leaves does not count; the pages of growth, feats and records.
+func _league() -> void:
+	SaveGame.store(); SaveGame.load_all(); main.to_menu(); await frames(); await press(FbText.s("menu")); var before: Dictionary = SaveGame.data.duplicate(true); var g0: int = FbCareer.d().totals.games; await press(FbText.s("hub.league")); ok(main.screens.current == "fb_league" and FbCareer.d().season.is_empty(), "F6 the league")
+	var shut := _find(main.screens, FbCareer.district(1)); ok(shut != null and shut.disabled, "F6 the second district is closed"); await press(FbText.s("lg.start")); ok(not FbCareer.d().season.is_empty() and FbCareer.d().season.me == SaveGame.data.last.me, "F6 a season begins"); await press(FbText.s("setup.start")); ok(main.fb != null and main.cfg.kind == "league", "F6 the first match"); var c: Dictionary = main.cfg
+	main.leave(); await frames(); ok(int(FbCareer.d().season.round) == 0 and FbCareer.d().totals.games == g0, "F6 a match one leaves counts for nothing"); main.screens.go("fb_league"); await frames(); await press(FbText.s("setup.start")); ok(main.cfg.away == c.away and main.cfg.home == c.home, "F6 and is there again, the same")
+	var n := 0
+	while not FbCareer.d().season.is_empty() and n < 4:
+		await play_out(true); n += 1; ok(FbCareer.d().totals.games == g0 + n, "F6 it counts once", str(FbCareer.d().totals.games)); var kept: Dictionary = SaveGame.data.fb.duplicate(true); SaveGame.load_all(); ok(JSON.stringify(kept, "", true) == JSON.stringify(SaveGame.data.fb, "", true), "F6 and is in the file"); await press(FbText.s("lg.back")); ok(main.screens.current == "fb_league", "F6 back to the table")
+		if not FbCareer.d().season.is_empty(): await press(FbText.s("setup.start"))
+	ok(n >= 3 and FbCareer.d().past.size() == 1, "F6 a season comes to its end", str(n)); await press(FbText.s("lg.start")); await press(FbText.s("lg.quit")); ok(not FbCareer.d().season.is_empty(), "F6 one press does not give up"); await press(FbText.s("lg.sure")); ok(FbCareer.d().season.is_empty() and FbCareer.d().past.size() == 1, "F6 two do")
+	main.screens.back(); await frames(); ok(main.screens.current == "fb_hub", "F6 back to the football page"); await press(FbText.s("hub.chars")); var id: String = main.screens.who; var pts: int = FbCareer.sheet(id).points; var pace: int = FbCareer.rated(id).fb.pace; await press(FbText.s("grow.pace")); ok(FbCareer.sheet(id).points == pts - 1 and FbCareer.rated(id).fb.pace == pace + 1, "F6 one point, one better", "%s %d" % [id, pts])
+	for k: String in ["hub.feats", "hub.records"]: main.screens.go("fb_hub"); await frames(); await press(FbText.s(k)); ok(main.screens.current == {"hub.feats": "fb_feats", "hub.records": "fb_records"}[k], "F6 " + k)
+	for k: String in before: if not k in ["fb", "last", "settings"]: ok(through(before[k]) == through(SaveGame.data[k]), "F6 a football season leaves basketball alone", k + through(before[k]).left(700) + "  NOW  " + through(SaveGame.data[k]).left(700))
+func through(v: Variant) -> String: return JSON.stringify(JSON.parse_string(JSON.stringify(v)), "", true)          # as a file would hold it: every number a float

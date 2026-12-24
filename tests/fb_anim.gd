@@ -10,7 +10,7 @@ extends SceneTree
 ##   A6 nothing snaps: no joint of the trunk or the arms turns more than 32 degrees in one frame, the hips do not jump more than 5 cm against the body (going down in a slide, a fall or a bicycle kick, and getting up: 9 cm, which is a body falling at 5.4 m/s)
 var bad := 0; var S := {}; var worst := {}; var log_ := false; var why := false
 func ok(c: bool, n: String, s: String) -> void: print("%s %s  %s" % ["PASS" if c else "FAIL", n, s]); bad += int(not c)
-var by := {}; var act_ := ""; const LIM := {"slip": 14.0, "quick": 0.3, "strike": 22.0, "kneel": 0.5, "trail": 0.5, "in_floor": 1.5, "in_ball": 2.0, "shins": 2.0, "snap": 32.0, "hips": 5.0, "hips_down": 9.0}          # frames over the limit, by what he was doing
+var by := {}; var act_ := ""; const LIM := {"slip": 14.0, "quick": 0.3, "strike": 22.0, "kneel": 0.5, "trail": 0.5, "in_floor": 1.5, "in_ball": 2.0, "shins": 2.0, "snap": 32.0, "hips": 5.0, "hips_down": 9.0, "float": 9.5}          # frames over the limit, by what he was doing
 func put(k: String, v: float, who: String) -> void:
 	if LIM.has(k) and v > LIM[k]: var b: Dictionary = by.get(k, {}); b[act_] = int(b.get(act_, 0)) + 1; by[k] = b
 	if not S.has(k): S[k] = PackedFloat32Array(); worst[k] = [-1e9, ""]
@@ -27,7 +27,7 @@ static func over(v: float, lo: float, hi: float) -> float: return maxf(maxf(lo -
 static func turned(u: Vector3, bend: Vector3) -> float: return rad_to_deg(((Quaternion(Vector3.DOWN, u) if u.y < 0.999 else Quaternion(Vector3.RIGHT, PI)) * Vector3(0, 0, 1)).signed_angle_to(bend, u))
 static func twist(q: Quaternion, axis: Vector3) -> float: return rad_to_deg(wrapf(2.0 * atan2(Vector3(q.x, q.y, q.z).dot(axis), q.w), -PI, PI))
 
-var was := {}; var cuts := 0
+var was := {}; var cuts := 0; var hang := {}          # pictures in a row without a foot on the floor
 func look(an: FbAnimator, p: FbPlayer, bp: Vector3, tag: String) -> void:
 	var g := an.g; var gp := an.gp; var hs := an.model.height / 1.85; var A: Array = FbPlayer.Act.keys(); var act: String = A[p.act]; var who := "%s %s %s t%d v%.1f" % [tag, p.data.id, act, p.t, p.vel.length()]; var root_ := Vector3(p.pos.x, p.y, p.pos.y); var down: bool = p.act in [FbPlayer.Act.SLIDE, FbPlayer.Act.FALL, FbPlayer.Act.GETUP, FbPlayer.Act.BICYCLE]
 	if was.has(p.id) and (was[p.id].root as Vector3).distance_to(root_) > 1.0: was.erase(p.id); cuts += 1          # put to another place for a kick-off: a cut, not a movement
@@ -66,6 +66,9 @@ func look(an: FbAnimator, p: FbPlayer, bp: Vector3, tag: String) -> void:
 		var o: Dictionary = was[p.id]
 		for b: int in [1, 2, 4, 6, 7, 10, 11]: var q0: Quaternion = o.g[Animator.PAR[b]].inverse() * o.g[b]; put("snap", rad_to_deg(q0.angle_to(g[Animator.PAR[b]].inverse() * g[b])), who + " bone %d" % b)
 		put("snap_pelvis", rad_to_deg((o.g[0] as Quaternion).angle_to(g[0])), who); put("hips_down" if down or an.pw > 0.0 and an.plan.floor_ else "hips", ((gp[0] - root_) - (o.hips as Vector3)).length() * 100.0, who)
+	# A7 somebody holds him up
+	var sole := 9.0; for k in 2: for q: Vector3 in FbFoot.shape(an.model)[k]: sole = minf(sole, (g[15 if k == 0 else 18] * q).y + gp[15 if k == 0 else 18].y)
+	var hangs: bool = sole > 0.012 and not p.air and not down and not an.plan.on; hang[p.id] = hang.get(p.id, 0) + 1 if hangs else 0; if not down and not p.air: put("float", hang[p.id], who)
 	var feet_ball := []; for k in 2: feet_ball.append(gp[15 if k == 0 else 18] + g[15 if k == 0 else 18] * Vector3(0, -an.model.ankle, Gait.BALL))
 	was[p.id] = {"foot": [gp[15], gp[18]], "ball": feet_ball, "root": root_, "g": g.duplicate(), "hips": gp[0] - root_}
 	if log_: print("%s  now-T %.3f  gapL %.3f gapR %.3f  yL %.3f yR %.3f hip %.3f  L %.3f R %.3f body %.3f  %s" % [who, an.now - an.plan.T if an.plan.on else 9.0, FbFoot.gap(an.model, 0, gp[15], g[15], bp), FbFoot.gap(an.model, 1, gp[18], g[18], bp), gp[15].y, gp[18].y, gp[0].y, gp[15].x, gp[18].x, p.pos.x, [an.fg.down, an.fg.after.get("t", -1.0), an.gait.on, an.steps.on, an.slide.on]])
@@ -130,6 +133,7 @@ func _report() -> void:
 	if S.has("touch"): ok(pct("touch", 0.5) <= 6.0 and pct("touch", 0.95) <= 12.0, "A1 the foot is at the ball", "median %.1f cm, worst twentieth %.1f, max %.1f of %d contacts, %s" % [pct("touch", 0.5), pct("touch", 0.95), worst["touch"][0], S["touch"].size(), worst["touch"][1]])
 	ok(share("in_ball", 2.0) <= 1.0, "A1 and not inside it", "%.2f %% of the frames deeper than 2 cm, deepest %.1f, %s" % [share("in_ball", 2.0), worst["in_ball"][0], worst["in_ball"][1]])
 	ok(pct("slip", 0.95) <= 14.0, "A2 a foot that stands does not slide", "p95 %.1f mm a frame, p99 %.1f, max %.1f %s" % [pct("slip", 0.95), pct("slip", 0.99), worst["slip"][0], worst["slip"][1]])
+	ok(share("slip", 60.0) <= 0.10, "A2 nor does it jump to another place", "%.3f %% of the frames further than 60 mm" % share("slip", 60.0))
 	ok(share("quick", 0.3) <= 0.1, "A3 feet do not flash", "%.2f %% of the frames too fast; most %s" % [share("quick", 0.3), worst["quick"][1]])
 	if S.has("strike"): ok(worst["strike"][0] <= 22.0, "A3 nor does the one that strikes", "%.1f m/s at most %s" % [worst["strike"][0], worst["strike"][1]])
 	var out := 0; var kinds := 0
@@ -142,6 +146,7 @@ func _report() -> void:
 	if S.has("kneel"): ok(100.0 - share("kneel", -1.0) + share("kneel", 0.5) <= 2.0 and share("trail", 0.5) <= 9.0, "A5 nobody runs on his knees or drags his feet", "%.1f %% and %.1f %% of the running frames %s" % [share("kneel", 0.5), share("trail", 0.5), worst["kneel"][1]])
 	if S.has("in_floor"): ok(share("in_floor", 1.5) <= 1.0, "A5 no shoe in the floor", "%.2f %% deeper than 1.5 cm, deepest %.1f %s" % [share("in_floor", 1.5), worst["in_floor"][0], worst["in_floor"][1]])
 	ok(share("snap", 32.0) <= 0.05 and share("snap_pelvis", 25.0) <= 0.05 and share("hips", 5.0) <= 0.05 and share("hips_down", 9.0) <= 0.05, "A6 nothing snaps", "joint %.0f deg %s; pelvis %.0f deg %s; hips %.1f cm %s; going down %.1f cm %s" % [worst["snap"][0], worst["snap"][1], worst["snap_pelvis"][0], worst["snap_pelvis"][1], worst["hips"][0], worst["hips"][1], worst["hips_down"][0] if S.has("hips_down") else 0.0, worst["hips_down"][1] if S.has("hips_down") else ""])
+	ok(share("float", 9.5) <= 0.05, "A7 nobody hangs in the air", "%.3f %% of the frames after more than 9 without a foot on the floor, longest %d %s" % [share("float", 9.5), int(worst["float"][0]), worst["float"][1]])
 	if why:
 		for k: String in by: print("     over the limit, %s: %s" % [k, by[k]])
 	print("     %d times a player was put to another place: not counted as a movement" % cuts)

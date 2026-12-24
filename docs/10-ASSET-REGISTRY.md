@@ -114,7 +114,7 @@ Phase 0 時登記正式素材為 0 項；現況見 §8。
 | FT-01 | Noto Sans TC | Google Fonts | SIL OFL 1.1 | 中文 UI（subset） | 可 |
 | FT-02 | Anton、Barlow Condensed | Google Fonts | SIL OFL 1.1 | 數字、英文 | 可 |
 | AU-05 | 全部音效、音樂、觀眾聲 | `tools/pipeline/audio.py` 合成 | 自有 | — | 可 |
-| EN-05 | 三個球場、貼圖、shader、圖示 | `env.py`、`env_themes.py`、`court_tex.py`、`icon.py` | 自有 | — | 可 |
+| EN-05 | 四個球場、貼圖、shader、圖示 | `env.py`、`env_themes.py`、`court_tex.py`、`icon.py` | 自有 | — | 可 |
 
 - CH-06 壓縮檔 SHA-256：`811f43accbb31a88266d932f8f5563b2d13586fca0ba2693aad1f5fe582b3515`。
 - 原始檔在 `../source-assets/`，不入 Git；全部可由上述網址重新取得，其餘可用程式重建。

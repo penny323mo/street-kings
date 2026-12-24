@@ -31,6 +31,7 @@ func _snap(k: int) -> Vector3:
 const LOOK := {
 	"macau": {"frame": Color("2b2f36"), "post": Color("e9ece8"), "arm": Color("41695f"), "pad": Color("2757a8"), "band": Color("e9ece8"), "mark": Color("f4f1e8"), "rope": Color("f1ede2"), "tint": Color(0.95, 1.0, 0.99, 0.44), "neon": 0.0},
 	"harbor": {"frame": Color("dfe6ea"), "post": Color("2b62a6"), "arm": Color("2b62a6"), "pad": Color("1f4f8f"), "band": Color("dfe6ea"), "mark": Color("f4f1e8"), "rope": Color("e9eef0"), "tint": Color(0.62, 0.76, 0.92, 0.28), "neon": 0.0},
+	"kuniam": {"frame": Color("f2f1ec"), "post": Color("28594f"), "arm": Color("28594f"), "pad": Color("2c6f66"), "band": Color("f2f1ec"), "mark": Color("d9603a"), "rope": Color("f4f1e8"), "tint": Color(0.95, 1.0, 1.0, 0.44), "neon": 0.0},
 	"rooftop": {"frame": Color("b9c1bf"), "post": Color("8f9c9a"), "arm": Color("8f9c9a"), "pad": Color("8f3f38"), "band": Color("e9e4d6"), "mark": Color("b8402f"), "rope": Color("e9e4d6"), "tint": Color(0.95, 0.99, 1.0, 0.46), "neon": 0.0}}
 const PIVOT := Vector3(0, 3.1, -2.2)                      # the arm bends here, the ring at MOUNT
 const MOUNT := Vector3(0, Court.HOOP_Y, Court.BOARD_Z)

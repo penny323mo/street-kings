@@ -19,6 +19,8 @@ part passes "$G" --headless --path game -s ../tests/passes.gd
 part ink "$G" --headless --path game -s ../tests/ink.gd
 part airborne "$G" --headless --path game -s ../tests/airborne.gd
 part fbflow    "$G" --headless --path game -s ../tests/fb_flow.gd
+part fbcareer  "$G" --headless --path game -s ../tests/fb_career.gd
+part fbwords   "$G" --headless --path game -s ../tests/fb_words.gd
 part fbphys    "$G" --headless --path game -s ../tests/fb_physics.gd
 part fbplay    "$G" --headless --path game -s ../tests/fb_play.gd
 part fbmatch   "$G" --headless --path game -s ../tests/fb_match.gd
@@ -29,6 +31,8 @@ part fbanimrec "$G" --headless --path game -s ../tests/fb_anim_receiver.gd -- ma
 part fbults    "$G" --headless --path game -s ../tests/fb_ults.gd
 part fbskill   "$G" --headless --path game -s ../tests/fb_skill.gd
 part fbanimgoal "$G" --headless --path game -s ../tests/fb_anim.gd -- scenes=res://../tests/fb_anim_goals.gd
+part fbmoods "$G" --headless --path game -s ../tests/fb_anim_moods.gd
+part fbmoodsb "$G" --headless --path game -s ../tests/fb_anim.gd -- scenes=res://../tests/fb_anim_moods.gd
 part fbanim    "$G" --headless --path game -s ../tests/fb_anim.gd -- seconds=40
 part fbload    "$G" --headless --path game -s ../tests/fb_load.gd
 part fbstage   "$G" --headless --path game -s ../tests/fb_stage.gd

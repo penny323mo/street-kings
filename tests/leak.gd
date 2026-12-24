@@ -5,7 +5,7 @@ func _initialize() -> void: _go.call_deferred()
 func _go() -> void:
 	SaveGame.path = "user://leak.json"; var main := Main.new(); root.add_child(main); await process_frame; var first := []; var rows := []
 	for i in 60:
-		main.start_match({"kind": "quick", "home": ["lok", "imani", "bao"], "away": ["mika", "rocco", "chiu"], "level": 2, "time": 180, "target": 11, "court": ["macau", "harbor", "rooftop"][i % 3], "seed": i}); for k in 240: main.run.tick(); if k % 8 == 0: main.view._process(1.0 / 60.0)
+		main.start_match({"kind": "quick", "home": ["lok", "imani", "bao"], "away": ["mika", "rocco", "chiu"], "level": 2, "time": 180, "target": 11, "court": Stage.COURTS.keys()[i % Stage.COURTS.size()], "seed": i}); for k in 240: main.run.tick(); if k % 8 == 0: main.view._process(1.0 / 60.0)
 		await process_frame; main.to_menu(); for s: String in ["setup", "settings", "records", "mine", "menu"]: main.screens.go(s); await process_frame
 		for _k in 3: await process_frame
 		if i % 3 == 2: rows.append([int(Performance.get_monitor(Performance.OBJECT_COUNT)), int(Performance.get_monitor(Performance.OBJECT_NODE_COUNT)), int(Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT)), OS.get_static_memory_usage() / 1048576.0])
