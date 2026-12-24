@@ -77,6 +77,8 @@ func _shared(p: FbPlayer, alpha: float) -> float:
 
 ## Where he looks: at the ball, but a man who runs with it looks up between two touches.
 func _gaze(p: FbPlayer, pos: Vector3, face: float) -> Vector3:
+	if p.act == FbPlayer.Act.CELEBRATE:          # to the people behind the boards; in a bow to the floor
+		var bow: float = smoothstep(0.30, 0.50, now - plan.T) * smoothstep(1.10, 0.90, now - plan.T) if plan.on and spec.has("bow") else 0.0; return pos + fw3(face) * lerpf(6.0, 0.9, bow) + Vector3.UP * lerpf(1.9, 0.0, bow)
 	var d := Vector2(ball.x - pos.x, ball.z - pos.z).length()
 	if touches.size() and d < 1.6: var near := smoothstep(0.30, 0.10, absf((touches[0].t as float) - now)); return ball.lerp(pos + fw3(face) * 5.0 + Vector3.UP * 0.9, 0.65 * (1.0 - near))
 	return ball + Vector3.UP * 0.2
@@ -309,26 +311,31 @@ func _body(m: MatchSim, p: PlayerSim, pos: Vector3, face: float, gaze: Vector3, 
 	var s := plan.side; var pel := _tpr(-s * bv[0], bv[1], -s * bv[2]); var che := _tpr(-s * bv[6], bv[7], -s * bv[8])
 	pose[0] = pose[0].slerp(pel, pw); var sp := pose[1] * pose[2]; var to := sp.slerp(pose[0].inverse() * che, pw); var half := Quaternion.IDENTITY.slerp(to, 0.5); pose[1] = pose[1].slerp(half, pw); pose[2] = pose[1].inverse() * to
 	var aw := pw * (maxf(smoothstep(0.0, 0.16, now - plan.start), pw0) if plan.on else 1.0)
-	for k in 2: var r_ := (k == 1) == (s > 0.0); var j := 9 if r_ else 12; _arm(k, bv[j], bv[j + 1], bv[j + 2], bv[15 if r_ else 16] if bv.size() > 16 else 0.0, aw)
-func _arm(k: int, out: float, fwd: float, elbow: float, turn: float, w: float) -> void:
+	for k in 2: var r_ := (k == 1) == (s > 0.0); var j := 9 if r_ else 12; _arm(k, bv[j], bv[j + 1], bv[j + 2], bv[15 if r_ else 16] if bv.size() > 16 else 0.0, aw, bv.slice(17))
+## hand: turn of the forearm (+ the palm goes to the head when it is up) and bend of the wrist towards the palm; the figures have no fingers to make a fist with.
+func _arm(k: int, out: float, fwd: float, elbow: float, turn: float, w: float, hand := []) -> void:
 	var a := L_ARM if k == 0 else R_ARM; var sg := 1.0 if k == 0 else -1.0
-	pose[a] = pose[a].slerp(Quaternion.IDENTITY, w * 0.7); pose[a + 1] = pose[a + 1].slerp(Quaternion(Vector3.RIGHT, -fwd) * Quaternion(Vector3.BACK, sg * (out - PI * 0.5)) * Quaternion(Vector3.RIGHT, -turn), w); pose[a + 2] = pose[a + 2].slerp(Quaternion(Vector3.UP, -sg * elbow), w)
+	pose[a] = pose[a].slerp(Quaternion.IDENTITY, w * 0.7); pose[a + 1] = pose[a + 1].slerp(Quaternion(Vector3.RIGHT, -fwd) * Quaternion(Vector3.BACK, sg * (out - PI * 0.5)) * Quaternion(Vector3.RIGHT, -turn), w); pose[a + 2] = pose[a + 2].slerp(Quaternion(Vector3.UP, -sg * elbow) * Quaternion(Vector3.RIGHT, -(hand[0] as float) if hand.size() > 1 else 0.0), w)
+	if hand.size() > 1: pose[a + 3] = pose[a + 3].slerp(Quaternion(Vector3.BACK, -sg * (hand[1] as float)), w)
 ## After a goal. While he runs, chest and arms are those of FbCheer.RUN; when he stops, the whole body does its STAND once.
 var cheer := 0                               # set by the view: 1 he has scored, 2 a friend has
 var cheered := false                         # he has had his moment
+var stood := 0.0                             # s he has been waiting for his feet
 var cw := 0.0
 var cb: Array = []
 func _cheer(sim: FbSim, p: FbPlayer, pos: Vector3, face: float, dt: float) -> void:
 	var A := FbPlayer.Act; var t := sim.phase_t; var id: String = p.data.id; var party := sim.phase == FbSim.Phase.GOAL and p.out <= 0; if not party: cheered = false
 	var who := 0 if not party or p.act not in [A.NONE, A.CELEBRATE] else 1 if p.act == A.CELEBRATE else cheer
-	if who == 1 and not cheered and not plan.on and t > 40 and t < 112 and p.vel.length() < 0.9 and p.want.length() < 0.6 and FbCheer.STAND.has(id): cheered = true; _free(id, sim, p, pos, face)
-	if cheered and plan.on and spec.has("leave") and p.want.length() > 0.9: plan.end = minf(plan.end, now + plan.fade[1])          # he walks back to the middle
+	if who == 1 and not cheered and not plan.on and t > 40 and t < 112 and p.vel.length() < 0.7 and FbCheer.STAND.has(id):
+		stood += dt; var wide := 0.0; for f in 2: var a: Vector3 = _drawn(f) - pos; wide = maxf(wide, Vector2(a.x, a.z).length())
+		if wide < 0.52 * leg_len() or stood > 0.30: cheered = true; stood = 0.0; _free(id, sim, p, pos, face)          # not out of the long step he has braked with
+	if cheered and plan.on and spec.has("leave") and p.vel.length() > 1.1 and p.want.length() > 0.9: plan.end = minf(plan.end, now + plan.fade[1])          # he walks back to the middle; the little steps on arrival are not that
 	var on := who > 0 and not cheered and t > 12 and t < 132 and (who == 1 or p.vel.length() > 1.5); cw = move_toward(cw, 1.0 if on else 0.0, dt / 0.28); if not on: return
 	var rows: Array = FbCheer.RUN.get(id, FbCheer.FRIEND) if who == 1 else FbCheer.FRIEND; cb = FbPlan.sample(rows, fmod((t - 12) * FbPitch.TICK + p.id * 0.13, rows[-1][0]))
 func _cheer_pose() -> void:
 	if cw <= 0.0 or cb.is_empty(): return
 	var u := smoothstep(0.0, 1.0, cw); var q := Quaternion.IDENTITY.slerp(_tpr(-cb[0], cb[1], -cb[2]), 0.5 * u); pose[1] = pose[1] * q; pose[2] = pose[2] * q
-	for k in 2: var j := 3 if k == 1 else 7; _arm(k, cb[j], cb[j + 1], cb[j + 2], cb[j + 3], u)
+	for k in 2: var j := 3 if k == 1 else 7; _arm(k, cb[j], cb[j + 1], cb[j + 2], cb[j + 3], u, cb.slice(11) if k == 1 else [])
 ## The body of the plan and how far it is shown. One plan goes over into the next, and one that is cut short is let go of slowly.
 var pw0 := 0.0                               # what was shown when this plan began
 var bv0: Array = []
