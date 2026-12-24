@@ -8,20 +8,21 @@ def cheap():                                                              # half
     try: yield
     finally: E.loft, E.Mesh.cyl, E.Mesh.blob = loft, cyl, blob
 class Kit:
-    def __init__(s, base, seed, sg=None): s.th = light(base); s.seed = seed; s.sg = sg or E.Signs(); s.m = {k: E.Mesh(s.th) for k in ('solid', 'back', 'live', 'signs', 'wire', 'crowd')}; s.people = []; s.r = np.random.default_rng(seed)
+    def __init__(s, base, seed, sg=None): s.th = light(base); s.seed = seed; s.sg = sg or E.Signs(); s.m = {k: E.Mesh(s.th) for k in ('solid', 'back', 'live', 'signs', 'wire', 'crowd', 'halo', 'water')}; s.m['halo'].u2 = {}; s.people = []; s.r = np.random.default_rng(seed)
     def put(s, piece, x, z, yaw=0., y=0., into='solid', far=False, **a):          # piece(K, **a) with K.solid, K.live, K.signs, K.wire. far: nobody comes close: no cut edges, round things with fewer sides
         c, q = np.cos(yaw), np.sin(yaw); R = np.array([[c, 0, q], [0, 1, 0], [-q, 0, c]], 'f4'); t = dict(s.th); t['sun'] = R.T @ s.th['sun']; t['haze_k'] = 0.; K = Part(t, s)
         with (cheap() if far else contextlib.nullcontext()): out = piece(K, **a)
-        for k in ('solid', 'live', 'signs', 'wire'): s.join(s.m[into if k == 'solid' else k], getattr(K, k), R, np.array([x, y, z], 'f4'), k == 'live', far)
+        for k in ('solid', 'live', 'signs', 'wire', 'halo'): s.join(s.m[into if k == 'solid' else k], getattr(K, k), R, np.array([x, y, z], 'f4'), k == 'live', far)
         for (px, py, pz, yw, sit) in K.people: p = R @ [px, py, pz]; s.people.append((p[0] + x, p[1] + y, p[2] + z, yw + yaw, sit))
         return out
-    def join(s, D_, S_, R, off, live, far=False):
+    def join(s, D_, S_, R, off, live, far=False):                       # th['air']: the shaders of this pitch draw the haze themselves (FbStage "haze"); only what moves keeps a baked one
         th = s.th; at = {}; S_.at = np.cumsum([0] + [len(v) for v in S_.v])
         for j in range(len(S_.v)):
             if far and j in S_.edge: continue
-            at[j] = len(D_.v); base = D_.k; v = S_.v[j] @ R.T + off; d = np.hypot(v[:, 0], v[:, 2]); f = (np.clip((d - th['haze_from']) / th['haze_d'], 0, 1) * th['haze_k'])[:, None]; D_.v.append(v.astype('f4')); D_.n.append((S_.n[j] @ R.T).astype('f4')); D_.c.append(np.clip(S_.c[j] * (1 - f) + th['haze'] * f, 0, 1).astype('f4')); D_.uv.append(S_.uv[j]); D_.i.append(S_.i[j] - S_.at[j] + base); D_.m.append(S_.m[j]); D_.k += len(v); q = at[j]
+            at[j] = len(D_.v); base = D_.k; v = S_.v[j] @ R.T + off; d = np.hypot(v[:, 0], v[:, 2]); f = (np.clip((d - th['haze_from']) / th['haze_d'], 0, 1) * (th['haze_k'] if live or not th.get('air') else 0.))[:, None]; D_.v.append(v.astype('f4')); D_.n.append((S_.n[j] @ R.T).astype('f4')); D_.c.append(np.clip(S_.c[j] * (1 - f) + th['haze'] * f, 0, 1).astype('f4')); D_.uv.append(S_.uv[j]); D_.i.append(S_.i[j] - S_.at[j] + base); D_.m.append(S_.m[j]); D_.k += len(v); q = at[j]
             if j in S_.d and not far: D_.d[q] = S_.d[j] @ R.T
             if j in S_.edge: D_.edge[q] = at[S_.edge[j]]
+            if j in getattr(S_, 'u2', {}): D_.u2[q] = S_.u2[j]
             if j in S_.x: D_.x[q] = S_.x[j] if not live else S_.x[j] @ R.T if int(S_.uv[j][0, 1] + 1e-3) in (E.CLOTH, E.FLAG) else S_.x[j] @ R.T + off if int(S_.uv[j][0, 1] + 1e-3) in (E.HANG, E.TREE, E.SPIN) else S_.x[j]
     def flat(s, x0, x1, z0, z1, y, col, mat=PLASTER, into='solid'):     # ground, laid out in fields of 6 m so that light and haze can run over it
         t = dict(s.th); t['haze_k'] = 0.; g = E.Mesh(t); g.mat = mat; nx, nz = max(1, round((x1 - x0) / 6)), max(1, round((z1 - z0) / 6)); X, Z = np.linspace(x0, x1, nx + 1), np.linspace(z0, z1, nz + 1)
@@ -32,11 +33,11 @@ class Kit:
         near = [q for q in s.people if not (far and far(q[0], q[2]))]; E.crowd(s.m['crowd'], near, s.r); away = [q for q in s.people if far and far(q[0], q[2])]
         if away: s.away = E.Mesh(s.th); was = [(f, f.lod) for f in folk.CAST.values()]; [setattr(f, 'lod', [l[1], l[1]]) for f, l in was]; E.crowd(s.away, away, s.r); [setattr(f, 'lod', l) for f, l in was]; _merge(s.m['crowd'], s.away)
         return s.m['crowd'].spots
-    def write(s, id_, far=None): sp = s.crowd(far); write(id_, {k: m.pack() for k, m in s.m.items() if m.v}, s.sg, sp)
+    def write(s, id_, far=None): sp = s.crowd(far); write(id_, {k: m.pack() for k, m in s.m.items() if m.v}, s.sg, sp, {'sun': [round(float(q), 4) for q in s.th['sun']]})
 def _merge(a, b):                                                         # the people of b behind the people of a
     n, k = len(a.v), a.k; a.v += b.v; a.n += b.n; a.c += b.c; a.uv += b.uv; a.m += b.m; a.i += [i + k for i in b.i]; a.k += b.k; a.lo += [l + k for l in b.lo]; a.built += b.built; a.spots += b.spots; a.x.update({j + n: x for j, x in b.x.items()}); a.u2.update({j + n: x for j, x in b.u2.items()})
 class Part:
-    def __init__(s, th, K): s.solid, s.live, s.signs, s.wire = (E.Mesh(th) for _ in range(4)); s.sg = K.sg; s.r = K.r; s.people = []; s.th = th
+    def __init__(s, th, K): s.solid, s.live, s.signs, s.wire, s.halo = (E.Mesh(th) for _ in range(5)); s.halo.u2 = {}; s.sg = K.sg; s.r = K.r; s.people = []; s.th = th
 
 def moped(m, x, z, yaw, col):                                               # a scooter for a street 25 m away: 170 triangles, env.scooter has 1300
     k = len(m.v); d, g = np.array([.13, .14, .17]), np.array([.62, .64, .66])

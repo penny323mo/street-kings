@@ -6,6 +6,7 @@ const EDGE := 2.0                                         # the floor picture go
 const DIR := "res://assets/fb/"
 const PITCHES := {
 	"areia": {"name": {"zh": "永寧波地", "en": "Tranquilidade Cage"}, "sub": {"zh": "黑沙環黃昏", "en": "Areia Preta, dusk"},
+		"haze": Vector3(20, 40, 0.85), "key": Vector3(0.86, 0.42, -0.28), "sun_at": Vector4(0.86, 0.42, -0.28, 1.0), "glow": Color("ffcf7a"),
 		"bloom": 0.0, "rim": Color("ffcf8a"), "sun": Color("ffe2bd"), "energy": 1.0, "top": Color("4f7db8"), "mid": Color("e9b59a"), "low": Color("ffdca6"), "cloud": Color("ffe0c6"), "lit": Color("fff0d8"), "shade": Color("7d749c"), "stars": 0.0, "gloss": 0.16, "wet": 0.0, "worn": 1.0, "wire_k": 0.62,
 		"steel": Color("2f5b49"), "rail": Color("d9a441"), "board_back": Color("4d6c80"), "wire": Color("2c5445"), "lid": Color("37463f"), "post": Color("f3efe4"), "band": Color("d8503c"), "foot": Color("8c8a80"), "stay": Color("c9c6ba"), "net": Color("f6f3e8"), "chalk": Color("f8f3e4")},
 	"tapseac": {"name": {"zh": "塔石小型足球場", "en": "Tap Seac Five-a-side"}, "sub": {"zh": "荷蘭園黃昏", "en": "St. Lazarus, dusk"},
@@ -41,15 +42,22 @@ func build(id := "areia") -> FbStage:
 func _air(C: Dictionary) -> void:
 	var e := WorldEnvironment.new(); var env := Environment.new(); env.background_mode = Environment.BG_COLOR; env.background_color = C.mid; env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR; env.ambient_light_color = Color("7f86b5"); env.ambient_light_energy = 0.75; e.environment = env
 	if C.bloom > 0.0: e.add_to_group("air"); env.glow_intensity = C.bloom; env.glow_strength = 1.0; env.glow_bloom = 0.0; env.glow_hdr_threshold = 0.86; env.glow_hdr_scale = 2.0; env.glow_blend_mode = Environment.GLOW_BLEND_MODE_SCREEN
-	add_child(e); var sun := DirectionalLight3D.new(); sun.rotation_degrees = Vector3(-38, 48, 0); sun.light_color = C.sun; sun.light_energy = 0.9 * C.energy; sun.shadow_enabled = true; sun.directional_shadow_max_distance = 34; sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL; sun.add_to_group("sun"); add_child(sun)
-	var s := SphereMesh.new(); s.radius = 110; s.height = 220; s.radial_segments = 12; s.rings = 6; var sky := _inst(s, _sm("sky", {"top": C.top, "mid": C.mid, "low": C.low, "cloud": C.cloud, "stars": C.stars})); sky.position.y = -4.0; (sky.material_override as Material).render_priority = -10
+	add_child(e); var sun := DirectionalLight3D.new(); sun.basis = Basis.looking_at(-_key(C)); sun.light_color = C.sun; sun.light_energy = 0.9 * C.energy; sun.shadow_enabled = true; sun.directional_shadow_max_distance = 34; sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL; sun.add_to_group("sun"); add_child(sun)
+	var s := SphereMesh.new(); s.radius = 110; s.height = 220; s.radial_segments = 12; s.rings = 6; var look := {"cloud": C.cloud, "stars": C.stars}; var sky := _inst(s, shader("fb_sky", look.merged(_haze(C))) if C.has("haze") else _sm("sky", look.merged({"top": C.top, "mid": C.mid, "low": C.low}))); sky.position.y = -4.0; (sky.material_override as Material).render_priority = -10
+## Where the light comes from: behind the right shoulder of the match camera as on the basketball courts, or the place's own sun. The generators read it here for the baked colours and the painted shadows (key() in fb_common.py): after a change build the floor and the place again.
+static func _key(C: Dictionary) -> Vector3: var k: Vector3 = C.get("key", Vector3(0.585, 0.616, 0.527)); return k.normalized()
+## What fb_air.gdshaderinc wants to know. A pitch without "haze" is drawn with the shaders of the basketball courts and has only the air that was baked into its colours.
+static func _haze(C: Dictionary) -> Dictionary:
+	var a: Vector4 = C.get("sun_at", Vector4(0, 1, 0, 0)); var d := Vector3(a.x, a.y, a.z).normalized()
+	return {"top": C.top, "mid": C.mid, "low": C.low, "glow": C.get("glow", C.low), "sun_at": Vector4(d.x, d.y, d.z, a.w), "haze": C.get("haze", Vector3(30, 60, 0)), "lamps": float(C.stars > 0.0), "warm": C.get("warm", Vector3.ONE)}
 func _place(id: String, C: Dictionary, base: Dictionary, pano: Texture2D) -> void:
-	var m := _mesh(DIR + id + ".stg"); var walls := _sm("env", {"detail": tex("detail.png")}); _inst(m.solid, walls); if m.has("back"): back = _inst(m.back, walls)
-	crowd_mat = _sm("crowd", {"folk": load("res://assets/env/folk.png"), "lit": C.lit, "shade": C.shade, "rim_col": C.rim}); live_mat = _sm("live"); spots = m.spots; crowd_ix = m.get("crowd_lo", PackedInt32Array())
+	var m := _mesh(DIR + id + ".stg"); var thick := C.has("haze"); var walls := shader("fb_env", {"detail": tex("detail.png")}.merged(_haze(C))) if thick else _sm("env", {"detail": tex("detail.png")}); _inst(m.solid, walls); if m.has("back"): back = _inst(m.back, walls)
+	var folk := {"folk": load("res://assets/env/folk.png"), "lit": C.lit, "shade": C.shade, "rim_col": C.rim}; crowd_mat = shader("fb_crowd", folk.merged(_haze(C)).merged({"key": _key(C)})) if thick else _sm("crowd", folk); live_mat = _sm("live"); spots = m.spots; crowd_ix = m.get("crowd_lo", PackedInt32Array())
 	if m.has("crowd"): people = _inst(m.crowd, crowd_mat); fine = m.crowd
 	if m.has("live"): var l := _inst(m.live, live_mat); l.custom_aabb = AABB(Vector3(-160, -5, -120), Vector3(320, 60, 240))
 	if m.has("water"): _inst(m.water, _sm("water", {"pano": pano}))
-	if m.has("signs"): var sg := StandardMaterial3D.new(); sg.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; sg.albedo_texture = tex(id + "_signs.jpg"); _inst(m.signs, sg)
+	if m.has("signs") and thick: _inst(m.signs, shader("fb_sign", {"art": tex(id + "_signs.jpg")}.merged(_haze(C))))
+	elif m.has("signs"): var sg := StandardMaterial3D.new(); sg.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; sg.albedo_texture = tex(id + "_signs.jpg"); _inst(m.signs, sg)
 	if C.has("court"):
 		var k: Rect2 = C.court.rect; var p := PlaneMesh.new(); p.size = k.size; _inst(p, _sm("ground", {"lit": C.lit, "shade": C.shade, "pano": pano, "grain": load("res://assets/env/grain.jpg"), "tex": load(C.court.tex), "gloss": 0.0, "wet": 0.0})).position = Vector3(k.get_center().x, -0.01, k.get_center().y)
 	if m.has("wire"): _inst(m.wire, shader("fb_wire", {"strength": 1.0}))
