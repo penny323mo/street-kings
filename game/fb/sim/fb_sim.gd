@@ -186,6 +186,7 @@ func _walk(p: FbPlayer) -> void:
 ## Runs so that he is there when the ball is.
 func _meet(p: FbPlayer) -> void:
 	var i := p.info
+	if p.spot.is_empty(): p.finish(); _walk(p); return
 	if i.path != path_no or (owner >= 0 and owner != p.id and players[owner].team == p.team):
 		var b := ball_at(tick + i.hit - p.t); i.path = path_no
 		if b.distance_to(i.at) > 0.25 or owner >= 0 and players[owner].team == p.team: p.finish(); _walk(p); return
