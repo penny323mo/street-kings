@@ -11,5 +11,5 @@ def fan(E, m, x, y, z, ph, f=1.):                                               
     k = len(m.v)
     for i in range(3): a = i * 2.094; c, s = np.cos(a), np.sin(a); p = [(-.045, .03), (.045, .03), (.10, .26), (-.03, .27)]; m.quad(*[(x + (u * c - w * s) * f, y + (u * s + w * c) * f, z) for u, w in p], E.hexc('#c9d2d8'))
     m.tag(k, E.SPIN, ph * .3, .6, (x, y, z))
-import tapseac, saivan, guia
-ALL = {'macau': tapseac.build, 'harbor': saivan.build, 'rooftop': guia.build}
+import tapseac, saivan, guia, kuniam
+ALL = {'macau': tapseac.build, 'harbor': saivan.build, 'rooftop': guia.build, 'kuniam': kuniam.build}
