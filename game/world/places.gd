@@ -34,7 +34,7 @@ const LIST: Array[Dictionary] = [
 	{"id": "saivan", "name": ["西灣湖波地", "Sai Van Lake"], "pt": "LAGO SAI VAN", "area": ["西灣、媽閣", "Sai Van"], "real": "seen", "sports": ["basketball", "football"], "court": "harbor", "pitch": "", "at": Vector2(-0.6, 9.8), "next": ["southshore"], "need": {"tapseac": 60},
 		"b": {"king": "chiu", "team": ["chiu", "bao", "rocco"], "level": 2}, "f": {"king": "chiu", "team": ["chiu", "mika", "bao"], "level": 2},
 		"about": ["湖畔夜場，望着西灣大橋和觀光塔的燈。", "Night games by the lake, with the lights of the bridge and the tower."]},
-	{"id": "taipa", "name": ["氹仔中央公園", "Taipa Central Park"], "pt": "PARQUE CENTRAL DA TAIPA", "area": ["氹仔", "Taipa"], "real": "seen", "sports": ["football", "basketball"], "court": "", "pitch": "", "at": Vector2(23.6, 7.0), "next": ["southshore", "coloane"], "need": {"southshore": 20},
+	{"id": "taipa", "name": ["氹仔中央公園", "Taipa Central Park"], "pt": "PARQUE CENTRAL DA TAIPA", "area": ["氹仔", "Taipa"], "real": "seen", "sports": ["football", "basketball"], "court": "", "pitch": "taipa", "at": Vector2(23.6, 7.0), "next": ["southshore", "coloane"], "need": {"southshore": 20},
 		"b": {"king": "lok", "team": ["lok", "imani", "chiu"], "level": 3}, "f": {"king": "rocco", "team": ["rocco", "chiu", "bao"], "level": 3},
 		"about": ["公園裏面有籃球場，也有足球場，晚上有燈。", "A court and a pitch inside the park, lit in the evening."]},
 	{"id": "coloane", "name": ["路環市政球場", "Coloane Village"], "pt": "CAMPO DE COLOANE", "area": ["路環市區", "Coloane"], "real": "seen", "sports": ["basketball", "football"], "court": "", "pitch": "", "at": Vector2(32.6, 18.6), "next": ["taipa", "hacsa"], "need": {"taipa": 20},
