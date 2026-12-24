@@ -1,6 +1,6 @@
 extends SceneTree
 ## FB-ANIM-01: do the feet of the footballers really meet the ball, stand still, and move like feet? Numbers from the drawn skeleton, 60 pictures a second, one for every tick.
-## godot --headless --path game -s ../tests/fb_anim.gd [-- seconds=90 seed=5]              matches of the real simulation, AI against AI
+## godot --headless --path game -s ../tests/fb_anim.gd [-- seconds=90 seed=5 why]              matches of the real simulation, AI against AI
 ## godot --headless --path game -s ../tests/fb_anim.gd -- scenes=/path/scenes.gd [only=name] [log]     a scripted stand-in: a script with NAMES and make(name)
 ##   A1 distance between the shoe (skin of the character) and the ball in the picture of the contact: median <= 6 cm, worst twentieth <= 12 cm; no shoe more than 2 cm in the ball in more than 1 % of the frames
 ##   A2 a foot that stands slides less than 14 mm a frame in 95 % of them
@@ -8,9 +8,11 @@ extends SceneTree
 ##   A4 joints inside the ranges of tests/anatomy.gd (1 % of the frames may be out by more than 5 degrees)
 ##   A5 shins do not cross, nobody runs on his knees or drags both feet, no foot in the floor
 ##   A6 nothing snaps: no joint of the trunk or the arms turns more than 32 degrees in one frame, the hips do not jump more than 5 cm against the body (going down in a slide, a fall or a bicycle kick, and getting up: 9 cm, which is a body falling at 5.4 m/s)
-var bad := 0; var S := {}; var worst := {}; var log_ := false
+var bad := 0; var S := {}; var worst := {}; var log_ := false; var why := false
 func ok(c: bool, n: String, s: String) -> void: print("%s %s  %s" % ["PASS" if c else "FAIL", n, s]); bad += int(not c)
+var by := {}; var act_ := ""; const LIM := {"slip": 14.0, "quick": 0.3, "strike": 22.0, "kneel": 0.5, "trail": 0.5, "in_floor": 1.5, "in_ball": 2.0, "shins": 2.0, "snap": 32.0, "hips": 5.0, "hips_down": 9.0}          # frames over the limit, by what he was doing
 func put(k: String, v: float, who: String) -> void:
+	if LIM.has(k) and v > LIM[k]: var b: Dictionary = by.get(k, {}); b[act_] = int(b.get(act_, 0)) + 1; by[k] = b
 	if not S.has(k): S[k] = PackedFloat32Array(); worst[k] = [-1e9, ""]
 	S[k].append(v)
 	if v > worst[k][0]: worst[k] = [v, who]
@@ -25,9 +27,11 @@ static func over(v: float, lo: float, hi: float) -> float: return maxf(maxf(lo -
 static func turned(u: Vector3, bend: Vector3) -> float: return rad_to_deg(((Quaternion(Vector3.DOWN, u) if u.y < 0.999 else Quaternion(Vector3.RIGHT, PI)) * Vector3(0, 0, 1)).signed_angle_to(bend, u))
 static func twist(q: Quaternion, axis: Vector3) -> float: return rad_to_deg(wrapf(2.0 * atan2(Vector3(q.x, q.y, q.z).dot(axis), q.w), -PI, PI))
 
-var was := {}
+var was := {}; var cuts := 0
 func look(an: FbAnimator, p: FbPlayer, bp: Vector3, tag: String) -> void:
 	var g := an.g; var gp := an.gp; var hs := an.model.height / 1.85; var A: Array = FbPlayer.Act.keys(); var act: String = A[p.act]; var who := "%s %s %s t%d v%.1f" % [tag, p.data.id, act, p.t, p.vel.length()]; var root_ := Vector3(p.pos.x, p.y, p.pos.y); var down: bool = p.act in [FbPlayer.Act.SLIDE, FbPlayer.Act.FALL, FbPlayer.Act.GETUP, FbPlayer.Act.BICYCLE]
+	if was.has(p.id) and (was[p.id].root as Vector3).distance_to(root_) > 1.0: was.erase(p.id); cuts += 1          # put to another place for a kick-off: a cut, not a movement
+	act_ = act + ("/plan" if an.plan.on else "/run" if an.gait.on else "/step" if an.steps.on else "/slide" if an.slide.on else "")
 	# A4 joints
 	var pel := g[0].inverse(); var che := g[2].inverse(); var sp := pel * g[2]; var up := sp * Vector3.UP
 	put("J spine_bend", over(rad_to_deg(atan2(up.z, up.y)), -30, 75), who); put("J spine_side", over(rad_to_deg(atan2(up.x, up.y)), -35, 35), who); put("J spine_twist", over(twist(sp, Vector3.UP), -50, 50), who); var ne := che * g[4]; put("J neck_twist", over(twist(ne, Vector3.UP), -80, 80), who); put("J neck_bend", over(rad_to_deg((ne * Vector3.UP).angle_to(Vector3.UP)), 0, 60), who)
@@ -46,7 +50,10 @@ func look(an: FbAnimator, p: FbPlayer, bp: Vector3, tag: String) -> void:
 	var strike: bool = an.plan.on and an.plan.strike and absf(an.now - an.plan.T) < 0.17
 	for k in 2:
 		var f := 15 if k == 0 else 18; put("in_ball", -FbFoot.gap(an.model, k, gp[f], g[f], bp) * 100.0 if gp[f].distance_to(bp) < 0.5 else -9.0, who + (" L" if k == 0 else " R") + " at %.3f" % (an.now - an.plan.T if an.plan.on else 0.0))
-		if gp[f].y < 0.25: var lo := 9.0; for q: Vector3 in FbFoot.shape(an.model)[k]: lo = minf(lo, gp[f].y + (g[f] * q).y); if an.toe_w[k] > 0.5 or gp[f].y < an.model.ankle + 0.02: put("in_floor", -lo * 100.0, who + (" L" if k == 0 else " R"))
+		if gp[f].y < 0.25:
+			var lo := 9.0
+			for q: Vector3 in FbFoot.shape(an.model)[k]: lo = minf(lo, gp[f].y + (g[f] * q).y)
+			if an.toe_w[k] > 0.5 or gp[f].y < an.model.ankle + 0.02: put("in_floor", -lo * 100.0, who + (" L" if k == 0 else " R"))
 		# A2 A3
 		if was.has(p.id):
 			var o: Dictionary = was[p.id]; var d: Vector3 = gp[f] - o.foot[k]; var ball_ := gp[f] + g[f] * Vector3(0, -an.model.ankle, Gait.BALL); var db: Vector3 = ball_ - o.ball[k]
@@ -88,6 +95,7 @@ func _go() -> void:
 			"scenes": scenes = v
 			"only": only = v
 			"log": log_ = true
+			"why": why = true          # what he was doing in the frames over a limit
 	if scenes != "":
 		var lib = load(scenes)
 		for n: String in lib.NAMES:
@@ -130,4 +138,7 @@ func _report() -> void:
 	if S.has("kneel"): ok(100.0 - share("kneel", -1.0) + share("kneel", 0.5) <= 2.0 and share("trail", 0.5) <= 9.0, "A5 nobody runs on his knees or drags his feet", "%.1f %% and %.1f %% of the running frames %s" % [share("kneel", 0.5), share("trail", 0.5), worst["kneel"][1]])
 	if S.has("in_floor"): ok(share("in_floor", 1.5) <= 1.0, "A5 no shoe in the floor", "%.2f %% deeper than 1.5 cm, deepest %.1f %s" % [share("in_floor", 1.5), worst["in_floor"][0], worst["in_floor"][1]])
 	ok(share("snap", 32.0) <= 0.05 and share("snap_pelvis", 25.0) <= 0.05 and share("hips", 5.0) <= 0.05 and share("hips_down", 9.0) <= 0.05, "A6 nothing snaps", "joint %.0f deg %s; pelvis %.0f deg %s; hips %.1f cm %s; going down %.1f cm %s" % [worst["snap"][0], worst["snap"][1], worst["snap_pelvis"][0], worst["snap_pelvis"][1], worst["hips"][0], worst["hips"][1], worst["hips_down"][0] if S.has("hips_down") else 0.0, worst["hips_down"][1] if S.has("hips_down") else ""])
+	if why:
+		for k: String in by: print("     over the limit, %s: %s" % [k, by[k]])
+	print("     %d times a player was put to another place: not counted as a movement" % cuts)
 	print("fb_anim: %d failed" % bad); quit(1 if bad else 0)
