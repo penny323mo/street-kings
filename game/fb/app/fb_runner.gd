@@ -15,7 +15,7 @@ var before_tick: Callable
 
 func start(home: Array, away: Array, levels: Array, seed_: int, opts := {}) -> void:
 	human = opts.get("human", -1); sim = FbSim.new(); ai = FbAI.new()
-	sim.setup(home.map(FbRoster.of), away.map(FbRoster.of), seed_, opts); ai.setup(sim, levels, seed_ + 1); intents.clear()
+	sim.setup(home.map(FbRoster.of), away.map(FbRoster.of), seed_, opts); ai.setup(sim, levels, seed_ + 1); ai.human = human; intents.clear()
 	for p in sim.players: intents.append(FbIntent.new())
 	_snap(); _snap(); running = true
 

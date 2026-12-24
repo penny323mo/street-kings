@@ -7,14 +7,15 @@ const S_REACH := 1.15                        # and lying on the ground
 
 static func buttons(m: FbSim, p: FbPlayer) -> void:
 	if p.busy() or m.owner == p.id or m.tick < p.lock or p.out > 0: return
-	if p.it.slide:
+	var slide_ := p.it.slide or p.ask.has("slide"); var tackle_ := p.it.tackle or p.ask.has("tackle"); p.ask.erase("slide"); p.ask.erase("tackle")
+	if slide_:
 		var c := m.players[m.owner] if m.owner >= 0 else (m.players[m.shot.by] if not m.shot.is_empty() and m.tick - m.shot.tick < 20 else null)
 		if c != null and c.team != p.team and (c.charge > 0.0 or c.act in [A.SHOT, A.CHIP, A.VOLLEY]) and c.pos.distance_to(p.pos) < 5.0 and p.fwd().angle_to(c.pos - p.pos) < 1.4: p.start(A.BLOCK, 28, {"hit": 4}); p.stamina = maxf(p.stamina - 0.03, 0.0); return
 		if p.stamina > 0.12 and m.tick - p.slid > 150:
 			p.slid = m.tick
 			var to := m.ball_at(m.tick + 10); var way := Vector2(to.x, to.z) - p.pos; var d := FbControl.turned(p.fwd(), way if way.length() < 4.0 and p.it.move.length() < 0.3 or (way.length() < 4.0 and absf(p.it.move.angle_to(way)) < 0.9) else (p.it.move if p.it.move.length() > 0.3 else p.fwd()), 1.0)
 			p.start(A.SLIDE, 26, {"dir": d.normalized(), "v": clampf(p.vel.dot(d.normalized()) + 1.6, 3.6, p.vmax + 0.4), "ball": false, "foot": p.foot, "hit": 8, "at": to}); p.stamina = maxf(p.stamina - lerpf(0.20, 0.13, p.r.stamina), 0.0)
-	elif p.it.tackle:
+	elif tackle_:
 		var b := m.ball_at(m.tick + 7); var rel := Vector2(b.x, b.z) - p.pos
 		p.start(A.TACKLE, 25, {"foot": 1 if rel.dot(p.right()) > 0.0 else -1, "hit": 7, "at": b, "done": false, "power": 0.0}); p.stamina = maxf(p.stamina - 0.02, 0.0)
 
