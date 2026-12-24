@@ -329,7 +329,7 @@ func _calm(p: PlayerSim, pos: Vector3, dt: float) -> void:
 		h += by; foot.hip = h.y
 	hips_was = h
 func _steps(p: PlayerSim, pos: Vector3, dt: float) -> void:
-	fj.strike = [false, false]; fg.hit = {}; fg.bp = ball
+	fj.strike = [false, false]; fg.hit = {}; fg.next = {}; fg.bp = ball
 	if plan.on: fg.after = {}; _planned(p, pos, dt); return
 	shift = shift.move_toward(Vector3.ZERO, dt * clampf(shift.length() * 10.0, 0.2, 1.8)); met = met.move_toward(Vector3.ZERO, dt * 2.6); var both := shift + Vector3(met.x, 0, met.z); if both.length() > 0.002: for i in NB: gp[i] += both
 	var sp := p.vel.length()
@@ -339,7 +339,7 @@ func _steps(p: PlayerSim, pos: Vector3, dt: float) -> void:
 	if touches.size() and gait.on:
 		var nx: Dictionary = touches[0]
 		if now > (nx.t as float) + 0.004 and touches.size() > 1: nx = touches[1]
-		fg.lock(phase, sp, model.height, nx.k, (nx.t as float) - now, dt); _touch(nx, pos)
+		fg.lock(phase, sp, model.height, nx.k, (nx.t as float) - now, dt); fg.next = {"k": nx.k, "left": (nx.t as float) - now, "d": Vector3(nx.dir.x, 0, nx.dir.z).normalized()}; _touch(nx, pos)
 	else: fg.loose(dt)
 	var ran := gait.on; super._feet(p, pos, dt)
 	if gait.on and not ran: key = "start"          # the clips go on from another place: the pose is carried over
@@ -378,7 +378,7 @@ func _touch(e: Dictionary, pos: Vector3) -> void:
 const LEG_KICK := 20.0; const LEG_SWING := 7.4          # m/s past the body: a leg that strikes, and any other
 func _planned(p: PlayerSim, pos: Vector3, dt: float) -> void:
 	var v := Vector3(p.vel.x, 0, p.vel.y); var k := plan.kick; var o := 1 - k; fj.strike[k] = plan.strike and now > plan.T - 0.16 and now < plan.T + 0.14
-	if spec.has("v"): plan.in_step(now, pos, v, leg_len(), c_at if spec.has("plant") else Vector3.INF, Vector3(-c_d.z, 0, c_d.x).normalized() * (1.0 if plan.kick == 1 else -1.0))
+	if spec.has("v"): plan.in_step(now, pos, v, leg_len(), c_at if spec.has("plant") and not spec.has("roll") else Vector3.INF, Vector3(-c_d.z, 0, c_d.x).normalized() * (1.0 if plan.kick == 1 else -1.0) * (-1.0 if spec.has("rev") else 1.0))          # a ball played backwards has its sides the other way round
 	plan.follow(now, pos, v); var w := smoothstep(0.0, 1.0, pw); var ah := model.ankle; var leg := leg_len() * 0.985
 	var d := plan.fw; var ks := plan.ax; var x_ := now - plan.T
 	# the hips go over the foot he stands on
@@ -466,12 +466,25 @@ func _toes_calm(dt: float) -> void:
 			toes_off[k] = back; if absf(back) > 0.0005: g[f] = Quaternion(Vector3.UP, back) * g[f]; yaw += back
 		toes_was[k] = yaw; toes_up[k] = move_toward(toes_up[k], want_up, dt * 0.75)
 		if toes_up[k] > 0.0005: var q := g[f]; _ik(a, gp[f] + Vector3.UP * (toes_up[k] as float), 1.0, Vector3.DOWN); g[f] = q
+## The runner and the plan keep the shoes out of the ball, but the foot has been turned since: looked at once more as it is drawn. Not for a foot that stands (it would slide) and not at the contact itself.
+func _shoes_out(dt: float) -> void:
+	if dt <= 0.0 or pup.act == Act.FALL or plan.on and plan.floor_: return
+	for k in 2:
+		var f := 15 if k == 0 else 18; if gp[f].distance_squared_to(ball) > 0.20 or (plan.stands(k) if plan.on else fg.down[k] or not gait.on): continue
+		if absf(now - plan.T) < 0.012 and plan.kick == k if plan.on else fg.hit.get("k", -1) == k and float(fg.hit.left) < 0.012: continue
+		var to := gp[f]
+		if plan.on and k == plan.kick and now > plan.T and now < plan.T + 0.25 and not spec.has("roll"): to = FbFoot.behind(model, k, to, g[f], ball, c_d)
+		elif not plan.on and fg.after.get("k", -1) == k: to = FbFoot.behind(model, k, to, g[f], ball, fg.after.d)
+		to = FbFoot.out(model, k, to, g[f], ball, place_l.y); if to.distance_squared_to(gp[f]) < 1e-6: continue
+		if foot_was[k] != Vector3.INF: var from := (foot_was[k] as Vector3) + place_l - root_was; to = from + (to - from).limit_length(maxf(dt * (LEG_SWING + 0.3), gp[f].distance_to(from)))
+		var q := g[f]; _ik(L_LEG if k == 0 else R_LEG, to, 1.0, Vector3.DOWN); g[f] = q
 func _write(dt: float) -> void:
 	_arms_calm(dt); _toes_calm(dt)
 	if plan.on and dt > 0.0:          # the legs have been kept apart since the plan was made: still no foot faster than a leg can swing
 		for k in 2:
 			if plan.stands(k) or foot_was[k] == Vector3.INF: continue
 			var a: int = L_LEG if k == 0 else R_LEG; var from := (foot_was[k] as Vector3) + place_l - root_was; var go := gp[a + 2] - from; var most := dt * (LEG_KICK + 0.8); if go.length() > most: var q := g[a + 2]; _ik(a, from + go.normalized() * most, 1.0, Vector3.DOWN); g[a + 2] = q
+	_shoes_out(dt)
 	if not pup.air: for k in 2: _level(k, place_l.y)          # last of all: the joints may have turned the ankle again
 	super(dt)
 	for k in 2: if toe_w[k] > 0.0: model.skel.set_bone_pose_rotation(19 + k, model.skel.get_bone_pose_rotation(19 + k).slerp(Quaternion.IDENTITY, toe_w[k]))
