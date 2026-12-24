@@ -23,8 +23,8 @@ def court():
 def missing(full, have):                                                 # triangles of full that are not in have (a surface read from a .stg)
     key = lambda v, i: [hashlib.md5(np.sort(np.round(t * 2048).astype('i4').view([('', 'i4')] * 3).ravel()).tobytes()).digest() for t in v[i.reshape(-1, 3)]]
     old = set(key(*have)); I = full['i'].reshape(-1, 3); on = np.array([k not in old for k in key(np.round(full['v'] * 2048) / 2048, full['i'])]); print('court', len(I), 'baked', len(old), 'missing', on.sum()); return I[on]
-def baked(name):
-    H, b = E.load(E.G + f'env/{name}.stg'); q = H['surfaces']['solid']; return np.frombuffer(b, '<f4', q['nv'] * 3, q['v']).reshape(-1, 3), np.frombuffer(b, '<i4', q['ni'], q['i'])
+def baked(name, of='solid'):
+    H, b = E.load(E.G + f'env/{name}.stg'); q = H['surfaces'][of]; return np.frombuffer(b, '<f4', q['nv'] * 3, q['v']).reshape(-1, 3), np.frombuffer(b, '<i4', q['ni'], q['i'])
 
 # ---------------------------------------------------------------- houses over an arcade
 def arch(m, x0, x1, y1, r, s, col, trim, deep=.5):                         # a pier wall with one round arch, seen from both sides
@@ -128,6 +128,7 @@ def bus_stop(m, S, F, G, x, z):                                          # an ar
     a, b = P[0] + .08, P[1] - .06; m.box((x - .80, .55, a), (x - .70, 2.12, b), c, 'xXyYzZ'); E.sign(S, G['route'], (x - .694, .62, b - .06), (x - .694, .62, a + .06), (x - .694, 2.05, a + .06), (x - .694, 2.05, b - .06))
     q = (a + b) / 2; E.sign(S, G['dusk'], (x - .806, .62, q - .57), (x - .806, .62, q + .57), (x - .806, 2.05, q + .57), (x - .806, 2.05, q - .57)); [m.box((x - .806 - .01, .62, u), (x - .80, 2.05, v), w * .9, 'xzZ') for u, v in ((a + .05, q - .57), (q + .57, b - .05))]
     a, b = P[2] + .06, P[3] - .08; [m.cyl((x - .75, y, a - .1), (x - .75, y, b + .1), .02, .02, c, 6) for y in (.55, 2.10)]; F.quad((x - .75, .55, a), (x - .75, .55, b), (x - .75, 2.10, b), (x - .75, 2.10, a), (.80, .93, .90), [(-2, .0), (-2, 1.), (-3, 1.), (-3, 0.)], lit=False)          # glass: fence.gdshader knows it by its negative UV
+    E.sign(S, G['cat'], (x - .762, 1.30, z + .55), (x - .762, 1.30, z + .95), (x - .762, 1.80, z + .95), (x - .762, 1.80, z + .55)); E.sign(S, G['cat'], (-16.872, 1.20, 30.0), (-16.872, 1.20, 29.6), (-16.872, 1.70, 29.6), (-16.872, 1.70, 30.0))          # the cat is missed: on the glass and on a pier of the arcade
     with m.of(E.WOOD): [m.box((x - .62 + i * .14, .42, z - 1.8), (x - .50 + i * .14, .46, z + 1.8), h(T.SEAT) * 1.1, 'xXYzZ') for i in range(3)]
     [m.box((x - .62, 0, z + q - .05), (x - .22, .42, z + q + .05), c, 'xXzZ') for q in (-1.4, 1.4)]; p = z + 3.0; m.cyl((x + .5, 0, p), (x + .5, 2.95, p), .045, .045, g, 8); m.blob((x + .5, 2.97, p), (.06, .05, .06), g, 1, 7, 4)
     m.box((x + .44, 2.0, p - .46), (x + .56, 2.9, p + .46), g, 'xXyYzZ'); [E.sign(S, G['bus'], *([(x + e, y, p + s * q) for q, y in ((.43, 2.03), (-.43, 2.03), (-.43, 2.87), (.43, 2.87))])) for e, s in ((.566, 1), (.434, -1))]
@@ -252,11 +253,13 @@ def raw():
     print('people', n)
     # one mesh for each part of the ground, so that what is behind the camera costs nothing
     mp, bp = m.pack(), b.pack(); have = baked('macau'); I = missing(full['solid'], have); fs = full['solid']; c = fs['v'][I].mean(1); on = (np.abs(c[:, 0]) < 36) & (c[:, 2] > -11) & (c[:, 1] < 13); I = I[on]; surf = {}
-    allv = {a: (np.vstack if fs[a].ndim > 1 else np.concatenate)([fs[a], mp[a], bp[a]]) for a in ('v', 'n', 'c', 'uv', 'm')}; J = np.vstack([I, mp['i'].reshape(-1, 3) + len(fs['v']), bp['i'].reshape(-1, 3) + len(fs['v']) + len(mp['v'])]); c = allv['v'][J].mean(1); cell = np.where(c[:, 2] < 30, 0, 2) + np.where(c[:, 0] < -6, 0, 1)
-    for k in range(4):
+    allv = {a: (np.vstack if fs[a].ndim > 1 else np.concatenate)([fs[a], mp[a], bp[a]]) for a in ('v', 'n', 'c', 'uv', 'm')}; J = np.vstack([I, mp['i'].reshape(-1, 3) + len(fs['v']), bp['i'].reshape(-1, 3) + len(fs['v']) + len(mp['v'])]); c = allv['v'][J].mean(1); cell = np.where(c[:, 2] < 30, 0, np.where(c[:, 2] < 46, 2, 4)) + np.where(c[:, 0] < -6, 0, 1)
+    for k in range(6):
         if (cell == k).any(): u, q = np.unique(J[cell == k], return_inverse=True); surf[f'solid_{k}'] = {**{a: v[u] for a, v in allv.items()}, 'i': q.ravel().astype('i4')}
     f = missing(full['fence'], (np.zeros((3, 3), 'f4'), np.arange(3))) if 0 else None
-    surf.update(fence=F.pack(), live=V.pack(), signs=S.pack(), floor_paving=G1.pack(), floor_waves=G2.pack(), floor_tiles=G3.pack(), floor_pitch=G4.pack(), folk_w=C.pack(), folk_e=C2.pack(), **{f'crowd_{k}': v.pack() for k, v in SPOT.items()}); write(NAME, surf)
+    fl, vp = full['live'], V.pack(); I = missing(fl, baked('macau', 'live')); c = fl['v'][I].mean(1); I = I[c[:, 1] < 4.4]; u, I = np.unique(I, return_inverse=True)          # trunks and roots of the trees at the court, all round
+    vp = {k: (np.vstack if a.ndim > 1 else np.concatenate)([a, fl[k][u]]) if k != 'i' else np.r_[a, I.ravel() + len(vp['v'])] for k, a in vp.items()}
+    surf.update(fence=F.pack(), live=vp, signs=S.pack(), floor_paving=G1.pack(), floor_waves=G2.pack(), floor_tiles=G3.pack(), floor_pitch=G4.pack(), folk_w=C.pack(), folk_e=C2.pack(), **{f'crowd_{k}': v.pack() for k, v in SPOT.items()}); write(NAME, surf)
     at = np.array([0, 28.4]); json.dump({'box': box, 'round': rnd}, open(OUT + NAME + '.json', 'w'), separators=(',', ':'))
     pictures(pl)
 def pictures(pl):
