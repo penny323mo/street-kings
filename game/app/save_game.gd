@@ -7,7 +7,7 @@ const DEFAULTS := {
 	"last": {"mode": 3, "me": "lok", "mates": [], "court": "macau", "time": 180, "target": 21, "off": 0, "def": 0, "std": false, "house": ""},
 	"flags": {"tutorial": false, "guard": false},
 	"totals": {"games": 0, "wins": 0, "pts": 0, "fgm": 0, "fga": 0, "tpm": 0, "tpa": 0, "reb": 0, "ast": 0, "stl": 0, "blk": 0, "tov": 0, "dunk": 0, "perfect": 0, "best_pts": 0, "streak": 0, "best_streak": 0, "row_won": 0, "row_lost": 0, "row_level": 0},
-	"chars": {}, "career": {}, "htc": {"best": 0}, "chem": {}, "challenges": {}, "mine": {},
+	"chars": {}, "career": {}, "htc": {"best": 0}, "chem": {}, "challenges": {}, "mine": {}, "wear": {},          # accessories of each character (CR-059)
 	"world": {"me": "", "by": {}}}               # the map of Macau: who walked last, and one Journey for every character (CR-050)
 static var path := "user://save.json"
 static var data: Dictionary = DEFAULTS.duplicate(true)
@@ -67,7 +67,8 @@ static func legal(d: Dictionary) -> Dictionary:
 	var kinds := {"made": [TYPE_BOOL], "body": [TYPE_STRING], "traits": [TYPE_ARRAY], "style": [TYPE_FLOAT, TYPE_INT], "kit": [TYPE_FLOAT, TYPE_INT], "name": [TYPE_FLOAT, TYPE_INT]}      # values are checked by MyPlayer.saved
 	for k: Variant in d.mine.keys(): if not kinds.has(k) or not typeof(d.mine[k]) in kinds[k]: d.mine.erase(k)
 	ids.append(MyPlayer.ID)
-	var l: Dictionary = d.last; var span := {"mode": [1, 3], "time": [30, 1200], "target": [1, 99], "off": [0, 2], "def": [0, 2]}
+	var on := {}; for k: Variant in d.wear: if k in ids: on[k] = Wear.mend(d.wear[k])
+	d.wear = on; var l: Dictionary = d.last; var span := {"mode": [1, 3], "time": [30, 1200], "target": [1, 99], "off": [0, 2], "def": [0, 2]}
 	for k: String in span: if not _in(l[k], span[k][0], span[k][1]): l[k] = z.last[k]
 	if not l.me in ids or l.me == MyPlayer.ID and not d.mine.get("made", false): l.me = z.last.me
 	if not Career.COURT_NEED.has(l.court): l.court = z.last.court

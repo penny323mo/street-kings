@@ -9,6 +9,16 @@ uniform float rim_amount = 0.35;                 // light of the place on the ed
 uniform vec4 flash : source_color = vec4(1.0, 1.0, 1.0, 0.0);
 uniform float cast = 1.0;                         // 0 on the face: hair would throw a ragged stain on the forehead
 uniform vec3 kit = vec3(0.0, 1.0, 1.0);          // hue turn, saturation, value: printed cloth only (upper 3/4 of the atlas)
+uniform vec4 tight = vec4(0.0);                  // close-fitting sleeves painted on the skin (CR-059): left arm, right arm, left calf, right calf; UV2 is the place along the limb
+uniform vec3 cloth : source_color = vec3(1.0);
+uniform vec3 trim : source_color = vec3(1.0);
+vec3 sleeve(vec3 c, float at, vec2 ends, float w) {
+	float e = min(at - ends.x, ends.y - at), s = fwidth(at) + 0.0001;          // inside the sleeve this is above 0
+	vec3 k = mix(trim, cloth, smoothstep(w - s, w + s, e));
+	k *= 1.0 - 0.35 * smoothstep(w + s * 2.0, w, e) * smoothstep(w - s * 2.0, w, e);          // the seam
+	c *= 1.0 - 0.45 * smoothstep(-0.035, 0.0, e);          // the edge of the cloth throws a thin shadow on the skin
+	return mix(c, k, smoothstep(-s, s, e));
+}
 vec3 dye(vec3 c) {
 	float hi = max(c.r, max(c.g, c.b)), d = hi - min(c.r, min(c.g, c.b)), h = 0.0;
 	if (d > 0.0001) h = hi == c.r ? (c.g - c.b) / d : (hi == c.g ? 2.0 + (c.b - c.r) / d : 4.0 + (c.r - c.g) / d);
@@ -18,6 +28,10 @@ vec3 dye(vec3 c) {
 void fragment() {
 	vec3 c = texture(atlas, UV + cell).rgb;
 	if (kit != vec3(0.0, 1.0, 1.0) && UV.y < 0.75) c = dye(c);
+	if (tight != vec4(0.0) && UV.y > 0.75 && UV.x < 0.0625) {
+		if ((UV2.x < 0.0 ? tight.x : tight.y) > 0.5) c = sleeve(c, abs(UV2.x), vec2(0.52, 1.93), 0.06);
+		if ((UV2.y < 0.0 ? tight.z : tight.w) > 0.5) c = sleeve(c, abs(UV2.y), vec2(1.20, 1.72), 0.045);
+	}
 	if (!FRONT_FACING) { NORMAL = -NORMAL; c *= vec3(0.40, 0.36, 0.46); }          // the inside of a trouser leg or a sleeve is in the shade (CR-036)
 	ALBEDO = mix(c, flash.rgb, flash.a);
 	ROUGHNESS = 1.0; SPECULAR = 0.0;
