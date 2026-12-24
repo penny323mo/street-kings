@@ -47,14 +47,15 @@ func show(sim: FbSim, p: FbPlayer, pos: Vector3, look_: float, bp: Vector3, alph
 ## Nobody runs sideways at speed. The simulation keeps his face on the ball; drawn, his hips turn into the run and he looks over his shoulder. In a kick they are where the simulation has him, unless the ball goes far to the side. Slow steps to the side and backwards stay what they are.
 var hips_ := 0.0                             # turn of the drawn body against the simulated one, rad
 func _hips(p: FbPlayer, look_: float, dt: float) -> float:
-	var v := p.vel.length(); var to := 0.0
-	if v > 1.6 and p.act in [FbPlayer.Act.NONE, FbPlayer.Act.CELEBRATE, FbPlayer.Act.STUMBLE] and not p.air and not plan.on:
+	var v := p.vel.length(); var to := 0.0; var most := 9.0
+	if show_to != INF: to = wrapf(show_to - look_, -PI, PI); to = to if absf(to) < 2.5 or hips_ == 0.0 else absf(to) * signf(hips_); most = 5.5
+	elif v > 1.6 and p.act in [FbPlayer.Act.NONE, FbPlayer.Act.CELEBRATE, FbPlayer.Act.STUMBLE] and not p.air and not plan.on:
 		var a := wrapf(atan2(p.vel.x, p.vel.y) - look_, -PI, PI); if absf(a) > 2.5 and hips_ != 0.0: a = absf(a) * signf(hips_)          # nearly straight back: he does not change the shoulder he looks over
 		var free := lerpf(PI, 0.42, smoothstep(1.6, 2.5, v)); if absf(a) > 2.0 and v < 3.2 and absf(hips_) < 0.4: free = PI          # a few steps backwards
 		to = a - clampf(a, -free, free)
 	elif plan.on and p.act in AIMS and act_l == p.act and spec.has("v"):          # a ball that goes far to the side is not played with the leg alone: the hips turn into it, or his legs would cross
 		var b := wrapf(atan2(c_d.x, c_d.z) - look_, -PI, PI); to = clampf(b - clampf(b, -0.60, 0.60), -0.75, 0.75)
-	hips_ = move_toward(hips_, to, dt * clampf(absf(to - hips_) * 14.0, 0.6, 9.0)); return hips_
+	hips_ = move_toward(hips_, to, dt * clampf(absf(to - hips_) * 14.0, 0.6, most)); return hips_
 ## The simulation has put him somewhere else (a kick-off): he stands there, nothing is carried over from where he was.
 var place_l := Vector3.INF
 var root_was := Vector3.ZERO                 # his place one picture ago
@@ -273,6 +274,8 @@ func _kick_at(s: Dictionary, t: float, k: int, at: Vector3, d: Vector3, power: f
 ## A plan whose feet are not tied to a ball on the floor (FbMoves.FREE).
 func _free(name: String, sim: FbSim, p: FbPlayer, pos: Vector3, face: float) -> void:
 	var party: bool = not FbMoves.FREE.has(name); var s: Dictionary = FbCheer.STAND[name] if party else FbMoves.FREE[name]; var q := p.info; var k := 1 if float(q.get("foot", 1)) > 0.0 else 0; var sg := 1.0 if k == 1 else -1.0; var L := leg_len(); var ah := model.ankle; var t := now if party else act_t0 + float(q.get("hit", 0)) * FbPitch.TICK; var v := Vector3(pup.vel.x, 0, pup.vel.y); var fl := pos.y - p.y
+	if s.has("turns"):          # he turns to the people: the foot on that side goes first, or his legs cross
+		var by := wrapf(face - face_now, -PI, PI); if absf(by) > 0.5: var first := 0 if by > 0.0 else 1; k = first if s.leave[0] <= s.leave[1] else 1 - first; sg = 1.0 if k == 1 else -1.0
 	if name in ["rise", "wake"]: k = plan.kick; sg = 1.0 if k == 1 else -1.0
 	if name == "block": var r := Vector3(-cos(face), 0, sin(face)); k = 1 if (ball - pos).dot(r) > 0.0 else 0; sg = 1.0 if k == 1 else -1.0
 	var d := _way(sim, p, pos, face); c_at = q.get("at", ball); c_d = d; c_off = Vector3.ZERO; spec = s; var end: float = s.end; var up := 0.0
@@ -288,6 +291,7 @@ func _free(name: String, sim: FbSim, p: FbPlayer, pos: Vector3, face: float) -> 
 			var stand: bool = r[7] > 0; var w := plan.ax * (r[1] as float) * L * (1.0 if f == k else 1.0) + plan.fw * (r[3] as float) * L + Vector3.UP * (ah if stand else (r[2] as float) * L); var qf := FbMoves.turn(plan.fw, 1.0 if f == 1 else -1.0, [r[4], r[5], r[6]])
 			if stand:
 				var e := FbPlan.key(t + (r[0] as float), w, qf, false, Vector3(0, -0.3, 0)); e.land = true; var l: Array = plan.feet[f]; var z: FbPlan.Place = l[-1]
+				if party and l.size() < 3 and not z.land: var go_: float = maxf(now, t + (s.leave[0 if f == k else 1] as float)); if e.t - go_ > 0.08: plan.add(f, FbPlan.key((go_ + e.t) * 0.5, (here - pos).lerp(w, 0.5) + Vector3.UP * maxf(ah + 0.085 - (here.y - pos.y + w.y) * 0.5, 0.0), foot_q[f].slerp(qf, 0.5)))          # a step is lifted over the floor
 				if z.land and e.t - z.t > 0.05: var up_ := FbPlan.key(maxf(z.t + 0.02, e.t - 0.17), w, z.q); up_.leave = true; plan.add(f, up_)          # from one place to the next he takes a step
 				plan.add(f, e)
 			else: plan.add(f, FbPlan.key(t + (r[0] as float), w, qf))
@@ -321,16 +325,19 @@ func _arm(k: int, out: float, fwd: float, elbow: float, turn: float, w: float, h
 ## After a goal. While he runs, chest and arms are those of FbCheer.RUN; when he stops, the whole body does its STAND once.
 var cheer := 0                               # set by the view: 1 he has scored, 2 a friend has
 var cheered := false                         # he has had his moment
+var show_to := INF                           # where he turns for it: to the people who watch, not to the ball in the net
 var stood := 0.0                             # s he has been waiting for his feet
 var cw := 0.0
 var cb: Array = []
 func _cheer(sim: FbSim, p: FbPlayer, pos: Vector3, face: float, dt: float) -> void:
 	var A := FbPlayer.Act; var t := sim.phase_t; var id: String = p.data.id; var party := sim.phase == FbSim.Phase.GOAL and p.out <= 0; if not party: cheered = false
 	var who := 0 if not party or p.act not in [A.NONE, A.CELEBRATE] else 1 if p.act == A.CELEBRATE else cheer
+	if who != 1 or t <= 40 or t >= 140 or p.vel.length() > 1.5: show_to = INF
+	elif show_to == INF: var l_ := wrapf(face, -PI, PI); show_to = clampf(l_, -0.55, 0.55)          # the camera stands on the side of +z
 	if who == 1 and not cheered and not plan.on and t > 40 and t < 112 and p.vel.length() < 0.7 and FbCheer.STAND.has(id):
 		stood += dt; var wide := 0.0; for f in 2: var a: Vector3 = _drawn(f) - pos; wide = maxf(wide, Vector2(a.x, a.z).length())
-		if wide < 0.52 * leg_len() or stood > 0.30: cheered = true; stood = 0.0; _free(id, sim, p, pos, face)          # not out of the long step he has braked with
-	if cheered and plan.on and spec.has("leave") and p.vel.length() > 1.1 and p.want.length() > 0.9: plan.end = minf(plan.end, now + plan.fade[1])          # he walks back to the middle; the little steps on arrival are not that
+		if wide < 0.52 * leg_len() or stood > 0.30: cheered = true; stood = 0.0; _free(id, sim, p, pos, show_to if show_to != INF else face)          # not out of the long step he has braked with
+	if cheered and plan.on and spec.has("leave") and p.vel.length() > 0.6 and p.want.length() > 0.9: plan.on = false; cheered = now - plan.T > 0.40          # he walks back to the middle: the legs at once, or the foot he stood on is dragged along; the little steps on arrival are not that
 	var on := who > 0 and not cheered and t > 12 and t < 132 and (who == 1 or p.vel.length() > 1.5); cw = move_toward(cw, 1.0 if on else 0.0, dt / 0.28); if not on: return
 	var rows: Array = FbCheer.RUN.get(id, FbCheer.FRIEND) if who == 1 else FbCheer.FRIEND; cb = FbPlan.sample(rows, fmod((t - 12) * FbPitch.TICK + p.id * 0.13, rows[-1][0]))
 func _cheer_pose() -> void:

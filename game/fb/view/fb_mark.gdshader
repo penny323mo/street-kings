@@ -11,7 +11,7 @@ float band(float r, float at, float w, float f) { return smoothstep(w + f, w - f
 void fragment() {
 	float r = length(q), f = fwidth(r) + 1e-4, a = 0.0; vec3 c = col.rgb; float g = atan(q.y, q.x);
 	if (kind < 0.5) { a = pow(max(1.0 - r, 0.0), 1.3); }
-	else if (kind < 1.5) { float o = band(r, 0.90, 0.045, f), i = band(r, 0.795, 0.060, f); a = max(o, i); c = mix(c, vec3(1.0), s * step(i, o)); }          // s 1: white with the colour inside, as the kit of that team
+	else if (kind < 1.5) { float o = band(r, 0.90, 0.045, f), i = band(r, 0.795, 0.060, f); a = max(o, i); c = mix(c, s > 0.0 ? vec3(1.0) : vec3(0.16, 0.02, 0.03), abs(s) * step(i, o)); }          // s 1: white with the colour inside, as the kit of that team; s -1: a dark edge, so that red also shows on a red floor
 	else if (kind < 2.5) {                                    // mine: a full ring and a pointer the way he faces (+y of the quad)
 		float ring = band(r, 0.70, 0.055, f); vec2 z = vec2(abs(q.x), q.y - 0.80); float w = fwidth(q.y) + 1e-4; float tip = smoothstep(w, -w, max(z.x * 0.75 + z.y - 0.19, -z.y + z.x * 0.25)); a = max(ring, tip); c = mix(c, vec3(1.0), 0.35 * tip); }
 	else if (kind < 3.5) { float d = abs(fract((g + t) / TAU * 8.0) - 0.5) * 2.0; a = band(r, 0.86, 0.07, f) * smoothstep(0.30, 0.42, d); }

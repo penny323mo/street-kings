@@ -5,7 +5,7 @@ enum K { SHADOW, TEAM, MINE, TARGET, LAND, ARROW, POINT }
 const N := 24
 const HIGH := 0.016                          # over the floor, m
 const TEAM_COL := [Color(0.16, 0.86, 0.80), Color(1.0, 0.36, 0.30)]          # Kit.TEAL and Kit.RED, brighter: they lie on a floor in the shade
-const EDGE := [1.0, 0.0]                      # how white the outer half of the ring is: the kits are white with teal, and red (CR-052)
+const EDGE := [1.0, -0.85]                    # the outer half of the ring, white or dark: the kits are white with teal, and dark red (CR-052)
 const MINE := Color(1.0, 0.86, 0.25)
 var n := 0
 var kinds := 0                               # a bit for each kind in this picture, for tests

@@ -3,7 +3,7 @@ extends RefCounted
 ## What a scorer does after his goal (FB-ANIM-02): everybody has something of his own, made up for this game. The simulation runs him to the fence first and lets him stand only for the rest, so there are two halves:
 ## RUN, chest and arms over the run, again and again until he stops; STAND, the whole body, once, about 1.2 s.
 ## A row of RUN: [s, CHEST turn, pitch, roll on top of the run, ARM right: out, forward, elbow, turn of the upper arm (+ the forearm goes up when the arm is held out, - across the belly when it hangs), ARM left: the same], rad. The last row is the first one again.
-## A row of STAND: as in FbMoves, and at the end the turn of the right and of the left upper arm; two more, if they are there, in both kinds: turn of the forearm, bend of the wrist. leave: s at which the right and the left foot go up.
+## A row of STAND: as in FbMoves, and at the end the turn of the right and of the left upper arm; two more, if they are there, in both kinds: turn of the forearm, bend of the wrist. leave: s at which the right and the left foot go up; turns: may be shown in the mirror, so that he can turn either way.
 const RUN := {
 	"lok": [          # arms out like wings, he leans from one side to the other
 		[0.00, 0.0, 0.06, 0.26, 1.62, 0.10, 0.10, 0.0, 1.30, 0.10, 0.10, 0.0],
@@ -37,7 +37,7 @@ const FRIEND := [          # those who run to him
 	[0.30, 0.06, -0.08, 0.0, 0.40, 2.60, 0.35, 0.0, 0.42, -0.15, 1.40, 0.0],
 	[0.60, 0.0, -0.04, 0.0, 0.45, 2.30, 0.80, 0.0, 0.42, 0.30, 1.40, 0.0]]
 const STAND := {
-	"lok": {"bow": true, "fade": [0.14, 0.22], "end": 1.30, "leave": [0.20, 0.0], "body": [          # opens his arms to the stand and takes a bow, one hand on his belly
+	"lok": {"bow": true, "turns": true, "fade": [0.14, 0.22], "end": 1.30, "leave": [0.20, 0.0], "body": [          # opens his arms to the stand and takes a bow, one hand on his belly
 		[0.00, 0.0, 0.06, 0.0, 0.0, 0.05, 0.0, 0.0, 0.16, 0.0, 0.60, 0.10, 0.8, 0.60, 0.10, 0.8, 0.0, 0.0],
 		[0.24, 0.0, -0.04, 0.0, 0.0, 0.04, 0.0, 0.0, -0.10, 0.0, 1.45, 0.30, 0.20, 1.45, 0.30, 0.20, 0.0, 0.0],
 		[0.56, 0.0, 0.62, 0.0, 0.0, 0.11, -0.13, 0.0, 1.28, 0.0, 0.30, 0.42, 1.60, 1.20, -0.45, 0.20, -1.00, 0.0],
@@ -52,7 +52,7 @@ const STAND := {
 		[1.02, 0.62, -0.02, 0.0, 0.0, 0.07, 0.02, 1.00, -0.05, 0.0, 1.50, 1.20, 0.45, 1.00, 2.00, 0.03, 0.30, 0.0],
 		[1.30, 0.10, 0.03, 0.0, 0.0, 0.05, 0.0, 0.15, 0.08, 0.0, 0.45, 0.10, 0.8, 0.45, 0.30, 0.8, 0.0, 0.0]],
 		"foot": [[0.18, 0.12, -1.0, -0.26, 0.85, 0.0, 0.0, 1]], "other": [[0.38, -0.08, -1.0, 0.26, 0.05, 0.0, 0.0, 1]]},
-	"rocco": {"fade": [0.14, 0.22], "end": 1.30, "leave": [0.0, 0.18], "body": [          # a wide stand and both arms bent: look at these
+	"rocco": {"turns": true, "fade": [0.14, 0.22], "end": 1.30, "leave": [0.0, 0.18], "body": [          # a wide stand and both arms bent: look at these
 		[0.00, 0.0, 0.10, 0.0, 0.0, 0.06, 0.0, 0.0, 0.22, 0.0, 0.50, 0.40, 1.0, 0.50, 0.40, 1.0, 0.0, 0.0, 0.0, 0.0],
 		[0.24, 0.0, 0.14, 0.0, 0.0, 0.14, 0.0, 0.0, 0.40, 0.0, 0.50, 0.55, 1.30, 0.50, 0.55, 1.30, -0.50, -0.50, 0.5, 0.5],
 		[0.48, 0.0, -0.04, 0.0, 0.0, 0.10, 0.0, 0.0, -0.10, 0.0, 1.46, 0.10, 2.10, 1.46, 0.10, 2.10, 1.35, 1.35, 1.45, 1.0],
@@ -71,7 +71,7 @@ const STAND := {
 		[1.00, 0.0, -0.05, 0.0, 0.0, 0.04, 0.0, 0.0, -0.16, 0.0, 0.60, 2.65, 0.12, 0.60, 2.65, 0.12, 0.0, 0.0],
 		[1.30, 0.0, 0.04, 0.0, 0.0, 0.05, 0.0, 0.0, 0.10, 0.0, 0.45, 0.40, 0.9, 0.45, 0.40, 0.9, 0.0, 0.0]],
 		"foot": [[0.45, 0.10, 0.62, -0.38, 0.0, 1.10, 0.0, 0], [0.65, 0.13, -1.0, -0.06, 0.10, 0.0, 0.0, 1]], "other": [[0.45, -0.10, 0.40, 0.06, 0.0, 0.70, 0.0, 0], [0.63, -0.13, -1.0, 0.10, 0.10, 0.0, 0.0, 1]]},
-	"chiu": {"fade": [0.14, 0.22], "end": 1.30, "leave": [0.0, 0.20], "body": [          # lifts the noise of the stand with his hands, twice, the second time higher
+	"chiu": {"turns": true, "fade": [0.14, 0.22], "end": 1.30, "leave": [0.0, 0.20], "body": [          # lifts the noise of the stand with his hands, twice, the second time higher
 		[0.00, 0.0, 0.08, 0.0, 0.0, 0.05, 0.0, 0.0, 0.16, 0.0, 0.55, 0.30, 0.9, 0.55, 0.30, 0.9, 0.3, 0.3],
 		[0.20, 0.0, 0.12, 0.0, 0.0, 0.10, 0.0, 0.0, 0.30, 0.0, 0.60, 0.45, 0.70, 0.60, 0.45, 0.70, 0.6, 0.6],
 		[0.46, 0.0, 0.0, 0.0, 0.0, 0.04, 0.0, 0.0, -0.06, 0.0, 0.85, 1.70, 0.55, 0.85, 1.70, 0.55, 0.5, 0.5],
@@ -79,7 +79,7 @@ const STAND := {
 		[0.98, 0.0, -0.05, 0.0, 0.0, 0.02, 0.0, 0.0, -0.18, 0.0, 0.70, 2.50, 0.25, 0.70, 2.50, 0.25, 0.2, 0.2],
 		[1.30, 0.0, 0.04, 0.0, 0.0, 0.05, 0.0, 0.0, 0.10, 0.0, 0.45, 0.30, 0.8, 0.45, 0.30, 0.8, 0.0, 0.0]],
 		"foot": [[0.18, 0.17, -1.0, 0.08, 0.25, 0.0, 0.0, 1]], "other": [[0.38, -0.17, -1.0, -0.06, 0.25, 0.0, 0.0, 1]]},
-	"bao": {"fade": [0.14, 0.24], "end": 1.35, "leave": [0.18, 0.0], "body": [          # one knee up, and the foot comes down on the floor with all he weighs
+	"bao": {"turns": true, "fade": [0.14, 0.24], "end": 1.35, "leave": [0.18, 0.0], "body": [          # one knee up, and the foot comes down on the floor with all he weighs
 		[0.00, 0.0, 0.06, 0.0, 0.0, 0.05, 0.0, 0.0, 0.14, 0.0, 0.55, 0.50, 1.1, 0.55, 0.50, 1.1, 0.0, 0.0],
 		[0.20, 0.0, 0.04, 0.05, -0.06, 0.06, 0.0, 0.0, 0.06, 0.06, 0.60, 1.70, 1.1, 0.60, 1.70, 1.1, 0.0, 0.0],
 		[0.42, 0.0, -0.06, 0.12, -0.10, 0.04, 0.0, 0.0, -0.12, 0.08, 0.60, 2.55, 0.9, 0.60, 2.55, 0.9, 0.0, 0.0],
