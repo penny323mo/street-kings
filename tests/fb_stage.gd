@@ -21,6 +21,7 @@ func _tris(m: Mesh) -> int:
 	return n
 func _pitch(id: String) -> void:
 	for l: String in ["zh", "en"]: ok(FbStage.title(id, l) != "" and FbStage.subtitle(id, l) != "", "%s: name in %s: %s, %s" % [id, l, FbStage.title(id, l), FbStage.subtitle(id, l)])
+	ok(Places.has(id) and Places.by_id(id).pitch == id and Places.built(id, "football") and FbStage.title(id, "zh") == Places.by_id(id).name[0], "%s: a place of the map, which knows this pitch and gives it its name" % id)
 	var st := FbStage.new(); root.add_child(st); ok(st.build(id) == st and st is Stage and st.is_in_group("stage"), "%s: built, and the picture levels find it" % id)
 	# the baked place was made for the measures of today
 	var hd := Stg.head("res://assets/fb/%s.stg" % id); var P: Dictionary = hd.pitch
