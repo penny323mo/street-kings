@@ -51,6 +51,7 @@
 | `fb_career.gd` | CR-057：2,000 個賽季的分數和陣容、成長上限、4,000 個損壞存檔、舊存檔、挑戰和紀錄，籃球資料不變 |
 | `fb_words.gd` | CR-057：足球文字兩種語言齊全、字型有字；每個足球畫面在三種螢幕、兩種語言、放大字體下逐項量度，不重疊、不出界 |
 | `fb_physics.gd`、`fb_play.gd`、`fb_skill.gd`、`fb_ults.gd`、`fb_match.gd` | 足球的球、控球和射門、花式、六個大招的實際效果、電腦對電腦的整場比賽 |
+| `fb_free.gd` | 站在對方龍門前無人看管的隊友：隊友看不看到、叫波有沒有回應、會不會有人回防（KI-85） |
 | `fb_human.gd` | 有替身玩家的足球比賽：觸球次數、叫波、每級難度的分別、開波 |
 | `fb_cam.gd`、`fb_load.gd`、`fb_stage.gd` | 足球的鏡頭、畫面負擔、球場 |
 | `fb_anim.gd`、`fb_anim_goals.gd`、`fb_anim_receiver.gd`、`fb_anim_ults.gd`、`fb_anim_moods.gd` | 足球動作：腳有沒有真的碰到球、站穩、關節；入球慶祝；傳球標記就是接球的人；六個大招各有外觀 |
