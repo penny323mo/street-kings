@@ -24,10 +24,20 @@ func stop() -> bool:
 func arrive() -> float:
 	var t := 0.0; while main.map != null and t < 9.0: main.map._process(1.0 / 60.0); t += 1.0 / 60.0; if main.map == null or main.map.done: break
 	await frames(3); return t
+## What stands between the camera and him when he gets off, whether it stops the camera or not: a shelter does not, and he would stand hidden behind its board. "" = one sees him.
+func hidden(e: Explore) -> String:
+	var a := e.view.cam.global_position; var p := e.me().pos
+	for h: float in [0.5, 1.1, 1.6]:
+		for i in 60:
+			var q := a.lerp(Vector3(p.x, h, p.y), i / 60.0)
+			for b: Array in e.street.box: if q.x > b[0] and q.x < b[2] and q.z > b[1] and q.z < b[3] and q.y > b[4] and q.y < b[5]: return "box %s" % [b]
+			for r: Array in e.street.rnd: if Vector2(q.x - r[0], q.z - r[1]).length() < r[2] and q.y < r[3]: return "round %s" % [r]
+	return ""
 func at(id: String, how: String) -> void:
 	var e := street(); ok(e != null and main.map == null and e.place == id and SaveGame.data.world.by.lok.at == id, "%s: he is not at %s but %s" % [how, id, e.place if e != null else "nowhere"]); if e == null: return
 	var a: Array = e.street.plan.spawn.get("bus", e.street.plan.spawn[""]); ok(e.me().pos.distance_to(Vector2(a[0], a[1])) < 0.6 and Explore.came == "", "%s: he does not get off at the stop of %s: %s" % [how, id, e.me().pos]); ok(e.scene is StreetScene and e.gangs.size() == Places.ready(id).size(), "%s: nobody waits at %s" % [how, id])
 	ok(JSON.parse_string(FileAccess.get_file_as_string(SaveGame.path)) is Dictionary, "%s: no save file" % how)
+	ok(hidden(e) == "", "%s: he gets off at %s behind something: %s" % [how, id, hidden(e)])
 func _go() -> void:
 	root.size = Vector2i(1280, 720); main = Main.new(); root.add_child(main); await frames(); SaveGame.data.flags.tutorial = true; main.open_map("lok"); await frames(); var j: Dictionary = SaveGame.data.world.by.lok; var all: Array = Street.places()
 	# somebody new: every other stop is closed, he can look and go back

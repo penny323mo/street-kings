@@ -5,9 +5,9 @@ extends RefCounted
 const PLAN := {"tapseac": {
 	"area": [-19.6, -7.2, 20.2, 58.5], "road": [-46.0, -13.0, 46.0, -7.6],          # where one can walk; where the cars of the avenue drive
 	"air": [-19.7, -11.5, 27.4, 58.6],                                                                                            # where the camera may be: also over the avenue and the road
-	"spawn": {"": [2.2, 21.6, PI], "court": [2.2, 13.4, PI], "bus": [14.6, 29.6, -PI / 2], "cage": [0.0, 37.0, 0.0]},
+	"spawn": {"": [2.2, 21.6, PI], "court": [2.2, 13.4, PI], "bus": [13.9, 29.4, -2.75], "cage": [0.0, 37.0, 0.0]},
 	"crew": {"basketball": [[8.9, 10.9, 0.3], [9.9, 10.5, -0.4], [10.6, 11.4, -1.3]], "football": [[2.3, 41.5, -2.3], [3.3, 40.9, -2.0], [3.7, 42.1, -2.2]]},          # the three who wait for a game: x, z, which way they look
-	"bus": [16.6, 29.9],
+	"bus": [16.6, 29.9], "solid": [[18.1, 26.4, 20.5, 36.0, 0.0, 3.1, 1]],          # where one asks for the bus, and the bus itself: nobody can walk to it, but the camera did stand in it
 	"cage": [-13.0, 39.0, 13.0, 54.0],                                                                                             # inside the boards of the football ground
 	"birds": [[2.6, 28.4], [-5.4, 24.2], [11.4, 33.6], [-2.4, 33.6]],
 	"ball": [3.4, 5.6]}}
@@ -19,7 +19,7 @@ var grid := {}                             # cell -> [boxes, rounds] that touch 
 var plan := {}
 func _init(place: String) -> void:
 	plan = plan_of(place)
-	if PLAN.has(place): var d := data(place); box = d.box; rnd = d.round
+	if PLAN.has(place): var d := data(place); box = d.box + plan.get("solid", []); rnd = d.round
 	else: box = plan.box.duplicate(); rnd = plan.round.duplicate(); _made(); _cage()
 	for i in box.size(): if box[i][4] < 1.8: _note(i, 0, box[i][0], box[i][1], box[i][2], box[i][3])
 	for q: Array in box: if not q[6] and q[5] > 2.2 and q[2] - q[0] < 1.6 and q[3] - q[1] < 1.6: thick.append([(q[0] + q[2]) * 0.5, (q[1] + q[3]) * 0.5, maxf(q[2] - q[0], q[3] - q[1]) * 0.5])
@@ -94,6 +94,16 @@ func between(a: Vector3, b: Vector3) -> bool:
 			var u: float = (from[k] - a[k]) / d[k]; var v: float = (to[k] - a[k]) / d[k]; lo = maxf(lo, minf(u, v)); hi = minf(hi, maxf(u, v))
 		if lo < hi: return true
 	return false
+## m from the eye p to the nearest thing with an inside (wall, trunk, pier, bench, floor), at most `most`. A fence and a post are not counted: right before the lens they are only a bar over the picture, and what is nearer than cam.near is not drawn.
+const FENCE := 0.42                        # m: a tall box no thicker than this is wire and pipes
+func room(p: Vector3, most: float) -> float:
+	var d := clampf(p.y, 0.0, most)
+	for q: Array in box:
+		var x := maxf(maxf(q[0] - p.x, p.x - q[2]), 0.0); var z := maxf(maxf(q[1] - p.z, p.z - q[3]), 0.0)
+		if x >= d or z >= d or not q[6] and q[5] > 2.0 and q[4] <= 0.0 and minf(q[2] - q[0], q[3] - q[1]) <= FENCE: continue
+		d = minf(d, Vector3(x, maxf(maxf(q[4] - p.y, p.y - q[5]), 0.0), z).length())
+	for q: Array in rnd: if q[2] > 0.14: var l := maxf(Vector2(p.x - q[0], p.z - q[1]).length() - q[2], 0.0); if l < d: d = minf(d, Vector2(l, maxf(p.y - q[3], 0.0)).length())
+	return d
 ## How far one can see from a towards b, 0..1, before a wall is nearer than r. Only walls count: a post between him and the camera passes by, a camera that jumps for it is worse.
 func sight(a: Vector3, b: Vector3, r: float) -> float:
 	var best := 1.0; var d := b - a
