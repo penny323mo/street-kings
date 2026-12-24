@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-24 20:59 UTC+8",
+ "updated": "2026-12-24 22:05 UTC+8",
  "phase": 7,
  "first_commit": "2026-12-22T07:13:01+08:00",
  "requirements": {
@@ -17,11 +17,11 @@
  "built_awaiting_people_or_device": 24,
  "partly_met": 22,
  "open": 1,
- "task": "籃球 rc.37 上線（觀音像海濱球場）；足球 alpha.12 上線（地區聯賽、成長、紀錄），跑完整測試",
- "next": "路環市政球場；每個球場都可以走；足球入球數、傳球和大招平衡",
+ "task": "籃球 rc.38 上線（配件）；足球 alpha.13 上線（五個地點可以走和搭巴士），跑完整測試",
+ "next": "rc.39 路環市政球場；足球關鍵時刻的畫面；足球大招平衡",
  "blockers": "iPhone 真機；Xcode；真人測試",
- "reported": "2026-12-24 20:59",
- "next_report": "2026-12-24 21:29",
- "build": "v1.0.0-rc.37",
- "commit": "c48cbe7"
+ "reported": "2026-12-24 22:05",
+ "next_report": "2026-12-24 22:35",
+ "build": "v1.0.0-rc.38",
+ "commit": "0a6e754"
 }
