@@ -219,7 +219,7 @@ func _best_yaw(men: Array) -> float:
 		for q: Array in street.rnd:
 			if q[3] < 1.5 or all.any(func(a: Vector2) -> bool: return a.distance_to(Vector2(q[0], q[1])) < 0.2): continue
 			for a: Vector2 in all: way = maxf(way, 1.0 - smoothstep(q[2] * 0.6, q[2] + 0.45, Geometry2D.get_closest_point_to_segment(Vector2(q[0], q[1]), cam, a).distance_to(Vector2(q[0], q[1]))))
-		for a: Vector2 in all: if street.between(cam, a): way = 1.6
+		for a: Vector2 in all: if street.between(Vector3(cam.x, 2.1, cam.y), Vector3(a.x, 1.0, a.y)): way = 1.6
 		var v := minf(gap, want) * 0.78 / want + room * 1.2 - way * 1.1 - absf(wrapf(y - view.yaw, -PI, PI)) * 0.12 - absf(i) * 0.02
 		if v > top: top = v; best = y
 	return wrapf(best, -PI, PI)
