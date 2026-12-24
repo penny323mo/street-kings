@@ -27,7 +27,7 @@ const TABLE := {
 	"card.walk": ["四處走走", "Walk around"],
 	"card.walk_sub": ["在街上自由走動", "Explore the street"],
 	"card.locked": ["未開放", "Not open yet"],
-	"card.locked_d": ["先在{0}打出名氣（名聲 {1}）", "Make a name at {0} first (reputation {1})"],
+	"card.locked_d": ["先在{0}打出名氣（名聲 {1}）", "Earn a name at {0} first (rep. {1})"],
 	"rank.0": ["無名小卒", "Nobody"],
 	"rank.1": ["街坊認得你", "Known face"],
 	"rank.2": ["波地常客", "Regular"],

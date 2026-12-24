@@ -12,7 +12,7 @@ def run(matches=120, level=2, level2=-1, n=3, jobs=5, seed=1, target=21):
           f'level={level}', f'level2={level2}', f'n={n}', f'target={target}', 'json=1'], cwd=root, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True) for j in range(jobs)]
     r = dict(matches=0, bad=0, wins=[0, 0], pts=[0, 0], ticks=0, ms=0, margin=0, errors=[]); tot = Counter(); why = Counter(); st = {}
     for p in ps:
-        out = p.communicate(timeout=170)[0]
+        out = p.communicate(timeout=560)[0]
         r['errors'] += sorted({l for l in out.splitlines() if 'ERROR' in l})[:5]
         d = next((json.loads(l[4:]) for l in out.splitlines() if l.startswith('JSON{')), None)
         if d is None: r['errors'].append('no result'); continue

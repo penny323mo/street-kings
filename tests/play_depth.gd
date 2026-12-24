@@ -261,7 +261,7 @@ func _net() -> void:
 
 ## Just inside and just outside the three-point line there is one colour each: no wave touches the line.
 func _court() -> void:
-	for c: String in ["macau", "harbor", "rooftop"]:
+	for c: String in Stage.COURTS:
 		var im := (load("res://assets/env/court_%s.jpg" % c) as Texture2D).get_image(); if im.is_compressed(): im.decompress()
 		var at := func(x: float, z: float) -> Color:
 			var s := Vector3.ZERO; var u := Vector2((x + 9.0) / 18.0 * im.get_width(), (z + 3.0) / 14.4 * im.get_height())
