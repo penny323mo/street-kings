@@ -18,7 +18,7 @@ HENGQIN = [(-34, 34), (-34, 12.0), (-28.0, 13.6), (-21.0, 18.4), (-13.0, 21.8), 
 LAKES = [[(4.4, 6.2), (6.6, 6.0), (7.4, 8.2), (6.4, 10.4), (4.2, 9.6), (3.4, 7.6)], [(1.0, 11.2), (3.2, 10.8), (4.4, 11.8), (3.2, 12.9), (1.2, 12.6)], [(-7.6, -13.6), (-3.2, -12.6), (0.2, -11.6), (-1.2, -10.2), (-4.8, -10.8), (-8.0, -11.8)]]
 HILLS = [(0.4, -7.4, 3.0, 2.0, 1.7), (-4.0, 1.6, 1.7, 1.4, .75), (-4.4, 10.0, 2.1, 1.7, 1.35), (-20.6, -.8, 1.6, 1.3, .9), (-8.4, -8.2, 1.5, 1.2, .7), (20.6, 5.0, 2.0, 1.7, 1.3), (27.6, 3.4, 2.4, 1.6, 1.25), (39.2, 15.6, 4.6, 3.2, 2.6), (44.6, 12.0, 2.4, 1.7, 1.0), (35.4, 20.2, 2.0, 1.3, 1.0), (-28.5, -20.5, 5.5, 3.4, 2.4), (-20.5, -23.6, 4.2, 2.6, 1.8), (-31., 24., 5., 5.5, 3.0), (-21., 28., 5.5, 4.4, 2.6), (-8., 32., 6., 3.6, 2.2)]          # x, z, half length, half width, height
 BEACH = [(47.6, 14.2), (47.4, 17.4), (46.0, 20.0), (43.4, 21.6)]            # black sand
-WAYS = {('guia', 'tapseac'): [(1.6, -4.2)], ('kuniam', 'tapseac'): [(3.0, -.6)], ('sankio', 'tapseac'): [(-5.6, -3.4)], ('areia', 'sankio'): [(-11.6, -7.4)], ('lammau', 'sankio'): [(-10.6, -.4), (-12.2, 1.4)], ('areia', 'patos'): [(-17.6, -9.0)], ('lammau', 'patos'): [(-18.0, 1.6), (-20.8, -2.2)] and [(-17.0, .2), (-18.8, -2.6)], ('kuniam', 'southshore'): [(9.8, 2.2)],
+WAYS = {('guia', 'tapseac'): [(1.6, -4.2)], ('kuniam', 'tapseac'): [(3.0, -.6)], ('sankio', 'tapseac'): [(-5.6, -3.4)], ('areia', 'sankio'): [(-11.6, -7.4)], ('lammau', 'sankio'): [(-10.6, -.4), (-12.2, 1.4)], ('areia', 'patos'): [(-17.6, -9.0)], ('lammau', 'patos'): [(-17.0, .2), (-18.8, -2.6)], ('kuniam', 'southshore'): [(9.8, 2.2)],
     ('saivan', 'southshore'): [(5.4, 5.0), (2.4, 6.4), (.6, 8.4)], ('southshore', 'taipa'): [(10.6, 5.8), (13.0, 5.5), (15.4, 5.3), (17.8, 5.6), (19.8, 6.7)], ('coloane', 'taipa'): [(26.4, 9.0), (29.6, 11.0), (31.6, 13.6), (31.6, 16.4)], ('coloane', 'hacsa'): [(36.0, 18.4), (40.0, 19.6), (43.6, 17.4)]}
 SEA = .0; LAND = .50; DECK = 1.0
 rng = np.random.default_rng(853)
@@ -44,7 +44,9 @@ def field():
                     if not dz:
                         for i in (range(1, D_.shape[1]) if s > 0 else range(D_.shape[1] - 2, -1, -1)): D_[:, i] = np.minimum(D_[:, i], D_[:, i - s] + c)
         return D_
-    f = (dist(~a) - dist(a)) / k; return np.asarray(Image.fromarray(f.astype('f4')).filter(ImageFilter.GaussianBlur(.8)))
+    f = (dist(~a) - dist(a)) / k; g = np.array([.06, .24, .40, .24, .06])          # a little blur takes the steps of the grid out of the coast
+    for ax in (0, 1): q = np.pad(f, [(2, 2) if i == ax else (0, 0) for i in (0, 1)], 'edge'); n = f.shape[ax]; f = sum(w * np.take(q, range(i, i + n), ax) for i, w in enumerate(g))
+    return f
 F = field()
 def sdf(x, z):
     u = np.clip((np.asarray(x, float) - X0) * 6 - .5, 0, F.shape[1] - 1.001); v = np.clip((np.asarray(z, float) - Z0) * 6 - .5, 0, F.shape[0] - 1.001); i, j = u.astype(int), v.astype(int); a, b = u - i, v - j
@@ -53,6 +55,7 @@ ease = lambda t: (lambda c: c * c * (3 - 2 * c))(np.clip(t, 0, 1))
 def hills(x, z):
     y = 0 * np.asarray(x, float)
     for a, b, r, q, t in HILLS: d = np.hypot((x - a) / r, (z - b) / q); y = np.maximum(y, t * ease(1.25 * (1 - d)) * (1 + .06 * np.sin(x * 2.1 + z * 1.3)))
+    for a, b, _ in W.places().values(): y = y * ease((np.hypot(x - a, z - b) - 1.35) / 1.1)          # the square under a place is level
     return y
 def ground(x, z): f = sdf(x, z); return np.clip(f / .34, -1.6, 1) * LAND + hills(x, z) * ease((f - .2) / 1.0)
 def beach(x, z):
@@ -60,7 +63,7 @@ def beach(x, z):
 
 # ---------------------------------------------------------------- pieces
 TH = dict(sun=E.SUN, light=np.array([1.10, 1.02, .88]), shade=np.array([.62, .58, .76]), haze=h('#efc09a'), haze_d=900, haze_k=0., glow=0, shutters=[], arcade=[])
-WALL = ['#f3e3c4', '#f0cf9c', '#eab98f', '#e8a988', '#dfe0cf', '#c9d8cd', '#f5ebd8', '#d8c7bd', '#eed9a4', '#cfd6df']; ROOF = ['#c8694a', '#b85a42', '#d17d56']; GLASS = h('#50677a')
+WALL = ['#f7ead0', '#f3cb80', '#f0b48c', '#ea9c86', '#b9d8c4', '#a9cfd2', '#fbf3e4', '#e6b7b0', '#f0d684', '#c5cfe2']; ROOF = ['#c8694a', '#b85a42', '#d17d56']; GLASS = h('#50677a')
 SHADE = []                                                               # what throws a shadow on the ground picture: corners seen from above, height
 def shadow(x, z, w, d, t, yaw=0.): c, s = np.cos(yaw), np.sin(yaw); SHADE.append(([(x + a * c + b * s, z - a * s + b * c) for a, b in ((-w, -d), (w, -d), (w, d), (-w, d))], t))
 def house(m, x, z, w, d, t, col, yaw=0., roof=None, y=None):
@@ -81,7 +84,7 @@ def tiled(m, x0, x1, z0, z1, y, rise, c):                                  # a h
     q = min((x1 - x0), (z1 - z0)) * .45; zm = (z0 + z1) / 2; m.mat = PLASTER; m.quad((x0, y, z1), (x1, y, z1), (x1 - q, y + rise, zm), (x0 + q, y + rise, zm), c); m.quad((x1, y, z0), (x0, y, z0), (x0 + q, y + rise, zm), (x1 - q, y + rise, zm), c * .9)
     m.tri([(x1, y, z1), (x1, y, z0), (x1 - q, y + rise, zm)], [[.7, .7, 0]] * 3, [[0, 2, 1]], c); m.tri([(x0, y, z0), (x0, y, z1), (x0 + q, y + rise, zm)], [[-.7, .7, 0]] * 3, [[0, 2, 1]], c); m.quad((x0, y - .04, z1), (x1, y - .04, z1), (x1, y, z1), (x0, y, z1), c * .7); m.mat = PLAIN
 def tree(m, x, z, s=1., col=None, y=None):
-    y = float(ground(x, z)) if y is None else y; c = h(['#5d9a4a', '#4c8a48', '#79ac4f', '#3f7b4a'][rng.integers(4)]) if col is None else col; m.cyl((x, y - .05, z), (x, y + .22 * s, z), .045 * s, .035 * s, h('#7a5f48'), 5); m.mat = LEAVES; j = int(rng.integers(999)); m.blob((x, y + .42 * s, z), (.27 * s, .25 * s, .27 * s), c, j, 8, 5); m.blob((x + .12 * s, y + .60 * s, z - .05 * s), (.17 * s, .16 * s, .17 * s), c * 1.10, j + 1, 7, 4); m.mat = PLAIN; shadow(x, z, .2 * s, .2 * s, .45 * s)
+    y = float(ground(x, z)) if y is None else y; c = h(['#7fbe5c', '#69ac58', '#9ac85e', '#5c9f5c'][rng.integers(4)]) if col is None else col; m.cyl((x, y - .05, z), (x, y + .22 * s, z), .045 * s, .035 * s, h('#7a5f48'), 5); m.mat = LEAVES; j = int(rng.integers(999)); m.blob((x, y + .42 * s, z), (.27 * s, .25 * s, .27 * s), c, j, 8, 5); m.blob((x + .12 * s, y + .60 * s, z - .05 * s), (.17 * s, .16 * s, .17 * s), c * 1.10, j + 1, 7, 4); m.mat = PLAIN; shadow(x, z, .2 * s, .2 * s, .45 * s)
 def palm(m, x, z, s=1.):
     y = float(ground(x, z)); m.cyl((x, y, z), (x + .10 * s, y + .75 * s, z), .04 * s, .028 * s, h('#9a7f5e'), 5)
     for a in np.arange(0, 6.2, .9): d = np.array([np.cos(a), 0, np.sin(a)]); o = np.array([x + .10 * s, y + .75 * s, z]); p = o + d * .26 * s + [0, .07 * s, 0]; q = o + d * .46 * s - [0, .10 * s, 0]; e = np.cross(d, [0, 1, 0]) * .06 * s; m.tri([o, p + e, q, p - e], [[0, 1, 0]] * 4, [[0, 1, 2], [0, 2, 3], [0, 2, 1], [0, 3, 2]], h('#5f9a4b'))
@@ -89,22 +92,26 @@ def palm(m, x, z, s=1.):
 def court(m, x, z, kind, col, yaw=0., s=1.):
     """A tiny ground beside its node, so that one sees from afar what is played there."""
     y = float(ground(x, z)); k = len(m.v); a, b = 1.05, .66; m.rbox((-a - .12, -.3, -b - .12), (a + .12, .05, b + .12), h('#e9e0cc'), .12, 3, h('#d9d0bb'), True, .02); m.quad((-a, .055, b), (a, .055, b), (a, .055, -b), (-a, .055, -b), col, lit=False); L = h('#fbf6ea')
-    line = lambda x0, z0, x1, z1: m.quad((x0, .06, z1), (x1, .06, z1), (x1, .06, z0), (x0, .06, z0), L, lit=False); t = .028
-    for q in ((-a + .06, -b + .06, a - .06, -b + .06 + t), (-a + .06, b - .06 - t, a - .06, b - .06), (-a + .06, -b + .06, -a + .06 + t, b - .06), (a - .06 - t, -b + .06, a - .06, b - .06), (-t / 2, -b + .06, t / 2, b - .06)): line(*q)
-    g = np.linspace(0, 2 * np.pi, 17); [m.quad((np.cos(v) * .19, .06, np.sin(v) * .19), (np.cos(v) * .16, .06, np.sin(v) * .16), (np.cos(u) * .16, .06, np.sin(u) * .16), (np.cos(u) * .19, .06, np.sin(u) * .19), L, lit=False) for u, v in zip(g, g[1:])]
-    I = h('#4a5560')
+    t = .032; flat = lambda x0, z0, x1, z1, c, y=.060: m.quad((x0, y, z1), (x1, y, z1), (x1, y, z0), (x0, y, z0), c, lit=False)
+    def line(x0, z0, x1, z1): flat(min(x0, x1) - t / 2, min(z0, z1) - t / 2, max(x0, x1) + t / 2, max(z0, z1) + t / 2, L, .064)
+    def arc(x, z, r, a0, a1, n=12): g = np.linspace(a0, a1, n + 1); [m.quad(*[(x + np.cos(q) * w, .064, z + np.sin(q) * w) for q, w in ((v, r + t / 2), (v, r - t / 2), (u, r - t / 2), (u, r + t / 2))], L, lit=False) for u, v in zip(g, g[1:])]
+    A, B = a - .07, b - .07; [line(*q) for q in ((-A, -B, A, -B), (-A, B, A, B), (-A, -B, -A, B), (A, -B, A, B), (0, -B, 0, B))]; arc(0, 0, .17, 0, 2 * np.pi, 16); I = h('#4a5560')
     for e in (-1, 1):
         if kind == 'football':
-            for w in (-.24, .24): m.cyl((e * (a - .05), .05, w), (e * (a - .05), .33, w), .020, .020, L, 5)
-            m.cyl((e * (a - .05), .33, -.24), (e * (a - .05), .33, .24), .020, .020, L, 5); m.quad((e * (a + .06), .05, .24), (e * (a + .06), .05, -.24), (e * (a - .02), .33, -.24), (e * (a - .02), .33, .24), h('#cdd6da') * .9, lit=False); m.quad((e * (a + .06), .05, -.24), (e * (a + .06), .05, .24), (e * (a - .02), .33, .24), (e * (a - .02), .33, -.24), h('#cdd6da') * .9, lit=False)
-        else: m.cyl((e * (a + .02), .05, 0), (e * (a + .02), .50, 0), .024, .020, I, 5); m.box((e * (a - .06) - .015, .40, -.15), (e * (a - .06) + .015, .60, .15), h('#f7f4ec'), 'xXyYzZ'); m.cyl((e * (a - .17), .43, 0), (e * (a - .17), .45, 0), .07, .07, h('#e4572e'), 9)
+            line(e * A, -.34, e * (A - .24), -.34); line(e * A, .34, e * (A - .24), .34); line(e * (A - .24), -.34, e * (A - .24), .34); N_ = h('#dfe6e8')
+            for w in (-.26, .26): m.cyl((e * a, .05, w), (e * a, .40, w), .026, .026, L, 6)
+            m.cyl((e * a, .40, -.27), (e * a, .40, .27), .026, .026, L, 6)
+            for s_ in (1, -1): m.quad((e * (a + .15), .05, .26 * s_), (e * (a + .15), .05, -.26 * s_), (e * (a + .02), .39, -.26 * s_), (e * (a + .02), .39, .26 * s_), N_, lit=False)
+        else:
+            flat(min(e * A, e * (A - .36)), -.16, max(e * A, e * (A - .36)), .16, h('#e98a3a')); line(e * A, -.16, e * (A - .36), -.16); line(e * A, .16, e * (A - .36), .16); line(e * (A - .36), -.16, e * (A - .36), .16); arc(e * (A - .10), 0, .47, np.pi / 2 if e > 0 else -np.pi / 2, np.pi * 1.5 if e > 0 else np.pi / 2)
+            m.cyl((e * (a + .06), .05, 0), (e * (a + .06), .66, 0), .032, .028, I, 6); m.cyl((e * (a + .06), .62, 0), (e * (a - .06), .70, 0), .022, .022, I, 5); m.box((e * (a - .06) - .018, .56, -.21), (e * (a - .06) + .018, .86, .21), h('#fbf8f0'), 'xXyYzZ'); m.box((e * (a - .085) - .010, .62, -.08), (e * (a - .085) + .010, .73, .08), h('#e4572e'), 'xX'); m.cyl((e * (a - .20), .60, 0), (e * (a - .20), .63, 0), .10, .10, h('#e4572e'), 10); m.cyl((e * (a - .20), .48, 0), (e * (a - .20), .60, 0), .06, .10, h('#f4f1ea'), 8)
     if kind == 'football':                                                 # the wire round a cage
         for u in np.linspace(-a - .08, a + .08, 6): m.cyl((u, .05, -b - .08), (u, .48, -b - .08), .012, .012, h('#2b5546'), 4)
         for v in (.26, .48): m.cyl((-a - .08, v, -b - .08), (a + .08, v, -b - .08), .010, .010, h('#2b5546'), 4)
     m.turned(k, yaw, (x, y, z), s)
 
 def ruins(m, x, z, s=1.):                                                  # the front of St. Paul's on its stairs
-    k = len(m.v); S, D = h('#e7d9bd'), h('#6d6258'); m.mat = PLASTER
+    k = len(m.v); S, D = h('#e6cfa2'), h('#5a4f4c'); m.mat = PLASTER
     for i in range(7): m.box((-1.5 + i * .02, -.3, .15 + (6 - i) * .16 - .16), (1.5 - i * .02, .06 + i * .075, .15 + (6 - i) * .16), S * .93, 'xXYZ')
     m.box((-1.7, -.3, -.55), (1.7, .52, .15), S * .9, 'xXYZ'); y = .52
     for j, (w, t, n) in enumerate(((1.35, .62, 3), (1.35, .58, 5), (.88, .46, 3), (.56, .36, 1))):
@@ -193,5 +200,120 @@ def plane(m):
     L = h('#f7f5ef'); E.loft(m, [((-1.0, .06, 0), .03, .04), ((-.7, .02, 0), .10, .10), ((.6, 0, 0), .13, .13), ((.9, -.02, 0), .09, .09), ((1.05, -.04, 0), .02, .02)], L, 12, 2.)
     for s in (-1, 1): m.tri([(.25, 0, s * .1), (-.15, 0, s * .1), (-.50, .06, s * 1.0), (-.32, .06, s * 1.0)], [[0, 1, 0]] * 4, [[0, 1, 2], [0, 2, 3], [0, 2, 1], [0, 3, 2]], L * .96); m.tri([(-.72, .04, s * .05), (-.92, .04, s * .05), (-1.05, .08, s * .36), (-.95, .08, s * .36)], [[0, 1, 0]] * 4, [[0, 1, 2], [0, 2, 3], [0, 2, 1], [0, 3, 2]], L * .96); m.cyl((-.02, -.06, s * .42), (.18, -.06, s * .42), .055, .055, h('#8f9aa4'), 7)
     m.tri([(-.65, .08, 0), (-.92, .08, 0), (-1.10, .42, 0), (-.98, .42, 0)], [[0, 0, 1]] * 4, [[0, 1, 2], [0, 2, 3], [0, 2, 1], [0, 3, 2]], h('#e2574a'))
-def cloud(m, r):
-    for i in range(6): a = i * 1.05; m.blob((np.cos(a) * 1.0 * (i > 0), .1 * (i % 2), np.sin(a) * .55 * (i > 0)), (.75 - .06 * i, .36, .55), h('#fffaf0'), int(r.integers(999)), 9, 6)
+def cloud(m, r):                                                          # round heaps, white above and lilac below
+    U = np.linspace(0, 2 * np.pi, 17); V = np.linspace(0, np.pi, 9); X, Y = np.meshgrid(U, V); N = np.stack([np.cos(X) * np.sin(Y), np.cos(Y), np.sin(X) * np.sin(Y)], 2).reshape(-1, 3); T_ = [t for j in range(8) for i in range(16) for t in ([j * 17 + i, j * 17 + i + 1, j * 17 + i + 18], [j * 17 + i, j * 17 + i + 18, j * 17 + i + 17])]
+    k = np.clip(N[:, 1:2] * .7 + .55, 0, 1); C = np.array([.80, .82, .92]) * (1 - k) + np.array([1., .99, .96]) * k
+    for x, y, z, a in ((0, .12, 0, .62), (-.75, 0, .1, .46), (.72, .02, .05, .50), (-.30, .0, .42, .44), (.35, .0, .40, .42), (1.25, -.06, .12, .30), (-1.25, -.06, .16, .28)): m.tri(N * [a, a * .72, a * .82] + [x, y, z], N, T_, C, lit=False)
+
+# ---------------------------------------------------------------- the whole thing
+def way(a, b):                                                            # the path from a to b with its height; on water it lies on the bridge
+    P = W.places(); q = list(WAYS.get((a, b)) or WAYS[(b, a)]); q = q[::-1] if np.hypot(q[0][0] - P[b][0], q[0][1] - P[b][1]) < np.hypot(q[-1][0] - P[b][0], q[-1][1] - P[b][1]) else q; C = W.smooth([P[a][:2]] + list(q) + [P[b][:2]], 12); l = np.r_[0, np.cumsum(np.linalg.norm(np.diff(C, axis=0), axis=1))]; n = max(4, int(l[-1] / .30)); t = np.linspace(0, l[-1], n + 1); C = np.c_[np.interp(t, l, C[:, 0]), np.interp(t, l, C[:, 1])]; y = ground(C[:, 0], C[:, 1])
+    if {a, b} == {'southshore', 'taipa'}: x = C[:, 0]; s = np.clip((x - 9.6) / 9.4, 0, 1); on = (x > 9.6) & (x < 19.0); y = np.where(on, LAND + .30 * np.sin(np.pi * s) ** .6 + 1.0 * np.exp(-((s - .5) / .13) ** 2), y)          # the hump of the old bridge
+    for _ in range(3): y = np.r_[y[0], (y[:-2] + y[1:-1] * 2 + y[2:]) / 4, y[-1]]
+    return np.c_[C[:, 0], y, C[:, 1]]
+def build():
+    P = W.places(); m = W.Mesh(TH); V = W.Mesh(TH); ways = {}
+    for a in P:
+        for b in P[a][2]:
+            if b + '+' + a not in ways: ways[a + '+' + b] = way(a, b)
+    road = np.vstack([w[:, [0, 2]] for w in ways.values()]); nodes = np.array([p[:2] for p in P.values()]); taken = []
+    def free(x, z, r=.55, coast=.62):                                     # nothing stands on a path, in a node, in front of it (the camera looks from +z) or in the water
+        if sdf(x, z) < coast or np.min(np.hypot(road[:, 0] - x, road[:, 1] - z)) < r + .12: return False
+        d = nodes - [x, z]
+        if np.any(np.hypot(d[:, 0], d[:, 1]) < 1.25 + r) or np.any((np.abs(d[:, 0]) < 1.0 + r) & (d[:, 1] < 0) & (d[:, 1] > -1.9)): return False
+        return all(np.hypot(x - a, z - b) > r + q for a, b, q in taken)
+    def put(x, z, r): taken.append((x, z, r))
+    # bridges first: their curve is the path itself or a free line
+    old = ways.get('southshore+taipa'); old = old if old is not None else ways['taipa+southshore'][::-1]; road_bridge(m, old[(old[:, 0] > 9.4) & (old[:, 0] < 19.2)] - [0, .02, 0], .26, True, h('#e8e2d2'))
+    def line(pts, y0, hump): C = W.smooth(pts, 14); s = np.linspace(0, 1, len(C)); return np.c_[C[:, 0], y0 + hump * np.sin(np.pi * s) ** .8, C[:, 1]]
+    road_bridge(m, line([(10.2, -8.4), (15.5, -8.2), (22.0, -4.6), (26.6, .8)], LAND - .02, .75), .24, True, h('#e8e2d2'))
+    road_bridge(m, line([(4.4, 13.4), (9.6, 13.6), (15.0, 12.2), (20.4, 10.6)], LAND - .02, .75), .24, True, h('#e8e2d2'), True)
+    # courts beside their nodes
+    AT = dict(tapseac=((-2.2, 1.05), .0), guia=((2.15, .25), 0), sankio=((-2.2, .1), 0), areia=((2.2, .35), .1), patos=((-2.15, -.4), .2), lammau=((-2.1, 1.0), .1), kuniam=((2.2, .35), 0), southshore=((1.45, 1.75), 1.15), saivan=((-2.2, .1), .1), taipa=((-2.1, 1.45), .1), coloane=((-2.15, .75), .25), hacsa=((2.1, .9), -.3)); COL = ['#2f63a6', '#3a8a63', '#b0523a', '#3c7f8c']
+    for i, (k, ((dx, dz), yaw)) in enumerate(AT.items()):
+        if k not in P: continue
+        x, z, _ = P[k]; both = k in ('tapseac', 'areia', 'patos', 'saivan', 'taipa', 'coloane', 'hacsa', 'southshore', 'kuniam'); first = 'football' if k in ('areia', 'patos', 'southshore', 'taipa', 'hacsa') else 'basketball'; court(m, x + dx, z + dz, first, h(COL[1 if first == 'football' else i % 3 * 2 % 4]), yaw, .82); put(x + dx, z + dz, 1.0)
+    # landmarks
+    L = [(lambda: institute(m, -1.8, -3.35), -1.8, -3.6, 1.5), (lambda: ruins(m, -6.0, 3.4, 1.05), -6.0, 3.3, 1.9), (lambda: lighthouse(m, .55, -7.35, .36), .5, -7.3, 1.2), (lambda: chapel(m, -4.5, 9.9, h('#efe6d2'), 1.2), -4.5, 9.8, 1.2), (lambda: tower(m, 6.0, 12.0, .98), 6.0, 12.0, 1.1), (lambda: science(m, 12.3, .9), 12.0, .9, 1.4),
+         (lambda: goddess(m, 13.7, 3.6, .30, 1.15, h('#d9a441'), h('#d6d2c4')), 13.7, 3.6, .7), (lambda: gate(m, -20.4, -14.4), -20.4, -14.4, 1.0), (lambda: temple(m, -5.8, 12.2, 1.15), -5.8, 12.2, 1.1), (lambda: temple(m, 30.2, 20.3, .8), 30.2, 20.3, .8), (lambda: chapel(m, 35.0, 16.9, h('#f3dd9a'), 1.05), 35.0, 16.6, 1.0), (lambda: chapel(m, 24.9, 4.6, h('#f1d48a'), .85), 24.9, 4.4, .8),
+         (lambda: goddess(m, 39.2, 15.4, float(ground(39.2, 15.4)) - .05, 1.0, h('#f6f4ee'), h('#e9e4d8')), 39.2, 15.4, .6), (lambda: chapel(m, -2.6, 4.9, h('#f0cf7a'), .85), -2.6, 4.7, .8)]
+    for f, x, z, r in L: f(); put(x, z, r)
+    for i in range(5): house(m, 21.4 + i * .78, 9.9 + i * .12, .52, .5, .55, h('#9fc7a4'), 0., h(ROOF[1])); put(21.4 + i * .78, 9.9 + i * .12, .45)          # the green houses of Taipa, by the water
+    for x, z, w, d, t, c, r in ((29.6, 13.4, 1.6, 1.0, 2.6, '#e9c675', '#c9983f'), (34.6, 9.6, 1.7, 1.1, 3.1, '#e6b9a0', '#b9826c'), (34.9, 13.0, 1.5, 1.0, 2.3, '#d9d2e2', '#9a8fb4'), (28.6, 10.4, 1.3, .9, 1.9, '#d2b77a', '#a98a48')):
+        hotel(m, x, z, w, d, t, h(c), h(r)); put(x, z, w * .8)
+    # the airport: a runway in the sea and its little terminal
+    for i in range(9): t = (i + .5) / 9; x, z = 35.0 + 6.0 * t, -1.2 + 8.0 * t; yaw = -np.arctan2(8., 6.); m.tri([(x + a * np.cos(yaw) + b * np.sin(yaw), LAND + .012, z - a * np.sin(yaw) + b * np.cos(yaw)) for a, b in ((-.28, -.05), (.28, -.05), (.28, .05), (-.28, .05))], [[0, 1, 0]] * 4, [[0, 1, 2], [0, 2, 3]], h('#f7f3e8'), lit=False)
+    # houses: rows along the old streets, taller in the north, lower and older in the west and on the islands
+    def fill(n, box, size, height, roofs, cols, r=.46, tries=40):
+        k = 0
+        for _ in range(n * tries):
+            if k >= n: break
+            x, z = rng.uniform(box[0], box[1]), rng.uniform(box[2], box[3]); x, z = round(x / .52) * .52 + rng.uniform(-.05, .05), round(z / .60) * .60 + rng.uniform(-.05, .05); w, d, t = rng.uniform(*size), rng.uniform(size[0], size[1] * .9), rng.uniform(*height); q = max(w, d) * .60
+            if float(hills(x, z)) > .28 or beach(x, z) < 1.9 or not free(x, z, q, .75): continue
+            front = [1 for a, b in nodes if abs(a - x) < 2.6 and 0 < z - b < 3.4 + t * .8]          # keep the view on a node open
+            if front: t = min(t, .5)
+            if any(abs(a - x) < w and 0 < z - b < t * .9 for a, b in road[::3]): t = min(t, .62)
+            house(m, x, z, w, d, t, h(cols[rng.integers(len(cols))]), 0., h(ROOF[rng.integers(3)]) if rng.random() < roofs and t < 1.2 else None); put(x, z, q); k += 1
+        return k
+    N = [fill(46, (-24, -6, -15, -4), (.62, .95), (1.1, 2.3), .05, WALL), fill(40, (-22, -8, -4, 6), (.55, .85), (.7, 1.6), .25, WALL), fill(46, (-10, 8, -12, 6), (.55, .85), (.6, 1.4), .45, WALL), fill(18, (6, 13.5, -9, 3), (.75, 1.05), (1.3, 2.5), 0, ['#e8dfd0', '#cfd8dc', '#e6c9a8', '#d8c7bd']), fill(26, (-10, 5, 5, 14), (.5, .8), (.5, 1.1), .6, WALL),
+         fill(34, (18, 32, 1, 12), (.62, .9), (1.0, 2.1), .1, WALL), fill(12, (28, 37, 8, 16), (.8, 1.1), (1.2, 2.2), 0, ['#e6cfa0', '#e9d7c4', '#d6d3dc']), fill(20, (29, 36, 16, 22), (.42, .62), (.32, .55), .9, ['#f3dd9a', '#f5ebd8', '#e8a988', '#bcd4d0', '#f0cf9c']), fill(8, (42, 48, 10, 17), (.6, .8), (.8, 1.3), .2, WALL)]
+    # trees on every hill and in the gaps
+    n = 0
+    for x, z in rng.uniform([X0 + 1, Z0 + 1], [X1 - 1, Z1 - 3], (9000, 2)):
+        q = float(hills(x, z)); near = np.min(np.hypot(road[:, 0] - x, road[:, 1] - z)); foreign = x < -13 and (z > 9 + (x + 34) * .25 or z < -15.4 + (x + 34) * .02)
+        if n > 430: break
+        if q > .22 and free(x, z, .13, .5) and rng.random() < (.32 if foreign else .85): tree(m, x, z, rng.uniform(.75, 1.2)); put(x, z, .15); n += 1
+        elif q <= .22 and not foreign and free(x, z, .2, .42) and rng.random() < .10 and beach(x, z) > 1.4: tree(m, x, z, rng.uniform(.65, .95)); put(x, z, .2); n += 1
+    B = W.smooth(BEACH, 6)
+    for i, (x, z) in enumerate(B[2::4]):                                    # sunshades on the black sand
+        c = h(['#e4572e', '#f4c542', '#1fa39a', '#f4f1ea'][i % 4]); x, z = x - .55, z - .30; y = float(ground(x, z)); m.cyl((x, y, z), (x, y + .34, z), .012, .012, h('#f4f1ea'), 3); m.cyl((x, y + .28, z), (x, y + .40, z), .22, .01, c, 9); shadow(x, z, .16, .16, .3)
+    for x, z in ((9.9, 9.2), (9.3, 10.2), (11.2, 6.8), (2.0, 13.4), (45.6, 17.6), (44.4, 19.4), (18.9, 7.8), (12.7, 3.0), (12.9, -2.4)): palm(m, x, z, 1.1)
+    # things that move: one mesh each, the game carries them along their way
+    out = dict(solid=m.pack())
+    for name, f in (('fish', lambda q: boat(q, 'fish', 1.15)), ('ferry', lambda q: boat(q, 'ferry', 1.15)), ('dragon', lambda q: boat(q, 'dragon', .72)), ('plane', plane), ('cloud', lambda q: cloud(q, np.random.default_rng(4)))): q = W.Mesh(TH); f(q); out['solid_' + name] = q.pack()
+    # land: a grid that ends just under the water, light from its own slope
+    s = .40; xs = np.arange(X0, X1 + .01, s); zs = np.arange(Z0, Z1 + .01, s); X, Z = np.meshgrid(xs, zs); f = sdf(X, Z); Y = ground(X, Z); e = .05; Nn = np.stack([-(ground(X + e, Z) - ground(X - e, Z)) / (2 * e), np.ones_like(X), -(ground(X, Z + e) - ground(X, Z - e)) / (2 * e)], 2); Nn /= np.linalg.norm(Nn, axis=2, keepdims=True); keep = f > -.75; ix = np.full(X.shape, -1); T_ = []
+    for j in range(X.shape[0] - 1):
+        for i in range(X.shape[1] - 1):
+            if keep[j:j + 2, i:i + 2].any(): a, b, c, d = (j, i), (j, i + 1), (j + 1, i + 1), (j + 1, i); T_ += [[a, b, c], [a, c, d]] if (i + j) % 2 else [[a, b, d], [b, c, d]]
+    T_ = np.array(T_); flat_ = T_[:, :, 0] * X.shape[1] + T_[:, :, 1]; u, ix = np.unique(flat_, return_inverse=True); G = W.Mesh(TH); v = np.c_[X.ravel(), Y.ravel(), Z.ravel()][u]; nn = Nn.reshape(-1, 3)[u]
+    lit = np.clip((nn @ TH['sun'] + .02) / .62, 0, 1)[:, None]; white = TH['shade'] * (1 - lit) + np.array([1.04, 1.0, .93]) * lit; G.tri(v, nn, ix.reshape(-1, 3), np.clip(white, 0, 1), np.c_[(v[:, 0] - X0) / (X1 - X0), (v[:, 2] - Z0) / (Z1 - Z0)], lit=False); out['land'] = G.pack()
+    W.write('map', out); picture(ways, P); depth()
+    H = dict(box=[X0, X1, Z0, Z1], nodes={k: [round(p[0], 2), round(float(ground(p[0], p[1])), 3), round(p[1], 2)] for k, p in P.items()}, ways={k: np.round(w, 3).tolist() for k, w in ways.items()},
+        lanes=dict(fish=[[[-23, .0, 9], [-16, 0, 10.4], [-10, 0, 13], [-8, 0, 17], [-13, 0, 16], [-22, 0, 13.4]], [[44, 0, 27], [34, 0, 27], [25, 0, 23], [26.5, 0, 17], [23, 0, 20], [32, 0, 30]]], ferry=[[[13.5, 0, -12], [22, 0, -14], [34, 0, -12], [46, 0, -10], [54, 0, -16], [40, 0, -20], [22, 0, -20], [13, 0, -16]]], dragon=[[[4.6, 0, 7.2], [5.6, 0, 6.8], [6.4, 0, 7.9], [6.0, 0, 9.4], [5.0, 0, 9.0]]]), runway=[[35.0, -1.2], [41.0, 6.8]])
+    json.dump(H, open(OUT + 'map.json', 'w'), separators=(',', ':')); print('houses', N, 'trees', n)
+
+def picture(ways, P):
+    """The ground, painted flat: grass, blocks, streets, sand, and the shadows of everything that stands on it."""
+    S = 2; k = PX * S; w, d_ = int((X1 - X0) * k), int((Z1 - Z0) * k); q = lambda x, z: ((x - X0) * k, (z - Z0) * k); xx, zz = np.meshgrid(np.linspace(X0, X1, w // 4), np.linspace(Z0, Z1, d_ // 4)); f = sdf(xx, zz); hl = hills(xx, zz); g = np.random.default_rng(3); C = lambda s: h(s) * 255
+    soft = lambda n, amp: (np.asarray(Image.fromarray((g.random((d_ // 4 // n + 2, w // 4 // n + 2)) * 255).astype('u1')).resize((w // 4, d_ // 4), Image.BICUBIC)).astype('f4') / 255 - .5) * amp
+    town = np.where((xx < 14) & (zz < 14.6), 1., 0.) * ((xx > -27) & (zz > -15.5 - (xx + 24) * .1)); town = np.where((xx > 17) & (zz < 15.6 - np.clip(xx - 33, 0, 9) * .9 + np.sin(xx * 1.7) * .5), 1., town); a = np.zeros(xx.shape + (3,)); green, paved = C('#93c464'), C('#e8d9bf'); wob = soft(26, 1.6)
+    town = np.asarray(Image.fromarray((town * 255).astype('u1')).filter(ImageFilter.GaussianBlur(9))).astype('f4') / 255; t = np.clip((town - .5) * 3 + .5 + wob * .5, 0, 1)[..., None]; a[:] = green * (1 - t) + paved * t; hill = np.clip((hl - .10 + wob * .06) * 12, 0, 1)[..., None]; a = a * (1 - hill) + C('#78ae55') * hill; high = np.clip((hl - .75 + wob * .15) * 7, 0, 1)[..., None]; a = a * (1 - high) + C('#619a4a') * high
+    foreign = ((zz > 9 + (xx + 34) * .27) & (xx < 14) & (f > 0) & ((zz > 15) | (xx < -24))) | (zz < -15.2 - (xx + 24) * .06); a = np.where(foreign[..., None], a * .55 + np.array([150, 190, 170]) * .45, a)          # over the border: paler
+    quay = np.clip((.52 - f) * 14, 0, 1)[..., None] * (1 - foreign[..., None]); a = a * (1 - quay) + C('#f1e6cc') * quay; edge = np.clip((.30 - f) * 20, 0, 1)[..., None]; a = a * (1 - edge) + C('#c9b48e') * edge; bz = beach(xx, zz); sand = np.clip((1.25 - bz + wob * .1) * 5, 0, 1)[..., None]; a = a * (1 - sand) + C('#5d5a63') * sand; wet = np.clip((.34 - f) * 14, 0, 1)[..., None] * sand; a = a * (1 - wet) + C('#45434d') * wet; a *= (1 + soft(60, .05) + soft(9, .05))[..., None]
+    im = Image.fromarray(a.clip(0, 255).astype('u1')).resize((w, d_), Image.BICUBIC); d = ImageDraw.Draw(im); L = lambda p, wd, c: d.line([q(x, z) for x, z in p], fill=c, width=int(wd * k), joint='curve')
+    grid = Image.new('L', im.size, 0); gd = ImageDraw.Draw(grid)                # streets of the town
+    for i in range(-40, 90): z = -20 + i * 1.8; gd.line([q(X0, z), q(X1, z)], fill=255, width=int(.20 * k)); x = X0 + i * 1.56; gd.line([q(x, Z0), q(x, Z1)], fill=255, width=int(.20 * k))
+    mask = np.clip((t[..., 0] - .5) * 4, 0, 1) * (hl < .12) * (f > .62) * (bz > 1.4) * (1 - foreign); mk = Image.fromarray((mask * 255).astype('u1')).resize(im.size, Image.BILINEAR); im.paste((214, 197, 164), (0, 0), Image.fromarray((np.asarray(grid).astype('f4') * np.asarray(mk) / 255).astype('u1')))
+    L([(x, z) for x, z in ((35.0, -1.2), (41.0, 6.8))], 1.5, '#8f9298')          # runway
+    for wd, c in ((1.02, '#c7b38a'), (.86, '#fbf3df')):                        # the way itself: a light band; the game lays its stones on it
+        for w_ in ways.values(): L([(x, z) for x, y, z in w_[::3]] + [(w_[-1][0], w_[-1][2])], wd, c); [d.ellipse([*q(w_[e][0] - wd / 2, w_[e][2] - wd / 2), *q(w_[e][0] + wd / 2, w_[e][2] + wd / 2)], fill=c) for e in (0, -1)]
+    for x, z, _ in P.values():                                              # a round square of black and white waves under every node
+        r = 1.42; d.ellipse([*q(x - r, z - r), *q(x + r, z + r)], fill='#c7b38a'); r = 1.32; d.ellipse([*q(x - r, z - r), *q(x + r, z + r)], fill='#f7f1e2')
+        w1 = Image.new('L', (int(2 * r * k),) * 2, 0); wd = ImageDraw.Draw(w1); n = w1.size[0]
+        for j in range(-1, 9): y0 = j * n / 7; wd.line([(u, y0 + np.sin(u / n * 2 * np.pi * 2.0) * n * .035) for u in range(0, n + 6, 6)], fill=255, width=int(n * .052))
+        disc = Image.new('L', w1.size, 0); ImageDraw.Draw(disc).ellipse([n * .05, n * .05, n * .95, n * .95], fill=255); im.paste((58, 60, 72), tuple(int(v) for v in q(x - r, z - r)), Image.fromarray((np.asarray(w1).astype('f4') * np.asarray(disc) / 255).astype('u1')))
+    sh = Image.new('L', im.size, 0); sd = ImageDraw.Draw(sh); dx, dz = -E.SUN[0] / E.SUN[1] * .62, -E.SUN[2] / E.SUN[1] * .62          # shadows fall up and to the left, as the light in the houses says
+    for c, t_ in SHADE:
+        far = [(x + dx * t_, z + dz * t_) for x, z in c]; pts = np.array(c + far); from_ = sorted(set(map(tuple, pts.round(4)))); up, lo = [], []
+        for p in from_:
+            while len(lo) > 1 and np.cross(np.subtract(lo[-1], lo[-2]), np.subtract(p, lo[-2])) <= 0: lo.pop()
+            lo.append(p)
+        for p in reversed(from_):
+            while len(up) > 1 and np.cross(np.subtract(up[-1], up[-2]), np.subtract(p, up[-2])) <= 0: up.pop()
+            up.append(p)
+        sd.polygon([q(*p) for p in lo[:-1] + up[:-1]], fill=255)
+    sh = np.asarray(sh.filter(ImageFilter.GaussianBlur(2.2 * S))).astype('f4')[..., None] / 255; a = np.asarray(im).astype('f4'); a = a * (1 - sh * .42) + np.array([96, 84, 132]) * sh * .42 * .62; Image.fromarray(a.clip(0, 255).astype('u1')).resize((w // S, d_ // S), Image.LANCZOS).save(OUT + 'map_land.jpg', quality=88)
+def depth():                                                              # how far every point of the sea is from land: foam and shallows (sea.gdshader). 1 = land, 0 = 6 units out
+    k = 6; f = F; a = np.clip(1 + np.minimum(f, 0) / 6., 0, 1); Image.fromarray((a * 255).round().astype('u1')).save(OUT + 'map_sea.png')
+if __name__ == '__main__': build()
