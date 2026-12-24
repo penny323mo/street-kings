@@ -168,7 +168,7 @@ def cage(m, S, F, uv, z0):
     def side(a, b, n):                                                    # boards and net from a to b, the inside on the left hand
         a, b = np.array(a, float), np.array(b, float); d = (b - a) / np.linalg.norm(b - a); l = np.linalg.norm(b - a); k, kf = len(m.v), len(F.v)
         for i in range(n):
-            x0, x1 = l * i / n, l * (i + 1) / n; q = Y if (i + n) % 4 == 1 else A; m.box((x0 + .03, .06, -.04), (x1 - .03, BH - .05, .04), q, 'xXzZ'); m.box((x0 + .16, BH * .42, -.052), (x1 - .16, BH * .58, .052), W * .97, 'zZ')
+            x0, x1 = l * i / n, l * (i + 1) / n; q = Y if (i + n) % 4 == 1 else A; m.box((x0 + .03, .06, -.04), (x1 - .03, BH - .05, .04), q, 'xXzZ'); m.box((x0 + .16, BH * .42, -.052), (x1 - .16, BH * .58, .052), W * .97, 'zZ'); i and m.box((x0 - .032, .06, -.025), (x0 + .032, BH - .05, .025), c * .8, 'zZ')          # no slit between two boards
         m.box((0, BH - .06, -.055), (l, BH, .055), c, 'xXYyzZ'); g = max(2, round(l / 2.9)) + 1
         for x in np.linspace(0, l, g): m.cyl((x, 0, 0), (x, CH, 0), .05, .05, c, 6)
         for y in ((BH + CH) / 2, CH): m.cyl((0, y, 0), (l, y, 0), .028, .028, c, 5)

@@ -54,7 +54,7 @@ func setup(who_: String, place_: String, spawn := "", progress := {}) -> Explore
 	m.phase = MatchSim.Phase.LIVE; m.cleared = true; m.owner = -1; m.ball.pos = Vector3(b[0], Court.R, b[1]); BallPlay.set_free(m, MatchSim.B.LOOSE, Vector3.ZERO); m.events.clear(); run.human_input = _fill
 	view = StreetView.new(); view.street = street; add_child(view); view.setup(run); view.ball_skin(SaveGame.data.settings.ball); view.shake_scale = SaveGame.data.settings.shake; view.fx.on = SaveGame.data.settings.fx
 	run.happened.connect(func(e: Dictionary) -> void: stage.event(e)); add_child(input); input.enabled = false; input.me = m.players[0]; input.assist = SaveGame.data.settings.assist; input.offset_ms = SaveGame.data.settings.offset_ms
-	hoop_casts = view.hoop.find_children("*", "MeshInstance3D", true, false).filter(func(m: MeshInstance3D) -> bool: return m.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_ON); _lighten(view.chars[0]); if d.fit != "own": view.chars[0].body_mat.set_shader_parameter("kit", Journey.kit(d))          # the outfit he has earned; in a match he wears the kit of his team
+	hoop_casts = view.hoop.find_children("*", "MeshInstance3D", true, false).filter(func(m: MeshInstance3D) -> bool: return m.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_ON); if d.fit != "own": view.chars[0].body_mat.set_shader_parameter("kit", Journey.kit(d))          # the outfit he has earned; in a match he wears the kit of his team
 	_crew(); _overlay(); var s: Dictionary = d.street.get(place, {}); if spawn != "" or s.is_empty() or not restore(s): var a: Array = street.plan.spawn.get(spawn, street.plan.spawn[""]); _stand(Vector2(a[0], a[1]), a[2], a[2])
 	for g: Dictionary in gangs: _gang_step(g, 0.0)
 	device = "touch" if DisplayServer.is_touchscreen_available() or Main.inst != null and Main.inst.input.device == "touch" else ""; if Main.inst != null: Main.inst.sound.bind(run)
@@ -89,9 +89,9 @@ func gang(sport: String) -> Dictionary:
 func _lighten(m: CharModel) -> void:
 	if not ResourceLoader.exists(LOD): return
 	var l: RefCounted = (load(LOD) as GDScript).new(m); if l.light != null: lods.append([l, m])
-## He himself as in a match; the others are lighter from about four metres, and at the far end of the street the figure of the shadow is enough and needs no shadow.
+## Who waits always has the lighter body: its head has every triangle of the full one, and it is the head one looks at. At the far end of the street the figure of the shadow is enough and needs no shadow. He himself is served by MatchView.
 func _light(l: RefCounted, m: CharModel) -> void:
-	var far := view.cam.position.distance_to(m.position + Vector3.UP); var tiny := far > TINY; l.step(far if m == view.chars[0] else far * 1.9); (l.shade as MeshInstance3D).visible = not tiny
+	var tiny := view.cam.position.distance_to(m.position + Vector3.UP) > TINY; l.step(99.0); (l.shade as MeshInstance3D).visible = not tiny
 	if tiny: m.mesh.mesh = l.shade.mesh
 	elif m.mesh.mesh == l.shade.mesh: m.mesh.mesh = l.light
 func _crew_step(dt: float) -> void:

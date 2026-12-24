@@ -2,8 +2,8 @@ class_name CourtParts
 extends Node3D
 ## The court of the match as it is drawn for somebody who walks about: without the triangles that nobody can see from the street, in quarters, so that what lies behind the camera costs nothing, and with fewer people on the benches, because no match is on.
 ## Which triangles: assets/world/street_<place>_court.bin, made by world_street.py cull. A line of JSON {name: [[offset, count] of every quarter]}, then pairs (first triangle, how many) as 32 bit numbers.
-const BENCH := [6.5, 12.0, 26.0]            # m from the camera to a bench: full, half (the list of the stage), a quarter, an eighth of the triangles
-const TREES := [24.0]
+const BENCH := [4.5, 10.0, 24.0]            # m from the camera to a bench: full, half (the list of the stage), a quarter, an eighth of the triangles
+const TREES := [14.0]
 var parts := 0
 ## Takes the place of the big meshes of the stage. False when there is no list or it does not fit: then everything stays as it was.
 func build(s: Stage, place: String, lod: WorldLod) -> bool:
