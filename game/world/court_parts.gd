@@ -1,12 +1,13 @@
 class_name CourtParts
 extends Node3D
-## The court of the match as it is drawn for somebody who walks about: without the triangles that nobody can see from the street, in quarters, so that what lies behind the camera costs nothing, and with fewer people on the benches, because no match is on.
-## Which triangles: assets/world/street_<place>_court.bin, made by world_street.py cull. A line of JSON {name: [[offset, count] of every quarter]}, then pairs (first triangle, how many) as 32 bit numbers.
-const BENCH := [6.5, 12.0, 26.0]            # m from the camera to a bench: full, half (the list of the stage), a quarter, an eighth of the triangles
-const TREES := [24.0]
+## What moves at the court of the match, as it is drawn for somebody who walks about: in parts, so that what lies behind the camera costs nothing, and with fewer people on the benches, because no match is on. Its walls and houses are among the blocks of the street (street_blocks.gd).
+## Which triangles: assets/world/street_<place>_court.bin, made by world_street.py cull. A line of JSON {name: [[offset, count] of every part]}, then pairs (first triangle, how many) as 32 bit numbers, then the triangles of the traffic for the distance: "traffic" says from which number on and how many.
+const BENCH := [4.5, 10.0, 24.0]            # m from the camera to a bench: full, half (the list of the stage), a quarter, an eighth of the triangles
+const ROAD := [12.0]                        # m from the camera to the avenue: beyond that cars and riders have a third of the triangles
 var parts := 0
 ## Takes the place of the big meshes of the stage. False when there is no list or it does not fit: then everything stays as it was.
-func build(s: Stage, place: String, lod: WorldLod) -> bool:
+## more: live_0..2 of the street file, the sides of the same trees and cars that a match never shows.
+func build(s: Stage, place: String, lod: WorldLod, more: Dictionary) -> bool:
 	var p := "res://assets/world/street_%s_court.bin" % place; var big := {}
 	if not FileAccess.file_exists(p): return false
 	for c in s.get_children():
@@ -14,11 +15,16 @@ func build(s: Stage, place: String, lod: WorldLod) -> bool:
 		var k := "crowd" if c == s.people else "live" if c.material_override == s.live_mat else "solid" if c.material_override == s.back.material_override else ""; if k != "": big[k] = c
 	var f := FileAccess.open(p, FileAccess.READ); var head: Dictionary = JSON.parse_string(f.get_line()); var runs := f.get_buffer(f.get_length() - f.get_position()).to_int32_array()
 	if big.size() != 3 or head.key.map(func(n: float) -> int: return int(n)) != key(big): push_error("court_parts: the court has changed, run tools/pipeline/world_street.sh"); return false
-	for k: String in big:
+	(big.solid as MeshInstance3D).mesh = null
+	for k: String in ["live", "crowd"]:
 		var i: MeshInstance3D = big[k]; var a := (i.mesh as ArrayMesh).surface_get_arrays(0)
 		for j in head[k].size():
-			var m := WorldLod.cut(a, _pick(a[Mesh.ARRAY_INDEX], runs, head[k][j])); var n := _add(m, i.material_override); parts += 1
-			if k == "live": n.custom_aabb = m.get_aabb().grow(1.2); lod.add(n, n.custom_aabb, WorldLod.coarser(m, [0.45]), TREES)          # leaves and flags move
+			var m := WorldLod.cut(a, _pick(a[Mesh.ARRAY_INDEX], runs, head[k][j])); if k == "live": m = WorldLod.join(m, more["live_%d" % j])
+			var n := _add(m, i.material_override); parts += 1
+			if k == "live": n.custom_aabb = m.get_aabb().grow(1.2)          # leaves and flags move
+			if k == "live" and j == 1:                       # the traffic: the shader drives it along the whole avenue
+				var r: Array = Street.PLAN[place].road; var road := AABB(Vector3(r[0], 0, r[1]), Vector3(r[2] - r[0], 5, r[3] - r[1])); n.custom_aabb = n.custom_aabb.merge(road)
+				lod.add(n, road, [m, WorldLod.join(WorldLod.cut(a, runs.slice(int(head.traffic[0]), int(head.traffic[0]) + int(head.traffic[1]))), WorldLod.cut((more.live_1 as ArrayMesh).surface_get_arrays(0), more.live_1_lo))], ROAD, true)
 			if k == "crowd": n.custom_aabb = WorldLod.room(m); lod.add(n, n.custom_aabb, [m] + WorldLod.coarser(WorldLod.cut(a, _pick(s.crowd_ix, runs, head.crowd_lo[j])), [0.5, 0.2]), BENCH)
 		i.mesh = null
 	s.people = null; s.crowd_ix = PackedInt32Array(); return true          # Stage.simple has nothing left to do
