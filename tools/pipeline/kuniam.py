@@ -18,12 +18,16 @@ def rings(m, R, col, n=20, a0=0., a1=2 * np.pi, lit=True):                 # a b
     d = np.gradient(R[:, 3:5].mean(1), R[:, 0] + 1e-6 * np.arange(len(R)))[:, None]; N = np.stack([c / R[:, 3:4], -d / np.sqrt(R[:, 3:4] * R[:, 4:5]) * np.ones_like(c)[None], s / R[:, 4:5]], 2); N /= np.linalg.norm(N, axis=2, keepdims=True); m.sheet(V, N, col(N) if callable(col) else col, lit)
 def bronze(m, base):                                                      # polished on the sun side, brown in the folds
     S = m.th['sun'] + np.array([0, .25, .9]); S = S / np.linalg.norm(S)
-    return lambda N: (lambda n: base * (.80 + .30 * np.clip(n @ m.th['sun'], 0, 1))[:, None] + np.array([.42, .32, .16]) * (np.clip(n @ S, 0, 1) ** 9)[:, None])(np.asarray(N).reshape(-1, 3))
-def horn(m, P, col, n=8, flat=.55):                                        # the hem of a robe that flies out: rings along a line, wide and thin
-    P = [(np.array(p, 'f8'), r) for p, r in P]; t = np.linspace(0, 2 * np.pi, n + 1); V, N = [], []
-    for i, (p, r) in enumerate(P):
-        d = P[min(i + 1, len(P) - 1)][0] - P[max(i - 1, 0)][0]; d /= np.linalg.norm(d); u = np.cross(d, [0, 0, 1.]); u /= np.linalg.norm(u); w = np.cross(d, u); V.append([p + r * (np.cos(a) * u + np.sin(a) * w * flat) for a in t]); N.append([(np.cos(a) * u * flat + np.sin(a) * w) / np.hypot(np.cos(a) * flat, np.sin(a)) for a in t])
-    m.sheet(V, N, col(np.array(N)))
+    return lambda N: (lambda n: base * (.80 + .30 * np.clip(n @ m.th['sun'], 0, 1))[:, None] + np.array([.34, .28, .17]) * (np.clip(n @ S, 0, 1) ** 9)[:, None])(np.asarray(N).reshape(-1, 3))
+def curve(P, n):                                                           # a smooth line through some points, n points at even distances
+    P = np.array(P, 'f8'); Q = np.vstack([2 * P[0] - P[1], P, 2 * P[-1] - P[-2]]); o = []
+    for i in range(len(P) - 1):
+        a, b, c, d = Q[i:i + 4]
+        for t in np.linspace(0, 1, 12, endpoint=False): o.append(.5 * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t * t + (3 * b - a - 3 * c + d) * t ** 3))
+    o = np.array(o + [P[-1]]); s = np.r_[0, np.cumsum(np.linalg.norm(np.diff(o, axis=0), axis=1))]; return np.stack([np.interp(np.linspace(0, s[-1], n), s, o[:, k]) for k in range(o.shape[1])], 1)
+def drape(m, A, B, z, b, col, n=14, k=8, back=False):                       # a piece of cloth between two outlines (x, y from the bottom up), swelling to the front by b of its width; back: closed behind as well
+    A, B = curve(A, n), curve(B, n); u = np.linspace(-1, 1, k); M, H = (A + B) / 2, (B - A) / 2; w = np.linalg.norm(H, axis=1)[:, None]; zz = np.interp(np.linspace(0, 1, n), np.linspace(0, 1, np.size(z)), np.atleast_1d(z))[:, None]
+    for s in ((1, -1) if back else (1,)): V = np.stack([M[:, :1] + H[:, :1] * u, M[:, 1:] + H[:, 1:] * u, zz + s * b * w * np.sqrt(np.clip(1 - u * u, 0, 1))], 2); N = np.cross(np.gradient(V, axis=1), np.gradient(V, axis=0)); N /= np.maximum(np.linalg.norm(N, axis=2, keepdims=True), 1e-6); N *= np.where((N[..., 2:] * s) < 0, -1, 1); m.sheet(V, N, col(N) if callable(col) else col)
 
 # --------------------------------------------------------------- the statue, in real metres over the water: rocks, white drum, lotus, bronze figure, 32 m in all
 def lotus(E, m):
@@ -35,36 +39,36 @@ def lotus(E, m):
     for y in (5.55, 6.05): [m.cyl((13.0 * np.cos(a), y, 13.0 * np.sin(a)), (13.0 * np.cos(b), y, 13.0 * np.sin(b)), .07, .07, W, 3) for a, b in zip(t, t[1:])]
     [m.cyl((13.0 * np.cos(a), 5, 13.0 * np.sin(a)), (13.0 * np.cos(a), 6.1, 13.0 * np.sin(a)), .09, .09, W, 3) for a in t[:-1]]
     rings(m, [(5.0, 0, 0, 9.0, 9.0), (7.0, 0, 0, 8.1, 8.1), (9.0, 0, 0, 6.3, 6.3), (10.6, 0, 0, 4.2, 4.2), (11.4, 0, 0, 3.7, 3.7), (12.0, 0, 0, 3.1, 3.1), (12.05, 0, 0, .1, .1)], G, 32)          # what one sees between the petals: grey concrete
-    for ring, (n, W_, top, out, f) in enumerate(((8, .345, 6.5, .25, .94), (8, .330, 5.7, .55, 1.0))):          # sixteen petals in two rows
+    for ring, (n, W_, top, out, f) in enumerate(((8, .385, 7.4, .15, .80), (8, .375, 5.9, 1.05, 1.0))):          # sixteen petals in two rows: the back row higher and in shade, each one bright along its middle and dark at its edges, or they melt into one dome
         for k in range(n):
-            a = (k + .5 * ring) * 2 * np.pi / n + .39; T_ = np.linspace(0, 1, 9); U = np.linspace(-1, 1, 7); V = []
+            a = (k + .5 * ring) * 2 * np.pi / n + .39; T_ = np.linspace(0, 1, 8); U = np.linspace(-1, 1, 7); V, K = [], []
             for q in T_:
-                w = W_ * (1 + .22 * np.sin(np.pi * min(q / .6, 1))) * (1 - max(0, (q - .45) / .55) ** 1.7); y = 5 + top * np.sin(q * 1.35) / np.sin(1.35); R = 9.55 * np.cos(q * .98) ** .86 + out + .55 * q ** 5
-                V.append([((R - .30 * u * u) * np.cos(a + u * w), y - .20 * u * u * (1 - q), (R - .30 * u * u) * np.sin(a + u * w)) for u in U])
-            V = np.array(V); N = np.cross(np.gradient(V, axis=1), np.gradient(V, axis=0)); N[-1] = N[-2]; N /= np.maximum(np.linalg.norm(N, axis=2, keepdims=True), 1e-6); N = N * np.sign((N * (V - [0, 4, 0])).sum(2, keepdims=True)); m.sheet(V, N, W * f)
-    k = len(m.v); t = np.linspace(0, np.pi, 11); D = [(-1.75, 0)] + [(1.75 * -np.cos(a), 1.5 + 1.9 * np.sin(a)) for a in t] + [(1.75, 0)]; m.tri([(0, 6.2, 9.9)] + [(x, 5 + y, 9.9 - y * .12) for x, y in D], [[0, 0, 1]] * (len(D) + 1), [[0, i + 1, i + 2] for i in range(len(D) - 1)], h('#3a4650'))
-    [m.cyl((x, 5 + y, 9.95 - y * .12), (u, 5 + v, 9.95 - v * .12), .20, .20, W, 5) for (x, y), (u, v) in zip(D, D[1:])]; m.move(k, L * .72, (0, 0, 0))          # the door looks at the causeway
-def figure(E, m):                                                          # 20 m of bronze, the feet at y = 0, seen from the front. Slender, the head a little bent, the hood drawn up to a point
-    B = bronze(m, E.hexc('#6f5234')); D = bronze(m, E.hexc('#554029')); F = bronze(m, E.hexc('#876a42'))
-    R = [(0, .30, 2.75), (.25, .32, 2.80), (.8, .25, 2.45), (1.5, .14, 2.10), (2.6, .10, 1.92), (4.2, .0, 1.72), (6.0, -.06, 1.62), (7.9, -.20, 1.58), (9.4, -.40, 1.56), (10.6, -.52, 1.62), (11.8, -.64, 1.76), (12.8, -.70, 1.92), (13.7, -.69, 1.98), (14.6, -.67, 1.90), (15.4, -.66, 1.66), (16.0, -.62, 1.34)]
-    rings(m, [(y, x, .10 * np.sin(y * .3), w, w * .74) for y, x, w in R], B, 22)
-    rings(m, [(15.5, -.62, -.25, 1.55, 1.0), (16.2, -.52, -.22, 1.22, .95), (16.8, -.34, -.16, 1.08, .92), (17.5, -.08, -.10, 1.02, .90), (18.1, .06, -.10, .98, .86), (18.7, .26, -.14, .90, .80), (19.2, .52, -.22, .76, .66), (19.6, .80, -.30, .58, .46), (19.9, 1.04, -.36, .36, .26), (20.05, 1.16, -.38, .10, .08)], D, 16)          # the hood
-    m.blob((-.02, 17.45, .56), (.62, .86, .40), E.hexc('#c08d50'), 0, 10, 7); rings(m, [(15.9, -.45, .45, .55, .42), (16.9, -.18, .42, .42, .36)], F, 10)          # face and neck
-    horn(m, [((.55, 15.6, .10), .62), ((1.05, 14.6, .16), .56), ((1.75, 13.75, .16), .40), ((2.6, 13.35, .10), .24), ((3.3, 13.42, .04), .13), ((3.72, 13.66, 0), .03)], B); horn(m, [((-1.7, 15.7, .0), .62), ((-2.35, 14.9, .04), .44), ((-2.85, 14.25, .06), .22), ((-3.2, 14.0, .06), .04)], B)          # the shawl
-    horn(m, [((.75, 6.4, .55), .95), ((1.35, 4.7, .62), .90), ((2.10, 3.45, .55), .68), ((3.05, 2.68, .42), .46), ((4.1, 2.36, .28), .30), ((5.0, 2.46, .16), .17), ((5.65, 2.86, .10), .03)], B, 10); horn(m, [((-.85, 8.2, .55), .72), ((-1.35, 6.4, .60), .72), ((-1.95, 5.0, .50), .52), ((-2.55, 4.25, .36), .30), ((-2.95, 4.35, .28), .04)], B)          # the train, and the hem on the other side
-    for P in ([(-.35, 12.6), (-.10, 10.4), (.30, 8.0), (1.0, 5.6), (1.9, 3.7)], [(-.10, 10.4), (-.35, 8.6), (-.95, 6.6), (-1.75, 5.0)]): Q = [(x, y, .10 * np.sin(y * .3) + 1.22) for x, y in P]; [m.cyl(a, b, .15, .15, E.hexc('#5b3b1f'), 6) for a, b in zip(Q, Q[1:])]
-    m.blob((-1.0, 13.3, 1.18), (1.15, .62, .52), E.hexc('#a97a42'), 3, 9, 6); m.blob((.05, 12.7, 1.40), (.34, .78, .28), E.hexc('#c08d50'), 4, 7, 5); m.blob((-.9, 13.9, 1.30), (.52, .34, .34), E.hexc('#c08d50'), 5, 7, 5)          # sleeves and hands before the breast
-def statue(E, m, at, f=.28, yaw=.30):
+                w = W_ * (1 + .10 * np.sin(np.pi * min(q / .5, 1))) * (1 - max(0, (q - .38) / .62) ** 1.5); y = 5 + top * np.sin(q * 1.35) / np.sin(1.35); R = 9.55 * np.cos(q * .92) ** .80 + out + .95 * q ** 4
+                V.append([((R - .75 * u * u * (1 - .5 * q)) * np.cos(a + u * w), y - .35 * u * u * (1 - q), (R - .75 * u * u * (1 - .5 * q)) * np.sin(a + u * w)) for u in U]); K.append([(.80 + .24 * q) * (1 - .30 * abs(u) ** 2.5) for u in U])
+            V = np.array(V); N = np.cross(np.gradient(V, axis=1), np.gradient(V, axis=0)); N[-1] = N[-2]; N /= np.maximum(np.linalg.norm(N, axis=2, keepdims=True), 1e-6); N = N * np.sign((N * (V - [0, 4, 0])).sum(2, keepdims=True)); c = (W * f)[None] * np.array(K).reshape(-1, 1) * (np.array([.93, .97, 1.06]) if ring == 0 else 1.); m.sheet(V, N, c); m.sheet(V[::2, ::2], -N[::2, ::2], c.reshape(8, 7, 3)[::2, ::2].reshape(-1, 3) * .74, lit=False)          # inside as well: it shows between the petals of the far side
+    k = len(m.v); t = np.linspace(0, np.pi, 11); D = [(-1.75, 0)] + [(1.75 * -np.cos(a), 1.5 + 1.9 * np.sin(a)) for a in t] + [(1.75, 0)]; m.tri([(0, 6.2, 11.3)] + [(x, 5 + y, 11.3) for x, y in D], [[0, 0, 1]] * (len(D) + 1), [[0, i + 1, (i + 1) % len(D) + 1] for i in range(len(D))], h('#3a4650'))
+    [m.quad((x, 5 + y, 11.3), (u, 5 + v, 11.3), (u * 1.22, 5 + v * 1.12, 11.3), (x * 1.22, 5 + y * 1.12, 11.3), W) for (x, y), (u, v) in zip(D, D[1:])]; [m.quad((x * 1.22, 5 + y * 1.12, 11.3), (u * 1.22, 5 + v * 1.12, 11.3), (u * 1.22, 5 + v * 1.12, 8.6), (x * 1.22, 5 + y * 1.12, 8.6), W * .94) for (x, y), (u, v) in zip(D, D[1:])]; m.move(k, .60, (0, 0, 0))          # the door looks between causeway and court
+def figure(E, m):                                                          # 20 m of bronze, the feet at y = 0, seen from the front. In the picture she is as high as a player's arm is long: few large layers, light on dark, and an outline that is hers
+    h = E.hexc; DARK, MID, LIGHT, FACE = bronze(m, h('#4c3d2c')), bronze(m, h('#715a3e')), bronze(m, h('#93774f')), h('#cdab78')
+    drape(m, [(-3.15, 13.9), (-2.35, 15.0), (-1.75, 16.6), (-1.25, 18.2), (-.35, 19.75), (.75, 20.15)], [(2.1, 13.2), (1.55, 15.0), (1.15, 16.6), (1.20, 17.9), (1.55, 19.0), (1.75, 19.85)], [-2.3, -1.7, -.9, -.45, -.3], .75, DARK, 14, 10, True)          # the veil: over a high head-dress that leans and curls, down to the shoulders
+    rings(m, [(0, 0, 0, 2.75, 2.0), (.35, 0, 0, 2.70, 1.95), (1.0, 0, 0, 2.25, 1.7), (2.2, -.05, 0, 1.95, 1.45), (4.5, -.15, 0, 1.75, 1.3), (7., -.28, .02, 1.60, 1.2), (9.2, -.42, .05, 1.60, 1.2), (11., -.55, .08, 1.80, 1.3), (12.6, -.65, .08, 2.05, 1.35), (13.8, -.68, .05, 2.0, 1.25), (14.8, -.62, 0, 1.55, 1.05), (15.4, -.5, 0, .8, .8)], LIGHT, 18)          # the dress
+    drape(m, [(-3.05, 4.15), (-2.35, 5.4), (-2.0, 7.6), (-2.05, 9.8), (-2.6, 12.0), (-2.75, 13.6), (-2.05, 14.9)], [(-2.9, 4.0), (-1.55, 5.3), (-.75, 7.8), (-.55, 10.2), (-.75, 12.2), (-1.0, 13.6), (-1.1, 14.9)], .75, .60, MID, 16, 7)          # the robe over it, open in front: the short side ...
+    drape(m, [(5.55, 2.95), (3.4, 2.55), (1.75, 3.6), (.75, 6.0), (.0, 8.4), (-.35, 10.4), (-.35, 12.4), (-.35, 14.6)], [(5.75, 3.35), (3.75, 3.35), (2.35, 4.9), (1.65, 7.2), (1.45, 9.4), (1.45, 11.4), (1.45, 13.2), (.85, 14.9)], .75, .60, MID, 20, 7)          # ... and the long one that sweeps out
+    drape(m, [(3.9, 13.75), (2.6, 13.05), (1.75, 13.4), (1.05, 14.8), (.75, 16.2)], [(4.05, 14.0), (2.9, 13.75), (2.2, 14.4), (1.65, 15.6), (1.15, 16.8)], .55, .45, DARK, 12, 6, True)          # the tip of the veil that flies to her left
+    drape(m, [(-1.05, 16.0), (-1.05, 17.0), (-.80, 17.9), (-.35, 18.3)], [(.35, 15.8), (.72, 16.6), (.70, 17.6), (.15, 18.3)], .50, .62, lambda N: FACE * (.88 + .24 * np.clip(N.reshape(-1, 3) @ m.th['sun'], 0, 1))[:, None], 9, 8)          # the face, the lightest thing on her
+    drape(m, [(-1.15, 17.85), (-.75, 18.7), (.05, 19.5)], [(.95, 17.8), (1.10, 18.5), (1.25, 19.3)], .42, .55, MID, 7, 7)          # the front of the head-dress
+    drape(m, [(-1.9, 12.3), (-1.55, 13.2), (-.9, 13.75)], [(.25, 11.6), (.55, 12.6), (.0, 13.6)], 1.15, .45, LIGHT, 7, 7); drape(m, [(-.35, 10.2), (-.45, 11.4), (-.35, 12.7)], [(.10, 10.1), (.55, 11.4), (.45, 12.7)], 1.45, .5, FACE * .92, 6, 5)          # sleeves and hands before the breast
+def statue(E, m, at, f=.196, yaw=.22):
     k = len(m.v); lotus(E, m); q = len(m.v)
     with turned(m, yaw): figure(E, m)
     m.move(q, yaw, (0, 12.0, 0)); W, C = E.hexc('#e6e3da'), E.hexc('#c9c5b9')
     with turned(m, .10):
-        q = len(m.v); m.box((12.6, 4.1, -2.5), (74, 4.75, 2.5), C, 'YyZz', E.hexc('#d8cdb9')); [m.cyl((x, -1, 0), (x, 4.1, 0), 1.0, 1.0, C, 10) for x in np.arange(18, 74, 10.5)]
-        for z in (-2.4, 2.4): [m.cyl((x, 4.75, z), (x + .22, 6.0, z), .08, .08, W, 3) for x in np.arange(13, 74, 2.6)]; [m.cyl((13, y, z), (74, y, z), .055, .055, W, 3) for y in (5.2, 5.6, 6.0)]
+        q = len(m.v); m.box((12.6, 4.1, -2.5), (96, 4.75, 2.5), C, 'YyZz', E.hexc('#d8cdb9')); [m.cyl((x, -1, 0), (x, 4.1, 0), 1.0, 1.0, C, 10) for x in np.arange(18, 96, 10.5)]
+        for z in (-2.4, 2.4): [m.cyl((x, 4.75, z), (x + .22, 6.0, z), .08, .08, W, 3) for x in np.arange(13, 96, 3.6)]; [m.cyl((13, y, z), (96, y, z), .055, .055, W, 3) for y in (5.2, 5.6, 6.0)]
     m.move(q, .10, (0, 0, 0)); scale(m, k, f); m.move(k, 0, at)
 # --------------------------------------------------------------- what stands round the water
 def old_bridge(E, m, a, b, hump=2.4):                                      # Ponte Governador Nobre de Carvalho: a long flat line on many thin legs that rises once
-    k = len(m.v); a, b = np.array(a, 'f8'), np.array(b, 'f8'); n = 40; t = np.linspace(0, 1, n + 1); y = .9 + hump * np.exp(-((t - .42) / .11) ** 2); P = a + (b - a) * t[:, None]; c = E.hexc('#dfe3df')
+    k = len(m.v); a, b = np.array(a, 'f8'), np.array(b, 'f8'); n = 40; t = np.linspace(0, 1, n + 1); y = .9 + hump * np.exp(-((t - .58) / .11) ** 2); P = a + (b - a) * t[:, None]; c = E.hexc('#dfe3df')
     for i in range(n): p, q = P[i], P[i + 1]; m.quad((p[0], SEA + y[i], p[1]), (q[0], SEA + y[i + 1], q[1]), (q[0], SEA + y[i + 1] + .42, q[1]), (p[0], SEA + y[i] + .42, p[1]), c); m.box((p[0] - .16, SEA - .5, p[1] - .3), (p[0] + .16, SEA + y[i], p[1]), c * .82, 'Zx')
     mist(m, k, .42, E.hexc('#bcd6e6'))
 def house(E, m, w, floors, kind, r):                                       # one building of NAPE, in real metres, front at z = 0. No names on them
@@ -82,7 +86,7 @@ def house(E, m, w, floors, kind, r):                                       # one
     for x in np.arange(x0 + 1.5, x1 - 2, 5.): m.box((x, 0, 0), (x + 1.1, 5, 1.6), T_, 'xXZ')          # an arcade below
     m.box((x0, 4.6, 0), (x1, 6, 1.7), W * .96, 'xXYyZ')
 def nape(E, m, r, f=.19):
-    for x, z, w, fl, kind, yaw in ((15.5, -76, 30, 13, 'white', .25), (22.5, -71, 34, 14, 'pink', .28), (30, -73, 26, 21, 'beige', .32), (36.5, -66, 30, 15, 'gold', .38), (43.5, -62, 26, 17, 'white', .5), (49, -54, 32, 15, 'teal', .7), (54, -44, 28, 15, 'pink', .9), (57, -33, 30, 14, 'white', 1.1), (19, -88, 22, 27, 'slate', .2), (34, -86, 24, 30, 'teal', .3), (10.5, -86, 24, 20, 'beige', .15), (4.5, -90, 26, 15, 'slate', .1), (47, -74, 24, 24, 'slate', .5), (59, -20, 28, 16, 'slate', 1.25)):
+    for x, z, w, fl, kind, yaw in ((15.5, -76, 30, 13, 'white', .25), (22.5, -71, 34, 14, 'pink', .28), (30, -73, 26, 21, 'beige', .32), (36.5, -66, 30, 15, 'gold', .38), (43.5, -62, 26, 17, 'white', .5), (49, -54, 32, 15, 'teal', .7), (54, -44, 28, 15, 'pink', .9), (57, -33, 30, 14, 'white', 1.1), (19, -88, 22, 27, 'slate', .2), (34, -86, 24, 30, 'teal', .3), (10.5, -86, 24, 20, 'beige', .15), (4.5, -90, 26, 15, 'slate', .1), (47, -74, 24, 24, 'slate', .5), (59, -20, 28, 16, 'slate', 1.25), (57, -7, 30, 13, 'white', 1.45), (59, 4, 28, 18, 'beige', L), (56, 15, 34, 12, 'pink', 1.65), (58, 27, 26, 16, 'teal', 1.8), (52, 38, 30, 13, 'gold', 2.0)):          # the last five stand along the avenue, seen past the right side line
         k = len(m.v)
         with turned(m, -yaw): house(E, m, float(w), fl, kind, r)
         scale(m, k, f); m.move(k, -yaw, (x, -.2, z)); mist(m, k, .16 + .10 * (z < -80), E.hexc('#c9dcea'))
@@ -131,9 +135,9 @@ def behind(E, m, F, th, r):
     k, q = len(b.v), len(F.v); cage(E, b, F, 34., 4.6); b.move(k, 0, (-17, 0, -20.2)); F.move(q, 0, (-17, 0, -20.2))
     for i, (x, z, H, R) in enumerate(((-20, -25.5, 6.2, 2.9), (-12.5, -27, 5.0, 2.5), (-4.0, -26.5, 5.6, 2.7), (4.0, -28, 4.6, 2.3), (9.6, -26, 4.2, 2.1))): back.tree(b, x, z, H, R, G, r, h('#6d5a4a'))
     k = len(b.v); science_center(E, b); b.move(k, 0, (27, 0, -48)); k = len(b.v); old = np.linspace(8, 90, 24); [b.box((x, 2.6 + 1.8 * np.exp(-((x - 60) / 14) ** 2), -92), (x + 3.7, 3.3 + 1.8 * np.exp(-((x - 60) / 14) ** 2), -90), h('#e2e4e0'), 'YZ') for x in old]; [b.box((x, -1.4, -91.6), (x + .5, 2.7 + 1.8 * np.exp(-((x - 60) / 14) ** 2), -90.6), h('#c9ccc8'), 'xZ') for x in old]; mist(b, k, .35, h('#c4dcea'))
-    k = len(b.v); C = h('#cbbd9f')                                          # the Cultural Centre: plain stone, a roof that climbs like a ski jump
+    k = len(b.v); C = h('#ecdcb9')                                          # the Cultural Centre: plain stone in courses with long slits, a white hall before it, a roof that climbs like a ski jump
     with b.of(PLASTER): b.box((-15, 0, -10), (13, 6.6, 0), C, 'xXYZ'); b.box((-15, 6.6, -10), (2, 8.2, -.4), C * .97, 'xXYZ')
-    [flatq(b, x, x + 7, y, y + .35, .04, h('#4b5256')) for x, y in ((-3, 5.2), (0, 4.2), (-2, 2.6))]; t = np.linspace(0, 1, 11); X, Y = 16 - 36 * t, 7.0 + 6.6 * t ** 2.2
+    [flatq(b, x, x + 7, y, y + .35, .04, h('#5b6468')) for x, y in ((-3, 5.4), (0, 4.6), (-9, 7.2))]; [flatq(b, -15, 13 if y < 6.6 else 2, y, y + .06, .03, C * .80) for y in np.arange(3.0, 8.0, .8)]; b.box((-13, 0, 0), (11, 2.7, 3.4), h('#f3f1ea'), 'xXYZ'); [flatq(b, x, x + 2.6, .5, 2.1, 3.43, h('#5f7f8c')) for x in np.arange(-12.4, 9, 3.3)]; t = np.linspace(0, 1, 11); X, Y = 16 - 36 * t, 7.0 + 6.6 * t ** 2.2
     for s, dy in ((1, .5), (-1, 0.)): b.sheet([[(x, y + dy, z) for x, y in zip(X, Y)] for z in (-9, 1.6)], [[(.25 * s, s, 0)] * 11] * 2, h('#e9ebe8') * (1 if s > 0 else .7))
     b.sheet([[(x, y + d, 1.6) for x, y in zip(X, Y)] for d in (0, .5)], [[(0, 0, 1.)] * 11] * 2, h('#f1f2ef')); b.move(k, .35, (-23, 0, -42))
     for i in range(26): x = -48 + i * 3.9; g = r.uniform(1.8, 2.8); b.blob((x, 1.2, -60 - 4 * (i % 2)), (g * 1.3, g, g), G[i % 3] * r.uniform(.85, 1.1), i, 7, 4)
@@ -142,9 +146,15 @@ def behind(E, m, F, th, r):
 def people(E, C, S, r):                                                    # folk.py writes the picture of the neighbours again, but it belongs to all courts: it is put back byte for byte, after a look that it is still theirs
     import folk; from PIL import Image
     for q in folk.FOLK.values(): [q['pal'].setdefault(k, q['pal']['shoe'] if k != 'mark' else '#efe9dc') for k in ('trim', 'trim2', 'tread', 'mark')]          # parts the players' shoes got after the neighbours were made, as in world_street.py
+    store = folk.store
+    def less(C_, p):                                                       # treads, stripes and hems of the players' later shoes and shirts were left over on the neighbours, who have shoes of their own: 380 triangles on everybody that nobody asked for
+        ours = lambda f, t: t[~np.isin(f.nm[t[:, 0]], ('tread', 'mark', 'trim', 'trim2'))]
+        for f in C_.values(): f.parts = [(ours(f, a), ours(f, b), na, nb) for a, b, na, nb in f.parts]
+        store(C_, p)
+    folk.store = less
     pic = E.G + 'env/folk.png'; was = open(pic, 'rb').read(); a = np.asarray(Image.open(pic).convert('RGB')).astype(int)
     try: E.crowd(C, S, r); b = np.asarray(Image.open(pic).convert('RGB')).astype(int)
-    finally: open(pic, 'wb').write(was)
+    finally: open(pic, 'wb').write(was); folk.store = store
     assert a.shape == b.shape and np.abs(a - b).mean() < 1.5, f'folk.png is not the picture of these people any more: {np.abs(a - b).mean() if a.shape == b.shape else (a.shape, b.shape)}'
 def build(E):
     h = E.hexc; r = np.random.default_rng(61); q = np.random.default_rng(62); th = dict(sun=E.SUN, light=np.array([1.08, 1.04, .96]), shade=np.array([.58, .67, .82]), haze=h('#cfe2ee'), haze_d=110, haze_k=.34, glow=0., shutters=[h('#2f6b4f')], arcade=[(.98, .74, .40)])
@@ -152,7 +162,7 @@ def build(E):
     for a, b in zip(P, P[1:]): W.quad((a[0], -.02, a[1]), (70, -.02, a[1]), (70, -.02, b[1]), (b[0], -.02, b[1]), (1, 1, 1), [(a[0] / 3, a[1] / 3), (70 / 3, a[1] / 3), (70 / 3, b[1] / 3), (b[0] / 3, b[1] / 3)])
     S_.quad((-140, SEA, 40), (12, SEA, 40), (12, SEA, -122), (-140, SEA, -122), h('#4f8f92'), lit=False); slope(E, m, r)
     # ------ over the water: the statue and its causeway, the old bridge, Taipa and its hills in the haze, the wooded shore behind the statue
-    statue(E, m, (-9.6, SEA, -36.)); old_bridge(E, m, (-14, -84), (-104, -66)); G = [h('#4d8450'), h('#3f7446'), h('#5f9656')]
+    statue(E, m, (-9.6, SEA, -36.)); old_bridge(E, m, (-104, -66), (-14, -84)); G = [h('#4d8450'), h('#3f7446'), h('#5f9656')]
     k = len(m.v); m.mat = LEAVES
     for i in range(46): u = i / 45; x = -112 + 82 * u; y = 5.6 * np.exp(-((u - .30) / .20) ** 2) + 2.4 * np.exp(-((u - .72) / .16) ** 2) + .4; g = r.uniform(3.0, 4.2); m.blob((x, SEA + y - g * .5 + .6, -96 + 10 * np.cos(u * 3) + 3 * (i % 2)), (g * 1.4, g * .75, g), G[i % 3] * r.uniform(.9, 1.1), i, 8, 4)
     m.mat = 0; [m.box((x, SEA, -90), (x + r.uniform(1.4, 2.4), SEA + r.uniform(1.6, 4.4), -88), h(['#e4e4de', '#d5dbe0', '#e8dccb'][i % 3]), 'xXYZ') for i, x in enumerate(np.arange(-84, -26, 2.7)) if r.random() < .8]; mist(m, k, .56, h('#b9d5e8'))
@@ -160,7 +170,8 @@ def build(E):
     # ------ on land to the right: lawn and flowers, the avenue with its trees, the footbridge and its slab, the white sails of the skating rink
     with m.of(LEAVES): m.quad((5.5, .0, -16.5), (26, .0, -16.5), (26, .0, -23.5), (5.5, .0, -23.5), h('#86a75a')); m.quad((14.4, .0, 14), (20, .0, 14), (20, .0, -14), (14.4, .0, -14), h('#86a75a'))
     flatq(m, 20, 70, 0, .01, -60, h('#6d7074')); m.quad((20.6, .0, 30), (31, .0, 30), (31, .0, -62), (20.6, .0, -62), h('#74777b')); [m.quad((25.7, .012, z + 2.2), (25.95, .012, z + 2.2), (25.95, .012, z), (25.7, .012, z), h('#e9e7de')) for z in np.arange(-58, 26, 5.)]
-    for x, z, H, R in ((14.6, -26, 4.8, 2.4), (17.8, -34, 5.2, 2.6), (12.6, -40, 4.4, 2.2), (17.0, -46, 5.0, 2.5), (22.4, -28, 5.4, 2.6)): back.tree(m, x, z, H, R, G, r, h('#6d5a4a'))
+    for x, z, H, R in ((14.6, -26, 4.8, 2.4), (17.8, -34, 5.2, 2.6), (12.6, -40, 4.4, 2.2), (17.0, -46, 5.0, 2.5), (22.4, -28, 5.4, 2.6), (33.4, -14, 5.0, 2.5), (34.0, -4, 4.6, 2.4), (33.4, 6, 5.2, 2.6), (34.0, 16, 4.8, 2.4), (33.4, 26, 5.0, 2.5), (17.4, 13.6, 4.8, 2.4)): back.tree(m, x, z, H, R, G, r, h('#6d5a4a'))
+    with m.of(LEAVES): m.rbox((31.4, 0, -20), (32.3, .8, 34), h('#93ad4e'), .2, 2, h('#a5bd5c'), lip=.1)          # the clipped hedge of the avenue
     with m.of(PLASTER): m.box((9.4, 0, -15.6), (11.0, 4.5, -15.0), h('#b3aca0'), 'xXYZ', ao=.12)
     footbridge(E, m, (3.6, .12, -12.6), (24.5, 5.3, -14.6)); m.box((16.2, 0, -14.4), (17.0, 3.1, -13.6), h('#a79f92'), 'xXZ')
     sail(E, m, [(6.4, 3.3, -19.5), (11.0, 2.2, -19.2), (10.6, 3.4, -23.2), (6.0, 2.1, -23.6)]); sail(E, m, [(12.4, 2.2, -19.8), (16.6, 3.3, -19.4), (16.2, 2.1, -23.4), (12.0, 3.3, -23.8)])
@@ -178,15 +189,15 @@ def build(E):
     for i, ((x, y, z), near) in enumerate(P2): 
         with m.of(PLASTER): m.box((x - .62, y - .9, z - .62), (x + .62, y + .30, z + .62), h('#d8d2c4'), 'xXYzZ', h('#5a4636'))
         sapling(E, V, x, z, q, i * .21, y + .3, 2.3 + .3 * (i % 2))
-    for i, (x, z, H, R) in enumerate(((15.6, -8.2, 6.4, 3.1), (16.2, 3.4, 6.8, 3.2), (-16.0, 12.0, 5.0, 2.4))): k = len(V.v); banyan(E, V, x, z, H, R, r, .7); V.tag(k, E.TREE, i * .37, lambda v: v[:, 1] / 9, (x, 0, z))
+    for i, (x, z, H, R) in enumerate(((15.6, -8.2, 6.4, 3.1), (16.2, 3.4, 6.8, 3.2), (-12.9, 13.4, 4.8, 2.3))): k = len(V.v); banyan(E, V, x, z, H, R, r, .7); V.tag(k, E.TREE, i * .37, lambda v: v[:, 1] / 9, (x, 0, z))
     # ------ one plate each: the name of the place and of the avenue
     p = plate(sg, E, '觀音像海濱休憩區', ['ZONA DE LAZER DA MARGINAL', 'DA ESTÁTUA DE KUN IAM'], 'name', 640, 200); E.sign(m.signs, p, (-9.2, 1.62, -3.90), (-6.6, 1.62, -3.90), (-6.6, 2.43, -3.90), (-9.2, 2.43, -3.90)); m.box((-9.25, 1.58, -3.96), (-6.55, 2.47, -3.91), h('#dcd6c8'), 'xXYyZ')
     # ------ what moves: a fishing boat far out, gulls, leaves
     k = len(V.v); V.box((-1.7, 0, -.5), (1.7, .55, .5), h('#3f6f8f'), 'xXYzZ'); V.box((-1.0, .55, -.36), (.3, 1.35, .36), h('#eceae2'), 'xXYzZ'); V.cyl((.9, .5, 0), (.9, 1.9, 0), .04, .03, h('#eceae2'), 5); V.move(k, 0, (-64, SEA + .05, -58)); V.tag(k, E.CROSS, .62, 0., (46, .7, .08))
     for i in range(7): E.bird(V, (.97, .98, 1.), i * .143, (-20 + i * 3.4, 6.0 + (i % 3) * 1.1, -30 - 3 * (i % 2)), 1.0)
     E.leaves(V, ['#7fae55', '#a9c46a'], 9, q, (-13, 13, -7, 3))
-    S = [(x + r.normal(0, .06), 0, -5.24, r.normal(0, .14), True) for x in (-7.9, -7.2, -5.8, -3.7, -2.9, 1.9, 2.7, 3.6, 5.8, 6.5, 7.9)] + [(x, 0, z, r.normal(0, .2), False) for x, z in ((-4.7, -4.7), (-.9, -4.6), (.9, -4.9), (4.7, -4.6), (8.9, -4.8))]
-    for sd in (-1, 1): S += [(sd * (10.6 + .55 * (i % 2)), 0, z + r.normal(0, .12), -sd * L + r.normal(0, .2), False) for i, z in enumerate((-2.6, -1.2, .4, 2.0, 8.6))] + [(sd * 11.43, 0, z, -sd * L, True) for z in (4.6, 5.4, 6.7)]
+    S = [(x + r.normal(0, .06), 0, -5.24, r.normal(0, .14), True) for x in (-7.9, -7.1, -5.8, -3.7, -2.9, 2.0, 2.8, 5.8, 6.5, 7.9)] + [(x, 0, z, r.normal(0, .2), False) for x, z in ((-4.7, -4.7), (.9, -4.8), (4.7, -4.6))]
+    for sd in (-1, 1): S += [(sd * (10.6 + .55 * (i % 2)), 0, z + r.normal(0, .12), -sd * L + r.normal(0, .2), False) for i, z in enumerate((-2.6, -1.2, .6, 2.2))] + [(sd * 11.43, 0, z, -sd * L, True) for z in (4.6, 5.4, 6.7)]
     people(E, C, S, r); B = behind(E, m, F, th, np.random.default_rng(91)); E.write('kuniam', dict(solid=m.pack(), back=B.pack(), paving=W.pack(), signs=m.signs.pack(), fence=F.pack(), crowd=C.pack(), live=V.pack(), water=S_.pack()), sg, C.spots)
     from env_themes import tex                                              # small grey pavers, a cream one in every sixth place, each row shifted
     def pavers(x, y, g):
