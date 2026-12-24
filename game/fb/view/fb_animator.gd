@@ -218,7 +218,10 @@ func _free(name: String, sim: FbSim, p: FbPlayer, pos: Vector3, face: float) -> 
 			if not done and r[0] > 0.0: done = true; plan.add(f, _over(k, d, t))
 			if t + (r[0] as float) < now + 0.03: continue
 			var stand: bool = r[7] > 0; var w := plan.ax * (r[1] as float) * L * (1.0 if f == k else 1.0) + plan.fw * (r[3] as float) * L + Vector3.UP * (ah if stand else (r[2] as float) * L); var qf := FbMoves.turn(plan.fw, 1.0 if f == 1 else -1.0, [r[4], r[5], r[6]])
-			if stand: var e := FbPlan.key(t + (r[0] as float), w, qf, false, Vector3(0, -0.3, 0)); e.land = true; plan.add(f, e)
+			if stand:
+				var e := FbPlan.key(t + (r[0] as float), w, qf, false, Vector3(0, -0.3, 0)); e.land = true; var l: Array = plan.feet[f]; var z: FbPlan.Place = l[-1]
+				if z.land and e.t - z.t > 0.05: var up_ := FbPlan.key(maxf(z.t + 0.02, e.t - 0.17), w, z.q); up_.leave = true; plan.add(f, up_)          # from one place to the next he takes a step
+				plan.add(f, e)
 			else: plan.add(f, FbPlan.key(t + (r[0] as float), w, qf))
 		if name == "header":          # down again on both feet, one a little before the other
 			var side := plan.ax * (0.11 if f == k else -0.11); var e := FbPlan.key(t + up + (0.0 if f == k else 0.03), side + plan.fw * (0.08 if f == k else -0.10) + Vector3.UP * ah, Quaternion(Vector3.UP, face), false, Vector3(0, -1.0, 0)); e.land = true; plan.add(f, e)
