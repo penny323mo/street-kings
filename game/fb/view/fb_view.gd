@@ -24,7 +24,7 @@ var clock := 0.0
 var size_ := Vector2.ZERO                    # tests: a picture of this size
 var fresh := true
 func setup(r: Node) -> void:
-	run = r; var sim: FbSim = r.sim; add_child(marks); add_child(fx); ults.fx = fx; ults.rim_ = Stage.COURTS.get(Stage.now, Stage.COURTS.macau).rim; add_child(ults.ghosts)
+	run = r; var sim: FbSim = r.sim; add_child(marks); add_child(fx); ults.fx = fx; ults.rim_ = FbStage.rim(); add_child(ults.ghosts)
 	for p in sim.players:
 		var c := CharModel.new().build(p.data.id); add_child(c); chars.append(c); var an := FbAnimator.new(c); anims.append(an); lods.append(FbLod.new(c)); puppets.append(an.pup); an.pup.setup(p.id, p.team, p.data); c.rim(FbStage.rim(), 0.75)
 	CharModel.dress_teams(chars, sim.players)
@@ -83,7 +83,7 @@ func _mark(sim: FbSim, bp: Vector3) -> void:
 		var to := receiver() if hint else -1
 		for i in chars.size():
 			lit[i] = move_toward(lit[i], 1.0 if i == to else 0.0, mark_dt / 0.10); var w: float = lit[i]; var tm: int = sim.players[i].team
-			if i != me: marks.put(FbMarks.K.TEAM, chars[i].position, 0.46 + 0.17 * w + 0.02 * w * sin(clock * 7.0), Color(FbMarks.TEAM_COL[tm], lerpf(0.72, 1.0, w)), 0.0, 0.0, FbMarks.EDGE[tm])
+			if i != me: marks.put(FbMarks.K.TEAM, chars[i].position, 0.46 + 0.17 * w + 0.02 * w * sin(clock * 7.0), Color(FbMarks.TEAM_COL[tm], lerpf(0.72, 1.0, w) * (0.28 if run.sim.players[i].out > 0 else 1.0)), 0.0, 0.0, FbMarks.EDGE[tm])
 			if w > 0.05 and me >= 0 and not _in_picture(chars[i].position + Vector3.UP): var o := chars[i].position - chars[me].position; o.y = 0.0; o = o.normalized(); marks.put(FbMarks.K.POINT, chars[me].position + o * 1.25, 0.42, Color(FbMarks.TEAM_COL[0], w), atan2(o.x, o.z))          # he cannot be seen: this way
 			if w > 0.05: var h2 := anims[i].gp[4]; marks.put(FbMarks.K.ARROW, Vector3(h2.x, h2.y + 0.44 + 0.03 * sin(clock * 7.0), h2.z), 0.15 * w, Color(FbMarks.TEAM_COL[0], w))          # teal as the pass button, the same mark as in basketball
 		if me >= 0 and hint:

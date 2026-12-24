@@ -18,7 +18,7 @@ func begin(l: Vector3, r: Vector3, dir: Vector3, sp: float, floor_y: float, face
 var aloft := 0.0                             # s neither foot has been on the floor
 ## Who brakes takes the foot off early that he cannot use any more, and then nothing holds him until it is the other one's turn: he floated for a third of a second. The leg that comes hurries.
 static func flight(v: float, height: float) -> float: return maxf(0.5 - of(DUTY, v), 0.0) * 2.0 / rate(v, height)          # s a runner is in the air between two steps
-func pace(v: float, height: float) -> float: return super(v, height) * (tune if aloft < flight(v, height) + 0.025 else maxf(tune, 1.0) * 2.6)
+func pace(v: float, height: float) -> float: return super(v, height) * (tune if aloft < (0.045 if gone[0] or gone[1] else flight(v, height) + 0.025) else maxf(tune, 1.0) * 2.6)
 
 ## left: s until foot k touches. Works out how much quicker or slower he has to step.
 func lock(phase: float, v: float, height: float, k: int, left: float, dt: float) -> void:
