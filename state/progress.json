@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-24 09:21 UTC+8",
+ "updated": "2026-12-24 09:47 UTC+8",
  "phase": 7,
  "first_commit": "2026-12-22T07:13:01+08:00",
  "requirements": {
@@ -17,11 +17,11 @@
  "built_awaiting_people_or_device": 24,
  "partly_met": 22,
  "open": 1,
- "task": "籃球 rc.28 上線；rc.29 運球換手進行中。足球：四個 agent 開發比賽、動作、球場、澳門地圖和自由探索",
- "next": "籃球：rc.29；足球：第一場可以玩的比賽",
+ "task": "籃球 rc.29 上線；足球 alpha.1 本機可玩；澳門地圖準備放入籃球版",
+ "next": "籃球：rc.30 澳門地圖；足球：減重、鏡頭、開波，然後公開測試連結",
  "blockers": "iPhone 真機；Xcode；真人測試",
- "reported": "2026-12-24 09:26",
- "next_report": "2026-12-24 09:56",
- "build": "v1.0.0-rc.28",
- "commit": "210c78c"
+ "reported": "2026-12-24 09:56",
+ "next_report": "2026-12-24 10:26",
+ "build": "v1.0.0-rc.29",
+ "commit": "aadfadb"
 }
