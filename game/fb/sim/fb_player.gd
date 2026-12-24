@@ -69,6 +69,7 @@ var foot_last := -1                          # foot and tick of his last touch
 var touched := -999
 var aware := 0                               # tick from which he can answer to the ball on its present way
 var beat := -999                             # tick at which he was last left behind
+var slid := -999                             # tick of his last slide
 var slow := 0                                # ticks of heavy legs
 var boost := 0                               # ticks of extra push (out of a skill move)
 var want := Vector2.ZERO                     # the run his legs work for in this tick
@@ -110,7 +111,9 @@ func foresee(to: Vector2, n: int) -> Array:
 	return [FbPitch.clamp_in(p, radius), v]
 
 func start(a: int, len_: int, i := {}) -> void: act = a; t = 0; act_len = len_; info = i; next_touch = {} if a != Act.NONE else next_touch
-func finish() -> void: act = Act.NONE; t = 0; act_len = 0; info = {}; spot = {}
+func finish() -> void:
+	act = Act.NONE; t = 0; act_len = 0; info = {}
+	if next_touch.is_empty(): spot = {}          # after a first touch he is on his way to the next one already
 
 const SPIN_UP := 185.0
 func motor() -> void:

@@ -26,7 +26,11 @@ static func buttons(m: FbSim, p: FbPlayer) -> void:
 static func aim_of(m: FbSim, p: FbPlayer) -> Vector2:
 	if p.kick.k == "pass":
 		if not p.kick.has("mate"): p.kick["mate"] = choose(m, p, p.kick.aim, p.kick.to, p.kick.kind)
-		if p.kick.mate >= 0: var q: FbPlayer = m.players[p.kick.mate]; return (lead(m, p, q, p.kick.kind, 0.5).p - m.ball.flat()).normalized()
+		if p.kick.mate >= 0:
+			var q: FbPlayer = m.players[p.kick.mate]; var from := m.ball.flat(); var to: Vector2 = lead(m, p, q, p.kick.kind, 0.3).p
+			p.kick["via"] = bank(m, p, from, to, p.kick.aim) if p.kick.kind != FbIntent.PassKind.LOFTED else {}
+			if not p.kick.via.is_empty(): to = p.kick.via.at
+			return (to - from).normalized()
 	return p.kick.aim.normalized() if p.kick.aim.length() > 0.3 else (p.fwd() if p.kick.k == "pass" else shot_dir(m, p, p.fwd()))
 
 static func begin(m: FbSim, p: FbPlayer) -> void:
@@ -37,12 +41,12 @@ static func begin(m: FbSim, p: FbPlayer) -> void:
 		if not pick.is_empty() and k > pick.k + 4: break
 		var b := m.ball_at(m.tick + k); var flat := Vector2(b.x, b.z)
 		if flat.distance_to(p.pos) > 0.6 + p.vmax * (k + 1) * FbPitch.TICK: continue
-		var back := absf(p.fwd().angle_to(aim)); var act := A.NONE; var ahead := 0.36; var side := 0.14; var jump := 0.0
+		var back := absf(p.fwd().angle_to(aim)); var act := A.NONE; var ahead := 0.36; var side := 0.14; var jump := 0.0; var low := 0.0          # low: he would have to stoop, a volley a moment later is better
 		if b.y < 0.55:
 			act = A.PASS if pass_ else (A.CHIP if p.kick.chip else A.SHOT)
-			if back - 0.10 * k > TURN: act = A.BACKHEEL; ahead = 0.25
-		elif b.y < 1.12: act = A.PASS if pass_ and b.y < 0.8 else A.VOLLEY; ahead = 0.42
-		elif b.y < p.height * 0.93 + 0.50 and (back < 1.9 or pass_): act = A.HEADER; ahead = 0.20; side = 0.0; jump = maxf(b.y - p.height * 0.93, 0.0)
+			if back > TURN: act = A.BACKHEEL; ahead = 0.25
+		elif b.y < 1.22: act = A.PASS if pass_ and b.y < 0.8 else A.VOLLEY; ahead = 0.42
+		elif b.y < p.height * 0.93 + 0.50 and (back < 1.9 or pass_): act = A.HEADER; ahead = 0.20; side = 0.0; jump = maxf(b.y - p.height * 0.93, 0.0); low = maxf(p.height * 0.88 - b.y, 0.0) * 1.6
 		elif b.y > 1.2 and b.y < 2.2 and back > 1.9 and not pass_ and p.stamina > 0.12: act = A.BICYCLE; ahead = 0.10; side = 0.10
 		if act == A.NONE or k < FbPlayer.HIT_MIN[act]: continue
 		if act == A.HEADER and k < 5 + int(sqrt(2.0 * jump / G) * 60.0): continue
@@ -51,10 +55,10 @@ static func begin(m: FbSim, p: FbPlayer) -> void:
 				if act in [A.BACKHEEL, A.BICYCLE]: u = FbControl.turned(p.fwd(), -aim, 0.5)
 				var at := FbControl.place_for(b, u, f, ahead, side); var e := FbControl.effort(p, at, k + 1)
 				if e > 0.95: continue
-				var c: float = e * 0.5 + (k - k0) * 0.055 + absf(u.angle_to(aim if not act in [A.BACKHEEL, A.BICYCLE] else -aim)) * 0.35 + (0.0 if f == p.foot else (0.12 if pass_ else 0.45) * (1.0 - p.r.weak_foot * 0.7))
+				var c: float = low + e * 0.5 + (k - k0) * 0.055 + absf(u.angle_to(aim if not act in [A.BACKHEEL, A.BICYCLE] else -aim)) * 0.35 + (0.0 if f == p.foot else (0.12 if pass_ else 0.45) * (1.0 - p.r.weak_foot * 0.7))
 				if c < best: best = c; pick = {"k": k, "act": act, "foot": f, "p": at, "u": u, "at": b, "jump": jump}
 	if pick.is_empty(): return
-	var i := {"foot": pick.foot, "hit": pick.k, "at": pick.at, "power": p.kick.power, "kind": p.kick.get("kind", 0) if pass_ else 0, "aim": p.kick.aim, "dir": Vector3.ZERO, "pass": pass_, "mate": p.kick.get("mate", -1), "curl": p.kick.get("curl", 0.0), "chip": p.kick.get("chip", false), "first": free, "path": m.path_no, "jump": pick.jump}
+	var i := {"foot": pick.foot, "hit": pick.k, "at": pick.at, "power": p.kick.power, "kind": p.kick.get("kind", 0) if pass_ else 0, "aim": p.kick.aim, "dir": Vector3.ZERO, "pass": pass_, "mate": p.kick.get("mate", -1), "curl": p.kick.get("curl", 0.0), "chip": p.kick.get("chip", false), "via": p.kick.get("via", {}), "first": free, "path": m.path_no, "jump": pick.jump}
 	p.kick = {}; p.start(pick.act, pick.k + FOLLOW[pick.act], i); p.spot = {"p": pick.p, "u": pick.u, "tick": m.tick + pick.k}
 	if pick.act == A.BICYCLE: p.stamina = maxf(p.stamina - 0.10, 0.0)
 
@@ -132,7 +136,7 @@ static func _pass(m: FbSim, p: FbPlayer) -> void:
 	var i := p.info; var from := m.ball.flat(); var to := Vector2.ZERO; var v := 9.0; var kind: int = i.kind; var q: FbPlayer = null; var via := {}
 	if i.mate >= 0: q = m.players[i.mate]; var a := lead(m, p, q, kind, i.power); to = a.p; v = a.v
 	else: var d: Vector2 = i.aim.normalized() if i.aim.length() > 0.3 else p.fwd(); to = from + d * 9.0; v = lerpf(8.0, 13.0, i.power)
-	if q != null and kind != FbIntent.PassKind.LOFTED: via = bank(m, p, from, to, i.aim)
+	if q != null and not i.via.is_empty(): via = bank(m, p, from, to, i.aim); if via.is_empty(): via = i.via
 	var way: Vector2 = via.at if not via.is_empty() else to; var dir := (way - from).normalized(); var skill: float = p.r.passing
 	var wild := lerpf(5.2, 1.3, skill) * _strain(m, p, dir) * (1.35 if p.act == A.BACKHEEL else 1.0); var yaw := deg_to_rad(m.rng.randfn() * wild); var w := 1.0 + m.rng.randfn() * lerpf(0.09, 0.025, skill)
 	m.ball.spin = Vector3.ZERO
@@ -157,7 +161,7 @@ static func bank(m: FbSim, p: FbPlayer, from: Vector2, to: Vector2, stick: Vecto
 		var at := Vector2(lerpf(from.x, to.x, a / (a + b)), s * w); if absf(at.x) > FbPitch.HALF_L - 0.5: continue
 		var open := minf(lane(m, p.team, from, at), lane(m, p.team, at, to)); var point := stick.length() > 0.3 and absf(stick.angle_to(at - from)) < 0.25 and absf(stick.angle_to(to - from)) > 0.45
 		var v := open + (0.6 if point else 0.0)
-		if v > score and at.distance_to(from) + at.distance_to(to) < 15.0: score = v; best = {"at": at}
+		if v > score and at.distance_to(from) + at.distance_to(to) < 19.0: score = v; best = {"at": at}
 	return best
 
 # ---- shots ----
@@ -167,7 +171,7 @@ static func shot_dir(m: FbSim, p: FbPlayer, d: Vector2) -> Vector2:
 	var from := m.ball.flat(); var g := FbPitch.goal_x(p.team); var x := absf(g - from.x); d = d.normalized()
 	if d.x * FbPitch.ahead(p.team) < 0.15 or x < 0.3: return d
 	var z := from.y + d.y / absf(d.x) * x; var in_ := clampf(z, -FbPitch.GOAL_W * 0.5 + 0.25, FbPitch.GOAL_W * 0.5 - 0.25)
-	return FbControl.turned(d, (Vector2(g, in_) - from).normalized(), HELP)
+	var to := (Vector2(g, in_) - from).normalized(); return FbControl.turned(d, to, HELP * clampf((0.55 - absf(d.angle_to(to))) / 0.2, 0.0, 1.0))
 
 static func _shot(m: FbSim, p: FbPlayer) -> void:
 	var i := p.info; var from := m.ball.pos; var a := p.act; var tech: float = p.r.technique; var power := clampf(i.power, 0.0, 1.2)
@@ -183,7 +187,7 @@ static func _shot(m: FbSim, p: FbPlayer) -> void:
 		A.BACKHEEL: v = lerpf(9.0, 13.0, minf(power, 1.0)); wild *= 1.5; high = 0.2
 	v *= 1.0 - 0.10 * p.tired(); if i.foot != p.foot and a != A.HEADER: v *= lerpf(0.86, 0.98, p.r.weak_foot)
 	wild *= _strain(m, p, d)
-	if a in [A.SHOT, A.VOLLEY] and absf(i.curl) > 0.1: spin = Vector3(0, -i.curl * lerpf(22.0, 68.0, p.r.curve), 0); v *= 0.92
+	if a in [A.SHOT, A.VOLLEY] and absf(i.curl) > 0.1: spin = Vector3(0, -i.curl * lerpf(30.0, 160.0, p.r.curve), 0); v *= 0.92
 	else: spin = sq * -lerpf(0.0, 12.0, minf(power, 1.0))
 	var to := Vector3(from.x + d.x * far, high, from.z + d.y * far); var go := Vector3.ZERO
 	if a == A.CHIP: go = _lift(from, to, far, lerpf(52.0, 38.0, clampf(far / 12.0, 0.0, 1.0)) - 8.0 * minf(power, 1.0)); spin = sq * -26.0
@@ -194,7 +198,7 @@ static func _shot(m: FbSim, p: FbPlayer) -> void:
 	p.stats.shots += 1; m.owner = -1; m.loose(p, 0); p.lock = m.tick + 18
 	var on := at_goal and m.would_score(p.team); if on: p.stats.on_target += 1
 	m.shot = {"by": p.id, "tick": m.tick, "on": on, "from": Vector2(from.x, from.z)}
-	m.emit("SHOT", p.id, {"kind": a, "power": minf(power, 1.0), "foot": i.foot, "on": on, "v": go.length(), "curl": i.curl})
+	m.emit("SHOT", p.id, {"kind": a, "power": minf(power, 1.0), "foot": i.foot, "on": on, "v": go.length(), "curl": i.curl, "dir": go})
 
 static func _lift(from: Vector3, to: Vector3, far: float, deg: float) -> Vector3:
 	var a := deg_to_rad(deg); var h := to.y - from.y; var low := 2.0 * cos(a) * cos(a) * maxf(far * tan(a) - h, 0.3); var v := minf(sqrt(G * far * far / low) * (1.0 + 0.009 * far), 17.0)

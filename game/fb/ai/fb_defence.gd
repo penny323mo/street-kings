@@ -19,7 +19,7 @@ static func _press(ai: FbAI, m: FbSim, q: FbAI.Mind, p: FbPlayer, it: FbIntent) 
 	var c := _carrier(m, p); var b := m.ball.flat(); var own := FbPitch.own(p.team)
 	if c == null: ai._go(p, it, FbAI.keep_off(m, p, b), 0.3, true); return
 	var seen := c.pos + c.vel * 0.22 + q.err * 0.35; var gap := p.pos.distance_to(b)
-	var way := (own - seen).normalized(); var stand := 1.05 if c.pos.distance_to(own) > 6.0 else 0.85; var to := seen + way * stand
+	var way := (own - seen).normalized(); var stand := lerpf(1.0, 1.9, clampf((c.pos.distance_to(own) - 4.0) / 6.0, 0.0, 1.0)); var to := seen + way * stand
 	it.shield = gap < 2.4 and p.pos.distance_to(own) < c.pos.distance_to(own) + 0.4          # in front of him he goes sideways, eyes on the ball
 	ai._go(p, it, FbAI.keep_off(m, p, to), 0.15, gap > 2.2 or p.pos.distance_to(own) > c.pos.distance_to(own))
 	if m.circle >= 0 or m.only >= 0 or p.act != A.NONE: return
@@ -37,7 +37,7 @@ static func _lane(ai: FbAI, m: FbSim, q: FbAI.Mind, p: FbPlayer, it: FbIntent) -
 		var v := FbAI.value(o.team, o.pos) * 3.0 + 0.5 * FbKick.lane(m, o.team, b, o.pos) - 0.06 * o.pos.distance_to(p.pos)
 		if v > best: best = v; man = o
 	if man == null: _last(ai, m, q, p, it); return
-	var at := man.pos + man.vel * 0.25 + q.err * 0.5; var to := at + (own - at).normalized() * 1.0 + (b - at).normalized() * 0.9
+	var at := man.pos + man.vel * 0.25 + q.err * 0.5; var to := at + (own - at).normalized() * 1.2 + (b - at).normalized() * 1.1
 	ai._go(p, it, FbAI.keep_off(m, p, to), 0.4, to.distance_to(p.pos) > 2.6); it.shield = to.distance_to(p.pos) < 1.0
 
 ## The last man: on the line from the ball to the middle of the goal, further out the further the ball is. He is a footballer, not a goalkeeper: he goes with the play.

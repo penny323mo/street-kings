@@ -5,7 +5,7 @@ extends RefCounted
 const LOW := 0.42                            # middle of the ball: higher than this it is not a dribble touch
 const CHEST := 1.45                          # and up to here he can kill it with foot, thigh or chest
 const AHEAD := 0.45; const SIDE := 0.13
-const CLOSE := 0.72                          # a ball this near to its man is his: only a tackle takes it off him
+const CLOSE := 1.05                          # a ball this near to its man is his: only a tackle takes it off him
 const SLIDE := FbBall.MU * FbPitch.G         # m/s2 a sliding ball loses
 
 static func place_for(b: Vector3, u: Vector2, f: int, ahead := AHEAD, side := SIDE) -> Vector2: return Vector2(b.x, b.z) - u * ahead - Vector2(-u.y, u.x) * (side * f)
@@ -132,6 +132,7 @@ static func send(ball: FbBall, to: Vector2, ticks: int) -> void:
 ## May he go for it now? Never through a man who has it at his feet.
 static func open(m: FbSim, p: FbPlayer) -> bool:
 	if m.tick < p.lock or m.tick < p.aware or p.out > 0 or (m.only >= 0 and m.only != p.team): return false
+	if m.circle == p.team and p.it.move.length() < 0.2 and p.kick.is_empty(): return false          # a kick-off waits until he wants it
 	if m.owner < 0: return true
 	var o := m.players[m.owner]
 	if o.team == p.team: return false
@@ -143,8 +144,6 @@ static func take(m: FbSim, p: FbPlayer) -> bool:
 	if f.is_empty(): return false
 	if m.owner >= 0:                                          # the foot of the man on the ball is there first
 		var o := m.players[m.owner]; if o.next_touch.get("tick", 1 << 30) <= f.tick or not _clear(m, p, Vector2(f.at.x, f.at.z)): return false
-	elif f.k > 8 and not (p.it.shoot or p.charge > 0.0):          # there is time: a later, easier meeting may come
-		return false
 	p.start(FbPlayer.Act.TRAP, f.k + 5, {"foot": f.foot, "hit": f.k, "at": f.at, "kind": "foot" if f.at.y < 0.6 else ("thigh" if f.at.y < 1.0 else "chest"), "power": 0.0, "path": m.path_no}); p.spot = {"p": f.p, "u": f.u, "tick": f.tick}
 	return true
 static func _clear(m: FbSim, p: FbPlayer, to: Vector2) -> bool:          # no opponent's body stands between him and the ball
@@ -159,9 +158,9 @@ static func trap(m: FbSim, p: FbPlayer) -> void:
 	var foe := m.last_touch >= 0 and m.players[m.last_touch].team != p.team; var v := m.ball.vel - FbPitch.up(p.vel); var s := v.length(); var h := maxf(m.ball.pos.y - 0.3, 0.0)
 	var round_ := absf(p.fwd().angle_to(Vector2(-v.x, -v.z))) if s > 2.0 else 0.0
 	# what makes a ball hard to kill: its speed, its height, coming from the side or from behind, a man close by, his own run
-	var hard := 0.055 * maxf(s - 3.0, 0.0) + 0.22 * h + 0.10 * maxf(round_ - 0.9, 0.0) + 0.24 * m.pressure(p) + 0.022 * p.vel.length() + 0.15 * p.tired() + (0.10 if foe else 0.0)
-	var can := lerpf(0.42, 1.10, p.r.control); var err := maxf(0.0, hard - can * 0.42 + absf(m.rng.randfn()) * 0.42 * (1.0 - 0.72 * p.r.control) * (0.35 + hard))
-	var bad := err > 0.52; var was := m.ball.vel; m.took(p, not bad); m.touched(p, p.info.foot, "TRAP" if not bad else "")
+	var hard := 0.055 * maxf(s - 3.0, 0.0) + 0.22 * h + 0.10 * maxf(round_ - 0.9, 0.0) + 0.18 * m.pressure(p) + 0.022 * p.vel.length() + 0.15 * p.tired() + (0.10 if foe else 0.0)
+	var fail: float = 1.0 / (1.0 + exp((lerpf(0.30, 0.80, p.r.control) + 0.20 - hard) / 0.12)); var err: float = absf(m.rng.randfn()) * 0.30 * (1.0 - 0.75 * p.r.control) * (0.4 + hard)
+	var bad := m.rng.randf() < fail; var was := m.ball.vel; m.took(p, not bad); m.touched(p, p.info.foot, "TRAP" if not bad else "")
 	if bad:                                                   # it comes off him
 		m.emit("TRAP", p.id, {"foot": p.info.foot, "ok": false}); m.owner = -1; m.loose(p, 10)
 		var back := Vector2(was.x, was.z).normalized(); var a := m.rng.randf_range(-1.1, 1.1); var out := (-back).rotated(a) if m.rng.randf() < 0.6 else back.rotated(a)

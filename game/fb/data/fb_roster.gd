@@ -19,7 +19,7 @@ const FB := {
 
 ## A character of Roster with his football side added. A made player plays like the body he was made from.
 static func of(d: Dictionary) -> Dictionary:
-	var e := d.duplicate(true); if not e.has("fb"): e["fb"] = FB.get(d.get("look", d.get("id", "lok")), FB.lok)
+	var e := d.duplicate(true); if not e.has("fb"): e["fb"] = (FB.get(d.get("look", d.get("id", "lok")), FB.lok) as Dictionary).duplicate(true)
 	return e
 static func by_id(id: String) -> Dictionary: return of(Roster.by_id(id))
 static func all() -> Array: return Roster.LIST.map(func(d: Dictionary) -> Dictionary: return of(d))

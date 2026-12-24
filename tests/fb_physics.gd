@@ -155,7 +155,7 @@ func fine(p: Vector3, v: Vector3, w: Vector3, rate := 2400.0) -> int:          #
 		var sp := u.length(); var f := Vector3(0, -9.81 * m, 0)
 		if sp > 0.05:
 			var q := 0.5 * 1.19 * area * sp * sp; f -= u / sp * q * lerpf(0.45, 0.22, smoothstep(10.0, 16.0, sp))
-			if s.length() > 0.5: var ratio := s.length() * R / sp; f += s.normalized().cross(u / sp) * q / (2.0 + 1.0 / ratio)
+			if s.length() > 0.5: var ratio := s.length() * R / sp; f += FbBall.BEND * s.normalized().cross(u / sp) * q / (2.0 + 1.0 / ratio)
 		u += f / m * h; s *= 1.0 - 0.22 * h; x += u * h; t += h
 		if x.y <= R + 0.0001 and absf(u.y) < 0.02:          # on the ground: the turn about the upright dies, and a ball that rolls loses 0.45 m/s2 to it
 			s.y = move_toward(s.y, 0.0, 14.0 * h)
