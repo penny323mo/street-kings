@@ -48,6 +48,7 @@
 | `world_map.gd`、`world_places.gd`、`world_text.gd` | 地圖的走法和按鈕、十二個地點的資料、兩種語言的文字和位置 |
 | `fb_flow.gd` | 足球在遊戲內的整個流程：選單、比賽、暫停、結果、再玩、由地圖開始、之後的籃球不受影響、觸控按鈕 |
 | `fb_physics.gd`、`fb_play.gd`、`fb_match.gd` | 足球的球、控球和射門、電腦對電腦的整場比賽 |
+| `fb_human.gd` | 有替身玩家的足球比賽：觸球次數、叫波、每級難度的分別、開波 |
 | `fb_cam.gd`、`fb_load.gd`、`fb_stage.gd` | 足球的鏡頭、畫面負擔、球場；`fb_anim.gd`（動作）仍有不合格項目，未放入 `all.sh` |
 | `lighter.gd` | 遠處用較輕的身體和影子（CR-051）：每名角色都有、頭部不減、六人的三角形上限、近鏡用完整身體、空氣感不影響球場；`fb_make_lods.gd` 在角色模型改動後重新製作 |
 | `mutants.py` | 在副本植入缺陷，確認測試會捉到 |
