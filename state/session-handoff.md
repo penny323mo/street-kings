@@ -1,12 +1,12 @@
 # 工作交接
 
-更新：2026-12-24｜框架：Amendment 002（自主連續執行）｜分支：`main`｜版本 `1.0.0-rc.26`
+更新：2026-12-24｜框架：Amendment 002（自主連續執行）｜分支：`main`｜版本 `1.0.0-rc.27`
 
 ## 必守：發佈前先自己玩
 `docs/24-QUALITY-PLAN.md` 的發佈閘每一版都要做：手機尺寸、真觸控（手指編號用負數）、每個模式、逐格看改過的動作。rc.8 的這個步驟捉到四個當時自動測試沒有涵蓋的問題（現已加入測試，步數文字除外）：持球者走出畫面、連招字樣重疊、單人時有兩個沒有用的按鈕、教學步數寫錯。
 
 ## 下一個可執行動作
-1. rc.26（CR-046：球不穿過人 `ball_path.gd`、拋球規則、停波後企直、扣籃落點、細微修正只用小力；`tests/ball_body.gd`）是最新候選版，2026-12-24 06:50 上線，**難度階梯、平衡和 `accept_ai` 正在凍結副本上量度**。rc.25（CR-045：投籃壓腕、下墜時收手、落地全腳掌踏實、雙腿的活動範圍 `_legs`；`tests/arms.gd`）於 05:40 上線，平衡 19 組和難度 4 組全部合格。rc.24（CR-044：騰空時身體不再憑空轉身，`player_sim.gd` 的 `AIR_TURN`、`swing`；籃板收在下巴前；落地；`tests/airborne.gd`）。rc.23（CR-043：介面由一張小圖畫出，`game/ui/ink.gd`；球員標記跟隨畫出來的頭；貼身讓位），rc.22 是 CR-042（按鍵透視、起步和轉向的站姿），rc.21 是 CR-041（傳球的手臂和急停），rc.20 是 CR-040（側滑步、斜行和後退，`slide.gd`），rc.19 是 CR-039（電腦球員不再急推急煞）。腳步分三套：`stepper.gd`（站立、慢行）、`gait.gd`（向前跑）、`slide.gd`（其他方向）。下一步見 `next-actions.md` 的次序。`../wt-13` 是下一版的 worktree。Owner 指示：改好先上線，長時間量度在上線後做（`docs/24` 發佈閘）。
+1. rc.27（CR-047：擺腿的軌跡和腳速上限 `gait.gd`、手肘和小腿的轉速上限 `joints.gd`、頭頂傳球站直、抄截伸向真正的球 `_poke`；`tests/hands_feet.gd`）是最新候選版，2026-12-24 08:12 上線，**`accept_ai`、難度階梯和平衡正在凍結副本上量度**。rc.26（CR-046：球不穿過人 `ball_path.gd`、拋球規則、停波後企直、扣籃落點、細微修正只用小力；`tests/ball_body.gd`）於 06:50 上線，平衡 19 組和難度 4 組全部合格。rc.25（CR-045：投籃壓腕、下墜時收手、落地全腳掌踏實、雙腿的活動範圍 `_legs`；`tests/arms.gd`）於 05:40 上線，平衡 19 組和難度 4 組全部合格。rc.24（CR-044：騰空時身體不再憑空轉身，`player_sim.gd` 的 `AIR_TURN`、`swing`；籃板收在下巴前；落地；`tests/airborne.gd`）。rc.23（CR-043：介面由一張小圖畫出，`game/ui/ink.gd`；球員標記跟隨畫出來的頭；貼身讓位），rc.22 是 CR-042（按鍵透視、起步和轉向的站姿），rc.21 是 CR-041（傳球的手臂和急停），rc.20 是 CR-040（側滑步、斜行和後退，`slide.gd`），rc.19 是 CR-039（電腦球員不再急推急煞）。腳步分三套：`stepper.gd`（站立、慢行）、`gait.gd`（向前跑）、`slide.gd`（其他方向）。下一步見 `next-actions.md` 的次序。`../wt-13` 是下一版的 worktree。Owner 指示：改好先上線，長時間量度在上線後做（`docs/24` 發佈閘）。
    - 球場來自真實地點：`tools/pipeline/tapseac.py`（塔石）、`saivan.py`（西灣湖）、`guia.py`（松山）；改場景先看 CR-030 的史料表，不可加虛構招牌或地畫。
    - 改場景後執行 `PY=<有 numpy、Pillow 的 python> tools/pipeline/court.sh macau harbor rooftop`：建造，再剔走沒有鏡頭看得到的三角形（CR-033）。只執行 `env.py` 會超出三角形上限，`tests/spectacle.gd` 會失敗。
    - 球員由 `tools/pipeline/build_chars.py <id>` 建造，鞋和滾邊在 `gear.py`；改後要 `--import`、`tests/assets.py --write`、`tests/gear.py`，並看近鏡圖。每人上限 14,000 個三角形。
