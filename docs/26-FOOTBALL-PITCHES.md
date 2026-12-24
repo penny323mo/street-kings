@@ -55,6 +55,7 @@
 - 有 `"haze"` 的場用自己的著色器（`game/fb/view/stage/fb_air.gdshaderinc`）：離鏡頭 `haze.x` 米以內完全清晰，再遠就逐漸變成該方向的天色。沒有額外 pass，沒有後期效果。只有圍網外的東西會變淡；地面、圍網、龍門、球和球員不受影響。
 - 太陽方向只寫在 `FbStage.PITCHES` 的 `"key"`。牆的顏色、地上畫好的影子和球員的影子都讀同一個數，`tests/fb_stage.gd` 會核對；改了要重新執行 `fb_floor.py` 和 `fb_<場>.py`。
 - 塔石沒有 `"haze"`，保持已批准的顏色。
+- 球員和觀眾的邊緣光（`rim`）每個場不同：永寧偏橙、塔石跟塔石籃球場一樣、南岸是射燈的冷藍。球員由 `fb_view.gd` 讀 `FbStage.rim()`。
 - 南岸入夜：球場由射燈照亮，周圍的顏色按離燈的遠近變暗（`fb_southshore.py` 的 `dusk`）。所有燈的光暈和水面倒影是同一個網格、一次 draw call（`fb_halo.gdshader`），不用全畫面 glow。海面（`fb_water.gdshader`）直接用天色的公式算倒影。
 
 ## 效能（在這部 Mac 上量度，不是手機數字）

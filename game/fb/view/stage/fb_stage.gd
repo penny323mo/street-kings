@@ -7,7 +7,7 @@ const DIR := "res://assets/fb/"
 const PITCHES := {
 	"areia": {"hour": ["黃昏", "dusk"],
 		"haze": Vector3(20, 40, 0.85), "key": Vector3(0.86, 0.42, -0.28), "sun_at": Vector4(0.86, 0.42, -0.28, 1.0), "glow": Color("ffcf7a"),
-		"bloom": 0.0, "rim": Color("ffcf8a"), "sun": Color("ffe2bd"), "energy": 1.0, "top": Color("4f7db8"), "mid": Color("e9b59a"), "low": Color("ffdca6"), "cloud": Color("ffe0c6"), "lit": Color("fff0d8"), "shade": Color("7d749c"), "stars": 0.0, "gloss": 0.16, "wet": 0.0, "worn": 1.0, "wire_k": 0.62,
+		"bloom": 0.0, "rim": Color("ffae66"), "sun": Color("ffe2bd"), "energy": 1.0, "top": Color("4f7db8"), "mid": Color("e9b59a"), "low": Color("ffdca6"), "cloud": Color("ffe0c6"), "lit": Color("fff0d8"), "shade": Color("7d749c"), "stars": 0.0, "gloss": 0.16, "wet": 0.0, "worn": 1.0, "wire_k": 0.62,
 		"steel": Color("2f5b49"), "rail": Color("d9a441"), "board_back": Color("4d6c80"), "wire": Color("2c5445"), "lid": Color("37463f"), "post": Color("f3efe4"), "band": Color("d8503c"), "foot": Color("8c8a80"), "stay": Color("c9c6ba"), "net": Color("f6f3e8"), "chalk": Color("f8f3e4")},
 	"tapseac": {"hour": ["黃昏", "dusk"],
 		"bloom": 0.0, "rim": Color("ffcf8a"), "sun": Color("ffe2bd"), "energy": 1.0, "top": Color("4f7db8"), "mid": Color("e9b59a"), "low": Color("ffdca6"), "cloud": Color("ffe0c6"), "lit": Color("fff0d8"), "shade": Color("7d749c"), "stars": 0.0, "gloss": 0.18, "wet": 0.0, "worn": 0.8, "wire_k": 0.62,
@@ -17,6 +17,7 @@ const PITCHES := {
 		"haze": Vector3(34, 95, 0.80), "key": Vector3(0.35, 0.80, 0.48), "sun_at": Vector4(0.74, 0.03, -0.67, 0.95), "glow": Color("ff9a5e"),          # "key" is the light of the masts, "sun_at" where the day went down
 		"bloom": 0.0, "rim": Color("a9c4ff"), "sun": Color("eef0ff"), "energy": 1.0, "top": Color("101f4a"), "mid": Color("474c8c"), "low": Color("b57a92"), "cloud": Color("8a6a94"), "lit": Color("fbf8f4"), "shade": Color("76799f"), "stars": 0.5, "gloss": 0.20, "wet": 0.10, "worn": 0.35, "wire_k": 0.62,
 		"steel": Color("2c6f56"), "rail": Color("e9ddc8"), "board_back": Color("24466e"), "wire": Color("2f6a58"), "lid": Color("37505a"), "post": Color("f3efe4"), "band": Color("d8503c"), "foot": Color("8c8a90"), "stay": Color("c9c6c4"), "net": Color("f6f3e8"), "chalk": Color("fbf8f0")}}
+static var here := "areia"                              # the pitch that was built last, as Stage.now for the courts
 var pitch := "areia"
 var cage: FbCage
 var goals: Array[FbGoal] = []                             # left, right
@@ -27,6 +28,8 @@ static func has(id: String) -> bool: return PITCHES.has(id)
 ## A pitch has the id of its place on the map, and the map alone knows its name (places.gd). Only the hour belongs to the pitch.
 static func title(id: String, lang := "zh") -> String: return Places.by_id(id).name[int(lang != "zh")]
 static func subtitle(id: String, lang := "zh") -> String: var i := int(lang != "zh"); return Places.by_id(id).area[i] + ["", ", "][i] + PITCHES[id].hour[i]
+## The light of the place on the edge of a body, for players and people alike.
+static func rim() -> Color: return PITCHES[here].rim
 static func shader(f: String, p := {}) -> ShaderMaterial:
 	var m := ShaderMaterial.new(); m.shader = load("res://fb/view/stage/%s.gdshader" % f)
 	for k: String in p: m.set_shader_parameter(k, p[k])
@@ -35,7 +38,7 @@ static func tex(f: String) -> Texture2D: return load(DIR + f) if ResourceLoader.
 
 func build(id := "areia") -> FbStage:
 	if not PITCHES.has(id): id = "areia"
-	pitch = id; var C: Dictionary = PITCHES[id]; process_priority = 10; add_to_group("stage")
+	pitch = id; here = id; var C: Dictionary = PITCHES[id]; process_priority = 10; add_to_group("stage")
 	_air(C); var pano: Texture2D = tex("pano_%s.jpg" % id); var base := {"lit": C.lit, "shade": C.shade}
 	var pl := PlaneMesh.new(); pl.size = Vector2(FbPitch.HALF_L + EDGE, FbPitch.HALF_W + EDGE) * 2.0
 	_inst(pl, shader("fb_floor", base.merged({"tex": tex("floor_%s.jpg" % id), "sunny": tex("sun_%s.jpg" % id), "grain": load("res://assets/env/grain.jpg"), "pano": pano, "gloss": C.gloss if pano else 0.0, "wet": C.wet, "worn": C.worn, "chalk": C.chalk,
