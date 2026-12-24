@@ -26,7 +26,9 @@ func play(e: Dictionary, sim: FbSim, b: Vector3, chars: Array) -> void:
 		"SKILL": slash(Vector3(b.x, 0.05, b.z), 0.55, Color(1, 1, 1, 0.75), true)
 		"BEAT": ring(Vector3(man.x, 0.03, man.z), Kit.GOLD, 0.9); dust(man, 5, 1.8, 0.16)
 		"NUTMEG": ring(Vector3(b.x, 0.03, b.z), Kit.GOLD, 0.9); burst(b, Kit.GOLD, 12, 2.4, 0.06, 0.8)
-		"POST", "BAR": bang(b, 0.55, Kit.GOLD); rays(b, 12, 0.18, 0.22, 3.0, 0.016, [Color.WHITE, Kit.GOLD], 0.28); tr_left = 0.0
+		"POST", "BAR":          # it rings: a star where it was hit, and light that runs along the wood both ways
+			bang(b, 0.85, Kit.GOLD, 0.34); rays(b, 16, 0.24, 0.34, 4.2, 0.020, [Color.WHITE, Kit.GOLD], 0.34); tr_left = 0.0; var along := Vector3.UP if e.type == "POST" else Vector3(0, 0, 1)
+			for i in 6: line(b + along * 0.1 * (i - 2.5), along * 0.22, along * (4.5 if i % 2 == 0 else -4.5), 0.022, Color(1.0, 0.93, 0.62, 0.95), 0.30, i / 2 * 0.05)
 		"WALL": if float(e.get("v", sp)) > 5.0: burst(b, Color(1, 1, 1, 0.9), 5, 1.8, 0.05); dust(b, 2, 1.0, 0.12)
 		"NET": if float(e.get("v", sp)) > 3.0: for i in 10: line(b + Vector3(0, randf_range(-0.2, 0.3), randf_range(-0.3, 0.3)), to * 0.12, to * randf_range(1.0, 3.0) + Vector3(0, randf_range(-0.5, 1.5), 0), 0.010, Color(1, 1, 1, 0.9), 0.30, i % 3 * 0.02)
 		"BOUNCE": if float(e.get("v", 0.0)) > 3.0: dust(b, 3, 0.9, 0.11)
@@ -36,6 +38,15 @@ func play(e: Dictionary, sim: FbSim, b: Vector3, chars: Array) -> void:
 func _kick(b: Vector3, to: Vector3, p: float) -> void:          # the crack of a foot on a ball: a star, and short lines the way it goes
 	halo(b, Color(1, 1, 1, 0.55 + 0.4 * p), 0.24 + 0.30 * p, 0.20); if p > 0.45: bang(b - to * 0.05, 0.20 + 0.22 * p, Color(1.0, 0.86, 0.40), 0.20)
 	for i in int(4 + p * 8.0): var o := Vector3(randfn(0, 0.09), randfn(0, 0.09), randfn(0, 0.09)); line(b + o, -to * (0.07 + 0.12 * p), to * (3.0 + 6.0 * p) * randf_range(0.6, 1.1), 0.010, Color(1, 1, 1, 0.85), 0.14 + 0.06 * randf())
+## Somebody has stopped a shot: a wall of light in the colour of his team, where the ball met him.
+func kept_out(b: Vector3, team: int) -> void:
+	if not on: return
+	var c: Color = FbMarks.TEAM_COL[clampi(team, 0, 1)]; ring(Vector3(b.x, 0.03, b.z), c, 1.5); glow(b, 0.9, Color(c, 0.75), 0.35); rays(b, 14, 0.25, 0.34, 4.5, 0.020, [c, Color.WHITE], 0.34)
+## The ball has gone from one man's feet to another's: a stroke that way, and a ring under the one who has it now.
+func won(b: Vector3, from: Vector3, to: Vector3, team: int) -> void:
+	if not on: return
+	var c: Color = FbMarks.TEAM_COL[clampi(team, 0, 1)]; var d := to - from; d.y = 0.0; d = d.normalized() if d.length() > 0.1 else Vector3.RIGHT; ring(Vector3(b.x, 0.03, b.z), c, 0.8)
+	for i in 5: line(b + Vector3(0, randf_range(-0.05, 0.12), 0) + d.cross(Vector3.UP) * randf_range(-0.14, 0.14), d * 0.16, d * randf_range(2.4, 4.0), 0.013, Color(c, 0.95), 0.24, i % 2 * 0.02)
 func goal(b: Vector3, team: int) -> void:
 	var c: Color = FbMarks.TEAM_COL[clampi(team, 0, 1)]; var g := Vector3(signf(b.x) * FbPitch.HALF_L, 0.03, 0.0); var m := Vector3(signf(b.x) * (FbPitch.HALF_L + 0.3), FbPitch.GOAL_H * 0.6, b.z)
 	rays(m, 26, 0.5, 0.7, 7.5, 0.028, [c, Color.WHITE, Kit.GOLD], 0.5); glow(m, 1.8, Color(c, 0.8), 0.5); ring(g, c, 2.4); burst(m, Color.WHITE, 16, 4.0, 0.07, 0.6, 0.6); lines_to(m, 0.8, 0.45)
