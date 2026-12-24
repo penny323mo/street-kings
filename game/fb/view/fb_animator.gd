@@ -43,7 +43,7 @@ func show(sim: FbSim, p: FbPlayer, pos: Vector3, look_: float, bp: Vector3, alph
 	_learn(sim, p, pos, face)
 	update(ms, pup, pos, face, _gaze(p, pos, face), al_, dt)
 
-## Nobody runs sideways at speed. The simulation keeps his face on the ball; drawn, his hips turn into the run and he looks over his shoulder. For a kick he is back where the simulation has him. Slow steps to the side and backwards stay what they are.
+## Nobody runs sideways at speed. The simulation keeps his face on the ball; drawn, his hips turn into the run and he looks over his shoulder. In a kick they are where the simulation has him, unless the ball goes far to the side. Slow steps to the side and backwards stay what they are.
 var hips_ := 0.0                             # turn of the drawn body against the simulated one, rad
 func _hips(p: FbPlayer, look_: float, dt: float) -> float:
 	var v := p.vel.length(); var to := 0.0
@@ -51,6 +51,8 @@ func _hips(p: FbPlayer, look_: float, dt: float) -> float:
 		var a := wrapf(atan2(p.vel.x, p.vel.y) - look_, -PI, PI); if absf(a) > 2.5 and hips_ != 0.0: a = absf(a) * signf(hips_)          # nearly straight back: he does not change the shoulder he looks over
 		var free := lerpf(PI, 0.42, smoothstep(1.6, 2.5, v)); if absf(a) > 2.0 and v < 3.2 and absf(hips_) < 0.4: free = PI          # a few steps backwards
 		to = a - clampf(a, -free, free)
+	elif plan.on and p.act in AIMS and act_l == p.act and spec.has("v"):          # a ball that goes far to the side is not played with the leg alone: the hips turn into it, or his legs would cross
+		var b := wrapf(atan2(c_d.x, c_d.z) - look_, -PI, PI); to = clampf(b - clampf(b, -0.60, 0.60), -0.75, 0.75)
 	hips_ = move_toward(hips_, to, dt * clampf(absf(to - hips_) * 14.0, 0.6, 9.0)); return hips_
 ## The simulation has put him somewhere else (a kick-off): he stands there, nothing is carried over from where he was.
 var place_l := Vector3.INF
@@ -414,6 +416,10 @@ func _toes_calm(dt: float) -> void:
 		if toes_up[k] > 0.0005: var q := g[f]; _ik(a, gp[f] + Vector3.UP * (toes_up[k] as float), 1.0, Vector3.DOWN); g[f] = q
 func _write(dt: float) -> void:
 	_arms_calm(dt); _toes_calm(dt)
+	if plan.on and dt > 0.0:          # the legs have been kept apart since the plan was made: still no foot faster than a leg can swing
+		for k in 2:
+			if plan.stands(k) or foot_was[k] == Vector3.INF: continue
+			var a: int = L_LEG if k == 0 else R_LEG; var from := (foot_was[k] as Vector3) + place_l - root_was; var go := gp[a + 2] - from; var most := dt * (LEG_KICK + 0.8); if go.length() > most: var q := g[a + 2]; _ik(a, from + go.normalized() * most, 1.0, Vector3.DOWN); g[a + 2] = q
 	if not pup.air: for k in 2: _level(k, place_l.y)          # last of all: the joints may have turned the ankle again
 	super(dt)
 	for k in 2: if toe_w[k] > 0.0: model.skel.set_bone_pose_rotation(19 + k, model.skel.get_bone_pose_rotation(19 + k).slerp(Quaternion.IDENTITY, toe_w[k]))
