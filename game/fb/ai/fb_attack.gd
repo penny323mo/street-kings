@@ -105,7 +105,7 @@ static func _there(o: FbPlayer, to: Vector2, s: float) -> float:
 ## Moves that suit the man who comes: how often each keeps the ball was measured in duels (tests/fb_skill.gd) and in matches.
 const KEEP := {FbIntent.Skill.STEP_OVER: 0.36, FbIntent.Skill.BODY_FEINT: 0.40, FbIntent.Skill.CROQUETA: 0.60, FbIntent.Skill.ELASTICO: 0.46, FbIntent.Skill.ROULETTE: 0.48, FbIntent.Skill.CUT: 0.56, FbIntent.Skill.DRAG_BACK: 0.66}
 static func _tricks(ai: FbAI, m: FbSim, p: FbPlayer, opts: Array, own: float, danger: float) -> void:
-	if m.tick < ai.minds[p.id].trick_to or m.tick - p.skilled < FbSkill.REST + 30 or p.stamina < 0.15 or m.direct >= 0 or p.busy() and p.act != A.TRAP: return
+	if (m.tick < ai.minds[p.id].trick_to or m.tick - p.skilled < FbSkill.REST + 30) and not FbUlt.on(p, "phantom") or p.stamina < 0.15 or m.direct >= 0 or p.busy() and p.act != A.TRAP: return
 	var u := FbSkill.way(p); var o := FbSkill.marker(m, p, u, 2.4); if o == null: return
 	for k: int in KEEP:
 		if k in [FbIntent.Skill.ROULETTE, FbIntent.Skill.ELASTICO] and p.r.technique < 0.45: continue          # not everybody can

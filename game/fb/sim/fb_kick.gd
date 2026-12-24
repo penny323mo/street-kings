@@ -149,7 +149,7 @@ static func _pass(m: FbSim, p: FbPlayer) -> void:
 	else: var d: Vector2 = i.aim.normalized() if i.aim.length() > 0.3 else p.fwd(); to = from + d * 9.0; v = lerpf(8.0, 13.0, i.power)
 	if q != null and not i.via.is_empty(): via = bank(m, p, from, to, i.aim); if via.is_empty(): via = i.via
 	var way: Vector2 = via.at if not via.is_empty() else to; var dir := (way - from).normalized(); var skill: float = p.r.passing
-	var wild := lerpf(5.2, 1.3, skill) * _strain(m, p, dir) * (1.35 if p.act == A.BACKHEEL else 1.0); var yaw := deg_to_rad(m.rng.randfn() * wild); var w := 1.0 + m.rng.randfn() * lerpf(0.09, 0.025, skill)
+	var wild := lerpf(5.2, 1.3, skill) * _strain(m, p, dir) * (1.35 if p.act == A.BACKHEEL else 1.0) * FbUlt.stray(p, A.PASS); v *= FbUlt.force(p, A.PASS); var yaw := deg_to_rad(m.rng.randfn() * wild); var w := 1.0 + m.rng.randfn() * lerpf(0.09, 0.025, skill)
 	m.ball.spin = Vector3.ZERO
 	if p.act == A.HEADER: m.ball.vel = FbPitch.up(dir.rotated(yaw) * minf(v * 0.8, 9.0) * w, 0.6)
 	elif kind == FbIntent.PassKind.LOFTED:
@@ -160,6 +160,7 @@ static func _pass(m: FbSim, p: FbPlayer) -> void:
 		m.ball.vel = FbPitch.up(dir.rotated(yaw) * v * w, m.rng.randf_range(0.0, 0.5) if m.ball.pos.y < 0.2 else 0.0); m.ball.spin = FbBall.rolling(dir * v) * 0.35
 	p.stats.passes += 1; m.owner = -1; m.loose(p, 0); m.passing = {"by": p.id, "to": i.mate, "tick": m.tick, "at": to, "bank": not via.is_empty()}; p.lock = m.tick + 16
 	if q != null: q.aware = m.tick
+	if FbUlt.on(p, "tide"): for o in m.players: if o.team != p.team: o.aware += 8          # nobody sees it coming
 	m.emit("PASS", p.id, {"to": i.mate, "kind": kind, "foot": i.foot, "bank": not via.is_empty()})
 
 ## Off the boards when the straight way is shut and that one is open, or when he points at the boards.
@@ -185,7 +186,7 @@ static func shot_dir(m: FbSim, p: FbPlayer, d: Vector2) -> Vector2:
 	var to := (Vector2(g, in_) - from).normalized(); return FbControl.turned(d, to, HELP * clampf((0.55 - absf(d.angle_to(to))) / 0.2, 0.0, 1.0))
 
 static func _shot(m: FbSim, p: FbPlayer) -> void:
-	var i := p.info; var from := m.ball.pos; var a := p.act; var tech: float = p.r.technique; var power := clampf(i.power, 0.0, 1.2)
+	var i := p.info; i.curl = FbUlt.curl(m, p, m.ball.flat(), shot_dir(m, p, i.aim if i.aim.length() > 0.3 else p.fwd()), i.curl); var from := m.ball.pos; var a := p.act; var tech: float = p.r.technique; var power := clampf(i.power, 0.0, 1.2)
 	var d := shot_dir(m, p, i.aim if i.aim.length() > 0.3 else p.fwd()); var x := absf(FbPitch.goal_x(p.team) - from.x) / maxf(absf(d.x), 0.2); var at_goal := d.x * FbPitch.ahead(p.team) > 0.15
 	var far := clampf(x, 1.0, 22.0); var v := lerpf(12.0, lerpf(20.0, 29.0, p.r.shooting), minf(power, 1.0)); var high := lerpf(0.25, 1.25, clampf((power - 0.25) / 0.65, 0.0, 1.0)); var skill: float = p.r.finishing * 0.6 + p.r.shooting * 0.4
 	var wild := lerpf(WILD[0], WILD[1], skill) * (1.0 + maxf(power - 0.75, 0.0) * 1.3); var spin := Vector3.ZERO; var sq := Vector3(d.y, 0, -d.x)          # sq: axis of top spin
@@ -197,8 +198,8 @@ static func _shot(m: FbSim, p: FbPlayer) -> void:
 		A.BICYCLE: v *= 0.92; wild *= lerpf(2.6, 1.5, tech); high = lerpf(0.6, 1.3, power)
 		A.BACKHEEL: v = lerpf(7.5, 11.0, minf(power, 1.0)); wild *= 2.2; high = 0.2
 	v *= 1.0 - 0.10 * p.tired(); if i.foot != p.foot and a != A.HEADER: v *= lerpf(0.86, 0.98, p.r.weak_foot)
-	wild *= _strain(m, p, d)
-	if a in [A.SHOT, A.VOLLEY] and absf(i.curl) > 0.1: spin = Vector3(0, -i.curl * lerpf(30.0, 160.0, p.r.curve), 0); v *= 0.92
+	wild *= _strain(m, p, d) * FbUlt.stray(p, a); v *= FbUlt.force(p, a)
+	if a in [A.SHOT, A.VOLLEY] and absf(i.curl) > 0.1: spin = Vector3(0, -i.curl * lerpf(30.0, 160.0, p.r.curve) * (1.5 if FbUlt.on(p, "bend") else 1.0), 0); v *= 0.92
 	else: spin = sq * -lerpf(0.0, 12.0, minf(power, 1.0))
 	var to := Vector3(from.x + d.x * far, high, from.z + d.y * far); var go := Vector3.ZERO
 	if a == A.CHIP: go = _lift(from, to, far, lerpf(52.0, 38.0, clampf(far / 12.0, 0.0, 1.0)) - 8.0 * minf(power, 1.0)); spin = sq * -26.0
@@ -207,8 +208,8 @@ static func _shot(m: FbSim, p: FbPlayer) -> void:
 	if from.y < 0.2: go.y = maxf(go.y, 0.0)
 	m.ball.vel = go; m.ball.spin = spin; m.fresh()
 	p.stats.shots += 1; m.owner = -1; m.loose(p, 0); p.lock = m.tick + 18
-	var on := at_goal and m.would_score(p.team); if on: p.stats.on_target += 1
-	m.shot = {"by": p.id, "tick": m.tick, "on": on, "from": Vector2(from.x, from.z)}
+	var on := at_goal and m.would_score(p.team); if on: p.stats.on_target += 1; FbUlt.gain(p, 7.0)
+	m.shot = {"by": p.id, "tick": m.tick, "on": on, "from": Vector2(from.x, from.z), "dir": go}
 	m.emit("SHOT", p.id, {"kind": a, "power": minf(power, 1.0), "foot": i.foot, "on": on, "v": go.length(), "curl": i.curl, "dir": go})
 
 static func _lift(from: Vector3, to: Vector3, far: float, deg: float) -> Vector3:

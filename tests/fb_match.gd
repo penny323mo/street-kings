@@ -66,6 +66,7 @@ func _go() -> void:
 	ok(over == 0, "at the whistle everybody is in his own half", "%d men over the line" % over)
 	ok(pass_runs.is_empty() or pass_runs.max() <= 14, "no endless passing", "longest run without a shot %d" % (pass_runs.max() if pass_runs.size() else 6))
 	ok(party[0] == 0 or party[1] > party[0] * 0.8, "the scorer stands and celebrates from 1.0 to 2.3 s after the goal", "%d%% of the time" % (100 * party[1] / maxi(party[0], 1)))
+	if a.level >= 1: var ul: float = tot.get("ULT", 0) / n; ok(ul >= 1.0 and ul <= 14.0, "signature moves: some in every match, not all the time", "%.1f a match among six men" % ul)
 	ok(late == 0, "who has lost the ball does not kick it any more", "%d kicks within 0.4 s of a steal" % late)
 	ok(bare == 0, "every pass and shot is the contact of a swing that could be seen coming", "%d without" % bare)
 	if a.level2 < 0: var few: Array = [[0.0, 4.0], [0.5, 9.0], [3.0, 24.0], [8.0, 40.0], [8.0, 45.0]][clampi(a.level, 0, 4)]; var sk: float = tot.get("SKILL", 0) / n; ok(sk >= few[0] and sk <= few[1], "skill moves: hardly any at the lowest levels, a part of the game at the highest", "%.1f a match at level %d (%.0f to %.0f)" % [sk, a.level, few[0], few[1]])

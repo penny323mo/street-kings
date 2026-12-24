@@ -38,12 +38,13 @@ static func tackle_hit(m: FbSim, p: FbPlayer) -> void:
 	p.info.done = true; p.info.at = m.ball.pos; var win := 1.0
 	if o != null:
 		var gap := m.ball.flat().distance_to(o.pos); var late: int = o.next_touch.get("tick", m.tick + 20) - m.tick
-		win = 0.42 + 0.44 * (p.r.tackling - 0.60 * o.r.dribbling - 0.40 * o.r.balance) + 0.55 * clampf(gap - 0.48, -0.1, 0.5) + 0.012 * minf(late - 6.0, 14.0) + 0.08 * (p.r.strength - o.r.strength)
+		win = 0.42 + 0.44 * (p.r.tackling - 0.60 * o.r.dribbling - 0.40 * o.r.balance) + 0.55 * clampf(gap - 0.48, -0.1, 0.5) + 0.012 * minf(late - 6.0, 14.0) + 0.08 * (p.r.strength - o.r.strength) + FbUlt.tackle(p, o)
 		if o.it.shield: win -= 0.16 + 0.18 * o.r.strength
 		if o.act == A.SKILL: win += o.info.get("open", -0.25)
 		win = clampf(win - 0.12 * p.tired(), 0.08, 0.90)
 	if m.rng.randf() > win: m.emit("TACKLE", p.id, {"ok": false, "on": o.id}); p.act_len = p.t + 17; p.slow = 14; m.left_behind(p, o); return
 	m.emit("TACKLE", p.id, {"ok": true, "on": o.id if o != null else -1}); p.stats.tackles += int(o != null)
+	if o != null: FbUlt.gain(p, 9.0)
 	if o != null: _robbed(m, o, p)
 	m.touched(p, p.info.foot, "")
 	if m.rng.randf() < 0.30 + 0.45 * p.r.tackling and m.pressure(p) < 0.9: m.took(p, true); FbControl.send_on(m, p, p.info.foot, 0.12); p.act_len = p.t + 5
@@ -75,12 +76,12 @@ static func slide_hit(m: FbSim, p: FbPlayer) -> void:
 	if c.distance_to(m.ball.flat()) > 0.30: return
 	p.info.ball = true; p.info.at = m.ball.pos; p.info.hit = p.t; var o: FbPlayer = m.players[m.owner] if m.owner >= 0 else null
 	if o != null and o.team == p.team: return
-	if o != null: _robbed(m, o, p); p.stats.tackles += 1
+	if o != null: _robbed(m, o, p); p.stats.tackles += 1; FbUlt.gain(p, 9.0)
 	m.emit("SLIDE", p.id, {"ok": true}); m.touched(p, p.info.foot, ""); m.owner = -1; m.loose(p, 8)
 	m.ball.vel = FbPitch.up(p.info.dir.rotated(m.rng.randf_range(-0.5, 0.5)) * m.rng.randf_range(4.0, 7.5), m.rng.randf_range(0.0, 1.2)); m.ball.spin = Vector3.ZERO; m.fresh()
 
 static func stumble(m: FbSim, o: FbPlayer) -> void:
-	if o.act in [A.FALL, A.GETUP, A.STUMBLE] or o.air: return
+	if o.act in [A.FALL, A.GETUP, A.STUMBLE] or o.air or FbUlt.firm(o): return
 	_drop(m, o); o.start(A.STUMBLE, 26); m.emit("STUMBLE", o.id)
 static func fall(m: FbSim, o: FbPlayer) -> void:
 	if o.act in [A.FALL, A.GETUP]: return
@@ -100,7 +101,7 @@ static func bodies(m: FbSim) -> void:
 		for j in range(i + 1, m.players.size()):
 			var b := m.players[j]; var d := b.pos - a.pos; var l := d.length(); var need := a.radius + b.radius
 			if l >= need or l < 0.0001 or a.out > 0 or b.out > 0 or absf(a.y - b.y) > 1.0 or a.act in [A.FALL, A.SLIDE] or b.act in [A.FALL, A.SLIDE]: continue
-			var n := d / l; var wa: float = a.mass * (0.7 + 0.6 * a.r.strength) * (1.25 if a.it.shield else 1.0); var wb: float = b.mass * (0.7 + 0.6 * b.r.strength) * (1.25 if b.it.shield else 1.0); var share: float = wb / (wa + wb)
+			var n := d / l; var wa: float = FbUlt.weight(a) * a.mass * (0.7 + 0.6 * a.r.strength) * (1.25 if a.it.shield else 1.0); var wb: float = FbUlt.weight(b) * b.mass * (0.7 + 0.6 * b.r.strength) * (1.25 if b.it.shield else 1.0); var share: float = wb / (wa + wb)
 			a.pos -= n * (need - l) * share; b.pos += n * (need - l) * (1.0 - share); var into := (a.vel - b.vel).dot(n)
 			if into <= 0.0: continue
 			a.vel -= n * into * share * 1.05; b.vel += n * into * (1.0 - share) * 1.05

@@ -105,10 +105,10 @@ func touched(p: FbPlayer, foot: int, type := "TOUCH") -> void:
 func took(p: FbPlayer, ok: bool) -> void:
 	var mine := not passing.is_empty() and players[passing.by].team == p.team
 	if not passing.is_empty():
-		if mine and ok and passing.by != p.id: players[passing.by].stats.completed += 1; made = {"by": passing.by, "to": p.id, "tick": tick}
+		if mine and ok and passing.by != p.id: players[passing.by].stats.completed += 1; FbUlt.gain(players[passing.by], 4.0); made = {"by": passing.by, "to": p.id, "tick": tick}
 		elif not mine:
 			players[passing.by].stats.lost += 1
-			if ok: p.stats.interceptions += 1; emit("INTERCEPT", p.id)
+			if ok: p.stats.interceptions += 1; FbUlt.gain(p, 9.0); emit("INTERCEPT", p.id)
 		passing = {}
 	elif owner >= 0 and players[owner].team != p.team and ok: var o := players[owner]; emit("STEAL", p.id, {"from": o.id}); FbDuel.lost(o)
 	if ok:
@@ -122,7 +122,7 @@ func loose(by: FbPlayer, extra: int) -> void:
 		q.aware = tick + extra + (roundi(lerpf(17.0, 9.0, q.r.interception)) if q.team != by.team else roundi(lerpf(9.0, 4.0, q.r.vision)))
 func left_behind(p: FbPlayer, by: FbPlayer) -> void:
 	if by == null or tick - p.beat < 60: return
-	p.beat = tick; by.stats.dribbles += 1; by.energy = minf(by.energy + 8.0, 100.0); emit("BEAT", by.id, {"on": p.id})
+	p.beat = tick; by.stats.dribbles += 1; FbUlt.gain(by, 9.0); emit("BEAT", by.id, {"on": p.id})
 
 # ---- one step ----
 func step(intents: Array) -> void:
@@ -173,7 +173,7 @@ func _play(p: FbPlayer) -> void:
 			elif p.act == A.SLIDE: p.start(A.GETUP, 30)
 			elif p.act == A.BICYCLE: p.start(A.GETUP, 26)
 			else: p.finish()
-	if phase == Phase.LIVE: FbKick.buttons(self, p); FbDuel.buttons(self, p); FbSkill.buttons(self, p)
+	if phase == Phase.LIVE: FbKick.buttons(self, p); FbDuel.buttons(self, p); FbSkill.buttons(self, p); FbUlt.buttons(self, p)
 	match p.act:
 		A.NONE: _run(p)
 		A.TRAP:
@@ -232,17 +232,18 @@ func _hits(before: Vector3) -> void:
 		if o.team == players[last_touch].team or o.act == A.FALL or o.pos.distance_to(ball.flat()) > 1.2: continue
 		var w := FbDuel.open_legs(o); if w < 0.2: continue
 		var r := o.right() * w; var x: Variant = Geometry2D.segment_intersects_segment(Vector2(before.x, before.z), ball.flat(), o.pos - r, o.pos + r)
-		if x != null and tick - o.beat > 30: o.beat = tick; o.slow = 14; var p := players[last_touch]; p.stats.nutmegs += 1; p.energy = minf(p.energy + 20.0, 100.0); emit("NUTMEG", p.id, {"on": o.id})
+		if x != null and tick - o.beat > 30: o.beat = tick; o.slow = 14; var p := players[last_touch]; p.stats.nutmegs += 1; FbUlt.gain(p, 20.0); emit("NUTMEG", p.id, {"on": o.id})
 
 func _off_body(p: FbPlayer, v: float) -> void:
 	fresh(); var by := last_touch
 	if v < 0.6: return          # it only brushes him
 	if owner >= 0 and owner != p.id: var o := players[owner]; o.next_touch = {}; o.spot = {}; if ball.flat().distance_to(o.pos) > 0.9: owner = -1
 	if not shot.is_empty() and shot.by == by and players[by].team != p.team and tick - shot.tick < 70:
-		p.stats.blocks += 1; p.energy = minf(p.energy + 8.0, 100.0); emit("BLOCK", p.id, {"v": v})
+		p.stats.blocks += 1; FbUlt.gain(p, 9.0); emit("BLOCK", p.id, {"v": v})
 		if shot.on and absf(ball.pos.x - FbPitch.own(p.team).x) < 1.6: p.stats.clears += 1; emit("CLEAR", p.id)
 	if not passing.is_empty(): passing = {}
 	if direct >= 0 and direct != p.id: direct = -1
+	if shot.get("by", -1) == by: FbUlt.through(self, p, v)
 	last_touch = p.id; idle = 0; circle = -1
 	for q in players: q.aware = maxi(q.aware, tick + 7)
 
@@ -312,7 +313,7 @@ func _scored(team: int) -> void:
 		if not shot.is_empty() and players[shot.by].team == team and tick - shot.tick < 120: by = shot.by
 		else: own = true
 	if by >= 0 and not own:
-		players[by].stats.goals += 1; players[by].energy = minf(players[by].energy + 15.0, 100.0)
+		players[by].stats.goals += 1; FbUlt.gain(players[by], 15.0)
 		if not shot.is_empty() and shot.by == by and not shot.on: players[by].stats.on_target += 1; shot.on = true
 		if not made.is_empty() and made.to == by and players[made.by].team == team and tick - made.tick < 420: help = made.by; players[help].stats.assists += 1
 	elif own: players[by].stats.own += 1
