@@ -151,8 +151,8 @@ func _planned(p: PlayerSim, pos: Vector3, dt: float) -> void:
 	# the hips go over the foot he stands on
 	var want := Vector3.ZERO
 	if bv.size(): want = ks * (bv[3] as float) + d * (bv[5] as float)
-	if plan.stands(o): var gap := plan.at[o] - gp[13 if o == 0 else 16]; want += ks * clampf(gap.dot(ks) + 0.02, -0.16, 0.10) * 0.8 + d * clampf(gap.dot(d) - 0.12, 0.0, 0.28) * smoothstep(0.24, 0.02, absf(now - plan.T))
-	shift = shift.lerp(want * w, 1.0 - exp(-dt * 14.0)); for i in NB: gp[i] += shift
+	if plan.stands(o): var gap := plan.at[o] - gp[13 if o == 0 else 16]; want += ks * clampf(gap.dot(ks) + 0.02, -0.16, 0.10) * 0.8 + d * clampf(gap.dot(d) - lerpf(0.10, -0.03, smoothstep(0.0, 0.14, now - plan.T)), 0.0, 0.36) * smoothstep(0.22, 0.04, plan.T - now)
+	shift += ((want * w - shift) * (1.0 - exp(-dt * 22.0))).limit_length(dt * 2.0); for i in NB: gp[i] += shift
 	var hip_y: float = pos.y + model.hip * (0.945 - (bv[4] as float if bv.size() else 0.05)); hip_y = lerpf(pos.y + hip_seen, hip_y, w) if not p.air else hip_y
 	for f in 2:
 		if not plan.stands(f) and not (f == k and absf(now - plan.T) < 0.03): continue
