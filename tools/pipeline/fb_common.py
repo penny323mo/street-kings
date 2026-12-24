@@ -40,7 +40,7 @@ def tidy(id_):
         else: x = np.round(x * g) / g
         y = (x + 0.).astype('<f4').tobytes(); b[q[a]:q[a] + len(y)] = y
     E.save(p, H, b); print(id_, 'at last', os.path.getsize(p) // 1024, 'KB')
-def light(base): return dict(sun=E.SUN, glow=.2, shutters=[h('#2f5c48')], arcade=[(.98, .74, .40)], **base)
+def light(base): return {**dict(sun=E.SUN, glow=.2, shutters=[h('#2f5c48')], arcade=[(.98, .74, .40)], haze_from=17.), **base}          # haze_from: so many metres from the middle of the pitch the baked haze begins
 def detail():                                                         # one for all pitches. As materials.py: light and dark round a middle grey, 3 m wide, no seam
     import materials as Q
     N = Q.N; y, x = np.mgrid[0:N, 0:N] / N; g = np.random.default_rng(5); n = 30; tone = g.normal(0, 1, (n, n)); u, v = x * n % 1, y * n % 1; joint = np.minimum(np.minimum(u, 1 - u), np.minimum(v, 1 - v))
