@@ -8,7 +8,6 @@ const LIST := [
 	{"id": "defend", "tries": 6, "time": 10.0, "home": 1, "away": 1, "stars": [3, 4, 6]},
 	{"id": "keep", "tries": 0, "time": 45.0, "home": 3, "away": 2, "stars": [4, 8, 12]}]
 const LEVEL := 2                             # of everybody the computer plays, so that results can be compared
-const NEAR := 5.0                            # shooting: closer to the goal than this is no try
 const GAP := 66                              # ticks from a judgement to the next try
 const HELD := 10                             # ticks one has to have the ball before it counts as won
 const FROM := [Vector2(4.6, 0.0), Vector2(5.0, 3.4), Vector2(5.0, -3.4), Vector2(2.4, 0.6), Vector2(5.6, 4.6), Vector2(5.6, -4.6), Vector2(1.6, 2.6), Vector2(1.6, -2.6)]
@@ -53,7 +52,7 @@ func step() -> void:
 	match k.id as String:
 		"finish":
 			if _goal == 0: _judge(true, "goal")
-			elif sim.owner == 0 and sim.ball.pos.x > FbPitch.HALF_L - NEAR: _judge(false, "near")
+			elif sim.owner == 0 and FbPitch.in_area(sim.ball.flat(), 0): _judge(false, "near")
 			elif sim.players[0].stats.shots > _shots and (sim.shot.is_empty() or sim.tick - sim.shot.tick > 80): _judge(false, "miss")
 			elif left <= 0: _judge(false, "late")
 		"attack":

@@ -16,7 +16,7 @@ var drill: FbDrill = null
 func _ready() -> void: mouse_filter = MOUSE_FILTER_IGNORE; _fit(); get_viewport().size_changed.connect(_fit)
 func _fit() -> void: size = get_viewport_rect().size
 func bind(r: FbRunner, v: FbView) -> void: run = r; view = v; r.happened.connect(_on)
-func follow(d: FbDrill) -> void: drill = d; d.judged.connect(func(good: bool, why: String) -> void: if why != "goal" or not good: pop(FbText.s("dr." + why), "", Kit.TEAL if good else Kit.RED, false, 1.0))
+func follow(d: FbDrill) -> void: drill = d; d.judged.connect(func(good: bool, why: String) -> void: if why != "goal": pop(FbText.s("dr." + why), "", Kit.TEAL if good else Kit.RED, false, 1.0))
 func pop(text: String, sub := "", col := Kit.MIST, big := false, dur := 1.3) -> void:
 	pops.append({"t": 0.0, "d": dur, "text": text, "sub": sub, "col": col, "big": big}); if pops.size() > 3: pops.pop_front()
 func _who(i: int) -> String: return Roster.title(run.sim.players[i].data.id) if i >= 0 else ""

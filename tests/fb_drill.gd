@@ -62,7 +62,7 @@ func _judge() -> void:
 		var d: FbDrill = set_up.call(q[0])
 		for i in roundi(d.k.time * 60.0) - 1: d.step()
 		ok(d.marks.is_empty(), "D3 there is time until the last tick " + q[0]); d.step(); ok(d.marks == ([q[1]] as Array[bool]), "D3 time is up in " + q[0], str(d.marks))
-	var f: FbDrill = set_up.call("finish"); f.sim.owner = 0; f.sim.ball.place(Vector2(FbPitch.HALF_L - FbDrill.NEAR + 0.1, 0.0)); f.step(); ok(f.marks == ([false] as Array[bool]), "D3 walking it in does not count")
+	var f: FbDrill = set_up.call("finish"); f.sim.owner = 0; f.sim.ball.place(Vector2(FbPitch.HALF_L - FbPitch.AREA - 0.1, 0.0)); f.step(); ok(f.marks.is_empty(), "D3 up to the painted area one may carry it"); f.sim.ball.place(Vector2(FbPitch.HALF_L - FbPitch.AREA + 0.1, 0.0)); f.step(); ok(f.marks == ([false] as Array[bool]), "D3 into it does not count")
 	var p: FbDrill = set_up.call("keep"); p.sim.players[0].stats.completed += 3; p.sim.players[1].stats.completed += 5; p.step(); ok(p.score == 3, "D3 only passes of one's own count", str(p.score))
 	var l := p.left; p.sim.owner = 3; for i in FbDrill.HELD: p.step()
 	ok(p.wait > 0 and not p.over and p.left < l, "D3 a lost ball sets them up again, the time goes on"); for i in FbDrill.GAP: p.step()
