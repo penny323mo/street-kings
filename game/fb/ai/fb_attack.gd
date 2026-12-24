@@ -34,7 +34,7 @@ static func decide(ai: FbAI, m: FbSim, q: FbAI.Mind, p: FbPlayer) -> void:
 	var danger := 0.08 + own * 0.35 + FbAI.value(1 - t, at) * (1.0 if FbAI.behind(m, p) > 0 else 1.5)          # what it costs to lose the ball here: with nobody behind him in front of his own goal it is a goal
 	# shoot
 	var fresh: bool = m.tick - m.began < 240
-	if m.direct < 0 and at.distance_to(goal) < 13.0:
+	if m.direct < 0 and at.distance_to(goal) < (17.0 if FbUlt.on(p, "quake") else 13.0):
 		var full := clampf(0.18 + at.distance_to(goal) * 0.040, 0.26, 0.75); var foes_ := m.players.filter(func(o: FbPlayer) -> bool: return o.team != t and o.out <= 0 and not o.act in [A.FALL, A.GETUP])
 		for pw: float in [full, 0.25] if full > 0.34 and at.distance_to(goal) < 8.0 and near < 2.2 else [full]:          # with a proper swing, or near the goal quickly before the man is there
 			var hold := maxi(int(pw * FbKick.FULL), 6); var c := _strike(m, p, at, goal, pw, hold, q.err * 0.3); var rob := 0.0
@@ -52,6 +52,7 @@ static func decide(ai: FbAI, m: FbSim, q: FbAI.Mind, p: FbPlayer) -> void:
 			var there := FbAI.worth(t, to) + FbAI.value(t, to) * lerpf(-0.25, 0.25, clampf(free / 3.0, 0.0, 1.0)); if to.distance_to(goal) < 9.0: there = maxf(there, 0.75 * FbAI.chance(m, o, to, 0.4, Vector2.ZERO, float(w.s) * 0.5).p)          # a friend free in front of the goal
 			var lost := 0.08 + own * 0.35 + FbAI.value(1 - t, to if kind == K.LOFTED else at.lerp(to, 0.4)) * (1.0 if FbAI.behind(m, p) > 0 else 1.5)          # a ball that is lost far up the pitch costs less than one lost here
 			var v := sure * there - (1.0 - sure) * (lost + (0.5 if fresh else 0.0)) - 0.012
+			if FbUlt.ready(o) and o.data.fb.ult in ["quake", "bend", "phantom"] and to.x * FbPitch.ahead(t) > -5.0: v += 0.07 * sure          # everybody sees that his bar is full: give it to him
 			v += 0.03 * float(taste["pass"]) + (0.05 if near < 1.5 else 0.0) + ((0.95 * minf(sure * 1.7, 1.0) * clampf(free, 0.3, 1.0) if o.calling > 0 else 0.04 * clampf(free - 1.0, 0.0, 2.0)) if o.id == ai.human else (0.02 if o.calling > 0 else 0.0)) - (0.05 if m.tick - ai.minds[o.id].gave < 50 and to.x * FbPitch.ahead(t) < at.x * FbPitch.ahead(t) else 0.0)
 			if m.direct == p.id: v += 0.05 * float((to.x - at.x) * FbPitch.ahead(t) < -1.0)          # a kick-off goes back to somebody who has room
 			opts.append([v, {"k": "pass", "sure": sure, "to": o.id, "kind": kind, "dir": (to - at).normalized(), "go": m.tick + (3 if l < 6.0 or kind == K.THROUGH else 10), "to_tick": m.tick + 34}])

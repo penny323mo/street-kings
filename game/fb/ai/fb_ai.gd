@@ -76,7 +76,8 @@ func _moment(m: FbSim, p: FbPlayer) -> bool:
 	var mine := m.owner == p.id; var b := m.ball.flat(); var goal := FbPitch.goal(p.team)
 	match p.data.fb.ult as String:
 		"phantom": return mine and room(m, p.team, p.pos) < 3.5 and b.distance_to(goal) < 18.0
-		"bend", "quake": return mine and b.distance_to(goal) < 12.0
+		"bend": return mine and b.distance_to(goal) < 14.0
+		"quake": return mine and b.distance_to(goal) < 19.0          # a cannon needs no way to the goal: from midfield on, through the man who stands there
 		"iron": return side == 1 - p.team and p.pos.distance_to(b) < 4.5
 		"sky": return side == p.team and not mine
 		"tide": return mine
@@ -179,15 +180,15 @@ static func chance(m: FbSim, p: FbPlayer, at: Vector2, power := 0.6, eye := Vect
 	var g := FbPitch.goal_x(p.team); var x := absf(g - at.x); if x < 0.4: return {"p": 0.0, "aim": Vector2(g, 0)}
 	var sk: float = p.r.finishing * 0.6 + p.r.shooting * 0.4; var l0 := at.distance_to(Vector2(g, 0)); var near := room(m, p.team, at)
 	var sd := deg_to_rad(lerpf(FbKick.WILD[0], FbKick.WILD[1], sk) * (1.0 + 0.7 * clampf((2.1 - near) / 1.4, 0.0, 1.0)) * (1.25 + maxf(power - 0.75, 0.0) * 1.3) * (2.4 if heel else 1.0) * FbUlt.stray(p, A.SHOT)); var v := 8.5 if heel else lerpf(12.0, lerpf(20.0, 29.0, p.r.shooting), power) * 0.93
-	var best := {"p": 0.0, "aim": Vector2(g, 0)}; var s := signf(g)
+	var best := {"p": 0.0, "aim": Vector2(g, 0)}; var s := signf(g); var past := FbUlt.past(p)
 	for i in 7:
 		var z := lerpf(-1.05, 1.05, i / 6.0); var to := Vector2(g, z); var d := to - at; var l := d.length(); var a := (Vector2(g, -FbPitch.GOAL_W * 0.5 + 0.12) - at).angle_to(d) * s; var b := d.angle_to(Vector2(g, FbPitch.GOAL_W * 0.5 - 0.12) - at) * s
 		var gap := minf(absf(a), absf(b)); var q := 1.0; var men := 0
 		for o in m.players:
 			if o.team == p.team or o.out > 0 or o.act in [A.FALL, A.GETUP]: continue
 			var e := o.pos + eye - at; var on := e.dot(d) / l; if on < 0.35 or on > l + 0.2: continue
-			var off := absf(e.cross(d) / l) - 0.30 - minf(1.1 * maxf(on / v - 0.10, 0.0) * 4.0, 0.5) - minf(wait * 1.3, 0.7) * clampf(on / 1.5, 0.0, 1.0); q *= clampf(0.5 + off / maxf(sd * on, 0.05) * 0.42, 0.04, 1.0); men += int(on < l - 0.3 and absf(e.cross(d) / l) < 0.9)
-		var hit := clampf(gap / sd * 0.62, 0.0, 1.0); hit = hit * (2.0 - hit); q *= CROWD[mini(men, 3)]; var c := hit * q * clampf(1.15 - l0 / 26.0, 0.2, 1.0)
+			var off := absf(e.cross(d) / l) - 0.30 - minf(1.1 * maxf(on / v - 0.10, 0.0) * 4.0, 0.5) - minf(wait * 1.3, 0.7) * clampf(on / 1.5, 0.0, 1.0); q *= lerpf(clampf(0.5 + off / maxf(sd * on, 0.05) * 0.42, 0.04, 1.0), 1.0, past); men += int(on < l - 0.3 and absf(e.cross(d) / l) < 0.9)
+		var hit := clampf(gap / sd * 0.62, 0.0, 1.0); hit = hit * (2.0 - hit); q *= lerpf(CROWD[mini(men, 3)], 1.0, past); var c := hit * q * clampf(1.15 - l0 / 26.0, 0.2, 1.0)
 		if c > best.p: best = {"p": c, "aim": to}
 	return best
 
