@@ -16,6 +16,7 @@ var left := [0.0, 0.0]                       # the share of the stride that had 
 var gone := [false, false]                   # it left before its time, because he could not reach it any more
 var ball := [Vector3.ZERO, Vector3.ZERO]
 var yaw := [0.0, 0.0]
+var seen := [Vector3.INF, Vector3.INF]       # the ankles from his middle in the last frame: a foot in the air travels no faster than a runner's
 
 static func rate(sp: float, across: float, height: float) -> float: return lerpf(Gait.of(BACKW, sp), Gait.of(SIDE, sp), across * across) * sqrt(1.80 / height)
 ## Half the distance between the places of the feet, across him: wide enough that the foot that follows comes down behind the other one.
@@ -28,7 +29,7 @@ func begin(l: Vector3, r: Vector3, dir: Vector3, rt: Vector3, sp: float, pos: Ve
 	for k in 2:
 		if at[k].y > pos.y + ah + 0.03 and at[1 - k].y <= pos.y + ah + 0.03: back = k          # a foot in the air goes on
 	var d := Gait.of(DUTY, sp); phase = fposmod(d * 0.35 + 0.5 * (1 - back), 1.0)
-	for k in 2: down[k] = k != back; gone[k] = false; yaw[k] = face; rot[k] = Quaternion(Vector3.UP, face); lift[k] = rot[k]; from[k] = at[k]; left[k] = minf(fposmod(phase - 0.5 * k, 1.0), 0.9); ball[k] = Vector3(at[k].x, pos.y, at[k].z) + Vector3(sin(face), 0, cos(face)) * Gait.BALL
+	for k in 2: down[k] = k != back; gone[k] = false; yaw[k] = face; rot[k] = Quaternion(Vector3.UP, face); lift[k] = rot[k]; from[k] = at[k]; left[k] = minf(fposmod(phase - 0.5 * k, 1.0), 0.9); ball[k] = Vector3(at[k].x, pos.y, at[k].z) + Vector3(sin(face), 0, cos(face)) * Gait.BALL; seen[k] = at[k] - pos
 
 ## push: how far the feet have to work away from under him to speed him up or to brake. joint, leg: where the thighs hang, how long a straight leg is. low: 1 in a guard.
 func follow(pos: Vector3, v: Vector3, face: float, rt: Vector3, height: float, ah: float, push: Vector3, joint: Array, leg: float, pelvis: Quaternion, low: float, dt: float) -> void:
@@ -48,7 +49,7 @@ func follow(pos: Vector3, v: Vector3, face: float, rt: Vector3, height: float, a
 				var q := Quaternion(Vector3.UP, yaw[k]) * Quaternion(Vector3.RIGHT, heel); var a := Gait._stand(ball[k], q, pos.y, ah); var more := 0.0
 				while more < 0.75 and Gait._over(a - joint[k], leg, pelvis): more += 0.15; a = Gait._stand(ball[k], q * Quaternion(Vector3.RIGHT, more), pos.y, ah)          # out of reach: up on the toes, and then he takes it off
 				if more > 0.0: q = q * Quaternion(Vector3.RIGHT, more)
-				if not Gait._over(a - joint[k], leg, pelvis): rot[k] = q; at[k] = a; continue
+				if not Gait._over(a - joint[k], leg, pelvis): rot[k] = q; at[k] = a; seen[k] = at[k] - pos; continue
 				gone[k] = true
 		if down[k]: down[k] = false; from[k] = at[k]; lift[k] = rot[k]; left[k] = part
 		var s := clampf((part - left[k]) / maxf(1.0 - left[k], 0.05), 0.0, 1.0) if part >= left[k] else 1.0          # through the air: from where it left the floor to where he will need it
@@ -57,4 +58,6 @@ func follow(pos: Vector3, v: Vector3, face: float, rt: Vector3, height: float, a
 		at[k].y = maxf(lerpf((from[k] as Vector3).y, there.y, way), pos.y + ah) + up * sin(PI * minf(s / 0.97, 1.0))
 		var past := at[k] - at[1 - k]; var room := (0.18 + 0.05 * low) * height / 1.85 * smoothstep(0.45, 0.20, absf(past.dot(fw))) - past.dot(rt) * sg          # when he turns over the foot he stands on, the other one goes round it, not through it
 		if room > 0.0 and s < 1.0: at[k] += rt * sg * room * smoothstep(0.0, 0.25, s)
+		if seen[k] != Vector3.INF: at[k] = pos + (seen[k] as Vector3) + (at[k] - pos - (seen[k] as Vector3)).limit_length((Gait.SWING + 1.6 * sp) * dt); at[k].y = maxf(at[k].y, pos.y + ah)
+		seen[k] = at[k] - pos
 		rot[k] = lift[k].slerp(touch, smoothstep(0.0, 0.7, s))
