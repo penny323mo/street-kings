@@ -1,16 +1,16 @@
 #!/usr/bin/env python3
-"""tests/anatomy.gd on four sets of matches and every dribble move of every player side by side, one verdict. python3 tests/anatomy.py [seconds=240 per set] [act=NAME]; exit 1 when more than 1 % of the frames of any kind of pose is out of the range of a human joint."""
+"""tests/anatomy.gd on four sets of matches and every dribble move of every player side by side, one verdict. python3 tests/anatomy.py [seconds=240 per set] [act=NAME] [from=5: first seed, the others 100 apart]; exit 1 when more than 1 % of the frames of any kind of pose is out of the range of a human joint."""
 import os, subprocess, sys
 from concurrent.futures import ThreadPoolExecutor
 R = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 G = os.environ.get('GODOT', R + '/../tools/godot/Godot.app/Contents/MacOS/Godot')
-a = dict(x.split('=', 1) for x in sys.argv[1:]); secs = int(a.get('seconds', 240)); act = ['act=' + a['act']] if 'act' in a else []
+a = dict(x.split('=', 1) for x in sys.argv[1:]); secs = int(a.get('seconds', 240)); s0 = int(a.get('from', 5)); act = ['act=' + a['act']] if 'act' in a else []
 def one(seed):          # 0 = the dribble moves
     p = subprocess.run([G, '--headless', '--path', R + '/game', '-s', '../tests/anatomy.gd', '--', f'seconds={secs}', f'seed={seed}', 'raw=1'] + (['moves=1'] if seed == 0 else []) + act, capture_output=True, text=True, timeout=600)
     return p.stdout + p.stderr
 T = {}; err = []
 with ThreadPoolExecutor(5) as ex:
-    for out in ex.map(one, (0, 5, 105, 205, 305)):
+    for out in ex.map(one, (0, s0, s0 + 100, s0 + 200, s0 + 300)):
         got = 0
         for l in out.splitlines():
             if 'ERROR' in l: err.append(l)
