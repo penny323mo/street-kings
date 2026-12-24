@@ -23,12 +23,17 @@ var shake_scale := 1.0
 var push := 0.0                              # goals: how far it comes in, 0..1
 var push_t := 9.0
 var push_at := Vector3.ZERO
+var hero := Vector3.INF                      # the scorer in the moment of the goal, on the floor: the picture goes in to the net only as far as he stays in it
+var eased := 0.0                             # how far it is in now
+const HERO := 0.92
+const TOP := 22.0                            # m/s: the camera itself is never quicker than this
+var seat := Vector3.INF                      # where it stands, without the shaking
 var follow := -1                             # a man it stays with while the ball is dead: the scorer
 var thumbs := 1.0                            # 0: nobody plays with his fingers on the glass
 var buttons := 1.0                           # the side of the buttons: 1 right, -1 left. They take more room than the stick
 var look := {}                               # what it wants, for tests
 func _init() -> void: fov = FOV; near = 0.2; far = 220.0
-func cut(ball: Vector3) -> void: at = _keep(Vector3(ball.x, 0.6, ball.z), dist, 2.0); at_v = Vector3.ZERO; yaw = 0.0
+func cut(ball: Vector3) -> void: seat = Vector3.INF; at = _keep(Vector3(ball.x, 0.6, ball.z), dist, 2.0); at_v = Vector3.ZERO; yaw = 0.0
 func push_in(where: Vector3, k: float) -> void: push = k; push_t = 0.0; push_at = where
 static func basis_of(y: float) -> Basis: return Basis(Vector3.UP, y) * Basis(Vector3.RIGHT, -PITCH)
 ## Not further out over the boards than it has to be.
@@ -90,10 +95,20 @@ func step(ball: Vector3, ball_v: Vector3, me: Vector3, me_v: Vector3, seen: Arra
 		var got := _frame(want, far_, asp, both)
 		if not got[2] and own: got = _frame(want, far_, asp, [[ball, ball + bv]])          # the two do not fit: the ball stays, the overlay shows where his man is
 		fits = got[2]; want = got[0]; far_ = got[1]
-	var kick := push * smoothstep(0.0, 0.16, push_t) * (1.0 - smoothstep(0.75, 1.5, push_t)) * clampf(shake_scale, 0.0, 1.0)
+	var kick := push * smoothstep(0.0, 0.50, push_t) * (1.0 - smoothstep(0.75, 1.65, push_t)) * clampf(shake_scale, 0.0, 1.0)
 	look = {"at": want, "dist": far_}
 	# a spring without a swing, with limits
 	var w := 7.5; var a := ((want - at) * w * w - at_v * 2.0 * w).limit_length(TOP_A); at_v = (at_v + a * dt).limit_length(TOP_V); at += at_v * dt
 	var back := far_ > dist; dist = move_toward(dist, lerpf(dist, far_, 1.0 - exp(-dt * (6.0 if back else 1.6))), (ZOOM_V * 2.4 if back else ZOOM_V * 0.6) * dt); yaw = lerpf(yaw, clampf(-at.x / FbPitch.HALF_L, -1.0, 1.0) * SIDE, 1.0 - exp(-dt * 2.0))
-	var o := basis_of(yaw); var p := at.lerp(push_at, kick * 0.55); var j := Vector3(randf_range(-1, 1), randf_range(-1, 1), 0) * shake * shake_scale * 0.30
-	transform = Transform3D(o, p + o.z * dist * (1.0 - 0.38 * kick) + j)
+	var o := basis_of(yaw)
+	if hero != Vector3.INF and kick > 0.0:          # as near to the net as it can come without losing the man who has scored
+		var free := 0.0
+		for i in 9:
+			var k_ := kick * (1.0 - i / 8.0); var e := at.lerp(push_at, k_ * 0.55) + o.z * dist * (1.0 - 0.38 * k_); var in_ := true
+			for y: float in [0.0, TALL + 0.35]: var q := (hero + Vector3(0, y, 0) - e) * o; in_ = in_ and absf(q.x) < -q.z * th * asp * HERO and absf(q.y) < -q.z * th * HERO
+			if in_: free = k_; break
+		kick = minf(kick, free)
+	eased = kick if hero == Vector3.INF else move_toward(eased, kick, dt * 5.0); kick = eased
+	var p := at.lerp(push_at, kick * 0.55); var j := Vector3(randf_range(-1, 1), randf_range(-1, 1), 0) * shake * shake_scale * 0.30
+	var to := p + o.z * dist * (1.0 - 0.38 * kick); seat = to if seat == Vector3.INF else seat.move_toward(to, TOP * dt)          # going in to the net and over to the scorer at once was a jump
+	transform = Transform3D(o, seat + j)

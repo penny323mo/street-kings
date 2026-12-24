@@ -19,14 +19,20 @@ part passes "$G" --headless --path game -s ../tests/passes.gd
 part ink "$G" --headless --path game -s ../tests/ink.gd
 part airborne "$G" --headless --path game -s ../tests/airborne.gd
 part fbflow    "$G" --headless --path game -s ../tests/fb_flow.gd
+part fbcareer  "$G" --headless --path game -s ../tests/fb_career.gd
+part fbwords   "$G" --headless --path game -s ../tests/fb_words.gd
 part fbphys    "$G" --headless --path game -s ../tests/fb_physics.gd
 part fbplay    "$G" --headless --path game -s ../tests/fb_play.gd
 part fbmatch   "$G" --headless --path game -s ../tests/fb_match.gd
 for n in 1 2 3; do part fbhuman$n "$G" --headless --path game -s ../tests/fb_human.gd -- check=1 matches=4 part=$n; done
 part fbcam     "$G" --headless --path game -s ../tests/fb_cam.gd
 part fbanimult "$G" --headless --path game -s ../tests/fb_anim_ults.gd
-part fbanimrec "$G" --headless --path game -s ../tests/fb_anim_receiver.gd
+part fbanimrec "$G" --headless --path game -s ../tests/fb_anim_receiver.gd -- matches=5
+part fbults    "$G" --headless --path game -s ../tests/fb_ults.gd
+part fbskill   "$G" --headless --path game -s ../tests/fb_skill.gd
 part fbanimgoal "$G" --headless --path game -s ../tests/fb_anim.gd -- scenes=res://../tests/fb_anim_goals.gd
+part fbmoods "$G" --headless --path game -s ../tests/fb_anim_moods.gd
+part fbmoodsb "$G" --headless --path game -s ../tests/fb_anim.gd -- scenes=res://../tests/fb_anim_moods.gd
 part fbanim    "$G" --headless --path game -s ../tests/fb_anim.gd -- seconds=40
 part fbload    "$G" --headless --path game -s ../tests/fb_load.gd
 part fbstage   "$G" --headless --path game -s ../tests/fb_stage.gd
@@ -66,6 +72,7 @@ part accsim "$G" --headless --path game -s ../tests/accept_sim.gd -- only=core00
 for n in 1 2 3 4; do part accpass$n "$G" --headless --path game -s ../tests/accept_sim.gd -- only=phys004 share=$n; done
 for n in 004 005 006b 006c 013 014; do part ai$n "$G" --headless --path game -s ../tests/accept_ai.gd -- part=$n; done
 for n in 1 2 3; do part open$n "$G" --headless --path game -s ../tests/open_looks.gd -- $n; done
+part away "$G" --headless --path game -s ../tests/away_tags.gd
 part assets python3 tests/assets.py
 part docs python3 tests/docs.py
 for n in 1 2 3; do part sim$n python3 tests/sim_stats.py matches=120 jobs=4 n=$n seed=$((n * 31)); done

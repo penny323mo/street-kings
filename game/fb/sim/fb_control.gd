@@ -89,7 +89,8 @@ static func touch(m: FbSim, p: FbPlayer) -> void:
 static func send_on(m: FbSim, p: FbPlayer, f: int, err: float, out := Vector2.ZERO) -> void:
 	var sv := p.it.move * p.top(true); if p.it.shield: sv = _guard(m, p, sv)
 	if out != Vector2.ZERO: sv = out
-	var go := sv.normalized() if sv.length() > 0.3 else Vector2.ZERO; var fast := p.it.sprint and sv.length() > p.vmax * 0.75
+	var go := sv.normalized() if sv.length() > 0.3 else Vector2.ZERO; var fast := p.it.sprint and p.charge <= 0.0 and sv.length() > p.vmax * 0.75          # who is about to shoot keeps it close, else his foot has to run after it first
+	if p.charge > 0.0 and not p.it.shield: sv *= 0.85
 	var press := m.pressure(p)
 	if go == Vector2.ZERO:                                     # he stops it
 		m.ball.vel = FbPitch.up(p.vel * 0.12) + _off(m, p, err); m.ball.spin = FbBall.rolling(m.ball.flat_vel()); m.fresh()
@@ -160,7 +161,7 @@ static func trap(m: FbSim, p: FbPlayer) -> void:
 	var foe := m.last_touch >= 0 and m.players[m.last_touch].team != p.team; var v := m.ball.vel - FbPitch.up(p.vel); var s := v.length(); var h := maxf(m.ball.pos.y - 0.3, 0.0)
 	var round_ := absf(p.fwd().angle_to(Vector2(-v.x, -v.z))) if s > 2.0 else 0.0
 	# what makes a ball hard to kill: its speed, its height, coming from the side or from behind, a man close by, his own run
-	var hard := 0.055 * maxf(s - 3.0, 0.0) + 0.22 * h + 0.10 * maxf(round_ - 0.9, 0.0) + 0.18 * m.pressure(p) + 0.022 * p.vel.length() + 0.15 * p.tired() + (0.10 if foe else 0.0)
+	var hard := 0.055 * maxf(s - 3.0, 0.0) + 0.22 * h + 0.10 * maxf(round_ - 0.9, 0.0) + 0.18 * m.pressure(p) + 0.022 * p.vel.length() + 0.15 * p.tired() + (0.10 if foe else 0.0) - (0.25 if not m.passing.is_empty() and m.players[m.passing.by].team == p.team and FbUlt.on(m.players[m.passing.by], "tide") else 0.0)
 	var fail: float = 1.0 / (1.0 + exp((lerpf(0.30, 0.80, p.r.control) + 0.20 - hard) / 0.12)); var err: float = absf(m.rng.randfn()) * 0.30 * (1.0 - 0.75 * p.r.control) * (0.4 + hard)
 	var bad := m.rng.randf() < fail; var was := m.ball.vel; m.took(p, not bad); m.touched(p, p.info.foot, "TRAP" if not bad else "")
 	if bad:                                                   # it comes off him

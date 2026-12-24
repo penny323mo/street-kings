@@ -13,7 +13,7 @@ func pct(a: Array, k: float) -> float:
 func _go() -> void:
 	var a := OS.get_cmdline_user_args(); var part := a[0] if a.size() else ""
 	if part in ["", "ball"]: _ball()
-	if part in ["", "kick"]: _kick()
+	if part in ["", "kick"]: _kick(); _first_time()
 	if part in ["", "duel"]: _duel()
 	if part in ["", "match"]: _match()
 	print("fb_play: %d failed" % bad); quit(1 if bad else 0)
@@ -63,7 +63,7 @@ func _ball() -> void:
 					var p := m.players[e.id]; far.append(Vector2(m.ball.pos.x, m.ball.pos.z).distance_to(p.pos)); n += 1
 					if e.type == "TOUCH":
 						if plan.has(p.id): frame += int((plan[p.id].at as Vector3).distance_to(m.ball.pos) > 0.05); lead.append(plan[p.id].tick - known.get(p.id, [0, m.tick])[1] if known.has(p.id) and known[p.id][0] == plan[p.id].tick else 12)
-						if last.has(p.id): var gap: int = m.tick - last[p.id][0]; var st := gap / p.step_ticks(maxf(p.vel.length(), 1.5)); alt[int(last[p.id][1] != e.foot)] += 1; whole.append(absf(st - roundf(st)) if st < 3.0 else 0.0)
+						if last.has(p.id): var gap: int = m.tick - last[p.id][0]; var st := gap / p.step_ticks(maxf(p.vel.length(), 1.5)); alt[int(last[p.id][1] != e.foot)] += int(p.act != A.SKILL); whole.append(absf(st - roundf(st)) if st < 3.0 else 0.0)
 					if e.type in ["TOUCH", "TRAP"]: last[p.id] = [m.tick, e.foot]
 					else: last.clear()
 				elif e.type in ["STEAL", "GOAL", "STUMBLE"]: last.clear()
@@ -71,7 +71,7 @@ func _ball() -> void:
 	ok(jump == 0, "the ball only ever moves at its own speed", "%d contacts looked at" % n)
 	ok(pct(far, 1.0) < 0.98 and pct(far, 0.95) < 0.62, "a foot is at the ball at every contact", "ball from the body P50 %.2f, P95 %.2f, most %.2f m (tackles and dribbles)" % [pct(far, 0.5), pct(far, 0.95), pct(far, 1.0)])
 	ok(frame == 0, "a dribble touch happens where it was announced")
-	ok(alt[1] > alt[0] * 6, "the feet take turns", "%d changes, %d times the same foot" % [alt[1], alt[0]])
+	ok(alt[1] > alt[0] * 6 and alt[1] > 100, "the feet take turns (a skill move has its own order of feet, see fb_skill)", "%d changes, %d times the same foot" % [alt[1], alt[0]])
 	# one man alone: sprint against jog, and a sharp turn
 	var out := {}
 	for fast: bool in [false, true]:
@@ -141,8 +141,8 @@ func _kick() -> void:
 	for i in n:
 		m = scene([man("chiu"), man("lok")], [man("lok")]); put(m, 0, Vector2(-6, 0), Vector2.RIGHT); put(m, 1, Vector2(5, 0), Vector2.LEFT); put(m, 2, Vector2(-1, 0), Vector2.LEFT); give(m, 0); ev = go(m, 130, func(j: int) -> void: its[0].move = Vector2.RIGHT; its[0].pass_ball = j < 3; its[0].pass_to = 1; its[0].pass_kind = FbIntent.PassKind.LOFTED); over += int(first(ev, "TRAP").get("id", -1) == 1)
 	ok(over > n * 0.6, "a lofted pass goes over him", "%d of %d" % [over, n])
-	# what makes a shot stray
-	var base := _spread({}); var weak := _spread({"foot": -1}); var poor := _spread({"finishing": 40, "shooting": 40}); var run := _spread({"run": 6.0}); var close := _spread({"man": true}); var wide := _spread({"face": 1.2})
+	# what makes a shot stray (the mean of 90 shots is only good to 0.36 degrees, of 270 to 0.21)
+	var base := _spread({}, 270); var weak := _spread({"foot": -1}); var poor := _spread({"finishing": 40, "shooting": 40}); var run := _spread({"run": 6.0}); var close := _spread({"man": true}); var wide := _spread({"face": 1.2})
 	ok(poor[0] > base[0] * 1.4, "a poor shooter strays more", "%.1f against %.1f degrees" % [poor[0], base[0]]); ok(weak[0] > base[0] * 1.15, "the weaker foot strays more", "%.1f" % weak[0]); ok(close[0] > base[0] * 1.2, "a man close by makes it stray", "%.1f" % close[0]); ok(run[0] > base[0] * 1.08, "a shot at full speed strays more", "%.1f" % run[0]); ok(wide[0] > base[0] * 1.08, "a shot across the body strays more", "%.1f" % wide[0])
 	var tap := _spread({"hold": 4}); ok(base[1] > tap[1] + 4.0 and base[1] < 31.0, "holding the button makes it harder", "%.1f and %.1f m/s" % [tap[1], base[1]])
 	ok(absf(base[2]) < 1.2, "on average it goes where he points, not to the goal", "%.1f degrees off" % base[2]); var side := _spread({"aim": Vector2(0.4, 1.0)}); ok(absf(side[2]) < 2.0, "also when that is nowhere near the goal", "%.1f degrees off" % side[2])
@@ -160,7 +160,7 @@ func _kick() -> void:
 	for c: float in [-1.0, 0.0, 1.0]:
 		m = scene([man("mika")]); put(m, 0, Vector2(3, 0), Vector2.RIGHT); give(m, 0); var off := 0.0; var from := Vector2.ZERO; var path := []
 		for j in 90:
-			its[0].clear(); its[0].move = Vector2.RIGHT; its[0].shoot = j < 24; its[0].curl = c; m.step(its); if has(m.events, "SHOT"): from = m.ball.flat(); path = [from]
+			its[0].clear(); its[0].move = Vector2.RIGHT; its[0].shoot = j < roundi(0.7 * FbKick.FULL); its[0].curl = c; m.step(its); if has(m.events, "SHOT"): from = m.ball.flat(); path = [from]
 			if path.size() and m.ball.pos.x < 12.9 and path[-1].x < m.ball.pos.x: path.append(m.ball.flat())
 			m.events.clear()
 		for q: Vector2 in path: var d: Vector2 = path[-1] - path[0]; var o: float = (q - path[0]).cross(d.normalized()); if absf(o) > absf(off): off = o
@@ -171,8 +171,38 @@ func _kick() -> void:
 	ok(has(ev, "MISS_KICK") and not has(ev, "SHOT"), "if the ball is gone when the leg comes through, he kicks air")
 
 ## Shots from the same place: spread of the direction (degrees), speed, mean error.
-func _spread(o: Dictionary) -> Array:
-	var a := []; var v := 0.0; var n := 90
+## SHOOT without the ball: a loose ball or a pass near him is struck first time, however long the button is held.
+func _first_time() -> void:
+	for kind: String in ["a ball that rolls towards him", "a ball that rolls across", "a pass from the side", "a ball that bounces"]:
+		var yes := []
+		for hold: int in [4, 12, 22]:
+			var shots := 0
+			for i in 12:
+				var m := scene([man(["mika", "bao", "imani", "rocco"][i % 4]), man("chiu")], [man("lok")]); var p := put(m, 0, Vector2(4.5 + 0.08 * i, 0.25 * (i - 6)), Vector2.RIGHT); put(m, 1, Vector2(-9, -5), Vector2.RIGHT); put(m, 2, Vector2(-11, 5), Vector2.RIGHT); var b := p.pos + Vector2(2.4, 0.13 * (i - 6)); var v := (p.pos - b).normalized() * 4.0
+				if kind.ends_with("across"): b = p.pos + Vector2(1.6, -2.6); v = Vector2(0, 4.5)
+				if kind.begins_with("a pass"): b = p.pos + Vector2(3.0, -5.5); v = (p.pos + Vector2(0.6, 0) - b).normalized() * 9.0
+				m.ball.place(b); m.ball.vel = FbPitch.up(v); m.ball.spin = FbBall.rolling(v)
+				if kind.ends_with("bounces"): m.ball.pos.y = 1.1; m.ball.vel = Vector3(-2.5, 1.5, 0); m.ball.spin = Vector3.ZERO
+				m.owner = -1; m.last_touch = 1; m.fresh(); p.aware = m.tick + 4
+				if kind.begins_with("a pass"): m.passing = {"by": 1, "to": 0, "tick": m.tick, "at": p.pos, "bank": false}
+				var goal := (FbPitch.goal(0) - p.pos).normalized(); var ev := go(m, 80, func(j: int) -> void: its[0].move = goal; its[0].shoot = j < hold)
+				for e: Dictionary in ev:
+					if e.get("id", -1) == 0 and e.type in ["SHOT", "TRAP", "TOUCH"]: shots += int(e.type == "SHOT"); break
+			yes.append(shots)
+		ok(yes.min() >= 8, "SHOOT without the ball: %s is struck first time" % kind, "%s of 12, button held 4, 12 and 22 ticks" % str(yes))
+
+	# running to the ball one way and aiming another; and calling the shot off with SKILL before the ball is there
+	var off := []; var shots := 0
+	for i in 24:
+		var m := scene([man(["mika", "bao", "imani", "rocco"][i % 4]), man("chiu")], [man("lok")]); var p := put(m, 0, Vector2(5, 3), Vector2.RIGHT); put(m, 1, Vector2(-9, -5), Vector2.RIGHT); put(m, 2, Vector2(-11, 5), Vector2.RIGHT); m.ball.place(Vector2(6.6, 4.6)); m.owner = -1; m.last_touch = 1; m.fresh()
+		var ev := go(m, 80, func(j: int) -> void: its[0].move = (m.ball.flat() - p.pos).normalized() if m.shot.is_empty() else Vector2.ZERO; its[0].aim = (FbPitch.goal(0) - m.ball.flat()).normalized(); its[0].shoot = j < 8); var e := first(ev, "SHOT")
+		if not e.is_empty(): off.append(absf(rad_to_deg(Vector2(e.dir.x, e.dir.z).angle_to(FbPitch.goal(0) - Vector2(6.6, 4.6)))))
+		m = scene([man("mika"), man("chiu")], [man("lok")]); p = put(m, 0, Vector2(5, 3), Vector2.RIGHT); put(m, 1, Vector2(-9, -5), Vector2.RIGHT); put(m, 2, Vector2(-11, 5), Vector2.RIGHT); m.ball.place(Vector2(7.4, 4.6)); m.owner = -1; m.last_touch = 1; m.fresh()
+		ev = go(m, 80, func(j: int) -> void: its[0].move = (m.ball.flat() - p.pos).normalized(); its[0].shoot = j < 6; its[0].skill = FbIntent.Skill.AUTO if j == 6 else FbIntent.Skill.NONE); shots += int(has(ev, "SHOT"))
+	ok(off.size() >= 18 and pct(off, 0.5) < 12.0, "he runs to the ball one way and strikes it where he aims", "%d shots of 24, half within %.1f degrees" % [off.size(), pct(off, 0.5) if off.size() else -1.0]); ok(shots == 0, "SKILL before the ball is there calls the shot off", "%d shots of 24" % shots)
+
+func _spread(o: Dictionary, n := 90) -> Array:
+	var a := []; var v := 0.0
 	for i in n:
 		var d := {"finishing": 75, "shooting": 75, "weak_foot": 40}; d.merge({"finishing": o.get("finishing", 75), "shooting": o.get("shooting", 75), "foot": o.get("foot", 1)}, true); var m := scene([man("rocco", d)], [man("lok")]); var aim: Vector2 = o.get("aim", Vector2(1, 0)).normalized()
 		var p := put(m, 0, Vector2(2, 0), aim.rotated(o.get("face", 0.0)), aim * o.get("run", 0.0)); put(m, 1, p.pos + Vector2(-0.9, 0.3) if o.has("man") else Vector2(-12, 6), Vector2.RIGHT); m.players[1].lock = 1 << 30; give(m, 0)

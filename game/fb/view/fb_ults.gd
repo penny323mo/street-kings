@@ -61,25 +61,31 @@ func _sparks(at: Vector3, n: int, up: Vector3) -> void:
 	for i in n: var a := randf() * TAU; var o := (Vector3(cos(a), 0, sin(a)) * randf_range(0.5, 1.0) + up * randf_range(0.2, 0.9)).normalized(); fx.line(at + o * 0.10, o * 0.12, o * randf_range(2.5, 5.0) + Vector3(0, 0.6, 0), 0.022, SECOND.iron if i % 3 else Color.WHITE, randf_range(0.18, 0.34))
 
 ## Once a frame. anims: where feet and head are drawn.
-func step(sim: FbSim, chars: Array, anims: Array, b: Vector3, dt: float) -> void:
-	ghosts.on = fx.on; ghosts.step(dt); if not fx.on or dt <= 0.0: return
-	t += dt; beat += dt; shot_t += dt; var tick := beat > 0.045; if tick: beat = 0.0
+## shown: how long this picture is seen, also when the match stands still for a hit (dt 0). To be called after fx.step: a piece that is held for one picture is new in it, a frame later it had lost a third of its light and almost half its length.
+func step(sim: FbSim, chars: Array, anims: Array, b: Vector3, dt: float, shown: float) -> void:
+	ghosts.on = fx.on; ghosts.step(dt); if not fx.on or shown <= 0.0: return
+	t += dt; beat += dt; shot_t += dt; var tick := dt > 0.0 and beat > 0.045; if tick: beat = 0.0
 	if shot != "": _ball(sim, b, tick)
 	for p: FbPlayer in sim.players:
 		var k := kind(p); if lit.get(p.id, "") != k: lit[p.id] = k; (chars[p.id] as CharModel).rim(COL.get(k, rim_), 1.9 if COL.has(k) else 0.75)
 		if not COL.has(k): last.erase(p.id); foot.erase(p.id); continue
 		var c: CharModel = chars[p.id]; var an: FbAnimator = anims[p.id]; var at := c.position; var f := Vector3(sin(c.rotation.y), 0, cos(c.rotation.y)); var r := Vector3(-f.z, 0, f.x); var col: Color = COL[k]; var two: Color = SECOND[k]; var sp := p.vel.length(); var way := Vector3(p.vel.x, 0, p.vel.y) / maxf(sp, 0.01); var hs := c.height / 1.85
 		var was: Vector3 = last.get(p.id, at + Vector3(9, 0, 0)); var far := at.distance_to(was); var down := -1          # a foot that has just come down
-		for q in 2: var y: float = an.gp[15 if q == 0 else 18].y - at.y; if y < c.ankle + 0.035 and foot.get(p.id, -1) != q and an.gp[18 if q == 0 else 15].y - at.y > y + 0.02: down = q
+		if dt > 0.0: for q in 2: var y: float = an.gp[15 if q == 0 else 18].y - at.y; if y < c.ankle + 0.035 and foot.get(p.id, -1) != q and an.gp[18 if q == 0 else 15].y - at.y > y + 0.02: down = q
 		if down >= 0: foot[p.id] = down
-		var sole := an.gp[15 if down <= 0 else 18]; sole.y = FLOOR; var v := Vector3(p.vel.x, 0, p.vel.y); var frame := maxf(dt * 1.5, 0.02)
+		var sole := an.gp[15 if down <= 0 else 18]; sole.y = FLOOR; var v := Vector3(p.vel.x, 0, p.vel.y); var frame := shown * 0.9
 		if tick: var a := randf() * TAU; fx.line(at + Vector3(cos(a) * 0.48, 0.15, sin(a) * 0.48), Vector3(0, 0.17, 0), v * 0.9 + Vector3(0, randf_range(1.2, 2.4), 0), 0.022, col if randf() < 0.7 else two, 0.45)          # it rises from him as long as it lasts
 		match k:
 			"phantom":                             # he is already gone from where you see him
 				if far > GHOST_GAP: turn += 1; ghosts.leave(c, col.lerp(two, 0.65 * float(turn % 2)), GHOST_LIFE, 0.85); last[p.id] = at
 				if tick and sp > 3.0: fx.line(at + Vector3(0, randf_range(0.3, 1.5) * hs, 0) - way * 0.35, -way * 0.32, -way * 0.8, 0.014, col, 0.24)
-			"bend":                                # everything about him goes in curves: two half moons turn round his feet and round the ball while it is his
-				if tick: var mine: bool = sim.owner == p.id; var mid := b if mine else at; var rad := 0.46 if mine else 0.88; turn += 1; for i in 2: fx.pop.add(Pop.K.SLASH, Vector3(mid.x, 0.07 + 0.10 * i, mid.z) + v * 0.02, rad, rad * 1.06, 0.13, col if i else two, v, 0.0, true, t * 13.0 + PI * i)
+			"bend":                                # everything about him goes in curves: two half moons run round him on leaning paths, one against the other, thick in front and thin behind
+				for i in 2:
+					var lean := 0.26 if i == 0 else -0.26; var run_ := t * 8.0 + PI * i; var old := Vector3.INF
+					for j in 9:
+						var a := run_ - 0.25 * j; var q := at + Vector3(cos(a) * 0.66, 0.62 + lean * cos(a + 0.6), sin(a) * 0.66) * hs; var thin := 1.0 - (j - 1) / 8.5
+						if j > 0: fx.still((q + old) * 0.5, (old - q) * 1.7, 0.105 * thin + 0.015, Color(col if i else two, 0.45 + 0.55 * thin), frame)          # long enough to lie over each other: one crescent, not a chain
+						old = q
 			"iron":                                # a bent shield in front of his chest and sparks where his feet strike the ground
 				for i in 5: var a := lerpf(-1.05, 1.05, i / 4.0); var o := (f * cos(a) + r * sin(a)) * 0.68 * hs; fx.still(at + o + Vector3(0, (0.95 - 0.06 * absf(a)) * hs, 0), Vector3(0, 0.50 * hs * (1.0 - 0.30 * absf(a)), 0), 0.17, Color(col if i % 2 == 0 else Color.WHITE, 0.80 + 0.15 * sin(t * 6.0 + i)), frame)
 				if down >= 0 and sp > 1.2: _sparks(sole, 7, Vector3.UP * 0.5)
