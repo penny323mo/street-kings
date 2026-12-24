@@ -60,12 +60,24 @@ func think(m: FbSim, intents: Array, skip := []) -> void:
 		if m.tick > q.err_to: q.err = Vector2(rng.randfn(), rng.randfn()) * q.L.err; q.err_to = m.tick + rng.randi_range(40, 90)
 		if p.out > 0: _go(p, it, Vector2(clampf(p.pos.x, -9.0, 9.0), signf(p.pos.y + 0.01) * 6.9), 0.5, false); continue
 		if p.act in [A.FALL, A.GETUP, A.STUMBLE, A.SLIDE]: continue
+		if FbUlt.ready(p) and rng.randf() < 0.01 + 0.10 * q.L.trick and _moment(m, p): it.ult = true
 		if m.owner == p.id: FbAttack.ball(self, m, q, p, it)
 		elif m.owner < 0 and not m.shot.is_empty() and m.players[m.shot.by].team != p.team and m.last_touch == m.shot.by and m.tick - m.shot.tick >= 6 + int(q.L.react * 0.55) and FbDefence.save(self, m, p, it): pass
 		elif m.owner < 0 and _mine(m, p): FbAttack.meet(self, m, q, p, it)
 		elif opening and _keeper(m, p): FbDefence.play(self, m, q, p, it, true)
 		elif q.sees == p.team: FbAttack.support(self, m, q, p, it)
 		else: FbDefence.play(self, m, q, p, it)
+
+## Is this a moment in which his signature move is worth something?
+func _moment(m: FbSim, p: FbPlayer) -> bool:
+	var mine := m.owner == p.id; var b := m.ball.flat(); var goal := FbPitch.goal(p.team)
+	match p.data.fb.ult as String:
+		"phantom": return mine and room(m, p.team, p.pos) < 3.5 and b.distance_to(goal) < 18.0
+		"bend", "quake": return mine and b.distance_to(goal) < 12.0
+		"iron": return side == 1 - p.team and p.pos.distance_to(b) < 4.5
+		"sky": return side == p.team and not mine
+		"tide": return mine
+	return false
 
 ## What can be seen by everybody: who has the ball, how long each man needs to it, and from that the jobs.
 func _read(m: FbSim) -> void:
@@ -159,7 +171,7 @@ static func goalside(m: FbSim, p: FbPlayer, c: FbPlayer) -> int:
 static func chance(m: FbSim, p: FbPlayer, at: Vector2, power := 0.6, eye := Vector2.ZERO, wait := 0.0, heel := false) -> Dictionary:          # wait: seconds until his foot is at the ball, the others use them; heel: he has his back to the goal and can only use the heel
 	var g := FbPitch.goal_x(p.team); var x := absf(g - at.x); if x < 0.4: return {"p": 0.0, "aim": Vector2(g, 0)}
 	var sk: float = p.r.finishing * 0.6 + p.r.shooting * 0.4; var l0 := at.distance_to(Vector2(g, 0)); var near := room(m, p.team, at)
-	var sd := deg_to_rad(lerpf(FbKick.WILD[0], FbKick.WILD[1], sk) * (1.0 + 0.7 * clampf((2.1 - near) / 1.4, 0.0, 1.0)) * (1.25 + maxf(power - 0.75, 0.0) * 1.3) * (2.4 if heel else 1.0)); var v := 8.5 if heel else lerpf(12.0, lerpf(20.0, 29.0, p.r.shooting), power) * 0.93
+	var sd := deg_to_rad(lerpf(FbKick.WILD[0], FbKick.WILD[1], sk) * (1.0 + 0.7 * clampf((2.1 - near) / 1.4, 0.0, 1.0)) * (1.25 + maxf(power - 0.75, 0.0) * 1.3) * (2.4 if heel else 1.0) * FbUlt.stray(p, A.SHOT)); var v := 8.5 if heel else lerpf(12.0, lerpf(20.0, 29.0, p.r.shooting), power) * 0.93
 	var best := {"p": 0.0, "aim": Vector2(g, 0)}; var s := signf(g)
 	for i in 7:
 		var z := lerpf(-1.05, 1.05, i / 6.0); var to := Vector2(g, z); var d := to - at; var l := d.length(); var a := (Vector2(g, -FbPitch.GOAL_W * 0.5 + 0.12) - at).angle_to(d) * s; var b := d.angle_to(Vector2(g, FbPitch.GOAL_W * 0.5 - 0.12) - at) * s
@@ -173,15 +185,18 @@ static func chance(m: FbSim, p: FbPlayer, at: Vector2, power := 0.6, eye := Vect
 	return best
 
 # ---- after a goal ----
-## The scorer runs to the fence, his friends to him, the others walk back to their places.
+## The scorer runs towards the fence, stops and celebrates, his friends come to him, the others walk back to their places.
+const PARTY_RUN := 28                        # ticks after the goal in which he runs; about a quarter of a second later he stands
+const PARTY_TO := 142                        # and until then he stays
 func _after_goal(m: FbSim, q: Mind, p: FbPlayer, it: FbIntent) -> void:
 	if p.out > 0 or p.act in [A.FALL, A.GETUP]: return
 	var t := 1 - m.starts; var by := m.last_touch if m.last_touch >= 0 and m.players[m.last_touch].team == t else -1
 	for o in m.players: if o.act == A.CELEBRATE: by = o.id
-	if p.team == t and by >= 0 and m.phase_t < 130:
+	if p.team == t and by >= 0 and m.phase_t < PARTY_TO:
 		var s := m.players[by]; var corner := Vector2(FbPitch.goal_x(t) * 0.72, signf(s.pos.y + 0.01) * 6.6)
-		if p.id == by: _go(p, it, corner, 0.6, m.phase_t < 70)
-		elif m.phase_t > 14 + 5 * p.id: _go(p, it, s.pos + (p.pos - s.pos).normalized() * 1.1, 0.5, true)
+		if p.id == by:
+			if m.phase_t < PARTY_RUN: _go(p, it, corner, 0.6, true)          # a few steps, then he stops and lets them come: that is the moment the picture shows
+		elif m.phase_t > 14 + 5 * p.id: _go(p, it, s.pos + (p.pos - s.pos).normalized() * 1.5, 0.5, p.pos.distance_to(s.pos) > 4.0)
 	elif m.phase_t > 30 + 9 * p.id: _go(p, it, Vector2(-FbPitch.ahead(p.team) * (4.0 + 1.5 * (p.id % 3)), (p.id % 3 - 1) * 3.0), 0.5); it.move *= 0.55
 
 # ---- legs ----

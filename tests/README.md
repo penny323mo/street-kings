@@ -47,7 +47,7 @@
 | `world_flow.gd` | 澳門地圖在遊戲內的整個流程（CR-050）：選單、揀角色、地圖、比賽、結果、返回地圖、每名角色各自的進度、舊存檔和損壞的存檔 |
 | `world_map.gd`、`world_places.gd`、`world_text.gd` | 地圖的走法和按鈕、十二個地點的資料、兩種語言的文字和位置 |
 | `fb_flow.gd` | 足球在遊戲內的整個流程：選單、比賽、暫停、結果、再玩、由地圖開始、之後的籃球不受影響、觸控按鈕 |
-| `fb_physics.gd`、`fb_play.gd`、`fb_skill.gd`、`fb_match.gd` | 足球的球、控球和射門、花式、電腦對電腦的整場比賽 |
+| `fb_physics.gd`、`fb_play.gd`、`fb_skill.gd`、`fb_ults.gd`、`fb_match.gd` | 足球的球、控球和射門、花式、六個大招的實際效果、電腦對電腦的整場比賽 |
 | `fb_human.gd` | 有替身玩家的足球比賽：觸球次數、叫波、每級難度的分別、開波 |
 | `fb_cam.gd`、`fb_load.gd`、`fb_stage.gd` | 足球的鏡頭、畫面負擔、球場 |
 | `fb_anim.gd`、`fb_anim_goals.gd`、`fb_anim_receiver.gd`、`fb_anim_ults.gd` | 足球動作：腳有沒有真的碰到球、站穩、關節；入球慶祝；傳球標記就是接球的人；六個大招各有外觀 |

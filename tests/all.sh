@@ -26,6 +26,7 @@ for n in 1 2 3; do part fbhuman$n "$G" --headless --path game -s ../tests/fb_hum
 part fbcam     "$G" --headless --path game -s ../tests/fb_cam.gd
 part fbanimult "$G" --headless --path game -s ../tests/fb_anim_ults.gd
 part fbanimrec "$G" --headless --path game -s ../tests/fb_anim_receiver.gd -- matches=5
+part fbults    "$G" --headless --path game -s ../tests/fb_ults.gd
 part fbskill   "$G" --headless --path game -s ../tests/fb_skill.gd
 part fbanimgoal "$G" --headless --path game -s ../tests/fb_anim.gd -- scenes=res://../tests/fb_anim_goals.gd
 part fbanim    "$G" --headless --path game -s ../tests/fb_anim.gd -- seconds=40
