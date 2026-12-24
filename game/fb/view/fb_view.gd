@@ -66,9 +66,13 @@ var goal_t := 9.0
 var scorer := -1
 
 func _process(dt: float) -> void: if run != null and not run.before.is_empty(): draw(dt)
+var held := -1                               # the tick at which the picture stands or stood last
+var shown := 0.0                             # time of the match in the last picture, s
 ## One picture. Tests call it themselves.
 func draw(dt: float) -> void:
-	var a: float = run.alpha(); var sim: FbSim = run.sim; var bp: Vector3 = run.ball_at(a); clock += dt; goal_t += dt; var still: bool = run.hold > 0; var bt := dt * (0.04 if still else 1.0)          # the picture stands for a few frames on a hard contact, the men with it
+	var sim: FbSim = run.sim; if run.hold > 0: held = sim.tick
+	var still := sim.tick == held; var a: float = 1.0 if still else run.alpha(); var bp: Vector3 = run.ball_at(a); clock += dt; goal_t += dt          # the picture stands for a few frames on a hard contact: men, joints and ball all at the end of that tick, until the next one
+	var at_t := FbMoments.time(sim, a); var bt := maxf(minf(at_t - shown, FbPitch.TICK), dt * 0.04) if still else dt; shown = at_t
 	for i in chars.size():
 		var p := sim.players[i]; var at: Vector3 = run.pos_of(i, a); var f: float = run.face_of(i, a); chars[i].position = at; chars[i].rotation.y = f; anims[i].show(sim, p, at, f, bp, a, bt)
 	Animator.make_room(anims, puppets, bt); moments.tape.take(FbMoments.time(sim, a), bp, sim, chars, anims)

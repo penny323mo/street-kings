@@ -4,8 +4,9 @@ extends SceneTree
 ##   G1 a goal has three pictures, each at least 0.25 s: net, last touch, cheer; the replay begins before the touch and goes on until after the line
 ##   G2 from the line to the next kick-off 3.0 s of real time at most
 ##   G3 a tap ends it at once, one in the first 0.35 s does not; the match goes on exactly as without it
-##   G4 all six at all four pitches, and every goal of the matches: the scorer from head to foot in the picture 95 % of his cheer, somebody before him 15 % at most
+##   G4 all six at all four pitches, and every goal of the matches: the scorer from his raised hands to his feet in the picture 95 % of his cheer, somebody before him 15 % at most
 ##   G5 the replay is what was drawn: foot and ball within 1 cm
+##   G6 a goal that ends the match, watched or tapped away: the match camera is back as it was, with its own angle of view, and the effects are seen
 ##   P1 in open play nothing is cut and nothing jumps: camera 24 m/s at most, ball and own man in the picture 99 %, clear of the thumbs 97 %
 ##   P2 slow motion 0.35 s at most, a stop of 5 pictures at most, 4 for a tackle
 ##   P3 with the shaking switched off the camera does not come nearer
@@ -32,8 +33,8 @@ class Show extends RefCounted:
 		var l := view.cam.transform.affine_inverse() * q; var th := tan(deg_to_rad(view.cam.fov * 0.5)); return Vector2(l.x / (-l.z * th * SIZE.x / SIZE.y), l.y / (-l.z * th)) if l.z < -0.1 else Vector2(9, 9)
 	func done() -> void:
 		view.free(); run.free(); if stage: stage.free()
-static func match_(seed_: int) -> Node:
-	var L := Roster.LIST; var r: Node = load("res://fb/app/fb_runner.gd").new(); r.start([L[0], L[3], L[5]], [L[1], L[2], L[4]], [3, 3, 3, 3, 3, 3], seed_, {}); return r
+static func match_(seed_: int, opts := {}) -> Node:
+	var L := Roster.LIST; var r: Node = load("res://fb/app/fb_runner.gd").new(); r.start([L[0], L[3], L[5]], [L[1], L[2], L[4]], [3, 3, 3, 3, 3, 3], seed_, opts); return r
 static func state(sim: FbSim) -> String:
 	var s := "%d %s %s %d" % [sim.tick, sim.score, sim.ball.pos, sim.owner]
 	for p in sim.players: s += " %s %.5f %d" % [p.pos, p.face, p.act]
@@ -48,7 +49,7 @@ func _go() -> void:
 		elif x.begins_with("cheers="): cheers = x.ends_with("1")
 		elif x == "why": why = true
 	for s: String in seeds: _match_of(int(s))
-	_seen("goals of the matches", goals.size()); _goals(); _plays(); _skip(int(seeds[0]))
+	_seen("goals of the matches", goals.size()); _goals(); _plays(); _skip(int(seeds[0])); _last(int(seeds[0]))
 	if cheers: _cheers()
 	print("fb_moments: %d failed" % bad); quit(1 if bad else 0)
 
@@ -131,9 +132,25 @@ func _skip(sd: int) -> void:
 		same = same and state(show.run.sim) == want; show.done()
 	ok(early and gone and home and same, "G3 a tap ends it", "too early a tap is refused: %s, kick-off at once: %s, camera back in the middle: %s, the match is the same 7 s later: %s" % [early, gone, home, same])
 
+## The first goal is enough here: it is over with the celebration.
+func _last(sd: int) -> void:
+	var said := []; var all := true
+	for tap: float in [-1.0, 0.6, 1.7]:
+		var r := match_(sd, {"target": 1}); var hit := [0]; r.happened.connect(func(e: Dictionary) -> void: if e.type == "GOAL" and hit[0] == 0: hit[0] = r.sim.tick)
+		while hit[0] == 0: r.tick()
+		r.free(); var show := Show.new(self, match_(sd, {"target": 1})); var t := 0.0; var tapped := false; var away := false
+		while show.run.sim.tick < int(hit[0]) - 125: show.run.tick(); show.run.hold = 0
+		while show.run.sim.phase != FbSim.Phase.GOAL: show.frame()
+		while show.run.sim.phase == FbSim.Phase.GOAL and t < 6.0:
+			if tap > 0.0 and t >= tap and not tapped: tapped = true; show.view.skip(); continue
+			show.frame(); t += DT; away = away or show.view.moments.away()
+		show.frame(); var v := show.view; var good: bool = away and show.run.sim.phase == FbSim.Phase.OVER and t <= 3.0 and absf(v.cam.fov - FbCamera.FOV) < 0.01 and v.fx.visible and v.moments.s == FbMoments.S.NONE and v.cam.position.y > 4.0
+		all = all and good; said.append("%s: over after %.2f s, angle %.0f, camera %.1f m up, effects %s" % ["watched" if tap < 0.0 else "tap at %.1f s" % tap, t, v.cam.fov, v.cam.position.y, v.fx.visible]); show.done()
+	ok(all, "G6 the goal that ends the match", "; ".join(said))
+
 var seen := {}                               # goal -> [pictures, he is whole in it, somebody is before him]
 func _see(show: Show, name_: String) -> void:
-	var v := show.view; var i := v.moments.man; var q := v.anims[i]; var r: Array = seen.get_or_add(name_, [0, 0, 0]); var pts := [show.on_screen(q.gp[4] + Vector3.UP * 0.24), show.on_screen(foot(v.chars[i], 0)), show.on_screen(foot(v.chars[i], 1))]
+	var v := show.view; var i := v.moments.man; var q := v.anims[i]; var r: Array = seen.get_or_add(name_, [0, 0, 0]); var pts := [show.on_screen(q.gp[4] + Vector3.UP * 0.24), show.on_screen(foot(v.chars[i], 0)), show.on_screen(foot(v.chars[i], 1)), show.on_screen(q.gp[8] + Vector3.UP * 0.15), show.on_screen(q.gp[12] + Vector3.UP * 0.15)]
 	r[0] += 1; r[1] += int(pts.all(func(p: Vector2) -> bool: return absf(p.x) < 0.98 and absf(p.y) < 0.98)); r[2] += int(_covered(v, i) > 0.5)
 func _seen(what: String, n: int) -> void:
 	var least := 1.0; var worst := 0.0; var a := "-"; var b := "-"; var enough := true

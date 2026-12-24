@@ -92,10 +92,11 @@ func step(ball: Vector3, ball_v: Vector3, me: Vector3, me_v: Vector3, seen: Arra
 	if follow >= 0: want = me + Vector3(0, 0.9, 0); far_ = 7.6
 	want = _keep(want, far_, asp)
 	if follow < 0:
-		var bv := (Vector3(ball_v.x, 0, ball_v.z) * AHEAD).limit_length(2.4); var mv := Vector3(me_v.x, 0, me_v.z) * AHEAD
+		var bv := (Vector3(ball_v.x, 0, ball_v.z) * AHEAD).limit_length(2.4); if ball.y > 0.4: bv.y = clampf(maxf(ball.y + ball_v.y * AHEAD - 4.9 * AHEAD * AHEAD, 0.11) - ball.y, -1.4, 1.0)          # a ball that drops is behind the thumbs before the picture has followed
+		var mv := Vector3(me_v.x, 0, me_v.z) * AHEAD
 		var both: Array = [[ball, ball + bv], [me, me + Vector3.UP * TALL, me + mv, me + mv + Vector3.UP * TALL]] if own else [[ball, ball + bv]]
 		var got := _frame(want, far_, asp, both)
-		if not got[2] and own: got = _frame(want, far_, asp, [[ball, ball + bv]])          # the two do not fit: the ball stays, the overlay shows where his man is
+		if not got[2] and own: var mid := _keep((ball + me) * 0.5 + Vector3(0, 0.6, 0), FARTHEST, asp); var both_ends := absf((me - ball).dot(b.x)) < FARTHEST * th * asp * 1.90; got = _frame(mid if both_ends else want, FARTHEST if both_ends else far_, asp, [[ball, ball + bv]])          # the two do not fit: the ball stays. As long as both are in the picture from as far as it goes it remains there, or it would go in and out from tick to tick; further apart than that the overlay shows where his man is
 		fits = got[2]; want = got[0]; far_ = got[1]
 	var kick := push * smoothstep(0.0, 0.50, push_t) * (1.0 - smoothstep(0.75, 1.65, push_t)) * clampf(shake_scale, 0.0, 1.0)
 	look = {"at": want, "dist": far_}
