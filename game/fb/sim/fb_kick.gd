@@ -4,12 +4,13 @@ extends RefCounted
 const A := FbPlayer.Act
 const G := FbPitch.G
 const FULL := 34                             # ticks of holding SHOOT for full power
+const WILD := [6.4, 2.2]                     # degrees a shot strays, worst and best shooter, with nothing against him
 const TURN := 2.05                           # rad: a kick further round than this goes with the heel
 const FOLLOW := {A.PASS: 9, A.SHOT: 16, A.CHIP: 13, A.VOLLEY: 18, A.HEADER: 12, A.BICYCLE: 40, A.BACKHEEL: 9}
 
 ## Buttons. SHOOT fills the bar while it is held and kicks on release, PASS goes at once and gets its weight from how long it is held during the swing.
 static func buttons(m: FbSim, p: FbPlayer) -> void:
-	var mine := m.owner == p.id or m.coming(p)
+	var mine := m.owner == p.id or m.coming(p) or _near(m, p)
 	if p.it.shoot and mine: p.charge = minf(p.charge + 1.0 / FULL, 1.2)
 	elif p.it.shoot and p.charge > 0.0 and m.owner >= 0 and m.players[m.owner].team != p.team: p.charge = 0.0          # it was taken off him
 	elif not p.it.shoot:
@@ -23,6 +24,8 @@ static func buttons(m: FbSim, p: FbPlayer) -> void:
 	if p.kick.left <= 0 or not mine: p.kick = {}; return
 	if p.act == A.NONE or (p.act == A.TRAP and p.t > p.info.hit): begin(m, p)
 
+## A free ball close by: whoever asks for it may strike it first time.
+static func _near(m: FbSim, p: FbPlayer) -> bool: var b := m.ball_at(m.tick + 14); return m.owner < 0 and p.out <= 0 and m.passing.is_empty() and p.pos.distance_to(Vector2(b.x, b.z)) < 3.4
 static func aim_of(m: FbSim, p: FbPlayer) -> Vector2:
 	if p.kick.k == "pass":
 		if not p.kick.has("mate"): p.kick["mate"] = choose(m, p, p.kick.aim, p.kick.to, p.kick.kind)
@@ -177,7 +180,7 @@ static func _shot(m: FbSim, p: FbPlayer) -> void:
 	var i := p.info; var from := m.ball.pos; var a := p.act; var tech: float = p.r.technique; var power := clampf(i.power, 0.0, 1.2)
 	var d := shot_dir(m, p, i.aim if i.aim.length() > 0.3 else p.fwd()); var x := absf(FbPitch.goal_x(p.team) - from.x) / maxf(absf(d.x), 0.2); var at_goal := d.x * FbPitch.ahead(p.team) > 0.15
 	var far := clampf(x, 1.0, 22.0); var v := lerpf(12.0, lerpf(20.0, 29.0, p.r.shooting), minf(power, 1.0)); var high := lerpf(0.25, 1.25, clampf((power - 0.25) / 0.65, 0.0, 1.0)); var skill: float = p.r.finishing * 0.6 + p.r.shooting * 0.4
-	var wild := lerpf(4.8, 1.5, skill) * (1.0 + maxf(power - 0.75, 0.0) * 1.3); var spin := Vector3.ZERO; var sq := Vector3(d.y, 0, -d.x)          # sq: axis of top spin
+	var wild := lerpf(WILD[0], WILD[1], skill) * (1.0 + maxf(power - 0.75, 0.0) * 1.3); var spin := Vector3.ZERO; var sq := Vector3(d.y, 0, -d.x)          # sq: axis of top spin
 	if power > 1.0: high += (power - 1.0) * 5.0          # held too long: he gets under it
 	match a:
 		A.CHIP: v = 0.0; high = 1.15; wild *= 0.9

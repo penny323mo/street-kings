@@ -40,7 +40,7 @@ static func find(m: FbSim, p: FbPlayer, dir: Vector2, k0: int, k1: int, high := 
 # ---- the man on the ball ----
 static func dribble(m: FbSim, p: FbPlayer) -> void:
 	var sv := p.it.move * p.top(true); var nt := p.next_touch; var go := sv.normalized() if sv.length() > 0.3 else Vector2.ZERO
-	if p.it.shield: sv = _guard(m, p, sv)
+	p.guard = p.it.shield; if p.it.shield: sv = _guard(m, p, sv)
 	if nt.is_empty() or nt.path != m.path_no or nt.tick < m.tick:
 		var b := m.ball.flat_vel().length()
 		if go == Vector2.ZERO and b < 0.6 and m.ball.flat().distance_to(p.pos) < FbPlayer.REACH: p.want = Vector2.ZERO; p.next_touch = {}; p.spot = {}; return          # it lies at his feet
@@ -85,8 +85,10 @@ static func touch(m: FbSim, p: FbPlayer) -> void:
 	send_on(m, p, f, 0.0)
 
 ## err: how much of a first touch went wrong (0 for a touch of a running dribble).
-static func send_on(m: FbSim, p: FbPlayer, f: int, err: float) -> void:
+## out: the speed he wants after it, if not what the stick says (the last touch of a skill move).
+static func send_on(m: FbSim, p: FbPlayer, f: int, err: float, out := Vector2.ZERO) -> void:
 	var sv := p.it.move * p.top(true); if p.it.shield: sv = _guard(m, p, sv)
+	if out != Vector2.ZERO: sv = out
 	var go := sv.normalized() if sv.length() > 0.3 else Vector2.ZERO; var fast := p.it.sprint and sv.length() > p.vmax * 0.75
 	var press := m.pressure(p)
 	if go == Vector2.ZERO:                                     # he stops it
@@ -131,7 +133,7 @@ static func send(ball: FbBall, to: Vector2, ticks: int) -> void:
 # ---- a ball that is nobody's, or on its way ----
 ## May he go for it now? Never through a man who has it at his feet.
 static func open(m: FbSim, p: FbPlayer) -> bool:
-	if m.tick < p.lock or m.tick < p.aware or p.out > 0 or (m.only >= 0 and m.only != p.team): return false
+	if m.tick < p.lock or m.tick < p.aware or p.out > 0 or p.fooled > 0 or (m.only >= 0 and m.only != p.team): return false
 	if m.circle == p.team and p.it.move.length() < 0.2 and p.kick.is_empty(): return false          # a kick-off waits until he wants it
 	if m.owner < 0: return true
 	var o := m.players[m.owner]

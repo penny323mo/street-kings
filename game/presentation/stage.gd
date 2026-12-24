@@ -2,9 +2,9 @@ class_name Stage
 extends Node3D
 ## Court surface, light and the baked surroundings of one court (tools/pipeline/env.py).
 const COURTS := {
-	"macau": {"net": 0.42, "bloom": 0.0, "rim": Color("ffcf8a"), "name": "塔石球場", "sub": "荷蘭園黃昏", "sun": Color("ffe2bd"), "energy": 1.0, "top": Color("4f7db8"), "mid": Color("e9b59a"), "low": Color("ffdca6"), "cloud": Color("ffe0c6"), "lit": Color("fff0d8"), "shade": Color("7d749c"), "stars": 0.0, "ground": "paving", "gloss": 0.30, "wet": 0.0},
-	"harbor": {"net": 0.38, "bloom": 0.90, "rim": Color("7fd0ff"), "name": "西灣湖波地", "sub": "湖畔夜場", "sun": Color("e8f0ff"), "energy": 0.95, "top": Color("0a2142"), "mid": Color("17456b"), "low": Color("5c7488"), "cloud": Color("2a5478"), "lit": Color("e2ecff"), "shade": Color("5a6aa0"), "stars": 0.8, "ground": "deck", "gloss": 0.55, "wet": 0.34},
-	"rooftop": {"net": 0.42, "bloom": 0.0, "rim": Color("fff0c8"), "name": "松山天台", "sub": "燈塔清晨", "sun": Color("fff6e4"), "energy": 1.05, "top": Color("3f8fd0"), "mid": Color("9fd4ea"), "low": Color("fff0cf"), "cloud": Color("ffffff"), "lit": Color("fffaf0"), "shade": Color("8f9cc0"), "stars": 0.0, "ground": "tiles", "gloss": 0.26, "wet": 0.0}}
+	"macau": {"haze": Vector3(34, 45, 0.30), "air": Color("f3c49c"), "net": 0.42, "bloom": 0.0, "rim": Color("ffcf8a"), "name": "塔石球場", "sub": "荷蘭園黃昏", "sun": Color("ffe2bd"), "energy": 1.0, "top": Color("4f7db8"), "mid": Color("e9b59a"), "low": Color("ffdca6"), "cloud": Color("ffe0c6"), "lit": Color("fff0d8"), "shade": Color("7d749c"), "stars": 0.0, "ground": "paving", "gloss": 0.30, "wet": 0.0},
+	"harbor": {"haze": Vector3(30, 60, 0.5), "air": Color("2b5f86"), "net": 0.38, "bloom": 0.90, "rim": Color("7fd0ff"), "name": "西灣湖波地", "sub": "湖畔夜場", "sun": Color("e8f0ff"), "energy": 0.95, "top": Color("0a2142"), "mid": Color("17456b"), "low": Color("5c7488"), "cloud": Color("2a5478"), "lit": Color("e2ecff"), "shade": Color("5a6aa0"), "stars": 0.8, "ground": "deck", "gloss": 0.55, "wet": 0.34},
+	"rooftop": {"haze": Vector3(24, 42, 0.66), "air": Color("ffdca4"), "warm": Vector3(1.07, 0.99, 0.86), "net": 0.42, "bloom": 0.0, "rim": Color("ffd98f"), "name": "松山天台", "sub": "燈塔清晨", "sun": Color("ffecc4"), "energy": 1.05, "top": Color("5a93c4"), "mid": Color("efcdb4"), "low": Color("ffdb96"), "cloud": Color("fff0d4"), "lit": Color("fff1d8"), "shade": Color("948fb8"), "stars": 0.0, "ground": "tiles", "gloss": 0.26, "wet": 0.0}}
 static var now := "macau"                                  # the court that was built last; the hoop dresses for it
 static func pano(id: String) -> Texture2D: return load("res://assets/env/pano_%s.jpg" % id)
 var crowd_mat: ShaderMaterial
@@ -62,7 +62,7 @@ func build(id := "macau") -> Stage:
 	var f := _inst(pl, _sm("ground", g.merged({"tex": load("res://assets/env/court_%s.jpg" % id), "gloss": C.gloss, "wet": C.wet}))); f.position = Vector3(0, 0, 4.2)
 	var s := SphereMesh.new(); s.radius = 110; s.height = 220; s.radial_segments = 32; s.rings = 16; var sky := _inst(s, _sm("sky", {"top": C.top, "mid": C.mid, "low": C.low, "cloud": C.cloud, "stars": C.stars})); sky.position.y = -4.0; (sky.material_override as Material).render_priority = -10
 	var m := _mesh("res://assets/env/%s.stg" % id)
-	var walls := _sm("env", {"detail": load("res://assets/env/detail.png")}); _inst(m.solid, walls); back = _inst(m.back, walls); process_priority = 10          # after the camera has moved
+	var walls := _sm("env", {"detail": load("res://assets/env/detail.png"), "air": C.air, "haze": C.haze, "lamps": float(C.stars > 0.0), "warm": C.get("warm", Vector3.ONE)}); _inst(m.solid, walls); back = _inst(m.back, walls); process_priority = 10          # after the camera has moved
 	crowd_mat = _sm("crowd", {"folk": load("res://assets/env/folk.png"), "lit": C.lit, "shade": C.shade, "rim_col": C.rim}); live_mat = _sm("live"); spots = m.spots
 	crowd_ix = m.get("crowd_lo", PackedInt32Array()); add_to_group("stage")
 	for k: Array in [["crowd", crowd_mat], ["live", live_mat]]:

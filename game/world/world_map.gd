@@ -300,7 +300,7 @@ func _card() -> void:
 	if walk and Places.has_street(look): list.append([Wx.s("card.walk"), Wx.s("card.walk_sub"), Kit.ORANGE.darkened(0.25), func() -> void: explore.emit(look, who)])
 	for i in range(P.sports.size() - 1, -1, -1):
 		var sp: String = P.sports[i]; if not Places.built(look, sp): continue
-		if Journey.king_ready(d, look, sp): list.append([Wx.s("card.king", [Roster.title(Places.rivals(look, sp, [who]).king)]), Wx.s("card.king_sub", [Tx.s("level." + str(Places.rivals(look, sp, [who]).level)), Journey.CROWN]), Kit.RED.darkened(0.12), func() -> void: play.emit(Journey.cfg(d, look, sp, true))])
+		if Journey.king_ready(d, look, sp): list.append([Wx.s("card.king", [Roster.title(Places.rivals(look, sp, [who]).king), Wx.s("sport." + sp)]), Wx.s("card.king_sub", [Tx.s("level." + str(Places.rivals(look, sp, [who]).level)), Journey.CROWN]), Kit.RED.darkened(0.12), func() -> void: play.emit(Journey.cfg(d, look, sp, true))])
 		var c := Journey.cfg(d, look, sp); list.append([Wx.s("card.play", [Wx.s("sport." + sp)]), Wx.brings(d, c), Kit.TEAL.darkened(0.18), func() -> void: play.emit(Journey.cfg(d, look, sp))])
 	var h := 78.0 if list.size() < 5 else 66.0
 	for e: Array in list: y -= h; _btn(e[0], y, h - 8.0, e[1], e[2], e[3], here); y -= 2.0

@@ -9,6 +9,8 @@ PLAIN, PLASTER, LEAVES, SHEET, TILE = range(5)                       # channels 
 def measures():
     t = open(D + '/../../game/fb/sim/fb_pitch.gd', encoding='utf8').read(); return {k: float(v) for k, v in re.findall(r'^const (HALF_L|HALF_W|GOAL_W|GOAL_H|GOAL_D|POST|BOARD_H|CAGE_H|R) := ([\d.]+)', t, re.M)}
 M = measures(); HL, HW, GW, GH, GD, BH, CH = (M[k] for k in ('HALF_L', 'HALF_W', 'GOAL_W', 'GOAL_H', 'GOAL_D', 'BOARD_H', 'CAGE_H'))
+def key(id_):                                                         # where the light of a pitch comes from: read from FbStage as well, so walls, painted shadows and players have one sun
+    t = open(D + '/../../game/fb/view/stage/fb_stage.gd', encoding='utf8').read(); t = t[t.index(f'"{id_}": {{"name"'):]; t = t[:t.index('"steel"')]; k = re.search(r'"key": Vector3\(([^)]*)\)', t); v = np.array([float(x) for x in k[1].split(',')]) if k else np.array(E.SUN, 'f8'); return v / np.linalg.norm(v)
 EDGE = 2.0                                                           # the floor picture goes that far beyond the boards; FbStage.EDGE is the same number and tests/fb_stage.gd compares them
 font = lambda s, w=800: (lambda f: (f.set_variation_by_axes([w]), f)[1])(ImageFont.truetype(E.FONT, s))
 def noise(shape, p, seed, lo=1., sx=1., sy=1.):                      # smooth noise with mean 0 and deviation 1; a larger p is softer
@@ -23,11 +25,24 @@ def wire(F, a, b, c, d, col, kind, uv): k = len(F.v); m, F.mat = F.mat, kind; F.
 def cable(F, a, b, r=.012, col=(.10, .11, .13), sag=.0, n=1):         # a wire through the air: a ribbon that stands upright, the shader draws the line in its middle
     a, b = np.array(a, 'f4'), np.array(b, 'f4'); at = lambda t: a + (b - a) * t - np.array([0, sag * 4 * t * (1 - t), 0]); w = .16
     for i in range(n): p, q = at(i / n), at((i + 1) / n); wire(F, p - [0, w, 0], q - [0, w, 0], q + [0, w, 0], p + [0, w, 0], col, LINE, [(r, -w), (r, -w), (r, w), (r, w)])
+def chalk(F, a, b, r=.05, col=(.97, .95, .89), y=.012):              # a painted line on ground that lies outside the pitch
+    a, b = np.array([a[0], y, a[1]], 'f4'), np.array([b[0], y, b[1]], 'f4'); d = (b - a) / np.linalg.norm(b - a); w = np.array([d[2], 0, -d[0]], 'f4') * .22; wire(F, a - w, b - w, b + w, a + w, np.array(col), LINE, [(r, -.22), (r, -.22), (r, .22), (r, .22)])
+def rod(F, a, b, r, col, side=(0, 0, 1)):                             # a thin steel bar that lies in a plane; side: where that plane looks to
+    a, b = np.array(a, 'f4'), np.array(b, 'f4'); w = np.cross(np.array(side, 'f4'), b - a); w = w / np.linalg.norm(w) * .12; wire(F, a - w, b - w, b + w, a + w, col, LINE, [(r, -.12), (r, -.12), (r, .12), (r, .12)])
 
 def write(id_, surf, sg, spots, note=None):
     os.makedirs(OUT, exist_ok=True); a = np.asarray(sg.im)[..., 3]; used = min(2048, int(np.ceil((np.argwhere(a.any(1)).max() + 1) / 64) * 64)); surf['signs']['uv'] = surf['signs']['uv'] * [1, 2048 / used]; E.write('../fb/' + id_, surf, sg, spots); os.remove(OUT + id_ + '_signs.png'); q = OUT + id_ + '_signs.jpg'; sg.im.crop((0, 0, 1024, used)).convert('RGB').save(q, quality=86); print('signs', used, 'lines', os.path.getsize(q) // 1024, 'KB'); p = OUT + id_ + '.stg'; H, b = E.load(p); H['pitch'] = M; H.update(note or {}); E.save(p, H, b)
-def cull(id_, pics): E.cull('../fb/' + id_, pics)
-def light(base): return dict(sun=E.SUN, glow=.2, shutters=[h('#2f5c48')], arcade=[(.98, .74, .40)], **base)
+def cull(id_, pics):
+    E.cull('../fb/' + id_, pics); tidy(id_)
+def tidy(id_):
+    p = OUT + id_ + '.stg'; H, b = E.load(p); b = bytearray(b); q = H['surfaces'].get('crowd')          # the people are the largest part of the file: 4 mm, one normal in 32 steps and one in 16 are fine enough 20 m away
+    for a, w, g in (('v', 3, 256), ('n', 3, 32), ('x', 4, 128)) if q else ():
+        x = np.frombuffer(b, '<f4', q['nv'] * w, q[a]).reshape(-1, w).copy()
+        if a == 'x': k = x[:, 3].astype('i8'); x[:, 3] = sum((np.clip(np.round((k // d % 128 - 64) / 4) * 4, -60, 60) + 64) * d for d in (16384, 128, 1)); x[:, :3] = np.round(x[:, :3] * g) / g
+        else: x = np.round(x * g) / g
+        y = (x + 0.).astype('<f4').tobytes(); b[q[a]:q[a] + len(y)] = y
+    E.save(p, H, b); print(id_, 'at last', os.path.getsize(p) // 1024, 'KB')
+def light(base): return {**dict(sun=E.SUN, glow=.2, shutters=[h('#2f5c48')], arcade=[(.98, .74, .40)], haze_from=17.), **base}          # haze_from: so many metres from the middle of the pitch the baked haze begins
 def detail():                                                         # one for all pitches. As materials.py: light and dark round a middle grey, 3 m wide, no seam
     import materials as Q
     N = Q.N; y, x = np.mgrid[0:N, 0:N] / N; g = np.random.default_rng(5); n = 30; tone = g.normal(0, 1, (n, n)); u, v = x * n % 1, y * n % 1; joint = np.minimum(np.minimum(u, 1 - u), np.minimum(v, 1 - v))
@@ -75,8 +90,10 @@ def _cast():
     for f in C.values(): f.parts = [(b, b, nb, max(4, nb // 2)) for _, b, _, nb in f.parts]
     folk.store(C, T_ + '.bin'); r = subprocess.run([G, '--headless', '--path', D + '/../../game', '-s', '../tools/pipeline/lod.gd', '--', T_ + '.bin', T_ + '.lod'], capture_output=True, text=True, timeout=120); assert os.path.exists(T_ + '.lod') and 'lod:' in r.stdout, r.stdout + r.stderr
     folk.load_lods(C, T_ + '.lod')
-    for f in C.values(): near = folk.short(f, thin(f, f.lod[0], NEAR_), .45); f.lod = [folk.facing(f, near), folk.facing(f, folk.short(f, thin(f, near, FAR_), .5))]
-    print('people', [tuple(len(t) for t in f.lod) for f in C.values()][:6]); os.remove(T_ + '.bin'); os.remove(T_ + '.lod'); a = np.asarray(folk.atlas(C)).astype(int); b = np.asarray(Image.open(D + '/../../game/assets/env/folk.png').convert('RGBA')).astype(int)
+    import hashlib; K_ = hashlib.sha1(b''.join(f.v.tobytes() + f.lod[0].tobytes() for f in C.values()) + open(__file__, 'rb').read()).hexdigest()[:16]; kept = os.path.join(tempfile.gettempdir(), f'fbthin_{K_}.npz'); Z = dict(np.load(kept)) if os.path.exists(kept) else {}; real = thin          # half a minute of work: kept in the temporary folder until people or this file change
+    def thin_(f, t, want, i=[0]): i[0] += 1; k = str(i[0]); Z[k] = Z[k] if k in Z else real(f, t, want); return Z[k]
+    for f in C.values(): near = folk.short(f, thin_(f, f.lod[0], NEAR_), .45); f.lod = [folk.facing(f, near), folk.facing(f, folk.short(f, thin_(f, near, FAR_), .5))]
+    np.savez(kept, **Z); print('people', [tuple(len(t) for t in f.lod) for f in C.values()][:6]); os.remove(T_ + '.bin'); os.remove(T_ + '.lod'); a = np.asarray(folk.atlas(C)).astype(int); b = np.asarray(Image.open(D + '/../../game/assets/env/folk.png').convert('RGBA')).astype(int)
     assert a.shape == b.shape and np.abs(a - b).mean() < 1.5, f'folk.png is not the picture of these people any more: {a.shape} {b.shape} {np.abs(a - b).mean() if a.shape == b.shape else 0}'; folk.CAST.update(C); return folk.CAST
 folk.ready = _cast
 if __name__ == '__main__': detail()

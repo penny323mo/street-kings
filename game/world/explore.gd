@@ -54,7 +54,8 @@ func setup(who_: String, place_: String, spawn := "", progress := {}) -> Explore
 	m.phase = MatchSim.Phase.LIVE; m.cleared = true; m.owner = -1; m.ball.pos = Vector3(b[0], Court.R, b[1]); BallPlay.set_free(m, MatchSim.B.LOOSE, Vector3.ZERO); m.events.clear(); run.human_input = _fill
 	view = StreetView.new(); view.street = street; add_child(view); view.setup(run); view.ball_skin(SaveGame.data.settings.ball); view.shake_scale = SaveGame.data.settings.shake; view.fx.on = SaveGame.data.settings.fx
 	run.happened.connect(func(e: Dictionary) -> void: stage.event(e)); add_child(input); input.enabled = false; input.me = m.players[0]; input.assist = SaveGame.data.settings.assist; input.offset_ms = SaveGame.data.settings.offset_ms
-	hoop_casts = view.hoop.find_children("*", "MeshInstance3D", true, false).filter(func(m: MeshInstance3D) -> bool: return m.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_ON); _lighten(view.chars[0]); _crew(); _overlay(); var s: Dictionary = d.street.get(place, {}); if spawn != "" or s.is_empty() or not restore(s): var a: Array = street.plan.spawn.get(spawn, street.plan.spawn[""]); _stand(Vector2(a[0], a[1]), a[2], a[2])
+	hoop_casts = view.hoop.find_children("*", "MeshInstance3D", true, false).filter(func(m: MeshInstance3D) -> bool: return m.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_ON); _lighten(view.chars[0]); if d.fit != "own": view.chars[0].body_mat.set_shader_parameter("kit", Journey.kit(d))          # the outfit he has earned; in a match he wears the kit of his team
+	_crew(); _overlay(); var s: Dictionary = d.street.get(place, {}); if spawn != "" or s.is_empty() or not restore(s): var a: Array = street.plan.spawn.get(spawn, street.plan.spawn[""]); _stand(Vector2(a[0], a[1]), a[2], a[2])
 	for g: Dictionary in gangs: _gang_step(g, 0.0)
 	device = "touch" if DisplayServer.is_touchscreen_available() or Main.inst != null and Main.inst.input.device == "touch" else ""; if Main.inst != null: Main.inst.sound.bind(run)
 	return self
@@ -78,7 +79,8 @@ func _crew() -> void:
 		if not street.plan.crew.has(sport): continue
 		var g := {"sport": sport, "offer": Journey.cfg(d, place, sport), "sim": MatchSim.new(), "men": [], "fine": false, "far": 99.0}; var m: MatchSim = g.sim; m.setup(g.offer.away.map(Roster.by_id), [], 5, {"practice": true}); m.owner = -1; m.bstate = MatchSim.B.DEAD; gangs.append(g)
 		for i in m.players.size():
-			var s: Array = street.plan.crew[sport][i]; var c := CharModel.new().build(g.offer.away[i]); add_child(c); c.rim(Stage.COURTS[Stage.now].rim, 0.75); var p := m.players[i]; p.pos = Vector2(s[0], s[1]); p.was = p.pos; p.vel = Vector2.ZERO; p.face = s[2]
+			var s: Array = street.plan.crew[sport][i]; var c := CharModel.new().build(g.offer.away[i]); c.dress(1); add_child(c);          # the kit of the other side: who waits for a game is seen from afar
+			c.rim(Stage.COURTS[Stage.now].rim, 0.75); var p := m.players[i]; p.pos = Vector2(s[0], s[1]); p.was = p.pos; p.vel = Vector2.ZERO; p.face = s[2]
 			var b := MatchView.blob(0.42); add_child(b); b.position = Vector3(s[0], 0.012, s[1]); g.men.append({"model": c, "anim": Animator.new(c), "p": p, "home": float(s[2]), "late": 0.0, "blob": b}); street.add_round(s[0], s[1], 0.34); _lighten(c)
 func gang(sport: String) -> Dictionary:
 	for g: Dictionary in gangs: if g.sport == sport: return g
@@ -193,7 +195,7 @@ func _start(king: bool, sport := "basketball") -> void: _remember(); d.at = plac
 func ask(sport := "basketball") -> void:
 	if sheet != null: return
 	asked = gang(sport); view.talk_yaw = _best_yaw(asked.men.map(func(c: Dictionary) -> Vector2: return c.p.pos)); var L := [[Wx.s("street.yes"), Wx.brings(d, asked.offer), Kit.TEAL.darkened(0.18), _start.bind(false, sport)]]
-	if Journey.king_ready(d, place, sport): var r := Places.rivals(place, sport, [who]); L.append([Wx.s("card.king", [Roster.title(r.king)]), Wx.s("card.king_sub", [Tx.s("level." + str(r.level)), Journey.CROWN]), Kit.RED.darkened(0.12), _start.bind(true, sport)])
+	if Journey.king_ready(d, place, sport): var r := Places.rivals(place, sport, [who]); L.append([Wx.s("card.king", [Roster.title(r.king), Wx.s("sport." + sport)]), Wx.s("card.king_sub", [Tx.s("level." + str(r.level)), Journey.CROWN]), Kit.RED.darkened(0.12), _start.bind(true, sport)])
 	L.append([Wx.s("street.later"), "", Kit.INK, close_sheet]); _sheet(L)
 ## A neighbour says one thing: the story that is due from him, else something of every day.
 func talk(k: String) -> void:

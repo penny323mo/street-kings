@@ -5,6 +5,7 @@ const TRIS := 90000                                       # everything a pitch h
 const DRAWS := 14
 const BYTES := 2411724                                    # 2.3 MB for one pitch: three of them have to fit under the 25 MB of the whole game
 const STG := 2 * 1024 * 1024
+const STRAY := 12                                         # a grain of the jpeg, never a patch: the smallest one that was wrong had 240
 var bad := 0
 func ok(c: bool, t: String) -> void:
 	print("PASS " if c else "FAIL ", t); if not c: bad += 1
@@ -25,7 +26,9 @@ func _pitch(id: String) -> void:
 	var same := true; var now := {"HALF_L": FbPitch.HALF_L, "HALF_W": FbPitch.HALF_W, "GOAL_W": FbPitch.GOAL_W, "GOAL_H": FbPitch.GOAL_H, "GOAL_D": FbPitch.GOAL_D, "POST": FbPitch.POST, "BOARD_H": FbPitch.BOARD_H, "CAGE_H": FbPitch.CAGE_H, "R": FbPitch.R}
 	for k: String in now: if absf(float(P.get(k, -1.0)) - float(now[k])) > 1e-6: same = false; print("     ", k, " ", P.get(k), " in the assets, ", now[k], " in FbPitch")
 	ok(same, "%s: assets were built for the measures in FbPitch" % id)
+	var sn: Array = hd.get("sun", [0, 0, 0]); ok(Vector3(sn[0], sn[1], sn[2]).distance_to(FbStage._key(FbStage.PITCHES[id])) < 0.002, "%s: walls and players have the same sun" % id)
 	var fl := FbStage.tex("floor_%s.jpg" % id); var want := (FbPitch.HALF_L + FbStage.EDGE) / (FbPitch.HALF_W + FbStage.EDGE); ok(absf(float(fl.get_width()) / fl.get_height() - want) < 0.003, "%s: the floor picture has the shape of the floor" % id)
+	_paint(id, fl)
 	# nobody stands on the pitch or in a goal, everybody has a head over the ground
 	var inside := 0; for p: Vector3 in st.spots: if absf(p.x) < FbPitch.HALF_L + 0.2 and absf(p.z) < FbPitch.HALF_W + 0.2 or absf(p.x) < FbPitch.HALF_L + FbPitch.GOAL_D + 0.3 and absf(p.z) < FbPitch.GOAL_W * 0.5 + 0.3 or p.y < 0.7: inside += 1
 	ok(st.spots.size() >= 24 and inside == 0, "%s: %d people, none of them on the pitch or in a goal" % [id, st.spots.size()])
@@ -42,6 +45,27 @@ func _pitch(id: String) -> void:
 	for e: Dictionary in [{"type": "GOAL", "team": 0}, {"type": "WALL"}, {"type": "POST", "v": 9.0}, {"type": "NET", "v": 12.0}, {"type": "WALL", "pos": Vector2(3, 7.5), "v": 9.0}, {"type": "SOMETHING"}, {}]: st.event(e)
 	ok(st.beat >= 0.99, "%s: a goal brings everybody to their feet" % id); st._process(4.0); ok(st.beat < 0.1, "%s: and they sit down again" % id)
 	st.free()
+## The paint of the goal areas ends at their line, on both sides: a patch of it once stuck out into the ground. Read from the picture as it ships. Both paints are measured in the picture (the middle value of many places, so wear does not count).
+## Between the two there is a straight line of mixtures; a pixel has the area's paint when it lies in the far part of that line and close to it. The line of the area itself is drawn by the shader over the border, so its width is left out.
+const AREA := 4.0                                         # "marks" in fb_floor.gdshader and dee() in fb_floor.py
+const LINE := 0.08
+func _paint(id: String, tx: Texture2D) -> void:
+	var im := tx.get_image(); if im.is_compressed(): im.decompress()
+	im.convert(Image.FORMAT_RGB8); var w := im.get_width(); var raw := im.get_data(); var k := w / (2.0 * (FbPitch.HALF_L + FbStage.EDGE)); var ground := [[], [], []]; var area := [[], [], []]; var at := PackedInt32Array(); var where := PackedByteArray()
+	for y in im.get_height(): for x in w:
+		var px := (x + 0.5) / k - FbPitch.HALF_L - FbStage.EDGE; var pz := (y + 0.5) / k - FbPitch.HALF_W - FbStage.EDGE; var band := minf(FbPitch.HALF_L - absf(px), FbPitch.HALF_W - absf(pz)); if band < 1.05 or Vector2(px, pz).length() < FbPitch.CIRCLE + LINE: continue
+		var d := Vector2(FbPitch.HALF_L - absf(px), maxf(absf(pz) - FbPitch.GOAL_W * 0.5, 0.0)).length() - AREA; if absf(d) < LINE: continue
+		var o := (y * w + x) * 3; at.append(o); where.append(int(d < 0.0)); if (x + y * 7) % 23 == 0: for c in 3: (area if d < 0.0 else ground)[c].append(raw[o + c])
+	var g := _middle(ground); var r := _middle(area); var dir := r - g; var l := dir.length(); var out := 0; var inn := 0
+	for i in at.size():
+		var v := Vector3(raw[at[i]], raw[at[i] + 1], raw[at[i] + 2]) - g; var t := v.dot(dir) / (l * l); if (v - dir * t).length() > 0.25 * l: continue
+		if where[i] == 0 and t > 0.62: out += 1
+		if where[i] == 1 and t < 0.38: inn += 1
+	ok(l > 45.0 and out <= STRAY and inn <= STRAY, "%s: the paint of the goal areas ends at their line: %d pixels of it outside, %d of the ground inside, at most %d" % [id, out, inn, STRAY])
+func _middle(l: Array) -> Vector3:
+	var v := Vector3.ZERO
+	for c in 3: l[c].sort(); v[c] = l[c][l[c].size() / 2]
+	return v
 ## A shot into the net, in steps of dt: the farthest any knot went, when it was still again, where the farthest knot was.
 func _shoot(st: FbStage, v: float, dt: float, side := 1.0) -> Dictionary:
 	var g: FbGoal = st.goals[1 if side > 0.0 else 0]; g.off.fill(Vector3.ZERO); g.vel.fill(Vector3.ZERO); g.awake = 0.0; g.last = Vector3.INF; g.spare = 0.0

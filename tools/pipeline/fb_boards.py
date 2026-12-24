@@ -21,7 +21,7 @@ def piece(a, text, x, y, size, seed, c0, c1, line='#1b1a2b', halo='#f6efdc', lat
     d = Image.new('L', (W, H), 0); q = ImageDraw.Draw(d); xs = np.argwhere(body.max(0) > .5).ravel()
     for _ in range(drip):
         k = int(g.choice(xs)); col = np.argwhere(ln[:, k] > .6).ravel()
-        if len(col): b = int(col.max()); e = b + int(g.uniform(14, 60) * s); w = max(2, int(3.4 * s)); q.line([(k, b - 4), (k, e)], fill=255, width=w); q.ellipse([k - w, e - w, k + w, e + w * 1.4], fill=255)
+        if len(col): b = int(col.max()); e = min(b + int(g.uniform(14, 60) * s), (int(y) // PH + 1) * PH - 7); w = max(2, int(3.4 * s)); q.line([(k, b - 4), (k, e)], fill=255, width=w); q.ellipse([k - w, e - w, k + w, e + w * 1.4], fill=255)
     return over(a, rgb(line), np.asarray(d.filter(ImageFilter.GaussianBlur(.7))).astype('f4') / 255)
 def ink(a, f, c, r=.8, o=1.): im = Image.new('L', (W * 2, H * 2), 0); f(ImageDraw.Draw(im)); m = np.asarray(im.resize((W, H), Image.LANCZOS).filter(ImageFilter.GaussianBlur(r))).astype('f4') / 255; return over(a, rgb(c) if isinstance(c, str) else c, m * o)          # f draws at twice the size
 def spray(a, pts, c, w=9, o=.95, fuzz=1.8): return ink(a, lambda d: (d.line([(x * 2, y * 2) for x, y in pts], fill=255, width=w * 2, joint='curve'), [d.ellipse([x * 2 - w, y * 2 - w, x * 2 + w, y * 2 + w], fill=255) for x, y in (pts[0], pts[-1])]), c, fuzz, o)
@@ -46,11 +46,11 @@ def cat(a, x, y, s, c, line='#1b1a2b'):                                 # the ca
     a = ink(a, lambda d: [E_(d, u, -.12, .24, 1.1) for u in (-.42, .42)], '#f7e98a'); a = ink(a, lambda d: ([E_(d, u, -.12, .08, 2.4) for u in (-.42, .42)], E_(d, 0, .16, .09, .7), [d.line([(x * 2, (y + .20 * s) * 2), ((x + m * .1 * s) * 2, (y + .34 * s) * 2), ((x + m * .32 * s) * 2, (y + .26 * s) * 2)], fill=255, width=int(s * .1)) for m in (-1, 1)], [d.line([((x + m * .6 * s) * 2, (y + (.12 + k * .16) * s) * 2), ((x + m * 1.5 * s) * 2, (y + (.02 + k * .26) * s) * 2)], fill=255, width=int(s * .07)) for m in (-1, 1) for k in (0, 1)]), line); return a
 def tag(a, text, x, y, size, c, seed, w=.5): m = np.max(letters(text, x, y, size, seed, .86, 9), 0); return over(a, rgb(c), np.asarray(Image.fromarray((m * 255).astype('u1')).filter(ImageFilter.GaussianBlur(1.1))).astype('f4') / 255 * .92)
 def steel(base, seed, k=.05): return np.broadcast_to(rgb(base), (H, W, 3)) * (1 + noise((H, W), 1.5, seed) * k)[..., None]
-def age(a, seed, marks=90, rust='#8a4c2c'):                              # kicks, prints of the ball, grey shoes along the foot, rust under every bolt, the joints of the panels
+def age(a, seed, marks=90, rust='#8a4c2c', new=0.):                              # kicks, prints of the ball, grey shoes along the foot, rust under every bolt, the joints of the panels
     g = np.random.default_rng(seed); yy, x_ = np.mgrid[0:H, 0:W]; y = yy % PH; x = x_ % PW
     def prints(d):
         for _ in range(marks): u, v, r = g.uniform(0, W), g.integers(0, 4) * PH + PH - abs(g.normal(0, 90)) - 20, g.uniform(20, 26); t = g.uniform(0, 360); d.arc([2 * (u - r), 2 * (v - r), 2 * (u + r), 2 * (v + r)], t, t + g.uniform(60, 300), fill=int(g.uniform(50, 150)), width=int(g.uniform(4, 13)))
-    a = ink(a, prints, '#2a2a30', 1.6, .55); n = noise((H, W), 1.3, seed + 1, 6); foot = np.clip((y - PH * .74) / (PH * .26), 0, 1) ** 1.3; a = over(a, rgb('#4a4740'), np.clip(foot * (.42 + .22 * n), 0, .8)); chip = step(n + foot * 1.4 + (y < 12) * .8, 2.35, 2.45); a = over(a, rgb('#a9a69b'), chip * .85)
+    a = ink(a, prints, '#2a2a30', 1.6, .55); n = noise((H, W), 1.3, seed + 1, 6); foot = np.clip((y - PH * .74) / (PH * .26), 0, 1) ** 1.3; a = over(a, rgb('#4a4740'), np.clip(foot * (.42 + .22 * n), 0, .8)); chip = step(n + foot * 1.4 + (y < 12) * .8 - new, 2.35, 2.45); a = over(a, rgb('#a9a69b'), chip * .85)
     run = np.zeros((H, W), 'f4')
     for bx in (22, PW - 22):
         for by in (26, PH * .52, PH - 34): m = np.exp(-(((x - bx) / 5.) ** 2)) * step(y, by, by + 6) * np.exp(-np.maximum(y - by, 0) / g.uniform(16, 38)); run = np.maximum(run, m); d = np.hypot(x - bx, y - by); a = over(a, rgb('#c9c7bd'), np.clip(6.2 - d, 0, 1)); a = over(a, rgb('#3c3a38'), np.clip(1.6 - abs(d - 6.4), 0, 1) * .8)
@@ -59,7 +59,7 @@ def buff(a, seed, n, cols):                                             # somebo
     g = np.random.default_rng(seed)
     for i in range(n): x, y, w, k = g.uniform(0, W - 260), g.integers(0, 4) * PH + g.uniform(20, 90), g.uniform(120, 330), g.uniform(70, 140); a = ink(a, lambda d: [d.rounded_rectangle([2 * (x + g.uniform(-9, 9)), 2 * (y + j * 22), 2 * (x + w + g.uniform(-16, 16)), 2 * (y + j * 22 + 26)], 10, fill=255) for j in range(int(k / 22))], cols[i % len(cols)], 1.2, .88)
     return a
-def save(a, name): im = Image.fromarray(np.clip(a, 0, 255).astype('u1')); im.save(OUT + f'boards_{name}.jpg', quality=84); print('boards', name, os.path.getsize(OUT + f'boards_{name}.jpg') // 1024, 'KB')
+def save(a, name, q=84): im = Image.fromarray(np.clip(a, 0, 255).astype('u1')); im.save(OUT + f'boards_{name}.jpg', quality=q); print('boards', name, os.path.getsize(OUT + f'boards_{name}.jpg') // 1024, 'KB')
 def areia():
     a = steel('#33699c', 1); a = buff(a, 2, 9, ['#3b76a6', '#2f5f8e', '#4a7f9c', '#7f93a0']); g = np.random.default_rng(3)
     for t, x, y, z, c in (('永寧', 60, 70, 46, '#e9e2cf'), ('853', 1420, 60, 50, '#f0c64a'), ('阿寶', 1500, 330, 50, '#efe9da'), ('冇得輸', 330, 600, 48, '#f1e7c9'), ('MO', 1890, 590, 60, '#e85b46'), ('2026', 820, 330, 40, '#dfe6ea'), ('再嚟過', 1130, 870, 50, '#efe9da')): a = tag(a, t, x, y, z, c, int(x))
@@ -70,5 +70,42 @@ def areia():
     a = piece(a, 'AREIA PRETA', 560, 640, 146, 15, '#f4f0e4', '#9fc6dd', latin=True, tilt=4); a = lotus(a, 250, 730, 112, '#ffd98a', '#fff6de'); a = piece(a, '3v3', 1560, 642, 178, 16, '#ffcf5a', '#e8573f')
     a = piece(a, '街坊', 330, 896, 190, 17, '#8fe0dc', '#3a7fd0'); a = cat(a, 1660, 910, 60, '#c9c4d8'); a = ball(a, 150, 896, 58, wings='#ffd34d'); a = piece(a, 'GOLO', 1010, 896, 180, 18, '#ffd34d', '#59b36a', latin=True); a = crown(a, 1890, 890, 56, '#f0643c')
     save(age(a, 4), 'areia')
-ALL = dict(areia=areia)
+def tapseac():
+    """Ochre like the street wall of the ground, with pieces in the colours of the houses behind: wine red, bottle green, court blue, cream."""
+    a = steel('#c3a05a', 41, .045); a = buff(a, 42, 7, ['#cbaa66', '#b8954f', '#cdb27a', '#b39a6b'])
+    for t, x, y, z, c in (('荷蘭園', 56, 62, 48, '#7d2f33'), ('望德', 1440, 62, 46, '#2b5546'), ('八十年代', 330, 604, 46, '#7d2f33'), ('街波', 372, 330, 48, '#2c56a8'), ('冇得輸', 1134, 872, 48, '#7d2f33'), ('TS', 1890, 596, 58, '#2b5546'), ('5', 1500, 330, 56, '#2c56a8')): a = tag(a, t, x, y, z, c, int(x) + 7)
+    a = spray(a, curve([(1180, 214), (1310, 186), (1420, 206), (1490, 160)]), '#2c56a8', 7); a = spray(a, curve([(40, 476), (150, 436), (260, 482), (350, 446)]), '#f4ead0', 6)
+    a = piece(a, '塔石', 270, 132, 214, 51, '#f6ead0', '#d8583c'); a = ball(a, 830, 128, 60, wings='#f4ead0'); a = piece(a, 'TAP SEAC', 1036, 130, 150, 52, '#8fc3a4', '#1f5a48', latin=True, tilt=4); a = crown(a, 1700, 118, 54, '#c93f3a'); a = lotus(a, 1880, 205, 118, '#c9505a', '#fbeadd')
+    a = cat(a, 150, 398, 64, '#efe2c4'); a = piece(a, 'GOLO', 566, 384, 178, 53, '#7fb0ea', '#244f9e', latin=True); a = piece(a, '自由波', 1010, 386, 176, 54, '#fbf0d2', '#3d8a68')
+    a = ball(a, 1760, 384, 54); a = spray(a, curve([(1690, 420), (1600, 470), (1480, 450), (1420, 480)]), '#7d2f33', 5, .85); a = crown(a, 1930, 390, 46, '#2f6d55')
+    a = piece(a, 'STREET', 580, 640, 158, 55, '#fbf0d8', '#e08a4a', latin=True, tilt=4); a = lotus(a, 250, 730, 110, '#e39a4a', '#fff2d6'); a = piece(a, '3v3', 1560, 642, 178, 56, '#f4c95c', '#c03b3c')
+    a = piece(a, '友誼', 330, 896, 190, 57, '#a7d3bd', '#2b6a9a'); a = cat(a, 1660, 910, 58, '#d98a4a'); a = ball(a, 150, 896, 56, wings='#c93f3a'); a = piece(a, 'OLÉ', 1070, 896, 180, 58, '#ffd98a', '#c93f3a', latin=True); a = crown(a, 1890, 890, 54, '#2c56a8')
+    save(age(a, 44, rust='#7a4a2e'), 'tapseac', 80)
+def sea(a, y0, h_, cols, foam='#dfe9ee', seed=0):                        # long waves over a whole row of panels: bands of blue, each with a crest that rolls
+    x = np.arange(W); yy = np.arange(H)[:, None]; row = (yy >= y0) & (yy < y0 + PH)
+    for i, c in enumerate(cols):
+        t = x / W * 2 * np.pi; y = y0 + h_ * (.30 + .24 * i) + 15 * np.sin(t * (4 + i) + seed + i * 2.1) + 8 * np.sin(t * (9 - i) + i + seed); m = np.clip((yy - y) + .5, 0, 1) * row; a = over(a, rgb(c), m); a = over(a, rgb(foam), np.clip(3.4 - np.abs(yy - y - 2), 0, 1) * row * (.75 - .18 * i))
+    return a
+def gull(a, x, y, s, c='#f6f2e6', line='#14243c'):
+    for w, col in ((s * .30, line), (s * .16, c)): a = spray(a, curve([(x - s * 1.5, y - s * .30), (x - s * .75, y - s * .72), (x, y), (x + s * .75, y - s * .72), (x + s * 1.5, y - s * .30)]), col, int(w), 1, .8)
+    return a
+def fish(a, x, y, s, c0, c1, line='#14243c'):
+    t = np.linspace(0, 2 * np.pi, 40); P = [((x + 1.25 * s * math.cos(q)) * 2, (y + .62 * s * math.sin(q) * (1 - .18 * math.cos(q))) * 2) for q in t]; T_ = [((x + u * s) * 2, (y + v * s) * 2) for u, v in ((-1.05, 0), (-1.95, -.66), (-1.72, 0), (-1.95, .66))]
+    a = ink(a, lambda d: [(d.polygon(q, fill=255), d.line(q + q[:1], fill=255, width=int(s * .30), joint='curve')) for q in (T_, P)], line); a = ink(a, lambda d: d.polygon(T_, fill=255), c1); a = ink(a, lambda d: d.polygon(P, fill=255), c0); a = ink(a, lambda d: [d.arc([(x + (k - .55) * s) * 2, (y - .52 * s) * 2, (x + (k + .15) * s) * 2, (y + .52 * s) * 2], -62, 62, fill=255, width=int(s * .16)) for k in (.05, -.42)], c1)
+    return ink(a, lambda d: d.ellipse([(x + .72 * s) * 2, (y - .26 * s) * 2, (x + .94 * s) * 2, (y - .04 * s) * 2], fill=255), line)
+def span(a, x0, x1, y, s, c, line='#14243c'):                             # the bridge outside: a deck with its hump, crosses under it
+    f = lambda x: y - s * 1.0 * math.exp(-((x - (x0 + x1) / 2) / (s * 1.5)) ** 2); X = np.linspace(x0, x1, 60); D_ = [(x, f(x)) for x in X]
+    for w, col in ((9, line), (4, c)):
+        a = ink(a, lambda d: ([d.line([(p * 2, f(p) * 2), (p * 2, (y + s) * 2)], fill=255, width=w * 2) for p in np.arange(x0 + s * .4, x1, s * .95)], [d.line([(p * 2, (f(p) + 6) * 2), ((p + g * s * .32) * 2, (y + s) * 2)], fill=255, width=w) for p in np.arange(x0 + s * .4, x1, s * .95) for g in (-1, 1)]), col); a = ink(a, lambda d: d.line([(p * 2, q * 2) for p, q in D_], fill=255, width=(w + 6) * 2, joint='curve'), col)
+    return a
+def southshore():
+    """Night blue with the sea running through all of it; letters in coral, cream and lamp yellow. The ball is white: nothing on these boards is a large white field."""
+    a = steel('#24466e', 81, .035)
+    for j, s in enumerate((.3, 1.9, 3.4, 5.0)): a = sea(a, j * PH, PH, ['#2b5f8c', '#1f7394', '#19506f'], seed=s)
+    a = piece(a, '南岸', 270, 132, 214, 91, '#fbe6c8', '#e2604e'); a = ball(a, 830, 126, 58, wings='#ffd27a'); a = piece(a, 'SOUTH SHORE', 1040, 128, 118, 92, '#ffe3a0', '#ef8a4a', latin=True, tilt=4); a = gull(a, 1690, 96, 52); a = gull(a, 1800, 160, 34); a = lotus(a, 1920, 205, 112, '#e2806e', '#fbeadd')
+    a = fish(a, 176, 396, 74, '#ef8a4a', '#ffd27a'); a = piece(a, 'GOLO', 566, 384, 178, 93, '#ffd27a', '#e2604e', latin=True); a = piece(a, '自由波', 1010, 386, 176, 94, '#fbe6c8', '#4fb39a'); a = ball(a, 1760, 384, 54); a = crown(a, 1930, 390, 46, '#ffd27a')
+    a = span(a, 60, 470, 640, 82, '#e9dcc4'); a = piece(a, 'MARÉ', 590, 640, 168, 95, '#8fe0d0', '#2c86a8', latin=True, tilt=4); a = gull(a, 1120, 610, 48); a = gull(a, 1230, 664, 32); a = piece(a, '3v3', 1560, 642, 178, 96, '#ffd27a', '#ef6a4a')
+    a = piece(a, '入波', 330, 896, 190, 97, '#a9e6da', '#2f7fb4'); a = cat(a, 1660, 910, 58, '#ef9a5a'); a = fish(a, 160, 892, 56, '#4fb39a', '#fbe6c8'); a = piece(a, 'OLÉ', 1070, 902, 168, 98, '#fbe6c8', '#e2604e', latin=True); a = crown(a, 1890, 890, 54, '#e2604e')
+    save(age(a, 84, 46, rust='#5d5250', new=1.3), 'southshore', 80)
+ALL = dict(areia=areia, tapseac=tapseac, southshore=southshore)
 if __name__ == '__main__': [ALL[k]() for k in sys.argv[1:] or ALL]

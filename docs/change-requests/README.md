@@ -62,3 +62,5 @@ R1 原文保存在 commit `736e7ed`。以下同樣全部 **PROPOSED**。
 | CR-048 | [假投籃似投籃，起步不再跪低，腳掌不再閃位](CR-048-FAKES-AND-STARTS.md)（狀態：已實作，rc.28，待 Owner 確認） | PHYS、ANIM-003 | 保留舊做法：假投籃時球推到一臂之外，起步時膝頭差不多貼地 | 模擬有小改動（假投籃時球的位置），平衡要重新量度；W1 改了量度方法 | `tests/hands_feet.gd` 加 H6 至 H8、收緊 H4；`tests/weight.gd` W1 改由着地的腳量起 |
 | CR-049 | [運球跟着去向和對手換手](CR-049-DRIBBLE-HAND.md)（狀態：已實作，rc.29，待 Owner 確認） | PHYS、ANIM-003、SKILL | 保留舊做法：轉向哪一邊都用右手運球 | 模擬有改動（運球的手），平衡要重新量度 | 新增 `tests/dribble_hand.gd` |
 | CR-050 | [澳門地圖選場](CR-050-MACAU-MAP.md)（狀態：已實作，rc.30，待 Owner 確認） | UI、CAREER | 保留舊做法：只可以在選單揀球場名稱 | 存檔加一個欄位，舊存檔照樣可用；比賽模擬沒有改動 | 新增 `tests/world_flow.gd`、`world_map.gd`、`world_places.gd`、`world_text.gd` |
+| CR-051 | [比賽畫面更輕，球場更有空氣感](CR-051-LIGHTER-AND-AIR.md)（狀態：已實作，rc.31，待 Owner 確認） | PERF、ART | 只降低解像度：畫面變朦，球員仍然畫兩次 | 只改畫面，不改模擬；松山天台的色調改變 | 新增 `tests/lighter.gd` |
+| CR-052 | [兩隊穿隊衫，一眼分到敵我](CR-052-TEAM-KITS.md)（狀態：已實作，rc.32，待 Owner 確認） | ART、UI | 只加粗腳下的圈，或加彩色輪廓：人群重疊時仍然分不到，輪廓亦令人物變濁 | 只改畫面，不改模擬；自創角色選的球衣顏色只在練習和選單出現 | 新增 `tests/team_kits.gd` |

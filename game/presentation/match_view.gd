@@ -3,6 +3,7 @@ extends Node3D
 ## Draws the running match: characters, ball, hoop, contact shadows and the camera.
 var run: MatchRunner
 var chars: Array[CharModel] = []
+var lods: Array[FbLod] = []                 # lighter bodies away from the camera, coarse shadows (CR-051)
 var anims: Array[Animator] = []
 var rings: Array[MeshInstance3D] = []
 var ball := MeshInstance3D.new()
@@ -62,8 +63,9 @@ func setup(r: MatchRunner) -> void:
 	run = r
 	add_child(hoop); add_child(fx); add_child(ghosts); show_ult.fx = fx
 	for p in r.sim.players:
-		var c := CharModel.new().build(p.data.id); add_child(c); chars.append(c); anims.append(Animator.new(c)); c.rim(Stage.COURTS[Stage.now].rim, 0.75)
+		var c := CharModel.new().build(p.data.id); add_child(c); chars.append(c); anims.append(Animator.new(c)); lods.append(FbLod.new(c)); c.rim(Stage.COURTS[Stage.now].rim, 0.75)
 		var b := blob(0.42); add_child(b); rings.append(b)
+	CharModel.dress_teams(chars, r.sim.players)
 	var s := SphereMesh.new(); s.radius = Court.R; s.height = Court.R * 2; s.radial_segments = 24; s.rings = 12; ball.mesh = s
 	var m := ShaderMaterial.new(); m.shader = preload("res://shaders/ball.gdshader"); ball.material_override = m; add_child(ball)
 	ball_shadow = blob(0.20, 0.55); add_child(ball_shadow)
@@ -120,7 +122,7 @@ func _process(dt: float) -> void:
 	ball.basis = ball_rot
 	ball_shadow.position = Vector3(bp.x, 0.014, bp.z); ball_shadow.scale = Vector3.ONE * clampf(1.25 - bp.y * 0.22, 0.45, 1.2)
 	hoop.step(bp, v if sim.owner < 0 else Vector3.ZERO, dt); hoop.show_time(sim.shot_clock, sim.use_shot_clock, sim.clock, dt)
-	_camera(bp, dt)
+	_camera(bp, dt); for i in lods.size(): lods[i].step(cam.position.distance_to(chars[i].position + Vector3.UP))
 	aura_t += dt; close_t += dt
 	warming -= 1
 	if close_t > CLOSE_LEN and warming <= 0 and close.render_target_update_mode != SubViewport.UPDATE_DISABLED: close.render_target_update_mode = SubViewport.UPDATE_DISABLED
