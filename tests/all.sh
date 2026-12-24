@@ -20,6 +20,7 @@ part airborne "$G" --headless --path game -s ../tests/airborne.gd
 part arms "$G" --headless --path game -s ../tests/arms.gd
 part ball_body "$G" --headless --path game -s ../tests/ball_body.gd
 part hands_feet "$G" --headless --path game -s ../tests/hands_feet.gd
+part dribble_hand "$G" --headless --path game -s ../tests/dribble_hand.gd
 part calm "$G" --headless --path game -s ../tests/calm.gd
 part weight "$G" --headless --path game -s ../tests/weight.gd
 part l10n "$G" --headless --path game -s ../tests/l10n.gd
