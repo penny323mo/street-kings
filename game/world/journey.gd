@@ -11,7 +11,7 @@ const KING_AT := 40                        # from here the king of the ground an
 const STEPS := [0, 20, 40, 70]             # what the neighbourhood calls him: rank 0..3, 4 is the king
 const RANKS := [0, 1, 3, 7, 13]            # crowns for each rank in the whole city
 ## Outfits (hue turn, saturation, brightness for the kit), earned with crowns; they change nothing but the look.
-const FITS := [{"id": "own", "crowns": 0, "kit": [0.0, 1.0, 1.0]}, {"id": "tile", "crowns": 1, "kit": [0.55, 0.9, 1.05]}, {"id": "tram", "crowns": 3, "kit": [0.12, 1.0, 1.05]}, {"id": "banyan", "crowns": 5, "kit": [0.33, 0.85, 0.9]}, {"id": "wave", "crowns": 8, "kit": [0.0, 0.0, 0.9]}, {"id": "gold", "crowns": 12, "kit": [0.10, 1.2, 1.15]}]
+const FITS := [{"id": "own", "crowns": 0, "kit": [0.0, 1.0, 1.0]}, {"id": "tile", "crowns": 1, "kit": [0.55, 0.9, 1.05]}, {"id": "lantern", "crowns": 3, "kit": [0.12, 1.0, 1.05]}, {"id": "banyan", "crowns": 5, "kit": [0.33, 0.85, 0.9]}, {"id": "wave", "crowns": 8, "kit": [0.0, 0.0, 0.9]}, {"id": "gold", "crowns": 12, "kit": [0.10, 1.2, 1.15]}]
 ## Small stories: told once, by somebody in the street of that place, when the time has come. The words are Wx "story.<id>".
 const STORIES := [{"id": "hello", "place": "tapseac", "when": "always", "by": "keeper"}, {"id": "first_win", "place": "tapseac", "when": "win", "by": "auntie"}, {"id": "first_loss", "place": "tapseac", "when": "loss", "by": "keeper"}, {"id": "both", "place": "tapseac", "when": "both", "by": "uncle"}, {"id": "crown", "place": "tapseac", "when": "crown", "by": "kid"}, {"id": "bridge", "place": "tapseac", "when": "taipa", "by": "uncle"}, {"id": "king", "place": "tapseac", "when": "king", "by": "keeper"}]
 
@@ -64,6 +64,10 @@ static func city_rank(d: Dictionary) -> int:
 	for i in RANKS.size(): if crowns(d) >= RANKS[i]: r = i
 	return r
 static func king_ready(d: Dictionary, place: String, sport: String) -> bool: return Places.built(place, sport) and rep(d, place) >= KING_AT and not is_king(d, place, sport)
+## Hue turn, saturation and brightness of what he wears, for the shader of CharModel.
+static func kit(d: Dictionary) -> Vector3:
+	for f: Dictionary in FITS: if f.id == d.fit: return Vector3(f.kit[0], f.kit[1], f.kit[2])
+	return Vector3(0, 1, 1)
 static func fits(d: Dictionary) -> Array: return FITS.filter(func(f: Dictionary) -> bool: return crowns(d) >= f.crowns).map(func(f: Dictionary) -> String: return f.id)
 
 ## The match he can start there. king: against the king and his team; otherwise whoever is at the ground today: a level lower, or as good as the king was once the crown is his.
