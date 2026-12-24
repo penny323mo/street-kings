@@ -1,9 +1,10 @@
 extends SceneTree
 ## Pictures of a football pitch (needs a window): godot --path game --rendering-method gl_compatibility -s ../tests/fb_stage_shot.gd -- outprefix pitch [views] [w] [h]
-## m: match camera, l r: the same over the goals, t: from high, e f g: at eye height, n: behind the goal, b: from the far side back to the near one, s: a wall close by. G: a ball flies into the right net, H: the moment after, W: into the wire behind it. Prints draw calls and triangles for each.
+## m: match camera, l r: the same over the goals, t: from high, e f g: at eye height, n: behind the goal, b: from the far side back to the near one, s: a wall close by, c: over the heads of the people behind the far boards. G: a ball flies into the right net, H: the moment after, W: into the wire behind it. Prints draw calls and triangles for each.
 const V := {"m": [Vector3(0, 7.2, 15.2), Vector3(0, 0.6, -0.8), 40.0], "l": [Vector3(-6.5, 7.0, 14.6), Vector3(-7.5, 0.6, -0.8), 40.0], "r": [Vector3(6.5, 7.0, 14.6), Vector3(7.5, 0.6, -0.8), 40.0], "t": [Vector3(0, 17, 25), Vector3(0, 0, -3), 40.0],
 	"e": [Vector3(-3, 1.6, 5.5), Vector3(6, 1.7, -9), 50.0], "f": [Vector3(4, 1.6, 4), Vector3(-13, 2.0, -5), 50.0], "g": [Vector3(-4, 1.6, 4), Vector3(13, 2.0, -5), 50.0], "n": [Vector3(8.6, 1.5, 2.6), Vector3(13.4, 1.0, -0.4), 50.0], "b": [Vector3(2, 1.7, -6), Vector3(-3, 2.2, 9), 50.0], "s": [Vector3(-2, 1.5, -4.2), Vector3(-3.2, 1.2, -9), 50.0],
 	"G": [Vector3(8.9, 1.5, 3.4), Vector3(13.6, 1.0, 0.0), 45.0], "H": [Vector3(8.9, 1.5, 3.4), Vector3(13.6, 1.0, 0.0), 45.0], "O": [Vector3(16.5, 1.6, 2.8), Vector3(13.4, 0.9, 0.0), 45.0], "W": [Vector3(4.0, 1.8, -1.5), Vector3(8.0, 2.4, -8.0), 45.0],
+	"c": [Vector3(-7.4, 2.5, -10.6), Vector3(3.5, 0.4, 3.0), 55.0],
 	"k": [Vector3(0, 6.0, 13.0), Vector3(0, 0.8, -1.5), 45.0], "x": [Vector3(0, 12, 6), Vector3(0, 6, -20), 60.0]}
 var n := 0; var cam := Camera3D.new(); var views := "mlrefgnbs"; var a: PackedStringArray; var st: FbStage; var vp := SubViewport.new()
 func _initialize() -> void:

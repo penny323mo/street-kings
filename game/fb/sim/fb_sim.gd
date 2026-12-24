@@ -110,7 +110,7 @@ func took(p: FbPlayer, ok: bool) -> void:
 			players[passing.by].stats.lost += 1
 			if ok: p.stats.interceptions += 1; emit("INTERCEPT", p.id)
 		passing = {}
-	elif owner >= 0 and players[owner].team != p.team and ok: var o := players[owner]; emit("STEAL", p.id, {"from": o.id}); o.stats.lost += 1; o.next_touch = {}; o.spot = {}; o.kick = {}; o.charge = 0.0
+	elif owner >= 0 and players[owner].team != p.team and ok: var o := players[owner]; emit("STEAL", p.id, {"from": o.id}); FbDuel.lost(o)
 	if ok:
 		if owner >= 0 and owner != p.id: players[owner].next_touch = {}; players[owner].spot = {}
 		if not made.is_empty() and players[made.by].team != p.team: made = {}

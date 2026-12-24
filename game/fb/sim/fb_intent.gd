@@ -8,7 +8,7 @@ var sprint := false
 var shoot := false              # held: power; released: the kick
 var pass_ball := false          # held: weight of the pass; off the ball it calls for the ball
 var pass_kind: int = PassKind.GROUND
-var pass_to := -1               # explicit receiver, -1 = by direction
+var pass_to := -1               # explicit receiver, -1 = by direction, -2 = to nobody, just that way
 var skill: int = Skill.NONE     # one-tick request
 var shield := false             # with the ball: body between ball and man; without it: jockey
 var tackle := false             # one-tick: stand-up tackle, a foot goes in

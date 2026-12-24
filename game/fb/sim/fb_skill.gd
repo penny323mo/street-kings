@@ -27,6 +27,7 @@ const NEAR := 2.7                            # m: a man further off does not fal
 static func buttons(m: FbSim, p: FbPlayer) -> void:
 	var fresh := p.it.skill != K.NONE; var k: int = p.it.skill if fresh else (p.ask_skill if p.ask.has("skill") else K.NONE)
 	if k == K.NONE: return
+	if fresh and p.off: k = K.FAKE_SHOT
 	if m.owner != p.id or p.busy() and not (p.act == A.TRAP and p.t > p.info.hit):
 		if fresh and (m.owner == p.id or m.coming(p)): p.ask["skill"] = 26; p.ask_skill = k          # asked for while the ball is still on its way to him
 		return

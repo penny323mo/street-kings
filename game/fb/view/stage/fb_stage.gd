@@ -16,7 +16,11 @@ const PITCHES := {
 	"southshore": {"hour": ["入夜", "nightfall"],
 		"haze": Vector3(34, 95, 0.80), "key": Vector3(0.35, 0.80, 0.48), "sun_at": Vector4(0.74, 0.03, -0.67, 0.95), "glow": Color("ff9a5e"),          # "key" is the light of the masts, "sun_at" where the day went down
 		"bloom": 0.0, "rim": Color("a9c4ff"), "sun": Color("eef0ff"), "energy": 1.0, "top": Color("101f4a"), "mid": Color("474c8c"), "low": Color("b57a92"), "cloud": Color("8a6a94"), "lit": Color("fbf8f4"), "shade": Color("76799f"), "stars": 0.5, "gloss": 0.20, "wet": 0.10, "worn": 0.35, "wire_k": 0.62,
-		"steel": Color("2c6f56"), "rail": Color("e9ddc8"), "board_back": Color("24466e"), "wire": Color("2f6a58"), "lid": Color("37505a"), "post": Color("f3efe4"), "band": Color("d8503c"), "foot": Color("8c8a90"), "stay": Color("c9c6c4"), "net": Color("f6f3e8"), "chalk": Color("fbf8f0")}}
+		"steel": Color("2c6f56"), "rail": Color("e9ddc8"), "board_back": Color("24466e"), "wire": Color("2f6a58"), "lid": Color("37505a"), "post": Color("f3efe4"), "band": Color("d8503c"), "foot": Color("8c8a90"), "stay": Color("c9c6c4"), "net": Color("f6f3e8"), "chalk": Color("fbf8f0")},
+	"taipa": {"hour": ["早晨", "morning"],
+		"haze": Vector3(38, 120, 0.62), "key": Vector3(-0.60, 0.66, 0.565), "sun_at": Vector4(-0.60, 0.66, 0.565, 0.55), "glow": Color("fff3d0"),
+		"bloom": 0.0, "rim": Color("e4f1ff"), "sun": Color("fff7e6"), "energy": 1.0, "top": Color("2f7bd0"), "mid": Color("8ec6ee"), "low": Color("def0f3"), "cloud": Color("ffffff"), "lit": Color("fffaf0"), "shade": Color("8492ba"), "stars": 0.0, "gloss": 0.10, "wet": 0.0, "worn": 0.7, "wire_k": 0.62,
+		"steel": Color("2b5a45"), "rail": Color("e8dcc0"), "board_back": Color("7a3a3a"), "wire": Color("2b5342"), "lid": Color("37503f"), "post": Color("f3efe4"), "band": Color("2f7f9e"), "foot": Color("a09a90"), "stay": Color("c9c6ba"), "net": Color("f6f3e8"), "chalk": Color("fdfaf2")}}
 static var here := "areia"                              # the pitch that was built last, as Stage.now for the courts
 var pitch := "areia"
 var cage: FbCage

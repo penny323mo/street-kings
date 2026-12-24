@@ -18,6 +18,7 @@ func _s_menu() -> void:
 	var small := [[Tx.s("menu.challenges"), func() -> void: go("challenges")], [Tx.s("menu.practice"), practice], [Tx.s("menu.records"), func() -> void: go("records")], [Tx.s("menu.settings"), func() -> void: go("settings")]]
 	if SaveGame.data.flags.tutorial: small.insert(1, [Tx.s("menu.tutorial"), tutorial])
 	for i in small.size(): var b := btn(small[i][0], Vector2(x + (i % 3) * 126, y + 4 + (i / 3) * 54), small[i][1], Vector2(120, 48)); b.fsize = 20
+	var v := version(); lab(v, Vector2(x + 258, y + 70), Kit.fit(v, 17, 112.0, Kit.body), Kit.GREY)          # the last place of the second row is always free; below it a phone has its home bar
 
 ## Who walks: every character has a journey of their own (CR-050).
 func _s_world() -> void:
