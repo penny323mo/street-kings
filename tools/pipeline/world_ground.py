@@ -1,0 +1,125 @@
+"""What the grounds need that nobody could walk before (docs/change-requests/CR-056): a stop, the kerb with its railing, troughs with hedges where the ground ends, and the bus that brings him. Everything else is the place of the match as it is.
+Reads the tables of game/assets/world/grounds.json, writes ground_<place>.stg, bus.stg and one picture ground_signs.jpg. Usage: world_ground.py [place ...]"""
+import json, os, sys, numpy as np
+from PIL import Image
+import env as E, world_art as A, world_street as W
+from world_lib import Mesh, write, OUT
+from world_bus import bus, display, number
+from tapseac import PLASTER
+MATCH = {'saivan': ('saivan', 'env/harbor'), 'guia': ('guia', 'env/rooftop'), 'areia': ('fb_areia', 'fb/areia'), 'southshore': ('fb_southshore', 'fb/southshore'), 'taipa': ('fb_taipa', 'fb/taipa')}          # generator and file of the place as the match has it
+h = E.hexc; L = np.pi / 2; LINE = ['tapseac', 'guia', 'sankio', 'areia', 'patos', 'lammau', 'kuniam', 'southshore', 'saivan', 'taipa', 'coloane', 'hacsa']          # as in places.gd
+def lights():                                                             # the light of every place as its own generator has it; the haze is drawn by the shaders there
+    import fb_areia, fb_southshore, fb_taipa, fb_common as C
+    calm = lambda b: {**C.light(b), 'haze_k': 0.}
+    return {'saivan': dict(sun=E.SUN, light=np.array([.90, .91, .98]), shade=np.array([.32, .37, .55]), haze=h('#1d4468'), haze_d=110, haze_k=0.), 'areia': calm(fb_areia.BASE), 'southshore': calm({**fb_southshore.BASE, **{k: v * .5 + fb_southshore.BASE[k] * .5 for k, v in fb_southshore.DUSK.items()}}), 'taipa': calm(fb_taipa.BASE),
+            'guia': dict(sun=E.SUN, light=np.array([1.08, 1.04, .96]), shade=np.array([.58, .63, .78]), haze=h('#c9e0ea'), haze_d=110, haze_k=0.)}
+class Atlas:
+    """Pictures side by side, 1024 x 512."""
+    def __init__(s): s.im = Image.new('RGB', (1024, 512), '#f4efdf'); s.x = s.y = s.h = 0
+    def pic(s, im):
+        w, hh = im.size
+        if s.x + w > 1024: s.x = 0; s.y += s.h + 3; s.h = 0
+        assert s.y + hh <= 512, 'no room for this picture'
+        s.im.paste(im.convert('RGB'), (s.x, s.y)); r = ((s.x + .5) / 1024, (s.y + .5) / 512, (s.x + w - .5) / 1024, (s.y + hh - .5) / 512); s.x += w + 3; s.h = max(s.h, hh); return r
+def flag():                                                               # the sign on the pole, as at Tap Seac
+    sg = E.Signs(); r = W.T.plate(sg, E, '巴士', ['TODOS OS CAMPOS'], 'enamel', 300, 292); return sg.im.crop((0, 0, 300, 292)).resize((200, 195), Image.LANCZOS)
+def HERE(i): x = 42 + (i if i < 6 else 11 - i) * 75; return (x - 30, 98, x + 30, 144) if i < 6 else (x - 30, 176, x + 30, 222)          # the ring of a stop and the words 'you are here' in the picture of world_art.route, 460 x 300
+def times():                                                              # a small list of times beside the map
+    from PIL import ImageDraw
+    q = 3; im = Image.new('RGB', (90 * q, 112 * q), '#f4efdf'); d = ImageDraw.Draw(im); d.rectangle([0, 0, 90 * q, 22 * q], fill='#1f5140'); d.text((45 * q, 11 * q), '街場線 33', font=A.font(13 * q, 800), fill='#f4efdf', anchor='mm')
+    for i in range(7): d.text((10 * q, (33 + i * 11) * q), '%02d' % (6 + i * 3 % 24), font=A.font(9 * q, 800), fill='#d8503c', anchor='lm'); d.text((30 * q, (33 + i * 11) * q), '00  15  30  45', font=A.font(8 * q, 600), fill='#2b3244', anchor='lm')
+    return im.resize((90, 112), Image.LANCZOS)
+def asphalt(m, x0, z0, x1, z1):                                            # a road along x with a kerb at both sides and a broken line; laid out in fields so that the air can run over it
+    c, k = h('#5a5c62'), h('#c8c0ae'); X = np.linspace(x0, x1, int((x1 - x0) / 6) + 1)
+    for a, b in zip(X, X[1:]): m.quad((a, .004, z1), (b, .004, z1), (b, .004, z0), (a, .004, z0), c); m.quad((a + 1., .010, (z0 + z1) / 2 + .06), (a + 3.4, .010, (z0 + z1) / 2 + .06), (a + 3.4, .010, (z0 + z1) / 2 - .06), (a + 1., .010, (z0 + z1) / 2 - .06), h('#e9e4d6')); m.box((a, -.02, z0 - .28), (b, .09, z0), k, 'YZz'); m.box((a, -.02, z1), (b, .09, z1 + .28), k, 'Yz'); m.quad((a, .0, z1 + 9), (b, .0, z1 + 9), (b, .0, z1 + .28), (a, .0, z1 + .28), h('#5d6b52'))
+def pave(m, x0, z0, x1, z1):                                                # flagstones, one a little lighter than the next, with a joint between them
+    r = np.random.default_rng(3); X, Z = np.linspace(x0, x1, round((x1 - x0) / 1.55) + 1), np.linspace(z0, z1, max(1, round((z1 - z0) / 1.55)) + 1); m.quad((x0, .002, z1), (x1, .002, z1), (x1, .002, z0), (x0, .002, z0), h('#8f897c'))
+    for a, b in zip(X, X[1:]): [m.quad((a + .02, .012, d - .02), (b - .02, .012, d - .02), (b - .02, .012, c + .02), (a + .02, .012, c + .02), h('#b9b2a3') * r.uniform(.94, 1.06)) for c, d in zip(Z, Z[1:])]
+def trough(m, x0, z0, x1, z1, seed):                                       # concrete with a round rim, a hedge of round bushes in it, some of them in flower. One piece of it: the game puts them end to end
+    r = np.random.default_rng(seed); c = h('#cfc8ba'); O = m.outline(x0, x1, z0, z1, .20, 4, True); along = x1 - x0 > z1 - z0; n = max(1, round(max(x1 - x0, z1 - z0) / .82)); G = [h(q) for q in ('#4f8a4a', '#5f9a52', '#457d48')]; F = [h(q) for q in ('#e0607a', '#f0b24a', '#f4efe2')]
+    with m.of(PLASTER): m.band(O, 0, [(0, 0), (0, .10), (-.03, .13), (-.03, .40), (.02, .44), (.03, .50), (-.01, .54), (-.08, .55)], c)
+    m.cap(O, .47, h('#5a4636'), 1, .08)
+    for i in range(n):
+        t = (i + .5) / n; x, z = (x0 + (x1 - x0) * t, (z0 + z1) / 2) if along else ((x0 + x1) / 2, z0 + (z1 - z0) * t); w = r.uniform(.44, .54); y = r.uniform(.72, .92); g = G[r.integers(3)] * r.uniform(.92, 1.08)
+        with m.of(E.LEAVES): m.blob((x + r.normal(0, .03), y, z + r.normal(0, .03)), (w if along else .42, y - .40, .42 if along else w), g, seed * 50 + i, 8, 6)
+        v = m.v[-1]; v[:, 1] = np.minimum(v[:, 1], y + (y - .40) * .80)          # the gardener has been here: no pointed tops
+        if r.random() < .34:
+            f = F[r.integers(3)]
+            for _ in range(5): a = r.uniform(0, 2 * np.pi); m.blob((x + np.cos(a) * .30, y + r.uniform(.08, .30), z + np.sin(a) * .30), (.055, .05, .055), f, 1, 5, 3)
+PLANT, RAIL = 6.8, 3.4                                                     # m, the same numbers as in ground_scene.gd
+def posts(m, x0, z0, x1, z1):                                              # low iron posts where the bus stops: too narrow to pass, open to look through
+    a, b = np.array([x0, z0], float), np.array([x1, z1], float); n = round(np.linalg.norm(b - a) / .72); c = h('#39424a')
+    for i in range(1, n): p = a + (b - a) * i / n; m.cyl((p[0], 0, p[1]), (p[0], .82, p[1]), .062, .055, c, 8); m.cyl((p[0], .62, p[1]), (p[0], .72, p[1]), .066, .066, h('#e2ab46'), 8); m.blob((p[0], .86, p[1]), (.085, .075, .085), c * 1.15, 1, 8, 5)
+def stop(m, S, F, G, x, z, side, i):                                          # the shelter of Tap Seac; its road lies at +x there
+    k, ks, kf = len(m.v), len(S.v), len(F.v); W.bus_stop(m, S, F, G, 0., 0.); yaw = -L if side == 's' else L; stray = [i for i in range(ks, len(S.v)) if abs(S.v[i][:, 0]).max() > 5]          # its poster on the arcade belongs to that street only
+    for j in stray: S.v[j] = S.v[j] * 0.
+    a, c, b, d = HERE(i); Y, Z = lambda v: 2.05 - 1.43 * v / 300, lambda u: -.17 - 1.79 * u / 460; E.sign(S, G['here_up' if i < 6 else 'here_down'], (-.688, Y(d), Z(a)), (-.688, Y(d), Z(b)), (-.688, Y(c), Z(b)), (-.688, Y(c), Z(a)))
+    for q, j in ((m, k), (S, ks), (F, kf)): q.move(j, yaw, (x, 0, z))
+def poster(S, uv, x, z, yaw, y0, hh, w=.8):                                       # paper on a wall that has nothing else to show
+    u = np.array([np.cos(yaw), 0, -np.sin(yaw)]) * hh * w / 2; o = np.array([x, 0, z]); a, b = np.array([0, y0, 0]), np.array([0, y0 + hh, 0]); E.sign(S, uv, o - u + a, o + u + a, o + u + b, o - u + b)
+def raw(place):
+    """Slow, so with RAW=<folder> in the environment the result is kept there."""
+    import pickle; f = os.path.join(os.environ['RAW'], place + '.raw') if 'RAW' in os.environ else ''
+    if f and os.path.exists(f): return pickle.load(open(f, 'rb')), E.load(E.G + MATCH[place][1] + '.stg')
+    got = _raw(place); f and pickle.dump(got, open(f, 'wb')); return got, E.load(E.G + MATCH[place][1] + '.stg')
+def _raw(place):                                                            # the place of the match before the triangles its cameras never see were taken away; its files stay as they are
+    import importlib, env_themes as Q, fb_street as F
+    mod, file = MATCH[place]; got = {}; keep = lambda id_, surf, *a, **k: got.update(surf); was = (E.write, Q.tex, E.crowd, F.write, F.Kit.crowd)
+    def nobody(C, S, r): C.quad((0, 0, 0), (1, 0, 0), (1, 1, 0), (0, 1, 0), (1, 1, 1)); C.spots = []
+    E.write = F.write = keep; Q.tex = lambda *a: None; E.crowd = nobody; F.Kit.crowd = lambda s, far=None: []
+    try: g = importlib.import_module(mod); g.build(E) if file.startswith('env') else g.build()
+    finally: E.write, Q.tex, E.crowd, F.write, F.Kit.crowd = was
+    return {k: {a: np.asarray(v) for a, v in p.items()} for k, p in got.items() if k in ('solid', 'back')}
+def take(p, I): u, q = np.unique(I, return_inverse=True); return {**{a: v[u] for a, v in p.items() if a in ('v', 'n', 'c', 'uv', 'm', 'x')}, 'i': q.ravel().astype('i4')}
+def join(a, b):
+    if a is None or b is None: return a or b
+    if ('x' in a) != ('x' in b): raise ValueError('not the same kind')
+    return {**{k: np.concatenate([a[k], b[k]]) for k in a if k != 'i'}, 'i': np.concatenate([a['i'], b['i'] + len(a['v'])])}
+def unseen(place, T):
+    """What somebody sees who walks there and no camera of a match does: the backs of the things near by. The trees are set down anew by the game (kit.stg)."""
+    full, (H, b) = raw(place); x0, z0, x1, z1 = T['area']; X, Z, Y = np.meshgrid(np.linspace(x0, x1, 9), np.linspace(z0, z1, 7), (.4, 2.2, 4.)); eye = np.stack([X.ravel(), Y.ravel(), Z.ravel()], 1); out = None
+    for s in ('solid', 'back'):
+        q = H['surfaces'][s]; p = full[s]; I = W.missing(p, (np.frombuffer(b, '<f4', q['nv'] * 3, q['v']).reshape(-1, 3), np.frombuffer(b, '<i4', q['ni'], q['i']))); V = p['v'][I]; c = V.mean(1); n = p['n'][I].mean(1); big = np.sqrt(np.linalg.norm(np.cross(V[:, 1] - V[:, 0], V[:, 2] - V[:, 0]), axis=1) / 2); far = np.hypot(np.maximum(np.maximum(x0 - c[:, 0], c[:, 0] - x1), 0), np.maximum(np.maximum(z0 - c[:, 2], c[:, 2] - z1), 0))
+        on = far < NEAR; d = eye[None] - c[on][:, None]; l = np.linalg.norm(d, axis=2); on[on] = (((d * n[on][:, None]).sum(2) > .02 * l) & (big[on][:, None] > SMALL * l)).any(1)          # it turns its face to somebody who walks there
+        if s == 'back': 
+            for a, e, f, g in T.get('drop', []): on &= ~((c[:, 0] > a) & (c[:, 0] < f) & (c[:, 2] > e) & (c[:, 2] < g))
+        print('  ', s, 'unseen', len(I), 'near', on.sum()); out = join(out, take(p, I[on])) if on.any() else out
+    return out
+SMALL = .014                                                              # radians: a triangle that never looks bigger than that is missed by nobody
+NEAR = 26.                                                                # m beyond the ground: what is further off shows only its front
+def tree(V, H=6., R=2.8, dense=.5): k = len(V.v); W.T.banyan(E, W.Limbs(V), 0., 0., H, R, np.random.default_rng(8), dense); V.tag(k, E.TREE, .4, lambda v: v[:, 1] / 9)          # one for all: the game sets it down where the tables say (GroundScene)
+def small(p): p = dict(p); p['uv'] = np.round(p['uv'] * 1024) / 1024; p['x'] = p['x'] * 0; return p          # trees do not need the numbers other moving things have
+def wood(m, x0, z0, x1, z1, col, seed):                                          # a dark row of tree tops where the land ends
+    r = np.random.default_rng(seed); G = [h(col) * q for q in (1., .88, 1.14)]; n = max(2, round(np.hypot(x1 - x0, z1 - z0) / 4.2))
+    with m.of(E.LEAVES):
+        for i in range(n): t = (i + .5) / n; w = r.uniform(2.8, 3.8); y = r.uniform(3.4, 5.4); m.blob((x0 + (x1 - x0) * t + r.normal(0, .8), y * .46, z0 + (z1 - z0) * t + r.normal(0, .8)), (w, y * .56, w), G[r.integers(3)] * r.uniform(.9, 1.1), seed * 40 + i, 7, 5)
+def land(m, x0, z0, x1, z1, col):                                           # ground beyond the edge, in fields so that the air can run over it
+    X, Z = (np.linspace(a, b, max(2, int(abs(b - a) / 8) + 1)) for a, b in ((x0, x1), (z0, z1)))
+    for a, b in zip(X, X[1:]): [m.quad((a, -.035, d), (b, -.035, d), (b, -.035, c), (a, -.035, c), h(col)) for c, d in zip(Z, Z[1:])]
+def houses(m, L_, th):                                                     # towers like those of the pitches: x, z, which way they look, width, height
+    import fb_street as F
+    for i, (x, z, yaw, w, hh) in enumerate(L_): K = F.Kit(th, 60 + i); K.put(F.tower, x, z, yaw, far=True, w=w, hh=hh, col=['#e6dccb', '#d9cbb8', '#cfc6c0'][i % 3], stripe=['#d98f78', '#c9826c', '#9fb3a8'][i % 3], r=K.r); s = K.m['solid'].pack(); m.tri(s['v'], s['n'], s['i'].reshape(-1, 3), s['c'], s['uv'], lit=False)
+def build(only=()):
+    T = json.load(open(OUT + 'grounds.json', encoding='utf8')); TH = lights(); at = Atlas(); G = {'bus': at.pic(flag()), 'dusk': at.pic(A.poster('dusk').resize((160, 200), Image.LANCZOS)), 'cat': at.pic(times()), 'line': at.pic(display()), 'plate': at.pic(number())}
+    G['route'] = at.pic(A.route(here=-1).resize((340, 222), Image.LANCZOS)); G |= {k: at.pic(A.route(here=i).crop(HERE(i)).resize((90, 69), Image.LANCZOS)) for k, i in (('here_up', 3), ('here_down', 8))}          # one map for all; the mark lies over it
+    at.im.save(OUT + 'ground_signs.jpg', quality=74, optimize=True); print('ground_signs', os.path.getsize(OUT + 'ground_signs.jpg') // 1024, 'KB', at.y + at.h, 'rows')
+    for p, th in TH.items():
+        if only and p not in only: continue
+        m, S, F = (Mesh(th) for _ in range(3)); g = G
+        for i, q in enumerate(T[p]['make']):
+            if q[0] == 'road': asphalt(m, *q[1:])
+            elif q[0] in ('rail', 'plant', 'tree'): continue                 # one piece for all grounds, set down by the game (GroundScene)
+            elif q[0] == 'posts': posts(m, *q[1:])
+            elif q[0] == 'pave': pave(m, *q[1:])
+            elif q[0] == 'poster': poster(S, g['dusk'], *q[1:])
+            elif q[0] == 'plate': poster(S, g['bus'], *q[1:], 1.02)
+            elif q[0] == 'stop': stop(m, S, F, g, *q[1:], LINE.index(p))
+            elif q[0] == 'wood': wood(m, *q[1:], i + 3)
+            elif q[0] == 'land': land(m, *q[1:])
+            elif q[0] == 'houses': houses(m, q[1], th)
+            else: raise ValueError(q[0])
+        P = {k: q.pack() for k, q in (('solid', m), ('signs', S), ('fence', F)) if q.v}
+        P['solid'] = join(P.get('solid'), unseen(p, T[p])); write('ground_' + p, P)
+    m, S = Mesh(W.TH), Mesh(W.TH); bus(m, S, G); m.finish(); S.finish(); write('bus', {'solid': m.pack(), 'signs': S.pack()})
+    V = Mesh(W.TH); tree(V); V.finish(); R, P = Mesh(W.TH), Mesh(W.TH); W.rail(R, (-RAIL / 2, 0), (RAIL / 2, 0)); trough(P, -PLANT / 2, -.45, PLANT / 2, .45, 9); R.finish(); P.finish(); write('kit', {'live': small(V.pack()), 'solid_rail': R.pack(), 'solid_plant': P.pack()})
+if __name__ == '__main__': build(sys.argv[1:])

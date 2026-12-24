@@ -8,6 +8,7 @@ const WALK := {"far": 4.5, "up": 0.20, "fov": 50.0, "head": 1.42, "side": 0.34}
 const RUN := 6.0                          # degrees the picture opens when he runs; it takes its time, both ways
 const BALL := {"far": 7.4, "up": 0.36, "fov": 46.0, "head": 1.30, "side": 0.0}
 const SKIN := 0.28                        # the camera keeps this far from a wall
+const CLIP := 0.55                         # of the room round the camera is not drawn: even in the corner of the picture that ends before the nearest wall begins
 const LOW := -0.12                         # pitch: from nearly the floor
 const HIGH := 0.72                         # to over the roof of a car
 var street: Street
@@ -67,3 +68,4 @@ func _camera(bp: Vector3, dt: float) -> void:
 	far = room if room < far else lerpf(far, room, 1.0 - exp(-dt * 3.0))          # in at once, or it would look through the wall; out slowly
 	var over := 1.0 - minf(far / NEAR, 1.0) ** 2; var pos := o - f * far + Vector3(0, far * tan(pitch) + 1.9 * over, 0); pos.y = maxf(pos.y, 0.35); var j := Vector3(randf_range(-1, 1), randf_range(-1, 1), 0) * shake * shake_scale * 0.35
 	cam.fov = (lerpf(WALK.fov, BALL.fov, k) + RUN * wide * (1.0 - k)) * clampf(1.9 / (ps.x / maxf(ps.y, 1.0)), 1.0, 1.25); cam.transform = Transform3D(Basis.IDENTITY, pos + j).looking_at(o + f * lerpf(1.2, 0.7, over) + Vector3(0, 0.05 - 0.95 * tk, 0) + j)
+	cam.near = clampf(minf(street.room(cam.position, 1.6) * CLIP, far * 0.35), 0.05, 0.85) if street != null else 0.1          # a rail of the fence he walks along does not lie across him
