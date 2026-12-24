@@ -56,7 +56,7 @@ func _hips(p: FbPlayer, look_: float, dt: float) -> float:
 var place_l := Vector3.INF
 var root_was := Vector3.ZERO                 # his place one picture ago
 func _fresh() -> void:
-	place_l = Vector3.INF; hips_was = Vector3.INF; arm_was = []; hips_ = 0.0; steps = Stepper.new(); slide = Slide.new(); foot = Footwork.new(); fg = FbGait.new(); fg.model = model; gait = fg; fj = FbJoints.new(); joints = fj; plan.clear(); touches.clear(); act_l = -1; act_t0 = -1.0; spec = {}
+	place_l = Vector3.INF; hips_was = Vector3.INF; toes_was = [INF, INF]; toes_up = [0.0, 0.0]; toes_off = [0.0, 0.0]; arm_was = []; hips_ = 0.0; steps = Stepper.new(); slide = Slide.new(); foot = Footwork.new(); fg = FbGait.new(); fg.model = model; gait = fg; fj = FbJoints.new(); joints = fj; plan.clear(); touches.clear(); act_l = -1; act_t0 = -1.0; spec = {}
 	foot_last = [Vector3.INF, Vector3.INF]; foot_pin = [Vector3.INF, Vector3.INF]; foot_off = [Vector3.ZERO, Vector3.ZERO]; foot_was = [Vector3.INF, Vector3.INF]; foot_v = [Vector3.ZERO, Vector3.ZERO]; foot_cool = [0.0, 0.0]; toe_w = [0.0, 0.0]; knee = [Vector3.ZERO, Vector3.ZERO]
 	key = ""; decay = 0.0; was_move = false; ride = -1.0; air_gap = 0.0; floor_s = 0.0; under = Vector3.ZERO; stretch = Vector3.ZERO; shift = Vector3.ZERO; met = Vector3.ZERO; pw = 0.0; pw0 = 0.0; bv = []; plan_of = -1.0; acc = Vector2.ZERO; acc_t = -1; tip = Vector2.ZERO; tip_v = Vector2.ZERO; vel_s = Vector2.ZERO; face_l = INF; sink = 0.0; sink_v = 0.0; gp[15] = Vector3.ZERO; gp[18] = Vector3.ZERO; hip_seen = model.hip * 0.97
 
@@ -367,16 +367,18 @@ func _meet(k: int, x: float, pos: Vector3, dt: float) -> void:
 	match plan.meets:
 		"head": by = c - (c_d * 0.95 + Vector3.UP * 0.30).normalized() * (0.112 * hs + FbPitch.R) - head_mid()          # the forehead, not the chin
 		"chest": var m := gp[2].lerp(gp[3], 0.45); var l := c - m; by = l.normalized() * (l.length() - 0.125 * hs - FbPitch.R)
+		"thigh": var a: int = L_LEG if k == 0 else R_LEG; var l := c - gp[a]; var th := gp[a].distance_to(gp[a + 1]); var r := 0.078 * hs + FbPitch.R; by = l.normalized() * (l.length() - clampf(l.length(), Vector2(th * 0.55, r).length(), Vector2(th * 0.84, r).length()))
 		"foot": near = smoothstep(-0.24, -0.01, x) * (1.0 - smoothstep(0.01, 0.24, x)); var h := gp[13 if k == 0 else 16]; by = c_at + c_off - (Vector3.UP * 0.92 + c_d * 0.36).normalized() * leg_len() * 0.93 - h
 	var over_ := plan.meets == "foot"; by = by.limit_length(0.9 if over_ else 0.34) * near; if pos.y < 0.02 and not over_: by.y = minf(by.y, 0.05)
 	met = met.move_toward(by, dt * (5.0 if over_ else 2.6)); if met.length_squared() > 1e-8: for i in NB: gp[i] += met
 func head_mid() -> Vector3: return gp[4] + g[4] * Vector3(0, 0.095, 0.02) * model.height / 1.85
-## The thigh takes the ball: the knee comes up as far as it has to.
+## The thigh takes the ball: it is laid under it, wherever along the thigh that is, and the shin hangs from the knee.
 func _knee_up(k: int, x: float) -> void:
-	var a: int = L_LEG if k == 0 else R_LEG; var near := smoothstep(-0.12, -0.01, x) * (1.0 - smoothstep(0.02, 0.10, x)); if near <= 0.0: return
-	var c := c_at if x <= 0.0 else ball
-	for n in 2: var m := gp[a].lerp(gp[a + 1], 0.68); var l := c - m; var lack := (l.length() - 0.078 * model.height / 1.85 - FbPitch.R) * l.normalized().y; _ik(a, gp[a + 2] + Vector3.UP * clampf(lack * 1.4, -0.25, 0.25) * near, 1.0, Vector3.DOWN)
-	foot_last[k] = gp[a + 2]
+	var a: int = L_LEG if k == 0 else R_LEG; var near := smoothstep(-0.13, -0.01, x) * (1.0 - smoothstep(0.02, 0.12, x)); if near <= 0.0: return
+	var c := c_at if x <= 0.0 else ball; var th := gp[a].distance_to(gp[a + 1]); var sh := gp[a + 1].distance_to(gp[a + 2]); var r := 0.078 * model.height / 1.85 + FbPitch.R
+	var l := c - gp[a]; var e := l.normalized(); var along := sqrt(maxf(l.length_squared() - r * r, 0.0)); var under := Vector3.DOWN - e * Vector3.DOWN.dot(e); if under.length() < 0.15: return
+	var t := atan2(r, maxf(along, th * 0.3)); var knee := gp[a] + (e * cos(t) + under.normalized() * sin(t)) * th; var foot_ := knee + (Vector3.DOWN - plan.fw * 0.30).normalized() * sh
+	_ik(a, gp[a + 2].lerp(foot_, near), 1.0, Vector3.DOWN); foot_last[k] = gp[a + 2]
 
 ## An arm that the joints have turned to the other side of a limit goes there in a few pictures, not in one.
 var arm_was: Array[Quaternion] = []
@@ -388,8 +390,30 @@ func _arms_calm(dt: float) -> void:
 			if arm_was.size() > n and dt > 0.0: var by := arm_was[n].angle_to(q); var most := deg_to_rad(27.0) * dt * 60.0; if by > most: q = arm_was[n].slerp(q, most / by)
 			now_.append(q); g[b] = (up * q).normalized(); gp[b] = gp[PAR[b]] + up * rest[b]
 	arm_was = now_
+## Stepper, slide and run each have their own idea of where the toes point. Between them a foot on the floor turns on its ball as fast as a man can, not in one picture; for more than a little turn he lifts it.
+var toes_was := [INF, INF]
+var toes_up := [0.0, 0.0]                    # m
+var toes_off := [0.0, 0.0]                   # rad that it is still behind
+var stride := 0.0                            # s that he has been in his running stride: that one needs no help
+func _toes_calm(dt: float) -> void:
+	stride = stride + dt if gait.on and not plan.on else 0.0
+	for k in 2:
+		var a: int = L_LEG if k == 0 else R_LEG; var f := a + 2; var want_up := 0.0
+		if pup.act == Act.FALL or plan.on and (plan.floor_ or k == plan.kick and not plan.stands(k)): toes_was[k] = INF; toes_up[k] = 0.0; toes_off[k] = 0.0; continue          # it belongs to a kick
+		var yaw := 2.0 * atan2(g[f].y, g[f].w)          # the turn about the vertical: it stays the same thing when the toes point down behind him
+		if toes_was[k] != INF and dt > 0.0:
+			var by := wrapf(yaw - (toes_was[k] as float), -PI, PI); var high: float = maxf(gp[f].y - place_l.y - model.ankle, toes_up[k]); var most := deg_to_rad(lerpf(4.5, 16.0, smoothstep(0.008, 0.030, high))) * dt * 60.0
+			if absf(by) > 0.16 and stride < 0.25 and toes_up[1 - k] < 0.004 and gp[a + 2].y < place_l.y + model.ankle + 0.03: want_up = 0.040 * smoothstep(0.12, 0.45, absf(by))
+			var back := 0.0
+			if gp[f].y < place_l.y + model.ankle + 0.05 and stride < 0.25: back = clampf(by, -most, most) - by
+			else: back = (toes_off[k] as float) * exp(-dt * 25.0)          # in the air nothing holds it
+			var to := (g[a + 1].inverse() * g[f]) * Vector3.BACK; var sd := 1.0 if k == 0 else -1.0; var r := atan2(to.x, to.z) * sd          # no further behind the shin than an ankle turns
+			back = (clampf(r + back * sd, minf(r, -0.52), maxf(r, 0.70)) - r) * sd
+			toes_off[k] = back; if absf(back) > 0.0005: g[f] = Quaternion(Vector3.UP, back) * g[f]; yaw += back
+		toes_was[k] = yaw; toes_up[k] = move_toward(toes_up[k], want_up, dt * 0.75)
+		if toes_up[k] > 0.0005: var q := g[f]; _ik(a, gp[f] + Vector3.UP * (toes_up[k] as float), 1.0, Vector3.DOWN); g[f] = q
 func _write(dt: float) -> void:
-	_arms_calm(dt)
+	_arms_calm(dt); _toes_calm(dt)
 	if not pup.air: for k in 2: _level(k, place_l.y)          # last of all: the joints may have turned the ankle again
 	super(dt)
 	for k in 2: if toe_w[k] > 0.0: model.skel.set_bone_pose_rotation(19 + k, model.skel.get_bone_pose_rotation(19 + k).slerp(Quaternion.IDENTITY, toe_w[k]))
