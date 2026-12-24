@@ -7,7 +7,7 @@ extends SceneTree
 ##   A3 no foot passes the body faster than 7.5 m/s and 1.6 times his speed, a striking one 22 m/s
 ##   A4 joints inside the ranges of tests/anatomy.gd (1 % of the frames may be out by more than 5 degrees)
 ##   A5 shins do not cross, nobody runs on his knees or drags both feet, no foot in the floor
-##   A6 nothing snaps: no joint of the trunk or the arms turns more than 32 degrees in one frame, the hips do not jump more than 5 cm against the body
+##   A6 nothing snaps: no joint of the trunk or the arms turns more than 32 degrees in one frame, the hips do not jump more than 5 cm against the body (going down in a slide, a fall or a bicycle kick, and getting up: 9 cm, which is a body falling at 5.4 m/s)
 var bad := 0; var S := {}; var worst := {}; var log_ := false
 func ok(c: bool, n: String, s: String) -> void: print("%s %s  %s" % ["PASS" if c else "FAIL", n, s]); bad += int(not c)
 func put(k: String, v: float, who: String) -> void:
@@ -58,7 +58,7 @@ func look(an: FbAnimator, p: FbPlayer, bp: Vector3, tag: String) -> void:
 	if was.has(p.id):
 		var o: Dictionary = was[p.id]
 		for b: int in [1, 2, 4, 6, 7, 10, 11]: var q0: Quaternion = o.g[Animator.PAR[b]].inverse() * o.g[b]; put("snap", rad_to_deg(q0.angle_to(g[Animator.PAR[b]].inverse() * g[b])), who + " bone %d" % b)
-		put("snap_pelvis", rad_to_deg((o.g[0] as Quaternion).angle_to(g[0])), who); put("hips", ((gp[0] - root_) - (o.hips as Vector3)).length() * 100.0, who)
+		put("snap_pelvis", rad_to_deg((o.g[0] as Quaternion).angle_to(g[0])), who); put("hips_down" if down or an.pw > 0.0 and an.plan.floor_ else "hips", ((gp[0] - root_) - (o.hips as Vector3)).length() * 100.0, who)
 	var feet_ball := []; for k in 2: feet_ball.append(gp[15 if k == 0 else 18] + g[15 if k == 0 else 18] * Vector3(0, -an.model.ankle, Gait.BALL))
 	was[p.id] = {"foot": [gp[15], gp[18]], "ball": feet_ball, "root": root_, "g": g.duplicate(), "hips": gp[0] - root_}
 	if log_: print("%s  now-T %.3f  gapL %.3f gapR %.3f  yL %.3f yR %.3f hip %.3f  L %.3f R %.3f body %.3f  %s" % [who, an.now - an.plan.T if an.plan.on else 9.0, FbFoot.gap(an.model, 0, gp[15], g[15], bp), FbFoot.gap(an.model, 1, gp[18], g[18], bp), gp[15].y, gp[18].y, gp[0].y, gp[15].x, gp[18].x, p.pos.x, [an.fg.down, an.fg.after.get("t", -1.0), an.gait.on, an.steps.on, an.slide.on]])
@@ -68,7 +68,12 @@ func _event(e: Dictionary) -> void: if e.type in ["TOUCH", "PASS", "SHOT", "TRAP
 func contacts(anims: Array, bp: Vector3, tag: String, sim: FbSim) -> void:
 	for e: Dictionary in got:
 		var an: FbAnimator = anims[e.id]; var k := 1 if int(e.foot) > 0 else 0; var f := 15 if k == 0 else 18; var act: String = FbPlayer.Act.keys()[sim.players[e.id].act]; var gap := FbFoot.gap(an.model, k, an.gp[f], an.g[f], bp) * 100.0
-		if act == "HEADER" or act == "BLOCK": continue
+		if act == "BLOCK": continue
+		var hs := an.model.height / 1.85; var part: String = "head" if act == "HEADER" else str(sim.players[e.id].info.get("kind", "")) if act == "TRAP" else ""          # the part of him that has to be there instead of a shoe
+		if part == "head": gap = (bp.distance_to(an.head_mid()) - 0.112 * hs - FbPitch.R) * 100.0
+		elif part == "chest": gap = (bp.distance_to(an.gp[2].lerp(an.gp[3], 0.45)) - 0.125 * hs - FbPitch.R) * 100.0
+		elif part == "thigh": var l := 13 if k == 0 else 16; gap = (bp.distance_to(an.gp[l].lerp(an.gp[l + 1], 0.68)) - 0.078 * hs - FbPitch.R) * 100.0
+		if part in ["chest", "thigh"]: act += " " + part
 		put("touch", absf(gap), "%s %s %s tick %d v%.1f gap %.1f" % [tag, e.type, act, sim.tick, sim.players[e.id].vel.length(), gap]); put("touch " + (act if act != "NONE" else "DRIBBLE"), absf(gap), "%s tick %d gap %.1f" % [tag, sim.tick, gap])
 	got.clear()
 
@@ -124,5 +129,5 @@ func _report() -> void:
 	ok(share("shins", 2.0) <= 0.5, "A5 legs do not pass through each other", "%.2f %% deeper than 2 cm, deepest %.1f %s" % [share("shins", 2.0), worst["shins"][0], worst["shins"][1]])
 	if S.has("kneel"): ok(100.0 - share("kneel", -1.0) + share("kneel", 0.5) <= 2.0 and share("trail", 0.5) <= 9.0, "A5 nobody runs on his knees or drags his feet", "%.1f %% and %.1f %% of the running frames %s" % [share("kneel", 0.5), share("trail", 0.5), worst["kneel"][1]])
 	if S.has("in_floor"): ok(share("in_floor", 1.5) <= 1.0, "A5 no shoe in the floor", "%.2f %% deeper than 1.5 cm, deepest %.1f %s" % [share("in_floor", 1.5), worst["in_floor"][0], worst["in_floor"][1]])
-	ok(share("snap", 32.0) <= 0.05 and share("snap_pelvis", 25.0) <= 0.05 and share("hips", 5.0) <= 0.05, "A6 nothing snaps", "joint %.0f deg %s; pelvis %.0f deg %s; hips %.1f cm %s" % [worst["snap"][0], worst["snap"][1], worst["snap_pelvis"][0], worst["snap_pelvis"][1], worst["hips"][0], worst["hips"][1]])
+	ok(share("snap", 32.0) <= 0.05 and share("snap_pelvis", 25.0) <= 0.05 and share("hips", 5.0) <= 0.05 and share("hips_down", 9.0) <= 0.05, "A6 nothing snaps", "joint %.0f deg %s; pelvis %.0f deg %s; hips %.1f cm %s; going down %.1f cm %s" % [worst["snap"][0], worst["snap"][1], worst["snap_pelvis"][0], worst["snap_pelvis"][1], worst["hips"][0], worst["hips"][1], worst["hips_down"][0] if S.has("hips_down") else 0.0, worst["hips_down"][1] if S.has("hips_down") else ""])
 	print("fb_anim: %d failed" % bad); quit(1 if bad else 0)
