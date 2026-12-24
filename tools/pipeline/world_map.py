@@ -139,18 +139,38 @@ def court(m, x, z, kind, col, yaw=0., s=1.):
         for v in (.27, .48): m.cyl((-a - .06, v, -b - .06), (a + .06, v, -b - .06), .010, .010, h('#2b5546'), 3)
     m.turned(k, yaw, (x, y, z), s); FLOORS.turned(kf, yaw, (x, y, z), s)
 
-def ruins(m, x, z, s=1.):                                                  # the front of St. Paul's on its stairs
-    k = len(m.v); S, D = h('#e6cfa2'), h('#5a4f4c'); m.mat = PLASTER
-    for i in range(7): m.box((-1.5 + i * .02, -.3, .15 + (6 - i) * .16 - .16), (1.5 - i * .02, .06 + i * .075, .15 + (6 - i) * .16), S * .93, 'xXYZ')
-    m.box((-1.7, -.3, -.55), (1.7, .52, .15), S * .9, 'xXYZ'); y = .52
-    for j, (w, t, n) in enumerate(((1.35, .62, 3), (1.35, .58, 5), (.88, .46, 3), (.56, .36, 1))):
-        m.box((-w, y, -.12), (w, y + t, .0), S, 'xXYzZ'); m.box((-w - .05, y + t - .07, -.15), (w + .05, y + t, .05), S * 1.05, 'xXYyzZ')
-        for u in np.linspace(-w + .06, w - .06, 2 + 2 * max(1, 3 - j)): m.cyl((u, y, .03), (u, y + t - .07, .03), .045, .038, S * 1.06, 7)
-        for q in range(n): u = (q - (n - 1) / 2) * (2 * w / (n + .35)); g = .13 if j else .17; flatq(m, u - g, u + g, y + (.0 if j == 0 else .10), y + t * .70, .012, D if j != 2 or q != 1 else h('#5f7f86'), lit=False)
-        y += t
-    m.tri([(-.60, y, .0), (.60, y, .0), (0, y + .34, .0)], [[0, 0, 1]] * 3, [[0, 2, 1]], S); m.tri([(.60, y, -.1), (-.60, y, -.1), (0, y + .34, -.1)], [[0, 0, -1]] * 3, [[0, 2, 1]], S); m.quad((-.60, y, .02), (0, y + .34, .02), (0, y + .34, -.12), (-.60, y, -.12), S * 1.08); m.quad((0, y + .34, .02), (.60, y, .02), (.60, y, -.12), (0, y + .34, -.12), S * 1.08); m.cyl((0, y + .32, -.05), (0, y + .62, -.05), .022, .022, S, 4); m.cyl((-.09, y + .50, -.05), (.09, y + .50, -.05), .022, .022, S, 4)
-    for s_ in (-1, 1): m.cyl((s_ * .95, .52 + 1.20, -.05), (s_ * .95, .52 + 1.56, -.05), .06, .015, S, 5)
-    m.mat = PLAIN; m.turned(k, 0., (x, float(ground(x, z)), z), s); shadow(x, z - .1 * s, 1.35 * s, .10 * s, 2.3 * s)
+def ruins(m, x, z, s=1.):
+    """The front of St. Paul's, five storeys of granite: ten columns and three doors, ten columns and three windows with four saints between them, then the scrolls that narrow it, two storeys with a niche each, and the gable with its cross. Broad steps lead up."""
+    k = len(m.v); S, L, D, B = h('#dcc79c'), h('#f2e4c2'), h('#4b4350'), h('#5d7a72'); G_ = h('#cfc6b4'); m.mat = PLASTER; y = .62
+    n = 9                                                                  # the steps, their edges worn round, between two low walls
+    for q in range(n): u = .62 / n; f = .10 + (n - q) * .155; w = 1.62 + .012 * (n - q); m.quad((-w, q * u, f), (w, q * u, f), (w, (q + .72) * u, f), (-w, (q + .72) * u, f), G_ * .78); m.quad((-w, (q + .72) * u, f), (w, (q + .72) * u, f), (w, (q + 1) * u, f - .035), (-w, (q + 1) * u, f - .035), G_ * 1.06); m.quad((-w, (q + 1) * u, f - .035), (w, (q + 1) * u, f - .035), (w, (q + 1) * u, f - .155), (-w, (q + 1) * u, f - .155), G_)
+    m.box((-1.9, -.3, -.5), (1.9, .62, .10), G_ * .96, 'xXYZ')
+    for e in (-1, 1): P = [(e * 1.80, .10, 1.62), (e * 1.80, .74, .14)]; m.cyl(*P, .085, .085, L, 7); m.cyl((e * 1.80, -.2, 1.62), (e * 1.80, .14, 1.62), .11, .11, S, 7); m.blob((e * 1.80, .22, 1.62), (.11, .11, .11), L, 1, 7, 4)
+    F, K = .0, -.20                                                        # the wall: its front and its back
+    arc = lambda cx, cy, r, a0=0., a1=np.pi, c=9: [(cx + r * np.cos(a), cy + r * np.sin(a)) for a in np.linspace(a0, a1, c)]
+    def face(P, zz, c, lit=True): P = np.array(P, float); m.tri([(*P.mean(0), zz)] + [(u, v, zz) for u, v in P], [[0, 0, 1]] * (len(P) + 1), [[0, 1 + (q + 1) % len(P), 1 + q] for q in range(len(P))], c, lit=lit)
+    def opening(u, v0, w, t, c=D):                                         # a round-headed door, window or niche in its frame
+        r = w / 2; A = [(u + r, v0)] + arc(u, v0 + t - r, r) + [(u - r, v0)]; face(A, F + .008, c, False); O = [(u + r + .045, v0)] + arc(u, v0 + t - r, r + .045) + [(u - r - .045, v0)]
+        for (a, b), (c0, c1) in zip(zip(A, O), list(zip(A, O))[1:]): m.quad((*a, F + .035), (*b, F + .035), (*c1, F + .035), (*c0, F + .035), L)
+        face([(u + r, v0 + t * .72)] + arc(u, v0 + t - r, r) + [(u - r, v0 + t * .72)], F + .010, c * .74, False)          # the shade under the arch
+    def saint(u, v0, t, c=B): m.cyl((u, v0, F + .05), (u, v0 + t * .70, F + .05), t * .15, t * .10, c, 6); m.blob((u, v0 + t * .84, F + .05), (t * .10, t * .12, t * .10), c, 3, 6, 4)
+    def column(u, v0, t, r=.040):
+        A = np.linspace(-np.pi / 2, np.pi / 2, 4); R = lambda q, v: [(u + q * np.sin(a), v, F + .035 + q * np.cos(a)) for a in A]; prof = [(r * 1.5, 0), (r * 1.5, .05), (r, .08), (r * .86, t - .10), (r * 1.55, t)]
+        V = np.array([R(q, v0 + v) for q, v in prof]); N = np.tile(np.array([(np.sin(a), 0, np.cos(a)) for a in A]), (len(prof), 1, 1)); m.sheet(V, N, L)
+    def cornice(w, v): m.sheet(np.array([[(-w - o, v + q, F + o), (w + o, v + q, F + o)] for o, q in ((.02, 0), (.05, .02), (.09, .045), (.10, .075), (.02, .09))]), np.array([[(0, a, b)] * 2 for a, b in ((-.5, .8), (-.4, .9), (-.2, 1), (.4, .9), (1, .1))]), L * 1.03); [m.quad(*(q if e > 0 else q[::-1]), L * .95) for e in (-1, 1) for q in [[(e * (w + .09), v + .02, F + .08), (e * (w + .09), v + .02, K), (e * (w + .09), v + .085, K), (e * (w + .09), v + .085, F + .08)]]]; m.quad((-w - .09, v + .09, F + .02), (w + .09, v + .09, F + .02), (w + .09, v + .09, K), (-w - .09, v + .09, K), L * 1.04)
+    def wall(w, v0, v1): m.quad((-w, v0, F), (w, v0, F), (w, v1, F), (-w, v1, F), S); m.quad((w, v0, F), (w, v0, K), (w, v1, K), (w, v1, F), S * .96); m.quad((-w, v0, K), (-w, v0, F), (-w, v1, F), (-w, v1, K), S * .96)
+    def scroll(a, b, v0, v1):                                              # from the broad storey to the narrow one in a hollow curve that ends in a snail
+        for e in (-1, 1):
+            C = [(b + (a - b) * (1 - np.sin(q)), v0 + (v1 - v0) * (1 - np.cos(q)) ** .9) for q in np.linspace(0, np.pi / 2, 9)]; P = [(e * u, v) for u, v in C] + [(e * b, v0)]; face(P if e > 0 else P[::-1], F - .02, S * 1.03); m.sheet(np.array([[(e * u, v, zz) for zz in ((F - .02, K) if e < 0 else (K, F - .02))[::-1]] for u, v in C]), np.array([[(e * .7, .7, 0)] * 2 for _ in C]), L); m.cyl((e * (a - .07), v0 + .08, F - .02), (e * (a - .07), v0 + .08, F + .03), .085, .085, L, 10); face([(e * (a - .07) + .055 * np.cos(q), v0 + .08 + .055 * np.sin(q)) for q in np.linspace(0, 2 * np.pi, 8, False)], F + .034, S * .88); face([(e * (a - .07) + .085 * np.cos(q), v0 + .08 + .085 * np.sin(q)) for q in np.linspace(0, 2 * np.pi, 10, False)], F + .031, L * 1.03)
+    def needle(u, v0): m.cyl((u, v0, -.09), (u, v0 + .12, -.09), .085, .07, L, 6); m.cyl((u, v0 + .12, -.09), (u, v0 + .50, -.09), .062, .012, S * 1.05, 6); m.blob((u, v0 + .52, -.09), (.04, .04, .04), L, 2, 6, 4)
+    wall(1.36, y, y + .74); opening(0, y, .44, .60); [opening(e * .74, y, .30, .48) for e in (-1, 1)]; [column(e * u, y, .74) for e in (-1, 1) for u in (.32, .46, 1.0, 1.16, 1.30)]; y += .74; cornice(1.36, y); y += .09
+    wall(1.36, y, y + .64); [opening(u, y + .10, .24, .44) for u in (-.74, 0, .74)]
+    for e in (-1, 1): [(opening(e * u, y + .14, .13, .34, S * .62), saint(e * u, y + .15, .30)) for u in (.39, 1.08)]; [column(e * u, y, .64, .034) for u in (.24, .54, .96, 1.20, 1.31)]
+    y += .64; cornice(1.36, y); y += .09; scroll(1.22, .84, y, y + .50); [needle(e * 1.29, y) for e in (-1, 1)]
+    wall(.84, y, y + .52); opening(0, y + .06, .26, .42, S * .60); saint(0, y + .08, .36); [column(e * u, y, .52, .030) for e in (-1, 1) for u in (.24, .50, .78)]; [m.cyl((e * .64, y + .26, F), (e * .64, y + .26, F + .03), .075, .06, L, 9) for e in (-1, 1)]; y += .52; cornice(.84, y); y += .09; scroll(.80, .54, y, y + .36); [needle(e * .82, y) for e in (-1, 1)]
+    wall(.54, y, y + .40); opening(0, y + .05, .20, .32, S * .60); saint(0, y + .06, .26); [column(e * u, y, .40, .026) for e in (-1, 1) for u in (.20, .34, .49)]; y += .40; cornice(.54, y); y += .09
+    G = [(.60, y), (.44, y + .10), (.24, y + .23), (0, y + .36), (-.24, y + .23), (-.44, y + .10), (-.60, y)]; face(G, F + .01, S * 1.05); [m.quad((a[0], a[1], F + .06), (a[0], a[1], K), (b[0], b[1], K), (b[0], b[1], F + .06), L) for a, b in zip(G, G[1:])]; [m.quad((b[0], b[1] - .05, F + .06), (a[0], a[1] - .05, F + .06), (a[0], a[1], F + .06), (b[0], b[1], F + .06), L) for a, b in zip(G, G[1:])]; m.cyl((0, y + .14, F + .01), (0, y + .14, F + .05), .075, .06, B, 8)
+    m.cyl((0, y + .34, -.08), (0, y + .66, -.08), .026, .022, L, 5); m.cyl((-.10, y + .54, -.08), (.10, y + .54, -.08), .022, .022, L, 5); m.mat = PLAIN; m.turned(k, 0., (x, float(ground(x, z)), z), s); shadow(x, z - .1 * s, 1.40 * s, .10 * s, 2.5 * s)
 def lighthouse(m, x, z, s=.30):
     k = len(m.v); GU.lighthouse(E, m, 0, 0, 0); m.turned(k, 0., (x, float(ground(x, z)) - .05, z), s); shadow(x, z, .4, .4, 2.); W_, O = h('#f7f3e8'), h('#dfa94e'); y = float(ground(x, z)); m.box((x - 1.25, y - .3, z - .05), (x - .55, y + .42, z + .42), W_, 'xXYzZ'); tiled(m, x - 1.30, x - .50, z - .10, z + .47, y + .42, .20, h(ROOF[0])); flatq(m, x - .98, x - .82, y, y + .26, z + .426, h('#5a4032'), lit=False)
 def tower(m, x, z, s=1.):                                                  # the observation tower by the water
@@ -257,7 +277,7 @@ def build():
         if k not in P: continue
         x, z, _ = P[k]; both = k in ('tapseac', 'areia', 'patos', 'saivan', 'taipa', 'coloane', 'hacsa', 'southshore', 'kuniam'); first = 'football' if k in ('areia', 'patos', 'southshore', 'taipa', 'hacsa') else 'basketball'; court(m, x + dx, z + dz, first, 'football' if first == 'football' else ('blue', 'red', 'teal')[i % 3], yaw, .82); put(x + dx, z + dz, 1.0)
     # landmarks
-    L = [(lambda: institute(m, -1.8, -3.35), -1.8, -3.6, 1.5), (lambda: ruins(m, -6.0, 3.4, 1.05), -6.0, 3.3, 1.9), (lambda: lighthouse(m, .55, -7.35, .36), .5, -7.3, 1.2), (lambda: chapel(m, -4.5, 9.9, h('#efe6d2'), 1.2), -4.5, 9.8, 1.2), (lambda: tower(m, 6.0, 12.0, .98), 6.0, 12.0, 1.1), (lambda: science(m, 12.3, .9), 12.0, .9, 1.4),
+    L = [(lambda: institute(m, -1.8, -3.35), -1.8, -3.6, 1.5), (lambda: ruins(m, -6.0, 2.9, 1.12), -6.0, 3.4, 2.05), (lambda: lighthouse(m, .55, -7.35, .36), .5, -7.3, 1.2), (lambda: chapel(m, -4.5, 9.9, h('#efe6d2'), 1.2), -4.5, 9.8, 1.2), (lambda: tower(m, 6.0, 12.0, .98), 6.0, 12.0, 1.1), (lambda: science(m, 12.3, .9), 12.0, .9, 1.4),
          (lambda: goddess(m, 13.7, 3.6, .30, 1.15, h('#d9a441'), h('#d6d2c4')), 13.7, 3.6, .7), (lambda: gate(m, -20.4, -14.4), -20.4, -14.4, 1.0), (lambda: temple(m, -5.8, 12.2, 1.15), -5.8, 12.2, 1.1), (lambda: temple(m, 30.2, 20.3, .8), 30.2, 20.3, .8), (lambda: chapel(m, 35.0, 16.9, h('#f3dd9a'), 1.05), 35.0, 16.6, 1.0), (lambda: chapel(m, 24.9, 4.6, h('#f1d48a'), .85), 24.9, 4.4, .8),
          (lambda: goddess(m, 39.2, 15.4, float(ground(39.2, 15.4)) - .05, 1.0, h('#f6f4ee'), h('#e9e4d8')), 39.2, 15.4, .6), (lambda: chapel(m, -2.6, 4.9, h('#f0cf7a'), .85), -2.6, 4.7, .8)]
     for f, x, z, r in L: f(); put(x, z, r)
