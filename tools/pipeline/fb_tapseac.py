@@ -5,7 +5,7 @@ import sys
 from fb_street import *
 import back, guia
 D_ = 23.                                                             # from the middle of the football pitch to the middle of the basketball court's coordinates
-BASE = dict(light=np.array([1.10, .99, .83]), shade=np.array([.55, .50, .66]), haze=h('#efc09a'), haze_d=80, haze_k=.62)
+BASE = dict(light=np.array([1.10, .99, .83]), shade=np.array([.55, .50, .66]), haze=h('#efc09a'), haze_d=80, haze_k=.62, haze_from=17. + D_)          # the air is as thick as over the basketball court: what stands there keeps its colours
 WHITE, OCHRE, WINE, IRON, GREEN = T.WHITE, T.OCHRE, T.WINE, T.IRON, T.GREEN
 
 # --------------------------------------------------------------- the houses of the avenue
@@ -83,7 +83,15 @@ def hoop(K):                                                           # the bas
     m = K.solid; B, G, W = h('#2c56a8'), h('#3f7a62'), h('#f0ede2'); m.box((-.45, 0, -.35), (.45, .06, .35), W * .8, 'xXYzZ'); m.cyl((0, .06, 0), (0, 2.1, 0), .24, .24, B, 9); m.cyl((0, 2.1, 0), (0, 3.0, 0), .11, .11, W, 8); [m.cyl((0, y, 0), (0, y + .07, 0), .245, .245, W, 9) for y in (.5, 1.75)]
     m.cyl((0, 3.0, 0), (0, 3.45, 1.15), .10, .07, G, 6); m.cyl((0, 2.6, 0), (0, 3.1, 1.15), .06, .06, G, 5); m.box((-.9, 2.92, 1.17), (.9, 3.98, 1.21), h('#c9d6dc'), 'xXyYzZ'); [m.box(a, b, B, 'Z') for a, b in (((-.9, 2.92, 1.2), (.9, 2.99, 1.215)), ((-.9, 3.91, 1.2), (.9, 3.98, 1.215)), ((-.9, 2.92, 1.2), (-.83, 3.98, 1.215)), ((.83, 2.92, 1.2), (.9, 3.98, 1.215)), ((-.3, 3.16, 1.2), (.3, 3.21, 1.215)), ((-.3, 3.56, 1.2), (.3, 3.61, 1.215)), ((-.3, 3.16, 1.2), (-.25, 3.6, 1.215)), ((.25, 3.16, 1.2), (.3, 3.6, 1.215)))]; m.box((-.94, 2.86, 1.15), (.94, 2.94, 1.23), B, 'xXyYzZ')
     t = np.linspace(0, 2 * np.pi, 11); q = [(.23 * np.cos(a), 3.05, 1.52 + .23 * np.sin(a)) for a in t]; [m.cyl(a, b, .018, .018, h('#e0622e'), 4) for a, b in zip(q, q[1:])]; wire(K.wire, (-.2, 2.62, 1.52), (.2, 2.62, 1.52), (.23, 3.04, 1.52), (-.23, 3.04, 1.52), h('#f3efe2'), CHAIN, [(0, 0), (.8, 0), (.9, .84), (-.1, .84)])
-def seats(K, w, rows=3): terrace(K, w, rows, (T.SEAT, '#94795a'))
+def seats(K, w, rows=3):                                              # the stepped benches of the court (T.benches), light enough for two grounds: a slab on legs, the riser drawn back into the shade, three planks. Front at z = 0
+    m = K.solid; S, P = h(T.STONE), h(T.SEAT); d, up = .82, .42; n = max(1, round(w / 2.7)); e = w / n; e2 = w / max(1, round(w / 2.4))
+    m.quad((-.2, .004, .5), (w + .2, .004, .5), (w + .2, .004, -.1), (-.2, .004, -.1), T.GROUND * .72, lit=False)
+    for i in range(rows):
+        y, z = up * (i + 1), -i * d
+        with m.of(PLASTER):
+            m.box((0, y - .17, z - d), (w, y - .035, z), S, 'yYZxX', S * .74); m.box((.12, y - up, z - d), (w - .12, y - .17, z - .16), S * .55, 'ZxX'); [m.box((x, 0, z - d), (x + .20, y - .17, z - .03), S * .92, 'ZxX') for x in np.minimum(np.arange(.05, w, e2), w - .25)]
+        for j in range(3): q = d * .62 / 3; [m.box((a * e + .01, y - .035, z - (j + 1) * q + .012), ((a + 1) * e - .01, y, z - j * q - .012), P * 1.12 * (.95 + .05 * ((a * 3 + j * 2 + i) % 4)), 'xXYZz') for a in range(n)]
+    m.quad((w, 0, -rows * d), (0, 0, -rows * d), (0, up * rows, -rows * d), (w, up * rows, -rows * d), S * .8)
 def big_goal(K):                                                       # the goal of the large pitch; mouth looks to +z
     m = K.solid; W = h('#f1eee2'); [m.cyl((x, 0, 0), (x, 2.44, 0), .06, .06, W, 6) for x in (-3.66, 3.66)]; m.cyl((-3.7, 2.44, 0), (3.7, 2.44, 0), .06, .06, W, 6); [m.cyl((x, 2.44, 0), (x, 0, -1.8), .03, .03, W * .8, 4) for x in (-3.66, 3.66)]
     wire(K.wire, (-3.66, 0, -1.8), (3.66, 0, -1.8), (3.66, 2.44, 0), (-3.66, 2.44, 0), W, MESH, [(0, 0), (7.3, 0), (7.3, 3), (0, 3)])
@@ -93,7 +101,7 @@ def plates(K):                                                         # green e
 def build():
     K = Kit(BASE, 12); plates(K); r = K.r; q = np.random.default_rng(77); m = K.m['solid']; F = K.m['wire']; z_ = lambda z: z - D_
     # ------ ground: the concrete of the grounds, the avenue, the turf of the large pitch on the right, the street on the left. The picture of the basketball court lies in the hole (FbStage: "court")
-    C = '#b7ad9e'; K.flat(-17, 17, -11.6, 13, -.02, C); K.flat(-17, 17, z_(-7.9), -26, -.02, C); K.flat(-17, -9, -26, -11.6, -.02, C); K.flat(9, 17, -26, -11.6, -.02, C)
+    C = '#9aa2ac'; K.flat(-17, 17, -11.6, 13, -.02, C); K.flat(-17, 17, z_(-7.9), -26, -.02, C); K.flat(-17, -9, -26, -11.6, -.02, C); K.flat(9, 17, -26, -11.6, -.02, C)
     road(K, -70, 70, z_(-12.3), z_(-7.9)); m.box((-70, -.03, z_(-8.05)), (70, .10, z_(-7.85)), h('#c8c0ae'), 'YZz'); K.flat(-70, 70, z_(-14.2), z_(-12.3), .12, '#d9cfb8', TILE); m.box((-70, -.03, z_(-12.42)), (70, .12, z_(-12.3)), h('#d6ccb8'), 'YZ')
     for i in range(-14, 15): K.flat(i * 3.4, i * 3.4 + 1.7, z_(-10.16), z_(-10.04), -.02, '#e9e4d6', PLAIN)
     K.flat(17, 70, z_(-7.9), 40, -.03, '#4f9a68', PLASTER); K.flat(-70, -17, z_(-7.9), 40, .0, '#c9bb9f', TILE); road(K, -23.5, -18.6, z_(-7.9), 40)
@@ -112,7 +120,7 @@ def build():
     # ------ round the football cage: steps behind the far boards, the wall to the street on the left, masts, trees
     K.put(seats, -8.4, -8.0, w=16.8); K.put(street_wall, -16.9, 13.0, L, w=23.8); K.put(street_wall, 17.0, -10.8, -L, w=23.8); K.put(street_wall, 17.0, 13.0, np.pi, w=33.9); [K.put(mast, x, z, y) for x, z, y in ((-15.4, -9.8, .7), (15.4, 11.6, -2.5))]
     p = K.five; m.box((9.45, 3.28, -9.36), (12.55, 4.36, -9.30), h('#2b5546'), 'xXYyzZ'); E.sign(K.m['signs'], p, (9.5, 3.32, -9.29), (12.5, 3.32, -9.29), (12.5, 4.32, -9.29), (9.5, 4.32, -9.29)); [m.cyl((x, 0, -9.42), (x, 4.45, -9.42), .05, .05, h(GREEN), 6) for x in (9.8, 12.2)]
-    [K.put(treebed, x, z, seed=i + 3, H=hh, R=R_, dense=d, bed=False) for i, (x, z, hh, R_, d) in enumerate(((-14.9, -12.6, 7.0, 3.2, .8), (15.2, -12.2, 6.6, 3.0, .7), (-20.2, 3.6, 6.8, 3.0, .5), (24.6, -29.0, 6.8, 3.0, .5)))]
+    [K.put(treebed, x, z, seed=i + 3, H=hh, R=R_, dense=d, bed=False, leaves=l_) for i, (x, z, hh, R_, d, l_) in enumerate(((-14.9, -12.6, 7.0, 3.2, .85, .70), (15.2, -12.2, 6.6, 3.0, .75, .70), (-20.2, 3.6, 6.8, 3.0, .5, .6), (24.6, -29.0, 6.8, 3.0, .5, .4)))]
     K.put(scooters, -17.9, 4.2, L, far=True, n=6); [K.put(flats, -29.5, z, L, far=True, w=w, floors=f, col=c, r=r, low=f - 2) for z, w, f, c in ((-5.4, 13., 5, pal[1]), (8.6, 14., 6, pal[4]), (23., 13., 4, pal[2]))]
     [K.put(flats, 72., z, -L, far=True, w=w, floors=f, col=c, r=r, low=f) for z, w, f, c in ((-22., 16., 6, pal[5]), (-3., 17., 8, pal[0]), (16., 15., 5, '#cf9a90'), (32., 15., 7, pal[2]))]; [back.tree(m, 66 + r.uniform(-1, 1), z, r.uniform(5, 7), r.uniform(2.4, 3.2), [h('#5c7f48'), h('#4d7043'), h('#6d8f4f')], r, h('#6b5547')) for z in (-26, -13, -4, 7, 18)]
     traffic(K, z_(-9.1), z_(-11.2), q)
