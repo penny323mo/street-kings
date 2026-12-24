@@ -2,9 +2,10 @@
 # Every automatic check, independent parts side by side. usage: tests/all.sh [--long]   --long adds planted defects, the AI ladder, line-up balance and a 1200-match soak (about 35 minutes more).
 # Exit 1 when any part fails. Logs: ../builds/test-logs/
 cd "$(dirname "$0")/.." || exit 2
-G="${GODOT:-$PWD/../tools/godot/Godot.app/Contents/MacOS/Godot}"; L="$PWD/../builds/test-logs"; mkdir -p "$L"; rm -f "$L"/*.log "$L"/*.rc
+G="${GODOT:-$PWD/../tools/godot/Godot.app/Contents/MacOS/Godot}"; L="$PWD/../builds/test-logs"; T="$(command -v timeout)"; mkdir -p "$L"; rm -f "$L"/*.log "$L"/*.rc
 # at most 14 at a time: with everything started at once the long simulations ran out of their 170 s although nothing was wrong with them
-part() { n=$1; shift; while [ "$(jobs -r | wc -l)" -ge 14 ]; do sleep 0.2; done; ( "$@" >"$L/$n.log" 2>&1; echo $? >"$L/$n.rc" ) & }
+# a test that stops on a script error would wait for ever: ten minutes, then it has failed
+part() { n=$1; shift; while [ "$(jobs -r | wc -l)" -ge 14 ]; do sleep 0.2; done; ( ${T:+$T 600} "$@" >"$L/$n.log" 2>&1; echo $? >"$L/$n.rc" ) & }
 tools/gdcheck.sh || exit 1
 part unit "$G" --headless --path game -s ../tests/unit.gd
 part accept "$G" --headless --path game -s ../tests/accept.gd
