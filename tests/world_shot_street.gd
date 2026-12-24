@@ -1,6 +1,6 @@
 extends SceneTree
 ## godot --path game -s ../tests/world_shot_street.gd -- outdir WxH who script [progress.json]   Pictures of the free-roam street, by a clock of its own so that a slow Mac shows the same.
-## Script: comma list of run:<seconds>:<stick x>:<stick y> (y up is -1) | at:<x>:<z>:<yaw in degrees, 180 is north> | look:<yaw>:<pitch> | act | dev:<keys|pad|touch> | shoot:<ticks held> | snap:<name> | perf | lang:en | top:<x>:<z>:<height> | cage (somebody waits there) | clock:<seconds since he came>
+## Script: comma list of run:<seconds>:<stick x>:<stick y> (y up is -1) | at:<x>:<z>:<yaw in degrees, 180 is north> | look:<yaw>:<pitch> | act | dev:<keys|pad|touch> | shoot:<ticks held> | snap:<name> | perf | lang:en | in:<place> | by:bus | top:<x>:<z>:<height> | cage (somebody waits there) | clock:<seconds since he came>
 var e: Explore; var q: Array = []; var out := ""; var hold := 0; var stick := Vector2.ZERO; var left := 0; var trig := 0; var above := Vector3.ZERO
 func _initialize() -> void: _go.call_deferred()
 func _go() -> void:
@@ -8,7 +8,9 @@ func _go() -> void:
 	if "lang:en" in q: Tx.set_lang("en")
 	if "cage" in q: Places._pitch_ids = ["tapseac"]          # as if the football ground were there already
 	var d := Journey.fresh(a[2]); if a.size() > 4: d = Journey.mend(JSON.parse_string(FileAccess.get_file_as_string(a[4])), a[2])
-	var t := Time.get_ticks_msec(); e = Explore.new(); root.add_child(e); e.setup(a[2], "tapseac", "", d); print("street built in %d ms" % (Time.get_ticks_msec() - t)); e.set_physics_process(false); e.run.fixed_alpha = 1.0; e.set_process(false); e.view.set_process(false)
+	var place := "tapseac"; for w: String in q: if w.begins_with("in:"): place = w.split(":")[1]
+	if "by:bus" in q: Explore.came = "bus"
+	var t := Time.get_ticks_msec(); e = Explore.new(); root.add_child(e); e.setup(a[2], place, "", d); print("street built in %d ms" % (Time.get_ticks_msec() - t)); e.set_physics_process(false); e.run.fixed_alpha = 1.0; e.set_process(false); e.view.set_process(false)
 	e.play.connect(func(c: Dictionary) -> void: print("PLAY ", c)); e.map.connect(func() -> void: print("MAP ", e.d.street)); hold = 4
 func _steer() -> void: e.pad.stick_id = 1 if stick != Vector2.ZERO and not e.with_ball else TouchControls.NONE; e.pad.stick_v = stick; e.touch.stick_id = 1 if stick != Vector2.ZERO and e.with_ball else TouchControls.NONE; e.touch.stick_v = stick
 func _process(_dt: float) -> bool:

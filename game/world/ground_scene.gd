@@ -1,0 +1,67 @@
+class_name GroundScene
+extends StreetScene
+## Every ground besides Tap Seac when somebody walks there: the place of the match as it is, plus the few things world_ground.py has built (assets/world/ground_<place>.stg), an open gate in the cage and the ball in it (CR-056).
+const CELL := 10.0                         # m: people in groups, so that who stands behind the camera costs nothing
+const NIGHT := 0.80                        # lit signs of a night ground are not brighter than its lamps
+var bus: StreetBus                         # the one that has brought him, until it is out of sight
+var wait := 0.0
+func build(s: Stage, place: String) -> StreetScene:
+	stage = s; var P := Street.plan_of(place); var walls: Material = s.back.material_override; var night: bool = _look().stars > 0.0
+	var b := _add(_without(s.back.mesh, P.get("drop", [])), walls); s.back.mesh = null; b.name = "Fourth"          # the match takes this side away for its camera
+	people = s.crowd_mat; _thin(people); if s.people != null: _folk(_fewer(s)); s.people.mesh = null; s.people = null; s.crowd_ix = PackedInt32Array()
+	var fe := ShaderMaterial.new(); fe.shader = load("res://world/shaders/fence.gdshader"); fe.set_shader_parameter("chain", Stage.chain()); fe.set_shader_parameter("net", _look().get("net", 0.4) if not s is FbStage else 0.4)
+	for c in s.get_children(): if c is MeshInstance3D and c.material_override is StandardMaterial3D and (c.material_override as StandardMaterial3D).transparency == BaseMaterial3D.TRANSPARENCY_ALPHA: c.material_override = fe          # a net right before the lens is only a grey bar
+	var sg := StandardMaterial3D.new(); sg.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; sg.albedo_texture = load(DIR + "ground_signs.jpg"); if night: sg.albedo_color = Color(NIGHT, NIGHT, NIGHT)
+	var f := DIR + "ground_%s.stg" % place
+	if FileAccess.file_exists(f): var m := Stage._mesh(f); for k: String in ["solid", "live", "signs", "fence"]: if m.has(k): _add(m[k], {"solid": walls, "live": s.live_mat, "signs": sg, "fence": fe}[k])
+	_pieces(P.get("make", []), walls, night); for c in s.get_children(): if c is MeshInstance3D and c.material_override == s.live_mat: c.mesh = _bare(c.mesh, P.make.filter(func(q: Array) -> bool: return q[0] == "tree"))
+	if s is FbStage and P.has("cage"): GateCage.put_into(s, int(P.gate)); toy = CageBall.make(P.cage); if toy != null: add_child(toy)
+	return self
+## The trees of the fourth side were made for a camera that never comes near them: those beside the way are taken out and a good one stands there instead, the same everywhere, turned and as tall as the table says.
+const TALL := 6.0
+const PIECE := {"rail": 3.4, "plant": 6.8}          # m, the same numbers as in world_ground.py
+const DIM := Color(0.62, 0.72, 0.92)       # by night: the pieces are baked in the light of Tap Seac
+static var _kit := {}
+## Railings, troughs and trees: one piece of each (kit.stg), set down where the table says.
+func _pieces(make: Array, walls: Material, night: bool) -> void:
+	var at := {"rail": [], "plant": [], "tree": []}
+	for q: Array in make:
+		if q[0] == "tree": at.tree.append(Transform3D(Basis(Vector3.UP, q[4]).scaled(Vector3.ONE * float(q[3]) / TALL), Vector3(q[1], 0, q[2])))
+		elif at.has(q[0]):
+			var a := Vector2(q[1], q[2]); var b := Vector2(q[3], q[4]); var x := b.x - a.x >= b.y - a.y; var wide := 1.0; if q[0] == "plant": var m := (a + b) * 0.5; wide = (b.y - a.y if x else b.x - a.x) / 0.9; a = Vector2(a.x, m.y) if x else Vector2(m.x, a.y); b = Vector2(b.x, m.y) if x else Vector2(m.x, b.y)
+			var l := a.distance_to(b); var n := maxi(1, roundi(l / float(PIECE[q[0]])))
+			for i in n: var p := a.lerp(b, (i + 0.5) / n); at[q[0]].append(Transform3D(Basis(Vector3.UP, 0.0 if x else PI / 2) * Basis.from_scale(Vector3(l / n / float(PIECE[q[0]]), 1.0, wide)), Vector3(p.x, 0, p.y)))
+	if _kit.is_empty(): _kit = Stage._mesh(DIR + "kit.stg")
+	for k: String in at:
+		var L: Array = at[k]; if L.is_empty(): continue
+		var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_colors = true; mm.mesh = _kit.live if k == "tree" else _kit["solid_" + k]; mm.instance_count = L.size(); var i := MultiMeshInstance3D.new(); i.multimesh = mm; i.material_override = stage.live_mat if k == "tree" else walls; i.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(i); i.name = k.capitalize()
+		for j in L.size(): mm.set_instance_transform(j, L[j]); mm.set_instance_color(j, DIM if night else Color.WHITE)
+## What moves in the place of the match, without the trees that stand anew: UV.y of a tree is 1 to 2 (live.gdshader).
+static func _bare(m: ArrayMesh, trees: Array) -> ArrayMesh:
+	var a := m.surface_get_arrays(0); var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]; var uv: PackedVector2Array = a[Mesh.ARRAY_TEX_UV]; var ix: PackedInt32Array = a[Mesh.ARRAY_INDEX]; var keep := PackedInt32Array()
+	for i in range(0, ix.size(), 3):
+		var k := uv[ix[i]].y; var p := v[ix[i]]; var gone := false
+		if k > 0.99 and k < 1.995: for t: Array in trees: gone = gone or Vector2(p.x - t[1], p.z - t[2]).length() < 0.78 * float(t[3])
+		if not gone: keep.append_array(ix.slice(i, i + 3))
+	return m if keep.size() == ix.size() else WorldLod.cut(a, keep)
+static func _without(m: ArrayMesh, boxes: Array) -> ArrayMesh:
+	if boxes.is_empty(): return m
+	var a := m.surface_get_arrays(0); var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]; var ix: PackedInt32Array = a[Mesh.ARRAY_INDEX]; var keep := PackedInt32Array(); var R := boxes.map(func(q: Array) -> Rect2: return Rect2(q[0], q[1], q[2] - q[0], q[3] - q[1]))
+	for i in range(0, ix.size(), 3): var c := (v[ix[i]] + v[ix[i + 1]] + v[ix[i + 2]]) / 3.0; if not R.any(func(r: Rect2) -> bool: return r.has_point(Vector2(c.x, c.z))): keep.append_array(ix.slice(i, i + 3))
+	return WorldLod.cut(a, keep)
+func _look() -> Dictionary: return FbStage.PITCHES[FbStage.here] if stage is FbStage else Stage.COURTS[Stage.now]
+## Nobody plays: the simple bodies are enough, close by there are the players.
+func _fewer(s: Stage) -> ArrayMesh:
+	if s.crowd_ix.is_empty(): return s.fine
+	return WorldLod.cut(s.fine.surface_get_arrays(0), s.crowd_ix)
+func _folk(m: ArrayMesh) -> void: for q: ArrayMesh in WorldLod.groups(m, CELL): var i := _add(q, people); i.custom_aabb = WorldLod.room(q); lod.add(i, i.custom_aabb, WorldLod.coarser(q, [0.5, 0.25]), FOLK)
+## Who stands at the side is in the way: x, z of everybody whose feet are on the ground and who is not on a bench the table already has.
+static func feet(s: Stage) -> Array: return s.spots.filter(func(p: Variant) -> bool: return _v(p).y < 2.1).map(func(p: Variant) -> Vector2: return Vector2(_v(p).x, _v(p).z))
+static func _v(p: Variant) -> Vector3: return p if p is Vector3 else Vector3(p[0], p[1], p[2])
+## He has just got off: the bus stands behind him, closes its doors and goes.
+func bring(place: String) -> void:
+	var P := Street.plan_of(place); if not P.has("lane"): return
+	bus = StreetBus.make((get_node("Fourth") as MeshInstance3D).material_override, NIGHT if _look().stars > 0.0 else 1.0); add_child(bus); bus.position = Vector3(P.lane[0], 0.0, P.lane[1]); bus.face(P.lane[2]); wait = 0.7
+func step(dt: float, who: Vector2, _v2: float, _street: Street) -> void:
+	if toy != null: toy.visible = who.distance_to(Vector2(toy.p.x, toy.p.z)) < 40.0; toy.show_(dt)
+	if bus != null: wait -= dt; if wait < 0.0 and not bus.leave(dt): bus.queue_free(); bus = null

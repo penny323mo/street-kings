@@ -1,6 +1,7 @@
 class_name WorldMap
 extends Node3D
 ## The map of Macau: the chosen character walks from ground to ground along the paths. Tap a place, or arrows and stick step by step; the card on the right says what can be played there.
+## At a bus stop of the street it opens to choose a stop instead (CR-056): nobody walks, a tap picks a stop, "ride" sends the bus there, and explore says where he gets off; "back" is explore with the stop he came from.
 ## Use: add_child(map); map.setup(who, progress). progress is a Journey, changed in place (at, news). Everything it needs, camera and overlay included, hangs under this node; free it when a signal has come.
 signal play(cfg: Dictionary)
 signal explore(place: String, who: String)
@@ -12,6 +13,14 @@ const CARD_W := 452.0
 const NEAR := 25.0
 const FAR := 70.0
 static var walk := false                    # the shell switches it on when there is a street to walk in
+static var from := ""                      # the stop he wants to leave: told by the street, read once by the next setup()
+var stop := ""                             # he stands at this stop and chooses another; "" = he walks on the map as always
+var bus: StreetBus
+var ride_t := -1.0                         # seconds since it left, < 0 = it has not
+var ride_len := 0.0
+var line: PackedVector3Array = []
+const RIDE := 2.2                          # seconds the longest ride takes; a tap or any key ends it
+const BUS := 0.27                          # the bus against a real one
 static var kit := {}                       # meshes and plan, read once
 var who := "lok"
 var d := {}
@@ -72,6 +81,7 @@ static func ready_kit() -> Dictionary:
 	return kit
 func setup(who_: String, progress: Dictionary) -> WorldMap:
 	who = who_; d = progress; d.merge(Journey.mend(progress, who_)); d.who = who_; at = d.at; look = at; ready_kit(); _build(); news = d.news.duplicate()
+	stop = from if Places.has(from) else ""; from = ""; if stop != "": at = stop; look = stop; news = []
 	pos = _node_at(at); focus = pos
 	device = Main.inst.input.device if Main.inst != null else "touch" if DisplayServer.is_touchscreen_available() else ""; _figure(); _nodes(); _paths(); _overlay(); _card(); _aim(1.0); return self
 static func _v3(a: Array) -> Vector3: return Vector3(a[0], a[1], a[2])
@@ -143,6 +153,7 @@ func shown_open(id: String) -> bool: return Journey.is_open(d, id) and not id in
 ## The colour of a marker says at a glance where he can play now: gold where he is king, orange where a match can start, pale where nothing is built yet, grey where he may not go.
 func tint(id: String) -> Color:
 	if not shown_open(id): return Color("9a9eac")
+	if stop != "": return Kit.TEAL if id == stop else Kit.ORANGE if can_ride(id) else Color("9a9eac")
 	return Kit.GOLD if Journey.rank(d, id) == 4 else Kit.ORANGE if not Places.ready(id).is_empty() else Color("cfc8b8")
 func _dress() -> void:
 	for id: String in nodes: var n: Dictionary = nodes[id]; n.crown = Journey.rank(d, id) == 4; n.col = tint(id); _place(id)
@@ -176,19 +187,21 @@ static func _along(P: PackedVector3Array, s: float) -> Vector3:
 		s -= l
 	return P[0] if P.size() > 0 else Vector3.ZERO
 ## The places to pass from a to b through open ones only, [] when there is no way.
-func find(a: String, b: String) -> Array:
-	var from := {a: ""}; var q := [a]
+func find(a: String, b: String, any := false) -> Array:
+	var from_ := {a: ""}; var q := [a]
 	while not q.is_empty():
 		var c: String = q.pop_front()
 		if c == b:
 			var out := []
-			while c != a: out.push_front(c); c = from[c]
+			while c != a: out.push_front(c); c = from_[c]
 			return out
-		for n: String in Places.by_id(c).next: if not from.has(n) and shown_open(n): from[n] = c; q.append(n)
+		for n: String in Places.by_id(c).next: if not from_.has(n) and (any or shown_open(n)): from_[n] = c; q.append(n)
 	return []
 ## Tapping a place, or a push towards it.
 func go(id: String) -> void:
 	pan = Vector3.ZERO
+	if stop != "": if ride_t < 0.0: look = id; bump = 0.0 if can_ride(id) else 1.0; _leave_card(); _card(); Wx.ping("ui" if can_ride(id) else "ui_back", 0.5)
+	if stop != "": return
 	if not shown_open(id): look = id; _card(); bump = 1.0; Wx.ping("ui_back", 0.4); return
 	var f := at if not walking else String(route[0]) if not route.is_empty() else at
 	if walking and not route.is_empty(): var rest := find(f, id); route = [f] + rest; look = id; _card(); return
@@ -201,15 +214,33 @@ func _arrive() -> void:
 	at = route.pop_front(); d.at = at
 	if route.is_empty(): walking = false; look = at; _card(); Wx.ping("ui_ok", 0.5)
 	else: _start()
+# ---------------------------------------------------------------- the bus
+## Where line 33 goes: open places somebody can walk in, but not where he is.
+func can_ride(id: String) -> bool: return id != stop and shown_open(id) and Places.has_street(id)
+func ride(id: String) -> void:
+	if not can_ride(id) or ride_t >= 0.0: return
+	look = id; line = [_node_at(stop)]; var a := stop
+	for b: String in find(stop, id, true): line.append_array(_between(a, b)); a = b
+	ride_len = _length(line); ride_t = 0.0; bus = StreetBus.make(Stage._sm("env", {"detail": load("res://assets/env/detail.png")})); add_child(bus); bus.scale = Vector3.ONE * BUS; model.visible = false; shadow.visible = false; card.visible = false; tools_.visible = false; _leave_card(); Wx.ping("whoosh", 0.6); _bus()
+func _bus() -> void:
+	var k := smoothstep(0.0, 1.0, clampf(ride_t / ride_time(), 0.0, 1.0)); var s := ride_len * k; pos = _along(line, s); var v := _along(line, minf(s + 0.6, ride_len)) - _along(line, maxf(s - 0.6, 0.0)); bus.position = pos + Vector3(0, 0.10 + 0.015 * sin(ride_t * 40.0), 0)
+	if Vector2(v.x, v.z).length() > 0.02: var y := atan2(v.x, v.z); bus.scale = Vector3.ONE; bus.face(y); bus.scale = Vector3.ONE * BUS
+func ride_time() -> float: return clampf(ride_len / 17.0, 1.1, RIDE)
+## He gets off: at the stop he has chosen, or, when he only went to look, where he stood.
+func get_off(id: String) -> void:
+	if done: return
+	done = true; Explore.came = "bus" if id != stop else ""; if id != stop: d.at = id
+	explore.emit(id, who)
+var done := false
 ## The neighbour that lies in this direction on the screen (x right, y down).
 func towards(v: Vector2) -> String:
-	var best := ""; var bd := 0.45; var o := _node_at(at)
-	for n: String in Places.by_id(at).next:
-		var P := _between(at, n); var a := _along(P, 2.6) - o; var b := _node_at(n) - o; var u := (Vector2(a.x, a.z).normalized() + Vector2(b.x, b.z).normalized()).normalized(); var k := u.dot(v.normalized())
+	var here := look if stop != "" else at; var best := ""; var bd := 0.45; var o := _node_at(here)
+	for n: String in Places.by_id(here).next:
+		var P := _between(here, n); var a := _along(P, 2.6) - o; var b := _node_at(n) - o; var u := (Vector2(a.x, a.z).normalized() + Vector2(b.x, b.z).normalized()).normalized(); var k := u.dot(v.normalized())
 		if k > bd: bd = k; best = n
 	return best
 func step(v: Vector2) -> void:
-	if walking or news_t >= 0.0: return
+	if walking or news_t >= 0.0 or ride_t >= 0.0: return
 	var n := towards(v); if n != "": go(n)
 	else: bump = 1.0
 
@@ -217,7 +248,10 @@ func step(v: Vector2) -> void:
 func _process(dt: float) -> void:
 	dt = minf(dt, 0.1); clock += dt; intro = minf(intro + dt / 1.6, 1.0); said.t += dt; hint_t += dt; bump = maxf(bump - dt * 3.0, 0.0); sea.set_shader_parameter("now", fmod(clock, 4000.0)); _news(dt)
 	var want := 0.0
-	if walking:
+	if ride_t >= 0.0:
+		ride_t += dt; _bus()
+		if ride_t >= ride_time() + 0.12: get_off(look)
+	elif walking:
 		var left := run_l - run_s; for i in range(1, route.size()): left += 3.0
 		want = minf(PACE, 1.4 + left * 2.4); speed = move_toward(speed, want, dt * 12.0); run_s += speed * dt; var p := _along(way, run_s); var q := _along(way, run_s + 0.35); var v := q - p
 		if Vector2(v.x, v.z).length() > 0.02: face = lerp_angle(face, atan2(v.x, v.z), 1.0 - exp(-dt * 11.0))
@@ -238,7 +272,7 @@ func _process(dt: float) -> void:
 	_aim(dt); over.queue_redraw(); _read_stick()
 ## The camera follows him, leaves room for the card and comes down from the whole map at the start.
 func _aim(dt: float) -> void:
-	zoom = lerpf(zoom, zoom_to, 1.0 - exp(-dt * 5.0)); var tgt := pos if news_t < 0.0 or news.is_empty() else _node_at(news[0]); focus = focus.lerp(tgt + pan, 1.0 - exp(-dt * 6.5)); var k := zoom * smoothstep(0.0, 1.0, intro); var v := get_viewport().get_visible_rect().size if is_inside_tree() else Vector2(1280, 720); var wide := v.x / v.y
+	zoom = lerpf(zoom, zoom_to, 1.0 - exp(-dt * 5.0)); var tgt := pos if stop != "" and ride_t >= 0.0 else _node_at(look) if stop != "" else pos if news_t < 0.0 or news.is_empty() else _node_at(news[0]); focus = focus.lerp(tgt + pan, 1.0 - exp(-dt * 6.5)); var k := zoom * smoothstep(0.0, 1.0, intro); var v := get_viewport().get_visible_rect().size if is_inside_tree() else Vector2(1280, 720); var wide := v.x / v.y
 	var far := FAR * maxf(1.0, 1.95 / wide); var dist := lerpf(far, NEAR, k); var tilt := deg_to_rad(lerpf(60.0, 47.0, k)); var o := Vector3(12.2, 0, 4.4).lerp(focus, k); var side := (CARD_W + 40.0) / v.y * tan(deg_to_rad(15.0)) * dist * k
 	cam.transform = Transform3D(Basis(Vector3.RIGHT, -tilt), o + Vector3(side, 0.7 * k, 0) + Vector3(0, sin(tilt), cos(tilt)) * dist)
 func _news(dt: float) -> void:
@@ -262,27 +296,31 @@ func _fit() -> void:
 	var a := Kit.safe(over); var b := SlantButton.make(Wx.s("map.back"), leave, Vector2(136, 60)); b.fsize = 22; b.position = a.position; b.size = b.custom_minimum_size; b.focus_mode = Control.FOCUS_NONE; tools_.add_child(b)
 	var z := SlantButton.make(Wx.s("map.all") if zoom_to > 0.5 else Wx.s("map.near"), overview, Vector2(136, 60)); z.fsize = 22; z.position = Vector2(a.position.x, a.end.y - 60); z.size = z.custom_minimum_size; z.focus_mode = Control.FOCUS_NONE; tools_.add_child(z); _card()
 func overview() -> void: zoom_to = 0.0 if zoom_to > 0.5 else 1.0; card.visible = zoom_to > 0.5; in_card = false; pan = Vector3.ZERO; Wx.ping("ui", 0.5); _fit()
-func leave() -> void: Wx.ping("ui_back", 0.6); closed.emit()
+func leave() -> void:
+	Wx.ping("ui_back", 0.6)
+	if stop != "": get_off(stop)
+	else: closed.emit()
 func _screen(p: Vector3) -> Vector2: return cam.unproject_position(p)
 func _draw_over() -> void:
 	var a := Kit.safe(over); var right := a.end.x - CARD_W - 16.0 if card.visible else a.end.x; Kit.hold(); var small := zoom < 0.5
 	for id: String in Places.ids():
 		var p := _screen(_node_at(id) + Vector3(0, 0, 1.55)); if p.x < -80 or p.x > right + 20.0 or p.y < 40 or p.y > over.size.y + 20: continue
-		var open := shown_open(id); var s := Places.title(id); var f := 17 if small else 21; var w := Kit.width(s, f); var P := Places.by_id(id); var n: int = P.sports.size(); var bw := w + 26.0 + n * (f + 7.0); var hh := f + 15.0; var r := Rect2(p.x - bw / 2, p.y + 4.0, bw, hh); var hot := id == look; var live := open and not Places.ready(id).is_empty()
+		var open := shown_open(id); var s := Places.title(id); var f := 17 if small else 21; var w := Kit.width(s, f); var P := Places.by_id(id); var n: int = P.sports.size(); var bw := w + 26.0 + n * (f + 7.0); var hh := f + 15.0; var r := Rect2(p.x - bw / 2, p.y + 4.0, bw, hh); var hot := id == look; var live := open and not Places.ready(id).is_empty() if stop == "" else can_ride(id) or id == stop
 		if hot and not open: r.position.x += sin(bump * 25.0) * bump * 7.0
 		Kit.panel(over, Rect2(r.position + Vector2(3, 4), r.size), Color(0, 0, 0, 0.25)); Kit.panel(over, r, Color(Kit.ORANGE if hot and live else Color("6d7284") if hot else Kit.INK, 0.94 if live or hot else 0.62)); var x := r.position.x + 10.0 + f * 0.5
 		if open:
 			for sp: String in P.sports: Wx.icon(over, sp, Vector2(x, r.get_center().y), f * 0.56, 1.0 if Places.built(id, sp) else 0.40); x += f + 7.0
 		else: Wx.icon(over, "lock", Vector2(x + n * (f + 7.0) * 0.5 - f * 0.5, r.get_center().y), f * 0.52, 0.8)
 		Kit.text(over, s, Vector2(r.position.x + bw - 11.0 - w, r.get_center().y), f, Color(Kit.MIST, 1.0 if live or hot else 0.72), null, 0)
-	var x0 := a.position.x + 156.0; Kit.panel(over, Rect2(x0, a.position.y, 392, 60), Color(Kit.INK, 0.90)); Kit.text(over, Wx.s("map.title"), Vector2(x0 + 24, a.position.y + 21), 23, Kit.MIST, null, 0, 0, Kit.INK, 200.0)
+	var x0 := a.position.x + 156.0; Kit.panel(over, Rect2(x0, a.position.y, 392, 60), Color(Kit.INK, 0.90)); Kit.text(over, Wx.s("map.title" if stop == "" else "map.stop"), Vector2(x0 + 24, a.position.y + 21), 23, Kit.MIST, null, 0, 0, Kit.INK, 200.0)
 	Kit.text(over, Roster.title(who) + Tx.s("gap") + Wx.s("city.%d" % Journey.city_rank(d)), Vector2(x0 + 22, a.position.y + 45), 17, Kit.GOLD, Kit.body, 0, 0, Kit.INK, 230.0); Wx.icon(over, "crown", Vector2(x0 + 296, a.position.y + 30), 17.0); Kit.text(over, "%d / %d" % [Journey.crowns(d), _all_crowns()], Vector2(x0 + 320, a.position.y + 31), 22, Kit.MIST, Kit.num, 0)
 	if said.t < 2.6: var w2 := Kit.width(said.s, 26) + 70.0; var r2 := Rect2((right + a.position.x) / 2 - w2 / 2, a.position.y + 96, w2, 58); Kit.panel(over, r2, Color(Kit.TEAL, 0.96 * clampf((2.6 - said.t) * 3.0, 0.0, 1.0))); Kit.text(over, said.s, r2.get_center(), 26, Kit.MIST)
 	var hint := hint_now()
 	if hint != "": var k := 1.0 if device != "touch" else clampf(HINT - hint_t, 0.0, 1.0); var hw := Kit.width(hint, 18, Kit.body); Kit.panel(over, Rect2(a.position.x + 152, a.end.y - 42, hw + 40, 36), Color(Kit.INK, 0.66 * k)); Kit.text(over, hint, Vector2(a.position.x + 172, a.end.y - 24), 18, Color(Kit.MIST, 0.95 * k), Kit.body, 0)
+	if ride_t >= 0.0: var k := clampf((ride_t - ride_time() + 0.22) / 0.2, 0.0, 1.0); if k > 0.0: Ink.box(over, Rect2(Vector2.ZERO, over.size), Color(Kit.INK, k))
 	Kit.flush(over)
 ## The line at the bottom belongs to what he holds in his hands: keys, a pad, or nothing at all.
-func hint_now() -> String: return "" if device == "" or device == "touch" and (hint_t >= HINT or walked) else Wx.s("map." + device)
+func hint_now() -> String: return "" if device == "" or device == "touch" and (hint_t >= HINT or walked) or ride_t >= 0.0 else Wx.s(("map." if stop == "" else "map.stop_") + device)
 
 static func _all_crowns() -> int:
 	var n := 0
@@ -297,6 +335,10 @@ func _card() -> void:
 	card.queue_redraw(); var here := look == at and not walking; var r := _box(); if not shown_open(look): return
 	var l := Label.new(); l.text = Places.about(look); l.add_theme_font_override("font", Kit.body); l.add_theme_font_size_override("font_size", 19); l.add_theme_color_override("font_color", Kit.MIST); l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART if Tx.en() else TextServer.AUTOWRAP_ARBITRARY; about = l; l.position = r.position + Vector2(36, 92); l.custom_minimum_size.x = r.size.x - 66; l.size = Vector2(r.size.x - 66, 0); card.add_child(l)
 	var y := r.end.y - 18.0; var P := Places.by_id(look); var list := []
+	if stop != "":
+		if can_ride(look): _btn(Wx.s("card.ride"), y - 86.0, 78.0, Wx.s("card.ride_sub", [Places.title(look)]), Kit.ORANGE.darkened(0.12), ride.bind(look))
+		else: var n := Label.new(); n.text = Wx.s("card.here" if look == stop else "card.nostop"); n.add_theme_font_override("font", Kit.body); n.add_theme_font_size_override("font_size", 21); n.add_theme_color_override("font_color", Kit.GOLD); n.position = Vector2(r.position.x + 36, y - 46.0); card.add_child(n)
+		return
 	if walk and Places.has_street(look): list.append([Wx.s("card.walk"), Wx.s("card.walk_sub"), Kit.ORANGE.darkened(0.25), func() -> void: explore.emit(look, who)])
 	for i in range(P.sports.size() - 1, -1, -1):
 		var sp: String = P.sports[i]; if not Places.built(look, sp): continue
@@ -323,6 +365,7 @@ func _draw_card() -> void:
 	if not Journey.king_ready(d, look, "basketball") and not Journey.king_ready(d, look, "football") and rp < Journey.KING_AT and not Places.ready(look).is_empty(): Kit.text(card, Wx.s("card.need_king", [Journey.KING_AT]), Vector2(x, y + 6), 17, Color(Kit.MIST, 0.7), Kit.body, 0, 0, Kit.INK, r.size.x - 60)
 	Kit.flush(card)
 func _enter_card() -> void:
+	if stop != "": ride(look); return
 	for c in card.get_children(): if c is SlantButton and not c.disabled: in_card = true; c.grab_focus(); return
 func _leave_card() -> void:
 	in_card = false; var f := get_viewport().gui_get_focus_owner(); if f: f.release_focus()
@@ -335,6 +378,9 @@ func _back() -> void:
 	else: leave()
 func _done() -> void: get_viewport().set_input_as_handled()
 func _input(e: InputEvent) -> void:
+	if ride_t >= 0.0:                        # whoever does not want to watch is there at once
+		if ride_t > 0.15 and e.is_pressed() and not e.is_echo() and (e is InputEventKey or e is InputEventJoypadButton or e is InputEventScreenTouch or e is InputEventMouseButton): _done(); get_off(look)
+		return
 	if e is InputEventKey:
 		if not e.pressed or e.echo: return
 		device = "keys"; var k: int = e.physical_keycode if e.physical_keycode != 0 else e.keycode
