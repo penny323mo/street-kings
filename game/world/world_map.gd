@@ -116,17 +116,24 @@ func _many(m: Mesh, mat: Material, n: int) -> MultiMesh:
 	return mm
 const GONE := Transform3D(Vector3.ZERO, Vector3.ZERO, Vector3.ZERO, Vector3(0, -50, 0))
 static func _lit() -> StandardMaterial3D: var m := StandardMaterial3D.new(); m.roughness = 0.9; m.specular_mode = BaseMaterial3D.SPECULAR_DISABLED; m.vertex_color_use_as_albedo = true; m.vertex_color_is_srgb = true; return m
+static func _rim(n: int) -> ArrayMesh:                                       # a low rounded rim round a place
+	var P := [Vector2(1.14, 0.0), Vector2(1.20, 0.12), Vector2(1.33, 0.13), Vector2(1.45, 0.0)]; var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for i in n: for j in 3: for q: Array in [[0, 0], [1, 0], [1, 1], [0, 0], [1, 1], [0, 1]]: var a: float = TAU * (i + q[0]) / n; var p: Vector2 = P[j + q[1]]; st.set_smooth_group(0); st.add_vertex(Vector3(sin(a) * p.x, p.y, cos(a) * p.x))
+	st.index(); st.generate_normals(); return st.commit()
+static func _pip(n: int) -> CylinderMesh: var c := CylinderMesh.new(); c.top_radius = 0.0; c.bottom_radius = 0.165; c.height = 0.045; c.radial_segments = n; c.rings = 0; c.cap_bottom = false; c.cap_top = false; return c
+var close := {}                            # the small things in two versions: {ring, pip, crown} as [close up, on the whole map]
+var is_close := true
+func _swap(on: bool) -> void: if on != is_close: is_close = on; var i := 0 if on else 1; rings.mesh = close.ring[i]; pips.mesh = close.pip[i]; crowns.mesh = close.crown[i]
 func _nodes() -> void:
-	var P := [Vector2(1.14, 0.0), Vector2(1.20, 0.12), Vector2(1.33, 0.13), Vector2(1.45, 0.0)]; var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES); var N := 22          # a low rounded rim
-	for i in N: for j in 3: for q: Array in [[0, 0], [1, 0], [1, 1], [0, 0], [1, 1], [0, 1]]: var a: float = TAU * (i + q[0]) / N; var p: Vector2 = P[j + q[1]]; st.set_smooth_group(0); st.add_vertex(Vector3(sin(a) * p.x, p.y, cos(a) * p.x))
-	st.index(); st.generate_normals(); rings = _many(st.commit(), _lit(), Places.LIST.size()); crowns = _many(_crown(), _gold(), Places.LIST.size())
+	close = {"ring": [_rim(22), _rim(14)], "pip": [_pip(9), _pip(6)], "crown": [_crown(true), _crown(false)]}; rings = _many(close.ring[0], _lit(), Places.LIST.size()); crowns = _many(close.crown[0], _gold(), Places.LIST.size())
 	for id: String in Places.ids(): nodes[id] = {"i": nodes.size(), "at": _node_at(id), "col": Color.WHITE, "pop": 1.0, "crown": false}
 	_dress()
 static func _gold() -> StandardMaterial3D: var g := _lit(); g.albedo_color = Kit.GOLD; g.emission_enabled = true; g.emission = Color("7a4d08"); return g
-static func _crown() -> ArrayMesh:
+static func _crown(fine: bool) -> ArrayMesh:
 	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES); var b := CylinderMesh.new(); b.top_radius = 0.36; b.bottom_radius = 0.30; b.height = 0.20; b.radial_segments = 12; b.rings = 0; b.cap_bottom = false; st.append_from(b, 0, Transform3D.IDENTITY)
 	for i in 5:
 		var a := TAU * i / 5.0; var c := CylinderMesh.new(); c.top_radius = 0.0; c.bottom_radius = 0.13; c.height = 0.30; c.radial_segments = 5; c.rings = 0; c.cap_bottom = false; c.cap_top = false; st.append_from(c, 0, Transform3D(Basis.IDENTITY, Vector3(sin(a) * 0.28, 0.23, cos(a) * 0.28)))
+		if not fine: continue
 		var s := SphereMesh.new(); s.radius = 0.065; s.height = 0.13; s.radial_segments = 5; s.rings = 1; st.append_from(s, 0, Transform3D(Basis.IDENTITY, Vector3(sin(a) * 0.29, 0.40, cos(a) * 0.29)))
 	return st.commit()
 func _place(id: String) -> void:
@@ -142,7 +149,7 @@ func _dress() -> void:
 func _paths() -> void:
 	var sum := 0
 	for k: String in kit.plan.ways: var P := _line(k); var l := _length(P); var n := maxi(int((l - 2.7) / 0.62), 0); dots[k] = {"from": sum, "line": P, "len": l, "n": n}; sum += n
-	var cy := CylinderMesh.new(); cy.top_radius = 0.0; cy.bottom_radius = 0.165; cy.height = 0.045; cy.radial_segments = 9; cy.rings = 0; cy.cap_bottom = false; cy.cap_top = false; var m := _flat(Color.WHITE); m.vertex_color_use_as_albedo = true; m.vertex_color_is_srgb = true; pips = _many(cy, m, sum)
+	var m := _flat(Color.WHITE); m.vertex_color_use_as_albedo = true; m.vertex_color_is_srgb = true; pips = _many(close.pip[0], m, sum)
 	for k: String in dots: _stones(k, 1.0)
 func _way_open(k: String) -> bool: var a := k.split("+"); return shown_open(a[0]) and shown_open(a[1])
 func _stones(k: String, part: float) -> void:
@@ -226,7 +233,7 @@ func _process(dt: float) -> void:
 	for i in CLOUDS.size(): var c: Array = CLOUDS[i]; sky.set_instance_transform(i, Transform3D(Basis(Vector3.RIGHT, deg_to_rad(-55.0)).scaled(Vector3(c[3], c[3] * 0.5, c[3] * 0.5)), Vector3(fposmod(c[0] + clock * 0.22 + 40.0, 104.0) - 40.0, c[1], c[2])) if zoom < 0.55 else GONE)
 	var kings: Array = nodes.values().filter(func(n: Dictionary) -> bool: return n.crown); crowns.visible_instance_count = kings.size()
 	for i in kings.size(): var n: Dictionary = kings[i]; crowns.set_instance_transform(i, Transform3D(Basis(Vector3.UP, clock * 0.9), n.at + Vector3(0, (3.55 if pos.distance_to(n.at) < 1.6 else 1.5) + sin(clock * 1.8) * 0.08, 0)))
-	model.outline(zoom > 0.4)
+	model.outline(zoom > 0.4); _swap(zoom > 0.4)
 	_aim(dt); over.queue_redraw(); _read_stick()
 ## The camera follows him, leaves room for the card and comes down from the whole map at the start.
 func _aim(dt: float) -> void:
