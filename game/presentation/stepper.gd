@@ -16,6 +16,7 @@ var split := Vector2.ZERO                    # he brakes: the foot that is in fr
 var calm := 0.0                              # he has come to rest: small shifts of weight no longer move a foot
 var aloft: Array[float] = [0.0, 0.0]          # s each foot has been off the floor, whatever moved it
 var mid := Vector2.INF                       # the point under his mass, seen from the body
+var halt := INF                              # m he still travels before he stands: a step does not go further ahead than that (CR-048)
 
 func begin(l: Vector3, r: Vector3, yl: float, yr: float) -> void: on = true; at = [l, r]; yaw = [yl, yr]; swing = [{}, {}]; mid = Vector2.INF
 
@@ -40,8 +41,10 @@ func follow(sole: Array, toes: Array[float], c: Vector2, pos: Vector2, fw: Vecto
 		if s.is_empty(): at[k].y = floor_y; continue
 		var o: Vector3 = at[1 - k]; var far := smoothstep(0.18, 0.36, (pos + mid).distance_to(Vector2(o.x, o.z))) if sp < 1.0 else 0.0          # the other foot does not carry him: this one comes down sooner
 		s.t += dt * (1.0 + far); var q := clampf(s.t / s.d, 0.0, 1.0)
-		if not s.has("to") or q < 0.62: var h: Vector2 = home[k] + v * (float(s.d) - float(s.t) + STRIDE); var sg := 1.0 if k == 1 else -1.0; var o2 := Vector2(o.x, o.z) if swing[1 - k].is_empty() else home[1 - k]; h += rt * sg * maxf(wide * 1.25 - (h - o2).dot(rt) * sg, 0.0); s["to"] = Vector3(h.x, floor_y, h.y); s["y1"] = toes[k]          # the last part of a step no longer changes its mind
-		var from: Vector3 = s.from; var to: Vector3 = s.to; var e: float = smoothstep(0.0, 0.92, q); at[k] = from.lerp(to, e); at[k].y = lerpf(from.y, floor_y, e) + (0.0 if s.has("down") else clampf(from.distance_to(to) * 0.22, 0.025, 0.085) * sin(PI * minf(q / 0.96, 1.0)))
+		if not s.has("to") or q < 0.62: var h: Vector2 = home[k] + (v * (float(s.d) - float(s.t) + STRIDE)).limit_length(halt); var sg := 1.0 if k == 1 else -1.0; var o2 := Vector2(o.x, o.z) if swing[1 - k].is_empty() else home[1 - k]; h += rt * sg * maxf(wide * 1.25 - (h - o2).dot(rt) * sg, 0.0); s["to"] = Vector3(h.x, floor_y, h.y); s["y1"] = toes[k]          # the last part of a step no longer changes its mind
+		var was := at[k]; var from: Vector3 = s.from; var to: Vector3 = s.to; var e: float = smoothstep(0.0, 0.92, q); at[k] = from.lerp(to, e); at[k].y = lerpf(from.y, floor_y, e) + (0.0 if s.has("down") else clampf(from.distance_to(to) * 0.22, 0.025, 0.085) * sin(PI * minf(q / 0.96, 1.0)))
 		at[k].y = maxf(at[k].y, floor_y + clampf(Vector2(to.x - at[k].x, to.z - at[k].z).length() * 1.2, 0.0, 0.018))          # over the floor until he is there, then down: it does not scrape in
+		var go := at[k] - was - Vector3(v.x, 0, v.y) * dt; var most_ := (Gait.SWING + 1.6 * sp) * dt; var late := go.length() > most_          # no leg swings faster than in a run (CR-048)
+		if late: at[k] = was + Vector3(v.x, 0, v.y) * dt + go * (most_ / go.length()); at[k].y = maxf(at[k].y, floor_y)
 		yaw[k] = lerp_angle(s.y0, s.y1, e)
-		if q >= 1.0: swing[k] = {}
+		if q >= 1.0 and not late: swing[k] = {}

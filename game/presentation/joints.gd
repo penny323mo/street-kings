@@ -68,7 +68,7 @@ func leg(an: Animator, k: int, dt: float) -> void:
 			var fr := Quaternion(axis, (atan2(t.y, t.z) if t.y > 0.0 else asin(clampf(t.y, -1.0, 1.0))) - DORSI) * fq          # past a right angle the sine comes down again
 			if a.y + (fr * an.rest[19 + k]).y > 0.02: fq = fr; break
 		var ball := a + fq * an.rest[19 + k]; fq = Quaternion(axis, up) * fq; a = ball - fq * an.rest[19 + k]          # the heel comes up, the ball of the foot stays
-	var down := -1.02 - asin(clampf((g[l + 1].inverse() * (fq * Vector3(0, 0, 1))).y, -1.0, 1.0)); if down > 0.0: fq = Quaternion(axis, -down) * fq          # toes point down 58 degrees at most
+	var t2 := g[l + 1].inverse() * (fq * Vector3(0, 0, 1)); if t2.y < -0.852: fq = Quaternion(axis, atan2(t2.y, t2.z) + asin(minf(0.852 / maxf(Vector2(t2.y, t2.z).length(), 0.1), 1.0))) * fq          # toes point down 58 degrees at most
 	var o := g[l + 1].inverse() * fq * Vector3(0, 0, 1); var ya := atan2(o.x * s, o.z)
 	if o.y < 0.93 and (ya > TOE_OUT or ya < TOE_IN): fq = Quaternion(g[l + 1] * Vector3.UP, (clampf(ya, TOE_IN, TOE_OUT) - ya) * s) * fq
 	g[l + 2] = fq; knee_l[k] = yaw.inverse() * (gp[l + 1] - h); shin_l[k] = yaw.inverse() * (gp[l + 2] - gp[l + 1]).normalized()

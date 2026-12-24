@@ -78,13 +78,16 @@ func _play() -> void:
 			if m.phase == MatchSim.Phase.OVER: break
 			run.hold = 0; run.tick(); view._process(1.0 / 60.0)
 			for k in 6:
-				var p := m.players[k]; var an: Animator = view.anims[k]; var q: Array = h[k]; var mid := (an.gp[15] + an.gp[18]) * 0.5; var ch := an.gp[2]
+				var p := m.players[k]; var an: Animator = view.anims[k]; var q: Array = h[k]; var ch := an.gp[2]
 				q.append({"v": p.vel, "f": p.face, "air": p.air, "act": p.act, "loco": an.key == "loco", "hip": an.gp[0], "fl": an.gp[15], "fr": an.gp[18], "live": m.phase == MatchSim.Phase.LIVE, "free": not (p.stance or p.hands_up or p.calling > 0 or m.owner == k or an.taking)}); var z := q.size()
 				if z < 31 or not q[-1].live: continue
 				if p.act == 0 and q[-3].act == 0 and not p.air: ya.append(absf(wrapf(q[-1].f - q[-2].f, -PI, PI) - wrapf(q[-2].f - q[-3].f, -PI, PI)) * 3600.0)
 				if q[-1].loco and q[-6].loco and not p.air and q[-1].free:
-					var a: Vector2 = (q[-1].v - q[-7].v) * 10.0; var d := Vector2(ch.x - mid.x, ch.z - mid.z) / maxf(ch.y - mid.y, 0.3)
-					if a.length() > 6.0:
+					var a: Vector2 = (q[-1].v - q[-7].v) * 10.0; var on: Array[Vector3] = []
+					for f: int in [15, 18]:          # what holds him up is the foot on the floor, not the one that swings (CR-048)
+						if minf((an.gp[f] + an.g[f] * Vector3(0, -an.model.ankle, -0.05)).y, (an.gp[f] + an.g[f] * Vector3(0, -an.model.ankle, 0.13)).y) < 0.02: on.append(an.gp[f] + an.g[f] * Vector3(0, -an.model.ankle, 0.08))
+					if a.length() > 6.0 and on.size():
+						var c := on[0] if on.size() == 1 else (on[0] + on[1]) * 0.5; var d := Vector2(ch.x - c.x, ch.z - c.z) / maxf(ch.y - c.y, 0.3)
 						var u := a.normalized(); var t := rad_to_deg(atan(d.dot(u))); var vv: Vector2 = q[-4].v; sxy += d.dot(u) * a.length() / Court.G; sxx += pow(a.length() / Court.G, 2); n += 1
 						if vv.length() < 2.0: fwd.append(t)
 						elif absf(vv.normalized().dot(u)) < 0.5: side.append(t)
@@ -100,7 +103,7 @@ func _play() -> void:
 				trunk.append(maxf(0.27 + 0.0004 * (m.players[k].mass + m.players[j].mass) - c[0].distance_to(c[1]), 0.0)); head.append(maxf(0.21 - x.gp[4].distance_to(y.gp[4]), 0.0))
 		view.free(); run.free()
 	var share := sxy / sxx
-	ok(share > 0.45 and share < 0.90 and pct(fwd, 0.5) >= 14.0 and pct(side, 0.5) >= 10.0, "W1 the body leans into what it does", "%.2f of atan(a / g); starting %.0f, turning %.0f degrees (medians), %d ticks" % [share, pct(fwd, 0.5), pct(side, 0.5), n])
+	ok(share > 0.285 and share < 0.90 and pct(fwd, 0.5) >= 10.0 and pct(side, 0.5) >= 22.0, "W1 the body leans into what it does", "%.2f of atan(a / g); starting %.0f, turning %.0f degrees (medians), %d ticks" % [share, pct(fwd, 0.5), pct(side, 0.5), n])
 	ok(foot.size() >= 8 and pct(foot, 0.5) >= 0.42, "W2 he brakes on a foot that is in front of him", "%.2f m, %d stops" % [pct(foot, 0.5), foot.size()])
 	ok(pct(ya, 0.99) <= 200.0, "W3 nobody spins up at once", "P99 %.0f rad/s2" % pct(ya, 0.99))
 	ok(knee.size() > 40 and pct(knee, 0.5) >= 45.0, "W6 a pass is taken on bent knees", "%.0f degrees" % pct(knee, 0.5))

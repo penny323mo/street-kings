@@ -115,7 +115,8 @@ func _loco(p: PlayerSim, v2: Vector2, dt: float, has: bool) -> String:
 	for e in list:
 		var c: ClipLib.Clip = ClipLib.clips[e[0]]
 		if c.speed > 0.0: stride += e[2] * c.speed * c.dur * model.hip; tw += e[2]
-	if gait.on: phase = fposmod(phase + Gait.rate(sp, model.height) * 0.5 * dt, 1.0)
+	gait.quick = move_toward(gait.quick, smoothstep(0.10, 0.34, tip.dot(p.vel) / maxf(sp, 0.01)), dt * 8.0)
+	if gait.on: phase = fposmod(phase + gait.pace(sp, model.height) * 0.5 * dt, 1.0)
 	elif slide.on: phase = fposmod(phase + Slide.rate(sp, absf(r) / maxf(sp, 0.01), model.height) * 0.5 * dt, 1.0)
 	elif tw > 0.0: phase = fposmod(phase + sp * dt / clampf(stride / tw, 0.4, 6.0), 1.0)
 	_mix(list)
@@ -247,7 +248,7 @@ var taking := false                         # a pass is on its way to him or has
 func _weigh(m: MatchSim, p: PlayerSim, face: float, dt: float, has: bool) -> void:
 	if m.tick != acc_t:
 		var n := m.tick - acc_t; acc = (p.vel - acc_v) / (n * Court.TICK) if acc_t >= 0 and n > 0 and n < 9 else Vector2.ZERO; acc_v = p.vel; acc_t = m.tick
-	var on := 0.0 if p.air or p.act in [Act.FALL, Act.CELEBRATE, Act.SPIN, Act.STUMBLE] else 0.0 if p.act == Act.DUNK else 0.15 if p.act in FINISH or p.act in [Act.BLOCK, Act.REBOUND] else 0.25 if foot.on else 0.1 if p.hands_up or p.calling > 0 else 0.3 if p.act == Act.STEAL else 0.35 if p.act == Act.LAND else 0.5 if p.stance else 0.7 if has or taking else 1.0          # a wide stance holds without leaning much
+	var on := 0.0 if p.air or p.act in [Act.FALL, Act.CELEBRATE, Act.SPIN, Act.STUMBLE] else 0.0 if p.act == Act.DUNK else 0.15 if p.act in FINISH or p.act in [Act.BLOCK, Act.REBOUND] else 0.25 if foot.on or p.act == Act.PUMP else 0.1 if p.hands_up or p.calling > 0 else 0.3 if p.act == Act.STEAL else 0.35 if p.act == Act.LAND else 0.5 if p.stance else 0.7 if has or taking else 1.0          # a wide stance holds without leaning much
 	on *= 1.0 - 0.6 * claim                              # reaching for a loose ball he stays over his feet
 	var want := (acc / Court.G * LEAN * on).limit_length(1.6); var left := minf(dt, 0.1); var k := SPRING * (3.0 if p.act == Act.STUMBLE else 1.8 if on > 0.0 and on < 0.2 or p.act in [Act.SPIN, Act.DUNK] else 1.0)
 	while left > 0.0:
@@ -457,7 +458,7 @@ func _feet(p: PlayerSim, pos: Vector3, dt: float) -> void:
 	if sq > 0.002: for i in NB: gp[i].y -= sq
 	var fw := Vector3(sin(face_now), 0, cos(face_now)); var rt := Vector3(-fw.z, 0, fw.x)
 	under = Vector3.ZERO; var sp := p.vel.length(); var c_ := _mass()
-	var turned_ := smoothstep(0.75, 0.5, p.vel.dot(Vector2(fw.x, fw.z)) / maxf(sp, 0.01)); var slow: bool = not foot.on and not p.act in [Act.SPIN, Act.LAYUP, Act.DUNK, Act.STUMBLE, Act.BLOCK, Act.REBOUND] and sp < (lerpf(1.75, 1.15, turned_) if steps.on else lerpf(1.30, 0.95, turned_))          # sideways the slide has steps of its own from a walk on
+	var turned_ := smoothstep(0.75, 0.5, p.vel.dot(Vector2(fw.x, fw.z)) / maxf(sp, 0.01)); var slow: bool = not foot.on and not p.act in [Act.SPIN, Act.LAYUP, Act.DUNK, Act.STUMBLE, Act.BLOCK, Act.REBOUND] and (p.act == Act.PUMP or sp < (lerpf(1.75, 1.15, turned_) if steps.on else lerpf(1.30, 0.95, turned_)))          # sideways the slide has steps of its own from a walk on
 	if slow:
 		var toes: Array[float] = []; for k in 2: var d: Vector3 = g[15 if k == 0 else 18] * Vector3.BACK; toes.append(atan2(d.x, d.z))
 		if not steps.on: steps.begin(foot_last[0] if foot_last[0] != Vector3.INF else sole[0], foot_last[1] if foot_last[1] != Vector3.INF else sole[1], toes[0], toes[1])
@@ -466,6 +467,7 @@ func _feet(p: PlayerSim, pos: Vector3, dt: float) -> void:
 		if gains <= 0.0: shift = (tip * model.hip * 0.9).limit_length(_stop(sp) + 0.08)
 		steps.wide = lerpf(0.13, 0.20, clampf(crouch, 0.0, 1.0)) * model.height / 1.85
 		steps.split = Vector2.ZERO if shift.length() < 0.06 else -shift * (0.30 if gains > 0.0 and own_t > 0.0 else 0.46)          # he starts and stops with one foot further out than the other, not with both together as if he fell over or sat down
+		steps.halt = _stop(sp) + 0.10 if p.act == Act.PUMP else INF
 		steps.follow(sole, toes, c_ - shift * (1.0 if gains > 0.0 else 0.75), Vector2(pos.x, pos.z), Vector2(fw.x, fw.z), Vector2(rt.x, rt.z), p.vel, pos.y + model.ankle, dt)
 		for k in 2: sole[k] = steps.at[k]; foot_pin[k] = Vector3.INF; foot_off[k] = Vector3.ZERO; foot_lift[k] = 0.0; foot_cool[k] = 0.0
 	elif steps.on: steps.on = false; was_move = not foot.on
@@ -473,7 +475,7 @@ func _feet(p: PlayerSim, pos: Vector3, dt: float) -> void:
 	if go:
 		var v3 := Vector3(p.vel.x, 0, p.vel.y); var cq: Array[Quaternion] = [g[15], g[18]]
 		if not gait.on: phase = gait.begin(foot_last[0] if foot_last[0] != Vector3.INF else sole[0], foot_last[1] if foot_last[1] != Vector3.INF else sole[1], v3 / sp, sp, pos.y, face_now, model.ankle)
-		var hy := model.hip * lerpf(0.945, 0.92, smoothstep(1.8, 2.8, sp)) + Gait.bob(phase, sp) * (0.45 if p.stance or crouch > 0.5 else 1.0) - sq - tip.length() * model.hip * lerpf(0.12, 0.32, smoothstep(0.0, 0.2, -tip.dot(p.vel / sp))) - (gp[0].y - pos.y); hy *= lerpf(1.0, tall, crouch); for i in NB: gp[i].y += hy          # in a guard he stays as low as the slide beside it
+		var hy := model.hip * lerpf(0.945, 0.92, smoothstep(1.8, 2.8, sp)) + Gait.bob(phase, sp) * (0.45 if p.stance or crouch > 0.5 else 1.0) - sq * (1.0 - 0.9 * gait.quick) - tip.length() * model.hip * lerpf(0.08, 0.32, smoothstep(0.0, 0.2, -tip.dot(p.vel / sp))) - (gp[0].y - pos.y); hy *= lerpf(1.0, tall, crouch); for i in NB: gp[i].y += hy          # in a guard he stays as low as the slide beside it
 		var across := Vector3(-v3.z, 0, v3.x) / sp
 		var push_ := tip.dot(p.vel / sp) * model.hip * 1.1; if push_ < 0.0: push_ = -minf(-push_, _stop(sp) + 0.14)
 		gait.follow(sole, cq, phase, pos, v3, face_now, model.height, model.ankle, lerpf(0.12, 0.085, smoothstep(1.5, 4.0, sp)) * model.height / 1.85, v3 / sp * push_ + across * tip.dot(Vector2(across.x, across.z)) * model.hip * 0.84, [gp[13], gp[16]], (rest[14].length() + rest[15].length()) * 0.985 + 0.02, g[0], dt)
@@ -557,14 +559,20 @@ func _feet(p: PlayerSim, pos: Vector3, dt: float) -> void:
 		if o.length() > 0.003 or absf(sq) > 0.002 or foot_lift[k] > 0.003: _ik(L_LEG if k == 0 else R_LEG, at, 1.0, Vector3.DOWN)
 
 ## A foot that travels goes over the floor, also after the joints have had their say: at the start of a spin it used to skim along the ground, 28 cm in one picture (CR-042).
+## Nor does it flash to its next place when one way of walking takes over from another: whoever moves it, it passes the body no faster than FLICK, and 1.6 times his own speed on top (CR-048).
+const FLICK := 7.5                           # m/s
 var drawn := [Vector3.INF, Vector3.INF]
+var beside := [Vector3.INF, Vector3.INF]       # the same, seen from the body
 func _clear(p: PlayerSim, pos: Vector3) -> void:
 	for k in 2:
 		var f := 15 if k == 0 else 18; var was: Vector3 = drawn[k]
+		if not p.air and beside[k] != Vector3.INF and not p.act in [Act.FALL, Act.STUMBLE] and fdt > 0.0:
+			var go: Vector3 = gp[f] - pos - beside[k]; var most := ((4.5 if p.act == Act.SPIN else FLICK) + 1.6 * p.vel.length()) * fdt
+			if go.length() > most: var to: Vector3 = pos + beside[k] + go * (most / go.length()); to.y = maxf(to.y, pos.y + model.ankle); var shin := g[f - 1]; _ik(L_LEG if k == 0 else R_LEG, to, 1.0, Vector3.DOWN); if to.y > pos.y + model.ankle + 0.03: g[f] = g[f - 1] * shin.inverse() * g[f]          # the foot turns with the shin
 		if not p.air and was != Vector3.INF and not (gait.on or slide.on or steps.on or foot.on) and p.act != Act.FALL:
 			var soon := p.act in [Act.BLOCK, Act.REBOUND]; var need := 0.055 * smoothstep(0.006 if soon else 0.025, 0.03 if soon else 0.08, Vector2(gp[f].x - was.x, gp[f].z - was.z).length()); var y := gp[f].y - pos.y - model.ankle
 			if y < need: _ik(L_LEG if k == 0 else R_LEG, gp[f] + Vector3.UP * (need - y), 1.0, Vector3.DOWN)
-		drawn[k] = gp[f]
+		drawn[k] = gp[f]; beside[k] = gp[f] - pos
 
 ## The recorded pivot of a spin takes one foot through the other knee, at the crossing and again when he steps out: there both feet go a little wider.
 var part := 0.0
