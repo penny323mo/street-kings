@@ -46,8 +46,9 @@ func _process(dt: float) -> void:
 func _exit_tree() -> void: Engine.time_scale = 1.0
 
 func result() -> Dictionary:
-	var s := run.sim; var r := {"cfg": cfg, "score": s.score.duplicate(), "won": s.winner == 0, "mvp": s.mvp, "ids": [], "teams": [], "stats": []}
+	var s := run.sim; var r := {"cfg": cfg, "lines": [], "score": s.score.duplicate(), "won": s.winner == 0, "mvp": s.mvp, "ids": [], "teams": [], "stats": []}
 	for p in s.players: r.ids.append(p.data.id); r.teams.append(p.team); r.stats.append(p.stats.duplicate())
+	if cfg.get("kind", "") == "world": r["world"] = Journey.settle(Journey.of(SaveGame.data.world, cfg.home[0]), cfg, r.won, absi(s.score[0] - s.score[1]) * 2); r.lines = Career.world_lines(cfg, r.world); SaveGame.store()
 	return r
 
 ## Sounds of basketball that fit, until football has its own.

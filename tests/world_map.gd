@@ -4,7 +4,7 @@ var good := 0; var bad := 0; var map: WorldMap; var got := []; var spy: Array = 
 func ok(c: bool, what: String) -> void:
 	if c: good += 1
 	else: bad += 1; print("FAIL ", what)
-func _initialize() -> void: _all.call_deferred()
+func _initialize() -> void: WorldMap.walk = true; _all.call_deferred()
 func frames(n: int) -> void: for i in n: await process_frame
 func make(d: Dictionary, who := "lok") -> void:
 	if map: map.queue_free(); await frames(2)

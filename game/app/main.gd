@@ -6,6 +6,7 @@ var run: MatchRunner
 var view: MatchView
 var stage: Stage
 var fb: FbMatch                          # the football match on the screen, null in basketball (ADR-017)
+var map: WorldMap                        # the map of Macau while it is on the screen (CR-050)
 var hud: Hud
 var touch: TouchControls
 var input := PlayerInput.new()
@@ -60,7 +61,7 @@ func apply_settings() -> void:
 func _clear() -> void:
 	Engine.time_scale = 1.0; slow_t = 0.0
 	if world: world.queue_free(); world = null
-	run = null; view = null; coach = null; fb = null; sound.run = null; hud.run = null; hud.pops.clear(); hud.tags.clear(); hud.timing = {}; hud.hint = ""; over_t = -1.0
+	run = null; view = null; coach = null; map = null; fb = null; sound.run = null; hud.run = null; hud.pops.clear(); hud.tags.clear(); hud.timing = {}; hud.hint = ""; over_t = -1.0
 
 func _build(home: Array, away: Array, levels: Array, seed_: int, opts: Dictionary, court: String) -> void:
 	_clear()
@@ -70,6 +71,14 @@ func _build(home: Array, away: Array, levels: Array, seed_: int, opts: Dictionar
 	else: run.start(home, away, levels, seed_, opts)
 	stage = Stage.new().build(court); world.add_child(stage); view = MatchView.new(); world.add_child(view); view.setup(run); view.ball_skin(SaveGame.data.settings.ball); view.shake_scale = SaveGame.data.settings.shake; view.fx.on = SaveGame.data.settings.fx; stage.party = SaveGame.data.settings.fx
 	run.human_input = input.fill; run.happened.connect(_on)
+
+## The map of Macau: the character walks from court to court and starts his matches there.
+func open_map(who: String) -> void:
+	paused = false; get_tree().paused = false; _clear(); demo = false; show_rec = null; cfg = {}; hud.visible = false; touch.visible = false
+	var W: Dictionary = SaveGame.data.world; W.me = who; SaveGame.data.last.me = who
+	world = Node3D.new(); add_child(world); move_child(world, 0); map = WorldMap.new(); world.add_child(map); map.setup(who, Journey.of(W, who))
+	map.play.connect(func(c: Dictionary) -> void: SaveGame.store(); sound.play("ui_ok", 0.6); start_match(c)); map.closed.connect(func() -> void: SaveGame.store(); to_menu())
+	sound.play_music("menu"); sound.ambience(false); screens.go("none")
 
 func _demo() -> void:
 	demo = true; show_rec = null; cfg = {}
@@ -107,6 +116,7 @@ func _football(c: Dictionary) -> void:
 static func team_names(c: Dictionary) -> Array:
 	match c.get("kind", ""):
 		"career": return [Tx.s("hud.us"), Tx.s("stage." + str(c.stage))]
+		"world": return [Tx.s("hud.us"), Places.area(c.place)]
 		"htc": return [Tx.s("hold.champ"), Tx.s("hold.team", [c.run.streak + 1])]
 	return [Tx.s("hud.us"), Tx.s("hud.them")]
 
@@ -142,7 +152,7 @@ func _process(dt: float) -> void:
 	if SaveGame.failed: SaveGame.failed = false; screens.toast(Tx.s("save.failed"), 7.0, Kit.RED)
 	if show_rec: _show_tick(); return
 	if slow_t > 0.0: slow_t -= dt / Engine.time_scale; if slow_t <= 0.0: Engine.time_scale = 1.0
-	if fb: return                                        # football has its own overlay, buttons and end
+	if fb or map: return                                 # football has its own overlay, buttons and end
 	if demo and run and run.sim.phase == MatchSim.Phase.OVER: _demo()
 	if not demo and input.device == "touch" and not touch.visible: touch.visible = true
 	elif not demo and input.device != "touch" and touch.visible and not DisplayServer.is_touchscreen_available(): touch.visible = false
@@ -166,10 +176,10 @@ func _notification(w: int) -> void:
 	if w in [NOTIFICATION_APPLICATION_FOCUS_OUT, NOTIFICATION_WM_WINDOW_FOCUS_OUT, NOTIFICATION_APPLICATION_PAUSED, NOTIFICATION_WM_GO_BACK_REQUEST]: _page_hidden([])
 ## Phone calls, another window, another browser tab: the match waits. The argument is what a page callback passes.
 func _page_hidden(_a: Array) -> void:
-	if inst == self and screens and not demo and screens.current == "none" and not OS.has_feature("no_autopause"): pause()
+	if inst == self and screens and not demo and map == null and screens.current == "none" and not OS.has_feature("no_autopause"): pause()
 
 func pause() -> void:
-	if demo or over_t >= 0.0 or paused: return
+	if demo or map or over_t >= 0.0 or paused: return
 	paused = true; get_tree().paused = true; screens.go("pause")
 func resume() -> void:
 	paused = false; get_tree().paused = false; input.drop(); input.reset_clock(); touch.let_go(); if fb: fb.let_go()
@@ -179,7 +189,9 @@ func restart() -> void:
 	var c := cfg
 	if Records.forfeit(c): c = Career.run_match(Career.new_run(c.run.me, c.run.mates))
 	start_match(c)
-func leave() -> void: Records.forfeit(cfg); to_menu()
+func leave() -> void:
+	if cfg.get("kind", "") == "world": open_map(cfg.home[0]); return
+	Records.forfeit(cfg); to_menu()
 func set_tactic() -> void:
 	if run and not demo and not show_rec: var L: Dictionary = SaveGame.data.last; run.set_tactic([int(L.off), int(L.def)])
 
