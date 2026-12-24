@@ -12,7 +12,7 @@ var next := {}                               # the same touch as soon as it is k
 var after := {}                              # the foot that has just played it, on its way down: k, from, q, s (how far it goes on), d, t, len
 var drawn: Array[float] = [INF, INF]         # the way each foot pointed in the last picture
 func begin(l: Vector3, r: Vector3, dir: Vector3, sp: float, floor_y: float, face: float, ah: float) -> float:
-	var x := super(l, r, dir, sp, floor_y, face, ah); aloft = 0.0
+	var x := super(l, r, dir, sp, floor_y, face, ah); aloft = 0.0; prop = -1
 	for k in 2: up_s[k] = 1.0 if at[k].y > floor_y + ah + 0.03 else 0.0
 	for k in 2:
 		if drawn[k] != INF: yaw[k] = drawn[k]; rot[k] = Quaternion(Vector3.UP, drawn[k]); lift[k] = rot[k]; ball[k] = Vector3(at[k].x, floor_y, at[k].z) + Vector3(sin(drawn[k]), 0, cos(drawn[k])) * BALL
@@ -25,7 +25,36 @@ static func off_floor(was: Vector3, to: Vector3, up: float, sp: float, dt: float
 	go *= most / go.length(); return Vector3(was.x + go.x, to.y, was.z + go.y)
 ## Who brakes takes the foot off early that he cannot use any more, and then nothing holds him until it is the other one's turn: he floated for a third of a second. The leg that comes hurries.
 static func flight(v: float, height: float) -> float: return maxf(0.5 - of(DUTY, v), 0.0) * 2.0 / rate(v, height)          # s a runner is in the air between two steps
-func pace(v: float, height: float) -> float: return super(v, height) * (tune if aloft < (0.045 if gone[0] or gone[1] else flight(v, height)) else maxf(tune, 1.0) * 2.2)
+func pace(v: float, height: float) -> float: return super(v, height) * (tune if (prop < 0 or turn) and aloft < (0.045 if gone[0] or gone[1] else flight(v, height)) else maxf(tune, 1.0) * 2.2)          # also while he stands on a foot whose turn it is not yet
+## Who brakes with the ball at his feet has taken one foot off early and needs the other one for the touch: nobody held him for 13 pictures, at 1 to 2 m/s. The foot that does not play comes down under him, out of its turn, and he stands on it until the other one is down.
+const HELD := 0.085                          # s longer in the air than a runner is anyway: only who really hangs
+const SLOW := 3.4                            # m/s: above that he flies from one step to the next
+var prop := -1                               # that foot, until the other one is down
+var turn := false                            # it is its turn now
+func _hold(was: Array, stood: Array, pos: Vector3, v: Vector3, face: float, height: float, ah: float, joint: Array, leg: float, pelvis: Quaternion, dt: float) -> void:
+	var sp := v.length()
+	if prop < 0:
+		if down[0] or down[1] or sp > SLOW or aloft + dt < flight(sp, height) + HELD: return
+		var plays: int = hit.k if not hit.is_empty() else after.get("k", -1); if hit.is_empty() and plays >= 0 and after.t > after.len * 0.7: plays = 1 - plays          # the one that has just played it is nearly down again
+		prop = 1 - plays if plays >= 0 else 0 if at[0].y < at[1].y else 1; stood[prop] = false
+	elif not hit.is_empty() and hit.k == prop and not down[1 - prop]: prop = 1 - prop; stood[prop] = false          # that one plays the next ball: over to the other
+	var k := prop
+	turn = down[k]; if down[1 - k]: prop = -1; return          # the other one has him
+	if turn: return          # its turn has come; it may be taken off early once more, because he still brakes: then he goes on standing on it
+	if stood[k]:
+		var q := Quaternion(Vector3.UP, yaw[k]); var up := _heel(ball[k], q, pos.y, ah, joint[k], leg, pelvis)
+		if up < 0.0: prop = -1; return          # he has left it behind
+		rot[k] = q * Quaternion(Vector3.RIGHT, up); at[k] = _stand(ball[k], rot[k], pos.y, ah); down[k] = true; seen[k] = at[k] - pos; return
+	var flat := Quaternion(Vector3.UP, face); var b := Vector3(joint[k].x, pos.y, joint[k].z) + v * 0.05 + flat * Vector3(0, 0, BALL - 0.03); var heel := maxf(_heel(b, flat, pos.y, ah, joint[k], leg, pelvis), 0.0); var to_q := flat * Quaternion(Vector3.RIGHT, heel); var to := _stand(b, to_q, pos.y, ah)          # his hips are up between two steps: he comes down on the ball of the foot
+	var from_: Vector3 = was[k] + v * dt; var far := Vector2(to.x - from_.x, to.z - from_.z).length(); to.y += 0.05 * smoothstep(0.02, 0.05, far)          # first over the place, then down
+	at[k] = from_ + (to - from_).limit_length(minf((LEG + 1.6 * sp) * dt, maxf(far * 0.65, 0.03))); rot[k] = rot[k].slerp(to_q, 0.6); var low := INF; for q: Vector3 in FbFoot.shape(model)[k]: low = minf(low, (rot[k] * q).y)
+	at[k].y = maxf(at[k].y, pos.y - low + 0.03 * smoothstep(0.02, 0.05, far)); seen[k] = at[k] - pos          # toes that still point down are not to scrape on the way
+	if far < 0.03 and at[k].y < to.y + 0.012: down[k] = true; rot[k] = to_q; yaw[k] = face; ball[k] = Vector3(at[k].x, pos.y, at[k].z) + (b - Vector3(to.x, pos.y, to.z)); at[k] = _stand(ball[k], to_q, pos.y, ah); seen[k] = at[k] - pos
+## How far the heel has to be up, rad, for the leg to reach a foot whose ball is there. -1: it does not reach.
+func _heel(b: Vector3, q: Quaternion, floor_y: float, ah: float, hip: Vector3, leg: float, pelvis: Quaternion) -> float:
+	var up := 0.0
+	while _over(_stand(b, q * Quaternion(Vector3.RIGHT, up), floor_y, ah) - hip, leg, pelvis): up += 0.15; if up > 0.95: return -1.0
+	return up
 
 ## left: s until foot k touches. Works out how much quicker or slower he has to step.
 func lock(phase: float, v: float, height: float, k: int, left: float, dt: float) -> void:
@@ -46,10 +75,11 @@ func follow(sole: Array, clip: Array[Quaternion], phase: float, pos: Vector3, v:
 		if down[k] and not stood[k]:          # it stands where it came down: the ball may have kept it from the place it was meant for
 			var b: Vector3 = was[k] + rot[k] * Vector3(0, 0, BALL); b.y = pos.y; ball[k] = b + (Vector3(ball[k].x, pos.y, ball[k].z) - b).limit_length(0.012); at[k] = _stand(ball[k], rot[k], pos.y, ah); seen[k] = at[k] - pos
 			if after.get("k", -1) == k: after = {}
+	_hold(was, stood, pos, v, face, height, ah, joint, leg, pelvis, dt)
 	aloft = 0.0 if down[0] or down[1] else aloft + dt
 	for k in 2:
 		up_s[k] = 0.0 if down[k] else up_s[k] + dt
-		if not down[k] and not (hit.get("k", -1) == k and float(hit.left) < LEAD): at[k] = off_floor(was[k], at[k], up_s[k], v.length(), dt); at[k].y = maxf(at[k].y, pos.y + ah + 0.030 * smoothstep(0.03, 0.07, Vector2(at[k].x - was[k].x, at[k].z - was[k].z).length()) * (0.5 if stood[k] else 1.0)); seen[k] = at[k] - pos          # nor does it scrape while it travels
+		if not down[k] and k != prop and not (hit.get("k", -1) == k and float(hit.left) < LEAD): at[k] = off_floor(was[k], at[k], up_s[k], v.length(), dt); at[k].y = maxf(at[k].y, pos.y + ah + 0.030 * smoothstep(0.03, 0.07, Vector2(at[k].x - was[k].x, at[k].z - was[k].z).length()) * (0.5 if stood[k] else 1.0)); seen[k] = at[k] - pos          # nor does it scrape while it travels
 	if not hit.is_empty() and not down[hit.k]:
 		var k: int = hit.k; var w := smoothstep(LEAD, 0.035, hit.left)
 		if w > 0.0:
