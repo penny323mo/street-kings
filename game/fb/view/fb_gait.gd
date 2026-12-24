@@ -9,7 +9,16 @@ var bp := Vector3(0, -9, 0)                  # the ball
 var hit := {}                                # the touch that comes: k, left (s to it), at (ankle, world), q, v (of the foot, world), d (the way the ball goes), out (its speed then)
 var next := {}                               # the same touch as soon as it is known: k, left, d
 var after := {}                              # the foot that has just played it, on its way down: k, from, q, s (how far it goes on), d, t, len
-func pace(v: float, height: float) -> float: return super(v, height) * tune
+var drawn: Array[float] = [INF, INF]         # the way each foot pointed in the last picture
+func begin(l: Vector3, r: Vector3, dir: Vector3, sp: float, floor_y: float, face: float, ah: float) -> float:
+	var x := super(l, r, dir, sp, floor_y, face, ah); aloft = 0.0
+	for k in 2:
+		if drawn[k] != INF: yaw[k] = drawn[k]; rot[k] = Quaternion(Vector3.UP, drawn[k]); lift[k] = rot[k]; ball[k] = Vector3(at[k].x, floor_y, at[k].z) + Vector3(sin(drawn[k]), 0, cos(drawn[k])) * BALL
+	return x
+var aloft := 0.0                             # s neither foot has been on the floor
+## Who brakes takes the foot off early that he cannot use any more, and then nothing holds him until it is the other one's turn: he floated for a third of a second. The leg that comes hurries.
+static func flight(v: float, height: float) -> float: return maxf(0.5 - of(DUTY, v), 0.0) * 2.0 / rate(v, height)          # s a runner is in the air between two steps
+func pace(v: float, height: float) -> float: return super(v, height) * (tune if aloft < flight(v, height) + 0.025 else maxf(tune, 1.0) * 2.6)
 
 ## left: s until foot k touches. Works out how much quicker or slower he has to step.
 func lock(phase: float, v: float, height: float, k: int, left: float, dt: float) -> void:
@@ -24,11 +33,13 @@ static func _part(phase: float, v: float, k: int) -> float: return fposmod(phase
 func follow(sole: Array, clip: Array[Quaternion], phase: float, pos: Vector3, v: Vector3, face: float, height: float, ah: float, wide: float, push: Vector3, joint: Array, leg: float, pelvis: Quaternion, dt: float) -> void:
 	if not hit.is_empty() and hit.left > 0.0 and hit.left < LEAD * 0.8 and down[hit.k]: gone[hit.k] = true          # it leaves the floor in time
 	var was := [at[0], at[1]]; var stood := [down[0], down[1]]
+	for k in 2: if down[k]: yaw[k] = FbStepper.pivot(yaw[k], face, k, dt)
 	super(sole, clip, phase, pos, v, face, height, ah, wide, push, joint, leg, pelvis, dt)
 	for k in 2:
 		if down[k] and not stood[k]:          # it stands where it came down: the ball may have kept it from the place it was meant for
 			var b: Vector3 = was[k] + rot[k] * Vector3(0, 0, BALL); b.y = pos.y; ball[k] = b + (Vector3(ball[k].x, pos.y, ball[k].z) - b).limit_length(0.012); at[k] = _stand(ball[k], rot[k], pos.y, ah); seen[k] = at[k] - pos
 			if after.get("k", -1) == k: after = {}
+	aloft = 0.0 if down[0] or down[1] else aloft + dt
 	if not hit.is_empty() and not down[hit.k]:
 		var k: int = hit.k; var w := smoothstep(LEAD, 0.035, hit.left)
 		if w > 0.0: _put(k, at[k].lerp((hit.at as Vector3) - (hit.v as Vector3) * float(hit.left), w), rot[k].slerp(hit.q, w), pos, ah)
