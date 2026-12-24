@@ -1,17 +1,12 @@
 class_name Street
 extends RefCounted
 ## What stands in the way in a street, seen from above, in metres: walls that also stop the camera, and small things that only stop the feet. Pure data and geometry; Explore asks it every tick.
-## box: [x0, z0, x1, z1, height, stops the camera]   round: [x, z, radius, height]
+## The list is baked together with the houses (tools/pipeline/world_street.py -> assets/world/street_<place>.json): box [x0, z0, x1, z1, from, up to, stops the camera], round [x, z, radius, height]
 const PLAN := {"tapseac": {
-	"box": [
-		[-13.3, -7.4, 13.3, -7.0, 4.3, true], [13.0, -7.4, 13.4, 12.35, 4.3, true], [-10.2, -7.4, -9.8, 12.85, 4.3, true],          # the three walls of the ground, open towards the street
-		[-8.45, -6.9, 8.45, -4.2, 1.3, false], [10.35, -2.1, 13.2, 9.3, 1.3, false],                                               # the benches
-		[-32.0, -9.0, -19.3, 10.2, 9.0, true], [20.2, -8.0, 34.0, 16.0, 10.0, true], [-34.0, 19.4, 34.0, 22.0, 4.3, true],         # hall, school, the wall towards the hill
-		[-10.2, 12.8, -9.8, 19.5, 4.3, true], [13.0, 12.3, 13.4, 19.5, 4.3, true]],                                              # railings; the camera stays inside as well, the outside of the walls is not built
-	"round": [[-14.5, -5.6, 0.62, 4.0], [16.3, -5.4, 0.62, 4.0], [-14.1, 6.5, 0.62, 4.0], [17.1, 10.5, 0.62, 4.0], [0.0, -2.2, 0.24, 3.4], [-11.6, -6.1, 0.72, 11.0], [11.9, -6.1, 0.72, 11.0]],
-	"area": [-9.8, -7.0, 13.0, 19.4],
-	"spawn": {"": [2.2, 13.4, PI], "court": [2.2, 13.4, PI], "back": [2.0, 17.4, PI]},
+	"area": [-19.6, -7.3, 20.2, 58.5],
+	"spawn": {"": [2.2, 21.6, PI], "court": [2.2, 13.4, PI], "bus": [14.6, 29.6, -PI / 2], "cage": [0.0, 37.0, 0.0]},
 	"crew": [[8.9, 10.9, 0.3], [9.9, 10.5, -0.4], [10.6, 11.4, -1.3]],                                                             # the three who wait for a game: x, z, which way they look
+	"bus": [16.4, 29.6],
 	"ball": [3.4, 5.6]}}
 const CELL := 3.0
 var box: Array = []
@@ -19,8 +14,8 @@ var rnd: Array = []
 var grid := {}                             # cell -> [boxes, rounds] that touch it: only the neighbours are asked
 var plan := {}
 func _init(place: String) -> void:
-	plan = PLAN[place]; box = plan.box.duplicate(true); rnd = plan.round.duplicate(true)
-	for i in box.size(): _note(i, 0, box[i][0], box[i][1], box[i][2], box[i][3])
+	plan = PLAN[place]; var d: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://assets/world/street_%s.json" % place)); box = d.box; rnd = d.round
+	for i in box.size(): if box[i][4] < 1.8: _note(i, 0, box[i][0], box[i][1], box[i][2], box[i][3])
 	for i in rnd.size(): var c: Array = rnd[i]; _note(i, 1, c[0] - c[2], c[1] - c[2], c[0] + c[2], c[1] + c[2])
 func _note(i: int, k: int, x0: float, z0: float, x1: float, z1: float) -> void:
 	for a in range(floori((x0 - 0.6) / CELL), floori((x1 + 0.6) / CELL) + 1): for b in range(floori((z0 - 0.6) / CELL), floori((z1 + 0.6) / CELL) + 1):
@@ -47,10 +42,10 @@ func free_at(p: Vector2, r: float) -> bool: return push(p, r).distance_to(p) < 0
 func sight(a: Vector3, b: Vector3, r: float) -> float:
 	var best := 1.0; var d := b - a
 	for q: Array in box:
-		if not q[5]: continue
+		if not q[6]: continue
 		var t0 := 0.0; var t1 := best; var hit := true
 		for k in 3:
-			var lo: float = [q[0] - r, -1.0, q[1] - r][k]; var hi: float = [q[2] + r, q[4] + r, q[3] + r][k]
+			var lo: float = [q[0] - r, q[4] - r, q[1] - r][k]; var hi: float = [q[2] + r, q[5] + r, q[3] + r][k]
 			if absf(d[k]) < 1e-6:
 				if a[k] < lo or a[k] > hi: hit = false; break
 				continue

@@ -17,6 +17,7 @@ var stage: Stage
 var run: MatchRunner
 var view: StreetView
 var street: Street
+var scene: StreetScene
 var input := PlayerInput.new()
 var touch := TouchControls.new()
 var pad := WalkPad.new()
@@ -43,7 +44,7 @@ var device := "":                          # keys, pad or touch: what he used la
 static func ready_for(place_: String) -> bool: return Street.has(place_)
 func setup(who_: String, place_: String, spawn := "", progress := {}) -> Explore:
 	who = who_; place = place_ if Street.has(place_) else "tapseac"; d = progress; d.merge(Journey.mend(progress, who_)); d.who = who_; street = Street.new(place)
-	stage = Stage.new().build(Places.by_id(place).court); add_child(stage); process_priority = 20; var more := Stage._mesh("res://assets/world/street_%s.stg" % place); stage._inst(more.solid, Stage._sm("env", {"detail": load("res://assets/env/detail.png")})); run = MatchRunner.new(); add_child(run); run.set_physics_process(false)
+	stage = Stage.new().build(Places.by_id(place).court); add_child(stage); process_priority = 20; scene = StreetScene.new().build(stage, place); add_child(scene); run = MatchRunner.new(); add_child(run); run.set_physics_process(false)
 	var o := RuleSet.opts(RuleSet.make("court")); o.human = 0; run.start([Career.rated(who)], [], [1], randi(), o); var m := run.sim; var b: Array = street.plan.ball
 	m.phase = MatchSim.Phase.LIVE; m.cleared = true; m.owner = -1; m.ball.pos = Vector3(b[0], Court.R, b[1]); BallPlay.set_free(m, MatchSim.B.LOOSE, Vector3.ZERO); m.events.clear(); run.human_input = _fill
 	view = StreetView.new(); view.street = street; add_child(view); view.setup(run); view.ball_skin(SaveGame.data.settings.ball); view.shake_scale = SaveGame.data.settings.shake; view.fx.on = SaveGame.data.settings.fx
@@ -198,8 +199,7 @@ func _draw_over() -> void:
 	Kit.flush(over)
 func _process(dt: float) -> void:
 	if view == null: return
-	stage.back.visible = true              # Stage hides the fourth side from a camera behind it; mine never gets there
-	dt = minf(dt, 0.1); clock += dt; hint_t += dt; _crew_step(dt); for l: Array in lods: l[0].step(view.cam.position.distance_to(l[1].position + Vector3.UP)); var p := view.chars[0].position; var ball := run.sim.ball.pos; view.walker().eye = Vector3.INF if with_ball else ball if ball.distance_to(p) < 5.0 else crew[0].model.position + Vector3(0, 1.5, 0) if _crew_far() < 5.0 else p + Vector3(sin(me().face), 0, cos(me().face)) * 6.0 + Vector3(0, 1.6, 0)
+	dt = minf(dt, 0.1); clock += dt; hint_t += dt; _crew_step(dt); scene.step(dt, me().pos); for l: Array in lods: l[0].step(view.cam.position.distance_to(l[1].position + Vector3.UP)); var p := view.chars[0].position; var ball := run.sim.ball.pos; view.walker().eye = Vector3.INF if with_ball else ball if ball.distance_to(p) < 5.0 else crew[0].model.position + Vector3(0, 1.5, 0) if _crew_far() < 5.0 else p + Vector3(sin(me().face), 0, cos(me().face)) * 6.0 + Vector3(0, 1.6, 0)
 	var n := near(); pad.word = n.get("word", ""); pad.icon = n.get("icon", ""); pad.thumbs = device == "touch"; pad.key = ({"keys": "F" if with_ball else "Space", "pad": "↓" if with_ball else "A"} as Dictionary).get(device, ""); touch.visible = with_ball and device == "touch"
 	var j := Vector2(Input.get_joy_axis(0, JOY_AXIS_RIGHT_X), Input.get_joy_axis(0, JOY_AXIS_RIGHT_Y)); var t := Vector2(float(_key(KEY_E)) - float(_key(KEY_Q)), 0.0); if j.length() > 0.2 and not with_ball: t += j * Vector2(1.0, 0.6)
 	if t != Vector2.ZERO: view.turn(t * dt * 2.6)

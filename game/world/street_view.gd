@@ -22,7 +22,7 @@ var pivot := Vector3.INF
 var talk := 0.0                            # 1 while a question stands at the bottom of the screen: the people move up, out from behind it
 var talk_yaw := INF                        # and the camera comes round to where they and he are both seen; INF = nobody talks
 func setup(r: MatchRunner) -> void:
-	super(r); anims[0] = Walker.new(chars[0]); close.render_target_update_mode = SubViewport.UPDATE_DISABLED
+	super(r); cam.far = 210.0; anims[0] = Walker.new(chars[0]); close.render_target_update_mode = SubViewport.UPDATE_DISABLED
 ## What the Animator is told to be the ball when he looks at somebody: the same way, but out of reach, or he would stretch his hands out for it.
 static func gaze(from: Vector3, to: Vector3) -> Vector3: var v := Vector3(to.x - from.x, 0, to.z - from.z); return Vector3(from.x, to.y, from.z) + (v.normalized() * maxf(v.length(), 2.6) if v.length() > 0.01 else Vector3(0, 0, 2.6))
 func show_close(_k: String) -> void: pass  # nobody draws the close-up here
