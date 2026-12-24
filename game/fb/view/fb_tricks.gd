@@ -1,7 +1,7 @@
 class_name FbTricks
 extends RefCounted
 ## Authored bodies and foot tracks of the skill moves (FB-ANIM-02). When and where the ball is touched comes from the simulation (info.touches, info.plan); here is only how it looks. Numbers as in FbMoves.KICK.
-## roll: the sole lies on the ball and goes along with it. wait: the leg that plays the ball stands until the other one is down again, since the other one feints.
+## roll: the sole lies on the ball and goes along with it. wait: the leg that plays the ball stands until the other one is down again, since the other one feints. over: when it is the second touch of the same foot, that foot goes over the ball to its other side.
 ## A foot goes round the ball: [s from the contact, to the inner side of that foot, forward along his run, height of the ankle, toes out, toes down], m from the middle of the ball at that moment, for a man of 1.85 m.
 const CIRCLE := [[-0.260, 0.12, -0.17, 0.21, 0.0, 0.35], [-0.215, 0.17, 0.05, 0.30, -0.15, 0.30], [-0.172, 0.00, 0.20, 0.33, 0.10, 0.15], [-0.132, -0.21, 0.08, 0.23, 0.35, 0.05]]
 ## early: s before the first touch at which it begins; touch: the body for each touch; round: which foot goes round the ball (o: the one that does not play it, k: the one that does) and how much earlier than CIRCLE.
@@ -49,11 +49,11 @@ const SPEC := {
 		[0.00, 0.10, 0.0, 0.10, 0.0, 0.08, 0.0, 0.10, 0.28, 0.10, 0.90, 0.10, 0.7, 1.05, 0.10, 0.6],
 		[0.12, -0.16, 0.02, 0.0, -0.02, 0.08, 0.0, -0.10, 0.28, -0.04, 0.95, 0.0, 0.7, 0.95, 0.15, 0.6], REST]},
 	# out with the outer edge, back with the inner one: the same foot
-	"flip_out": {"foot": "outside", "near": 0.55, "on": "root", "v": [2.2, 3.4], "lead": 0.10, "plant": [0.14, -0.02], "back": [0.02, 0.18, 0.14], "back_q": [-0.10, 0.30, 0.0], "go": [0.30, 0.17, 0.44], "go_q": [0.05, 0.10, 0.0], "tf": 0.08, "tl": 0.22, "land": [0.18, 0.14], "body": [
+	"flip_out": {"foot": "outside", "over": true, "near": 0.55, "on": "root", "v": [2.2, 3.4], "lead": 0.10, "plant": [0.14, -0.02], "back": [0.02, 0.18, 0.14], "back_q": [-0.10, 0.30, 0.0], "go": [0.30, 0.17, 0.44], "go_q": [0.05, 0.10, 0.0], "tf": 0.08, "tl": 0.22, "land": [0.18, 0.14], "body": [
 		[-0.22, 0.0, 0.10, 0.02, 0.0, 0.08, 0.0, 0.0, 0.26, 0.02, 0.50, 0.10, 0.9, 0.50, 0.10, 0.9],
 		[0.00, -0.14, 0.12, -0.08, 0.04, 0.12, 0.0, -0.20, 0.30, -0.16, 1.00, -0.10, 0.6, 1.00, 0.25, 0.6],
 		[0.10, 0.0, 0.12, -0.06, 0.04, 0.13, 0.0, 0.0, 0.30, -0.10, 0.95, 0.0, 0.6, 0.95, 0.10, 0.6], REST]},
-	"flip_in": {"foot": "inside", "near": 0.55, "on": "root", "v": [2.8, 4.6], "lead": 0.09, "plant": [0.14, -0.02], "back": [0.34, 0.17, 0.40], "back_q": [0.35, 0.15, 0.0], "go": [-0.16, 0.17, 0.46], "go_q": [0.70, 0.0, 0.0], "tf": 0.09, "tl": 0.23, "land": [0.02, 0.18], "body": [
+	"flip_in": {"foot": "inside", "over": true, "near": 0.55, "on": "root", "v": [2.8, 4.6], "lead": 0.09, "plant": [0.14, -0.02], "back": [0.34, 0.17, 0.40], "back_q": [0.35, 0.15, 0.0], "go": [-0.16, 0.17, 0.46], "go_q": [0.70, 0.0, 0.0], "tf": 0.09, "tl": 0.23, "land": [0.02, 0.18], "body": [
 		[-0.16, 0.0, 0.12, -0.04, 0.03, 0.11, 0.0, 0.0, 0.30, -0.06, 0.85, 0.05, 0.7, 0.85, 0.10, 0.7],
 		[0.00, 0.26, 0.12, 0.12, 0.0, 0.13, 0.0, 0.20, 0.30, 0.16, 1.05, 0.05, 0.6, 1.00, 0.05, 0.6],
 		[0.10, 0.0, 0.16, 0.10, -0.02, 0.09, 0.02, 0.0, 0.32, 0.12, 0.75, -0.20, 0.8, 0.75, 0.25, 0.8], REST]},
