@@ -93,9 +93,37 @@ def wood(m, x0, z0, x1, z1, col, seed):                                         
     r = np.random.default_rng(seed); G = [h(col) * q for q in (1., .88, 1.14)]; n = max(2, round(np.hypot(x1 - x0, z1 - z0) / 4.2))
     with m.of(E.LEAVES):
         for i in range(n): t = (i + .5) / n; w = r.uniform(2.8, 3.8); y = r.uniform(3.4, 5.4); m.blob((x0 + (x1 - x0) * t + r.normal(0, .8), y * .46, z0 + (z1 - z0) * t + r.normal(0, .8)), (w, y * .56, w), G[r.integers(3)] * r.uniform(.9, 1.1), seed * 40 + i, 7, 5)
-def land(m, x0, z0, x1, z1, col):                                           # ground beyond the edge, in fields so that the air can run over it
+def land(m, x0, z0, x1, z1, col, y=-.035):                                           # ground beyond the edge, in fields so that the air can run over it
     X, Z = (np.linspace(a, b, max(2, int(abs(b - a) / 8) + 1)) for a, b in ((x0, x1), (z0, z1)))
-    for a, b in zip(X, X[1:]): [m.quad((a, -.035, d), (b, -.035, d), (b, -.035, c), (a, -.035, c), h(col)) for c, d in zip(Z, Z[1:])]
+    for a, b in zip(X, X[1:]): [m.quad((a, y, d), (b, y, d), (b, y, c), (a, y, c), h(col)) for c, d in zip(Z, Z[1:])]
+def at_(c, a, d, y): return (c[0] + d * np.sin(a), y, c[1] + d * np.cos(a))
+def skirt(m, cx, cz, r0, r1, y, col, a0=-180, a1=180):                      # ground from under the edge of the place out to the horizon: 0 degrees is +z, 90 is +x
+    A = np.radians(np.linspace(a0, a1, max(2, round((a1 - a0) / 15) + 1))); D = [r0 + (r1 - r0) * t for t in (0, .16, .4, .7, 1)]; c = (cx, cz)
+    for a, b in zip(A, A[1:]):
+        for d, e in zip(D, D[1:]): m.quad(at_(c, a, e, y), at_(c, b, e, y), at_(c, b, d, y), at_(c, a, d, y), h(col))
+def streets(m, x0, z0, x1, z1, y, col, seed):                               # what lies far below a roof: blocks and the lanes between them
+    r = np.random.default_rng(seed); w = 9.; X, Z = np.arange(x0, x1, w), np.arange(z0, z1, w)
+    for i, x in enumerate(X):
+        for j, z in enumerate(Z): lane = i % 4 == 1 or j % 3 == 2; m.quad((x, y, z + w), (x + w, y, z + w), (x + w, y, z), (x, y, z), h(col) * (.80 if lane else r.uniform(.94, 1.08)))
+def ring(m, cx, cz, r_, y, lo, hi, col, towers, wall, night, seed, a0=-180, a1=180):          # the far side of everything: wooded hills one behind the other and towers before them. No road and no water ends in the sky
+    r = np.random.default_rng(seed); c = (cx, cz); q = r.uniform(0, 6.3, 6); C = h(col); a0, a1 = np.radians((a0, a1)); wave = lambda a: .5 + .24 * np.sin(2 * a + q[0]) + .16 * np.sin(5 * a + q[1]) + .10 * np.sin(11 * a + q[2])
+    for d, step, k, tone, bump in ((r_, 7., 1., 1.10, .5), (r_ - 8, 3.2, .56, .92, 1.1)):
+        n = max(3, round((a1 - a0) * d / step)); A = np.linspace(a0, a1, n + 1); H = lo + (hi - lo) * np.clip(wave(A), 0, 1); H = np.maximum(H * k, lo * (1. if k == 1 else .6)) + r.uniform(-bump, bump, n + 1); H[-1] = H[0] if a1 - a0 > 6.2 else H[-1]
+        with m.of(E.LEAVES):
+            for a, b, u, v in zip(A, A[1:], H, H[1:]): t = r.uniform(.95, 1.05); m.quad(at_(c, b, d, y), at_(c, a, d, y), at_(c, a, d, u), at_(c, b, d, v), np.stack([C * tone * t * 1.06] * 2 + [C * tone * t * .94] * 2), lit=False)
+    for i in range(towers):
+        a = a0 + (a1 - a0) * (i + r.uniform(.2, .8)) / towers; w, hh = r.uniform(8, 14), lo + r.uniform(.9, 2.1) * (hi - lo); d = r_ - 11; W_ = h(wall) * r.uniform(.92, 1.06); f = np.array([-np.sin(a), 0, -np.cos(a)]); s_ = np.array([-np.cos(a), 0, np.sin(a)]); o = np.array(at_(c, a, d, 0.)); P = lambda u, v, g=0.: o + s_ * u + f * g + np.array([0, v, 0])          # s_: to the right for somebody who looks at it from the middle
+        m.quad(P(-w / 2, y), P(w / 2, y), P(w / 2, hh), P(-w / 2, hh), W_, lit=False); [m.quad(*(F_ if k > 0 else F_[::-1]), W_ * .84, lit=False) for k in (-1, 1) for F_ in [[P(k * w / 2, y), P(k * w / 2, y, -9.), P(k * w / 2, hh, -9.), P(k * w / 2, hh)]]]; m.quad(P(-w * .2, hh), P(w * .2, hh), P(w * .2, hh + 1.8), P(-w * .2, hh + 1.8), W_ * .9, lit=False)
+        cols = max(3, round(w / 3.2)); rows = int((hh - max(y, 0.)) / 3.4)
+        for j in range(rows):
+            if night: [m.quad(P(u - .8, v, .15), P(u + .8, v, .15), P(u + .8, v + 1.7, .15), P(u - .8, v + 1.7, .15), h('#ffdf9c') if r.random() < .34 else W_ * .6, lit=False) for k in range(cols) for u, v in [(-w / 2 + w * (k + .5) / cols, max(y, 0.) + 1. + 3.4 * j)]]
+            else: v = max(y, 0.) + 1. + 3.4 * j; m.quad(P(-w * .43, v, .15), P(w * .43, v, .15), P(w * .43, v + 1.6, .15), P(-w * .43, v + 1.6, .15), W_ * .74, lit=False)
+def quay(m, x0, x1, z, y, col):                                             # the edge of the land over the water, seen from the water and from the side
+    X = np.linspace(x0, x1, max(2, int(abs(x1 - x0) / 9) + 1)); C = h(col)
+    for a, b in zip(X, X[1:]): m.quad((b, y, z - .4), (a, y, z - .4), (a, .02, z - .4), (b, .02, z - .4), C * .8); m.quad((a, .02, z), (b, .02, z), (b, .02, z - .4), (a, .02, z - .4), C)
+def step(m, x0, z0, x1, z1, y0, y1, col):                                   # the upright side of a kerb or a quay: the match never sees it from behind and shows the sky there
+    n = max(1, round(np.hypot(x1 - x0, z1 - z0) / 15)); P = [(x0 + (x1 - x0) * i / n, z0 + (z1 - z0) * i / n) for i in range(n + 1)]
+    for (a, c), (b, d) in zip(P, P[1:]): m.quad((a, y0, c), (b, y0, d), (b, y1, d), (a, y1, c), h(col)); m.quad((b, y0, d), (a, y0, c), (a, y1, c), (b, y1, d), h(col))
 def houses(m, L_, th):                                                     # towers like those of the pitches: x, z, which way they look, width, height
     import fb_street as F
     for i, (x, z, yaw, w, hh) in enumerate(L_): K = F.Kit(th, 60 + i); K.put(F.tower, x, z, yaw, far=True, w=w, hh=hh, col=['#e6dccb', '#d9cbb8', '#cfc6c0'][i % 3], stripe=['#d98f78', '#c9826c', '#9fb3a8'][i % 3], r=K.r); s = K.m['solid'].pack(); m.tri(s['v'], s['n'], s['i'].reshape(-1, 3), s['c'], s['uv'], lit=False)
@@ -117,6 +145,7 @@ def build(only=()):
             elif q[0] == 'wood': wood(m, *q[1:], i + 3)
             elif q[0] == 'land': land(m, *q[1:])
             elif q[0] == 'houses': houses(m, q[1], th)
+            elif q[0] in ('skirt', 'streets', 'ring', 'quay', 'step'): globals()[q[0]](m, *q[1:])
             else: raise ValueError(q[0])
         P = {k: q.pack() for k, q in (('solid', m), ('signs', S), ('fence', F)) if q.v}
         P['solid'] = join(P.get('solid'), unseen(p, T[p])); write('ground_' + p, P)
