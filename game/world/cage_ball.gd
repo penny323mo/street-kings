@@ -12,6 +12,7 @@ var shade: MeshInstance3D
 var cool := 0
 var in_goal := 0                           # ticks since it went in, 0 = it is in play
 var goals := 0
+var pinned := 0                            # ticks he has held it fast in a corner
 ## Null when the football half of the game is not there: then there is no football to draw.
 static func make(cage: Array) -> CageBall:
 	if not ResourceLoader.exists(VIEW): return null
@@ -29,7 +30,9 @@ func tick(who: PlayerSim, street: Street) -> String:
 		v.z *= 0.95; p.z = clampf(p.z, c.y - mouth + 0.15, c.y + mouth - 0.15); if in_goal > 170: spot(1.6)          # somebody throws it back
 		return out
 	var d := q - who.pos; var l := d.length()
-	if l < Explore.BODY + R and p.y < 0.7:
+	pinned = pinned + 1 if l < Explore.BODY + R + 0.02 and Vector2(v.x, v.z).length() < 0.6 and absf(q.x - c.x) > field.size.x * 0.5 - 0.6 and absf(q.y - c.y) > field.size.y * 0.5 - 0.6 else 0
+	if pinned > 20: var w := (c - q).normalized().rotated(0.5 if goals % 2 == 0 else -0.5) * 3.6; v = Vector3(w.x, 4.4, w.y); p.y = R + 0.02; pinned = 0; cool = 30; out = "kick"          # out of the corner it goes over his foot
+	elif l < Explore.BODY + R and p.y < 0.7 and not (cool > 9):
 		var n := d / l if l > 0.001 else Vector2(0, 1); q = who.pos + n * (Explore.BODY + R); var pace := who.vel.length()
 		if pace > 0.4 and who.vel.dot(n) > 0.0 and cool == 0: var w := (who.vel / pace * 0.85 + n * 0.45).normalized() * (pace * 1.36 + 0.5); v = Vector3(w.x, 0.35 if pace > 4.0 else 0.0, w.y); cool = 9; out = "kick"
 	var lo := field.position + Vector2(R, R); var hi := field.end - Vector2(R, R)

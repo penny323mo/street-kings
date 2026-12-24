@@ -64,7 +64,7 @@ func _toy() -> void:
 	var f := toy.field; var r := RandomNumberGenerator.new(); r.seed = 9; var kicks := 0; var out := 0; var fast := 0.0; var stuck := 0
 	for i in 60 * 90:          # he runs after it for a minute and a half, now and then somewhere else
 		if i % 40 == 0 and (not f.has_point(e.me().pos) or e.me().pos.distance_to(Vector2(toy.p.x, toy.p.z)) > 9.0):          # he may have run out by the gate: back in
-			 e._stand(e.street.push(Vector2(toy.p.x, toy.p.z) + Vector2.from_angle(r.randf() * TAU) * 2.0, Explore.BODY), 0.0, 0.0)
+			e._stand(e.street.push(Vector2(toy.p.x, toy.p.z) + Vector2.from_angle(r.randf() * TAU) * 2.0, Explore.BODY), 0.0, 0.0)
 		var to := Vector2(toy.p.x, toy.p.z) - e.me().pos; var a := Court.yaw(to) + (r.randf() - 0.5) * 0.5; e.view.yaw = a; var v0 := toy.v; go(DT, Vector2(0, -1), false); kicks += int(toy.cool == 9); fast = maxf(fast, toy.v.length()); stuck = stuck + 1 if toy.in_goal == 0 and toy.v.length() < 0.01 and v0.length() < 0.01 else 0
 		if toy.in_goal == 0: out += int(not f.grow(-CageBall.R + 0.01).has_point(Vector2(toy.p.x, toy.p.z)))
 		else: out += int(not f.grow(1.0).has_point(Vector2(toy.p.x, toy.p.z)))
