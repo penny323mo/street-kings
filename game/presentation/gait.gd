@@ -85,7 +85,8 @@ func follow(sole: Array, clip: Array[Quaternion], phase: float, pos: Vector3, v:
 		seen[k] = at[k] - pos
 		rot[k] = lift[k].slerp(clip[k], smoothstep(0.0, 0.30, w)).slerp(touch, smoothstep(0.65, 1.0, w))
 		var hip: Vector3 = joint[k] - at[k]; var su := hip.normalized().rotated(rt, -acos(clampf(hip.length() / leg, 0.0, 1.0))); var sf := fl * Vector3.BACK; sf = (sf - su * sf.dot(su)).normalized(); var toe_ := rot[k] * Vector3.BACK; var point := atan2(toe_.dot(su), toe_.dot(sf))          # su: up the shin, the knee in front; an ankle stretches 58 degrees and no more (CR-048)
-		if point < -0.98: rot[k] = Quaternion(sf.cross(su).normalized(), -0.98 - point) * rot[k]
+		if point > 1.7: point -= TAU          # toes back and up is a foot stretched past straight, not one bent up
+		var may := clampf(point, -0.98, 1.05); if may != point: rot[k] = Quaternion(sf.cross(su).normalized(), may - point) * rot[k]
 		var o := rot[k] * Vector3(0, -ah, BALL); var h := rot[k] * Vector3(0, -ah, HEEL); at[k].y = maxf(at[k].y, pos.y - minf(o.y, h.y) + 0.004 + 0.065 * pow(maxf(sin(PI * w), 0.0), 0.5))          # the sole stays clear of the floor until it is put down
 
 static func thigh(d: Vector3, leg: float, pelvis: Quaternion) -> float:          # how far behind the pelvis the thigh is when the ankle is at d, seen from the hip joint

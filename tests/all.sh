@@ -18,6 +18,7 @@ part passes "$G" --headless --path game -s ../tests/passes.gd
 part ink "$G" --headless --path game -s ../tests/ink.gd
 part airborne "$G" --headless --path game -s ../tests/airborne.gd
 part kits      "$G" --headless --path game -s ../tests/team_kits.gd
+part passmark  "$G" --headless --path game -s ../tests/pass_mark.gd
 part lighter   "$G" --headless --path game -s ../tests/lighter.gd
 part worldflow "$G" --headless --path game -s ../tests/world_flow.gd
 part worldmap "$G" --headless --path game -s ../tests/world_map.gd
