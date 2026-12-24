@@ -11,16 +11,16 @@ const FOLLOW := {A.PASS: 9, A.SHOT: 16, A.CHIP: 13, A.VOLLEY: 18, A.HEADER: 12, 
 ## Buttons. SHOOT fills the bar while it is held and kicks on release, PASS goes at once and gets its weight from how long it is held during the swing.
 static func buttons(m: FbSim, p: FbPlayer) -> void:
 	var mine := m.owner == p.id or m.coming(p) or _near(m, p)
-	if p.charge > 0.0 and p.it.skill != FbIntent.Skill.NONE and m.owner == p.id: p.charge = 0.0; p.off = true          # SKILL while the bar fills: he only shows the shot
+	if p.charge > 0.0 and p.it.skill != FbIntent.Skill.NONE and (m.owner == p.id or m.owner < 0): p.charge = 0.0; p.off = true          # SKILL while the bar fills: he only shows the shot, or lets the ball run
 	elif not p.it.shoot: p.off = false
 	if p.off: pass
 	elif p.it.shoot and mine: p.charge = minf(p.charge + 1.0 / FULL, 1.2)
 	elif p.it.shoot and p.charge > 0.0 and m.owner >= 0 and m.players[m.owner].team != p.team: p.charge = 0.0          # it was taken off him
 	elif not p.it.shoot:
-		if p.charge > 0.0 and mine: p.kick = {"k": "shot", "power": p.charge, "left": 46, "curl": p.it.curl, "chip": p.it.chip, "aim": p.it.move}
+		if p.charge > 0.0 and mine: p.kick = {"k": "shot", "power": p.charge, "left": 46, "curl": p.it.curl, "chip": p.it.chip, "aim": p.it.way()}
 		p.charge = 0.0
 	if p.it.pass_ball and not p.prev_pass:
-		if mine: p.kick = {"k": "pass", "power": 0.0, "left": 40, "kind": p.it.pass_kind, "to": p.it.pass_to, "aim": p.it.move}
+		if mine: p.kick = {"k": "pass", "power": 0.0, "left": 40, "kind": p.it.pass_kind, "to": p.it.pass_to, "aim": p.it.way()}
 		elif m.owner < 0 or m.players[m.owner].team == p.team: p.calling = 60
 	if p.kick.is_empty(): return
 	p.kick.left -= 1
@@ -28,7 +28,12 @@ static func buttons(m: FbSim, p: FbPlayer) -> void:
 	if p.act == A.NONE or (p.act == A.TRAP and p.t > p.info.hit): begin(m, p)
 
 ## A free ball close by: whoever asks for it may strike it first time.
-static func _near(m: FbSim, p: FbPlayer) -> bool: var b := m.ball_at(m.tick + 14); return m.owner < 0 and p.out <= 0 and m.passing.is_empty() and p.pos.distance_to(Vector2(b.x, b.z)) < 3.4
+static func _near(m: FbSim, p: FbPlayer) -> bool: var b := m.ball_at(m.tick + 14); return m.owner < 0 and p.out <= 0 and m.tick >= p.lock and m.passing.is_empty() and p.pos.distance_to(Vector2(b.x, b.z)) < 3.4
+## He still holds SHOOT and the ball is nearly there: now or never. He strikes it with the power he has, instead of taking it down.
+static func last_call(m: FbSim, p: FbPlayer) -> bool:
+	if not FbControl.open(m, p): return false
+	var f := FbControl.find(m, p, p.it.move, FbPlayer.HIT_MIN[A.TRAP], 14, FbControl.CHEST, true, 0.85); if f.is_empty(): return false
+	p.kick = {"k": "shot", "power": p.charge, "left": 46, "curl": p.it.curl, "chip": p.it.chip, "aim": p.it.way()}; p.charge = 0.0; p.off = true; begin(m, p); return p.act != A.NONE
 static func aim_of(m: FbSim, p: FbPlayer) -> Vector2:
 	if p.kick.k == "pass":
 		if not p.kick.has("mate"): p.kick["mate"] = choose(m, p, p.kick.aim, p.kick.to, p.kick.kind)
@@ -77,7 +82,7 @@ static func swing(m: FbSim, p: FbPlayer) -> void:
 			var b := m.ball_at(m.tick + i.hit - p.t); i.path = m.path_no; i.at = b; var rel := Vector2(b.x, b.z) - p.pos
 			if rel.length() < 1.2: p.spot.p = FbControl.place_for(b, p.spot.u, i.foot, 0.36, 0.14)
 		if i["pass"] and p.it.pass_ball: i.power = minf(i.power + 0.075, 1.0)
-		elif not i["pass"] and p.t < i.hit - 4 and p.it.move.length() > 0.5: i.aim = p.it.move          # the last word on the direction, until the leg comes through
+		elif not i["pass"] and p.t < i.hit - 4 and p.it.way().length() > 0.5: i.aim = p.it.way()          # the last word on the direction, until the leg comes through
 		var left: int = i.hit - p.t + 1; p.pull = p.pull_to(p.spot.p, left); p.pulled = true; p.look = FbPitch.yaw(p.spot.u)
 		if i.jump > 0.03 and not p.air and left <= int(sqrt(2.0 * i.jump / G) * 60.0): p.vy = sqrt(2.0 * G * i.jump); p.air = true
 		if p.act == A.BICYCLE and p.t == i.hit - 14: p.vy = 2.3; p.air = true
