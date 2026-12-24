@@ -20,7 +20,7 @@ const TABLE := {
 	"card.holder": ["場主：{0}", "King: {0}"],
 	"card.you": ["你是場主", "You are the king"],
 	"card.need_king": ["名聲到 {0}，場主就會應戰", "At {0} reputation the king accepts"],
-	"card.soon": ["{0}場興建中，遲些再來", "{0}: being built, come back later"],
+	"card.soon": ["{0}：即將開放", "{0}: coming soon"],
 	"card.walk": ["四處走走", "Walk around"],
 	"card.walk_sub": ["在街上自由走動", "Explore the street"],
 	"card.locked": ["未開放", "Not open yet"],

@@ -1,6 +1,6 @@
 extends SceneTree
 ## godot --headless --path game -s ../tests/world_map.gd   The map: keys, pad and thumbs lead to the same places, only open places are entered, every button says what it does, and the words fit on every screen.
-var good := 0; var bad := 0; var map: WorldMap; var got := []; var spy: Array = []
+var good := 0; var bad := 0; var map: WorldMap; var got := []; var spy: Array = []; var d0 := {}
 func ok(c: bool, what: String) -> void:
 	if c: good += 1
 	else: bad += 1; print("FAIL ", what)
@@ -42,6 +42,10 @@ func _all() -> void:
 	# the line at the bottom: keys for keys, pad for a pad, a short word for thumbs that goes away
 	await make(rich()); map.device = ""; ok(map.hint_now() == "", "a hint before anything was touched"); await key(KEY_M); ok(map.hint_now() == Wx.s("map.keys"), "keys are not explained: " + map.hint_now()); await pad(JOY_BUTTON_Y); ok(map.hint_now() == Wx.s("map.pad"), "the pad is not explained"); await tap(Vector2(700, 60)); ok(map.hint_now() == Wx.s("map.touch"), "thumbs: " + map.hint_now()); map.hint_t = WorldMap.HINT; ok(map.hint_now() == "", "the hint for thumbs stays")
 	map.hint_t = 0.0; settle_(); map.go("guia"); ok(map.hint_now() == "", "he walks already and is still told how")
+	# what cannot be played yet says so, has no button and a paler marker; where he is king the next rival and the gain are told
+	d0 = rich(); d0.kings = ["guia/basketball"]; await make(d0); settle_(); for id: String in Places.ids():
+		map.at = id; map.look = id; map._card(); var n := map.card.get_children().filter(func(c: Node) -> bool: return c is SlantButton and not c.is_queued_for_deletion()).size(); var live := not Places.ready(id).is_empty(); ok((n > 0) == (live or Places.has_street(id)), "%s: %d buttons, playable %s" % [id, n, live]); ok(live == (map.tint(id) in [Kit.ORANGE, Kit.GOLD]), id + ": the marker does not tell whether he can play")
+	ok(Wx.s("card.soon", ["籃球"]).contains("即將開放"), "coming soon")
 	# far away: through open places only
 	var d := rich(0); await make(d); settle_(); ok(map.find("tapseac", "guia").is_empty() and map.find("tapseac", "hacsa").is_empty(), "no way into a closed place"); d.rep.tapseac = 60; ok(map.find("guia", "sankio") == ["tapseac", "sankio"], "the way leads through open places"); d = rich(); await make(d); ok(map.find("tapseac", "hacsa").size() >= 4, "to the last place")
 	# news are shown once

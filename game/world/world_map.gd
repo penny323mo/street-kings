@@ -132,8 +132,12 @@ static func _crown() -> ArrayMesh:
 func _place(id: String) -> void:
 	var n: Dictionary = nodes[id]; rings.set_instance_transform(n.i, Transform3D(Basis().scaled(Vector3.ONE * float(n.pop)), n.at + Vector3(0, 0.01, 0))); rings.set_instance_color(n.i, n.col)
 func shown_open(id: String) -> bool: return Journey.is_open(d, id) and not id in news
+## The colour of a marker says at a glance where he can play now: gold where he is king, orange where a match can start, pale where nothing is built yet, grey where he may not go.
+func tint(id: String) -> Color:
+	if not shown_open(id): return Color("9a9eac")
+	return Kit.GOLD if Journey.rank(d, id) == 4 else Kit.ORANGE if not Places.ready(id).is_empty() else Color("cfc8b8")
 func _dress() -> void:
-	for id: String in nodes: var n: Dictionary = nodes[id]; n.crown = Journey.rank(d, id) == 4; n.col = Color("aeb2bd") if not shown_open(id) else (Kit.GOLD if n.crown else Kit.ORANGE); _place(id)
+	for id: String in nodes: var n: Dictionary = nodes[id]; n.crown = Journey.rank(d, id) == 4; n.col = tint(id); _place(id)
 ## A row of round stones on every path: warm where he can go, grey where he cannot yet.
 func _paths() -> void:
 	var sum := 0
@@ -142,9 +146,9 @@ func _paths() -> void:
 	for k: String in dots: _stones(k, 1.0)
 func _way_open(k: String) -> bool: var a := k.split("+"); return shown_open(a[0]) and shown_open(a[1])
 func _stones(k: String, part: float) -> void:
-	var q: Dictionary = dots[k]; var on := _way_open(k)
+	var q: Dictionary = dots[k]; var on := _way_open(k); var both := Array(k.split("+")).all(func(p: String) -> bool: return not Places.ready(p).is_empty())
 	for i: int in q.n:
-		var p := _along(q.line, 1.35 + (q.len - 2.7) * (i + 0.5) / q.n); var pop := clampf(part * q.n - i, 0.0, 1.0); var c := Color("f27a1a") if i % 2 else Color("ffd28a")
+		var p := _along(q.line, 1.35 + (q.len - 2.7) * (i + 0.5) / q.n); var pop := clampf(part * q.n - i, 0.0, 1.0); var c := Color("ffd28a") if i % 2 == 0 else Color("f27a1a") if both else Color("f3e2bd")
 		pips.set_instance_transform(q.from + i, Transform3D(Basis().scaled(Vector3.ONE * (1.0 if not on else 0.4 + 0.6 * pop)), p + Vector3(0, 0.05, 0))); pips.set_instance_color(q.from + i, c if on and pop > 0.0 else Color("b9b2a6"))
 
 # ---------------------------------------------------------------- paths
@@ -233,7 +237,7 @@ func _news(dt: float) -> void:
 	if news.is_empty() or intro < 1.0 or walking: return
 	if news_t < 0.0: news_t = 0.0; said = {"s": Wx.s("map.new", [Places.title(news[0])]), "t": 0.0}
 	var was := news_t; news_t += dt
-	if was < 0.7 and news_t >= 0.7: var id: String = news[0]; news.remove_at(0); _dress(); news.push_front(id); nodes[id].col = Kit.ORANGE; _place(id); Wx.ping("ui_ok", 0.8)
+	if was < 0.7 and news_t >= 0.7: var id: String = news[0]; news.remove_at(0); _dress(); news.push_front(id); nodes[id].col = Kit.ORANGE if not Places.ready(id).is_empty() else Color("cfc8b8"); _place(id); Wx.ping("ui_ok", 0.8)
 	if news_t > 0.7:
 		var id: String = news[0]; var q := clampf((news_t - 0.7) / 0.9, 0.0, 1.0); news.remove_at(0)
 		for k: String in dots: if id in k.split("+"): _stones(k, q)
@@ -256,13 +260,13 @@ func _draw_over() -> void:
 	var a := Kit.safe(over); var right := a.end.x - CARD_W - 16.0 if card.visible else a.end.x; Kit.hold(); var small := zoom < 0.5
 	for id: String in Places.ids():
 		var p := _screen(_node_at(id) + Vector3(0, 0, 1.55)); if p.x < -80 or p.x > right + 20.0 or p.y < 40 or p.y > over.size.y + 20: continue
-		var open := shown_open(id); var s := Places.title(id); var f := 17 if small else 21; var w := Kit.width(s, f); var P := Places.by_id(id); var n: int = P.sports.size(); var bw := w + 26.0 + n * (f + 7.0); var hh := f + 15.0; var r := Rect2(p.x - bw / 2, p.y + 4.0, bw, hh); var hot := id == look
+		var open := shown_open(id); var s := Places.title(id); var f := 17 if small else 21; var w := Kit.width(s, f); var P := Places.by_id(id); var n: int = P.sports.size(); var bw := w + 26.0 + n * (f + 7.0); var hh := f + 15.0; var r := Rect2(p.x - bw / 2, p.y + 4.0, bw, hh); var hot := id == look; var live := open and not Places.ready(id).is_empty()
 		if hot and not open: r.position.x += sin(bump * 25.0) * bump * 7.0
-		Kit.panel(over, Rect2(r.position + Vector2(3, 4), r.size), Color(0, 0, 0, 0.25)); Kit.panel(over, r, Color(Kit.ORANGE if hot and open else Kit.INK, 0.94 if open else 0.70)); var x := r.position.x + 10.0 + f * 0.5
+		Kit.panel(over, Rect2(r.position + Vector2(3, 4), r.size), Color(0, 0, 0, 0.25)); Kit.panel(over, r, Color(Kit.ORANGE if hot and live else Color("6d7284") if hot else Kit.INK, 0.94 if live or hot else 0.62)); var x := r.position.x + 10.0 + f * 0.5
 		if open:
 			for sp: String in P.sports: Wx.icon(over, sp, Vector2(x, r.get_center().y), f * 0.56, 1.0 if Places.built(id, sp) else 0.40); x += f + 7.0
 		else: Wx.icon(over, "lock", Vector2(x + n * (f + 7.0) * 0.5 - f * 0.5, r.get_center().y), f * 0.52, 0.8)
-		Kit.text(over, s, Vector2(r.position.x + bw - 11.0 - w, r.get_center().y), f, Color(Kit.MIST, 1.0 if open else 0.75), null, 0)
+		Kit.text(over, s, Vector2(r.position.x + bw - 11.0 - w, r.get_center().y), f, Color(Kit.MIST, 1.0 if live or hot else 0.72), null, 0)
 	var x0 := a.position.x + 156.0; Kit.panel(over, Rect2(x0, a.position.y, 392, 60), Color(Kit.INK, 0.90)); Kit.text(over, Wx.s("map.title"), Vector2(x0 + 24, a.position.y + 21), 23, Kit.MIST, null, 0, 0, Kit.INK, 200.0)
 	Kit.text(over, Roster.title(who) + Tx.s("gap") + Wx.s("city.%d" % Journey.city_rank(d)), Vector2(x0 + 22, a.position.y + 45), 17, Kit.GOLD, Kit.body, 0, 0, Kit.INK, 230.0); Wx.icon(over, "crown", Vector2(x0 + 296, a.position.y + 30), 17.0); Kit.text(over, "%d / %d" % [Journey.crowns(d), _all_crowns()], Vector2(x0 + 320, a.position.y + 31), 22, Kit.MIST, Kit.num, 0)
 	if said.t < 2.6: var w2 := Kit.width(said.s, 26) + 70.0; var r2 := Rect2((right + a.position.x) / 2 - w2 / 2, a.position.y + 96, w2, 58); Kit.panel(over, r2, Color(Kit.TEAL, 0.96 * clampf((2.6 - said.t) * 3.0, 0.0, 1.0))); Kit.text(over, said.s, r2.get_center(), 26, Kit.MIST)
