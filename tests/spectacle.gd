@@ -30,7 +30,7 @@ func _hoop() -> void:
 		h.show_time(7.2, true, 95.4, 0.016); ok(h.clock.get_shader_parameter("shot") == 8 and h.clock.get_shader_parameter("secs") == 96, "%s: clock shows %s and %s" % [id, h.clock.get_shader_parameter("shot"), h.clock.get_shader_parameter("secs")])
 		h.show_time(0.0, true, 95.0, 0.016); ok(h.edge.get_shader_parameter("power") > 1.0 and (h.edge.get_shader_parameter("col") as Color).r > 0.9, "%s: no red light at zero" % id)
 		h.show_time(5.0, false, 95.0, 0.016); ok(h.clock.get_shader_parameter("shot") == -1, "%s: a game without a shot clock shows one" % id); h.free()
-	Stage.now = "macau"; ok(seen.size() == 3, "two courts have the same hoop")
+	Stage.now = "macau"; ok(seen.size() == Stage.COURTS.size(), "two courts have the same hoop")
 
 ## D1: every action has a look of its own; D2: big moments hold the picture for at most four ticks; the switch in the settings turns all of it off.
 func _fx() -> void:

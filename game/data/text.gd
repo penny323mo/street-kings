@@ -57,6 +57,7 @@ const TABLE := {
 	# courts, characters
 	"court.macau": ["塔石球場", "Tap Seac"],
 	"court.harbor": ["西灣湖波地", "Sai Van Lake"],
+	"court.kuniam": ["觀音像海濱球場", "Kun Iam Waterfront"],
 	"court.rooftop": ["松山天台", "Guia Rooftop"],
 	"char.lok": ["阿樂", "Lok"],
 	"char.mika": ["橘 美嘉", "Mika"],

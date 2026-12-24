@@ -67,3 +67,5 @@ R1 原文保存在 commit `736e7ed`。以下同樣全部 **PROPOSED**。
 | CR-053 | [傳球前看到會傳給誰](CR-053-PASS-MARK.md)（狀態：已實作，rc.33，待 Owner 確認） | UI、PASS | 只在傳出後才看到對象 | 模擬行為不變，只抽出共用函數 | 新增 `tests/pass_mark.gd` |
 | CR-054 | [網絡差也載入到](CR-054-POOR-NETWORK.md)（狀態：已實作，rc.34，待 Owner 確認） | WEB、PERF | 只改進度條的文字：斷線仍要由頭下載 | 只改網頁載入，不改遊戲；網站多放一份分件，舊瀏覽器用原檔 | 新增 `tests/loader.mjs` |
 | CR-055 | [出了畫面的隊友](CR-055-AWAY-TAGS.md)（狀態：已實作，rc.36，待 Owner 確認） | UI | 把鏡頭拉遠：人會太小 | 只改畫面提示，不改規則；大招特寫時不再有標記浮在臉上 | 新增 `tests/away_tags.gd` |
+| CR-057 | [足球聯賽、成長、紀錄和存檔](CR-057-FOOTBALL-CAREER.md)（狀態：存檔保護在 rc.37；其餘在足球測試版進行中） | 存檔、UI | 足球另用一個存檔檔案：存檔碼和備份要做兩套 | 只加一個新項目，籃球存檔內容不變 | `tests/app_defects.gd`；足球版加 `tests/fb_career.gd` |
+| CR-058 | [觀音像海濱球場](CR-058-KUN-IAM-COURT.md)（狀態：已實作，rc.37，待 Owner 確認） | 美術、內容 | 只換背景、不起新場：看得出是同一個場 | 八星開放；下載增加約 0.6 MB（同版把五張圖改小後的淨數以發佈記錄為準） | `tests/spectacle.gd`、`tests/free_court.gd`、`tests/world_places.gd` |
