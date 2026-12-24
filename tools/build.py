@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Reproducible builds. usage: tools/build.py [web] [macos] [ios] [football]   Output goes to ../builds/, or to $SK_BUILDS: a preview must not overwrite the build of the stable game. football: with the football half switched on (ADR-017). Exit non-zero on any export problem.
 Web layout (docs/19 §5): site/index.html, site/version.json, site/b/<digest16>/...  The pointer is written last."""
-import hashlib, json, os, shutil, subprocess, sys, uuid, datetime
+import hashlib, json, os, shutil, subprocess, sys, uuid, datetime, zlib
 R = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); G = os.environ.get('GODOT', R + '/../tools/godot/Godot.app/Contents/MacOS/Godot'); B = os.path.abspath(os.environ.get('SK_BUILDS', R + '/../builds'))
 VERSION = next(l.split('"')[1] for l in open(R + '/game/project.godot') if l.startswith('config/version'))
 git = lambda *a: subprocess.check_output(['git', '-C', R, *a], text=True).strip()
@@ -12,8 +12,29 @@ def export(preset, out):
 def digest(d):
     f = [dict(path=n, size=os.path.getsize(f'{d}/{n}'), sha256=hashlib.sha256(open(f'{d}/{n}', 'rb').read()).hexdigest()) for n in sorted(os.listdir(d)) if n != 'manifest.json']
     return f, hashlib.sha256(''.join(f"{x['path']}\t{x['size']}\t{x['sha256']}\n" for x in f).encode()).hexdigest()
+GEAR = [int.from_bytes(hashlib.sha256(b'street kings %d' % i).digest()[:4], 'big') for i in range(256)]
+def cut(b, lo=1 << 18, hi=1 << 21):
+    """where a file is cut: the bytes themselves decide (about every 750 KB), so that a change in one place leaves the other parts as they were"""
+    at, n, out, T = 0, len(b), [], GEAR
+    while at < n:
+        end = min(at + hi, n); h = 0; stop = end
+        for i, c in enumerate(b[at + lo:end], at + lo + 1):
+            h = (h << 1) + T[c] & 0xffffffff
+            if h < 8192: stop = i; break
+        out.append((at, stop)); at = stop
+    return out
+def parts(d):
+    """CR-054: the two big files once more in small packed parts named after their content. A phone on a poor connection takes them one by one, keeps what it has, and takes only what is new of the next version."""
+    keep = B + '/partcache'; os.makedirs(keep, exist_ok=True); idx = {}
+    for n in ('index.wasm', 'index.pck'):
+        b = open(f'{d}/{n}', 'rb').read(); s = hashlib.sha256(b).hexdigest(); memo = f'{keep}/{s}.json'
+        at = json.load(open(memo)) if os.path.exists(memo) else cut(b); json.dump(at, open(memo, 'w')); assert at[0][0] == 0 and at[-1][1] == len(b) and all(x[1] == y[0] for x, y in zip(at, at[1:])); L = []
+        for a, e in at:
+            z = zlib.compressobj(9, zlib.DEFLATED, 31); g = z.compress(b[a:e]) + z.flush(); q = hashlib.sha256(g).hexdigest(); open(f'{d}/{q[:20]}.part', 'wb').write(g); L.append([q, len(g), e - a])
+        idx[n] = dict(size=len(b), sha256=s, parts=L)
+    json.dump(idx, open(d + '/parts.json', 'w')); print('parts', {n: f"{len(x['parts'])}, {sum(p[1] for p in x['parts']) / 1e6:.1f} MB" for n, x in idx.items()})
 def web(info):
-    tmp = B + '/web'; shutil.rmtree(tmp, ignore_errors=True); export('Web', tmp + '/index.html'); files, dg = digest(tmp); site = B + '/site'; dst = f'{site}/b/{dg[:16]}'
+    tmp = B + '/web'; shutil.rmtree(tmp, ignore_errors=True); export('Web', tmp + '/index.html'); parts(tmp); files, dg = digest(tmp); site = B + '/site'; dst = f'{site}/b/{dg[:16]}'
     json.dump(dict(files=files, artifact_digest=dg), open(tmp + '/manifest.json', 'w')); 
     if not os.path.isdir(dst): shutil.copytree(tmp, dst)
     assert digest(dst)[1] == dg, 'copy differs'
