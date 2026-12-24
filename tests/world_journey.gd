@@ -53,7 +53,7 @@ func _initialize() -> void:
 	for i in 20:
 		var s := Journey.story(d, "tapseac"); if s.is_empty(): break
 		ok(not s.id in told, "twice: " + s.id); told.append(s.id); Journey.told(d, s.id)
-	ok(told.size() == Journey.STORIES.size(), "stories nobody ever hears: %s" % [Journey.STORIES.map(func(s: Dictionary) -> String: return s.id).filter(func(i: String) -> bool: return not i in told)])
+	var silent := Journey.STORIES.map(func(s: Dictionary) -> String: return s.id).filter(func(i: String) -> bool: return not i in told); ok(silent == ([] if not Places.ready("taipa").is_empty() else ["bridge"]), "stories nobody ever hears: %s" % [silent])          # nobody talks of Taipa before there is a ground
 	for s: Dictionary in Journey.STORIES: ok(Places.has(s.place) and Wx.TABLE.has("story." + s.id) and Wx.TABLE.has("by." + s.by), "no words for the story " + s.id)
 	# the save file: whatever it holds
 	for x: Variant in [null, 7, "x", [], {}, {"rep": 5, "won": [], "kings": {}, "street": 3, "fit": 9, "who": 4, "at": null, "news": "a", "seen": 0}, {"rep": {"tapseac": 1e9, "moon": 5, "guia": -4, "saivan": "a"}, "kings": ["tapseac/basketball", "tapseac/basketball", "guia/football", "a/b/c", 5], "who": "nobody", "fit": "gold", "at": "hacsa", "seen": ["hello", "hello", "nonsense"], "news": ["moon", "guia", "guia"]}]:

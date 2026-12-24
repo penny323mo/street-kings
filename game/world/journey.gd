@@ -118,6 +118,6 @@ static func _time_for(d: Dictionary, w: String) -> bool:
 		"loss": return _sum(d.lost) > 0
 		"both": return _sum(d.won, "basketball") > 0 and _sum(d.won, "football") > 0
 		"crown": return crowns(d) > 0
-		"taipa": return is_open(d, "taipa")
+		"taipa": return is_open(d, "taipa") and not Places.ready("taipa").is_empty()
 		"king": return city_rank(d) >= 4
 	return false
