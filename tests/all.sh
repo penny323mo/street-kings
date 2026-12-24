@@ -17,6 +17,10 @@ part move_feet "$G" --headless --path game -s ../tests/move_feet.gd
 part passes "$G" --headless --path game -s ../tests/passes.gd
 part ink "$G" --headless --path game -s ../tests/ink.gd
 part airborne "$G" --headless --path game -s ../tests/airborne.gd
+part worldflow "$G" --headless --path game -s ../tests/world_flow.gd
+part worldmap "$G" --headless --path game -s ../tests/world_map.gd
+part places  "$G" --headless --path game -s ../tests/world_places.gd
+part worldtxt "$G" --headless --path game -s ../tests/world_text.gd
 part arms "$G" --headless --path game -s ../tests/arms.gd
 part ball_body "$G" --headless --path game -s ../tests/ball_body.gd
 part hands_feet "$G" --headless --path game -s ../tests/hands_feet.gd
