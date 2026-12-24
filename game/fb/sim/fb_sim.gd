@@ -177,6 +177,7 @@ func _run(p: FbPlayer) -> void:
 	if owner == p.id and phase == Phase.LIVE: FbControl.dribble(self, p); return
 	if phase == Phase.LIVE and p.kick.is_empty() and FbControl.take(self, p): _meet(p); return
 	_walk(p)
+	if (p.charge > 0.0 or not p.kick.is_empty()) and coming(p): p.want *= 0.5; p.look = FbPitch.yaw(ball.flat() - p.pos)          # who waits to strike a ball watches it come
 	# a player who lets the stick go while a pass comes to him goes to meet it
 	if p.it.move.length() < 0.2 and not passing.is_empty() and passing.to == p.id: var f := FbControl.find(self, p, Vector2.ZERO, 6, 80, FbControl.CHEST, true); if not f.is_empty() and f.k > 8: var d: Vector2 = f.p - p.pos; p.want = (d / maxf(f.k * FbPitch.TICK, 0.1)).limit_length(p.vmax * 0.9)
 func _walk(p: FbPlayer) -> void:
@@ -219,6 +220,7 @@ func _hits(before: Vector3) -> void:
 
 func _off_body(p: FbPlayer, v: float) -> void:
 	fresh(); var by := last_touch
+	if v < 0.6: return          # it only brushes him
 	if owner >= 0 and owner != p.id: var o := players[owner]; o.next_touch = {}; o.spot = {}; if ball.flat().distance_to(o.pos) > 0.9: owner = -1
 	if not shot.is_empty() and shot.by == by and players[by].team != p.team and tick - shot.tick < 70:
 		p.stats.blocks += 1; p.energy = minf(p.energy + 8.0, 100.0); emit("BLOCK", p.id, {"v": v})
@@ -266,6 +268,7 @@ func _watch() -> void:
 		for q in players: q.lock = tick + 12
 		emit("FREED", -1)
 	if free: return
+	if circle >= 0 and phase_t > 360: circle = -1          # who has the kick-off and does nothing with it loses the right to it
 	if circle < 0 and not ending: clock = maxf(clock - FbPitch.TICK, 0.0)
 	if clock <= 0.0:
 		var flying: bool = not shot.is_empty() and tick - shot.tick < 90 and last_touch == shot.by and owner < 0

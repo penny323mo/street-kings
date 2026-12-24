@@ -5,6 +5,7 @@ extends RefCounted
 const R := FbPitch.R
 const G := FbPitch.G
 const AIR := 0.5 * 1.19 * PI * R * R / FbPitch.MASS          # half rho A / m: times Cd v2 it is the drag, times Cl v2 the push of the spin
+const BEND := 1.35                           # the push of a spin is a third stronger than in nature: on a pitch of 26 m a true curve could hardly be seen
 const MU := 0.55                             # rubber on painted concrete
 const ROLL := 0.45                           # m/s2 lost while it rolls
 const STICK := 2.5                           # 1 + m R2 / I of a thin shell: the share of a slip that friction has to take away is 1 / STICK
@@ -69,7 +70,7 @@ func _air(v: Vector3) -> Vector3:
 	if s < 0.05: return Vector3.ZERO
 	var a := v * (-AIR * drag_of(s) * s)
 	var w := spin.length()
-	if w > 0.5: var k := R * w / s; a += spin.cross(v) * (AIR * s / w * k / (2.0 * k + 1.0))
+	if w > 0.5: var k := R * w / s; a += spin.cross(v) * (BEND * AIR * s / w * k / (2.0 * k + 1.0))
 	return a
 
 func _sub(dt: float, bodies: Array) -> void:
@@ -223,7 +224,7 @@ func _bounce() -> Vector3:
 	var e := _e
 	if _what == "FLOOR": e = 0.0 if -vn < REST else E_FLOOR * maxf(1.0 - 0.012 * maxf(-vn - 3.0, 0.0), 0.6)
 	elif _what != "BODY" and _what != "": e *= maxf(1.0 - 0.008 * maxf(-vn - 5.0, 0.0), 0.7)
-	if _what != "" and -vn > 0.3: hits.append([_what, -vn, _id])
+	if _what == "BODY" or _what != "" and -vn > 0.3: hits.append([_what, -vn, _id])
 	var jn := -(1.0 + e) * vn; var u := v - _n * vn - spin.cross(_n) * R; var ul := u.length()
 	var jt := Vector3.ZERO if ul < 0.0001 else -u * minf(1.0 / STICK, _mu * jn / ul)
 	var dv := _n * jn + jt; vel += dv; spin -= _n.cross(jt) * ((STICK - 1.0) / R)

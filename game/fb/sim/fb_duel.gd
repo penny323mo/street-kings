@@ -10,9 +10,10 @@ static func buttons(m: FbSim, p: FbPlayer) -> void:
 	if p.it.slide:
 		var c := m.players[m.owner] if m.owner >= 0 else (m.players[m.shot.by] if not m.shot.is_empty() and m.tick - m.shot.tick < 20 else null)
 		if c != null and c.team != p.team and (c.charge > 0.0 or c.act in [A.SHOT, A.CHIP, A.VOLLEY]) and c.pos.distance_to(p.pos) < 5.0 and p.fwd().angle_to(c.pos - p.pos) < 1.4: p.start(A.BLOCK, 28, {"hit": 4}); p.stamina = maxf(p.stamina - 0.03, 0.0); return
-		if p.stamina > 0.12:
+		if p.stamina > 0.12 and m.tick - p.slid > 150:
+			p.slid = m.tick
 			var to := m.ball_at(m.tick + 10); var way := Vector2(to.x, to.z) - p.pos; var d := FbControl.turned(p.fwd(), way if way.length() < 4.0 and p.it.move.length() < 0.3 or (way.length() < 4.0 and absf(p.it.move.angle_to(way)) < 0.9) else (p.it.move if p.it.move.length() > 0.3 else p.fwd()), 1.0)
-			p.start(A.SLIDE, 26, {"dir": d.normalized(), "v": clampf(p.vel.dot(d.normalized()) + 1.6, 3.6, p.vmax + 0.4), "ball": false, "foot": p.foot, "hit": 8, "at": to}); p.stamina -= lerpf(0.17, 0.11, p.r.stamina)
+			p.start(A.SLIDE, 26, {"dir": d.normalized(), "v": clampf(p.vel.dot(d.normalized()) + 1.6, 3.6, p.vmax + 0.4), "ball": false, "foot": p.foot, "hit": 8, "at": to}); p.stamina = maxf(p.stamina - lerpf(0.20, 0.13, p.r.stamina), 0.0)
 	elif p.it.tackle:
 		var b := m.ball_at(m.tick + 7); var rel := Vector2(b.x, b.z) - p.pos
 		p.start(A.TACKLE, 25, {"foot": 1 if rel.dot(p.right()) > 0.0 else -1, "hit": 7, "at": b, "done": false, "power": 0.0}); p.stamina = maxf(p.stamina - 0.02, 0.0)
@@ -98,9 +99,9 @@ static func bodies(m: FbSim) -> void:
 			a.pos -= n * (need - l) * share; b.pos += n * (need - l) * (1.0 - share); var into := (a.vel - b.vel).dot(n)
 			if into <= 0.0: continue
 			a.vel -= n * into * share * 1.05; b.vel += n * into * (1.0 - share) * 1.05
-			if into > 2.6 and a.team != b.team and m.tick - m.bumped > 30:
+			if into > 3.4 and a.team != b.team and m.tick - m.bumped > 30:
 				m.bumped = m.tick; var w := b if share < 0.5 else a; var s: float = into * (absf(share - 0.5) * 1.6 + 0.12) * (1.25 - w.r.balance)
-				if m.rng.randf() < s * 0.55: stumble(m, w)
+				if m.rng.randf() < s * 0.40: stumble(m, w)
 				elif s > 0.4: w.slow = maxi(w.slow, 8)
 	for p in m.players:
 		if p.out <= 0 and m.only >= 0 and p.team != m.only or m.circle >= 0 and p.team != m.circle:          # room for the man who may take it

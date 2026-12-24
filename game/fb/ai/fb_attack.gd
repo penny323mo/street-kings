@@ -102,9 +102,9 @@ static func _spot(ai: FbAI, m: FbSim, q: FbAI.Mind, p: FbPlayer, role: String) -
 		if role == "run" or just: to = Vector2(b.x + s * ai.rng.randf_range(1.0, 7.5), ai.rng.randf_range(-6.2, 6.2)); to.x = clampf(to.x * s, -6.0, FbPitch.HALF_L - 2.2) * s
 		else: to = Vector2(b.x - s * ai.rng.randf_range(-0.5, 5.0), clampf(b.y + ai.rng.randf_range(-6.5, 6.5), -6.0, 6.0)); to.x = clampf(to.x * s, -FbPitch.HALF_L + 2.5, FbPitch.HALF_L - 4.5) * s
 		if i == 0: to = q.goal
-		var l := to.distance_to(b); var v := 0.9 * FbKick.lane(m, t, b, to) + 0.30 * clampf(FbAI.room(m, t, to), 0.0, 3.0) - 0.16 * absf(l - 5.5) - 0.05 * to.distance_to(p.pos) + 2.2 * FbAI.value(t, to) * (1.0 if role == "run" else 0.3)
-		if other != null: v -= 0.8 * clampf((3.8 - to.distance_to(other.pos)) / 3.8, 0.0, 1.0) + 0.5 * float(absf(to.y - other.pos.y) < 1.6)
-		if l < 2.6: v -= 1.0
+		var l := to.distance_to(b); var v := 0.9 * FbKick.lane(m, t, b, to) + 0.30 * clampf(FbAI.room(m, t, to), 0.0, 3.0) - 0.16 * absf(l - 6.5) - 0.05 * to.distance_to(p.pos) + 2.2 * FbAI.value(t, to) * (1.0 if role == "run" else 0.3)
+		if other != null: v -= 0.8 * clampf((5.0 - to.distance_to(other.pos)) / 5.0, 0.0, 1.0) + 0.5 * float(absf(to.y - other.pos.y) < 1.6)
+		if l < 3.2: v -= 1.0
 		if i == 0: v += 0.12
 		if v > best: best = v; pick = to
 	q.goal = FbPitch.clamp_in(pick, 0.8); var far := pick.distance_to(p.pos); q.fast = (role == "run" or just) and far > 2.5 and ai.rng.randf() < q.L.run or far > 6.0
