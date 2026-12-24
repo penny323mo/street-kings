@@ -49,7 +49,8 @@ func _initialize() -> void:
 	# stories: each once, only when its time has come, with words and a teller
 	d = Journey.fresh("lok"); ok(Journey.story(d, "tapseac").get("id") == "hello" and Journey.story(d, "guia").is_empty(), "the first story"); Journey.told(d, "hello"); Journey.told(d, "hello"); ok(d.seen == ["hello"] and Journey.story(d, "tapseac").is_empty(), "a story told twice: %s" % [d.seen])
 	d.lost["tapseac/basketball"] = 1; ok(Journey.story(d, "tapseac").get("id") == "first_loss", "after a defeat"); d.won["tapseac/basketball"] = 1; ok(Journey.story(d, "tapseac").get("id") == "first_win", "after a win"); d.won["tapseac/football"] = 1; d.kings = Places.LIST.map(func(p: Dictionary) -> String: return p.id + "/" + p.sports[0]) + ["tapseac/football"]; for p: String in ids: d.rep[p] = 100
-	var told := ["hello"]
+	ok(Journey.story(d, "tapseac", "cat").is_empty() and Journey.story(d, "tapseac", "kid").get("id") == "crown" and Journey.story(d, "tapseac", "auntie").get("id") == "first_win", "who tells what"); Journey.told(d, "cat"); ok(Journey.mend(JSON.parse_string(JSON.stringify(d))).seen == d.seen, "the save file forgets a story")
+	var told := ["hello", "cat"]
 	for i in 20:
 		var s := Journey.story(d, "tapseac"); if s.is_empty(): break
 		ok(not s.id in told, "twice: " + s.id); told.append(s.id); Journey.told(d, s.id)

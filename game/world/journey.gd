@@ -13,7 +13,8 @@ const RANKS := [0, 1, 3, 7, 13]            # crowns for each rank in the whole c
 ## Outfits (hue turn, saturation, brightness for the kit), earned with crowns; they change nothing but the look.
 const FITS := [{"id": "own", "crowns": 0, "kit": [0.0, 1.0, 1.0]}, {"id": "tile", "crowns": 1, "kit": [0.55, 0.9, 1.05]}, {"id": "lantern", "crowns": 3, "kit": [0.12, 1.0, 1.05]}, {"id": "banyan", "crowns": 5, "kit": [0.33, 0.85, 0.9]}, {"id": "wave", "crowns": 8, "kit": [0.0, 0.0, 0.9]}, {"id": "gold", "crowns": 12, "kit": [0.10, 1.2, 1.15]}]
 ## Small stories: told once, by somebody in the street of that place, when the time has come. The words are Wx "story.<id>".
-const STORIES := [{"id": "hello", "place": "tapseac", "when": "always", "by": "keeper"}, {"id": "first_win", "place": "tapseac", "when": "win", "by": "auntie"}, {"id": "first_loss", "place": "tapseac", "when": "loss", "by": "keeper"}, {"id": "both", "place": "tapseac", "when": "both", "by": "uncle"}, {"id": "crown", "place": "tapseac", "when": "crown", "by": "kid"}, {"id": "bridge", "place": "tapseac", "when": "taipa", "by": "uncle"}, {"id": "king", "place": "tapseac", "when": "king", "by": "keeper"}]
+const STORIES := [{"id": "hello", "place": "tapseac", "when": "always", "by": "keeper"}, {"id": "first_win", "place": "tapseac", "when": "win", "by": "auntie"}, {"id": "first_loss", "place": "tapseac", "when": "loss", "by": "keeper"}, {"id": "both", "place": "tapseac", "when": "both", "by": "uncle"}, {"id": "crown", "place": "tapseac", "when": "crown", "by": "kid"}, {"id": "bridge", "place": "tapseac", "when": "taipa", "by": "uncle"}, {"id": "king", "place": "tapseac", "when": "king", "by": "keeper"},
+	{"id": "cat", "place": "tapseac", "when": "found", "by": "cat"}, {"id": "cat_home", "place": "tapseac", "when": "cat", "by": "keeper"}]          # the cat of the poster lies somewhere in the street; who strokes it has found it
 
 static func fresh(who: String) -> Dictionary: return {"v": V, "who": who, "at": "tapseac", "rep": {}, "won": {}, "lost": {}, "kings": [], "news": [], "seen": [], "fit": "own", "street": {}}
 ## Whatever the save file holds becomes a legal journey: unknown places are dropped, numbers are held in their range (JSON gives floats).
@@ -102,9 +103,9 @@ static func settle(d: Dictionary, c: Dictionary, won: bool, margin := 0) -> Dict
 		out.opened.append(i)
 		if not i in d.news: d.news.append(i)
 	out.fits = fits(d).filter(func(i: String) -> bool: return not i in f0); return out
-## The story somebody in this street wants to tell now, {} when there is none.
-static func story(d: Dictionary, place: String) -> Dictionary:
-	for s: Dictionary in STORIES: if s.place == place and not s.id in d.seen and _time_for(d, s.when): return s
+## The story somebody in this street wants to tell now, {} when there is none. by: only what this one has to tell.
+static func story(d: Dictionary, place: String, by := "") -> Dictionary:
+	for s: Dictionary in STORIES: if s.place == place and (by == "" or s.by == by) and not s.id in d.seen and _time_for(d, s.when): return s
 	return {}
 static func told(d: Dictionary, id: String) -> void: if not id in d.seen: d.seen.append(id)
 static func _sum(t: Dictionary, sport := "") -> int:
@@ -120,4 +121,5 @@ static func _time_for(d: Dictionary, w: String) -> bool:
 		"crown": return crowns(d) > 0
 		"taipa": return is_open(d, "taipa") and not Places.ready("taipa").is_empty()
 		"king": return city_rank(d) >= 4
+		"cat": return "cat" in d.seen
 	return false

@@ -2,7 +2,7 @@ class_name StreetScene
 extends Node3D
 ## What stands round the court when one walks there: baked by tools/pipeline/world_street.py, drawn with the materials of Stage, so that both halves look like one place.
 const DIR := "res://assets/world/"
-const LOCALS := {"keeper": [-8.6, 14.2, 2.4], "auntie": [7.6, 27.0, -1.2], "uncle": [-11.95, 24.2, 1.57], "kid": [2.3, 38.0, -0.5]}          # x, z, which way he looks when nobody talks to him
+const LOCALS := {"keeper": [-8.6, 14.2, 2.4], "auntie": [7.6, 27.0, -1.2], "uncle": [-11.95, 24.2, 1.57], "kid": [2.3, 38.0, -0.5], "cat": [16.41, 43.59, 0.0]}          # x, z, which way he looks when nobody talks to him
 var stage: Stage
 var locals := {}                           # who -> {node, p, home}
 var people: ShaderMaterial
@@ -10,7 +10,7 @@ func build(s: Stage, place: String) -> StreetScene:
 	stage = s; var C: Dictionary = Stage.COURTS[Stage.now]; var f := DIR + "street_%s" % place; var m := Stage._mesh(f + ".stg"); var g := {"lit": C.lit, "shade": C.shade, "pano": Stage.pano(Stage.now), "grain": load("res://assets/env/grain.jpg")}
 	var walls := Stage._sm("env", {"detail": load("res://assets/env/detail.png")}); people = s.crowd_mat
 	var sg := StandardMaterial3D.new(); sg.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; sg.albedo_texture = load(f + "_signs.jpg")
-	var fe := StandardMaterial3D.new(); fe.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; fe.albedo_texture = Stage.chain(); fe.albedo_color.a = C.net; fe.vertex_color_use_as_albedo = true; fe.vertex_color_is_srgb = true; fe.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; fe.cull_mode = BaseMaterial3D.CULL_DISABLED
+	var fe := ShaderMaterial.new(); fe.shader = load("res://world/shaders/fence.gdshader"); fe.set_shader_parameter("chain", Stage.chain()); fe.set_shader_parameter("net", C.net)
 	for k: String in m:
 		if not m[k] is Mesh: continue
 		if k.begins_with("solid"): _add(m[k], walls)
@@ -20,10 +20,21 @@ func build(s: Stage, place: String) -> StreetScene:
 		elif k.begins_with("folk"): _add(m[k], people)
 		elif k.begins_with("floor_"): var w := k.trim_prefix("floor_"); _add(m[k], Stage._sm("ground", g.merged({"tex": load("res://assets/env/%s.jpg" % C.ground if w == "paving" else DIR + "floor_%s.jpg" % w), "gloss": C.gloss * (0.6 if w in ["paving", "waves"] else 1.0), "wet": 0.0, "calm": 0.8 if w in ["paving", "waves"] else 0.0})))
 		elif k.begins_with("crowd_"): var who := k.trim_prefix("crowd_"); var a: Array = LOCALS[who]; var i := _add(m[k], people); i.position = Vector3(a[0], 0, a[1]); i.rotation.y = a[2]; locals[who] = {"node": i, "p": Vector2(a[0], a[1]), "home": float(a[2]), "yaw": float(a[2])}
+	var q: Array = LOCALS.cat; locals["cat"] = {"node": null, "p": Vector2(q[0], q[1]), "home": 0.0, "yaw": 0.0}          # it lies on the seat of a scooter and is part of what moves there
 	s.back.mesh = null                                     # the fourth side of the match is built anew further off, and its net goes with it
-	for c in s.get_children(): if c is MeshInstance3D and c.material_override is StandardMaterial3D and (c.material_override as StandardMaterial3D).transparency == BaseMaterial3D.TRANSPARENCY_ALPHA: c.mesh = _until(c.mesh, 19.0)
-	for c in s.get_children(): if c is MeshInstance3D and c.mesh is SphereMesh: c.position = Vector3(0, -4, 22); c.scale = Vector3.ONE * 1.15          # the sky goes with him: the hill stands further off than in a match
+	for c in s.get_children(): if c is MeshInstance3D and c.material_override is StandardMaterial3D and (c.material_override as StandardMaterial3D).transparency == BaseMaterial3D.TRANSPARENCY_ALPHA: c.mesh = _until(c.mesh, 19.0); c.material_override = fe
+	for c in s.get_children(): if c is MeshInstance3D and c.mesh is SphereMesh: c.position = Vector3(0, -4, 22); c.scale = Vector3.ONE * 1.15; _clear(c)          # the sky goes with him: the hill stands further off than in a match
+	_air()
 	return self
+## The far end of the street melts into the evening: the engine mixes in the colour of the low sky by distance while it draws, so it costs no pass of its own. Up to HAZE.from nothing changes, and the match has none of it.
+const HAZE := {"col": Color("efc09a"), "from": 20.0, "to": 116.0, "curve": 0.85, "most": 0.78}
+func _air() -> void:
+	for c in stage.get_children(): if c is WorldEnvironment: var e: Environment = c.environment; e.fog_enabled = true; e.fog_mode = Environment.FOG_MODE_DEPTH; e.fog_light_color = HAZE.col; e.fog_light_energy = 1.0; e.fog_sun_scatter = 0.0; e.fog_density = HAZE.most; e.fog_depth_begin = HAZE.from; e.fog_depth_end = HAZE.to; e.fog_depth_curve = HAZE.curve
+## The sky is what the haze fades into and must not fade itself: the shader of the stage, word for word, with the haze switched off.
+static var _sky: Shader
+func _clear(c: MeshInstance3D) -> void:
+	var m := c.material_override as ShaderMaterial; if _sky == null: _sky = Shader.new(); _sky.code = m.shader.code.replace("render_mode unshaded,", "render_mode unshaded, fog_disabled,")
+	assert("fog_disabled" in _sky.code); var n := m.duplicate() as ShaderMaterial; n.shader = _sky; c.material_override = n
 ## The same mesh without what lies beyond z.
 static func _until(m: ArrayMesh, z: float) -> ArrayMesh:
 	var a := m.surface_get_arrays(0); var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]; var ix: PackedInt32Array = a[Mesh.ARRAY_INDEX]; var keep := PackedInt32Array()
@@ -32,4 +43,6 @@ static func _until(m: ArrayMesh, z: float) -> ArrayMesh:
 func _add(m: Mesh, mat: Material) -> MeshInstance3D: var i := MeshInstance3D.new(); i.mesh = m; i.material_override = mat; i.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(i); return i
 ## The locals turn to whoever comes close.
 func step(dt: float, who: Vector2) -> void:
-	for k: String in locals: var l: Dictionary = locals[k]; var to := who - (l.p as Vector2); var goal: float = Court.yaw(to) if to.length() < 3.6 and k != "uncle" else l.home; l.yaw = lerp_angle(l.yaw, goal, 1.0 - exp(-dt * 3.5)); (l.node as Node3D).rotation.y = l.yaw
+	for k: String in locals:
+		var l: Dictionary = locals[k]; if l.node == null: continue
+		var to := who - (l.p as Vector2); var goal: float = Court.yaw(to) if to.length() < 3.6 and k != "uncle" else l.home; l.yaw = lerp_angle(l.yaw, goal, 1.0 - exp(-dt * 3.5)); (l.node as Node3D).rotation.y = l.yaw

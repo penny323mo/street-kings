@@ -29,27 +29,55 @@ func fetch() -> float:
 	if not e.with_ball: e._process(DT); e.act()
 	for i in 300: beat(); if m.owner == 0: return i / 60.0
 	return 99.0
+## Everybody in the street can be reached and says something; a story is told once and is kept in the journey; the cat of the poster can be found.
+func _neighbours() -> void:
+	var d := Journey.fresh("lok"); await make(d); e.device = "touch"; var said := {}
+	for k: String in e.scene.locals:
+		var at: Vector2 = e.scene.locals[k].p; var spot := Vector2.INF
+		for i in 16: var q := e.street.push(at + Vector2.from_angle(TAU * i / 16.0) * 1.25, Explore.BODY); if q.distance_to(at) < 1.9 and e._inside(q): e._stand(q, 0.0, 0.0); go(0.1); if e.near().get("word") == Wx.s("street.pet" if k == "cat" else "street.talk"): spot = q; break
+		ok(spot != Vector2.INF, "nobody can get to talk to " + k); if spot == Vector2.INF: continue
+		said[k] = []
+		for i in 5:
+			e.act(); go(0.2); ok(e.talking == k and e.sheet != null and e.words != "" and not e.words.begins_with("s"), "%s says '%s'" % [k, e.words]); ok(e.wish() == Vector2.ZERO, "he walks off while %s talks" % k); said[k].append(e.words)
+			if i == 0: go(1.5); var s := e.view.cam.unproject_position(Vector3(at.x, 1.3 if not k in ["uncle", "cat"] else 0.9, at.y)); ok(s.x > 20.0 and s.x < e.over.size.x - 20.0 and s.y > 10.0 and s.y < e._sheet_box(1).position.y and not e.view.cam.is_position_behind(Vector3(at.x, 1.3, at.y)), "%s is not in the picture when talking: %s" % [k, s])
+			await tap(button(Wx.s("street.bye")).get_global_rect().get_center()); ok(e.sheet == null and e.talking == "", "the talk with %s does not end" % k)
+		for i in range(1, said[k].size()): ok(said[k][i] != said[k][i - 1], "%s says the same twice running: %s" % [k, said[k][i]])
+	ok("hello" in d.seen and "cat" in d.seen, "told: %s" % [d.seen]); ok(said.keeper[0] == Wx.s("story.hello") and said.cat[0] == Wx.s("story.cat"), "the first things said: %s, %s" % [said.keeper[0], said.cat[0]]); ok(said.keeper.count(Wx.s("story.hello")) == 1, "the story comes twice"); ok(Journey.story(d, "tapseac", "keeper").get("id") == "cat_home", "the keeper does not hear of the cat")
+	e._stand(e.street.push(Vector2(e.street.plan.bus[0], e.street.plan.bus[1]), Explore.BODY), 0.0, 0.0); go(0.1); ok(e.near().get("word") == Wx.s("street.bus"), "no bus at the stop: %s" % [e.near()]); e.act(); ok(got == [["map"]], "the bus does not go to the map")
+## The football cage: the way in is free, the three in it start the football match of the map. Without a football ground nobody stands there.
+func _cage() -> void:
+	var was: Variant = Places._pitch_ids; Places._pitch_ids = []; await make(Journey.fresh("lok")); ok(e.gangs.size() == 1 and e.gang("football").is_empty(), "somebody waits for football where there is none")
+	Places._pitch_ids = ["tapseac"]; var d := Journey.fresh("lok"); d.rep.tapseac = 60; await make(d, "lok", "cage"); e.device = "touch"; ok(e.gangs.size() == 2, "nobody waits in the cage"); go(1.6, Vector2(0, -1)); ok(e.me().pos.y > 40.0, "he does not get through the gate: %s" % e.me().pos)
+	var g := e.gang("football"); e._stand(e.street.push(Explore.middle(g.men) - Vector2(1.6, -0.6), Explore.BODY), 1.5, 1.5); go(0.2); ok(e.near().get("icon") == "football", "beside the three in the cage: %s" % [e.near()]); e.act(); go(2.0); ok(e.sheet != null and e.asked.sport == "football", "they do not ask")
+	if e.sheet != null:
+		await tap(button(Wx.s("street.yes")).get_global_rect().get_center()); ok(got.size() == 1 and got[0][0] == "play" and got[0][1] == Journey.cfg(d, "tapseac", "football"), "not the football match of the map: %s" % [got]); got = []; await tap(button("挑戰").get_global_rect().get_center()); ok(got.size() == 1 and got[0][1].king and got[0][1].sport == "football" and got[0][1].pitch == "tapseac", "the king of the cage: %s" % [got])
+	Places._pitch_ids = was
+## The picture opens by about six degrees when he runs, slowly, and closes again; it does not while he walks.
+func _camera_runs() -> void:
+	e.close_sheet(); e._stand(Vector2(-12.0, 28.5), PI / 2, PI / 2); go(1.0); var f0 := e.view.cam.fov; go(1.5, Vector2(0, -0.5)); ok(absf(e.view.cam.fov - f0) < 0.6, "walking opens the picture by %.1f" % (e.view.cam.fov - f0)); e._stand(Vector2(-12.0, 28.5), PI / 2, PI / 2); go(1.0); var fast := 0.0; var last := e.view.cam.fov
+	for i in 150: go(DT, Vector2(0, -1)); fast = maxf(fast, absf(e.view.cam.fov - last)); last = e.view.cam.fov
+	ok(last - f0 > 4.5 and last - f0 < 7.5, "running opens it by %.1f degrees" % (last - f0)); ok(fast < 0.25, "it opens by %.2f degrees in one frame" % fast); go(4.0); ok(e.view.cam.fov - f0 < 0.8, "it stays open: %.1f" % (e.view.cam.fov - f0))
 func _all() -> void:
 	SaveGame.path = "user://test_world_street.json"; SaveGame.load_all(); root.size = Vector2i(1280, 720); Tx.set_lang("zh"); rng.seed = 11; seed(11)
 	await make(Journey.fresh("lok")); var p := e.me(); var st := e.street; e.device = ""; go(0.2); ok(e.hint_now() == "" and e.pad.key == "", "a hint before anything was touched")
 	for s: String in st.plan.spawn: var a: Array = st.plan.spawn[s]; ok(st.free_at(Vector2(a[0], a[1]), Explore.BODY), "the spot '%s' lies in a wall" % s)
-	for a: Array in st.plan.crew: ok(Street.new("tapseac").free_at(Vector2(a[0], a[1]), 0.34), "one of the three stands in something: %s" % [a])
+	for sp: String in st.plan.crew: for a: Array in st.plan.crew[sp]: ok(Street.new("tapseac").free_at(Vector2(a[0], a[1]), 0.34), "one of the three stands in something: %s" % [a])
 	# speeds
 	e._stand(Vector2(-7.0, 13.0), PI / 2, PI / 2); go(1.0, Vector2(0, -0.5)); var walk := p.vel.length(); go(1.0, Vector2(0, -1.0)); var jog := p.vel.length(); go(0.8, Vector2(0, -1.5)); var run := p.vel.length(); ok(walk > 1.0 and walk < 2.2 and jog > 3.4 and jog < 5.6 and run > jog + 0.8, "walk %.1f, run %.1f, sprint %.1f m/s" % [walk, jog, run]); go(0.8); ok(p.vel.length() < 0.05, "he does not stop")
 	# a long walk without aim: never in a wall, never a jump, never stuck, the camera in the street and nothing but air between it and him
-	var stuck := 0; var in_wall := 0; var leap := 0.0; var out := 0; var blind := 0; var cam_out := 0; var cam_leap := 0.0; var close := 0; var n := 0; var worst := ""; var jump := ""; var R: Array = st.plan.air
+	var stuck := 0; var in_wall := 0; var leap := 0.0; var out := 0; var blind := 0; var cam_out := 0; var cam_leap := 0.0; var close := 0; var n := 0; var worst := ""; var jump := ""; var R: Array = st.plan.air; var inside := 0
 	for part in 40:
 		var v := Vector2.from_angle(rng.randf() * TAU) * float([0.5, 1.0, 1.5][part % 3]); var from := p.pos; e.view.turn(Vector2(rng.randf_range(-1.5, 1.5), rng.randf_range(-0.2, 0.2))); var cp := Vector3.INF
 		for i in 150:
 			var was := p.pos; steer(v); beat(); n += 1; leap = maxf(leap, was.distance_to(p.pos)); in_wall += int(not st.push(p.pos, Explore.BODY - 0.012).is_equal_approx(p.pos)); out += int(not e._inside(p.pos))
 			var c := e.view.cam.position; var o := e.view.chars[0].position + Vector3(0, 1.42, 0); if st.sight(o, c, 0.05) < 0.999: blind += 1; worst = "%s from %s" % [c, o]
 			cam_out += int(c.x < R[0] or c.x > R[2] or c.z < R[1] or c.z > R[3] or c.y < 0.2); close += int(c.distance_to(o) < 1.6); if cp != Vector3.INF and i > 30 and cp.distance_to(c) > cam_leap: cam_leap = cp.distance_to(c); jump = "from %s to %s, he %s, yaw %.2f, part %d tick %d" % [cp, c, p.pos, e.view.yaw, part, i]
-			cp = c
+			cp = c; for q: Array in st.thick: inside += int(Vector2(c.x - q[0], c.z - q[1]).length() < q[2] * 0.8)
 		var stood := p.pos; var best := 0.0
 		for a in 8: e._stand(stood, 0.0, 0.0); go(0.7, Vector2.from_angle(TAU * a / 8.0), false); best = maxf(best, p.pos.distance_to(stood))
 		stuck += int(best < 0.9); e._stand(stood, 0.0, e.view.yaw)
 	ok(in_wall == 0 and out == 0, "in %d ticks he was %d times in a wall and %d times out of the street" % [n, in_wall, out]); ok(leap < 0.16, "he jumped %.2f m in a tick" % leap); ok(stuck == 0, "%d of 40 places hold him fast" % stuck)
-	ok(blind == 0 and cam_out == 0, "the camera: %d times behind a wall, %d times outside, of %d; %s" % [blind, cam_out, n, worst]); ok(close == 0, "%d frames with the camera nearer than 1.6 m to his head" % close); ok(cam_leap < 0.9, "the camera jumps %.2f m in a frame %s" % [cam_leap, jump])
+	ok(blind == 0 and cam_out == 0, "the camera: %d times behind a wall, %d times outside, of %d; %s" % [blind, cam_out, n, worst]); ok(inside < n / 200, "%d of %d frames from inside a trunk or a pier" % [inside, n]); ok(close == 0, "%d frames with the camera nearer than 1.6 m to his head" % close); ok(cam_leap < 0.9, "the camera jumps %.2f m in a frame %s" % [cam_leap, jump])
 	# with his back to a wall or in a corner it comes round and shows him from beside, not from above
 	var A: Array = st.plan.area
 	for i in 24:
@@ -91,10 +119,11 @@ func _all() -> void:
 	await make(Journey.fresh("lok")); var hidden := 0; var low := 0; var asked := 0
 	for i in 24:
 		var q := e.street.push(Vector2(9.8, 10.9) + Vector2.from_angle(TAU * i / 24.0) * 1.9, Explore.BODY); if q.x > 10.0 and q.y < 10.0: continue
-		e._stand(q, 0.0, TAU * i / 7.0); go(0.1); if e.near().get("icon", "") != "talk": continue
-		e.act(); go(2.0); asked += 1; var heads := []; for m: CharModel in [e.view.chars[0], e.crew[0].model, e.crew[1].model, e.crew[2].model]: var s := e.view.cam.unproject_position(m.position + Vector3(0, 1.5, 0)); heads.append(s); low += int(s.y > e._sheet_box(2).position.y or s.y < 20.0 or s.x < 20.0 or s.x > e.over.size.x - 20.0)
+		e._stand(q, 0.0, TAU * i / 7.0); go(0.1); if e.near().get("word", "") != Wx.s("street.game"): continue
+		e.act(); go(2.0); asked += 1; var heads := []; var men: Array = e.gang("basketball").men; for m: CharModel in [e.view.chars[0], men[0].model, men[1].model, men[2].model]: var s := e.view.cam.unproject_position(m.position + Vector3(0, 1.5, 0)); heads.append(s); low += int(s.y > e._sheet_box(2).position.y or s.y < 20.0 or s.x < 20.0 or s.x > e.over.size.x - 20.0)
 		for a in 4: for b in range(a + 1, 4): hidden += int(absf(heads[a].x - heads[b].x) < 22.0)
 		e.close_sheet()
+	await _neighbours(); await _cage(); _camera_runs()
 	ok(asked > 12 and low == 0, "asked from %d spots, %d heads outside or behind the card" % [asked, low]); ok(hidden <= asked / 4, "%d pairs of heads lie on each other in %d questions" % [hidden, asked])
 	# the words on a phone
 	root.size = Vector2i(844, 390); Kit.side = 47.0
