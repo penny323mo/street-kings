@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-24 14:21 UTC+8",
+ "updated": "2026-12-24 14:43 UTC+8",
  "phase": 7,
  "first_commit": "2026-12-22T07:13:01+08:00",
  "requirements": {
@@ -17,11 +17,11 @@
  "built_awaiting_people_or_device": 24,
  "partly_met": 22,
  "open": 1,
- "task": "籃球 rc.34 上線（慢網絡載入）；rc.35 跑完整測試；足球 alpha.6 上線",
- "next": "發佈 rc.35；足球防守和花式 AI；街道減輕",
+ "task": "籃球 rc.35 上線（版本號和下載數據）；足球 alpha.9 上線，跑完整測試",
+ "next": "足球大招和慶祝；觀音像海濱籃球場；街道減輕",
  "blockers": "iPhone 真機；Xcode；真人測試",
- "reported": "2026-12-24 14:35",
- "next_report": "2026-12-24 15:05",
- "build": "v1.0.0-rc.34",
- "commit": "ba67d7e"
+ "reported": "2026-12-24 14:50",
+ "next_report": "2026-12-24 15:20",
+ "build": "v1.0.0-rc.35",
+ "commit": "bb1c46a"
 }
