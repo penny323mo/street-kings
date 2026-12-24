@@ -1,5 +1,5 @@
 extends SceneTree
-## godot --headless --path game -s ../tests/world_ride.gd   By bus between the grounds, inside the real application (CR-056): Tap Seac -> every open ground and back, choosing with thumbs, keys and pad, never longer than three seconds, skipped by a touch, back without going, closed stops, the save file, a match at the
+## godot --headless --path game -s ../tests/world_ride.gd   By bus between the grounds, inside the real application (CR-056): Tap Seac -> every open ground and back, and straight from ground to ground, choosing with thumbs, keys and pad, never longer than three seconds, skipped by a touch, back without going, closed stops, the save file, a match at the
 ## other end and back on the spot.
 var main: Main; var good := 0; var bad := 0
 func ok(c: bool, what: String) -> void:
@@ -47,24 +47,26 @@ func _go() -> void:
 		await key(KEY_ESCAPE); await frames(4); ok(street() != null and street().place == "tapseac" and street().me().pos.distance_to(p0) < 0.05 and j.at == "tapseac", "Esc does not bring him back to the stop"); if street() == null: _end(); return
 	for id: String in Places.ids(): j.rep[id] = 30
 	j.rep.tapseac = 70; j.news = []
-	# there and back, to every ground one can walk on, in turn by thumb, key and pad
-	var n := 0
-	for id: String in all.filter(func(q: String) -> bool: return q != "tapseac"):
-		for leg: Array in [["tapseac", id], [id, "tapseac"]]:
-			if street() == null or street().place != leg[0]: ok(false, "he is not at %s" % leg[0]); _end(); return
-			if not await stop(): _end(); return
-			var m := main.map; var how := "%s to %s by %s" % [leg[0], leg[1], ["thumb", "key", "pad"][n % 3]]; ok(m.look != leg[0] and m.can_ride(m.look) and not m.can_ride(leg[0]), "%s: opens with %s" % [how, m.look]); ok(find(m, Wx.s("card.walk")) == null and find(m, Wx.s("card.play")) == null, how + ": the card offers more than the ride")
-			m.look = leg[1]; m._card(); await frames(2); var b := find(m, Wx.s("card.ride")); ok(b != null and b.sub.contains(Places.title(leg[1])), how + ": no button for the ride"); if b == null: _end(); return
-			match n % 3:
-				0: await tap(b.get_global_rect().get_center())
-				1: await key(KEY_ENTER)
-				2: await pad(JOY_BUTTON_A)
-			ok(main.map != null and main.map.ride_t >= 0.0 and main.map.bus != null and not main.map.model.visible, how + ": the bus does not leave"); if main.map == null or main.map.ride_t < 0.0: _end(); return
-			if n % 2 == 0: var t: float = await arrive(); ok(t > 0.6 and t < 3.0, "%s takes %.1f s" % [how, t])
-			else:
-				for i in 14: main.map._process(1.0 / 60.0)
-				await [tap.bind(Vector2(640, 360)), key.bind(KEY_SPACE), pad.bind(JOY_BUTTON_B)][n % 3].call(); await frames(3); ok(main.map == null, how + ": the ride cannot be skipped")
-			at(leg[1], how); n += 1
+	# there and back between Tap Seac and every ground, then from each ground straight to the next one and home; in turn by thumb, key and pad
+	var n := 0; var legs := []; var far: Array = ["saivan", "areia"] + all.filter(func(q: String) -> bool: return not q in ["tapseac", "saivan", "areia"])
+	for id: String in far: legs.append_array([["tapseac", id], [id, "tapseac"]])
+	for i in far.size(): legs.append([far[i - 1] if i > 0 else "tapseac", far[i]])
+	legs.append_array([[far.back(), "areia"], ["areia", "saivan"], ["saivan", "tapseac"]])
+	for leg: Array in legs:
+		if street() == null or street().place != leg[0]: ok(false, "he is not at %s" % leg[0]); _end(); return
+		if not await stop(): _end(); return
+		var m := main.map; var how := "%s to %s by %s" % [leg[0], leg[1], ["thumb", "key", "pad"][n % 3]]; ok(m.look != leg[0] and m.can_ride(m.look) and not m.can_ride(leg[0]), "%s: opens with %s" % [how, m.look]); ok(find(m, Wx.s("card.walk")) == null and find(m, Wx.s("card.play")) == null, how + ": the card offers more than the ride")
+		m.look = leg[1]; m._card(); await frames(2); var b := find(m, Wx.s("card.ride")); ok(b != null and b.sub.contains(Places.title(leg[1])), how + ": no button for the ride"); if b == null: _end(); return
+		match n % 3:
+			0: await tap(b.get_global_rect().get_center())
+			1: await key(KEY_ENTER)
+			2: await pad(JOY_BUTTON_A)
+		ok(main.map != null and main.map.ride_t >= 0.0 and main.map.bus != null and not main.map.model.visible, how + ": the bus does not leave"); if main.map == null or main.map.ride_t < 0.0: _end(); return
+		if n % 2 == 0: var t: float = await arrive(); ok(t > 0.6 and t < 3.0, "%s takes %.1f s" % [how, t])
+		else:
+			for i in 14: main.map._process(1.0 / 60.0)
+			await [tap.bind(Vector2(640, 360)), key.bind(KEY_SPACE), pad.bind(JOY_BUTTON_B)][n % 3].call(); await frames(3); ok(main.map == null, how + ": the ride cannot be skipped")
+		at(leg[1], how); n += 1
 	# a match at the other end, and back on the spot
 	for id: String in ["saivan", "areia"]:
 		main.open_street(id, "lok"); await frames(4); var e := street(); var g: Dictionary = e.gangs[0]; e._stand(e.street.push(Explore.middle(g.men) + Vector2(-1.7, 0.6), Explore.BODY), 1.0, 1.0); await frames(4); var p := e.me().pos; e.act(); await frames(4); var b := find(e, Wx.s("street.yes")); ok(b != null, id + ": the three do not ask"); if b == null: continue

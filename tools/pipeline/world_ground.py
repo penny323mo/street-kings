@@ -6,12 +6,13 @@ import env as E, world_art as A, world_street as W
 from world_lib import Mesh, write, OUT
 from world_bus import bus, display, number
 from tapseac import PLASTER
-MATCH = {'saivan': ('saivan', 'env/harbor'), 'guia': ('guia', 'env/rooftop'), 'areia': ('fb_areia', 'fb/areia'), 'southshore': ('fb_southshore', 'fb/southshore'), 'taipa': ('fb_taipa', 'fb/taipa')}          # generator and file of the place as the match has it
+MATCH = {'saivan': ('saivan', 'env/harbor'), 'guia': ('guia', 'env/rooftop'), 'areia': ('fb_areia', 'fb/areia'), 'southshore': ('fb_southshore', 'fb/southshore'), 'taipa': ('fb_taipa', 'fb/taipa'), 'kuniam': ('kuniam', 'env/kuniam')}          # generator and file of the place as the match has it
 h = E.hexc; L = np.pi / 2; LINE = ['tapseac', 'guia', 'sankio', 'areia', 'patos', 'lammau', 'kuniam', 'southshore', 'saivan', 'taipa', 'coloane', 'hacsa']          # as in places.gd
 def lights():                                                             # the light of every place as its own generator has it; the haze is drawn by the shaders there
     import fb_areia, fb_southshore, fb_taipa, fb_common as C
     calm = lambda b: {**C.light(b), 'haze_k': 0.}
     return {'saivan': dict(sun=E.SUN, light=np.array([.90, .91, .98]), shade=np.array([.32, .37, .55]), haze=h('#1d4468'), haze_d=110, haze_k=0.), 'areia': calm(fb_areia.BASE), 'southshore': calm({**fb_southshore.BASE, **{k: v * .5 + fb_southshore.BASE[k] * .5 for k, v in fb_southshore.DUSK.items()}}), 'taipa': calm(fb_taipa.BASE),
+            'kuniam': dict(sun=E.SUN, light=np.array([1.08, 1.04, .96]), shade=np.array([.58, .67, .82]), haze=h('#cfe2ee'), haze_d=110, haze_k=0.),
             'guia': dict(sun=E.SUN, light=np.array([1.08, 1.04, .96]), shade=np.array([.58, .63, .78]), haze=h('#c9e0ea'), haze_d=110, haze_k=0.)}
 class Atlas:
     """Pictures side by side, 1024 x 512."""
@@ -50,8 +51,8 @@ PLANT, RAIL = 6.8, 3.4                                                     # m, 
 def posts(m, x0, z0, x1, z1):                                              # low iron posts where the bus stops: too narrow to pass, open to look through
     a, b = np.array([x0, z0], float), np.array([x1, z1], float); n = round(np.linalg.norm(b - a) / .72); c = h('#39424a')
     for i in range(1, n): p = a + (b - a) * i / n; m.cyl((p[0], 0, p[1]), (p[0], .82, p[1]), .062, .055, c, 8); m.cyl((p[0], .62, p[1]), (p[0], .72, p[1]), .066, .066, h('#e2ab46'), 8); m.blob((p[0], .86, p[1]), (.085, .075, .085), c * 1.15, 1, 8, 5)
-def stop(m, S, F, G, x, z, side, i):                                          # the shelter of Tap Seac; its road lies at +x there
-    k, ks, kf = len(m.v), len(S.v), len(F.v); W.bus_stop(m, S, F, G, 0., 0.); yaw = -L if side == 's' else L; stray = [i for i in range(ks, len(S.v)) if abs(S.v[i][:, 0]).max() > 5]          # its poster on the arcade belongs to that street only
+def stop(m, S, F, G, x, z, side, i):                                          # the shelter of Tap Seac; its road lies at +x there: side e
+    k, ks, kf = len(m.v), len(S.v), len(F.v); W.bus_stop(m, S, F, G, 0., 0.); yaw = {'s': -L, 'n': L, 'e': 0.}[side]; stray = [i for i in range(ks, len(S.v)) if abs(S.v[i][:, 0]).max() > 5]          # its poster on the arcade belongs to that street only
     for j in stray: S.v[j] = S.v[j] * 0.
     a, c, b, d = HERE(i); Y, Z = lambda v: 2.05 - 1.43 * v / 300, lambda u: -.17 - 1.79 * u / 460; E.sign(S, G['here_up' if i < 6 else 'here_down'], (-.688, Y(d), Z(a)), (-.688, Y(d), Z(b)), (-.688, Y(c), Z(b)), (-.688, Y(c), Z(a)))
     for q, j in ((m, k), (S, ks), (F, kf)): q.move(j, yaw, (x, 0, z))
@@ -67,8 +68,12 @@ def _raw(place):                                                            # th
     mod, file = MATCH[place]; got = {}; keep = lambda id_, surf, *a, **k: got.update(surf); was = (E.write, Q.tex, E.crowd, F.write, F.Kit.crowd)
     def nobody(C, S, r): C.quad((0, 0, 0), (1, 0, 0), (1, 1, 0), (0, 1, 0), (1, 1, 1)); C.spots = []
     E.write = F.write = keep; Q.tex = lambda *a: None; E.crowd = nobody; F.Kit.crowd = lambda s, far=None: []
-    try: g = importlib.import_module(mod); g.build(E) if file.startswith('env') else g.build()
-    finally: E.write, Q.tex, E.crowd, F.write, F.Kit.crowd = was
+    g = importlib.import_module(mod); own = getattr(g, 'people', None)
+    if own: g.people = lambda E_, C, S, r: nobody(C, S, r)                   # it would write the picture of the neighbours, which belongs to all courts
+    try: g.build(E) if file.startswith('env') else g.build()
+    finally:
+        E.write, Q.tex, E.crowd, F.write, F.Kit.crowd = was
+        if own: g.people = own
     return {k: {a: np.asarray(v) for a, v in p.items()} for k, p in got.items() if k in ('solid', 'back')}
 def take(p, I): u, q = np.unique(I, return_inverse=True); return {**{a: v[u] for a, v in p.items() if a in ('v', 'n', 'c', 'uv', 'm', 'x')}, 'i': q.ravel().astype('i4')}
 def join(a, b):
@@ -93,9 +98,15 @@ def wood(m, x0, z0, x1, z1, col, seed):                                         
     r = np.random.default_rng(seed); G = [h(col) * q for q in (1., .88, 1.14)]; n = max(2, round(np.hypot(x1 - x0, z1 - z0) / 4.2))
     with m.of(E.LEAVES):
         for i in range(n): t = (i + .5) / n; w = r.uniform(2.8, 3.8); y = r.uniform(3.4, 5.4); m.blob((x0 + (x1 - x0) * t + r.normal(0, .8), y * .46, z0 + (z1 - z0) * t + r.normal(0, .8)), (w, y * .56, w), G[r.integers(3)] * r.uniform(.9, 1.1), seed * 40 + i, 7, 5)
-def land(m, x0, z0, x1, z1, col):                                           # ground beyond the edge, in fields so that the air can run over it
+def land(m, x0, z0, x1, z1, col, y=-.035):                                           # ground beyond the edge, in fields so that the air can run over it
     X, Z = (np.linspace(a, b, max(2, int(abs(b - a) / 8) + 1)) for a, b in ((x0, x1), (z0, z1)))
-    for a, b in zip(X, X[1:]): [m.quad((a, -.035, d), (b, -.035, d), (b, -.035, c), (a, -.035, c), h(col)) for c, d in zip(Z, Z[1:])]
+    for a, b in zip(X, X[1:]): [m.quad((a, y, d), (b, y, d), (b, y, c), (a, y, c), h(col)) for c, d in zip(Z, Z[1:])]
+def quay(m, x0, x1, z, y, col):                                             # the edge of the land over the water, seen from the water and from the side
+    X = np.linspace(x0, x1, max(2, int(abs(x1 - x0) / 9) + 1)); C = h(col)
+    for a, b in zip(X, X[1:]): m.quad((b, y, z - .4), (a, y, z - .4), (a, .02, z - .4), (b, .02, z - .4), C * .8); m.quad((a, .02, z), (b, .02, z), (b, .02, z - .4), (a, .02, z - .4), C)
+def step(m, x0, z0, x1, z1, y0, y1, col):                                   # the upright side of a kerb or a quay: the match never sees it from behind and shows the sky there
+    n = max(1, round(np.hypot(x1 - x0, z1 - z0) / 15)); P = [(x0 + (x1 - x0) * i / n, z0 + (z1 - z0) * i / n) for i in range(n + 1)]
+    for (a, c), (b, d) in zip(P, P[1:]): m.quad((a, y0, c), (b, y0, d), (b, y1, d), (a, y1, c), h(col)); m.quad((b, y0, d), (a, y0, c), (a, y1, c), (b, y1, d), h(col))
 def houses(m, L_, th):                                                     # towers like those of the pitches: x, z, which way they look, width, height
     import fb_street as F
     for i, (x, z, yaw, w, hh) in enumerate(L_): K = F.Kit(th, 60 + i); K.put(F.tower, x, z, yaw, far=True, w=w, hh=hh, col=['#e6dccb', '#d9cbb8', '#cfc6c0'][i % 3], stripe=['#d98f78', '#c9826c', '#9fb3a8'][i % 3], r=K.r); s = K.m['solid'].pack(); m.tri(s['v'], s['n'], s['i'].reshape(-1, 3), s['c'], s['uv'], lit=False)
@@ -108,7 +119,7 @@ def build(only=()):
         m, S, F = (Mesh(th) for _ in range(3)); g = G
         for i, q in enumerate(T[p]['make']):
             if q[0] == 'road': asphalt(m, *q[1:])
-            elif q[0] in ('rail', 'plant', 'tree'): continue                 # one piece for all grounds, set down by the game (GroundScene)
+            elif q[0] in ('rail', 'plant', 'tree', 'kerb', 'skirt', 'streets', 'ring'): continue                 # one piece for all grounds, set down by the game (GroundScene), or made by it (FarSide)
             elif q[0] == 'posts': posts(m, *q[1:])
             elif q[0] == 'pave': pave(m, *q[1:])
             elif q[0] == 'poster': poster(S, g['dusk'], *q[1:])
@@ -117,6 +128,7 @@ def build(only=()):
             elif q[0] == 'wood': wood(m, *q[1:], i + 3)
             elif q[0] == 'land': land(m, *q[1:])
             elif q[0] == 'houses': houses(m, q[1], th)
+            elif q[0] in ('quay', 'step'): globals()[q[0]](m, *q[1:])
             else: raise ValueError(q[0])
         P = {k: q.pack() for k, q in (('solid', m), ('signs', S), ('fence', F)) if q.v}
         P['solid'] = join(P.get('solid'), unseen(p, T[p])); write('ground_' + p, P)

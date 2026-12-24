@@ -104,6 +104,8 @@ func _ask() -> void:
 			ok(spot != Vector2.INF, "one cannot talk to the three"); if spot == Vector2.INF: continue
 			e.act(); go(2.0); ok(e.sheet != null and button(Wx.s("street.yes")) != null, "they do not ask"); var hidden := 0
 			for m: Dictionary in g.men: var s := e.view.cam.unproject_position(m.model.position + Vector3(0, 1.5, 0)); hidden += int(s.x < 0 or s.x > e.over.size.x or s.y < 0 or e.view.cam.is_position_behind(m.model.position))
+			var pale := 0; for m: Dictionary in g.men: var v: Variant = (m.model as CharModel).body_mat.get_shader_parameter("thin"); pale += int(v == null or smoothstep(v.x, v.y, Vector2(e.view.cam.position.x, e.view.cam.position.z).distance_to(m.p.pos)) < 0.99)
+			ok(pale == 0, "%d of the three fade while he talks to them" % pale)
 			ok(hidden == 0, "%d of the three are outside the picture when they are asked" % hidden); got = []; button(Wx.s("street.yes")).pressed.emit(); ok(got.size() == 1 and got[0] == ["play", Journey.cfg(d, where, sp)], "not the match of the map: %s" % [got]); var s1: Dictionary = d.street.get(where, {}); ok(not s1.is_empty() and Vector2(s1.x, s1.z).distance_to(spot) < 0.02, "the spot is not kept"); e.close_sheet()
 		for k: Dictionary in e.kings:
 			var at: Vector2 = k.men[0].p.pos; var spot := Vector2.INF; for i in 16: var q := e.street.push(at + Vector2.from_angle(TAU * i / 16.0) * 1.2, Explore.BODY); if e._inside(q): e._stand(q, 0.0, 0.0); go(0.1); if e.near().get("icon") == "crown": spot = q; break
@@ -112,6 +114,24 @@ func _ask() -> void:
 			e.close_sheet()
 		var s := e.state(); d.street[where] = s; await make(JSON.parse_string(JSON.stringify(d))); ok(e.me().pos.distance_to(Vector2(s.x, s.z)) < 0.02, "he comes back to %s, not to %s" % [e.me().pos, s])
 		e._stand(e.street.push(Vector2(e.street.plan.bus[0], e.street.plan.bus[1]), Explore.BODY), 0.0, 0.0); go(0.1); got = []; ok(e.near().get("icon") == "bus", "nothing to press at the stop: %s" % [e.near()]); e.act(); ok(got == [["map"]] and WorldMap.from == where, "the stop does not open the map: %s %s" % [got, WorldMap.from]); WorldMap.from = ""
+## Whoever stands between the lens and him, nearer to it than 1.5 m, is not drawn: with skin, clothes, ink line and what he wears. The people of the place go by the same rule.
+func _lens() -> void:
+	var wore: Variant = SaveGame.data.get("wear", {}); SaveGame.data["wear"] = {}; for o: Dictionary in Roster.LIST: SaveGame.data.wear[o.id] = {"head": 1, "arm": 1, "leg": 0, "col": 0}          # with a band on the head: that is a mesh of its own
+	await make(Journey.fresh("lok")); SaveGame.data["wear"] = wore; var n := 0; var seen := []; var bare := {}; var worn := 0
+	for g: Dictionary in e.gangs + e.kings:
+		for c: Dictionary in g.men:
+			var worst := 0.0; worn += int((c.model as CharModel).skel.has_node("wear"))
+			for m: MeshInstance3D in (c.model as CharModel).find_children("*", "MeshInstance3D", true, false):
+				if m.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY: continue
+				for i in m.mesh.get_surface_count(): var q := m.get_active_material(i); while q != null: worst = maxf(worst, 0.0 if q is ShaderMaterial and Thin.RULE in (q as ShaderMaterial).shader.code else 1.0); q = q.next_pass
+			if worst > 0.0: bare[c.p.data.id] = true
+			for i in 24:
+				var a := TAU * i / 24.0; var at: Vector2 = c.p.pos + Vector2(sin(a), cos(a)) * lerpf(2.6, 3.6, (i % 3) * 0.5); if not e.street.free_at(at, Explore.BODY) or not e._inside(at): continue
+				e._stand(at, a, a); go(0.1); var l := e.view.cam.position; var o := Vector2(l.x, l.z).distance_to(at); var far := Vector2(l.x, l.z).distance_to(c.p.pos)
+				if far > minf(1.5, o * 0.6): continue
+				n += 1; var v: Variant = (c.model as CharModel).body_mat.get_shader_parameter("thin"); if v == null or smoothstep(v.x, v.y, far) > 0.0: seen.append([c.p.data.id, at, snappedf(far, 0.01)])
+	ok(worn > 0, "nobody wears anything"); ok(n > 5, "only %d views with somebody right before the lens" % n); ok(bare.is_empty(), "drawn however near they are: %s" % [bare.keys()]); ok(seen.is_empty(), "%d of %d views with somebody before the lens: %s" % [seen.size(), n, seen.slice(0, 4)])
+	ok(Thin.RULE in e.scene.people.shader.code and e.scene.people.get_shader_parameter("thin") == (e.gangs[0].men[0].model as CharModel).body_mat.get_shader_parameter("thin"), "the people of the place do not go by the rule")
 func _ball() -> void:
 	await make(Journey.fresh("lok")); var P := e.street.plan
 	if P.has("ball"):
@@ -126,5 +146,6 @@ func _all() -> void:
 	SaveGame.path = "user://test_world_grounds.json"; SaveGame.load_all(); root.size = Vector2i(1280, 720); Tx.set_lang("zh"); rng.seed = 7; seed(7); var only := OS.get_cmdline_user_args()
 	for id: String in Street.grounds():
 		if not only.is_empty() and not id in only: continue
-		where = id; ok(Places.has(id) and Places.has_street(id), "the map does not know that one can walk there"); await _plan(); await _walk(); await _ask(); await _ball(); print("%s: %d checks, %d failed so far" % [id, good + bad, bad])
+		where = id; ok(Places.has(id) and Places.has_street(id), "the map does not know that one can walk there"); await _plan(); await _walk(); await _ask(); await _lens(); await _ball(); print("%s: %d checks, %d failed so far" % [id, good + bad, bad])
+	if only.is_empty() or "tapseac" in only: where = "tapseac"; await _lens()          # the rest of Tap Seac has world_street and world_walk
 	where = ""; ok(Wx.missing.is_empty(), "no text for %s" % [Wx.missing.keys()]); print("world_grounds: %d checks, %d failed" % [good + bad, bad]); quit(1 if bad else 0)
