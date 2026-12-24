@@ -17,6 +17,13 @@ part move_feet "$G" --headless --path game -s ../tests/move_feet.gd
 part passes "$G" --headless --path game -s ../tests/passes.gd
 part ink "$G" --headless --path game -s ../tests/ink.gd
 part airborne "$G" --headless --path game -s ../tests/airborne.gd
+part fbflow    "$G" --headless --path game -s ../tests/fb_flow.gd
+part fbphys    "$G" --headless --path game -s ../tests/fb_physics.gd
+part fbplay    "$G" --headless --path game -s ../tests/fb_play.gd
+part fbmatch   "$G" --headless --path game -s ../tests/fb_match.gd
+part fbcam     "$G" --headless --path game -s ../tests/fb_cam.gd
+part fbload    "$G" --headless --path game -s ../tests/fb_load.gd
+part fbstage   "$G" --headless --path game -s ../tests/fb_stage.gd
 part worldflow "$G" --headless --path game -s ../tests/world_flow.gd
 part worldmap "$G" --headless --path game -s ../tests/world_map.gd
 part places  "$G" --headless --path game -s ../tests/world_places.gd
