@@ -66,7 +66,7 @@ func _draw() -> void:
 			draw_colored_polygon(PackedVector2Array([Vector2(0, 0), Vector2(size.x * 0.60, 0), Vector2(size.x * 0.40, size.y), Vector2(0, size.y)]), Color(Kit.INK, 0.90)); draw_colored_polygon(PackedVector2Array([Vector2(size.x * 0.60, 0), Vector2(size.x * 0.615, 0), Vector2(size.x * 0.415, size.y), Vector2(size.x * 0.40, size.y)]), Kit.ORANGE)
 			var a := area(); var x := a.position.x + 36; var y := size.y * 0.26
 			Kit.text(self, "STREET", Vector2(x + 26, y), 118, Kit.MIST, Kit.num, 0); Kit.text(self, "KINGS", Vector2(x, y + 104), 132, Kit.ORANGE, Kit.num, 0); Kit.text(self, Tx.s("title.sub"), Vector2(x, y + 196), 25, Kit.GOLD, null, 0)
-			Kit.text(self, Tx.s("title.start"), Vector2(x, size.y * 0.80), 24, Color(Kit.MIST, 0.55 + 0.45 * sin(title_t * 3.0)), null, 0)
+			Kit.text(self, Tx.s("title.start"), Vector2(x, size.y * 0.80), 24, Color(Kit.MIST, 0.55 + 0.45 * sin(title_t * 3.0)), null, 0); Kit.text(self, version(), Vector2(x, a.end.y - 14), 17, Color(Kit.MIST, 0.6), null, 0)
 		"menu": draw_rect(full, Color(Kit.INK, 0.35)); draw_colored_polygon(PackedVector2Array([Vector2(0, 0), Vector2(size.x * 0.46, 0), Vector2(size.x * 0.34, size.y), Vector2(0, size.y)]), Color(Kit.INK, 0.90))
 		"clip": draw_rect(Rect2(0, 0, size.x, 54), Kit.INK); var bar := size.y - Kit.safe(self).end.y + 46.0; draw_rect(Rect2(0, size.y - bar, size.x, bar), Kit.INK)
 		_: draw_rect(full, Color(Kit.INK, 0.80))
@@ -199,6 +199,8 @@ func _s_settings() -> void:
 	lab(build_text(), Vector2(x, a.end.y - 30), 16, Kit.GREY); btn(Tx.s("set.wipe"), Vector2(x2, y + 434), func() -> void: go("wipe"), Vector2(300, 50), "", Kit.RED).fsize = 20
 	if str(ctx) == "quality": first = qb
 	if main.input.device != "touch": btn(Tx.s("set.keys"), Vector2(x2 + 320, y + 434), func() -> void: go("keys"), Vector2(160, 50)).fsize = 20
+## On the title and in the main menu, so that every picture somebody sends says which version it is (CR-054).
+static func version() -> String: return Tx.s("set.version", [ProjectSettings.get_setting("application/config/version")])
 func build_text() -> String:
 	var t := FileAccess.get_file_as_string("res://build_info.json") if FileAccess.file_exists("res://build_info.json") else ""; var i: Variant = JSON.parse_string(t) if t != "" else null; var dg := ""
 	if OS.has_feature("web"): dg = str(JavaScriptBridge.eval("window.__digest || ''")).left(12)
