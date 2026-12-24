@@ -51,7 +51,7 @@ static func tackle_hit(m: FbSim, p: FbPlayer) -> void:
 static func _missed(m: FbSim, p: FbPlayer) -> void:
 	p.info.done = true; p.act_len = p.t + 15; p.slow = 10; m.emit("TACKLE", p.id, {"ok": false, "on": m.owner})
 static func _robbed(m: FbSim, o: FbPlayer, by: FbPlayer) -> void:
-	m.emit("STEAL", by.id, {"from": o.id}); o.next_touch = {}; o.spot = {}; o.kick = {}; o.charge = 0.0; o.slow = 12; o.lock = m.tick + 16; o.stats.lost += 1
+	m.emit("STEAL", by.id, {"from": o.id}); m.owner = -1; o.next_touch = {}; o.spot = {}; o.kick = {}; o.charge = 0.0; o.slow = 12; o.lock = m.tick + 16; o.stats.lost += 1
 	if o.busy() and o.act != A.TRAP: o.act_len = mini(o.act_len, o.t + 12); o.info["miss"] = true
 
 static func slide(_m: FbSim, p: FbPlayer) -> void:
@@ -100,9 +100,10 @@ static func bodies(m: FbSim) -> void:
 			a.pos -= n * (need - l) * share; b.pos += n * (need - l) * (1.0 - share); var into := (a.vel - b.vel).dot(n)
 			if into <= 0.0: continue
 			a.vel -= n * into * share * 1.05; b.vel += n * into * (1.0 - share) * 1.05
-			if into > 3.4 and a.team != b.team and m.tick - m.bumped > 30:
+			if into > 3.8 and a.team != b.team and m.tick - m.bumped > 30:
 				m.bumped = m.tick; var w := b if share < 0.5 else a; var s: float = into * (absf(share - 0.5) * 1.6 + 0.12) * (1.25 - w.r.balance)
-				if m.rng.randf() < s * 0.40: stumble(m, w)
+				var ram := a if a.vel.dot(n) > -b.vel.dot(n) else b; ram.slow = maxi(ram.slow, 10)          # who runs into somebody is stopped as well
+				if m.rng.randf() < s * 0.24: stumble(m, w)
 				elif s > 0.4: w.slow = maxi(w.slow, 8)
 	for p in m.players:
 		if p.out <= 0 and m.only >= 0 and p.team != m.only or m.circle >= 0 and p.team != m.circle:          # room for the man who may take it

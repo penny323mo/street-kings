@@ -97,7 +97,7 @@ func coming(p: FbPlayer) -> bool:
 func touched(p: FbPlayer, foot: int, type := "TOUCH") -> void:
 	if direct >= 0 and direct != p.id: direct = -1
 	if last_touch >= 0 and last_touch != p.id and not shot.is_empty() and players[shot.by].team != p.team and tick - shot.tick > 3: shot["touched"] = true
-	last_touch = p.id; p.touched = tick; p.foot_last = foot; p.stats.touches += 1; idle = 0; circle = -1
+	last_touch = p.id; p.touched = tick; p.foot_last = foot; p.stats.touches += 1; idle = 0
 	if only == p.team: only = -1
 	if type == "TOUCH": emit("TOUCH", p.id, {"foot": foot})
 ## He has it under control now, or he has at least got to it (ok false).
@@ -279,6 +279,8 @@ func _watch() -> void:
 		for q in players: q.lock = tick + 12
 		emit("FREED", -1)
 	if free: return
+	if direct >= 0 and phase_t > 300: direct = -1          # he has gone round everybody on his own: that is no goal from the kick-off any more
+	if circle >= 0 and ball.flat().length() > 1.0: circle = -1          # it is played when it has left the spot, not at the first tap
 	if circle >= 0 and phase_t > 360: circle = -1          # who has the kick-off and does nothing with it loses the right to it
 	if circle < 0 and not ending: clock = maxf(clock - FbPitch.TICK, 0.0)
 	if clock <= 0.0:
@@ -331,7 +333,7 @@ func _line_up() -> void:
 	ball.place(Vector2.ZERO); fresh(); _done = tick
 	for p in players:
 		var i := p.id % maxi(n, 1); var s := FbPitch.ahead(p.team); p.finish(); p.next_touch = {}; p.kick = {}; p.charge = 0.0; p.lock = 0; p.aware = 0; p.out = 0; p.slow = 0; p.vel = Vector2.ZERO; p.y = 0.0; p.vy = 0.0; p.air = false; p.wv = 0.0; p.touched = -999; p.it.clear()
-		var spots: Array = [Vector2(-0.62, 0.10), Vector2(-3.4, 3.4), Vector2(-4.6, -2.8)] if p.team == starts else [Vector2(-3.5, 0.35), Vector2(-5.4, -2.7), Vector2(-7.4, 0.0)]
+		var spots: Array = [Vector2(-0.62, 0.10), Vector2(-3.2, 3.6), Vector2(-6.6, -0.9)] if p.team == starts else [Vector2(-3.5, 0.35), Vector2(-5.4, -2.7), Vector2(-7.4, 0.0)]
 		p.pos = Vector2(spots[i % 3].x * s, spots[i % 3].y * s); p.face = FbPitch.yaw(-p.pos); p.look = p.face
 	direct = _kicker().id
 

@@ -3,8 +3,9 @@ extends RefCounted
 ## Without the ball: one goes to the man on the ball, one shuts a lane, one stays between the ball and the goal. The jobs change hands as play moves (FbAI._jobs).
 const A := FbPlayer.Act
 
-static func play(ai: FbAI, m: FbSim, q: FbAI.Mind, p: FbPlayer, it: FbIntent) -> void:
+static func play(ai: FbAI, m: FbSim, q: FbAI.Mind, p: FbPlayer, it: FbIntent, stay := false) -> void:
 	q.plan = {"k": "none"}
+	if stay: _last(ai, m, q, p, it); return
 	match ai.roles[p.team].get(p.id, "lane"):
 		"press", "ball": _press(ai, m, q, p, it)
 		"last": _last(ai, m, q, p, it)
