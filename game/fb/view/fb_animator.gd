@@ -34,13 +34,14 @@ func fw3(f: float) -> Vector3: return Vector3(sin(f), 0, cos(f))
 ## The only call from the view. bp: the ball as it is drawn.
 func show(sim: FbSim, p: FbPlayer, pos: Vector3, look_: float, bp: Vector3, alpha: float, dt: float) -> void:
 	if pup.data.is_empty(): pup.setup(p.id, p.team, p.data)
-	if place_l != Vector3.INF and place_l.distance_to(pos) > 1.0: _fresh()
+	var put_ := place_l == Vector3.INF or place_l.distance_to(pos) > 1.0; if put_ and place_l != Vector3.INF: _fresh()
 	root_was = place_l if place_l != Vector3.INF else pos; place_l = pos; var face := look_ + _hips(p, look_, dt); model.rotation.y = face
 	pup.pos = p.pos; pup.y = p.y; pup.vy = p.vy; pup.air = p.air; pup.vel = p.vel; pup.face = face; pup.stance = p.stance; pup.act = PlayerSim.Act.NONE; pup.info = {}
 	ms.tick = sim.tick; ms.offense = p.team; pup.calling = p.calling if "calling" in p else 0; var al_ := _shared(p, alpha); now = (sim.tick - 1 + alpha) * FbPitch.TICK; ball = bp; ball_v = sim.ball.vel
 	for k in 2: var f := 15 if k == 0 else 18; if foot_was[k] != Vector3.INF and dt > 0.0: foot_v[k] = (gp[f] - (foot_was[k] as Vector3)) / dt
 	for k in 2: foot_was[k] = gp[15 if k == 0 else 18] if gp[15] != Vector3.ZERO else Vector3.INF; foot_q[k] = g[15 if k == 0 else 18]
 	_learn(sim, p, pos, face); _cheer(sim, p, pos, face, dt)
+	if put_: for i in 6: update(ms, pup, pos, face, _gaze(p, pos, face), al_, 1.0 / 60.0)          # just put there: his legs find their place before anybody sees him, or a knee points backwards in the first picture
 	update(ms, pup, pos, face, _gaze(p, pos, face), al_, dt)
 
 ## Nobody runs sideways at speed. The simulation keeps his face on the ball; drawn, his hips turn into the run and he looks over his shoulder. In a kick they are where the simulation has him, unless the ball goes far to the side. Slow steps to the side and backwards stay what they are.
