@@ -6,7 +6,7 @@ const T_REACH := 0.98                        # m from the body to a ball a stret
 const S_REACH := 1.15                        # and lying on the ground
 
 static func buttons(m: FbSim, p: FbPlayer) -> void:
-	if p.busy() or m.owner == p.id or m.tick < p.lock or p.out > 0: return
+	if p.busy() or m.owner == p.id or m.tick < p.lock or p.out > 0 or p.fooled > 0: return
 	var slide_ := p.it.slide or p.ask.has("slide"); var tackle_ := p.it.tackle or p.ask.has("tackle"); p.ask.erase("slide"); p.ask.erase("tackle")
 	if slide_:
 		var c := m.players[m.owner] if m.owner >= 0 else (m.players[m.shot.by] if not m.shot.is_empty() and m.tick - m.shot.tick < 20 else null)
@@ -29,6 +29,7 @@ static func tackle_hit(m: FbSim, p: FbPlayer) -> void:
 	if p.info.done or p.t < p.info.hit or p.t > p.info.hit + 4:
 		if p.t == p.info.hit + 5 and not p.info.done: _missed(m, p)
 		return
+	if p.fooled > 0: _missed(m, p); return          # his leg went where the ball is not
 	var rel := m.ball.flat() - p.pos; var o: FbPlayer = m.players[m.owner] if m.owner >= 0 and m.players[m.owner].team != p.team else null
 	if rel.length() > T_REACH or m.ball.pos.y > 0.5 or absf(p.fwd().angle_to(rel)) > 1.0 or (m.owner >= 0 and o == null) or (m.only >= 0 and m.only != p.team): return
 	if not FbControl._clear(m, p, m.ball.flat()):

@@ -1,7 +1,7 @@
 class_name FbIntent
 extends RefCounted
 ## The only way a human, the AI or a replay can influence a football player.
-enum Skill { NONE, STEP_OVER, SCISSORS, BODY_FEINT, BALL_ROLL, DRAG_BACK, ROULETTE, ELASTICO, REV_ELASTICO, NUTMEG, RAINBOW, HEEL_FLICK, FAKE_SHOT, FAKE_PASS, STOP_GO, CUT, AUTO }          # AUTO: the simulation picks what suits the moment
+enum Skill { NONE, STEP_OVER, SCISSORS, BODY_FEINT, BALL_ROLL, DRAG_BACK, ROULETTE, ELASTICO, REV_ELASTICO, NUTMEG, RAINBOW, HEEL_FLICK, FAKE_SHOT, FAKE_PASS, STOP_GO, CUT, AUTO, CROQUETA }          # AUTO: the simulation picks what suits the moment
 enum PassKind { GROUND, LOFTED, THROUGH }
 var move := Vector2.ZERO        # world x, z, length 0..1
 var sprint := false
