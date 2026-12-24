@@ -5,6 +5,7 @@ extends Node3D
 var run: Node
 var chars: Array[CharModel] = []
 var anims: Array[FbAnimator] = []
+var lods: Array[FbLod] = []
 var puppets: Array[PlayerSim] = []
 var ball := FbBallView.new()
 var marks := FbMarks.new()
@@ -19,11 +20,12 @@ var target := -1                             # the man a pass would go to now; w
 var hint := true                             # ring, arrow and target of the player's man
 var ball_at := Vector3.ZERO                  # as drawn
 var clock := 0.0
+var size_ := Vector2.ZERO                    # tests: a picture of this size
 var fresh := true
 func setup(r: Node) -> void:
 	run = r; var sim: FbSim = r.sim; add_child(marks); add_child(fx)
 	for p in sim.players:
-		var c := CharModel.new().build(p.data.id); add_child(c); chars.append(c); var an := FbAnimator.new(c); anims.append(an); puppets.append(an.pup); an.pup.setup(p.id, p.team, p.data); c.rim(Stage.COURTS.get(Stage.now, Stage.COURTS.macau).rim, 0.75)
+		var c := CharModel.new().build(p.data.id); add_child(c); chars.append(c); var an := FbAnimator.new(c); anims.append(an); lods.append(FbLod.new(c)); puppets.append(an.pup); an.pup.setup(p.id, p.team, p.data); c.rim(Stage.COURTS.get(Stage.now, Stage.COURTS.macau).rim, 0.75)
 	add_child(ball); ball.skin("classic"); add_child(cam); cam.current = true; auto.chars = chars; add_child(auto); auto.extras.call_deferred(); fx.warm.call_deferred(Vector3(0, 0.5, 0)); run.happened.connect(_event)
 func ball_skin(id: String) -> void: ball.skin(id)
 ## Where a man or the ball (-1) is on the screen, for the HUD: x, y in pixels; inside says whether it is in the picture.
@@ -56,7 +58,7 @@ func draw(dt: float) -> void:
 		var p := sim.players[i]; var at: Vector3 = run.pos_of(i, a); var f: float = run.face_of(i, a); chars[i].position = at; chars[i].rotation.y = f; anims[i].show(sim, p, at, f, bp, a, bt)
 	Animator.make_room(anims, puppets, bt)
 	ball.step(bp, sim.ball.spin, sim.ball.vel, 0.0 if still else dt); ball_at = bp
-	_mark(sim, bp); fx.runners(sim, chars, dt); fx.step(bp, cam, dt); _camera(sim, bp, dt)
+	_mark(sim, bp); fx.runners(sim, chars, dt); fx.step(bp, cam, dt); _camera(sim, bp, dt); for i in lods.size(): lods[i].step(cam.position.distance_to(chars[i].position + Vector3.UP))
 
 func _mark(sim: FbSim, bp: Vector3) -> void:
 	marks.begin(); var dark := Color(0.05, 0.04, 0.10)
@@ -74,7 +76,7 @@ func _mark(sim: FbSim, bp: Vector3) -> void:
 	marks.end()
 
 func _camera(sim: FbSim, bp: Vector3, dt: float) -> void:
-	var s := get_viewport().get_visible_rect().size if is_inside_tree() else Vector2(1280, 720); var asp := s.x / maxf(s.y, 1.0); cam.shake_scale = shake_scale; cam.buttons = thumb if thumb != 0.0 else 1.0; cam.thumbs = 1.0 if thumb != 0.0 else 0.0
+	var s := size_ if size_ != Vector2.ZERO else get_viewport().get_visible_rect().size if is_inside_tree() else Vector2(1280, 720); var asp := s.x / maxf(s.y, 1.0); cam.shake_scale = shake_scale; cam.buttons = thumb if thumb != 0.0 else 1.0; cam.thumbs = 1.0 if thumb != 0.0 else 0.0
 	if orbit_in >= 0.0: orbit_in -= dt; if orbit_in < 0.0: orbit = 0.0
 	var me: int = run.human; var who := me; var man := bp; var mv := Vector3.ZERO; cam.follow = -1
 	if orbit >= 0.0:
@@ -82,6 +84,7 @@ func _camera(sim: FbSim, bp: Vector3, dt: float) -> void:
 		for i in chars.size(): if sim.players[i].team == win: who = i; break
 		cam.follow = who
 	elif sim.phase == FbSim.Phase.GOAL and scorer >= 0 and goal_t > 1.3: who = scorer; cam.follow = who
+	cam.own = me >= 0 and who == me
 	if who >= 0: man = Vector3(chars[who].position.x, 0, chars[who].position.z); mv = Vector3(sim.players[who].vel.x, 0, sim.players[who].vel.y)
 	var seen: Array[Vector3] = []
 	for i in chars.size(): if i != who and Vector2(chars[i].position.x - bp.x, chars[i].position.z - bp.z).length() < 8.5: seen.append(Vector3(chars[i].position.x, 0, chars[i].position.z))
