@@ -11,6 +11,7 @@ const EDGE := Rect2(-8.6, -2.4, 17.2, 13.4)          # where the free court hold
 const HINT := 7.0
 const ARRIVE := 5.2                       # seconds the plate with the name of the place is there
 const NEAR := 5.4                          # so close the three are looked at
+const CALL := [2.0, 7.5, 18.0]             # seconds: he has come and nobody has spoken yet, how long they call, when they try again with somebody who has never played
 const LINE := 6.5                          # m: further off the ink round a figure is thinner than a pixel
 const TINY := 26.0
 var who := "lok"
@@ -30,6 +31,9 @@ var sheet: Control                         # the question of the three, null whe
 var hoop_casts: Array = []                 # what of the hoop throws a shadow; from far away nothing does
 var hoop_shade := true
 var gangs: Array = []                      # who waits for a game: {sport, offer: the match they propose, sim, men: [{model, anim, p, home, late}], fine}
+var caller := {}                           # the gang that calls him over now
+var call_t := 0.0                          # seconds of this call, or since the last one
+var calls := 0
 var asked := {}                            # the gang that asks him now
 var talking := ""                          # the neighbour he talks to
 var chats := {}                            # who -> how many times he has been spoken to, so that nobody says the same twice running
@@ -108,10 +112,31 @@ func _gang_step(g: Dictionary, dt: float) -> void:
 		c.model.outline(AutoQuality.rung > 1 and near < LINE and (g.fine or not lods.is_empty()))
 		if lods.is_empty(): c.model.mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if g.fine else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	for i in men.size():
-		var c: Dictionary = men[i]; var q: PlayerSim = c.p; var to := p.pos - q.pos; var goal: float = Court.yaw(to) if near < 4.2 else c.home; q.face = lerp_angle(q.face, goal, 1.0 - exp(-dt * 4.0)); c.late += dt
+		var c: Dictionary = men[i]; var q: PlayerSim = c.p; var to := p.pos - q.pos; var goal: float = Court.yaw(to) if near < 4.2 or is_same(g, caller) else c.home; q.face = lerp_angle(q.face, goal, 1.0 - exp(-dt * 4.0)); c.late += dt
 		if dt > 0.0 and (near > 14.0 and (Engine.get_process_frames() + i) % 3 != 0 or not seen): continue          # far away nobody sees the difference
 		var at := Vector3(q.pos.x, 0, q.pos.y); var other: PlayerSim = men[(i + 1) % men.size()].p; c.model.transform = Transform3D(Basis(Vector3.UP, q.face), at)
 		c.anim.update(g.sim, q, at, q.face, StreetView.gaze(at, eye if near < 7.0 else Vector3(other.pos.x, 1.5, other.pos.y)), 1.0, minf(c.late, 0.1)); c.late = 0.0
+## Who has just come does not know where to go: the nearest three call him over and one of them waves. Once each time he comes, again and again only for somebody who has never played a game of the street. Whoever is close, has the ball or talks needs no call.
+func _call_step(dt: float) -> void:
+	var busy := with_ball or sheet != null or _crew_far() < 6.0; call_t += dt
+	if not caller.is_empty():
+		if busy or call_t > CALL[1]: (caller.men[1].p as PlayerSim).finish(); caller = {}; call_t = 0.0
+		return
+	if busy: calls = maxi(calls, 1); call_t = 0.0; return
+	if not gangs.is_empty() and call_t > (CALL[0] if calls == 0 else CALL[2]) and (calls == 0 or d.won.is_empty() and d.lost.is_empty()): caller = _nearest(); call_t = 0.0; calls += 1; (caller.men[1].p as PlayerSim).start(PlayerSim.Act.CELEBRATE); Wx.ping("ui", 0.35)
+## Where the call is drawn: {at: tip of the bubble, side: -1 or 1 when they stand outside the picture, else 0}. a: the part of the screen that is free.
+func call_spot(a: Rect2) -> Dictionary:
+	var q := middle(caller.men); var w := Vector3(q.x, 2.25, q.y); var s := Vector2.ZERO if view.cam.is_position_behind(w) else view.cam.unproject_position(w); var in_ := a.grow_individual(-150.0, -96.0, -150.0, -a.size.y * 0.3)
+	if not view.cam.is_position_behind(w) and s.x > in_.position.x and s.x < in_.end.x: return {"at": Vector2(s.x, clampf(s.y, in_.position.y, in_.end.y)), "side": 0}
+	var to := q - me().pos; var right := Vector2(-cos(view.yaw), sin(view.yaw)); var k := 1 if to.dot(right) >= 0.0 else -1; return {"at": Vector2(a.end.x - 14.0 if k > 0 else a.position.x + 14.0, a.position.y + a.size.y * 0.42), "side": k}
+func _draw_call(a: Rect2) -> void:
+	if caller.is_empty() or sheet != null: return
+	var al := smoothstep(0.0, 0.25, call_t) * smoothstep(CALL[1], CALL[1] - 0.5, call_t); var c := call_spot(a); var side: int = c.side; var s := Wx.s("street.call" if caller.sport == "basketball" else "street.call_f"); var w := Kit.width(s, 22) + 78.0; var hop := 3.0 * sin(call_t * 5.0); var tip: Vector2 = c.at
+	var r := Rect2(clampf(tip.x - w / 2, a.position.x, a.end.x - w), tip.y - 66.0 + hop, w, 44) if side == 0 else Rect2(tip.x - w - 18.0 - hop if side > 0 else tip.x + 18.0 + hop, tip.y - 22.0, w, 44); var col := Color(Kit.MIST, 0.95 * al)
+	Kit.panel(over, Rect2(r.position + Vector2(3, 4), r.size), Color(0, 0, 0, 0.28 * al), 0.10)
+	if side == 0: var x := clampf(tip.x, r.position.x + 26.0, r.end.x - 26.0); Ink.tri(over, Vector2(x - 11, r.end.y - 1), Vector2(x + 11, r.end.y - 1), Vector2(tip.x, r.end.y + 15), col)
+	else: var x := r.end.x if side > 0 else r.position.x; Ink.tri(over, Vector2(x - 4 * side, r.position.y + 6), Vector2(x - 4 * side, r.end.y - 6), Vector2(x + 17 * side, tip.y), Color(Kit.GOLD, al))
+	Kit.panel(over, r, col, 0.10); Ink.disc(over, Vector2(r.position.x + 28, r.get_center().y), 15, Color(Kit.INK, al)); Wx.icon(over, caller.sport, Vector2(r.position.x + 28, r.get_center().y), 11, al); Kit.text(over, s, Vector2(r.position.x + 28 + (w - 28) / 2, r.get_center().y), 22, Color(Kit.INK, al), null, 1, 0, Kit.INK)
 func _nearest() -> Dictionary: return gangs.reduce(func(a: Dictionary, g: Dictionary) -> Dictionary: return g if a.is_empty() or g.far < a.far else a, {})
 func _crew_far() -> float: var g := _nearest(); return g.get("far", 99.0)
 static func middle(men: Array) -> Vector2: return (men[0].p.pos + men[1].p.pos + men[2].p.pos) / 3.0
@@ -130,6 +155,7 @@ func ground(v: Vector2) -> Vector2: var f := Vector2(sin(view.yaw), cos(view.yaw
 func _physics_process(_dt: float) -> void: if run != null and view != null: tick()
 func tick() -> void:
 	for g: Dictionary in gangs: g.sim.tick += 1
+	if not caller.is_empty(): caller.men[1].p.t += 1          # these three play no match, so nobody else counts the ticks of his waving
 	if with_ball: _court()
 	else: _stroll()
 	if scene.toy != null:
@@ -246,6 +272,7 @@ func _draw_over() -> void:
 	var a := Kit.safe(over); Kit.hold(); var k := minf(clampf((clock - 0.35) / 0.8, 0.0, 1.0), clampf((ARRIVE - clock) / 0.7, 0.0, 1.0)); var top := a.position.y + 78.0
 	if k > 0.0 and sheet == null: var P := Places.by_id(place); var h := 128.0; var w := TilePlate.width(P.name[0], P.pt, h); TilePlate.draw(over, Rect2(over.size.x / 2 - w / 2, a.position.y + 4.0, w, h), P.name[0], P.pt, k)          # where he has come: the plate of the place, in its own two languages whatever language he plays in
 	top += 66.0 * smoothstep(0.0, 1.0, clampf(ARRIVE + 0.4 - clock, 0.0, 1.0)); if sheet == null: _marks()
+	_draw_call(a)
 	var s := hint_now()
 	if s != "": var q := clampf(HINT - hint_t, 0.0, 1.0); var w := Kit.width(s, 18, Kit.body) + 44.0; var r := Rect2(over.size.x / 2 - w / 2, top, w, 36); Kit.panel(over, r, Color(Kit.INK, 0.66 * q)); Kit.text(over, s, r.get_center(), 18, Color(Kit.MIST, 0.95 * q), Kit.body)
 	Kit.flush(over)
@@ -253,14 +280,14 @@ func _draw_over() -> void:
 func _marks() -> void:
 	var L: Array = []
 	for k: String in scene.locals: if not Journey.story(d, place, k).is_empty(): L.append([scene.locals[k].p, 1.45 if k == "uncle" else 1.75 if k != "kid" else 1.6, "talk"])
-	for g: Dictionary in gangs: L.append([middle(g.men), 2.25, g.sport])
+	for g: Dictionary in gangs: if not is_same(g, caller): L.append([middle(g.men), 2.25, g.sport])
 	for q: Array in L:
 		var at: Vector2 = q[0]; var w := Vector3(at.x, float(q[1]) + 0.45 + 0.05 * sin(clock * 2.6 + at.x), at.y); var far := view.cam.position.distance_to(w); var near_ := at.distance_to(me().pos); var al := clampf((near_ - 2.4) / 1.2, 0.0, 1.0) * clampf((34.0 - far) / 8.0, 0.0, 1.0)
 		if al <= 0.0 or view.cam.is_position_behind(w) or street.sight(view.cam.position, w, 0.02) < 0.99: continue
 		var s := view.cam.unproject_position(w); var r := clampf(150.0 / far, 11.0, 21.0); Ink.disc(over, s + Vector2(1.5, 2.5), r, Color(0, 0, 0, 0.25 * al)); Ink.disc(over, s, r, Color(Kit.INK, 0.82 * al)); Wx.icon(over, q[2], s, r * 0.66, al)
 func _process(dt: float) -> void:
 	if view == null: return
-	dt = minf(dt, 0.1); clock += dt; hint_t += dt; _crew_step(dt); scene.step(dt, me().pos, me().vel.length(), street); for l: Array in lods: _light(l[0], l[1]); var p := view.chars[0].position; var ball := run.sim.ball.pos; view.walker().eye = Vector3.INF if with_ball else ball if ball.distance_to(p) < 5.0 else _other_eyes() if talking != "" or _crew_far() < 5.0 else p + Vector3(sin(me().face), 0, cos(me().face)) * 6.0 + Vector3(0, 1.6, 0)
+	dt = minf(dt, 0.1); clock += dt; hint_t += dt; _call_step(dt); _crew_step(dt); scene.step(dt, me().pos, me().vel.length(), street); for l: Array in lods: _light(l[0], l[1]); var p := view.chars[0].position; var ball := run.sim.ball.pos; view.walker().eye = Vector3.INF if with_ball else ball if ball.distance_to(p) < 5.0 else _other_eyes() if talking != "" or _crew_far() < 5.0 else p + Vector3(sin(me().face), 0, cos(me().face)) * 6.0 + Vector3(0, 1.6, 0)
 	var n := near(); pad.word = n.get("word", ""); pad.icon = n.get("icon", ""); pad.thumbs = device == "touch"; pad.key = ({"keys": "F" if with_ball else "Space", "pad": "↓" if with_ball else "A"} as Dictionary).get(device, ""); touch.visible = with_ball and device == "touch"
 	var j := Vector2(Input.get_joy_axis(0, JOY_AXIS_RIGHT_X), Input.get_joy_axis(0, JOY_AXIS_RIGHT_Y)); var t := Vector2(float(_key(KEY_E)) - float(_key(KEY_Q)), 0.0); if j.length() > 0.2 and not with_ball: t += j * Vector2(1.0, 0.6)
 	if t != Vector2.ZERO: view.turn(t * dt * 2.6)

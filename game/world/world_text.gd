@@ -34,6 +34,8 @@ const TABLE := {
 	"street.game": ["開賽", "Play"],
 	"street.ask": ["我們三個人齊了，來一場？", "We are three. Want a game?"],
 	"street.ask_f": ["波在這裏，籠是空的。三對三？", "Ball is here, the cage is free. Three on three?"],
+	"street.call": ["這邊！來一場籃球？", "Over here! Basketball?"],
+	"street.call_f": ["這邊！來一場足球？", "Over here! Football?"],
 	"street.talk": ["聊天", "Talk"],
 	"street.pet": ["摸貓", "Pet cat"],
 	"street.bus": ["搭巴士", "Take bus"],

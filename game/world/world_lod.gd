@@ -15,7 +15,7 @@ static func coarser(m: ArrayMesh, shares: Array) -> Array:
 	var a := m.surface_get_arrays(0); var full: PackedInt32Array = a[Mesh.ARRAY_INDEX]; var im := ImporterMesh.new(); im.add_surface(Mesh.PRIMITIVE_TRIANGLES, a, [], {}, null, "", _how(a)); im.generate_lods(25.0, 60.0, []); var out := [m]
 	for s: float in shares:
 		var best := full
-		for i in im.get_surface_lod_count(0): var g := im.get_surface_lod_indices(0, i); if absf(g.size() - full.size() * s) < absf(best.size() - full.size() * s): best = g
+		for i in im.get_surface_lod_count(0): var g := im.get_surface_lod_indices(0, i); if g.size() > full.size() * s * 0.7 and absf(g.size() - full.size() * s) < absf(best.size() - full.size() * s): best = g          # much coarser than asked for is seen: a crown of leaves becomes a paper hat
 		out.append(m if best.size() == full.size() else cut(a, best))
 	return out
 static func _how(a: Array) -> int: return 0 if a[Mesh.ARRAY_CUSTOM0] == null else (Mesh.ARRAY_CUSTOM_RGBA_FLOAT if a[Mesh.ARRAY_CUSTOM0].size() == 4 * a[Mesh.ARRAY_VERTEX].size() else Mesh.ARRAY_CUSTOM_RGB_FLOAT) << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT
