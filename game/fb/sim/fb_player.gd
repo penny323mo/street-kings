@@ -73,6 +73,10 @@ var slid := -999                             # tick of his last slide
 var guard := false                           # he holds his body between the ball and a man: to be seen by everybody
 var ask := {}                                # presses of one tick that came while he was busy: button -> ticks it is still remembered
 var ask_skill := 0
+var skilled := -999                          # tick of his last skill move
+var shown := {}                              # man * 100 + move -> how often that man has seen it: the third time it hardly works
+var fooled := 0                              # ticks for which his weight is on the wrong leg
+var fool := Vector2.ZERO                     # and where it takes him
 var slow := 0                                # ticks of heavy legs
 var boost := 0                               # ticks of extra push (out of a skill move)
 var want := Vector2.ZERO                     # the run his legs work for in this tick
@@ -102,7 +106,7 @@ func legs(v: Vector2, dv: Vector2, braking: bool) -> float:
 	if not braking:
 		var on := dv.normalized(); var along := maxf(v.dot(on), 0.0); var other := clampf((v - on * along).length() / 2.0, 0.0, 1.0)
 		a = acc * lerpf(lerpf(PUSH_0, 1.0, other), PUSH_1, clampf(along / vmax, 0.0, 1.0))
-	return a * (1.0 - 0.15 * tired()) * (0.4 if slow > 0 else 1.0) * (1.35 if boost > 0 else 1.0)
+	return a * (1.0 - 0.15 * tired()) * (0.4 if slow > 0 and fooled <= 0 else 1.0) * (1.35 if boost > 0 else 1.0)
 func push(v: Vector2, to: Vector2) -> Vector2:
 	var dv := to - v; var l := dv.length()
 	if l < 0.0001: return Vector2.ZERO
@@ -131,7 +135,7 @@ func motor() -> void:
 		lean = lerpf(lean, clampf((vel - was).dot(right()) / (acc * dt), -1.0, 1.0), 0.16)
 	if not air: vel = vel.limit_length(vmax * 1.03)          # whatever pushes him: he is no faster than his legs
 	pulled = false; pos += vel * dt; stats.run += vel.length() * dt
-	var da := wrapf(look - face, -PI, PI); var turn := lerpf(9.0, 14.0, r.agility) * (0.3 if air else 1.0)
+	var da := wrapf(look - face, -PI, PI); var turn := lerpf(9.0, 14.0, r.agility) * (0.3 if air else (1.4 if act == Act.SKILL else 1.0))
 	wv = move_toward(wv, signf(da) * minf(turn, absf(da) * 16.0), SPIN_UP * dt); face = wrapf(face + wv * dt, -PI, PI)
 	if slow > 0: slow -= 1
 	if boost > 0: boost -= 1

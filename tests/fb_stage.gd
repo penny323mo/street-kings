@@ -26,6 +26,7 @@ func _pitch(id: String) -> void:
 	var same := true; var now := {"HALF_L": FbPitch.HALF_L, "HALF_W": FbPitch.HALF_W, "GOAL_W": FbPitch.GOAL_W, "GOAL_H": FbPitch.GOAL_H, "GOAL_D": FbPitch.GOAL_D, "POST": FbPitch.POST, "BOARD_H": FbPitch.BOARD_H, "CAGE_H": FbPitch.CAGE_H, "R": FbPitch.R}
 	for k: String in now: if absf(float(P.get(k, -1.0)) - float(now[k])) > 1e-6: same = false; print("     ", k, " ", P.get(k), " in the assets, ", now[k], " in FbPitch")
 	ok(same, "%s: assets were built for the measures in FbPitch" % id)
+	var sn: Array = hd.get("sun", [0, 0, 0]); ok(Vector3(sn[0], sn[1], sn[2]).distance_to(FbStage._key(FbStage.PITCHES[id])) < 0.002, "%s: walls and players have the same sun" % id)
 	var fl := FbStage.tex("floor_%s.jpg" % id); var want := (FbPitch.HALF_L + FbStage.EDGE) / (FbPitch.HALF_W + FbStage.EDGE); ok(absf(float(fl.get_width()) / fl.get_height() - want) < 0.003, "%s: the floor picture has the shape of the floor" % id)
 	_paint(id, fl)
 	# nobody stands on the pitch or in a goal, everybody has a head over the ground

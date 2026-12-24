@@ -30,6 +30,8 @@ func _go() -> void:
 	# buttons
 	main.fb.run.set_physics_process(false); var T := main.fb.touch; T.visible = true; var it := FbIntent.new(); while s.phase != FbSim.Phase.LIVE: main.fb.run.tick()
 	s.owner = 0; finger("shoot", true); main.fb.input.fill(it); ok(T.mode == "ball" and it.shoot and not it.tackle, "F3 SHOOT with the ball"); it.clear(); main.fb.input.fill(it); ok(it.shoot, "F3 it stays held"); finger("shoot", false); it.clear(); main.fb.input.fill(it); ok(not it.shoot, "F3 and lets go")
+	var kits := []; for q in 6: kits.append((main.fb.view.chars[q].body_mat.get_shader_parameter("atlas") as Texture2D).resource_path.get_file().contains(["_home", "_away"][s.players[q].team]))
+	ok(kits.size() == 6 and not kits.has(false), "F5 both teams wear their kit (CR-052)", str(kits))
 	finger("pass", true); finger("pass", false); it.clear(); main.fb.input.fill(it); ok(it.pass_ball, "F3 a tap shorter than a frame still passes"); it.clear(); main.fb.input.fill(it); ok(not it.pass_ball, "F3 once")
 	finger("skill", true); finger("skill", false); it.clear(); main.fb.input.fill(it); ok(it.skill == FbIntent.Skill.AUTO, "F3 SKILL")
 	s.owner = 4; finger("shoot", true); it.clear(); main.fb.input.fill(it); ok(T.mode == "def" and it.tackle and not it.shoot, "F3 the same button tackles without the ball"); it.clear(); main.fb.input.fill(it); ok(not it.tackle, "F3 one press, one tackle"); finger("shoot", false); finger("pass", true); it.clear(); main.fb.input.fill(it); ok(it.slide and not it.pass_ball, "F3 PASS slides"); finger("pass", false); finger("skill", true); it.clear(); main.fb.input.fill(it); it.clear(); main.fb.input.fill(it); ok(it.shield, "F3 SKILL held is jockeying"); finger("skill", false)

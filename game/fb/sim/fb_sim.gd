@@ -3,6 +3,7 @@ extends RefCounted
 ## One football match, 60 steps a second, the same result for the same seed and the same intents.
 ## Events (type, id, tick and what is named): KICKOFF, TOUCH foot, TRAP foot ok, PASS to kind foot bank, SHOT kind power foot on v curl, GOAL team by assist own, POST, BAR, NET v, WALL v, BOUNCE v,
 ## TACKLE ok on, SLIDE ok, STEAL from, INTERCEPT, BLOCK, CLEAR (off his own line), SKILL skill side, BEAT on, NUTMEG on, STUMBLE, FALL, FOUL on, ULT, GOLDEN, TIME_UP, GAME_OVER winner reason,
+## SKILL on: the man it is meant for or -1; FOOLED by skill: he has gone the wrong way;
 ## MISS_KICK foot (he swings and the ball is not there), NO_GOAL (straight from the kick-off), FREED (a ball that was stuck is put back)
 enum Phase { KICKOFF, LIVE, GOAL, OVER }
 const A := FbPlayer.Act
@@ -135,7 +136,11 @@ func step(intents: Array) -> void:
 	if phase == Phase.KICKOFF and phase_t >= WAIT: phase = Phase.LIVE; phase_t = 0; began = tick; emit("KICKOFF", _kicker().id, {"team": starts})
 	if phase == Phase.GOAL and phase_t >= PARTY: _after_goal()
 	for p in players: _play(p)
-	for p in players: p.motor()
+	for p in players:
+		if p.fooled > 0:
+			p.fooled -= 1
+			if p.act in [A.NONE, A.TACKLE, A.BLOCK]: p.want = p.fool * p.vmax * 0.55; p.pulled = false          # the wrong way
+		p.motor()
 	FbDuel.bodies(self)
 	var before := ball.pos; ball.step(FbPitch.TICK, _parts()); _done = tick; _hits(before)
 	for p in _by_reach(): _contact(p)
@@ -332,7 +337,7 @@ func _line_up() -> void:
 	owner = -1; last_touch = -1; circle = starts; only = -1; direct = -1; passing = {}; made = {}; shot = {}; facing.clear(); quiet = 0; idle = 0
 	ball.place(Vector2.ZERO); fresh(); _done = tick
 	for p in players:
-		var i := p.id % maxi(n, 1); var s := FbPitch.ahead(p.team); p.finish(); p.next_touch = {}; p.kick = {}; p.charge = 0.0; p.lock = 0; p.aware = 0; p.out = 0; p.slow = 0; p.vel = Vector2.ZERO; p.y = 0.0; p.vy = 0.0; p.air = false; p.wv = 0.0; p.touched = -999; p.it.clear()
+		var i := p.id % maxi(n, 1); var s := FbPitch.ahead(p.team); p.finish(); p.next_touch = {}; p.kick = {}; p.charge = 0.0; p.lock = 0; p.aware = 0; p.out = 0; p.slow = 0; p.fooled = 0; p.boost = 0; p.ask.clear(); p.vel = Vector2.ZERO; p.y = 0.0; p.vy = 0.0; p.air = false; p.wv = 0.0; p.touched = -999; p.it.clear()
 		var spots: Array = [Vector2(-0.62, 0.10), Vector2(-3.2, 3.6), Vector2(-6.6, -0.9)] if p.team == starts else [Vector2(-3.5, 0.35), Vector2(-5.4, -2.7), Vector2(-7.4, 0.0)]
 		p.pos = Vector2(spots[i % 3].x * s, spots[i % 3].y * s); p.face = FbPitch.yaw(-p.pos); p.look = p.face
 	direct = _kicker().id

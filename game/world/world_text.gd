@@ -18,7 +18,7 @@ const TABLE := {
 	"card.next_full": ["下一隊：{0}", "Next team: {0}"],
 	"card.next_king": ["下一個挑戰者：{0}　守住王座", "Next challenger: {0}   Defend your crown"],
 	"card.next_king_rep": ["下一個挑戰者：{0}　守得住名聲 +{1}", "Next challenger: {0}   Win: +{1} rep"],
-	"card.king": ["挑戰場主 {0}", "Challenge {0}"],
+	"card.king": ["挑戰{1}場主 {0}", "{1} king: {0}"],
 	"card.king_sub": ["程度：{0}　贏了得皇冠，名聲 +{1}", "Level: {0}   Win: the crown, +{1} rep"],
 	"card.holder": ["場主：{0}", "King: {0}"],
 	"card.you": ["你是場主", "You are the king"],

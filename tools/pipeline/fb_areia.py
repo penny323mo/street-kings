@@ -2,7 +2,8 @@
 usage: fb_areia.py            writes areia.stg and areia_signs.jpg; then the cull step (tests/fb_stage_cull.gd, fb_areia.py cull <pictures>)"""
 import sys
 from fb_street import *
-BASE = dict(light=np.array([1.10, .99, .83]), shade=np.array([.55, .50, .66]), haze=h('#efc09a'), haze_d=80, haze_k=.62)
+SUN = key('areia')                                                    # low over the square on the right and a little behind the street: the fronts lie in warm shade, every edge that looks to the right is lit
+BASE = dict(sun=SUN, air=True, light=np.array([1.20, 1.0, .76]), shade=np.array([.70, .60, .66]), haze=h('#efc09a'), haze_d=80, haze_k=.62)
 RED, CREAM, BLUE, GREEN_ = '#b5382c', '#f4e8cc', '#2f5f9e', '#2f7a58'
 def tags(sg):                                                          # what somebody sprayed on the shutters
     import fb_boards as B
@@ -26,7 +27,7 @@ def build():
     # ------ left: the school behind its trees; right: the square, white towers behind it
     K.put(school, -22.5, 14.5, L, w=27., floors=3); K.put(walkup, -36., 12., L, w=20., floors=4, far=True, near=0, wall='#bfb7a8', panel='#cfa08a', shops=None, r=np.random.default_rng(14))
     K.put(fountain, 21.2, -4.6, far=True); K.put(pavilion, 23.4, 4.6, .4); K.put(kiosk, 18.4, -9.6, -.38); [K.put(globe, x, z) for x, z in ((17.4, -5.6), (17.4, 2.2), (26.0, -8.4), (-17.0, -9.6))]; [K.put(bench, x, z, y_) for x, z, y_ in ((19.0, .4, -L), (24.8, -1.6, np.pi), (-16.6, 2.0, L), (18.2, 8.0, -L))]
-    K.put(walkup, 36., -14., -L, w=16.7, floors=4, far=True, near=0, wall='#d6cbb6', panel='#d9a88c', shops=B_[1:], r=np.random.default_rng(15)); [K.put(tower, x, z, -L, far=True, w=w_, hh=hh, col='#efe6d6', stripe='#dd9a84', r=r) for x, z, w_, hh in ((50., 5., 15., 27.), (56., -20., 17., 34.), (48., 24., 14., 22.))]          # the sky stays open over the square
+    K.put(walkup, 36., -14., -L, w=16.7, floors=2, far=True, near=0, wall='#d6cbb6', panel='#d9a88c', shops=B_[1:], r=np.random.default_rng(15)); [K.put(tower, x, z, -L, far=True, w=w_, hh=hh, col='#efe6d6', stripe='#dd9a84', r=r) for x, z, w_, hh in ((50., 5., 15., 27.), (58., -44., 17., 34.), (48., 24., 14., 22.))]          # the sky stays open over the square: there stands the sun, and nothing on this side is high enough to put the pitch into its shade
     [K.put(treebed, x, z, seed=i + 3, H=hh, R=R_, dense=d) for i, (x, z, hh, R_, d) in enumerate(((-16.4, -7.6, 6.6, 3.0, .75), (17.0, -2.0, 6.0, 2.5, .6), (27.0, -5.6, 6.6, 3.0, .6), (-17.0, 6.6, 6.2, 2.7, .45)))]
     # ------ round the cage: steps behind the far boards, rails, lamps, scooters, the kerb where the near boards stand
     K.put(terrace, -7.6, -8.0, w=17.2); [K.put(light_pole, x, z, yaw) for x, z, yaw in ((-13.9, -8.6, .55), (13.9, -8.6, -.55), (-14.6, 9.0, 2.5), (14.6, 9.0, -2.5))]; K.put(pipe_rail, -9.0, -11.15, w=20.); K.put(scooters, -6.0, -14.95, far=True, n=7); K.put(scooters, 10.2, -14.95, far=True, n=5); K.put(scooters, -15.4, -14.95, far=True, n=4)
