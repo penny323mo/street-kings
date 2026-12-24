@@ -113,6 +113,7 @@ func _learn(sim: FbSim, p: FbPlayer, pos: Vector3, face: float) -> void:
 var for_touch := false                       # the plan plays a touch of the dribble, not an action
 func _called_off(p: FbPlayer) -> bool:
 	if for_touch: return touches.is_empty() or absf((touches[0].t as float) - plan.T) > 0.05
+	if p.act == act_l and plan.T - now < 0.10: return false          # too late: the leg swings through, whether the ball is there or not
 	return p.act != act_l or "spot" in p and p.act in EARLY and (p.get("spot") as Dictionary).is_empty()
 ## A kick is often settled half a second ahead. He runs on until his standing foot has to go down beside the ball: s before the contact at which the plan takes over.
 const EARLY := {FbPlayer.Act.PASS: 0.27, FbPlayer.Act.SHOT: 0.31, FbPlayer.Act.CHIP: 0.28, FbPlayer.Act.VOLLEY: 0.33, FbPlayer.Act.BACKHEEL: 0.25, FbPlayer.Act.TRAP: 0.26, FbPlayer.Act.HEADER: 0.62, FbPlayer.Act.BICYCLE: 0.46}
@@ -326,7 +327,7 @@ func _touch(e: Dictionary, pos: Vector3) -> void:
 const LEG_KICK := 20.0; const LEG_SWING := 7.4          # m/s past the body: a leg that strikes, and any other
 func _planned(p: PlayerSim, pos: Vector3, dt: float) -> void:
 	var v := Vector3(p.vel.x, 0, p.vel.y); var k := plan.kick; var o := 1 - k; fj.strike[k] = plan.strike and now > plan.T - 0.16 and now < plan.T + 0.14
-	if spec.has("v"): plan.in_step(now, pos, v, 0.62 * leg_len())
+	if spec.has("v"): plan.in_step(now, pos, v, leg_len(), c_at if spec.has("plant") else Vector3.INF, Vector3(-c_d.z, 0, c_d.x).normalized() * (1.0 if plan.kick == 1 else -1.0))
 	plan.follow(now, pos, v); var w := smoothstep(0.0, 1.0, pw); var ah := model.ankle; var leg := leg_len() * 0.985
 	var d := plan.fw; var ks := plan.ax; var x_ := now - plan.T
 	# the hips go over the foot he stands on

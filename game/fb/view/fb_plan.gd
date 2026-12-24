@@ -53,8 +53,14 @@ func follow(now: float, pos: Vector3, vel: Vector3) -> void:
 		var p1 := _seen(b, now, pos, v); var m0: Vector3 = (a.v - v if a.world else a.v) * d; var m1: Vector3 = (b.v - v if b.world or b.land else b.v) * d
 		at[k] = pos + (from[k] as Vector3) * (2.0 * u3 - 3.0 * u2 + 1.0) + m0 * (u3 - 2.0 * u2 + u) + p1 * (3.0 * u2 - 2.0 * u3) + m1 * (u3 - u2); rot[k] = a.q.slerp(b.q, u)
 ## A foot that is still on its way comes down where his step can reach, wherever the ball has gone meanwhile: not further than `most` from the middle of his body at that moment.
-func in_step(now: float, pos: Vector3, vel: Vector3, most: float) -> void:
-	for k in 2: for q: Place in feet[k]: if q.rest and q.world and q.t > now + 0.01 and not q.ball: var r := _root(pos, vel, q.t - now); var d := Vector3(q.p.x - r.x, 0, q.p.z - r.z); if d.length() > most: d = d.normalized() * most; q.p.x = r.x + d.x; q.p.z = r.z + d.z
+## A standing foot stays on its own side of the ball (`side`: from the ball to the leg that kicks), even if that takes a longer step.
+func in_step(now: float, pos: Vector3, vel: Vector3, leg: float, c := Vector3.INF, side := Vector3.ZERO) -> void:
+	for k in 2:
+		for q: Place in feet[k]:
+			if not q.rest or not q.world or q.t <= now + 0.01 or q.ball: continue
+			var r := _root(pos, vel, q.t - now); var d := Vector3(q.p.x - r.x, 0, q.p.z - r.z).limit_length(leg * 0.62)
+			if k != kick and q.t <= T and c != Vector3.INF: var over := Vector3(r.x + d.x - c.x, 0, r.z + d.z - c.z).dot(side) + 0.15; if over > 0.0: d = (d - side * over).limit_length(leg * 0.86)
+			q.p.x = r.x + d.x; q.p.z = r.z + d.z
 ## The ball will be somewhere else than he thought: the contact goes there, and the foot beside it as far as it is not down yet.
 func move(by: Vector3, now: float, beside: bool) -> void:
 	for k in 2: for q: Place in feet[k]: if q.t > now + 0.01 and q.world and (q.ball or beside and q.rest): q.p += by if q.ball else Vector3(by.x, 0, by.z)

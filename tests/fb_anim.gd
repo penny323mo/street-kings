@@ -98,10 +98,13 @@ func _go() -> void:
 			"why": why = true          # what he was doing in the frames over a limit
 	if scenes != "":
 		var lib = load(scenes)
+		if lib == null or not lib.can_instantiate(): print("FAIL no scenes in " + scenes); quit(1); return
 		for n: String in lib.NAMES:
 			if only != "" and only != n: continue
 			for who in (6 if only == "" else 1):
-				var run: Node = lib.make(n, who); _play(run, "%s" % n, int(lib.NAMES[n]))
+				var run: Node = lib.make(n, who)
+				if run == null or run.get("sim") == null: print("FAIL the scene %s does not start" % n); quit(1); return
+				_play(run, "%s" % n, int(lib.NAMES[n]))
 	else:
 		if not ResourceLoader.exists("res://fb/app/fb_runner.gd"): print("FAIL there is no football simulation yet, and no stand-in was named (scenes=...)"); quit(1); return
 		var left := secs * 60; var L := Roster.LIST
@@ -121,6 +124,7 @@ func _play(run: Node, tag: String, ticks: int) -> int:
 	for c: Node in ch: c.free()
 	run.free(); return maxi(done, 1)
 func _report() -> void:
+	if not S.has("in_ball"): print("FAIL nothing was measured"); quit(1); return
 	for k: String in S:
 		if k.begins_with("touch "): print("     %-18s n %4d  median %4.1f cm  p95 %5.1f  max %5.1f  %s" % [k, S[k].size(), pct(k, 0.5), pct(k, 0.95), worst[k][0], worst[k][1]])
 	if S.has("touch"): ok(pct("touch", 0.5) <= 6.0 and pct("touch", 0.95) <= 12.0, "A1 the foot is at the ball", "median %.1f cm, worst twentieth %.1f, max %.1f of %d contacts, %s" % [pct("touch", 0.5), pct("touch", 0.95), worst["touch"][0], S["touch"].size(), worst["touch"][1]])
