@@ -154,11 +154,17 @@ func _over(i: int, ch: Vector3, dt: float) -> Vector3:
 	while over.size() <= i: over.append(at)
 	if over[i].distance_to(at) > 1.0: over[i] = at
 	over[i] = over[i].lerp(at, 1.0 - exp(-dt * 14.0)); return over[i]
+## The team-mate a pass would go to at this moment, -1 when I do not have the ball or cannot pass (CR-053).
+func aim() -> int:
+	if run.human < 0 or run.sim.owner != run.human: return -1
+	var p := run.sim.players[run.human]; return -1 if p.act == PlayerSim.Act.PASS or p.air else Moves.pass_aim(run.sim, p, p.intent.move)[0]
+var aimed := PackedFloat32Array()             # how clearly each one is marked, 0 to 1
 func _markers() -> void:
 	var m := run.sim; var cam := view.cam
 	if view.orbit >= 0.0 or cam.global_position.length() < 0.5: return
+	var to := aim(); aimed.resize(m.players.size())
 	for i in m.players.size():
-		var p := m.players[i]; var ch := view.chars[i].position
+		var p := m.players[i]; var ch := view.chars[i].position; aimed[i] = move_toward(aimed[i], float(i == to), get_process_delta_time() * 9.0)
 		var foot := cam.unproject_position(ch + Vector3(0, 0.02, 0)); var me := i == run.human; var top := cam.unproject_position(ch + _over(i, ch, get_process_delta_time()))
 		var col := Kit.TEAM[p.team]; var k := (foot.y - cam.unproject_position(ch + Vector3(0, view.chars[i].height + 0.12, 0)).y) / 200.0
 		if me:
@@ -167,7 +173,11 @@ func _markers() -> void:
 			Ink.tri(self, top + Vector2(-11, -13), top + Vector2(11, -13), top + Vector2(0, 2), Kit.GOLD)
 			_meter(p, ch, k)
 		elif p.team == 0 or run.human < 0:
-			Ink.disc(self, top + Vector2(0, -5), 4.5, Kit.INK); Ink.disc(self, top + Vector2(0, -5), 3.2, col)
+			if aimed[i] > 0.02:                                 # he gets the ball: an arrow in the colour of the pass button and a ring he stands in
+				var w := aimed[i]; var s := 0.7 + 0.3 * w; var a_ := cam.unproject_position(ch + Vector3(0.42, 0.02, 0)).x - foot.x; var tip := top + Vector2(0, 1)
+				draw_set_transform(foot, 0, Vector2(1, 0.36)); Ink.ring(self, Vector2.ZERO, a_, 6.0, Color(Kit.INK, 0.5 * w)); Ink.ring(self, Vector2.ZERO, a_, 3.5, Color(Kit.TEAL, w)); draw_set_transform(Vector2.ZERO)
+				Ink.tri(self, tip + Vector2(-13, -19) * s, tip + Vector2(13, -19) * s, tip + Vector2(0, 1), Color(Kit.INK, w)); Ink.tri(self, tip + Vector2(-9.5, -16.5) * s, tip + Vector2(9.5, -16.5) * s, tip + Vector2(0, -3), Color(Kit.TEAL.lightened(0.25), w))
+			else: Ink.disc(self, top + Vector2(0, -5), 4.5, Kit.INK); Ink.disc(self, top + Vector2(0, -5), 3.2, col)
 			if p.calling > 0 and m.offense == p.team: Kit.text(self, "!", top + Vector2(0, -20), 24, Kit.GOLD, null, 1, 5)
 		else: Ink.tri(self, top + Vector2(-6, -9), top + Vector2(6, -9), top + Vector2(0, -1), Kit.INK); Ink.tri(self, top + Vector2(-4, -8), top + Vector2(4, -8), top + Vector2(0, -3), col)
 	if run.human >= 0:                                    # own player outside the picture

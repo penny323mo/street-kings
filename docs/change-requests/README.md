@@ -64,3 +64,4 @@ R1 原文保存在 commit `736e7ed`。以下同樣全部 **PROPOSED**。
 | CR-050 | [澳門地圖選場](CR-050-MACAU-MAP.md)（狀態：已實作，rc.30，待 Owner 確認） | UI、CAREER | 保留舊做法：只可以在選單揀球場名稱 | 存檔加一個欄位，舊存檔照樣可用；比賽模擬沒有改動 | 新增 `tests/world_flow.gd`、`world_map.gd`、`world_places.gd`、`world_text.gd` |
 | CR-051 | [比賽畫面更輕，球場更有空氣感](CR-051-LIGHTER-AND-AIR.md)（狀態：已實作，rc.31，待 Owner 確認） | PERF、ART | 只降低解像度：畫面變朦，球員仍然畫兩次 | 只改畫面，不改模擬；松山天台的色調改變 | 新增 `tests/lighter.gd` |
 | CR-052 | [兩隊穿隊衫，一眼分到敵我](CR-052-TEAM-KITS.md)（狀態：已實作，rc.32，待 Owner 確認） | ART、UI | 只加粗腳下的圈，或加彩色輪廓：人群重疊時仍然分不到，輪廓亦令人物變濁 | 只改畫面，不改模擬；自創角色選的球衣顏色只在練習和選單出現 | 新增 `tests/team_kits.gd` |
+| CR-053 | [傳球前看到會傳給誰](CR-053-PASS-MARK.md)（狀態：已實作，未發佈，未跑完整測試） | UI、PASS | 只在傳出後才看到對象 | 模擬行為不變，只抽出共用函數 | 新增 `tests/pass_mark.gd` |
