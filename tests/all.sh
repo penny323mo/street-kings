@@ -25,7 +25,8 @@ part fbmatch   "$G" --headless --path game -s ../tests/fb_match.gd
 for n in 1 2 3; do part fbhuman$n "$G" --headless --path game -s ../tests/fb_human.gd -- check=1 matches=4 part=$n; done
 part fbcam     "$G" --headless --path game -s ../tests/fb_cam.gd
 part fbanimult "$G" --headless --path game -s ../tests/fb_anim_ults.gd
-part fbanimrec "$G" --headless --path game -s ../tests/fb_anim_receiver.gd
+part fbanimrec "$G" --headless --path game -s ../tests/fb_anim_receiver.gd -- matches=5
+part fbskill   "$G" --headless --path game -s ../tests/fb_skill.gd
 part fbanimgoal "$G" --headless --path game -s ../tests/fb_anim.gd -- scenes=res://../tests/fb_anim_goals.gd
 part fbanim    "$G" --headless --path game -s ../tests/fb_anim.gd -- seconds=40
 part fbload    "$G" --headless --path game -s ../tests/fb_load.gd

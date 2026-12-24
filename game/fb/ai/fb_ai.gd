@@ -6,13 +6,13 @@ const A := FbPlayer.Act
 const K := FbIntent.PassKind
 ## react: ticks until he has noticed who has the ball; think: ticks between two decisions of the man on the ball; err: metres he misjudges places; temp: how often a worse idea wins;
 ## bite: tackles at the wrong moment, a second; read: share of the good moments for a tackle he takes, a tick; space: metres he stands off more than he should; aim: metres his shots are aimed beside the best place;
-## chase: a loose ball he can get to in so many ticks is worth a run, also when a friend is nearer; guard: how much the man behind the ball, and the last one, mind the opponent who waits near their goal; back: how hard he runs back when he is beaten; run: chance of a sprint into space; one: chance that he thinks of a first-time ball
+## chase: a loose ball he can get to in so many ticks is worth a run, also when a friend is nearer; guard: how much the man behind the ball, and the last one, mind the opponent who waits near their goal; back: how hard he runs back when he is beaten; run: chance of a sprint into space; one: chance that he thinks of a first-time ball; trick: and of a skill move
 const LEVELS := [
-	{"react": 46, "think": 40, "err": 1.10, "temp": 0.130, "bite": 0.30, "read": 0.02, "space": 1.30, "chase": 8, "aim": 0.95, "guard": 0.0, "back": 0.62, "run": 0.25, "one": 0.03},
-	{"react": 34, "think": 30, "err": 0.75, "temp": 0.085, "bite": 0.25, "read": 0.05, "space": 0.75, "chase": 18, "aim": 0.62, "guard": 0.25, "back": 0.76, "run": 0.45, "one": 0.12},
-	{"react": 24, "think": 21, "err": 0.45, "temp": 0.052, "bite": 0.18, "read": 0.12, "space": 0.35, "chase": 30, "aim": 0.38, "guard": 0.55, "back": 0.90, "run": 0.70, "one": 0.32},
-	{"react": 16, "think": 14, "err": 0.22, "temp": 0.028, "bite": 0.10, "read": 0.26, "space": 0.10, "chase": 42, "aim": 0.18, "guard": 0.85, "back": 1.00, "run": 0.90, "one": 0.60},
-	{"react": 11, "think": 10, "err": 0.10, "temp": 0.012, "bite": 0.05, "read": 0.45, "space": 0.00, "chase": 50, "aim": 0.08, "guard": 1.0, "back": 1.00, "run": 1.00, "one": 0.85}]
+	{"react": 46, "think": 40, "err": 1.10, "temp": 0.130, "bite": 0.30, "read": 0.02, "space": 1.30, "chase": 8, "aim": 0.95, "guard": 0.0, "back": 0.62, "run": 0.25, "one": 0.03, "trick": 0.03},
+	{"react": 34, "think": 30, "err": 0.75, "temp": 0.085, "bite": 0.25, "read": 0.05, "space": 0.75, "chase": 18, "aim": 0.62, "guard": 0.25, "back": 0.76, "run": 0.45, "one": 0.12, "trick": 0.15},
+	{"react": 24, "think": 21, "err": 0.45, "temp": 0.052, "bite": 0.18, "read": 0.12, "space": 0.35, "chase": 30, "aim": 0.38, "guard": 0.55, "back": 0.90, "run": 0.70, "one": 0.32, "trick": 0.22},
+	{"react": 16, "think": 14, "err": 0.22, "temp": 0.028, "bite": 0.10, "read": 0.26, "space": 0.10, "chase": 42, "aim": 0.18, "guard": 0.85, "back": 1.00, "run": 0.90, "one": 0.75, "trick": 0.75},
+	{"react": 11, "think": 10, "err": 0.10, "temp": 0.012, "bite": 0.05, "read": 0.45, "space": 0.00, "chase": 50, "aim": 0.08, "guard": 1.0, "back": 1.00, "run": 1.00, "one": 0.95, "trick": 1.0}]
 
 class Mind:
 	var id := 0
@@ -28,6 +28,8 @@ class Mind:
 	var err := Vector2.ZERO
 	var err_to := 0
 	var tackled := -999
+	var first_to := 0                        # tick before which he does not think of a first-time ball again
+	var trick_to := 0                        # tick before which he tries no skill move again: who does one after the other is easy to read
 	var gave := -999                         # tick of his last pass: he runs on after it
 	var why := []                            # the options of his last decision, for the development view
 
@@ -59,6 +61,7 @@ func think(m: FbSim, intents: Array, skip := []) -> void:
 		if p.out > 0: _go(p, it, Vector2(clampf(p.pos.x, -9.0, 9.0), signf(p.pos.y + 0.01) * 6.9), 0.5, false); continue
 		if p.act in [A.FALL, A.GETUP, A.STUMBLE, A.SLIDE]: continue
 		if m.owner == p.id: FbAttack.ball(self, m, q, p, it)
+		elif m.owner < 0 and not m.shot.is_empty() and m.players[m.shot.by].team != p.team and m.last_touch == m.shot.by and m.tick - m.shot.tick >= 6 + int(q.L.react * 0.55) and FbDefence.save(self, m, p, it): pass
 		elif m.owner < 0 and _mine(m, p): FbAttack.meet(self, m, q, p, it)
 		elif opening and _keeper(m, p): FbDefence.play(self, m, q, p, it, true)
 		elif q.sees == p.team: FbAttack.support(self, m, q, p, it)
@@ -118,8 +121,9 @@ func _ahead(p: FbPlayer, old: Dictionary) -> float: return p.pos.x * FbPitch.ahe
 func _mine(m: FbSim, p: FbPlayer) -> bool:
 	if not m.passing.is_empty() and m.players[m.passing.by].team == p.team and m.passing.to >= 0: return m.passing.to == p.id or (m.passing.to == human and m.tick - m.passing.tick > 20 and roles[p.team].get(p.id, "") == "ball" and times.get(p.id, 99) + 10 < times.get(human, 0))
 	if roles[p.team].get(p.id, "") in ["ball", "press"]: return true
-	if not m.passing.is_empty() or roles[p.team].get(p.id, "") == "last": return false
-	var mine: int = times.get(p.id, 99); return mine < minds[p.id].L.chase and mine < _first(m, p.team) + 20          # a rebound: whoever is close goes for it, not only the nearest
+	if not m.passing.is_empty(): return false
+	var mine: int = times.get(p.id, 99); if roles[p.team].get(p.id, "") == "last": return m.ball.flat().distance_to(FbPitch.own(p.team)) < 7.0 and mine < _first(m, 1 - p.team) + 6          # a rebound in front of his goal is his if he can be there with them
+	return mine < minds[p.id].L.chase and mine < _first(m, p.team) + 20          # a rebound: whoever is close goes for it, not only the nearest
 func _first(m: FbSim, team: int) -> int:
 	var best := 200
 	for o in m.players: if o.team == team: best = mini(best, times.get(o.id, 200))
@@ -130,6 +134,8 @@ func _first(m: FbSim, team: int) -> int:
 static func value(team: int, at: Vector2) -> float:
 	var d := FbPitch.goal(team) - at; var l := d.length(); var front := absf(d.x) / maxf(l, 0.1)
 	return 0.04 + 0.50 * exp(-maxf(l - 2.0, 0.0) / 4.6) * lerpf(0.35, 1.0, front)
+## The same for a team that keeps it there: in front of its own goal the ball is a danger, and every metre up the pitch is worth a little.
+static func worth(team: int, at: Vector2) -> float: return value(team, at) - 0.35 * (value(1 - team, at) - 0.04) + 0.0025 * at.x * FbPitch.ahead(team)
 static func room(m: FbSim, team: int, at: Vector2) -> float:          # metres to the nearest opponent of that team
 	var best := 9.0
 	for o in m.players: if o.team != team and o.out <= 0 and o.act != A.FALL: best = minf(best, o.pos.distance_to(at))
@@ -139,16 +145,21 @@ static func deepest(m: FbSim, team: int) -> FbPlayer:
 	var own := FbPitch.own(team); var best := INF; var out: FbPlayer = null
 	for o in m.players: if o.team != team and o.out <= 0: var d := o.pos.distance_to(own); if d < best: best = d; out = o
 	return out
+## How many of his friends stand nearer to their own goal than he does, and not far to the side.
+static func behind(m: FbSim, p: FbPlayer) -> int:
+	var own := FbPitch.own(p.team); var n := 0
+	for o in m.players: if o.team == p.team and o.id != p.id and o.out <= 0 and o.pos.distance_to(own) < p.pos.distance_to(own) - 0.3: n += 1
+	return n
 ## How many other men of his side stand between that opponent and the goal.
 static func goalside(m: FbSim, p: FbPlayer, c: FbPlayer) -> int:
 	var own := FbPitch.own(p.team); var n := 0
 	for o in m.players: if o.team == p.team and o.id != p.id and o.out <= 0 and o.act != A.FALL and o.pos.distance_to(own) < c.pos.distance_to(own) - 0.3 and o.pos.distance_to(c.pos) < 5.0: n += 1
 	return n
 ## Chance of a shot from here, and where to aim: the widest gap between posts and bodies, against how much his shots stray.
-static func chance(m: FbSim, p: FbPlayer, at: Vector2, power := 0.6, eye := Vector2.ZERO, wait := 0.0) -> Dictionary:          # wait: seconds until his foot is at the ball, the others use them
+static func chance(m: FbSim, p: FbPlayer, at: Vector2, power := 0.6, eye := Vector2.ZERO, wait := 0.0, heel := false) -> Dictionary:          # wait: seconds until his foot is at the ball, the others use them; heel: he has his back to the goal and can only use the heel
 	var g := FbPitch.goal_x(p.team); var x := absf(g - at.x); if x < 0.4: return {"p": 0.0, "aim": Vector2(g, 0)}
 	var sk: float = p.r.finishing * 0.6 + p.r.shooting * 0.4; var l0 := at.distance_to(Vector2(g, 0)); var near := room(m, p.team, at)
-	var sd := deg_to_rad(lerpf(FbKick.WILD[0], FbKick.WILD[1], sk) * (1.0 + 0.7 * clampf((2.1 - near) / 1.4, 0.0, 1.0)) * (1.25 + maxf(power - 0.75, 0.0) * 1.3)); var v := lerpf(12.0, lerpf(20.0, 29.0, p.r.shooting), power) * 0.93
+	var sd := deg_to_rad(lerpf(FbKick.WILD[0], FbKick.WILD[1], sk) * (1.0 + 0.7 * clampf((2.1 - near) / 1.4, 0.0, 1.0)) * (1.25 + maxf(power - 0.75, 0.0) * 1.3) * (2.4 if heel else 1.0)); var v := 8.5 if heel else lerpf(12.0, lerpf(20.0, 29.0, p.r.shooting), power) * 0.93
 	var best := {"p": 0.0, "aim": Vector2(g, 0)}; var s := signf(g)
 	for i in 7:
 		var z := lerpf(-1.05, 1.05, i / 6.0); var to := Vector2(g, z); var d := to - at; var l := d.length(); var a := (Vector2(g, -FbPitch.GOAL_W * 0.5 + 0.12) - at).angle_to(d) * s; var b := d.angle_to(Vector2(g, FbPitch.GOAL_W * 0.5 - 0.12) - at) * s

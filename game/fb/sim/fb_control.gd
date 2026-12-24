@@ -89,7 +89,8 @@ static func touch(m: FbSim, p: FbPlayer) -> void:
 static func send_on(m: FbSim, p: FbPlayer, f: int, err: float, out := Vector2.ZERO) -> void:
 	var sv := p.it.move * p.top(true); if p.it.shield: sv = _guard(m, p, sv)
 	if out != Vector2.ZERO: sv = out
-	var go := sv.normalized() if sv.length() > 0.3 else Vector2.ZERO; var fast := p.it.sprint and sv.length() > p.vmax * 0.75
+	var go := sv.normalized() if sv.length() > 0.3 else Vector2.ZERO; var fast := p.it.sprint and p.charge <= 0.0 and sv.length() > p.vmax * 0.75          # who is about to shoot keeps it close, else his foot has to run after it first
+	if p.charge > 0.0 and not p.it.shield: sv *= 0.85
 	var press := m.pressure(p)
 	if go == Vector2.ZERO:                                     # he stops it
 		m.ball.vel = FbPitch.up(p.vel * 0.12) + _off(m, p, err); m.ball.spin = FbBall.rolling(m.ball.flat_vel()); m.fresh()
