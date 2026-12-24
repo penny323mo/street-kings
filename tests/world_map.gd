@@ -25,6 +25,8 @@ func _all() -> void:
 	await make(Journey.fresh("lok")); settle_(); ok(map.at == "tapseac", "starts at Tap Seac"); await key(KEY_UP); settle_(); ok(map.at == "tapseac" and map.look == "guia", "a closed place is shown and not entered (%s %s)" % [map.at, map.look]); ok(button("") == null, "a closed place offers no match")
 	await key(KEY_ENTER); ok(got.is_empty(), "nothing to choose on a closed place"); await make(rich()); settle_(); await key(KEY_UP); ok(map.walking, "arrow up walks"); settle_(); ok(map.at == "guia" and map.d.at == "guia", "arrow up leads to Guia: " + map.at); await key(KEY_ENTER); ok(map.in_card, "Enter goes to the card")
 	await key(KEY_ENTER); ok(got.size() == 1 and got[0][0] == "play" and got[0][1].court == "rooftop" and got[0][1].home[0] == "lok" and got[0][1].sport == "basketball", "Enter on the first button starts a match: %s" % [got]); await key(KEY_ESCAPE); ok(not map.in_card and got.size() == 1, "Esc leaves the card first"); await key(KEY_ESCAPE); ok(got.size() == 2 and got[1][0] == "closed", "Esc closes the map")
+	var tris := 0; for k: String in WorldMap.kit.m: if WorldMap.kit.m[k] is ArrayMesh: tris += (WorldMap.kit.m[k] as ArrayMesh).surface_get_array_index_len(0) / 3
+	ok(tris > 5000 and tris <= 30000, "the model has %d triangles: a menu may not weigh more than 30,000 (45,000 with him, the markers and the words)" % tris)
 	# every arrow leads somewhere, and every path can be walked with arrows
 	for id: String in Places.ids(): for n: String in Places.by_id(id).next:
 		map.at = id; var hit := false; for a in 16: if map.towards(Vector2.from_angle(TAU * a / 16.0)) == n: hit = true
