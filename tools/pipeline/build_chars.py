@@ -1,6 +1,7 @@
 """Build the six players: proportions, clothing, shoes, hair, textures -> game/assets/chars/<id>.skm + <id>.webp + <id>_face.webp"""
 import sys, os, json, struct, numpy as np
 sys.path.insert(0, os.path.dirname(__file__))
+import skm
 from PIL import Image, ImageDraw, ImageFont
 from mesh import *; from head import Head, hair; import face as F; from specs import SPECS; from gear import shoe, roll, unseen
 from bake_anim import arc
@@ -168,7 +169,7 @@ def export(id_, sp):
         for key, a, t in (('v', q.v, '<f4'), ('n', n, '<f4'), ('uv', q.uv, '<f4'), ('b', o, '<i4'), ('w', ww, '<f4'), ('i', q.t[:, ::-1], '<i4')): s[key] = len(blob); blob += np.ascontiguousarray(a).astype(t).tobytes()
         surfs.append(s)
     hd = dict(id=id_, bones=BONES, parents=[BONES.index(PARENT[n]) if PARENT[n] else -1 for n in BONES], rest=[[round(float(x), 5) for x in rest[n]] for n in BONES], bind=[[round(float(x), 6) for x in np.concatenate([binds[n][0].T.ravel(), binds[n][1]])] for n in BONES], surfaces=surfs, height=round(float(M.v[:, 1].max()), 3), hip=round(float(J['hips'][1]), 4), ankle=round(float(J['footL'][1]), 4), eye=round(float(hc[1] + .455 * sp['head_h']), 3))
-    js = json.dumps(hd, separators=(',', ':')).encode(); js += b' ' * (-len(js) % 4); open(OUT + id_ + '.skm', 'wb').write(b'SKM1' + struct.pack('<I', len(js)) + js + blob)
+    js = json.dumps(hd, separators=(',', ':')).encode(); js += b' ' * (-len(js) % 4); skm.write(OUT + id_ + '.skm', b'SKM1' + struct.pack('<I', len(js)) + js + bytes(blob))
     atlas(sp, pal).save(OUT + id_ + '.png'); F.atlas(sp['face']).save(OUT + id_ + '_face.png'); print(f"OK {id_:6} tris {len(M.t) + len(FC.t):6} verts {len(M.v) + len(FC.v):6} height {hd['height']} eye {hd['eye']} heads {hd['height'] / sp['head_h']:.2f} reach {J['uarmL'][1] + np.linalg.norm(rest['farmL']) + np.linalg.norm(rest['handL']) + .19 * sp['prop']['hand']:.2f}")
 
 if __name__ == '__main__':
