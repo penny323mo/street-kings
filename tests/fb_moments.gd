@@ -1,5 +1,5 @@
 extends SceneTree
-## CR-059: goals, blocked shots, won tackles and hits on the post as pictures one remembers. Real matches, AI against AI, drawn as FbMatch draws them: 60 pictures a second of real time, with its slow motion.
+## CR-060: goals, blocked shots, won tackles and hits on the post as pictures one remembers. Real matches, AI against AI, drawn as FbMatch draws them: 60 pictures a second of real time, with its slow motion.
 ## godot --headless --path game -s ../tests/fb_moments.gd [-- seeds=5,34 cheers=1 why]
 ##   G1 a goal has three pictures, each at least 0.25 s: net, last touch, cheer; the replay begins before the touch and goes on until after the line
 ##   G2 from the line to the next kick-off 3.0 s of real time at most

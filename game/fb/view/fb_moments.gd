@@ -1,6 +1,6 @@
 class_name FbMoments
 extends RefCounted
-## The great moments of a match as pictures one remembers (CR-059). After a goal: the ball in the net from the match camera, the last touch again from behind the shooter and with the ball into the net, then the man who did it with the people behind him.
+## The great moments of a match as pictures one remembers (CR-060). After a goal: the ball in the net from the match camera, the last touch again from behind the shooter and with the ball into the net, then the man who did it with the people behind him.
 ## The match goes on underneath as it does without them. Three seconds of real time at most, whatever slows the picture down, and a tap ends them.
 enum S { NONE, NET, TOUCH, CHEER }
 const NET := 0.34                            # s that the match camera has first

@@ -24,7 +24,7 @@ const ME := [          # the whistle: his hands go up, who, me? and fall down ag
 	[0.24, 0.0, -0.10, 0.0, 0.80, 0.55, 1.15, 0.45, 0.80, 0.55, 1.15, 0.45, 1.20, 0.0],
 	[0.62, 0.0, -0.12, 0.0, 0.85, 0.60, 1.10, 0.50, 0.85, 0.60, 1.10, 0.50, 1.25, 0.0],
 	[0.95, 0.0, 0.10, 0.0, 0.25, 0.05, 0.30, 0.0, 0.25, 0.05, 0.30, 0.0, 0.0, 0.0]]
-## A moment of the match that is over before he knows it (CR-059); rows as in ME, once.
+## A moment of the match that is over before he knows it (CR-060); rows as in ME, once.
 const FEEL := {
 	"oh": [          # off the post, or somebody was in the way: both hands go to his head, he bends under it
 		[0.00, 0.0, 0.0, 0.0, 0.40, 0.20, 0.90, 0.0, 0.40, 0.20, 0.90, 0.0, 0.0, 0.0],

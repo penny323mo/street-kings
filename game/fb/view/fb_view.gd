@@ -13,7 +13,7 @@ var fx := FbFx.new()
 var ults := FbUlts.new()
 var cam := FbCamera.new()
 var auto := AutoQuality.new()
-var moments := FbMoments.new()             # goals as pictures (CR-059); moments.on false: only the match camera
+var moments := FbMoments.new()             # goals as pictures (CR-060); moments.on false: only the match camera
 var goal_team := 0
 signal wants_slow(s: float)                  # so many seconds of slow motion would do this moment good: whoever owns the clock of the match decides (FbMatch)
 var shot_t := -999                           # tick of the last shot and who took it
