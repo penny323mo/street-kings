@@ -10,6 +10,7 @@ var puppets: Array[PlayerSim] = []
 var ball := FbBallView.new()
 var marks := FbMarks.new()
 var fx := FbFx.new()
+var ults := FbUlts.new()
 var cam := FbCamera.new()
 var auto := AutoQuality.new()
 var shake_scale := 1.0
@@ -23,7 +24,7 @@ var clock := 0.0
 var size_ := Vector2.ZERO                    # tests: a picture of this size
 var fresh := true
 func setup(r: Node) -> void:
-	run = r; var sim: FbSim = r.sim; add_child(marks); add_child(fx)
+	run = r; var sim: FbSim = r.sim; add_child(marks); add_child(fx); ults.fx = fx; ults.rim_ = Stage.COURTS.get(Stage.now, Stage.COURTS.macau).rim; add_child(ults.ghosts)
 	for p in sim.players:
 		var c := CharModel.new().build(p.data.id); add_child(c); chars.append(c); var an := FbAnimator.new(c); anims.append(an); lods.append(FbLod.new(c)); puppets.append(an.pup); an.pup.setup(p.id, p.team, p.data); c.rim(FbStage.rim(), 0.75)
 	CharModel.dress_teams(chars, sim.players)
@@ -36,7 +37,7 @@ func screen_of(i: int, up := 0.0) -> Dictionary:
 	var p := cam.unproject_position(q); return {"at": p, "inside": Rect2(Vector2.ZERO, s).has_point(p)}
 
 func _event(e: Dictionary) -> void:
-	var sim: FbSim = run.sim; var b: Vector3 = sim.ball.pos if e.type in ["SHOT", "PASS", "POST", "BAR", "WALL", "NET", "BOUNCE", "GOAL"] else ball_at; fx.play(e, sim, b, chars); var id: int = e.get("id", -1)
+	var sim: FbSim = run.sim; var b: Vector3 = sim.ball.pos if e.type in ["SHOT", "PASS", "POST", "BAR", "WALL", "NET", "BOUNCE", "GOAL"] else ball_at; fx.play(e, sim, b, chars); ults.event(e, sim, b, chars); var id: int = e.get("id", -1)
 	match e.type as String:
 		"SHOT": if id >= 0 and float(e.get("power", 0.0)) > 0.75: cam.shake = maxf(cam.shake, 0.05); run.hold = maxi(run.hold, 2)
 		"POST", "BAR": cam.shake = maxf(cam.shake, 0.16); run.hold = maxi(run.hold, 3)
@@ -45,6 +46,7 @@ func _event(e: Dictionary) -> void:
 		"ULT": cam.shake = maxf(cam.shake, 0.08); if id >= 0: chars[id].expression(1)
 		"GOAL":
 			cam.shake = 0.26; cam.push_in(Vector3(b.x, 0.9, b.z * 0.6), 1.0); run.hold = maxi(run.hold, 5); goal_t = 0.0; scorer = id if not e.get("own", false) else -1
+			for i in anims.size(): anims[i].cheer = 1 if i == scorer else 2 if sim.players[i].team == int(e.team) else 0
 			for i in chars.size(): chars[i].expression(1 if sim.players[i].team == int(e.team) else 2)
 		"KICKOFF": scorer = -1; cam.follow = -1; for c in chars: c.expression(0)
 		"GAME_OVER": orbit_in = maxf(orbit_in, 1.2); for i in chars.size(): chars[i].expression(1 if sim.players[i].team == int(e.get("winner", 0)) else 2)
@@ -59,21 +61,38 @@ func draw(dt: float) -> void:
 		var p := sim.players[i]; var at: Vector3 = run.pos_of(i, a); var f: float = run.face_of(i, a); chars[i].position = at; chars[i].rotation.y = f; anims[i].show(sim, p, at, f, bp, a, bt)
 	Animator.make_room(anims, puppets, bt)
 	ball.step(bp, sim.ball.spin, sim.ball.vel, 0.0 if still else dt); ball_at = bp
-	_mark(sim, bp); fx.runners(sim, chars, dt); fx.step(bp, cam, dt); _camera(sim, bp, dt); for i in lods.size(): lods[i].step(cam.position.distance_to(chars[i].position + Vector3.UP))
+	mark_dt = dt; _mark(sim, bp); fx.runners(sim, chars, dt); ults.step(sim, chars, anims, bp, 0.0 if still else dt); fx.step(bp, cam, dt); _camera(sim, bp, dt); for i in lods.size(): lods[i].step(cam.position.distance_to(chars[i].position + Vector3.UP))
 
+func _in_picture(q: Vector3) -> bool:
+	var s := size_ if size_ != Vector2.ZERO else get_viewport().get_visible_rect().size; var l := cam.global_transform.affine_inverse() * q; var th := -l.z * tan(deg_to_rad(cam.fov * 0.5)); return l.z < -0.1 and absf(l.y) < th * 0.97 and absf(l.x) < th * 0.97 * s.x / maxf(s.y, 1.0)
+## Whom a pass of the player's man goes to: the one the simulation would choose for his stick now, or has chosen; -1 when he has no ball to pass.
+func receiver() -> int:
+	var sim: FbSim = run.sim; var me: int = run.human; if me < 0 or sim.phase != FbSim.Phase.LIVE: return -1
+	var p := sim.players[me]; if sim.passing.get("by", -1) == me: return sim.passing.get("to", -1)
+	if p.info.get("pass", false) and p.act != FbPlayer.Act.NONE and p.t <= int(p.info.get("hit", 0)): return p.info.get("mate", -1)
+	if p.kick.get("k", "") == "pass" and p.kick.has("mate"): return p.kick.mate
+	return FbKick.choose(sim, p, p.it.move, p.it.pass_to, p.it.pass_kind) if sim.owner == me or sim.coming(p) else -1
+var lit := [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]          # how much each is shown as the one who gets it
+var mark_dt := 0.0
 func _mark(sim: FbSim, bp: Vector3) -> void:
 	marks.begin(); var dark := Color(0.05, 0.04, 0.10)
 	for i in chars.size(): var q := anims[i].gp[0]; var up := chars[i].position.y; marks.put(FbMarks.K.SHADOW, Vector3(lerpf(chars[i].position.x, q.x, 0.6), 0, lerpf(chars[i].position.z, q.z, 0.6)), 0.46 * clampf(1.0 - up * 0.30, 0.5, 1.0), Color(dark, 0.50 * clampf(1.0 - up * 0.45, 0.35, 1.0)))
 	marks.put(FbMarks.K.SHADOW, bp, 0.19 + clampf(bp.y - 0.11, 0.0, 3.0) * 0.05, Color(dark, 0.78 / (1.0 + maxf(bp.y - 0.11, 0.0) * 0.55)))
 	var me: int = run.human; var quiet := sim.phase == FbSim.Phase.OVER or orbit >= 0.0
 	if not quiet:
-		for i in chars.size(): if i != me: marks.put(FbMarks.K.TEAM, chars[i].position, 0.44, Color(FbMarks.TEAM_COL[sim.players[i].team], 0.55))
+		var to := receiver() if hint else -1
+		for i in chars.size():
+			lit[i] = move_toward(lit[i], 1.0 if i == to else 0.0, mark_dt / 0.10); var w: float = lit[i]; var tm: int = sim.players[i].team
+			if i != me: marks.put(FbMarks.K.TEAM, chars[i].position, 0.46 + 0.17 * w + 0.02 * w * sin(clock * 7.0), Color(FbMarks.TEAM_COL[tm], lerpf(0.72, 1.0, w)), 0.0, 0.0, FbMarks.EDGE[tm])
+			if w > 0.05 and me >= 0 and not _in_picture(chars[i].position + Vector3.UP): var o := chars[i].position - chars[me].position; o.y = 0.0; o = o.normalized(); marks.put(FbMarks.K.POINT, chars[me].position + o * 1.25, 0.42, Color(FbMarks.TEAM_COL[0], w), atan2(o.x, o.z))          # he cannot be seen: this way
+			if w > 0.05: var h2 := anims[i].gp[4]; marks.put(FbMarks.K.ARROW, Vector3(h2.x, h2.y + 0.44 + 0.03 * sin(clock * 7.0), h2.z), 0.15 * w, Color(FbMarks.TEAM_COL[0], w))          # teal as the pass button, the same mark as in basketball
 		if me >= 0 and hint:
 			marks.put(FbMarks.K.MINE, chars[me].position, 0.66, Color(FbMarks.MINE, 0.95), chars[me].rotation.y)
 			if target >= 0 and target != me: marks.put(FbMarks.K.TARGET, chars[target].position, 0.60, Color(1, 1, 1, 0.90), 0.0, clock * 1.6)
 		var v := sim.ball.vel
 		if bp.y > 0.9 and v.length() > 1.0: var fall := (v.y + sqrt(maxf(v.y * v.y + 19.62 * (bp.y - FbPitch.R), 0.0))) / 9.81; var l := bp + v * fall; if absf(l.x) < FbPitch.HALF_L and absf(l.z) < FbPitch.HALF_W: marks.put(FbMarks.K.LAND, l, 0.42, Color(1, 1, 1, 0.75), 0.0, 0.0, clampf(fall / 1.2, 0.0, 1.0))
 		if me >= 0 and hint: var h := anims[me].gp[4]; marks.put(FbMarks.K.ARROW, Vector3(h.x, h.y + 0.46 + 0.03 * sin(clock * 5.0), h.z), 0.15, Color(FbMarks.MINE, 1.0))
+	for i in chars.size(): var k := FbUlts.kind(sim.players[i]); if FbUlts.COL.has(k): marks.put(FbMarks.K.TARGET, chars[i].position, 0.84 + 0.04 * sin(clock * 6.0), Color(FbUlts.COL[k], 0.95), 0.0, clock * 2.2)
 	marks.end()
 
 func _camera(sim: FbSim, bp: Vector3, dt: float) -> void:
