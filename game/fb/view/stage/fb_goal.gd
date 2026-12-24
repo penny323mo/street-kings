@@ -50,14 +50,14 @@ func build(side: float, L: Dictionary, C: Dictionary) -> FbGoal:
 func _knot(p: Vector3, n: Vector3, h: float) -> void: rest.append(p); out.append(n); hold.append(h)
 const SLOTS := 272                                        # as in fb_net.gdshader
 func _full() -> PackedVector3Array: var a := show_.duplicate(); a.resize(SLOTS); return a
-## Two pieces of cloth, two fields of the picture for every field of knots; the shader puts them where the knots are.
+## Two pieces of cloth, two fields of the picture side by side for every field of knots; the shader puts them where the knots are.
 func _cloth() -> ArrayMesh:
 	var v := PackedVector3Array(); var u := PackedVector2Array(); var w := PackedVector2Array(); var c := PackedFloat32Array(); var ix := PackedInt32Array()
 	for q: Array in [[0, COLS, ROWS], [FIRST, RC, RR]]:
-		var nx := (int(q[1]) - 1) * 2; var ny := (int(q[2]) - 1) * 2; var o := v.size(); var along := PackedFloat32Array([0.0]); var high := PackedFloat32Array([0.0]); var f := int(q[0]); var cs := int(q[1])
+		var nx := (int(q[1]) - 1) * 2; var ny := int(q[2]) - 1; var o := v.size(); var along := PackedFloat32Array([0.0]); var high := PackedFloat32Array([0.0]); var f := int(q[0]); var cs := int(q[1])
 		for i in range(1, cs): along.append(along[i - 1] + rest[f + i].distance_to(rest[f + i - 1]))
 		for j in range(1, int(q[2])): high.append(high[j - 1] + rest[f + j * cs + 1].distance_to(rest[f + (j - 1) * cs + 1]))
-		for y in ny + 1: for x in nx + 1: v.append(rest[f + (y / 2) * cs + x / 2]); u.append(Vector2(x * 0.5, y * 0.5)); w.append(Vector2((along[x / 2] + along[(x + 1) / 2]) * 0.5, (high[y / 2] + high[(y + 1) / 2]) * 0.5)); c.append_array([float(f), float(cs), float(q[2]), 0.0])
+		for y in ny + 1: for x in nx + 1: v.append(rest[f + y * cs + x / 2]); u.append(Vector2(x * 0.5, y)); w.append(Vector2((along[x / 2] + along[(x + 1) / 2]) * 0.5, high[y])); c.append_array([float(f), float(cs), float(q[2]), 0.0])
 		for y in ny: for x in nx: var i := o + y * (nx + 1) + x; var j := i + nx + 1; ix.append_array([i, i + 1, j + 1, i, j + 1, j])
 	var a := []; a.resize(Mesh.ARRAY_MAX); a[Mesh.ARRAY_VERTEX] = v; a[Mesh.ARRAY_TEX_UV] = u; a[Mesh.ARRAY_TEX_UV2] = w; a[Mesh.ARRAY_CUSTOM0] = c; a[Mesh.ARRAY_INDEX] = ix
 	var m := ArrayMesh.new(); m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a, [], {}, Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT); return m
@@ -67,8 +67,8 @@ func hit(at: Vector3, v: float, dir := Vector3.ZERO) -> void:
 	awake = 3.0; var a := clampf(v, 0.0, 30.0)
 	for k in rest.size():
 		if hold[k] < 0.0: continue
-		var w := exp(-rest[k].distance_squared_to(at) / 0.16); if w < 0.01: continue
-		var n := out[k]; var push := n if dir == Vector3.ZERO else (n * 0.6 + dir.normalized() * maxf(0.0, dir.normalized().dot(n)) * 0.6); vel[k] += push * a * 0.42 * w
+		var w := exp(-rest[k].distance_squared_to(at) / 0.20); if w < 0.01: continue
+		var n := out[k]; var push := n if dir == Vector3.ZERO else (n * 0.6 + dir.normalized() * maxf(0.0, dir.normalized().dot(n)) * 0.6); vel[k] += push * a * 0.85 * w
 ## A post or the bar was struck: the whole net trembles.
 func jolt(v: float) -> void:
 	awake = 2.0; for k in rest.size(): if hold[k] >= 0.0: vel[k] += out[k] * sin(k * 2.4) * clampf(v, 0.0, 25.0) * 0.035

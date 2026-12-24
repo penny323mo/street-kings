@@ -12,6 +12,6 @@ void fragment() {
 	if (kind < 0.5) { a = wires((UV.x + UV.y) * 0.70711, 0.155, 0.0068); b = wires((UV.x - UV.y) * 0.70711, 0.155, 0.0068); }          // chain-link
 	else if (kind < 1.5) { a = wires(UV.x, 0.125, 0.0115); b = wires(UV.y, 0.52, 0.014); }                                             // bars of a window cage
 	else if (kind < 2.5) { float w = UV.x, q = max(length(vec2(dFdx(UV.y), dFdy(UV.y))), 1e-5); a = clamp((w + q * 0.5 - abs(UV.y)) / q, 0.0, min(1.0, 2.0 * w / q)); }          // one cable
-	else { a = wires(UV.x, 0.10, 0.0045); b = wires(UV.y, 0.10, 0.0045); }                                                           // netting
+	else { a = wires(UV.x, 0.14, 0.0035) * 0.55; b = wires(UV.y, 0.14, 0.0035) * 0.55; }                                             // the net over the cage: thin cord against the sky
 	ALBEDO = COLOR.rgb; ALPHA = (1.0 - (1.0 - a) * (1.0 - b)) * (kind > 0.5 && kind < 2.5 ? 1.0 : strength);
 }

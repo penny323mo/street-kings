@@ -59,7 +59,7 @@ def buff(a, seed, n, cols):                                             # somebo
     g = np.random.default_rng(seed)
     for i in range(n): x, y, w, k = g.uniform(0, W - 260), g.integers(0, 4) * PH + g.uniform(20, 90), g.uniform(120, 330), g.uniform(70, 140); a = ink(a, lambda d: [d.rounded_rectangle([2 * (x + g.uniform(-9, 9)), 2 * (y + j * 22), 2 * (x + w + g.uniform(-16, 16)), 2 * (y + j * 22 + 26)], 10, fill=255) for j in range(int(k / 22))], cols[i % len(cols)], 1.2, .88)
     return a
-def save(a, name): im = Image.fromarray(np.clip(a, 0, 255).astype('u1')); im.save(OUT + f'boards_{name}.jpg', quality=90); print('boards', name, os.path.getsize(OUT + f'boards_{name}.jpg') // 1024, 'KB')
+def save(a, name): im = Image.fromarray(np.clip(a, 0, 255).astype('u1')); im.save(OUT + f'boards_{name}.jpg', quality=84); print('boards', name, os.path.getsize(OUT + f'boards_{name}.jpg') // 1024, 'KB')
 def areia():
     a = steel('#33699c', 1); a = buff(a, 2, 9, ['#3b76a6', '#2f5f8e', '#4a7f9c', '#7f93a0']); g = np.random.default_rng(3)
     for t, x, y, z, c in (('永寧', 60, 70, 46, '#e9e2cf'), ('853', 1420, 60, 50, '#f0c64a'), ('阿寶', 1500, 330, 50, '#efe9da'), ('冇得輸', 330, 600, 48, '#f1e7c9'), ('MO', 1890, 590, 60, '#e85b46'), ('2026', 820, 330, 40, '#dfe6ea'), ('再嚟過', 1130, 870, 50, '#efe9da')): a = tag(a, t, x, y, z, c, int(x))

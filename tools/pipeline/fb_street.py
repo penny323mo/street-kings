@@ -2,21 +2,27 @@
 A Kit collects the meshes of one place. A piece is built with its front at z = 0 looking to +z, left end at x = 0, and set down with put(), which turns the sun the other way first, so that light and shade are right on every side of the pitch."""
 import tapseac as T
 from fb_common import *
+@contextlib.contextmanager
+def cheap():                                                              # half as many sides for everything round
+    loft, cyl, blob = E.loft, E.Mesh.cyl, E.Mesh.blob; E.loft = lambda m, P, col, n=12, *a, **k: loft(m, P, col, max(5, n // 2), *a, **k); E.Mesh.cyl = lambda s, a, b, r0, r1, col, n=8, lit=True: cyl(s, a, b, r0, r1, col, max(3, n // 2) if n < 10 else 7, lit); E.Mesh.blob = lambda s, c, r, col, seed=0, n=7, m=5: blob(s, c, r, col, seed, max(4, n - 2), max(2, m - 2))
+    try: yield
+    finally: E.loft, E.Mesh.cyl, E.Mesh.blob = loft, cyl, blob
 class Kit:
     def __init__(s, base, seed, sg=None): s.th = light(base); s.seed = seed; s.sg = sg or E.Signs(); s.m = {k: E.Mesh(s.th) for k in ('solid', 'back', 'live', 'signs', 'wire', 'crowd')}; s.people = []; s.r = np.random.default_rng(seed)
-    def put(s, piece, x, z, yaw=0., y=0., into='solid', **a):          # piece(E, K, **a) with K.solid, K.live, K.signs, K.wire
-        c, q = np.cos(yaw), np.sin(yaw); R = np.array([[c, 0, q], [0, 1, 0], [-q, 0, c]], 'f4'); t = dict(s.th); t['sun'] = R.T @ s.th['sun']; t['haze_k'] = 0.; K = Part(t, s); out = piece(K, **a)
-        for k in ('solid', 'live', 'signs', 'wire'): s.join(s.m[into if k == 'solid' else k], getattr(K, k), R, np.array([x, y, z], 'f4'), k == 'live')
+    def put(s, piece, x, z, yaw=0., y=0., into='solid', far=False, **a):          # piece(K, **a) with K.solid, K.live, K.signs, K.wire. far: nobody comes close: no cut edges, round things with fewer sides
+        c, q = np.cos(yaw), np.sin(yaw); R = np.array([[c, 0, q], [0, 1, 0], [-q, 0, c]], 'f4'); t = dict(s.th); t['sun'] = R.T @ s.th['sun']; t['haze_k'] = 0.; K = Part(t, s)
+        with (cheap() if far else contextlib.nullcontext()): out = piece(K, **a)
+        for k in ('solid', 'live', 'signs', 'wire'): s.join(s.m[into if k == 'solid' else k], getattr(K, k), R, np.array([x, y, z], 'f4'), k == 'live', far)
         for (px, py, pz, yw, sit) in K.people: p = R @ [px, py, pz]; s.people.append((p[0] + x, p[1] + y, p[2] + z, yw + yaw, sit))
         return out
-    def join(s, D_, S_, R, off, live):
-        b, k0 = len(D_.v), D_.k; th = s.th
+    def join(s, D_, S_, R, off, live, far=False):
+        th = s.th; at = {}; S_.at = np.cumsum([0] + [len(v) for v in S_.v])
         for j in range(len(S_.v)):
-            v = S_.v[j] @ R.T + off; d = np.hypot(v[:, 0], v[:, 2]); f = (np.clip((d - 17) / th['haze_d'], 0, 1) * th['haze_k'])[:, None]; D_.v.append(v.astype('f4')); D_.n.append((S_.n[j] @ R.T).astype('f4')); D_.c.append(np.clip(S_.c[j] * (1 - f) + th['haze'] * f, 0, 1).astype('f4')); D_.uv.append(S_.uv[j]); D_.i.append(S_.i[j] + k0); D_.m.append(S_.m[j])
-            if j in S_.d: D_.d[b + j] = S_.d[j] @ R.T
-            if j in S_.edge: D_.edge[b + j] = S_.edge[j] + b
-            if j in S_.x: D_.x[b + j] = S_.x[j] if not live else S_.x[j] @ R.T if int(S_.uv[j][0, 1] + 1e-3) in (E.CLOTH, E.FLAG) else S_.x[j] @ R.T + off if int(S_.uv[j][0, 1] + 1e-3) in (E.HANG, E.TREE, E.SPIN) else S_.x[j]
-        D_.k = k0 + S_.k
+            if far and j in S_.edge: continue
+            at[j] = len(D_.v); base = D_.k; v = S_.v[j] @ R.T + off; d = np.hypot(v[:, 0], v[:, 2]); f = (np.clip((d - 17) / th['haze_d'], 0, 1) * th['haze_k'])[:, None]; D_.v.append(v.astype('f4')); D_.n.append((S_.n[j] @ R.T).astype('f4')); D_.c.append(np.clip(S_.c[j] * (1 - f) + th['haze'] * f, 0, 1).astype('f4')); D_.uv.append(S_.uv[j]); D_.i.append(S_.i[j] - S_.at[j] + base); D_.m.append(S_.m[j]); D_.k += len(v); q = at[j]
+            if j in S_.d and not far: D_.d[q] = S_.d[j] @ R.T
+            if j in S_.edge: D_.edge[q] = at[S_.edge[j]]
+            if j in S_.x: D_.x[q] = S_.x[j] if not live else S_.x[j] @ R.T if int(S_.uv[j][0, 1] + 1e-3) in (E.CLOTH, E.FLAG) else S_.x[j] @ R.T + off if int(S_.uv[j][0, 1] + 1e-3) in (E.HANG, E.TREE, E.SPIN) else S_.x[j]
     def flat(s, x0, x1, z0, z1, y, col, mat=PLASTER, into='solid'):     # ground, laid out in fields of 6 m so that light and haze can run over it
         t = dict(s.th); t['haze_k'] = 0.; g = E.Mesh(t); g.mat = mat; nx, nz = max(1, round((x1 - x0) / 6)), max(1, round((z1 - z0) / 6)); X, Z = np.linspace(x0, x1, nx + 1), np.linspace(z0, z1, nz + 1)
         for a, b in zip(X, X[1:]):
@@ -27,6 +33,10 @@ class Kit:
 class Part:
     def __init__(s, th, K): s.solid, s.live, s.signs, s.wire = (E.Mesh(th) for _ in range(4)); s.sg = K.sg; s.r = K.r; s.people = []; s.th = th
 
+def moped(m, x, z, yaw, col):                                               # a scooter for a street 25 m away: 170 triangles, env.scooter has 1300
+    k = len(m.v); d, g = np.array([.13, .14, .17]), np.array([.62, .64, .66])
+    for q in (-.62, .62): m.cyl((-.055, .25, q), (.055, .25, q), .25, .25, d, 7); [m.cyl((s * .055, .25, q), (s * .056, .25, q), .25, .01, g * .7, 7) for s in (-1, 1)]
+    E.loft(m, [((0, .46, -.86), .06, .06), ((0, .53, -.50), .17, .19), ((0, .44, .06), .14, .14), ((0, .30, .46), .15, .05)], col, 6); m.box((-.13, .70, -.74), (.13, .80, .04), d, 'xXYz'); m.box((-.17, .30, .44), (.17, 1.02, .55), col, 'xXYzZ'); m.box((-.32, 1.03, .47), (.32, 1.08, .52), d, 'xXYzZ'); m.box((-.07, .98, .55), (.07, 1.10, .62), (1, .95, .8), 'xXYZ', lit=False); m.move(k, yaw, (x, 0, z))
 # --------------------------------------------------------------- signs
 def row(sg): sg.y += (sg.h + 4) if sg.x else 0; sg.x = sg.h = 0
 def slot(sg, w, hh):                                                      # tall signs stand in the last 144 pixels of the atlas, in two columns
@@ -74,10 +84,10 @@ def crates(K, x0, x1, z, r, cols, rows=2):                                  # fr
     for j in range(rows):
         for i in range(n):
             a, y, q = x0 + i * w, .30 + j * .30, z - j * .46; m.box((a + .02, y - .22, q - .42), (a + w - .02, y, q), h('#b99058'), 'xXYZ', h('#6a4a2c')); c = h(cols[(i * 2 + j) % len(cols)])
-            for u in range(4):
-                for v in range(3): m.blob((a + w * (.17 + .22 * u), y + .02 + .02 * ((u + v) % 2), q - .08 - .13 * v), (.075, .07, .07), c * r.uniform(.9, 1.08), u, 5, 3)
-def stool(m, x, z, c): m.cyl((x, .42, z), (x, .45, z), .16, .15, c, 9); m.cyl((x, 0, z), (x, .42, z), .12, .09, c * .8, 5)
-def table(m, x, z, c): m.cyl((x, .70, z), (x, .735, z), .42, .42, c, 12); m.cyl((x, .735, z), (x, .737, z), .42, .01, c * 1.05, 12); m.cyl((x, 0, z), (x, .70, z), .035, .035, h('#777d80'), 5); m.cyl((x, 0, z), (x, .03, z), .24, .22, h('#5c6266'), 8)
+            for u in range(3):                                                # three heaps of four faces
+                p, e = np.array([a + w * (.20 + .30 * u), y + .13, q - .21]), w * .16; B = [p + [-e, -.13, .19], p + [e, -.13, .19], p + [e, -.13, -.19], p + [-e, -.13, -.19]]; [m.tri([B[t], B[(t + 1) % 4], p], [N_] * 3, [[0, 2, 1]], c * r.uniform(.85, 1.1)) for t, N_ in enumerate(((0, .5, .8), (.8, .5, 0), (0, .5, -.8), (-.8, .5, 0)))]
+def stool(m, x, z, c): m.box((x - .14, .40, z - .14), (x + .14, .45, z + .14), c, 'xXYZ'); m.box((x - .10, 0, z - .10), (x + .10, .40, z + .10), c * .7, 'xXZ')
+def table(m, x, z, c): m.cyl((x, .70, z), (x, .74, z), .42, .42, c, 9); m.cyl((x, .74, z), (x, .741, z), .42, .01, c * 1.05, 9); m.cyl((x, 0, z), (x, .70, z), .04, .04, h('#777d80'), 4)
 def shutter(K, x0, x1, y0, y1, z, col, tag=None):                            # rolled steel; somebody has painted on it
     m = K.solid; n = max(1, round((y1 - y0) / .16))
     for i in range(n): a, b = y0 + (y1 - y0) * i / n, y0 + (y1 - y0) * (i + 1) / n; q = (b - a) * .7; m.quad((x0, a, z), (x1, a, z), (x1, a + q, z + .025), (x0, a + q, z + .025), h(col)); m.quad((x0, a + q, z + .025), (x1, a + q, z + .025), (x1, b, z), (x0, b, z), h(col) * .80)
@@ -97,16 +107,16 @@ def shop(K, x0, x1, H, kind, sign_, r, aw=None, wall='#c9bda6', blade_=None):
         if kind == 'fruit': goods(K, a + .1, b - .1, 1.2, H - .5, -D_ + .05, 3, FRUIT, r); crates(K, a, b, .85, r, FRUIT, 3)
         if kind == 'cafe': [(table(m, x, z, h('#e9ddc0')), [stool(m, x + .55 * np.cos(t), z + .55 * np.sin(t), h('#d8503c')) for t in (.5, 2.4, 4.3)]) for x, z in ((a + .8, -1.0), (b - .8, .55), (a + .9, .9))]; T.flatq(m, a + .3, b - .3, 1.5, 2.1, -D_ + .02, h('#7c4b3a'), lit=False); [T.flatq(m, a + .4 + i * .42, a + .72 + i * .42, 1.58, 2.02, -D_ + .03, h('#fbf3dc'), lit=False) for i in range(int((b - a - .8) / .42))]
         if kind == 'barber': [(T.flatq(m, x - .35, x + .35, .95, 1.95, -D_ + .03, h('#a9ccd6'), lit=False), m.rbox((x - .28, .42, -1.5), (x + .28, .56, -1.0), h('#a03a3a'), .1, 3), m.rbox((x - .26, .56, -1.0), (x + .26, 1.15, -.92), h('#a03a3a'), .05, 2), m.cyl((x, 0, -1.25), (x, .42, -1.25), .05, .05, h('#c9ced2'), 6)) for x in (a + .8, b - .8)]; pole(K, b + .02, 1.35, .22)
-        if kind == 'bike': E.scooter(m, a + .85, -.75, .5, h('#3d6f86')); goods(K, a + .1, b - .1, 1.1, H - .5, -D_ + .05, 3, ['#4a4f55', '#7a5a3c', '#a8482f', '#8d9aa0'], r); [E.wheel(m, a + .30 + i * .18, .25, .30, .25, .07, h('#1c1e22'), h('#8a8f92'), 0) for i in range(3)]; E.scooter(m, b - .7, .75, 2.4, h('#b8433a'))
+        if kind == 'bike': moped(m, a + .85, -.75, .5, h('#3d6f86')); goods(K, a + .1, b - .1, 1.1, H - .5, -D_ + .05, 3, ['#4a4f55', '#7a5a3c', '#a8482f', '#8d9aa0'], r); [E.wheel(m, a + .30 + i * .18, .25, .30, .25, .07, h('#1c1e22'), h('#8a8f92'), 0) for i in range(3)]; moped(m, b - .7, .75, 2.4, h('#b8433a'))
         if kind == 'drug': goods(K, a + .1, b - .1, .9, H - .4, -D_ + .05, 5, ['#f3f1ea', '#7fb58c', '#cfd9dd', '#e9c45a', '#d8503c', '#f3f1ea'], r); m.box((a + .1, 0, -.95), (b - .1, .95, -.45), h('#7fb58c'), 'xXYZ', h('#eef3ea')); m.box((a + .1, .95, -.93), (b - .1, .97, -.47), h('#dff0ea'), 'YZ', lit=False)
         if kind == 'cake': m.box((a + .1, 0, -.55), (b - .1, .55, -.05), h('#b46a3c'), 'xXYZ'); m.box((a + .1, .55, -.55), (b - .1, 1.15, -.05), h('#fbe3a6'), 'xXYZ', lit=False); [m.blob((x, y, -.02), (.09, .055, .05), h(['#d98a3a', '#b8622c', '#f0c26a'][i % 3]), i, 6, 3) for i, (x, y) in enumerate((x, y) for y in (.66, .92) for x in np.arange(a + .3, b - .25, .27))]; goods(K, a + .2, b - .2, 1.4, H - .5, -D_ + .05, 2, ['#e8b45c', '#c97a3a', '#f3e2b4', '#d8503c'], r)
         if kind == 'wash': [(m.box((x - .36, y, -D_), (x + .36, y + .82, -1.45), h('#eef0ec'), 'xXYZ', lit=False), m.cyl((x, y + .40, -1.45), (x, y + .40, -1.42), .27, .25, h('#9aa6ac'), 14), m.cyl((x, y + .40, -1.42), (x, y + .40, -1.415), .24, .01, h('#3f6f8c'), 14)) for x in np.arange(a + .5, b - .3, .80) for y in (.1, .98)]
         if kind == 'tool': goods(K, a + .1, b - .1, .5, H - .4, -D_ + .05, 5, ['#8d9aa0', '#c9a24a', '#a8482f', '#5c6a72', '#4f8d77', '#d9d2bc'], r); [m.cyl((a + .2 + i * .16, 0, .15), (a + .2 + i * .16, 1.5 - .1 * (i % 3), .02), .02, .02, h(['#c9a24a', '#4f8d77', '#d8503c'][i % 3]), 5) for i in range(5)]; [m.cyl((b - .45, .02 + i * .22, .25), (b - .45, .22 + i * .22, .25), .22, .25, h(['#3f86b8', '#d8503c', '#5aa05c'][i]), 10) for i in range(3)]
     for x in (x0, x1): m.box((x - .17, 0, -.3), (x + .17, H + .05, .07), h(wall), 'xXZ', ao=.2)
-    m.box((x0 - .02, H, -.3), (x1 + .02, H + .86, .12), h(wall) * .9, 'yYZ')
-    if sign_: hang(K, two(K.sg, *sign_), x0 + .12, x1 - .12, H + .07, H + .80, .135)
-    if aw: awning(K, x0 + .05, x1 - .05, H + .02, .10, 1.25, .50, aw)
-    if blade_: blade(K, two(K.sg, *blade_, w=68, hh=236, vertical=True), x1 - .1, H + .95, H + 2.95, .35, .62, blade_[2])
+    m.box((x0 - .02, H, -.3), (x1 + .02, H + .74, .12), h(wall) * .9, 'yYZ')
+    if sign_: hang(K, two(K.sg, *sign_), x0 + .10, x1 - .10, H + .05, H + .70, .135)
+    if aw: awning(K, x0 + .05, x1 - .05, H + .02, .10, 1.10, .34, aw, .20)
+    if blade_: blade(K, two(K.sg, *blade_, w=68, hh=236, vertical=True), x1 - .1, H + .90, H + 2.75, .35, .56, blade_[2])
 def pole(K, x, y, z):                                                      # the turning pole of a barber
     m = K.solid; m.cyl((x, y, z), (x, y + .08, z), .10, .10, h('#d9dde0'), 9); m.cyl((x, y + .68, z), (x, y + .78, z), .10, .06, h('#d9dde0'), 9); n = 9
     for k in range(6):
@@ -134,8 +144,8 @@ def pane(m, a, b, y0, y1, z, r, lit_=.22):                                     #
     if q < .55: u = a + (b - a) * r.uniform(.25, .5); T.flatq(m, a + .04, u, y0 + .04, y1 - .04, z + .006, h(['#d9cfb4', '#a9b9a4', '#c99a84', '#b7bcc9'][r.integers(4)]) * (1.05 if on else .82), lit=not on)
     f = h('#d5d6d0'); [T.flatq(m, x - .025, x + .025, y0, y1, z + .012, f) for x in (a + .025, (a + b) / 2, b - .025)]; [T.flatq(m, a, b, y - .025, y + .025, z + .013, f) for y in (y0 + .025, y1 - .025)]
 def ac(m, x, y, z, r):                                                       # an air conditioner far enough away for a plain case
-    c = h('#d8dad4'); m.box((x, y, z), (x + .78, y + .54, z + .30), c, 'xXyYZ'); m.cyl((x + .31, y + .27, z + .302), (x + .31, y + .27, z + .312), .21, .20, c * .82, 12); m.cyl((x + .31, y + .27, z + .312), (x + .31, y + .27, z + .313), .19, .01, h('#394148'), 12); [m.box((x + q, y - .22, z - .02), (x + q + .04, y, z + .26), h('#6b7276'), 'xXZ') for q in (.08, .64)]
-def walkup(K, w, floors, wall, panel, shops, r, g=3.75, f=2.85, near=2, face=None, deep=9., shed=True):
+    c = h('#d8dad4'); m.box((x, y, z), (x + .78, y + .54, z + .30), c, 'xXyYZ'); m.cyl((x + .31, y + .27, z + .302), (x + .31, y + .27, z + .303), .20, .01, h('#4a535a'), 10)
+def walkup(K, w, floors, wall, panel, shops, r, g=3.36, f=2.85, near=2, face=None, deep=9., shed=True):
     """Shops below, homes above. Every family has built its own cage; floors above `near` are simpler."""
     m, F = K.solid, K.wire; n = max(2, round(w / 3.35)); bw = w / n; H = g + floors * f; W, P = h(wall), h(panel); O = m.outline(0, w, -deep, 0, .16, 2)
     with m.of(PLASTER):
@@ -144,7 +154,7 @@ def walkup(K, w, floors, wall, panel, shops, r, g=3.75, f=2.85, near=2, face=Non
         m.band(O, H, [(0, .07), (0, .95), (-.06, 1.0), (-.16, 1.0), (-.20, .95), (-.20, 0)], W * .98)
     for i in range(n):
         x0 = i * bw; s = shops[i % len(shops)] if shops else None
-        if s: shop(K, x0, x0 + bw, 2.72, r=r, wall=wall, **s)
+        if s: shop(K, x0, x0 + bw, 2.42, r=r, wall=wall, **s)
         else: T.flatq(m, x0, x0 + bw, 0, g, .01, W * .9)
         for j in range(floors):
             y = g + j * f; a, b = x0 + bw * .13, x0 + bw * .87; q = r.random(); first = j < near
@@ -155,16 +165,15 @@ def walkup(K, w, floors, wall, panel, shops, r, g=3.75, f=2.85, near=2, face=Non
                 with m.of(SHEET): m.quad((a - .22, y + 2.26, d + .20), (b + .22, y + 2.26, d + .20), (b + .22, y + 2.50, .02), (a - .22, y + 2.50, .02), t); m.quad((a - .22, y + 2.255, d + .20), (a - .22, y + 2.49, .02), (b + .22, y + 2.49, .02), (b + .22, y + 2.255, d + .20), t * .5, lit=False)
                 [m.cyl((x, y + .5, d), (x, y + 2.3, d), .018, .018, h(c), 4) for x in (a - .08, b + .08)]
                 if first and r.random() < .55: pots(m, a, b, y + .53, d - .16, r)
-                if r.random() < (.62 if first else .35): laundry(K, a + .05, b - .05, y + 2.12, d + (.10 if r.random() < .5 else -.18), r)
+                if r.random() < (.85 if first else .35): laundry(K, a + .05, b - .05, y + 2.12, d + (.10 if r.random() < .5 else -.18), r)
                 elif first: [m.box((u, y + .53, .10), (u + .34, y + .53 + v, .40), h(['#b99058', '#8d9aa0', '#c9a24a'][int(v * 10) % 3]), 'xXYZ') for u, v in ((a + .1, .5), (a + .5, .32), (b - .5, .62))]
             elif q < .74:                                                      # flat bars, washing on arms before them
                 bars(F, a, b, y + .84, y + 2.30, .02, .10, '#5c6468')
-                if r.random() < .6: laundry(K, a, b, y + 2.05, .62, r); [m.cyl((x, y + 2.05, 0), (x, y + 2.05, .64), .012, .012, h('#8a9094'), 3) for x in (a + .05, b - .05)]
+                if r.random() < (.8 if first else .5): laundry(K, a, b, y + 2.05, .62, r); [m.cyl((x, y + 2.05, 0), (x, y + 2.05, .64), .012, .012, h('#8a9094'), 3) for x in (a + .05, b - .05)]
             if q > .42:
                 x = b - .72 if r.random() < .5 else a - .1
-                if first and q > .8: T.cooler(E, m, None, x, y + .12, .36)
-                else: ac(m, x, y + .16, .06, r)
-    for x in [.0 + .28, *(bw * np.arange(2, n, 2)), w - .28]: m.cyl((x, 2.8, .10), (x, H, .10), .055, .055, h('#b9b2a2') if x < w / 2 else W * .82, 6); [m.box((x - .09, y, 0), (x + .09, y + .05, .17), h('#7a8084'), 'xXyYZ') for y in np.arange(4.2, H, 2.85)]          # rain pipes
+                ac(m, x, y + .16, .06, r)
+    for x in [.0 + .28, *(bw * np.arange(2, n, 2)), w - .28]: m.cyl((x, 2.5, .10), (x, H, .10), .055, .055, h('#b9b2a2') if x < w / 2 else W * .82, 6)          # rain pipes
     if shed:
         for j in range(max(1, int(w / 7))): a = 1.0 + j * 6.6 + r.uniform(0, 1.2); T.shed(m, a, a + r.uniform(2.6, 3.6), H, 2.0, -5.5, -1.6 - r.uniform(0, 1), h(['#8fa39c', '#b4ada0', '#a08673'][j % 3]), h('#7f9a94'))
         for x in (w * .3, w * .78): m.cyl((x, H + .9, -.9), (x, H + 4.2, -.9), .03, .02, h('#2a2d33'), 4); [m.cyl((x - .6 + v * .12, H + 3.4 + v * .28, -.9), (x + .6 - v * .12, H + 3.4 + v * .28, -.9), .014, .014, h('#2a2d33'), 3) for v in range(3)]
@@ -176,8 +185,7 @@ def tower(K, w, hh, col, stripe, r):                                          # 
         x = i * bw; T.flatq(m, x + .05, x + .55, 0, hh, .03, S)
         for y in np.arange(4.2, hh - 1.5, 2.8):
             a, b = x + .8, x + bw - .25; on = r.random() < .14; T.flatq(m, a, b, y, y + 1.45, .03, np.array([1, .84, .54]) if on else h('#56646c') * r.uniform(.8, 1.15), lit=not on)
-            if r.random() < .55: m.box((a - .08, y - .12, 0), (b + .08, y - .04, .5), h('#a8705a'), 'yYZxX'); m.box((a - .08, y + 1.5, 0), (b + .08, y + 1.6, .55), h(['#a8705a', '#8fa39c', '#b9b3a4'][r.integers(3)]), 'yYZxX')
-            else: m.box((b - .7, y - .55, 0), (b - .05, y - .1, .35), h('#d5d6d1'), 'xXyYZ')
+            if r.random() < .6: q = h(['#a8705a', '#8fa39c', '#b9b3a4'][r.integers(3)]); m.quad((a - .08, y + 1.42, .5), (b + .08, y + 1.42, .5), (b + .08, y + 1.60, .02), (a - .08, y + 1.60, .02), q); T.flatq(m, a - .08, b + .08, y - .16, y - .02, .05, q * .8)
 
 # --------------------------------------------------------------- the school on the left
 def school(K, w=27., floors=4, r=None, motto='勤學樂群', name=('坊眾學校', 'ESCOLA DOS MORADORES')):
@@ -196,7 +204,7 @@ def school(K, w=27., floors=4, r=None, motto='勤學樂群', name=('坊眾學校
     for i in range(n + 1): m.box((x0 + i * bw - .19, 0, -.34), (x0 + i * bw + .19, H, .16), C, 'xXZ', ao=.2)
     with m.of(TILE): m.box((0, 0, -9), (x0, H + 2.6, .55), S * .96, 'xXZ'); m.box((.0, H + 2.6, -9), (x0, H + 2.7, .55), C, 'Y'); m.box((x0, H, -9), (w, H + 1.0, .12), S, 'XYZ')
     m.box((-.08, H + 2.55, -9), (x0 + .08, H + 2.85, .68), C, 'xXyYZ'); m.box((x0 - .1, H + .95, -9), (w + .1, H + 1.1, .22), C, 'XyYZ')
-    p = two(K.sg, motto, '', '#d98f74', '#fff6e2', 140, 504, True, False); hang(K, p, .55, x0 - .55, 3.9, 3.9 + (x0 - 1.1) * 3.6, .57); hang(K, two(K.sg, name[0], name[1], '#efe0c8', '#8c3b2c', 500, 92), x0 + .6, x0 + 5.6, H + .05, H + .95, .135)
+    p = two(K.sg, motto, '', '#d98a70', '#fff6e2', 140, 504, True, False); hang(K, p, .55, x0 - .55, 3.9, 3.9 + (x0 - 1.1) * 3.6, .57); hang(K, two(K.sg, name[0], name[1], '#efe0c8', '#8c3b2c', 500, 92), x0 + .6, x0 + 5.6, H + .05, H + .95, .135)
     [m.box((.62 + i * .98, .55, .55), (1.36 + i * .98, 3.0, .60), G, 'xXyYZ') for i in range(2)]; return H
 
 # --------------------------------------------------------------- the square on the right
@@ -227,7 +235,10 @@ def globe(K, hh=3.4, lit_=True):                                              # 
 def bench(K, w=1.7):                                                          # green slats on iron feet
     m = K.solid; I, G = h('#3a3f45'), h('#4c8a63'); [m.box((x - .03, 0, -.25), (x + .03, .40, .20), I, 'xXzZY') for x in (.18, w - .18)]; [m.box((0, .40, -.22 + i * .15), (w, .435, -.10 + i * .15), G, 'xXyYzZ') for i in range(3)]; [m.box((0, .56 + i * .17, -.30 - i * .03), (w, .68 + i * .17, -.27 - i * .03), G, 'xXyYzZ') for i in range(2)]; [m.box((x - .03, .40, -.33), (x + .03, .86, -.29), I, 'xXzZY') for x in (.18, w - .18)]
 def treebed(K, H=6.2, R=2.8, dense=.7, seed=1, bed=True):                       # a banyan in a square of green iron
-    r = np.random.default_rng(seed); V = K.live; k = len(V.v); T.banyan(E, V, 0, 0, H, R, r, dense); V.tag(k, E.TREE, seed * .37, lambda v: v[:, 1] / 9, (0, 0, 0)); m = K.solid
+    r = np.random.default_rng(seed); V = K.live; k = len(V.v); was, cyl = T.crown, E.Mesh.cyl; T.crown = lambda m, p, g, c, r, n: was(m, p, g, c, r, max(7, n // 2)); E.Mesh.cyl = lambda s, a, b, r0, r1, col, n=8, lit=True: cyl(s, a, b, r0, r1, col, max(3, n * 2 // 3), lit)          # fewer leaves and a plainer trunk; the crowns stay round
+    try: T.banyan(E, V, 0, 0, H, R, r, dense)
+    finally: T.crown, E.Mesh.cyl = was, cyl
+    V.tag(k, E.TREE, seed * .37, lambda v: v[:, 1] / 9, (0, 0, 0)); m = K.solid
     if bed: m.box((-.95, 0, -.95), (.95, .05, .95), h('#4c8a63'), 'xXYzZ'); m.quad((-.7, .055, .7), (.7, .055, .7), (.7, .055, -.7), (-.7, .055, -.7), h('#5a4634'))
 def kiosk(K):                                                                  # orange stand for papers and drinks
     m = K.solid; O, W = h('#e0762c'), h('#f3e6cc'); m.rbox((0, 0, -2.0), (3.0, .95, 0), O, .28, 4, lip=.0); m.rbox((.06, .95, -1.95), (2.94, 2.25, -.35), h('#ffe2a8'), .2, 3, lit=False); m.rbox((-.35, 2.25, -2.3), (3.35, 2.75, .55), O, .42, 5, lip=.10, under=True); m.box((-.05, .92, -.4), (3.05, 1.0, .22), W, 'xXyYZ'); r = K.r
@@ -239,20 +250,25 @@ def cat(K, col='#d98a4a', sit=True):                                            
 def light_pole(K, H=10.5, n=3, arm=1.5):                                         # a floodlight: one round pole, lamps on a cross arm, looks to +z
     m = K.solid; c = h('#8b9a94'); m.box((-.28, 0, -.28), (.28, .30, .28), h('#a49c8d'), 'xXYzZ'); m.cyl((0, .3, 0), (0, H * .5, 0), .13, .11, c, 10); m.cyl((0, H * .5, 0), (0, H, 0), .10, .075, c, 10); m.box((-arm, H - .06, -.05), (arm, H + .05, .05), c, 'xXyYzZ')
     for i in range(n): u = (-1 + 2 * i / (n - 1)) * (arm - .30); m.box((u - .30, H + .05, -.14), (u + .30, H + .58, .10), h('#4c5752'), 'xXyYz'); T.flatq(m, u - .26, u + .26, H + .09, H + .54, .105, h('#fff6d8'), lit=False)
-def terrace(K, w, rows=2, cols=('#d9a441', '#4a8fb8'), up=.42, deep=.85):           # concrete steps to sit on, a painted strip on every seat; front at z = 0
+def terrace(K, w, rows=3, cols=('#d9a441', '#4a8fb8'), up=.42, deep=.80):           # concrete steps, a painted plank on every seat; front at z = 0. The first step is for the feet: from the second on everybody looks over the boards
     m = K.solid
     with m.of(PLASTER):
-        for i in range(rows): m.box((0, 0, -rows * deep), (w, up * (i + 1), -i * deep), h('#b3a892'), 'xXYZ', ao=.15)
-    for i in range(rows):
+        for i in range(rows): m.box((0, 0 if i == 0 else up * i, -(i + 1) * deep), (w, up * (i + 1), -i * deep), h('#b3a892'), 'xXYZ', ao=.15)
+        m.quad((w, 0, -rows * deep), (0, 0, -rows * deep), (0, up * rows, -rows * deep), (w, up * rows, -rows * deep), h('#b3a892'))
+    for i in range(1, rows):
         n = round(w / 1.5); e = w / n
         for j in range(n): c = h(cols[(j // 2 + i) % len(cols)]); m.box((j * e + .04, up * (i + 1), -i * deep - .46), ((j + 1) * e - .04, up * (i + 1) + .03, -i * deep - .05), c, 'xXYZz')
 def pipe_rail(K, w, c='#2f5b49'):                                                # bent green pipe along the kerb, as everywhere in the city
     m = K.solid; c = h(c)
-    for x in np.arange(0, w - 1.3, 1.7): P = [(x, 0, 0), (x, .84, 0), (x + .10, .95, 0), (x + 1.25, .95, 0), (x + 1.35, .84, 0), (x + 1.35, 0, 0)]; [m.cyl(a, b, .03, .03, c, 5) for a, b in zip(P, P[1:])]; m.cyl((x, .45, 0), (x + 1.35, .45, 0), .02, .02, c, 4)
-def scooters(K, n, gap=.78, cols=('#b8433a', '#3b4148', '#d9d5c8', '#3d6f86', '#c9a24a', '#5a7f62')): [E.scooter(K.solid, i * gap, 0, .25 + .05 * (i % 3), h(cols[(i * 5 + n) % len(cols)])) for i in range(n)]
+    for x in np.arange(0, w - 1.3, 1.7): P = [(x, 0, 0), (x, .84, 0), (x + .10, .95, 0), (x + 1.25, .95, 0), (x + 1.35, .84, 0), (x + 1.35, 0, 0)]; [m.cyl(a, b, .042, .042, c, 5) for a, b in zip(P, P[1:])]
+def scooters(K, n, gap=.78, cols=('#b8433a', '#3b4148', '#d9d5c8', '#3d6f86', '#c9a24a', '#5a7f62')): [moped(K.solid, i * gap, 0, .25 + .05 * (i % 3), h(cols[(i * 5 + n) % len(cols)])) for i in range(n)]
 def road(K, x0, x1, z0, z1, into='solid'):                                       # asphalt with a middle line, kerbs of granite
     K.flat(x0, x1, z0, z1, -.03, '#5d5e64', PLASTER, into)
 def traffic(K, z_near, z_far, r):
-    from env_themes import rider
-    V = K.m['live']; rider(E, V, z_near, -1, 5.4, .10, h('#b8433a'), r); rider(E, V, z_near - .4, -1, 5.4, .58, h('#3d6f86'), r); rider(E, V, z_far, 1, 5.0, .35, h('#d8a43a'), r)
+    V = K.m['live']
+    with cheap(): _traffic(K, V, z_near, z_far, r)
+def rider(E, m, z, way, speed, phase, col, r):                                # as env_themes.rider, with the simple body on the simple scooter
+    k = len(m.v); a = np.pi / 2 * way; v, n, (t, _), c, _, _, _ = folk.person(np.random.default_rng(int(r.random() * 1e9)), rider=True); R = np.array([[np.cos(a), 0, np.sin(a)], [0, 1, 0], [-np.sin(a), 0, np.cos(a)]]); moped(m, 0, 0, a, col); m.tri(v @ R.T, n @ R.T, t, c); m.move(k, 0, (0, 0, z)); m.tag(k, E.CROSS, phase, 0., (34, speed * way, .012))
+def _traffic(K, V, z_near, z_far, r):
+    rider(E, V, z_near, -1, 5.4, .10, h('#b8433a'), r); rider(E, V, z_near - .4, -1, 5.4, .58, h('#3d6f86'), r); rider(E, V, z_far, 1, 5.0, .35, h('#d8a43a'), r)
     k = len(V.v); T.taxi(E, V); V.move(k, np.pi, (0, 0, z_near)); V.tag(k, E.CROSS, .30, 0., (60, -7.2, .006)); k = len(V.v); T.bus(E, V); V.move(k, 0, (0, 0, z_far)); V.tag(k, E.CROSS, .20, 0., (95, 6.0, .008))
