@@ -17,7 +17,7 @@ static func hold_point(p: PlayerSim) -> Vector3:
 			o = Vector3(0.10, lerpf(lerpf(h * 0.60, h * 1.03, u), p.reach - 0.20, push), lerpf(0.36, 0.23, u) + 0.05 * sin(PI * minf(u, 1.0)))
 		Act.PUMP:
 			var w := clampf(p.t / float(p.act_len), 0.0, 1.0); var u := smoothstep(0.0, 0.45, w) * smoothstep(1.0, 0.50, w)
-			o = Vector3(0.10, lerpf(h * 0.60, h * 0.92, u), 0.36 + 0.08 * sin(u * PI))         # up to the forehead in a small arc away from the shoulder
+			o = Vector3(0.10, lerpf(h * 0.60, h * 0.86, u), lerpf(0.36, 0.25, u) + 0.04 * sin(u * PI))         # the way of a real shot as far as the forehead: elbows bent, close to the face (CR-048)
 		Act.LAYUP:
 			var u := clampf((p.t - p.info.takeoff + 6) / float(p.info.rel - p.info.takeoff + 6), 0.0, 1.0)
 			var s: float = p.info.side

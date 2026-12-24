@@ -29,6 +29,11 @@ static func of(t: Array, v: float) -> float:
 	for i in range(1, t.size()): if v <= t[i][0]: return lerpf(t[i - 1][1], t[i][1], (v - t[i - 1][0]) / (t[i][0] - t[i - 1][0]))
 	return t[-1][1]
 static func rate(v: float, height: float) -> float: return of(RATE, v) * sqrt(1.80 / height)
+## Who speeds up takes short quick steps from the first one on: a sprinter leaves the blocks at close to four a second (CR-048).
+const START := 3.9
+const DRIVE := 1.0                            # and in a start the knee drives forward: the foot in the air is not left behind with the one that pushes, share of the push
+var quick := 0.0                             # 0 at an even pace, 1 in a hard start
+func pace(v: float, height: float) -> float: return lerpf(rate(v, height), maxf(rate(v, height), START * sqrt(1.80 / height)), quick)
 
 ## Starts from the feet as they stand and gives the phase of the clips that fits: he pushes off with the foot in front while the one behind comes through.
 func begin(l: Vector3, r: Vector3, dir: Vector3, sp: float, floor_y: float, face: float, ah: float) -> float:
@@ -44,7 +49,7 @@ static func _stand(b: Vector3, q: Quaternion, floor_y: float, ah: float) -> Vect
 ## joint, leg: where the thighs hang, how long a straight leg is.
 ## sole, clip: ankles and foot rotations of the clip. pos: the body on the floor. v: its velocity.
 func follow(sole: Array, clip: Array[Quaternion], phase: float, pos: Vector3, v: Vector3, face: float, height: float, ah: float, wide: float, push: Vector3, joint: Array, leg: float, pelvis: Quaternion, dt: float) -> void:
-	var sp := v.length(); var dir := v / maxf(sp, 0.01); var rt := Vector3(-cos(face), 0, sin(face)); var d := of(DUTY, sp); var t := 2.0 / rate(sp, height); var mid := of(MID, sp); var fl := Quaternion(Vector3.UP, face); var brake := -push.dot(dir)
+	var sp := v.length(); var dir := v / maxf(sp, 0.01); var rt := Vector3(-cos(face), 0, sin(face)); var d := of(DUTY, sp); var t := 2.0 / pace(sp, height); var mid := of(MID, sp); var fl := Quaternion(Vector3.UP, face); var brake := -push.dot(dir)
 	for k in 2:
 		var u := fposmod(phase - mid - 0.5 * k + d * 0.5, 1.0) / d; var sg := 1.0 if k == 1 else -1.0          # 0..1 while the foot is down
 		var toe_up := lerpf(-0.22, -0.04, smoothstep(1.5, 4.0, sp)); var touch := fl * Quaternion(Vector3.RIGHT, toe_up)          # a walker comes down on his heel, a runner nearly flat
@@ -68,7 +73,7 @@ func follow(sole: Array, clip: Array[Quaternion], phase: float, pos: Vector3, v:
 		if down[k] or off[k] == Vector3.INF: down[k] = false; var r0: Vector3 = sole[k]; r0.y = pos.y + ah + (r0.y - pos.y - ah) * KICK; off[k] = at[k] - r0; lift[k] = rot[k]; from[k] = minf(u * d, d + 0.85 * (1.0 - d))
 		var w := clampf((u * d - from[k]) / (1.0 - from[k]), 0.0, 1.0); var to := _stand(land, touch, pos.y, ah)
 		var raw: Vector3 = sole[k]; raw.y = pos.y + ah + (raw.y - pos.y - ah) * KICK; var aside := Vector3(-push.x, 0, -push.z); at[k] = raw + aside + ((off[k] as Vector3) - aside) * (1.0 - smoothstep(0.0, 0.65, w)); var th := smoothstep(0.0, 0.92, w); at[k] = Vector3(lerpf(at[k].x, to.x, th), lerpf(at[k].y, to.y, smoothstep(0.0, 1.0, w)), lerpf(at[k].z, to.z, th));          # the leg swings like the clip and then goes to where it will stand, wherever the clip would have put it; all the way as far to the side as the push asks for (CR-047)
-		at[k].y = maxf(at[k].y, pos.y + ah + 0.05 * pow(sin(PI * w), 0.6)); at[k] += rt * sg * 0.045 * height / 1.85 * sin(PI * w)
+		at[k] += dir * maxf(push.dot(dir), 0.0) * DRIVE * pow(sin(PI * w), 2.0); at[k].y = maxf(at[k].y, pos.y + ah + 0.05 * pow(sin(PI * w), 0.6)); at[k] += rt * sg * 0.045 * height / 1.85 * sin(PI * w)
 		var up := (joint[k] as Vector3) - at[k]; var near := leg * TUCK; var out := Vector2(up.x, up.z).length_squared()
 		if up.length_squared() < near * near and up.y > 0.0: at[k].y = maxf(pos.y + ah, joint[k].y - sqrt(maxf(near * near - out, 0.0)))          # it passes under the hip with the knee bent, not with the heel in the back of the thigh
 		var past: Vector3 = at[k] - at[1 - k]; var room := 0.17 * height / 1.85 * smoothstep(0.40, 0.12, absf(past.dot(dir))) - past.dot(rt) * sg          # it swings round the other leg, not through it, also when he turns over the foot he stands on
@@ -79,6 +84,8 @@ func follow(sole: Array, clip: Array[Quaternion], phase: float, pos: Vector3, v:
 		if seen[k] != Vector3.INF: at[k] = pos + (seen[k] as Vector3) + (at[k] - pos - (seen[k] as Vector3)).limit_length((SWING + 1.6 * sp) * dt); at[k].y = maxf(at[k].y, pos.y + ah)
 		seen[k] = at[k] - pos
 		rot[k] = lift[k].slerp(clip[k], smoothstep(0.0, 0.30, w)).slerp(touch, smoothstep(0.65, 1.0, w))
+		var hip: Vector3 = joint[k] - at[k]; var su := hip.normalized().rotated(rt, -acos(clampf(hip.length() / leg, 0.0, 1.0))); var sf := fl * Vector3.BACK; sf = (sf - su * sf.dot(su)).normalized(); var toe_ := rot[k] * Vector3.BACK; var point := atan2(toe_.dot(su), toe_.dot(sf))          # su: up the shin, the knee in front; an ankle stretches 58 degrees and no more (CR-048)
+		if point < -0.98: rot[k] = Quaternion(sf.cross(su).normalized(), -0.98 - point) * rot[k]
 		var o := rot[k] * Vector3(0, -ah, BALL); var h := rot[k] * Vector3(0, -ah, HEEL); at[k].y = maxf(at[k].y, pos.y - minf(o.y, h.y) + 0.004 + 0.065 * pow(maxf(sin(PI * w), 0.0), 0.5))          # the sole stays clear of the floor until it is put down
 
 static func thigh(d: Vector3, leg: float, pelvis: Quaternion) -> float:          # how far behind the pelvis the thigh is when the ankle is at d, seen from the hip joint
