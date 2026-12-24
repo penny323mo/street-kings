@@ -62,7 +62,7 @@ var root_was := Vector3.ZERO                 # his place one picture ago
 func _fresh() -> void:
 	place_l = Vector3.INF; hips_was = Vector3.INF; toes_was = [INF, INF]; toes_up = [0.0, 0.0]; toes_off = [0.0, 0.0]; arm_was = []; hips_ = 0.0; steps = FbStepper.new(); slide = FbSlide.new(); foot = Footwork.new(); fg = FbGait.new(); fg.model = model; gait = fg; fj = FbJoints.new(); joints = fj; plan.clear(); touches.clear(); act_l = -1; act_t0 = -1.0; spec = {}
 	foot_last = [Vector3.INF, Vector3.INF]; foot_pin = [Vector3.INF, Vector3.INF]; foot_off = [Vector3.ZERO, Vector3.ZERO]; foot_was = [Vector3.INF, Vector3.INF]; foot_v = [Vector3.ZERO, Vector3.ZERO]; foot_cool = [0.0, 0.0]; toe_w = [0.0, 0.0]; knee = [Vector3.ZERO, Vector3.ZERO]
-	mw = 0.0; mb = []; out_s = -1.0; bites = false; heavy = false; fooled_l = 0; cw = 0.0; cb = []; stood = 0.0; stood_l = [false, false]          # neither what he felt nor his cheer: a goal that does not count puts everybody back at once, also who sat out
+	mw = 0.0; mb = []; out_s = -1.0; bites = false; heavy = false; fooled_l = 0; cw = 0.0; cb = []; stood = 0.0; stood_l = [false, false]; kept_off = [false, false]          # neither what he felt nor his cheer: a goal that does not count puts everybody back at once, also who sat out
 	key = ""; decay = 0.0; was_move = false; ride = -1.0; air_gap = 0.0; floor_s = 0.0; under = Vector3.ZERO; stretch = Vector3.ZERO; shift = Vector3.ZERO; met = Vector3.ZERO; pw = 0.0; pw0 = 0.0; bv = []; plan_of = -1.0; acc = Vector2.ZERO; acc_t = -1; tip = Vector2.ZERO; tip_v = Vector2.ZERO; vel_s = Vector2.ZERO; face_l = INF; sink = 0.0; sink_v = 0.0; gp[15] = Vector3.ZERO; gp[18] = Vector3.ZERO; hip_seen = model.hip * 0.97
 
 ## What the shared Animator can show without a ball is left to it: stumbling, falling and getting up, celebrating. Its fall is one act of 64 ticks, here it is two.
@@ -573,17 +573,25 @@ func _toes_calm(dt: float) -> void:
 		toes_was[k] = yaw; toes_up[k] = move_toward(toes_up[k], want_up, dt * 0.75)
 		if toes_up[k] > 0.0005: var q := g[f]; _ik(a, gp[f] + Vector3.UP * (toes_up[k] as float), 1.0, Vector3.DOWN); g[f] = q
 ## The runner and the plan keep the shoes out of the ball, but the foot has been turned since: looked at once more as it is drawn. Not for a foot that stands (it would slide) and not at the contact itself.
+var kept_off := [false, false]               # the ball has moved this foot, and it is not back yet where the joints want it
 func _shoes_out(dt: float) -> void:
-	if dt <= 0.0 or pup.act == Act.FALL or plan.on and plan.floor_: return
+	if dt <= 0.0 or pup.act == Act.FALL or plan.on and plan.floor_: kept_off = [false, false]; return
 	for k in 2:
-		var f := 15 if k == 0 else 18; if gp[f].distance_squared_to(ball) > 0.20 or (plan.stands(k) if plan.on else fg.down[k] or not gait.on): continue
-		if absf(now - plan.T) < 0.012 and plan.kick == k if plan.on else fg.hit.get("k", -1) == k and float(fg.hit.left) < 0.012: continue
+		var f := 15 if k == 0 else 18; var a: int = L_LEG if k == 0 else R_LEG; var stands_: bool = plan.stands(k) if plan.on else fg.down[k] or not gait.on
+		if absf(now - plan.T) < 0.012 and plan.kick == k if plan.on else fg.hit.get("k", -1) == k and float(fg.hit.left) < 0.012: kept_off[k] = false; continue
 		var to := gp[f]
-		if plan.on and k == plan.kick and now > plan.T and now < plan.T + 0.25 and not spec.has("roll"): to = FbFoot.behind(model, k, to, g[f], ball, c_d)
-		elif not plan.on and fg.after.get("k", -1) == k: to = FbFoot.behind(model, k, to, g[f], ball, fg.after.d)
-		to = FbFoot.out(model, k, to, g[f], ball, place_l.y); if to.distance_squared_to(gp[f]) < 1e-6: continue
-		if foot_was[k] != Vector3.INF: var from := (foot_was[k] as Vector3) + place_l - root_was; to = from + (to - from).limit_length(maxf(dt * LEG_SWING, gp[f].distance_to(from)))
-		var q := g[f]; var down_ := to.y < gp[f].y - 0.002; _ik(L_LEG if k == 0 else R_LEG, to, 1.0, Vector3.DOWN); g[f] = q; if down_ and not pup.air: _level(k, place_l.y)
+		if not stands_ and to.distance_squared_to(ball) <= 0.20:
+			if plan.on and k == plan.kick and now > plan.T and now < plan.T + 0.25 and not spec.has("roll"): to = FbFoot.behind(model, k, to, g[f], ball, c_d)
+			elif not plan.on and fg.after.get("k", -1) == k: to = FbFoot.behind(model, k, to, g[f], ball, fg.after.d)
+			to = FbFoot.out(model, k, to, g[f], ball, place_l.y)
+		var from := (foot_was[k] as Vector3) + place_l - root_was if foot_was[k] != Vector3.INF else to
+		if to.distance_squared_to(gp[f]) >= 1e-6: to = from + (to - from).limit_length(dt * (LEG_SWING + 1.5 * pup.vel.length()) if kept_off[k] else maxf(dt * LEG_SWING, gp[f].distance_to(from))); kept_off[k] = true
+		elif not kept_off[k]: continue
+		else:          # the ball has let go of it: it goes back as fast as a leg does, not in one picture
+			var most := dt * (LEG_SWING + 1.5 * pup.vel.length()); var go := to - from
+			if go.length() <= most: kept_off[k] = false; continue
+			to = from + go.normalized() * most; to.y = maxf(to.y, place_l.y + model.ankle + 0.035)
+		var q := g[f]; var down_ := to.y < gp[f].y - 0.002; _ik(a, to, 1.0, Vector3.DOWN); g[f] = q; if down_ and not pup.air: _level(k, place_l.y)
 func _write(dt: float) -> void:
 	_arms_calm(dt); _toes_calm(dt)
 	if plan.on and dt > 0.0:          # the legs have been kept apart since the plan was made: still no foot faster than a leg can swing
