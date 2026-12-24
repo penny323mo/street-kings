@@ -6,7 +6,7 @@ const K := FbIntent.PassKind
 
 # ---- the man on the ball ----
 static func ball(ai: FbAI, m: FbSim, q: FbAI.Mind, p: FbPlayer, it: FbIntent) -> void:
-	for o in m.players: if o.id == ai.human and o.calling > 57 and o.team == p.team and q.plan.k in ["drive", "hold"]: q.next = mini(q.next, m.tick + 5)          # somebody shouts for it
+	for o in m.players: if o.id == ai.human and o.calling > 57 and o.team == p.team and (q.plan.k in ["drive", "hold"] or q.plan.k == "shoot" and m.tick < q.plan.go and q.plan.p < 0.6): q.next = mini(q.next, m.tick + 5); if q.plan.k == "shoot": q.plan.to_tick = mini(q.plan.to_tick, m.tick + 5)          # somebody shouts for it
 	if not q.plan.k in ["drive", "shoot", "pass", "hold"] or m.tick >= q.next and q.plan.k in ["drive", "hold", "none"] or m.tick >= q.plan.get("to_tick", 0): decide(ai, m, q, p)
 	act(ai, m, q, p, it)
 
@@ -27,7 +27,7 @@ static func decide(ai: FbAI, m: FbSim, q: FbAI.Mind, p: FbPlayer) -> void:
 	var fresh: bool = m.tick - m.began < 240
 	if m.direct < 0 and at.distance_to(goal) < 13.0:
 		var pw := clampf(0.22 + at.distance_to(goal) * 0.040, 0.28, 0.75); var c := FbAI.chance(m, p, at + p.vel * 0.3, pw, q.err * 0.3, 0.18 + pw * 0.5); var v: float = c.p * 1.05 + 0.05 * taste.shoot + (0.05 if late else 0.0)
-		if fresh and (c.p < 0.5 or q.level < 3 and (near < 2.5 or at.distance_to(goal) > 9.0)): v = -1.0          # nobody shoots straight from a kick-off unless the way is really open
+		if fresh and (c.p < 0.75 or at.distance_to(goal) > 6.0 or q.level < 3 and near < 2.5): v = -1.0          # nobody shoots straight from a kick-off unless the way is really open
 		opts.append([v, {"k": "shoot", "aim": c.aim + Vector2(0, rng_n(ai) * float(L.aim)), "go": m.tick + maxi(int(pw * FbKick.FULL), 6), "to_tick": m.tick + maxi(int(pw * FbKick.FULL), 6) + 30, "curl": 0.0, "p": c.p, "run": at.distance_to(goal) > 3.5 and near > 0.9}])
 	# pass
 	for o in m.players:
@@ -37,8 +37,9 @@ static func decide(ai: FbAI, m: FbSim, q: FbAI.Mind, p: FbPlayer) -> void:
 			if l < 2.2 or l > 15.0 or kind == K.LOFTED and l < 5.0 or kind == K.THROUGH and (o.vel.x * FbPitch.ahead(t) < 1.2): continue
 			var lane := FbKick.lane(m, t, at + q.err * 0.2, to, kind == K.LOFTED); if kind == K.GROUND: lane = maxf(lane, 0.85 if lane < 0.5 and not FbKick.bank(m, p, at, to, Vector2.ZERO).is_empty() else 0.0)
 			var free := FbAI.room(m, t, to); var sure := lane * clampf(0.35 + free * 0.32, 0.0, 1.0) * lerpf(0.72, 0.97, p.r.passing) * (0.72 if kind == K.LOFTED else 1.0)
-			var v := sure * (FbAI.value(t, to) * lerpf(0.75, 1.25, clampf(free / 3.0, 0.0, 1.0))) - (1.0 - sure) * (0.08 + own * 0.35 + FbAI.value(1 - t, at) * 0.6) - 0.012
-			v += 0.03 * float(taste["pass"]) + (0.05 if near < 1.5 else 0.0) + ((0.30 * sure if o.calling > 0 else 0.04 * clampf(free - 1.0, 0.0, 2.0)) if o.id == ai.human else (0.02 if o.calling > 0 else 0.0)) - (0.05 if m.tick - ai.minds[o.id].gave < 50 and to.x * FbPitch.ahead(t) < at.x * FbPitch.ahead(t) else 0.0)
+			var v := sure * (FbAI.value(t, to) * lerpf(0.75, 1.25, clampf(free / 3.0, 0.0, 1.0))) - (1.0 - sure) * (0.08 + own * 0.35 + FbAI.value(1 - t, at) * 0.6 + (0.5 if fresh else 0.0)) - 0.012
+			v += 0.03 * float(taste["pass"]) + (0.05 if near < 1.5 else 0.0) + ((0.60 * sure * clampf(free, 0.3, 1.0) if o.calling > 0 else 0.04 * clampf(free - 1.0, 0.0, 2.0)) if o.id == ai.human else (0.02 if o.calling > 0 else 0.0)) - (0.05 if m.tick - ai.minds[o.id].gave < 50 and to.x * FbPitch.ahead(t) < at.x * FbPitch.ahead(t) else 0.0)
+			if m.direct == p.id: v += 0.05 * float((to.x - at.x) * FbPitch.ahead(t) < -1.0)          # a kick-off goes back to somebody who has room
 			if at.distance_to(goal) < 9.0: v += 0.35 * FbAI.chance(m, o, to, 0.5).p * sure          # a team-mate with an open goal
 			opts.append([v, {"k": "pass", "to": o.id, "kind": kind, "dir": (to - at).normalized(), "go": m.tick + (3 if l < 6.0 else 10), "to_tick": m.tick + 34}])
 	# run with it

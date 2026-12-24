@@ -49,6 +49,7 @@ func think(m: FbSim, intents: Array, skip := []) -> void:
 		for q in minds: if not q.id in skip: intents[q.id].clear(); q.plan = {"k": "none"}; if m.phase == FbSim.Phase.GOAL: _after_goal(m, q, m.players[q.id], intents[q.id])
 		side = -1; return
 	_read(m)
+	var opening := m.tick - m.began < OPENING; if m.tick == m.began + 1: for q in minds: q.sees = m.starts          # whose kick-off it is needs no noticing
 	for q in minds:
 		var p := m.players[q.id]
 		if q.id in skip: continue
@@ -59,6 +60,7 @@ func think(m: FbSim, intents: Array, skip := []) -> void:
 		if p.act in [A.FALL, A.GETUP, A.STUMBLE, A.SLIDE]: continue
 		if m.owner == p.id: FbAttack.ball(self, m, q, p, it)
 		elif m.owner < 0 and _mine(m, p): FbAttack.meet(self, m, q, p, it)
+		elif opening and _keeper(m, p): FbDefence.play(self, m, q, p, it, true)
 		elif q.sees == p.team: FbAttack.support(self, m, q, p, it)
 		else: FbDefence.play(self, m, q, p, it)
 
@@ -80,6 +82,13 @@ static func ticks_to_ball(m: FbSim, p: FbPlayer) -> int:
 		var s := (k + 1) * FbPitch.TICK; var far := (Vector2(b.x, b.z) - p.pos - p.vel * minf(s, 0.5) * 0.7).length()
 		if far < 0.55 + minf(0.42 * p.acc * s * s, p.vmax * 0.92 * s): return k
 	return 120
+
+const OPENING := 270                         # ticks after a kick-off in which each side keeps a man between the ball and its goal, whoever has the ball
+## The man for that: the deepest of his side whom no person steers.
+func _keeper(m: FbSim, p: FbPlayer) -> bool:
+	var own := FbPitch.own(p.team); var best := INF; var who := -1
+	for o in m.players: if o.team == p.team and o.out <= 0 and o.id != human and o.id != m.owner: var d := o.pos.distance_to(own); if d < best: best = d; who = o.id
+	return who == p.id
 
 func _jobs(m: FbSim, t: int) -> void:
 	var men := m.players.filter(func(p: FbPlayer) -> bool: return p.team == t and p.out <= 0); var old: Dictionary = roles[t]; var out := {}

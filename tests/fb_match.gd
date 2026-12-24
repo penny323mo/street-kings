@@ -8,7 +8,7 @@ func _init() -> void: _go.call_deferred()
 func _go() -> void:
 	var a := {"matches": 10, "seed": 1, "level": 3, "level2": -1, "v": 0, "json": 0}
 	for x in OS.get_cmdline_user_args(): var k := x.split("="); if k.size() == 2: a[k[0]] = int(k[1])
-	var tot := {}; var why := {}; var wins := [0, 0]; var goals := []; var unfinished := 0; var ticks := 0; var stall := 0; var chase := 0; var live := 0; var camp := []; var pass_runs := []; var from_off := 0; var by := {}; var spread := []; var speed := 0.0; var home_goal := {}; var kinds := {}; var ms := 0; var sides := [0, 0]
+	var tot := {}; var why := {}; var wins := [0, 0]; var goals := []; var unfinished := 0; var ticks := 0; var stall := 0; var chase := 0; var live := 0; var camp := []; var pass_runs := []; var from_off := 0; var by := {}; var spread := []; var speed := 0.0; var home_goal := {}; var kinds := {}; var ms := 0; var sides := [0, 0]; var over := 0
 	for g in a.matches:
 		var r := RandomNumberGenerator.new(); r.seed = a.seed * 1000 + g; var ids := range(6)
 		for i in range(5, 0, -1): var j := r.randi() % (i + 1); var t: int = ids[i]; ids[i] = ids[j]; ids[j] = t
@@ -30,7 +30,7 @@ func _go() -> void:
 			for e in m.events:
 				var k: String = e.type; if e.has("ok"): k += "+" if e.ok else "-"
 				tot[k] = tot.get(k, 0) + 1
-				if e.type == "KICKOFF": ko = m.tick; run = 0
+				if e.type == "KICKOFF": ko = m.tick; run = 0; for p in m.players: over += int(p.pos.x * FbPitch.ahead(p.team) > 0.05)
 				if e.type == "SHOT": kinds[A.keys()[e.kind]] = kinds.get(A.keys()[e.kind], 0) + 1
 				if e.type == "GOAL": from_off += int(m.tick - ko < 240)
 				if e.type == "PASS": var t: int = m.players[e.id].team; run = run + 1 if t == run_team else 1; run_team = t; if run > 6: pass_runs.append(run)
@@ -56,6 +56,7 @@ func _go() -> void:
 	ok(sum / n >= 4.0 and sum / n <= 9.0, "4 to 9 goals a match", "%.1f, from %d to %d" % [sum / n, goals[0], goals[-1]])
 	ok(camp.is_empty() or camp[-1] < 0.40, "nobody stands within 3 m of his goal for 40% of the defending", "most %.0f%%" % (100.0 * camp[-1] if camp.size() else 0.0))
 	ok(from_off < maxf(sum * 0.15, 1.0), "goals within 4 s of a kick-off are rare", "%d of %d" % [from_off, int(sum)])
+	ok(over == 0, "at the whistle everybody is in his own half", "%d men over the line" % over)
 	ok(pass_runs.is_empty() or pass_runs.max() <= 14, "no endless passing", "longest run without a shot %d" % (pass_runs.max() if pass_runs.size() else 6))
 	ok(speed < 1.12, "nobody is faster than his rating allows", "%.2f of the top speed" % speed)
 	print("fb_match: %d failed" % bad); quit(1 if bad else 0)
