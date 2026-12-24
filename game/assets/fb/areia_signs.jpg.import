@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://ccqw4bs1wil3n"
-path="res://.godot/imported/sun_areia.png-a9066c451b0401f5eb202e14bc560982.ctex"
+uid="uid://bu4a72uvopfkh"
+path="res://.godot/imported/areia_signs.jpg-4d4902f3dd43946212f8389397fc2354.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/fb/sun_areia.png"
-dest_files=["res://.godot/imported/sun_areia.png-a9066c451b0401f5eb202e14bc560982.ctex"]
+source_file="res://assets/fb/areia_signs.jpg"
+dest_files=["res://.godot/imported/areia_signs.jpg-4d4902f3dd43946212f8389397fc2354.ctex"]
 
 [params]
 

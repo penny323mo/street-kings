@@ -5,7 +5,7 @@ from PIL import Image, ImageDraw, ImageFont, ImageFilter
 import env as E
 from tapseac import flatq
 D = os.path.dirname(os.path.abspath(__file__)); OUT = D + '/../../game/assets/fb/'; h = E.hexc; L = np.pi / 2
-PLAIN, PLASTER, LEAVES, SHEET, TILE = range(5)                       # channels of detail_<id>.png: SHEET and TILE take the places of timber and clay in a district that has none
+PLAIN, PLASTER, LEAVES, SHEET, TILE = range(5)                       # channels of detail.png: SHEET and TILE take the places of timber and clay in a district that has none
 def measures():
     t = open(D + '/../../game/fb/sim/fb_pitch.gd', encoding='utf8').read(); return {k: float(v) for k, v in re.findall(r'^const (HALF_L|HALF_W|GOAL_W|GOAL_H|GOAL_D|POST|BOARD_H|CAGE_H|R) := ([\d.]+)', t, re.M)}
 M = measures(); HL, HW, GW, GH, GD, BH, CH = (M[k] for k in ('HALF_L', 'HALF_W', 'GOAL_W', 'GOAL_H', 'GOAL_D', 'BOARD_H', 'CAGE_H'))
@@ -25,16 +25,46 @@ def cable(F, a, b, r=.012, col=(.10, .11, .13), sag=.0, n=1):         # a wire t
     for i in range(n): p, q = at(i / n), at((i + 1) / n); wire(F, p - [0, w, 0], q - [0, w, 0], q + [0, w, 0], p + [0, w, 0], col, LINE, [(r, -w), (r, -w), (r, w), (r, w)])
 
 def write(id_, surf, sg, spots, note=None):
-    os.makedirs(OUT, exist_ok=True); E.write('../fb/' + id_, surf, sg, spots); p = OUT + id_ + '.stg'; H, b = E.load(p); H['pitch'] = M; H.update(note or {}); E.save(p, H, b)
+    os.makedirs(OUT, exist_ok=True); a = np.asarray(sg.im)[..., 3]; used = min(2048, int(np.ceil((np.argwhere(a.any(1)).max() + 1) / 64) * 64)); surf['signs']['uv'] = surf['signs']['uv'] * [1, 2048 / used]; E.write('../fb/' + id_, surf, sg, spots); os.remove(OUT + id_ + '_signs.png'); q = OUT + id_ + '_signs.jpg'; sg.im.crop((0, 0, 1024, used)).convert('RGB').save(q, quality=86); print('signs', used, 'lines', os.path.getsize(q) // 1024, 'KB'); p = OUT + id_ + '.stg'; H, b = E.load(p); H['pitch'] = M; H.update(note or {}); E.save(p, H, b)
+def cull(id_, pics): E.cull('../fb/' + id_, pics)
 def light(base): return dict(sun=E.SUN, glow=.2, shutters=[h('#2f5c48')], arcade=[(.98, .74, .40)], **base)
-def detail(id_, sheet=True):                                          # as materials.py: light and dark round a middle grey, 3 m wide, no seam
+def detail():                                                         # one for all pitches. As materials.py: light and dark round a middle grey, 3 m wide, no seam
     import materials as Q
     N = Q.N; y, x = np.mgrid[0:N, 0:N] / N; g = np.random.default_rng(5); n = 30; tone = g.normal(0, 1, (n, n)); u, v = x * n % 1, y * n % 1; joint = np.minimum(np.minimum(u, 1 - u), np.minimum(v, 1 - v))
     tiles = Q.norm(tone[(y * n).astype(int), (x * n).astype(int)] * .30 - (joint < .07) * 1.5 + Q.noise(1.2) * .35, .10); u = x * 24 % 1; corr = Q.norm(np.sin(2 * np.pi * u) * .8 + Q.noise(1.4, .2, 1.) * .5 - (np.abs((y * 2 + .02) % 1) < .012) * 1.5, .15)
-    a = np.stack([Q.plaster(), Q.leaves(), corr, tiles], -1); a = (a * 255).round().astype('u1'); a[..., 3] = np.maximum(a[..., 3], 1); im = Image.fromarray(a); im.save(OUT + f'detail_{id_}.png'); print('detail', os.path.getsize(OUT + f'detail_{id_}.png') // 1024, 'KB')
+    a = np.stack([Q.plaster(), Q.leaves(), corr, tiles], -1); a = (a * 255).round().astype('u1'); a[..., 3] = np.maximum(a[..., 3], 1); im = Image.merge('RGBA', [Image.fromarray(a[..., k]).resize((256, 256), Image.LANCZOS) for k in range(4)]); im.save(OUT + 'detail.png', optimize=True); print('detail', os.path.getsize(OUT + 'detail.png') // 1024, 'KB')
 
 # --------------------------------------------------------------- the crowd: folk.py as it is, with what it lacks since the players' shirts got a hem (CR-036). It must not write into assets/env, which belongs to the basketball courts
 import folk
+NEAR_, FAR_ = 900, 460                                               # triangles for a neighbour, and on the two lower picture levels: the pitch is larger than a basketball court and they stand farther away
+def thin(f, t, want):
+    """Takes edges out of a body until want triangles are left, the cheapest first (quadric error). The engine's simplifier stops at every seam of the cloth; here points in one place count as one.
+    Faces are dear, and so is an edge between two bones: a knee that vanishes in the straight leg would be missing in the bent one."""
+    import heapq
+    _, W_ = np.unique(np.round(f.v * 5000).astype(int), axis=0, return_inverse=True); W_ = W_.ravel(); n = W_.max() + 1; at = np.zeros((n, 3)); at[W_] = f.v; w = np.zeros((n, f.w.shape[1])); w[W_] = f.w; dear = np.ones(n); np.maximum.at(dear, W_, np.where(f.kind == 3, 5., 1.))
+    T_ = {i: list(q) for i, q in enumerate(t.tolist()) if len({W_[k] for k in q}) == 3}; use = [set() for _ in range(n)]; Q = np.zeros((n, 4, 4)); corners = {}
+    for i, q in T_.items():
+        P = [W_[k] for k in q]; a, b, c = at[P]; x = np.cross(b - a, c - a); l = np.linalg.norm(x); x = x / max(l, 1e-12); e = np.append(x, -x @ a); K = np.outer(e, e) * l
+        for v, k in zip(P, q): use[v].add(i); Q[v] += K; corners.setdefault(v, set()).add(k)
+    age = [0] * n; H = []
+    def offer(u, v):                                                  # u goes to v
+        e = np.append(at[v], 1); d = np.linalg.norm(at[u] - at[v]); heapq.heappush(H, (float((e @ (Q[u] + Q[v]) @ e) * dear[u] + (d * d * .0004 + d ** 3 * .004) * (1 + 14 * np.abs(w[u] - w[v]).sum()) * dear[u]), u, v, age[u], age[v]))
+    ring = lambda u: {W_[k] for i in use[u] for k in T_[i]} - {u}
+    for u in range(n): [offer(u, v) for v in ring(u)]
+    while len(T_) > want and H:
+        _, u, v, a, b = heapq.heappop(H)
+        if a != age[u] or b != age[v] or not use[u]: continue
+        moved = [i for i in use[u] if v not in [W_[k] for k in T_[i]]]; fine = True
+        for i in moved:                                               # nothing may turn over
+            P = at[[W_[k] for k in T_[i]]]; N = at[[v if W_[k] == u else W_[k] for k in T_[i]]]; x, y = np.cross(P[1] - P[0], P[2] - P[0]), np.cross(N[1] - N[0], N[2] - N[0])
+            if x @ y < .25 * np.linalg.norm(x) * np.linalg.norm(y) or np.linalg.norm(y) < 1e-9: fine = False; break
+        if not fine: continue
+        for i in list(use[u]):
+            if i not in moved: [use[W_[k]].discard(i) for k in T_[i]]; del T_[i]; continue
+            q = T_[i]; j = next(k for k in range(3) if W_[q[k]] == u); o = q[j]; q[j] = min(corners[v], key=lambda k: (f.kind[k] != f.kind[o]) * 9 + (f.nm[k] != f.nm[o]) * 3 + 1 - f.n[k] @ f.n[o] + np.abs(f.uv[k] - f.uv[o]).sum() * 2); use[v].add(i)
+        use[u] = set(); Q[v] += Q[u]; age[v] += 1; age[u] += 1
+        for r in ring(v): offer(v, r); offer(r, v)
+    return np.array(list(T_.values()), 'i4')
 def _cast():
     if folk.CAST: return folk.CAST
     import subprocess, tempfile
@@ -42,7 +72,11 @@ def _cast():
     T_ = os.path.join(tempfile.gettempdir(), f'fbfolk{os.getpid()}'); G = os.environ.get('GODOT', D + '/../../../tools/godot/Godot.app/Contents/MacOS/Godot'); C = folk.cast()
     for f in C.values():                                                  # hems have the colour of their cloth and no print, the stripe on a shoe that of the shoe
         for k, kind in (('trim', 1), ('trim2', 2), ('mark', 5)): m = f.nm == k; f.kind[m] = kind; f.nm[m] = ''; f.uv[m] = (.012, .012)
+    for f in C.values(): f.parts = [(b, b, nb, max(4, nb // 2)) for _, b, _, nb in f.parts]
     folk.store(C, T_ + '.bin'); r = subprocess.run([G, '--headless', '--path', D + '/../../game', '-s', '../tools/pipeline/lod.gd', '--', T_ + '.bin', T_ + '.lod'], capture_output=True, text=True, timeout=120); assert os.path.exists(T_ + '.lod') and 'lod:' in r.stdout, r.stdout + r.stderr
-    folk.load_lods(C, T_ + '.lod'); os.remove(T_ + '.bin'); os.remove(T_ + '.lod'); a = np.asarray(folk.atlas(C)).astype(int); b = np.asarray(Image.open(D + '/../../game/assets/env/folk.png').convert('RGBA')).astype(int)
+    folk.load_lods(C, T_ + '.lod')
+    for f in C.values(): near = folk.short(f, thin(f, f.lod[0], NEAR_), .45); f.lod = [folk.facing(f, near), folk.facing(f, folk.short(f, thin(f, near, FAR_), .5))]
+    print('people', [tuple(len(t) for t in f.lod) for f in C.values()][:6]); os.remove(T_ + '.bin'); os.remove(T_ + '.lod'); a = np.asarray(folk.atlas(C)).astype(int); b = np.asarray(Image.open(D + '/../../game/assets/env/folk.png').convert('RGBA')).astype(int)
     assert a.shape == b.shape and np.abs(a - b).mean() < 1.5, f'folk.png is not the picture of these people any more: {a.shape} {b.shape} {np.abs(a - b).mean() if a.shape == b.shape else 0}'; folk.CAST.update(C); return folk.CAST
 folk.ready = _cast
+if __name__ == '__main__': detail()

@@ -33,22 +33,22 @@ def sunlight(name, wear, trees=0, wire=.20, reach=9.):                       # r
         post = np.clip((.045 - q) / e + .5, 0, 1) * (y < CH) * .6; rail = np.clip((.045 - np.abs(y - CH)) / e + .5, 0, 1) * .34; b = np.maximum(b, np.max([w, net, post, rail], 0) * on * (d < reach))
     b = b * ((ax < HL + GD) & ((ax < HL) | (np.abs(zz) < go)) & (az < HW)); b = 1 - np.clip(b, 0, 1)
     if trees: q = np.exp(-((xx - 13.6) / 3.0) ** 2 - ((zz - 8.2) / 2.6) ** 2); lf = np.clip((noise(SH, 1.25, trees, 24) * .42 + q * 2.6 - 1.15) / .22, 0, 1); b *= 1 - soft(Image.fromarray((lf * 255).astype('u1')), 1.8) * .85          # leaves let it through in spots
-    im = Image.fromarray((np.clip(np.stack([b, wear, 0 * b], -1), 0, 1) * 255).astype('u1')).resize((1024, H // 2), Image.LANCZOS); im.save(OUT + f'sun_{name}.png'); print('sun', name, os.path.getsize(OUT + f'sun_{name}.png') // 1024, 'KB')
+    im = Image.fromarray((np.clip(np.stack([b, wear, 0 * b], -1), 0, 1) * 255).astype('u1')).resize((1024, H // 2), Image.LANCZOS); im.save(OUT + f'sun_{name}.jpg', quality=72, subsampling=0); print('sun', name, os.path.getsize(OUT + f'sun_{name}.jpg') // 1024, 'KB')
 def layers(paint, stack, wear, edge=.35):                            # stack: [(threshold, colour field)] from the top down; every layer has a thickness, so its rim catches a little light
     a = paint; lvl = np.zeros(SH, 'f4')
     for t, w, c in stack: m = step(wear, t, t + w)[..., None]; a = a * (1 - m) + c * m; lvl += m[..., 0]
     g = np.roll(lvl, 1, 0) + np.roll(lvl, 1, 1) - 2 * lvl; return a * (1 + np.clip(g, -.5, .5) * edge * .5)[..., None]
 def solid(c, seed, k=.03): return rgb(c) * (1 + noise(SH, 1.4, seed) * k)[..., None]
-def finish(a, name, q=90):
+def finish(a, name, q=82):
     im = Image.fromarray(np.clip(a, 0, 255).astype('u1')); im.save(OUT + f'floor_{name}.jpg', quality=q); print('floor', name, im.size, os.path.getsize(OUT + f'floor_{name}.jpg') // 1024, 'KB'); return im
 
 def areia():
     """Green ground, a yellow band along the boards, blue before the goals: the paints of the public grounds of Iao Hon and Areia Preta, over the red and the pale green of earlier years."""
     f = feet(); band = np.minimum(HL - ax, HW - az); inside = band > 0
-    top = solid('#3f8a5c', 1); top = np.where((band < .62)[..., None], solid('#d99a3e', 3), top); top = np.where((dee(xx, zz) < 0)[..., None], solid('#3a72ad', 2), top)
+    top = solid('#3f8a5c', 1); top = np.where((band < .62)[..., None], solid('#d99a3e', 3), top); top = np.where(((dee(xx, zz) < 0) | (np.hypot(xx, zz) < 3.0))[..., None], solid('#3a72ad', 2), top)
     # paint that was mixed by hand: two coats that do not quite match, rolled in lanes 2.6 m wide
     lane = np.sin(np.floor((xx + 40) / 2.6) * 12.9898) * .5; top = top * (1 + lane * .030 + noise(SH, 1.1, 4) * .022)[..., None]
-    old = solid('#7fae86', 5); old = np.where((dee(xx, zz) < 0)[..., None], solid('#7d9cb8', 6), old); red = solid('#a0705a', 7); stone = solid('#a49c8d', 8, .05)
+    old = solid('#7fae86', 5); old = np.where(((dee(xx, zz) < 0) | (np.hypot(xx, zz) < 3.0))[..., None], solid('#7d9cb8', 6), old); red = solid('#a0705a', 7); stone = solid('#a49c8d', 8, .05)
     # the ground served basketball and badminton too: what is left of those lines, under the last coat
     ghost = draw(lambda d, P, k: ([d.arc([*P(s * 9.6 - 5.2, -5.2), *P(s * 9.6 + 5.2, 5.2)], *((90, 270) if s > 0 else (-90, 90)), fill=255, width=int(.06 * k)) for s in (-1, 1)], [d.rectangle([*P(*p), *P(*q)], outline=255, width=int(.05 * k)) for p, q in (((-6.7, -3.05), (6.7, 3.05)), ((-6.7, -2.59), (6.7, 2.59)))]), 2, .8)
     top = top * (1 - ghost[..., None] * .075) + rgb('#d8cf9a') * ghost[..., None] * .075
@@ -56,8 +56,8 @@ def areia():
     a = a * (1 - f[..., None] * .10) + np.array([150, 148, 138], 'f4') * f[..., None] * .10          # and the bright dust of a place where people play every day
     # repairs: a trench from the left goal to the gutter, squares of a newer green that nobody matched, one bare patch waiting for its paint
     tr = draw(lambda d, P, k: d.polygon([P(-9.8, -HW), P(-9.15, -HW), P(-5.35, HW), P(-6.0, HW)], fill=255)); a = a * (1 - tr[..., None] * .6) + solid('#37805c', 11, .05) * tr[..., None] * .6; rim = np.clip(np.abs(np.gradient(tr)[1]) * 3, 0, 1); a *= 1 - rim[..., None] * .22
-    for x, z, w_, d_, c, o in ((5.3, -4.6, 2.3, 1.5, '#4f9a62', .85), (-2.7, 3.9, 1.5, 1.9, '#347a55', .85), (8.1, 4.4, 1.2, .9, '#8d897f', .80), (2.0, -6.2, 1.7, .8, '#3a8468', .8)):
-        m = draw(lambda d, P, k: d.rounded_rectangle([*P(x, z), *P(x + w_, z + d_)], .05 * k, fill=255)); g = np.hypot(*np.gradient(m)); a = a * (1 - m[..., None] * o) + solid(c, int(x * 10 + 50), .05) * m[..., None] * o; a *= 1 - np.clip(g * 1.6, 0, 1)[..., None] * .30
+    for x, z, w_, d_, c, o in ((5.3, -5.2, 2.3, 1.3, '#4a9562', .75), (-5.0, 4.6, 1.5, 1.2, '#3c8259', .7), (8.1, 4.4, 1.2, .9, '#8d897f', .80), (2.0, -6.2, 1.7, .8, '#3a8468', .8)):
+        m = draw(lambda d, P, k: d.rounded_rectangle([*P(x, z), *P(x + w_, z + d_)], .05 * k, fill=255)); g = np.hypot(*np.gradient(m)); a = a * (1 - m[..., None] * o) + solid(c, int(x * 10 + 50), .05) * m[..., None] * o; a *= 1 - np.clip(g * 1.6, 0, 1)[..., None] * .17
     a *= 1 - cracks(12, 6, lambda x, z: abs(x) < HL - .2 and abs(z) < HW - .2)[..., None] * .34; a *= 1 - scuffs(13, 170)[..., None] * .42
     # the gutter along the far boards and the dirt that rain carries there
     gut = (np.abs(zz + HW - .22) < .11) & (ax < HL); slot = (np.sin(xx * 2 * np.pi / .16) > .1) & (np.abs(zz + HW - .22) < .075); a = np.where(gut[..., None], solid('#6d706b', 14), a); a = np.where((slot & gut)[..., None], a * .42, a); wet = np.exp(-((zz + HW - .3) / .55) ** 2) * inside * step(noise(SH, 1.5, 15, 1, .35), -.6, .9); a *= 1 - wet[..., None] * .20
