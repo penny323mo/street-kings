@@ -6,7 +6,7 @@ var i := 0
 var count := 0
 var moved := 0.0
 var done_t := -1.0
-const STEPS := [{"id": "move", "n": 1}, {"id": "sprint", "n": 1}, {"id": "shot", "n": 3}, {"id": "move2", "n": 2}, {"id": "layup", "n": 1}, {"id": "dunk", "n": 1}, {"id": "pass", "n": 1}, {"id": "ult", "n": 1}]      # words: step.<id>_<device> in text.gd
+const STEPS := [{"id": "move", "n": 1}, {"id": "sprint", "n": 1}, {"id": "fake", "n": 1}, {"id": "shot", "n": 3}, {"id": "move2", "n": 2}, {"id": "layup", "n": 1}, {"id": "dunk", "n": 1}, {"id": "pass", "n": 1}, {"id": "ult", "n": 1}]      # words: step.<id>_<device> in text.gd
 func setup(m: Main) -> void: main = m; m.run.happened.connect(_on); _show()
 func _show() -> void:
 	var s: Dictionary = STEPS[i]; var t := Tx.s("step." + s.id + "_" + main.input.device)
@@ -19,6 +19,7 @@ func _on(e: Dictionary) -> void:
 	if e.who != 0: return
 	var id: String = STEPS[i].id
 	if e.type == "SHOT" and id == "shot" and main.run.sim.players[0].act == PlayerSim.Act.SHOT: _hit()
+	elif e.type == "PUMP" and id == "fake": _hit()
 	elif e.type == "MOVE" and id == "move2": _hit()
 	elif e.type == "DRIVE" and id == "layup": _hit()
 	elif e.type == "DUNK" and id == "dunk" or e.type == "ULT" and id == "ult": _hit()
