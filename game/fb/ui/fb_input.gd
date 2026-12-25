@@ -29,6 +29,8 @@ static func role(s: FbSim, i: int) -> String:
 	return "loose" if s.players[i].pos.distance_to(FbPitch.flat(s.ball.pos)) < 3.0 else ("mate" if s.last_touch >= 0 and s.players[s.last_touch].team == t else "def")
 
 const FLICK := 4.0                           # units of the screen
+const FAKE := 7.0                            # further, so that a thumb that only slips a little still shoots (CR-075)
+var faked := false                           # once for each time SHOOT is pressed
 var last_pass := FbIntent.PassKind.GROUND
 func fill(it: FbIntent) -> void:
 	var m := Vector2(float(down("right")) - float(down("left")), float(down("down")) - float(down("up"))); var j := Vector2(Input.get_joy_axis(0, JOY_AXIS_LEFT_X), Input.get_joy_axis(0, JOY_AXIS_LEFT_Y))
@@ -53,5 +55,8 @@ func fill(it: FbIntent) -> void:
 		if T and touch.gone.has("shoot"): d = touch.gone.shoot
 		var r := Vector2(Input.get_joy_axis(0, JOY_AXIS_RIGHT_X), Input.get_joy_axis(0, JOY_AXIS_RIGHT_Y)); if r.length() > 0.4: d = r * 8.0
 		it.chip = d.y < -FLICK and absf(d.x) < absf(d.y) or down("lob"); it.curl = clampf(d.x / 10.0, -1.0, 1.0) if absf(d.x) > FLICK else 0.0
+		if T and (touch.on("shoot") or touch.gone.has("shoot")):          # down while the bar fills: he only shows the shot. The same thumb cannot press SKILL as well
+			if not faked and sim.players[me].charge > 0.0 and d.y > FAKE and absf(d.x) < d.y * 0.6: faked = true; it.skill = FbIntent.Skill.AUTO
+		if not (T and touch.on("shoot")): faked = false
 		if q.has("skill") or T and touch.fresh.has("skill") and mode == "ball": it.skill = FbIntent.Skill.AUTO
 	q.clear(); if T: touch.fresh.clear(); touch.gone.clear()

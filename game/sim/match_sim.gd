@@ -67,6 +67,7 @@ var hype := [0.0, 0.0]                  # momentum of the two teams, 0..100 (Hyp
 var fire := [0, 0]                      # ticks a team still is on fire
 var recent := [[], []]                  # the last plays of each team
 var broke := {}                         # attacker id -> tick at which he broke the ankles of a man
+var faked := {}                         # attacker id -> tick of his last fake that nobody has fallen for yet
 var house := ""                         # rule of the day, Hype.HOUSE
 
 func setup(home: Array, away: Array, seed_: int, opts := {}) -> void:

@@ -57,12 +57,17 @@ func build(id: String, outline := true) -> CharModel:
 	body_mat.set_shader_parameter("kit", kit); mesh.set_surface_override_material(0, body_mat); mesh.set_surface_override_material(1, face_mat); face_mat.set_shader_parameter("cast", 0.0)
 	Wear.put(self, w); return self
 
-## Team kit (CR-052): 0 light, 1 dark red. Cut, print and number stay his own; so do skin, hair, face and shoes.
+## Team kit (CR-052): 0 light, 1 dark. Cut, print and number stay his own; so do hair, face and shoes.
 const TEAM_KIT := ["home", "away"]
 func dress(team: int) -> void: body_mat.set_shader_parameter("atlas", load("res://assets/chars/%s_%s.png" % [head.id, TEAM_KIT[team]])); body_mat.set_shader_parameter("kit", Vector3(0, 1, 1))
+## The other side has no colour at all, from the hair to the shoes (CR-076): who plays with you is told from who plays against you by the whole figure, also where only an arm shows behind somebody.
+func grey(on: bool) -> void:
+	for m: ShaderMaterial in [body_mat, face_mat]: m.set_shader_parameter("grey", float(on))
+	Wear.follow(self)
 ## Only against somebody: alone on the court everybody wears his own.
-static func dress_teams(chars: Array[CharModel], players: Array) -> void:
-	if players.any(func(p: Object) -> bool: return p.team != players[0].team): for i in chars.size(): chars[i].dress(players[i].team)
+## human: the player who is steered, or -1 when nobody is (a match behind the title): there is no other side then, and both keep their colours.
+static func dress_teams(chars: Array[CharModel], players: Array, human := -1) -> void:
+	if players.any(func(p: Object) -> bool: return p.team != players[0].team): for i in chars.size(): chars[i].dress(players[i].team); chars[i].grey(human >= 0 and players[i].team != players[human].team)
 ## The light of the place on the edge of the body (the menu keeps the quiet one).
 func rim(c: Color, k: float) -> void:
 	for m: ShaderMaterial in [body_mat, face_mat]: if m: m.set_shader_parameter("rim_col", c); m.set_shader_parameter("rim_amount", k * (0.5 if m == face_mat else 1.0))

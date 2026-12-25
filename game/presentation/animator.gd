@@ -793,6 +793,7 @@ func _arms(m: MatchSim, p: PlayerSim, pos: Vector3, face: float, ball: Vector3, 
 			var ln := c - gp[a]; f = f.lerp(ln.normalized(), smoothstep(0.72, 0.98, ln.length() / (rest[a + 1].length() + rest[a + 2].length() + 0.05)))
 		if not has and claim <= 0.1 and (free or p.stance or p.screening or p.hands_up or p.act in [Act.BLOCK, Act.REBOUND, Act.LAND, Act.STEAL] and (sg != poke or p.act != Act.STEAL)):          # arms that hold a place beside the body lean with it
 			var about := gp[a] if free else gp[0]; var lk := lq.slerp(Quaternion.IDENTITY, 0.7) if free else lq; c = about + lk * (c - about); n = lk * n; f = lk * f
+		if p.act == Act.STEAL and not has: c = _clear_of(c, gp[a], fw, 0.30 * hs)          # the lunge brings the shoulder over the ball, and the arm folded up against it (KI-91)
 		if lowered and spent > 0.0: var e := smoothstep(0.0, 1.0, spent); w = lerpf(w, 0.8, e); c = c.lerp(pos + fw * 0.42 + rt * 0.36 * sg + Vector3.UP * p.data.height * 0.74, e); n = n.normalized().lerp((fw * 0.5 + Vector3.DOWN).normalized(), e); f = f.lerp((fw + Vector3.UP * 0.4 + rt * sg * 0.3).normalized(), e)
 		n = n.normalized()
 		if p.act in [Act.LAYUP, Act.DUNK] and has and ik_w[k] > 0.5:                 # the hand rolls round the ball to its new place, about 8 ticks for a quarter turn
@@ -846,6 +847,11 @@ func _poke(p: PlayerSim, sg: float, pos: Vector3, fw: Vector3, rt: Vector3, ball
 	var a := clampf(atan2(d.dot(rt), d.dot(fw)), -1.0, 1.0); var way := fw * cos(a) + rt * sin(a); var n := (way * 0.45 + Vector3.UP * 0.55 - rt * sg * 0.55).normalized()
 	var at := pos + way * clampf(d.length(), 0.30, 0.95) + Vector3.UP * y - n * R; var low: Vector3 = pos + fw * 0.26 + rt * sg * 0.44 + Vector3.UP * p.data.height * 0.40
 	return [low.lerp(at, out) + (Vector3.UP * 0.20 - rt * sg * 0.34 - way * 0.06) * on, n, (way + Vector3.UP * 0.10).normalized()]
+
+## A place for a hand that is no nearer to the shoulder than an arm folds: a nearer one moves ahead of it and down.
+static func _clear_of(c: Vector3, sh: Vector3, fw: Vector3, near: float) -> Vector3:
+	var d := (fw * 0.90 + Vector3.DOWN * 0.45).normalized(); var v := c - sh; var ahead := v.dot(d); var off := (v - d * ahead).length()
+	return c if off >= near else c + d * maxf(sqrt(near * near - off * off) - ahead, 0.0)
 
 ## Hands on the ball before a pass leaves them: [weight, palm, fingers] (CR-028 F4).
 func _pass_hand(p: PlayerSim, k: int, sg: float, fw: Vector3, rt: Vector3) -> Array:

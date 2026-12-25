@@ -1,6 +1,6 @@
 extends SceneTree
 ## Football inside the real application: menu, choice, match, pause, end, result, again, and from the map. godot --headless --path game -s ../tests/fb_flow.gd ; exit 1 on failure.
-## F1 the way through. F2 basketball afterwards is untouched. F3 the buttons fit the situation and lead to the right wishes. F4 a football match on the map counts for the journey.
+## F7 a fake shot with one thumb. F1 the way through. F2 basketball afterwards is untouched. F3 the buttons fit the situation and lead to the right wishes. F4 a football match on the map counts for the journey.
 var main: Main
 var fails := 0
 var done := 0
@@ -24,6 +24,30 @@ func play_out(mine := false) -> void:
 	r.tick(); ok(r.sim.phase == FbSim.Phase.OVER, "F1 the match ends", str(n)); main.fb.over_t = 4.1; await frames(); ok(main.screens.current == "fb_results", "F1 results appear", main.screens.current)
 func finger(b: String, down: bool, id := -3) -> void:
 	var e := InputEventScreenTouch.new(); e.index = id; e.pressed = down; e.position = main.fb.touch.spots()[b][0]; main.fb.touch._input(e)
+## The thumb on that button has moved by d units and is still there, or lets go there.
+func slide(b: String, d: Vector2, up := false, id := -3) -> void:
+	var at: Vector2 = main.fb.touch.spots()[b][0] + d * main.fb.touch.unit(); var e: InputEvent
+	if up: var t := InputEventScreenTouch.new(); t.index = id; t.pressed = false; t.position = at; e = t
+	else: var g := InputEventScreenDrag.new(); g.index = id; g.position = at; e = g
+	main.fb.touch._input(e)
+## F7 a fake shot with one thumb (CR-075): SHOOT held, then down. it: what the game gets for one tick.
+func _fake(it: FbIntent) -> void:
+	var s := main.fb.run.sim; var p := s.players[0]; var f := main.fb.input; var N := FbIntent.Skill.NONE
+	s.owner = 0; p.charge = 0.0; finger("shoot", true); it.clear(); f.fill(it); slide("shoot", Vector2(0, 8)); it.clear(); f.fill(it); ok(it.skill == N, "F7 nothing to fake before the bar fills")
+	p.charge = 0.4; slide("shoot", Vector2(0, 5)); it.clear(); f.fill(it); ok(it.skill == N and it.shoot, "F7 a thumb that slips a little still shoots")
+	slide("shoot", Vector2(7, 8)); it.clear(); f.fill(it); ok(it.skill == N, "F7 sideways and down is a bent shot, not a fake"); slide("shoot", Vector2(1, 8)); it.clear(); f.fill(it); ok(it.skill == FbIntent.Skill.AUTO, "F7 down is a fake")
+	it.clear(); f.fill(it); ok(it.skill == N, "F7 once"); slide("shoot", Vector2(1, 8), true); it.clear(); f.fill(it); ok(it.skill == N and not it.shoot, "F7 letting go adds nothing")
+	finger("shoot", true); it.clear(); f.fill(it); slide("shoot", Vector2(0, 9), true); it.clear(); f.fill(it); ok(it.skill == FbIntent.Skill.AUTO and not it.shoot, "F7 down and off the glass within one picture"); it.clear(); f.fill(it); p.charge = 0.0
+	# in the rules: the body shows a shot, the ball stays
+	var m := FbSim.new(); m.setup([FbRoster.by_id("lok")], [FbRoster.by_id("mika")], 5, {"free": true, "first": 0}); var its: Array[FbIntent] = []; var seen := []
+	for q in m.players: its.append(FbIntent.new())
+	while not m.live(): m.step(its)
+	m.circle = -1; m.direct = -1; var a := m.players[0]; a.pos = Vector2(2, 0); a.vel = Vector2.ZERO; a.face = FbPitch.yaw(Vector2.RIGHT); a.look = a.face; m.players[1].pos = Vector2(9, 5)
+	m.ball.place(a.pos + a.fwd() * 0.45 + a.right() * 0.13); m.ball.vel = Vector3.ZERO; m.owner = 0; m.last_touch = 0; a.touched = m.tick - 20; m.fresh()
+	for i in 90:
+		its[0].clear(); its[0].move = Vector2.RIGHT * 0.6; its[0].shoot = i < 16; its[0].skill = FbIntent.Skill.AUTO if i == 12 else N; m.events.clear(); m.step(its)
+		for e: Dictionary in m.events: if e.type in ["SHOT", "SKILL"]: seen.append([e.type, e.get("skill", -1)])
+	ok(seen == [["SKILL", FbIntent.Skill.FAKE_SHOT]], "F7 he shows a shot and keeps the ball", str(seen))
 func _look() -> void:
 	main.screens.go("fb_chars"); await frames(); await press(Tx.s("wear.title")); var there: String = main.screens.current; main.screens.back(); await frames(); ok(there == "wear" and main.screens.current == "fb_chars", "F5 the accessories open from football and lead back there (CR-059)", "%s, %s" % [there, main.screens.current])
 	main.screens.go("chars"); await frames(); await press(Tx.s("wear.title")); main.screens.back(); await frames(); ok(main.screens.current == "chars", "F5 and from basketball back to basketball", main.screens.current)
@@ -40,7 +64,7 @@ func _go() -> void:
 	finger("skill", true); finger("skill", false); it.clear(); main.fb.input.fill(it); ok(it.skill == FbIntent.Skill.AUTO, "F3 SKILL")
 	s.owner = 4; finger("shoot", true); it.clear(); main.fb.input.fill(it); ok(T.mode == "def" and it.tackle and not it.shoot, "F3 the same button tackles without the ball"); it.clear(); main.fb.input.fill(it); ok(not it.tackle, "F3 one press, one tackle"); finger("shoot", false); finger("pass", true); it.clear(); main.fb.input.fill(it); ok(it.slide and not it.pass_ball, "F3 PASS slides"); finger("pass", false); finger("skill", true); it.clear(); main.fb.input.fill(it); it.clear(); main.fb.input.fill(it); ok(it.shield, "F3 SKILL held is jockeying"); finger("skill", false)
 	s.owner = 1; finger("pass", true); it.clear(); main.fb.input.fill(it); ok(T.mode == "mate" and it.pass_ball, "F3 off the ball it calls"); finger("pass", false); T.let_go()
-	s.owner = -1; main.fb.run.set_physics_process(true); await play_out(); await press(FbText.s("again")); ok(main.fb != null and main.fb.run.sim.score == [0, 0], "F1 again from the start"); main.pause(); await frames(1); main.leave(); await frames(); ok(main.fb == null and main.demo and main.screens.current == "menu", "F1 out of the pause menu")
+	_fake(it); T.let_go(); s.owner = -1; main.fb.run.set_physics_process(true); await play_out(); await press(FbText.s("again")); ok(main.fb != null and main.fb.run.sim.score == [0, 0], "F1 again from the start"); main.pause(); await frames(1); main.leave(); await frames(); ok(main.fb == null and main.demo and main.screens.current == "menu", "F1 out of the pause menu")
 	main.screens.quick(); await frames(); ok(main.fb == null and main.run != null and main.hud.visible, "F2 a basketball match afterwards"); ok(Engine.time_scale == 1.0, "F2 at the ordinary speed"); main.to_menu(); await frames()
 	var c := Journey.cfg(Journey.of(SaveGame.data.world, "lok"), "areia", "football"); ok(c.pitch == "areia" and Places.built("areia", "football"), "F4 the ground is built"); main.start_match(c); await frames(); ok(main.fb != null, "F4 the map starts a football match"); await play_out(); ok(Journey.rep(SaveGame.data.world.by.lok, "areia") > 0, "F4 it brings reputation", str(SaveGame.data.world)); await press(Tx.s("res.map")); ok(main.map != null and main.map.who == "lok", "F4 back to the map")
 	await _league(); print("fb_flow: %d checks, %d failed" % [done, fails]); _wipe(); quit(int(fails > 0))
