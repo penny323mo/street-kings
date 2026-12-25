@@ -1,8 +1,8 @@
 #!/bin/sh
 # Every automatic check, independent parts side by side. usage: tests/all.sh [--long]   --long adds planted defects, the AI ladder, line-up balance and a 1200-match soak (about 35 minutes more).
-# Exit 1 when any part fails. Logs: ../builds/test-logs/
+# Exit 1 when any part fails. Logs: ../builds/test-logs/ . SK_BUILDS: another place for the logs and for the web build under test (the football test version has its own).
 cd "$(dirname "$0")/.." || exit 2
-G="${GODOT:-$PWD/../tools/godot/Godot.app/Contents/MacOS/Godot}"; L="$PWD/../builds/test-logs"; T="$(command -v timeout)"; mkdir -p "$L"; rm -f "$L"/*.log "$L"/*.rc
+G="${GODOT:-$PWD/../tools/godot/Godot.app/Contents/MacOS/Godot}"; B="${SK_BUILDS:-$PWD/../builds}"; export SITE="$B/site"; L="$B/test-logs"; T="$(command -v timeout)"; mkdir -p "$L"; rm -f "$L"/*.log "$L"/*.rc
 # at most 14 at a time: with everything started at once the long simulations ran out of their 170 s although nothing was wrong with them
 # a test that stops on a script error would wait for ever: ten minutes, then it has failed. Godot ends with 0 when a test cannot even be read, so the log is looked at too
 part() { n=$1; shift; while [ "$(jobs -r | wc -l)" -ge 14 ]; do sleep 0.2; done; ( ${T:+$T 600} "$@" >"$L/$n.log" 2>&1; r=$?; grep -qE "^SCRIPT ERROR|Parse Error" "$L/$n.log" && r=3; echo $r >"$L/$n.rc" ) & }
@@ -82,11 +82,11 @@ part away "$G" --headless --path game -s ../tests/away_tags.gd
 part assets python3 tests/assets.py
 part docs python3 tests/docs.py
 for n in 1 2 3; do part sim$n python3 tests/sim_stats.py matches=120 jobs=4 n=$n seed=$((n * 31)); done
-[ -d ../builds/site/b ] && part web node tests/web.mjs
+[ -d "$SITE/b" ] && part web node tests/web.mjs
 wait
 # measures how smoothly the bar moves: on its own, or it measures the other tests
-[ -d ../builds/site/b ] && part loader node tests/loader.mjs
-[ -d ../builds/site/b ] && part packs python3 tests/packs.py
+[ -d "$SITE/b" ] && part loader node tests/loader.mjs
+[ -d "$SITE/b" ] && part packs python3 tests/packs.py
 wait
 if [ "$1" = "--long" ]; then
   part mutants python3 tests/mutants.py; wait; part accept_big python3 tests/accept.py; wait; part ladder python3 tests/ai_ladder.py matches=1600; wait; part ladder11 python3 tests/ai_ladder.py matches=1600 near target=11; wait; part acceptai python3 tests/accept_ai.py matches=1400; wait; part balance python3 tests/balance.py matches=350; wait

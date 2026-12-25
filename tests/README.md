@@ -1,6 +1,6 @@
 # 測試
 
-一個指令跑全部：`tests/all.sh`（約 80 秒）。發行前：`tests/all.sh --long`（約 40 分鐘）。任何失敗都以非 0 結束；紀錄在 `../builds/test-logs/`。
+一個指令跑全部：`tests/all.sh`（約 80 秒）。發行前：`tests/all.sh --long`（約 40 分鐘）。任何失敗都以非 0 結束；紀錄在 `../builds/test-logs/`。設定 `SK_BUILDS` 後，紀錄和受測的網頁版改用該資料夾（足球試玩版用 `../builds/football-kits`），兩邊可以分開測試。
 
 | 檔案 | 內容 |
 |---|---|
