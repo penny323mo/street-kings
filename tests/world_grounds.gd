@@ -77,7 +77,10 @@ func _plan() -> void:
 	for c: Array in Street.new(where).rnd: if c[3] > 0.45 and e._inside(Vector2(c[0], c[1])) and not within(S, c[0] - c[2] - 0.1, c[1] - c[2] - 0.1, c[0] + c[2] + 0.1, c[1] + c[2] + 0.1): air.append(c)
 	ok(air.is_empty(), "nothing is seen where something is in the way: %s" % [air.slice(0, 10)])
 	for q: Vector2 in people: if e._inside(q): ok(not st.free_at(q, 0.1), "he walks through somebody at %s" % q)
+const HIDDEN := 18                         # pictures at a stretch, 0.3 s: longer he is never behind anything (EASE-07)
+var covered := 0                           # pictures in which he would be hidden if nothing gave way
 func _walk() -> void:
+	var row := 0; var longest := 0; var there := ""; var dear := 0
 	await make(Journey.fresh("lok")); var p := e.me(); var st := e.street; var n := 0; var in_wall := 0; var out := 0; var blind := 0; var inside := 0; var close_ := 0; var stuck := 0; var leap := 0.0; var cam_leap := 0.0; var worst := ""; var jump := ""; var wall := Vector2.ZERO; var A: Array = st.plan.area; var F := flood(p.pos, false).keys(); var low := 0
 	for part in 40:
 		if part % 4 == 0: var s: Vector2 = Vector2(F[rng.randi() % F.size()]) * STEP; e._stand(s, 0.0, rng.randf() * TAU)
@@ -89,11 +92,15 @@ func _walk() -> void:
 			for q: Array in st.box: if q[6] and c.x > q[0] and c.x < q[2] and c.z > q[1] and c.z < q[3] and c.y < q[5]: inside += 1; worst = "in %s" % [q]
 			for q: Array in st.thick: if Vector2(c.x - q[0], c.z - q[1]).length() < q[2] * 0.8 and c.y < 4.0: inside += 1; worst = "in the trunk %s" % [q]
 			low += int(c.y < 0.2); close_ += int(c.distance_to(o) < 1.6); if cp != Vector3.INF and i > 30 and cp.distance_to(c) > cam_leap: cam_leap = cp.distance_to(c); jump = "from %s to %s, he %s" % [cp, c, p.pos]
+			var at := e.view.chars[0].position; row = row + 1 if i > 0 and e.peep.hides(c, at, true) else 0; covered += int(e.peep.hides(c, at, false)); if e.peep.open <= 0.0 and e.peep.warm == 0 and e.peep.mats.any(func(m: ShaderMaterial) -> bool: return not m.shader in e.peep.plain): dear += 1
+			if row > longest: longest = row; there = "%s from %s" % [p.pos, c]
 			cp = c
 		var stood := p.pos; var best := 0.0
 		for a in 8: e._stand(stood, 0.0, 0.0); go(0.7, Vector2.from_angle(TAU * a / 8.0), false); best = maxf(best, p.pos.distance_to(stood))
 		if best < 0.9: stuck += 1; worst += " stuck at %s" % stood
 		e._stand(stood, 0.0, e.view.yaw)
+	ok(longest <= HIDDEN, "he is hidden for %d pictures at a stretch, at %s" % [longest, there]); ok(dear == 0, "%d pictures with the shader that leaves out dots although nothing covers him" % dear)
+	var was_ := e.peep; e.queue_free(); await frames(2); e = null; ok(was_.mats.size() > 1 and range(was_.mats.size()).all(func(i: int) -> bool: return was_.mats[i].shader == was_.plain[i]), "a match would get the shaders of the walk")
 	ok(in_wall == 0 and out == 0, "in %d ticks %d times in a wall (%s), %d times outside" % [n, in_wall, wall, out]); ok(leap < 0.16, "he jumped %.2f m in a tick" % leap); ok(stuck == 0, "%d of 40 places hold him fast %s" % [stuck, worst]); ok(blind == 0 and inside == 0 and low == 0, "the camera: %d times behind a wall, %d in something, %d in the ground, of %d; %s" % [blind, inside, low, n, worst]); ok(close_ == 0, "%d frames with the camera nearer than 1.6 m" % close_); ok(cam_leap < 0.9, "the camera jumps %.2f m in a frame %s" % [cam_leap, jump])
 const AGAIN := {"areia": [6, 9], "saivan": [5]}          # ways on which the camera once jumped along the end of a wall and went through a pier (CR-073)
 func _again() -> void: for s: int in AGAIN.get(where, []): rng.seed = s; seed(s); await _walk()
@@ -196,4 +203,5 @@ func _all() -> void:
 		where = id; ok(Places.has(id) and Places.has_street(id), "the map does not know that one can walk there"); if OS.has_environment("PART"): await call("_" + OS.get_environment("PART")); continue          # one part alone, and SEED for other ways through it, while one works at it
 		await _plan(); await _walk(); await _again(); await _ask(); await _talk(); await _lens(); await _ball(); print("%s: %d checks, %d failed so far" % [id, good + bad, bad])
 	if only.is_empty() or "tapseac" in only: where = "tapseac"; await _lens(); await _talk()          # the rest of Tap Seac has world_street and world_walk
-	where = ""; ok(Wx.missing.is_empty(), "no text for %s" % [Wx.missing.keys()]); print("world_grounds: %d checks, %d failed" % [good + bad, bad]); quit(1 if bad else 0)
+	where = ""; if only.is_empty() and not OS.has_environment("PART"): ok(covered > 100, "only %d pictures in which anything would have covered him: these ways say nothing about it" % covered)
+	ok(Wx.missing.is_empty(), "no text for %s" % [Wx.missing.keys()]); print("world_grounds: %d checks, %d failed" % [good + bad, bad]); quit(1 if bad else 0)
