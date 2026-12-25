@@ -167,7 +167,7 @@ const TABLE := {
 	"story.greet_1": ["我每日來跟水上那座觀音像打招呼。今日腳痛，走不過去。你到海邊幫我看看她，好嗎？", "Every day I come to greet the statue on the water. My foot hurts today. Would you go to the edge and look at her for me?"],
 	"story.greet_2": ["（她站在海中間，水在她腳下發亮。你也跟她點了點頭。）", "(She stands in the middle of the sea, and the water shines at her feet. You nod to her as well.)"],
 	"story.greet_3": ["還在？當然在。多謝你，我的腳好像也好了一點。", "Still there? Of course she is. Thank you. Even my foot feels a little better."],
-	"story.wind_1": ["我在海邊跑，去是頂風，回來也是頂風。你看看那邊的白帆，風到底怎樣吹？", "I run along the water. The wind is in my face going out, and in my face coming back. Look at the white sail over there: how does it really blow?"],
+	"story.wind_1": ["我在海邊跑，去是頂風，回來也是頂風。你看看那邊的白帆，風到底怎樣吹？", "I run into the wind going out, and into the wind coming back. Look at the white sail over there: how does it really blow?"],
 	"story.wind_2": ["（白帆拉得很直，左邊在動，右邊也在動。兩邊都有風。）", "(The white sail is pulled tight. It moves on the left, and it moves on the right. There is wind from both sides.)"],
 	"story.wind_3": ["兩邊都有風？那就不是我跑得慢。好，再跑一圈！", "Wind from both sides? Then it is not me being slow. Good. One more lap!"],
 	"story.slide_1": ["哥哥說，滑梯沒有人才輪到我。我不夠高，看不見。你到欄杆幫我看看？", "My brother says it is my turn when the slide is free. I am too small to see over. Can you look from the fence for me?"],
