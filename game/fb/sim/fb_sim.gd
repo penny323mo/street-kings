@@ -246,7 +246,8 @@ func _off_body(p: FbPlayer, v: float) -> void:
 	fresh(); var by := last_touch
 	if v < 0.6: return          # it only brushes him
 	if owner >= 0 and owner != p.id: var o := players[owner]; o.next_touch = {}; o.spot = {}; if ball.flat().distance_to(o.pos) > 0.9: owner = -1
-	if not shot.is_empty() and shot.by == by and players[by].team != p.team and tick - shot.tick < 70:
+	if not shot.is_empty() and shot.by == by and players[by].team != p.team and tick - shot.tick < 70 and not p.id in shot.get("met", []):          # once for each man: a ball that is jammed between two bodies hits them many times in one step
+		shot["met"] = shot.get("met", []) + [p.id]
 		p.stats.blocks += 1; FbUlt.gain(p, 9.0); emit("BLOCK", p.id, {"v": v})
 		if shot.on and absf(ball.pos.x - FbPitch.own(p.team).x) < 1.6: p.stats.clears += 1; emit("CLEAR", p.id)
 	if not passing.is_empty(): passing = {}
