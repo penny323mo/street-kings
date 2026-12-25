@@ -75,7 +75,7 @@ func setup(who_: String, place_: String, spawn := "", progress := {}) -> Explore
 	for l: FbLod in view.lods: if l.shade != null: l.shade.mesh = _one(view.chars[0].head.id, l.shade.mesh)
 	_far_hoop()
 	hoop_casts = view.hoop.find_children("*", "MeshInstance3D", true, false).filter(func(m: MeshInstance3D) -> bool: return m.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_ON); if d.fit != "own": view.chars[0].body_mat.set_shader_parameter("kit", Journey.kit(d))          # the outfit he has earned; in a match he wears the kit of his team
-	thin.add([scene.people] as Array[ShaderMaterial]); _crew(); _overlay(); var by := came if street.plan.spawn.has(came) else ""; came = ""; if by != "": spawn = by; fade = 1.0; d.at = place; if scene is GroundScene: (scene as GroundScene).bring(place)
+	thin.add([scene.people] as Array[ShaderMaterial]); thin.add(scene.skins); _crew(); _overlay(); var by := came if street.plan.spawn.has(came) else ""; came = ""; if by != "": spawn = by; fade = 1.0; d.at = place; if scene is GroundScene: (scene as GroundScene).bring(place)
 	var s: Dictionary = d.street.get(place, {}); if spawn != "" or s.is_empty() or not restore(s): var a: Array = street.plan.spawn.get(spawn, street.plan.spawn[""]); _stand(Vector2(a[0], a[1]), a[2], a[2])
 	for g: Dictionary in gangs + kings: _gang_step(g, 0.0)
 	device = "touch" if DisplayServer.is_touchscreen_available() or Main.inst != null and Main.inst.input.device == "touch" else ""; if Main.inst != null: Main.inst.sound.bind(run)
@@ -212,6 +212,7 @@ func _stroll() -> void:
 	run._snap(); var m := run.sim; var p := me(); m.tick += 1; p.was = p.pos; var v := wish(); var l := v.length(); var go := ground(v)
 	p.intent.clear(); p.intent.sprint = l > 1.3; p.stance = false; p.hands_up = false; var top := p.top_speed(false); var pace := 0.0 if l < 0.12 else lerpf(1.0, 1.9, l / 0.6) if l < 0.6 else lerpf(1.9, top, clampf((l - 0.6) / 0.36, 0.0, 1.0))
 	p.motor(go.normalized() * pace, Court.yaw(go) if l > 0.12 else _face_at_rest(p), 10.0); var q := street.push(p.pos, BODY)
+	if q != p.pos and not street.free_at(q, BODY - 0.01) and street.free_at(p.was, BODY - 0.01): q = p.was          # between two things that leave less room than he needs: no further
 	if q != p.pos: var n := (q - p.pos).normalized(); p.pos = q; p.vel -= n * minf(p.vel.dot(n), 0.0)          # along the wall he keeps his speed, into it he has none
 	if m.ball.vel.length() > 0.03 or m.ball.pos.y > Court.R + 0.02 or Court.flat(m.ball.pos).distance_to(p.pos) < 1.0: _roll()
 func _face_at_rest(p: PlayerSim) -> float:
@@ -219,7 +220,7 @@ func _face_at_rest(p: PlayerSim) -> float:
 	if talking != "": return Court.yaw(_mate() - p.pos)
 	return Court.yaw(middle(_nearest().men) - p.pos) if _crew_far() < 2.2 else p.face
 ## Where the one stands he talks to.
-func _mate() -> Vector2: return scene.locals[talking].p if talking != "king" else kings[0].men[0].p.pos
+func _mate() -> Vector2: return Vector2(target.x, target.z) if talking == "look" else scene.locals[talking].p if talking != "king" else kings[0].men[0].p.pos
 ## The ball lies about, rolls on, and goes where his feet send it.
 func _roll() -> void:
 	var m := run.sim; m._loose_physics(); if m.ball.pos.y < Court.R + 0.02: m.ball.vel *= 0.985          # it comes to rest near him
@@ -261,7 +262,8 @@ func near() -> Dictionary:
 	if hoops and b.y < 1.2 and EDGE.has_point(p.pos): L.append([Court.flat(b).distance_to(p.pos) + 0.7, {"word": Wx.s("street.take"), "icon": "basketball", "do": take}])
 	var g := _nearest(); if not g.is_empty(): L.append([g.far, {"word": Wx.s("street.game"), "icon": g.sport, "do": ask.bind(g.sport)}])
 	for k: Dictionary in kings: L.append([k.far, {"word": Wx.s("street.king"), "icon": "crown", "do": meet_king.bind(k)}])
-	for k: String in scene.locals: L.append([(scene.locals[k].p as Vector2).distance_to(p.pos) + (0.2 if k != "cat" else 0.9), {"word": Wx.s("street.pet" if k == "cat" else "street.talk"), "icon": "talk", "do": talk.bind(k)}])
+	for k: String in scene.locals: if Folk.sees(scene.locals[k], p.pos) and not street.between(Vector3(p.pos.x, 1.2, p.pos.y), Vector3(scene.locals[k].p.x, 1.2, scene.locals[k].p.y)): L.append([(scene.locals[k].p as Vector2).distance_to(p.pos) + (0.2 if k != "cat" else 0.9), {"word": Wx.s("street.pet" if k == "cat" else "street.talk"), "icon": "talk", "do": talk.bind(k)}])
+	for s: Dictionary in Journey.looks(d, place): L.append([spot(s.id).at.distance_to(p.pos) + 0.7, {"word": Wx.s("street.look"), "icon": "eye", "do": look.bind(s)}])
 	var bus: Array = street.plan.get("bus", []); if not bus.is_empty(): L.append([Vector2(bus[0], bus[1]).distance_to(p.pos) + 0.5, {"word": Wx.s("street.bus" if not street.plan.get("stairs", false) else "street.down"), "icon": "bus", "do": ride}])
 	L = L.filter(func(q: Array) -> bool: return q[0] < 2.6); L.sort_custom(func(x: Array, y: Array) -> bool: return x[0] < y[0]); return L[0][1] if not L.is_empty() else {}
 func act() -> void: var n := near(); if not n.is_empty(): Wx.ping("ui_ok", 0.5); n.do.call()
@@ -285,36 +287,60 @@ func meet_king(k: Dictionary) -> void:
 func talk(k: String) -> void:
 	if sheet != null: return
 	talking = k; var s := Journey.story(d, place, k); if k == "cat" and not "cat" in d.seen: s = {"id": "cat"}
-	var n := int(chats.get(k, 0)); var id := "story." + str(s.id) if not s.is_empty() else "say.%s.%d" % [k, n % (2 if k == "cat" else 3)]
-	if s.is_empty(): chats[k] = n + 1
-	else: Journey.told(d, s.id)
-	view.talk_yaw = _best_yaw([scene.locals[k].p]); words = Wx.s(id); Wx.ping("ui", 0.5); _sheet([[Wx.s("street.bye"), "", Kit.TEAL.darkened(0.18), close_sheet]])
+	var n := int(chats.get(k, 0)); var due := Journey.asked(d, place, k); var id := "story." + str(s.id) if not s.is_empty() else "story." + due if due != "" and n % 2 == 1 else "say.%s.%d" % [k, (n / 2 if due != "" else n) % (2 if k == "cat" else 3)]          # what he waits for he says every other time
+	if id == chats.get(k + ".", ""): n += 1; id = "say.%s.%d" % [k, n % (2 if k == "cat" else 3)]          # never the same twice running
+	chats[k + "."] = id; if s.is_empty(): chats[k] = n + 1
+	else: gained = Journey.told(d, s.id)
+	view.talk_yaw = _best_yaw([scene.locals[k].p]); words = Wx.s(id); scene.says = k; scene.says_t = clampf(words.length() * Folk.MOUTH * (0.35 if Tx.en() else 1.0), 0.8, 3.6); Wx.ping("ui", 0.5); _sheet([[Wx.s("street.bye"), "", Kit.TEAL.darkened(0.18), close_sheet]])
+var gained := 0                            # reputation what was just said has brought
+## Where the tale sends him to see for himself: at, where he stands, and to, what he looks at.
+func spot(id: String) -> Dictionary: var a: Array = street.plan.look[id]; return {"at": Vector2(a[0], a[1]), "to": Vector3(a[2], a[4], a[3])}
+var target := Vector3.ZERO
+func look(s: Dictionary) -> void:
+	if sheet != null: return
+	target = spot(s.id).to; talking = "look"; gained = Journey.told(d, s.id); words = Wx.s("story." + s.id); view.talk_yaw = _best_yaw([Vector2(target.x, target.z)], 2); Wx.ping("ui", 0.5); _sheet([[Wx.s("street.bye"), "", Kit.TEAL.darkened(0.18), close_sheet]])
 var words := ""                            # what he says
+const MARKS := "，。？！：；、）」"
+## Lines of a width; none begins with a mark that belongs to the word before it.
+static func lines(s: String, w: float, size: int) -> String:
+	if Tx.en(): return s
+	var out := ""; var line := ""
+	for c in s:
+		if line != "" and Kit.width(line + c, size, Kit.body) > w:
+			var cut := line.length(); if c in MARKS: cut -= 1; while cut > 0 and line[cut] in MARKS: cut -= 1
+			out += line.left(cut) + "\n"; line = line.substr(cut)
+		line += c
+	return out + line
 func _sheet(L: Array) -> void:
 	pad.let_go(); touch.let_go(); sheet = Control.new(); sheet.mouse_filter = Control.MOUSE_FILTER_IGNORE; ui.add_child(sheet); sheet.size = over.size; sheet.draw.connect(_draw_sheet); var box := _sheet_box(L.size()); var w := (box.size.x - 40.0 - 12.0 * (L.size() - 1)) / L.size(); var i := 0; sheet.set_meta("list", L)
 	if talking != "": w = 190.0
 	for e: Array in L: var b := SlantButton.make(e[0], e[3], Vector2(w, 76 if talking == "" else 58), e[1], e[2]); b.fsize = 24; b.position = Vector2(box.position.x + 20 + i * (w + 12.0), box.end.y - 92) if talking == "" else Vector2(box.end.x - w - 20.0, box.end.y - 72); b.size = b.custom_minimum_size; sheet.add_child(b); i += 1
-	if talking != "": var l := Label.new(); l.text = words; l.add_theme_font_override("font", Kit.body); l.add_theme_font_size_override("font_size", 23); l.add_theme_color_override("font_color", Kit.MIST); l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART if Tx.en() else TextServer.AUTOWRAP_ARBITRARY; l.position = box.position + Vector2(44, 58); l.size = Vector2(box.size.x - 88, 0); l.custom_minimum_size.x = box.size.x - 88; sheet.add_child(l)
+	if talking != "": var l := Label.new(); l.text = lines(words, box.size.x - 92, 23); l.add_theme_font_override("font", Kit.body); l.add_theme_font_size_override("font_size", 23); l.add_theme_color_override("font_color", Kit.MIST); l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART if Tx.en() else TextServer.AUTOWRAP_OFF; l.position = box.position + Vector2(44, 58); l.size = Vector2(box.size.x - 88, 0); l.custom_minimum_size.x = box.size.x - 88; sheet.add_child(l)
 	if device != "touch": (sheet.get_child(0) as Control).grab_focus()
 ## From where everybody is seen best: nobody hides another, no wall and no passer-by stands before them, and the camera does not travel far. With one neighbour it stands well to the side, so that both faces are seen.
-func _best_yaw(men: Array) -> float:
+func _best_yaw(men: Array, turn := 9) -> float:
 	var at := me().pos; var best := view.yaw; var top := -INF; var all: Array = men.duplicate(); var mid: Vector2 = men.reduce(func(a: Vector2, q: Vector2) -> Vector2: return a + q, Vector2.ZERO) / men.size() - at; all.append(at); var want := 0.13 if men.size() > 1 else 0.24
-	for i in range(-9, 10):
-		var y := Court.yaw(mid) + i * 0.16; var f := Court.dir(y); var o := Vector3(at.x, 1.4, at.y); var room := street.sight(o, o - Vector3(f.x, 0, f.y) * StreetView.WALK.far, 0.26); var cam := at - f * StreetView.WALK.far * room; var gap := 1.0; var way := 0.0
+	for i in range(-turn, turn + 1):
+		var y := Court.yaw(mid) + i * 0.16; var f := Court.dir(y); var o := Vector3(at.x, 1.4, at.y); var room := street.sight(o, o - Vector3(f.x, 0, f.y) * StreetView.WALK.far, 0.26); var cam := at + Vector2(-f.y, f.x) * StreetView.WALK.side - f * StreetView.WALK.far * room; var gap := 1.0; var way := 0.0; var front := 0.0
 		for a in all.size(): for b in range(a + 1, all.size()): gap = minf(gap, absf((all[a] - cam).angle_to(all[b] - cam)))
 		for q: Array in street.rnd:
 			if q[3] < 1.5 or all.any(func(a: Vector2) -> bool: return a.distance_to(Vector2(q[0], q[1])) < 0.2): continue
-			for a: Vector2 in all: way = maxf(way, 1.0 - smoothstep(q[2] * 0.6, q[2] + 0.45, Geometry2D.get_closest_point_to_segment(Vector2(q[0], q[1]), cam, a).distance_to(Vector2(q[0], q[1]))))
+			for a: Vector2 in all:          # what is lower than the line from the lens to the face there, as the rim of a fountain, hides nothing
+				var n := Geometry2D.get_closest_point_to_segment(Vector2(q[0], q[1]), cam, a); if q[3] > lerpf(2.1, 1.4, n.distance_to(cam) / maxf(a.distance_to(cam), 0.1)): way = maxf(way, 1.0 - smoothstep(q[2] * 0.6, q[2] + 0.45, n.distance_to(Vector2(q[0], q[1]))))
+		for q: Array in street.rnd: var v := Vector2(q[0], q[1]) - cam; if q[3] >= 1.5 and v.length() < 3.0 and absf(v.angle_to(f)) < 0.8 and not all.any(func(a: Vector2) -> bool: return a.distance_to(Vector2(q[0], q[1])) < 0.2): front = minf(front + 0.14, 0.42)          # who stands large at the edge of the picture hides nobody, but is better not there
 		for a: Vector2 in all: if street.between(Vector3(cam.x, 2.1, cam.y), Vector3(a.x, 1.0, a.y)): way = 1.6
-		var v := minf(gap, want) * 0.78 / want + room * 1.2 - way * 1.1 - absf(wrapf(y - view.yaw, -PI, PI)) * 0.12 - absf(i) * 0.02
+		var v := minf(gap, want) * 0.78 / want + room * 1.2 - way * 1.1 - front - absf(wrapf(y - view.yaw, -PI, PI)) * 0.12 - absf(i) * 0.02
 		if v > top: top = v; best = y
 	return wrapf(best, -PI, PI)
-func close_sheet() -> void: if sheet != null: Wx.ping("ui_back", 0.4); sheet.queue_free(); sheet = null; view.talk_yaw = INF; talking = ""; asked = {}
+func close_sheet() -> void: if sheet != null: Wx.ping("ui_back", 0.4); sheet.queue_free(); sheet = null; view.talk_yaw = INF; talking = ""; asked = {}; gained = 0
 func _sheet_box(n: int) -> Rect2: var a := Kit.safe(over); var w := minf(420.0 * n if talking == "" else 860.0, a.size.x - 40.0); var h := 206.0 if talking == "" else 196.0; return Rect2(a.get_center().x - w / 2, a.end.y - h - 8.0, w, h)
 func _draw_sheet() -> void:
 	if sheet == null: return
 	var n := sheet.get_children().filter(func(c: Node) -> bool: return c is SlantButton).size(); var r := _sheet_box(n); Kit.hold(); Kit.panel(sheet, Rect2(r.position + Vector2(5, 6), r.size), Color(0, 0, 0, 0.28), 0.06); Kit.panel(sheet, r, Color(Kit.INK, 0.94), 0.06)
-	if talking != "": Kit.text(sheet, Wx.s("by." + talking) if talking != "king" else Wx.s("by.king", [Roster.title(kings[0].offer.away[0])]), Vector2(r.position.x + 44, r.position.y + 34), 24, Kit.GOLD, null, 0, 0, Kit.INK, r.size.x - 88); Kit.flush(sheet); return
+	if talking != "":
+		Kit.text(sheet, Wx.s("by." + talking) if talking != "king" else Wx.s("by.king", [Roster.title(kings[0].offer.away[0])]), Vector2(r.position.x + 44, r.position.y + 34), 24, Kit.GOLD, null, 0, 0, Kit.INK, r.size.x - 88)
+		if gained > 0: var g := Wx.s("story.rep", [gained]); Kit.text(sheet, g, Vector2(r.end.x - 40 - Kit.width(g, 20), r.position.y + 34), 20, Kit.MIST, null, 0)
+		Kit.flush(sheet); return
 	Kit.text(sheet, Wx.s("king.ask" if asked.men.size() == 1 else "street.ask" if asked.sport == "basketball" else "street.ask_f"), Vector2(r.position.x + 38, r.position.y + 36), 26, Kit.MIST, null, 0, 0, Kit.INK, r.size.x - 76); Kit.text(sheet, Tx.s("gap").join(asked.offer.away.map(Roster.title)), Vector2(r.position.x + 36, r.position.y + 76), 20, Kit.GOLD, Kit.body, 0, 0, Kit.INK, r.size.x - 72); Kit.flush(sheet)
 
 # ---------------------------------------------------------------- overlay and input
@@ -344,7 +370,8 @@ func _over_icons(r: Rect2) -> void: if icons.any(func(i: Array) -> bool: return 
 ## Over the heads: who has something new to tell, and what is played where the three stand. Only what he could see from there; near by the button says it.
 func _marks() -> void:
 	var L: Array = []
-	for k: String in scene.locals: if not Journey.story(d, place, k).is_empty(): L.append([scene.locals[k].p, 1.45 if k == "uncle" else 1.75 if k != "kid" else 1.6, "talk"])
+	for k: String in scene.locals: if not Journey.story(d, place, k).is_empty(): L.append([scene.locals[k].p, float(scene.locals[k].eye) + 0.22, "talk"])
+	for s: Dictionary in Journey.looks(d, place): L.append([spot(s.id).at, 1.1, "eye"])
 	for g: Dictionary in gangs: if not is_same(g, caller): L.append([middle(g.men), 2.25, g.sport])
 	for g: Dictionary in kings: L.append([g.men[0].p.pos, 2.05, "crown"])
 	for g: Dictionary in gangs: if g.crown >= 0: L.append([g.men[g.crown].p.pos, 2.05, "crown"])          # today he is one of the three
@@ -359,7 +386,7 @@ func _process(dt: float) -> void:
 	var j := Vector2(Input.get_joy_axis(0, JOY_AXIS_RIGHT_X), Input.get_joy_axis(0, JOY_AXIS_RIGHT_Y)); var t := Vector2(float(_key(KEY_E)) - float(_key(KEY_Q)), 0.0); if j.length() > 0.2 and not with_ball: t += j * Vector2(1.0, 0.6)
 	if t != Vector2.ZERO: view.turn(t * dt * 2.6)
 	pad.visible = sheet == null; over.queue_redraw(); if sheet != null: sheet.queue_redraw()
-func _other_eyes() -> Vector3: var q: Vector2 = _mate() if talking != "" else _nearest().men[0].p.pos; return Vector3(q.x, 1.1 if talking == "uncle" else 0.95 if talking == "cat" else 1.5, q.y)
+func _other_eyes() -> Vector3: var q: Vector2 = _mate() if talking != "" else _nearest().men[0].p.pos; return Vector3(q.x, target.y if talking == "look" else float(scene.locals[talking].eye) if scene.locals.has(talking) else 1.5, q.y)
 func _done() -> void: get_viewport().set_input_as_handled()
 func _input(e: InputEvent) -> void:
 	if e is InputEventKey:

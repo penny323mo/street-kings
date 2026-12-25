@@ -8,7 +8,9 @@ const LAST := 360                            # ticks
 const A := FbPlayer.Act
 
 static func on(p: FbPlayer, kind: String) -> bool: return p.ult > 0 and p.data.fb.ult == kind
-static func gain(p: FbPlayer, n: float) -> void: if p.ult <= 0: p.energy = minf(p.energy + n * 1.35, 100.0)
+## What each of them is good at comes along more or less often in a match: a dribbler beats men all the time, a cannon shoots three times. Measured so that every bar gets full about as often as the others.
+const FILL := {"phantom": 1.25, "bend": 1.75, "iron": 1.25, "sky": 1.30, "tide": 2.00, "quake": 2.10}
+static func gain(p: FbPlayer, n: float) -> void: if p.ult <= 0: p.energy = minf(p.energy + n * float(FILL.get(p.data.fb.ult, 1.35)), 100.0)
 static func ready(p: FbPlayer) -> bool: return p.energy >= 100.0 and p.ult <= 0 and p.out <= 0 and not p.act in [A.FALL, A.GETUP]
 
 static func buttons(m: FbSim, p: FbPlayer) -> void:
@@ -38,6 +40,8 @@ static func curl(m: FbSim, p: FbPlayer, from: Vector2, d: Vector2, asked: float)
 		var e := o.pos - from; var along := e.dot(d); var side := d.cross(e)
 		if along > 0.5 and along < best and absf(side) < 1.2: best = along; out = 1.0 if side >= 0.0 else -1.0
 	return out
+## 0..1: how little a man in the way of his shot matters now; so much the AI knows about it.
+static func past(p: FbPlayer) -> float: return 0.55 if on(p, "quake") else (0.35 if on(p, "bend") else 0.0)
 ## In a tackle: for the man who goes in, against the man who has it.
 static func tackle(p: FbPlayer, o: FbPlayer) -> float: return (0.30 if on(p, "iron") else 0.0) - (0.25 if on(o, "iron") else 0.0) - (0.12 if on(o, "phantom") else 0.0)
 static func weight(p: FbPlayer) -> float: return 1.7 if on(p, "iron") else 1.0

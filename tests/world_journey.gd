@@ -47,7 +47,7 @@ func _initialize() -> void:
 		d = Journey.fresh("lok"); for p: String in ids: if rng.randf() < 0.5: d.rep[p] = rng.randi_range(0, 100)
 		for p: String in ids: var m := Journey.missing(d, p); ok(m.is_empty() == Journey.is_open(d, p), "%s: open %s, missing %s" % [p, Journey.is_open(d, p), m]); if not m.is_empty(): ok(not Places.ready(m[0]).is_empty() and Journey.rep(d, m[0]) < m[1], "%s waits for %s, which nobody can do" % [p, m])
 	# stories: each once, only when its time has come, with words and a teller
-	d = Journey.fresh("lok"); ok(Journey.story(d, "tapseac").get("id") == "hello" and Journey.story(d, "guia").is_empty(), "the first story"); Journey.told(d, "hello"); Journey.told(d, "hello"); ok(d.seen == ["hello"] and Journey.story(d, "tapseac").is_empty(), "a story told twice: %s" % [d.seen])
+	d = Journey.fresh("lok"); ok(Journey.story(d, "tapseac").get("id") == "hello" and Journey.story(d, "guia").get("after", "x") == "" and Journey.looks(d, "guia").is_empty(), "the first story"); Journey.told(d, "hello"); Journey.told(d, "hello"); ok(d.seen == ["hello"] and Journey.story(d, "tapseac").is_empty(), "a story told twice: %s" % [d.seen])
 	d.lost["tapseac/basketball"] = 1; ok(Journey.story(d, "tapseac").get("id") == "first_loss", "after a defeat"); d.won["tapseac/basketball"] = 1; ok(Journey.story(d, "tapseac").get("id") == "first_win", "after a win"); d.won["tapseac/football"] = 1; d.kings = Places.LIST.map(func(p: Dictionary) -> String: return p.id + "/" + p.sports[0]) + ["tapseac/football"]; for p: String in ids: d.rep[p] = 100
 	ok(Journey.story(d, "tapseac", "cat").is_empty() and Journey.story(d, "tapseac", "kid").get("id") == "crown" and Journey.story(d, "tapseac", "auntie").get("id") == "first_win", "who tells what"); Journey.told(d, "cat"); ok(Journey.mend(JSON.parse_string(JSON.stringify(d))).seen == d.seen, "the save file forgets a story")
 	var told := ["hello", "cat"]
@@ -56,7 +56,34 @@ func _initialize() -> void:
 		ok(not s.id in told, "twice: " + s.id); told.append(s.id); Journey.told(d, s.id)
 	var silent := Journey.STORIES.map(func(s: Dictionary) -> String: return s.id).filter(func(i: String) -> bool: return not i in told); ok(silent == ([] if not Places.ready("taipa").is_empty() else ["bridge"]), "stories nobody ever hears: %s" % [silent])          # nobody talks of Taipa before there is a ground
 	for s: Dictionary in Journey.STORIES: ok(Places.has(s.place) and Wx.TABLE.has("story." + s.id) and Wx.TABLE.has("by." + s.by), "no words for the story " + s.id)
+	_tales()
 	# the save file: whatever it holds
 	for x: Variant in [null, 7, "x", [], {}, {"rep": 5, "won": [], "kings": {}, "street": 3, "fit": 9, "who": 4, "at": null, "news": "a", "seen": 0}, {"rep": {"tapseac": 1e9, "moon": 5, "guia": -4, "saivan": "a"}, "kings": ["tapseac/basketball", "tapseac/basketball", "guia/football", "a/b/c", 5], "who": "nobody", "fit": "gold", "at": "hacsa", "seen": ["hello", "hello", "nonsense"], "news": ["moon", "guia", "guia"]}]:
 		var m := Journey.mend(x, "mika"); ok(m.keys() == Journey.fresh("lok").keys() and m.who == "mika" and Journey.is_open(m, m.at) and Journey.fits(m).has(m.fit), "mended to %s" % [m]); ok(var_to_str(Journey.mend(m, "bao")) == var_to_str(m), "mending twice changes something: %s" % [m]); ok(m.rep.values().all(func(v: Variant) -> bool: return v is int and v >= 0 and v <= 100) and m.kings.size() <= 1 and m.seen.size() <= 1 and m.news.size() <= 1, "left over: %s" % [m])
 	print("world_journey: %d checks, %d failed" % [good + bad, bad]); quit(1 if bad else 0)
+## The tales of the other places: whatever order he hears them in, with matches and loading in between, each comes to its end once, and they never bring as much as a match has to.
+func _tales() -> void:
+	var L := Journey.stories(); var steps := L.filter(func(s: Dictionary) -> bool: return s.has("after")); var by := {}; var trips := 0
+	ok(L.size() == steps.size() + Journey.STORIES.size() and L.all(func(s: Dictionary) -> bool: return L.filter(func(q: Dictionary) -> bool: return q.id == s.id).size() == 1), "two stories have one name")
+	for t: String in Journey.TALES:
+		var q: Array = Journey.TALES[t]; ok(q.size() in [2, 3] and q[0][1] != "look" and q[-1][1] != "look" and q[0][0] == q[-1][0], "%s does not begin and end with somebody who tells it" % t); trips += int(q.any(func(s: Array) -> bool: return s[0] != q[0][0])); by[q[0][0]] = by.get(q[0][0], 0) + 1
+		for i in q.size():
+			ok(Places.has_street(q[i][0]) and Wx.TABLE.has("by." + q[i][1]) and Wx.TABLE.has("story.%s_%d" % [t, i + 1]), "%s, step %d: no place, no teller or no words" % [t, i + 1]); if q[0][0] == "tapseac" or q[i][0] == "tapseac": continue
+			var P: Dictionary = Street.grounds()[q[i][0]]; ok(P.look.has("%s_%d" % [t, i + 1]) if q[i][1] == "look" else P.folk.has(q[i][1]), "%s, step %d: %s is not at %s" % [t, i + 1, q[i][1], q[i][0]])
+	for id: String in Street.grounds():
+		ok(by.get(id, 0) >= 1 and Street.grounds()[id].folk.size() >= 2, "too little life at " + id); ok(by.get(id, 0) * Journey.TALE < 20, "the tales of %s open the next place by themselves" % id)
+		for k: String in Street.grounds()[id].folk: ok(Wx.TABLE.has("by." + k) and [0, 1, 2].all(func(i: int) -> bool: return Wx.TABLE.has("say.%s.%d" % [k, i])), "%s has no words" % k); ok(steps.any(func(s: Dictionary) -> bool: return s.by == k), "%s has no story" % k)
+	ok(trips >= 1, "no tale goes to another place")
+	for n in 200:
+		var d := Journey.fresh("lok"); var heard := []; var rep := 0
+		for guard in 400:
+			if rng.randf() < 0.3: d = Journey.mend(JSON.parse_string(JSON.stringify(d)), "lok"); ok(d.seen.size() == heard.size() and heard.all(func(i: String) -> bool: return i in d.seen), "loading loses %s" % [heard.filter(func(i: String) -> bool: return not i in d.seen)])
+			var due := steps.filter(func(s: Dictionary) -> bool: return Journey._due(d, s)); if due.is_empty(): break
+			var s: Dictionary = due[rng.randi() % due.size()]; ok(not s.id in heard and (s.after == "" or s.after in heard), "%s comes out of turn after %s" % [s.id, heard]); ok(s in Journey.looks(d, s.place) if s.by == "look" else not Journey.story(d, s.place, s.by).is_empty(), "nobody offers " + s.id)
+			var cfg := Journey.cfg(d, s.place, Places.ready(s.place)[0]); var was := Journey.rep(d, s.place); ok(Journey.told(d, s.id) == s.rep and Journey.rep(d, s.place) == was + s.rep and Journey.told(d, s.id) == 0, "%s brings %d" % [s.id, Journey.rep(d, s.place) - was]); heard.append(s.id); rep += s.rep
+			var after := Journey.cfg(d, s.place, Places.ready(s.place)[0]); ok(cfg.away == after.away and cfg.king == after.king, "%s changes the match" % s.id)
+			if s.after == "" and s.by != "look": ok(Journey.asked(d, s.place, s.by) != "", "%s does not say again what is still to do" % s.by)
+		ok(heard.size() == steps.size() and rep == Journey.TALES.size() * Journey.TALE, "%d of %d steps, reputation %d" % [heard.size(), steps.size(), rep]); ok(Journey.crowns(d) == 0 and d.won.is_empty() and Places.ids().all(func(p: String) -> bool: return not Journey.is_open(d, p) or Journey.is_open(Journey.fresh("lok"), p)), "telling stories opens a place")
+	# a save that says he heard the end but not the beginning, and one at the top of what a place can give
+	var d := Journey.fresh("lok"); d.seen = ["boat_3", "lamp_1", "lamp_2", "grass_2"]; ok(Journey.mend(JSON.parse_string(JSON.stringify(d)), "lok").seen == ["lamp_1", "lamp_2"], "an end without its beginning stays"); d = Journey.fresh("lok"); d.rep["areia"] = 98; for i in 3: Journey.told(d, "boat_%d" % (i + 1))
+	ok(d.rep.areia == Journey.TOP, "over the top: %d" % d.rep.areia)

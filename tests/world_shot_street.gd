@@ -29,6 +29,8 @@ func _process(_dt: float) -> bool:
 		"at": e.close_sheet(); e._stand(Vector2(float(s[1]), float(s[2])), deg_to_rad(float(s[3])), deg_to_rad(float(s[3]))); left = 20
 		"look": e.view.yaw = deg_to_rad(float(s[1])); e.view.pitch = float(s[2]); e.view.jump(); hold = 3
 		"act": e.act(); hold = 3
+		"talk": e.view.jump(); e.talk(s[1]); left = 70
+		"see": e.look(Journey.stories().filter(func(k: Dictionary) -> bool: return k.id == s[1])[0]); left = 70
 		"dev": e.device = s[1]
 		"shoot": e.touch.held[5] = {"b": "shoot", "o": Vector2.ZERO, "used": false, "ball": true, "age": 0}; trig = int(s[1]); left = trig + 1
 		"clock": e.clock = float(s[1]); hold = 3

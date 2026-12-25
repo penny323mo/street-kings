@@ -59,11 +59,12 @@ static func gain(m: MatchSim, p: PlayerSim, how: String) -> void:
 	var change: bool = p.team != m.offense
 	var after_rim: bool = m.bstate == B.REBOUND or m.shot.get("rim", false)
 	give(m, p)
-	if change or after_rim: m.shot_clock = 12.0
+	if change or after_rim: m.shot_clock = m.shot_len if change else minf(m.shot_len, 14.0)
 	if change:
 		m.offense = p.team
 		m.cleared = Court.beyond_arc(p.pos) > 0.2
 		if m.cleared and Court.beyond_arc(p.pos) > 0.2 and Court.beyond_arc(Court.flat(m.ball.pos)) <= 0.0: m.cleared = false      # both feet and the ball
+		if not m.take_out: m.cleared = true
 	m.emit("GAIN", p.id, {"how": how, "change": change})
 	if m.last_play and change: m._end_period(); return
 	if m.clock_pending: return

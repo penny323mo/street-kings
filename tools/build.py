@@ -2,7 +2,8 @@
 """Reproducible builds. usage: tools/build.py [web] [macos] [ios] [football]   Output goes to ../builds/, or to $SK_BUILDS: a preview must not overwrite the build of the stable game. football: with the football half switched on (ADR-017). Exit non-zero on any export problem.
 Web layout (docs/19 §5): site/index.html, site/version.json, site/b/<digest16>/...  The pointer is written last."""
 import hashlib, json, os, shutil, subprocess, sys, uuid, datetime, zlib
-R = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); G = os.environ.get('GODOT', R + '/../tools/godot/Godot.app/Contents/MacOS/Godot'); B = os.path.abspath(os.environ.get('SK_BUILDS', R + '/../builds'))
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import packs
+R = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); G = os.environ.get('GODOT', R + '/../tools/godot/Godot.app/Contents/MacOS/Godot'); B = os.path.abspath(os.environ.get('SK_BUILDS') or R + '/../builds')
 VERSION = next(l.split('"')[1] for l in open(R + '/game/project.godot') if l.startswith('config/version'))
 git = lambda *a: subprocess.check_output(['git', '-C', R, *a], text=True).strip()
 def export(preset, out):
@@ -26,15 +27,19 @@ def cut(b, lo=1 << 18, hi=1 << 21):
 def parts(d):
     """CR-054: the two big files once more in small packed parts named after their content. A phone on a poor connection takes them one by one, keeps what it has, and takes only what is new of the next version."""
     keep = B + '/partcache'; os.makedirs(keep, exist_ok=True); idx = {}
-    for n in ('index.wasm', 'index.pck'):
+    for n in ('index.wasm', 'index.pck') + tuple(c + '.pck' for c in packs.LATER):
         b = open(f'{d}/{n}', 'rb').read(); s = hashlib.sha256(b).hexdigest(); memo = f'{keep}/{s}.json'
         at = json.load(open(memo)) if os.path.exists(memo) else cut(b); json.dump(at, open(memo, 'w')); assert at[0][0] == 0 and at[-1][1] == len(b) and all(x[1] == y[0] for x, y in zip(at, at[1:])); L = []
         for a, e in at:
             z = zlib.compressobj(9, zlib.DEFLATED, 31); g = z.compress(b[a:e]) + z.flush(); q = hashlib.sha256(g).hexdigest(); open(f'{d}/{q[:20]}.part', 'wb').write(g); L.append([q, len(g), e - a])
-        idx[n] = dict(size=len(b), sha256=s, parts=L)
+        idx[n] = dict(size=len(b), sha256=s, parts=L, **({'later': True} if n[:-4] in packs.LATER else {}))
     json.dump(idx, open(d + '/parts.json', 'w')); print('parts', {n: f"{len(x['parts'])}, {sum(p[1] for p in x['parts']) / 1e6:.1f} MB" for n, x in idx.items()})
 def web(info):
-    tmp = B + '/web'; shutil.rmtree(tmp, ignore_errors=True); export('Web', tmp + '/index.html'); h = open(tmp + '/index.html', encoding='utf8').read(); assert h.count('__VERSION__') == 1; open(tmp + '/index.html', 'w', encoding='utf8').write(h.replace('__VERSION__', VERSION)); parts(tmp); files, dg = digest(tmp); site = B + '/site'; dst = f'{site}/b/{dg[:16]}'
+    tmp = B + '/web'; shutil.rmtree(tmp, ignore_errors=True); export('Web', tmp + '/index.html'); h = open(tmp + '/index.html', encoding='utf8').read(); assert h.count('__VERSION__') == 1
+    whole = open(tmp + '/index.pck', 'rb').read(); open(B + '/whole.pck', 'wb').write(whole)          # CR-064: tests/packs.py compares with it
+    for n, x in packs.split(whole).items(): open(f'{tmp}/{n}.pck', 'wb').write(x)
+    told = f'"index.pck":{len(whole)}'; assert h.count(told) == 1; h = h.replace(told, f'"index.pck":{os.path.getsize(tmp + "/index.pck")}')
+    open(tmp + '/index.html', 'w', encoding='utf8').write(h.replace('__VERSION__', VERSION)); parts(tmp); files, dg = digest(tmp); site = B + '/site'; dst = f'{site}/b/{dg[:16]}'
     json.dump(dict(files=files, artifact_digest=dg), open(tmp + '/manifest.json', 'w')); 
     if not os.path.isdir(dst): shutil.copytree(tmp, dst)
     assert digest(dst)[1] == dg, 'copy differs'

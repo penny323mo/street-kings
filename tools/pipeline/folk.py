@@ -127,8 +127,9 @@ class Figure:
     def __init__(s, id_, sp):
         M, FC, J, pal, hc = B.build(id_, sp); s.id = id_; s.sp = sp; s.J = {k: np.asarray(v, float) for k, v in J.items()}; q = join([M, FC]); s.w = q.w / q.w.sum(1, keepdims=True); s.v = q.v; s.t = q.t; s.n = q.normals(); nM = len(M.v); n = len(q.v)
         s.nm = np.full(n, '', object); s.kind = np.zeros(n, int); s.col = np.ones((n, 3)); s.uv = q.uv.copy(); y = q.uv[:, 1]; s.kind[y < .5] = 1; s.kind[(y >= .5) & (y < .75)] = 2; s.kind[nM:] = 3
+        s.later = [k for k in pal if k not in sp['pal']]                      # parts the players got after the neighbours were made (treads, stripes, hems: CR-036): the colour of the shoe, and ready(court=True) leaves them out
         for name, i in pal.items():
-            u = np.array(B.swatch(i)); m = (np.abs(q.uv - u).max(1) < 1e-4) & (np.arange(n) < nM); s.nm[m] = name; s.col[m] = [int(sp['pal'][name][k:k + 2], 16) / 255 for k in (1, 3, 5)]; s.kind[m] = {'hair': 4, 'hair2': 4, 'shoe': 5, 'shoe2': 5, 'cap': 6, 'cap2': 6}.get(name, 0)
+            u = np.array(B.swatch(i)); m = (np.abs(q.uv - u).max(1) < 1e-4) & (np.arange(n) < nM); s.nm[m] = name; s.col[m] = [int(sp['pal'].get(name, sp['pal']['shoe'])[k:k + 2], 16) / 255 for k in (1, 3, 5)]; s.kind[m] = {'hair': 4, 'hair2': 4, 'shoe': 5, 'shoe2': 5, 'cap': 6, 'cap2': 6}.get(name, 0)
         if sp['short_len'] < 0 and not sp['skirt']:                           # trousers fall straight from the thigh: the calf does not show
             for x in (1, -1):
                 k = 'L' if x > 0 else 'R'; m = (s.kind == 2) & (np.sign(s.v[:, 0]) == x) & (s.v[:, 1] < s.J['thigh' + k][1] - .06); q = s.v[m]; y0, y1 = q[:, 1].max(), q[:, 1].min(); h_, a_ = s.J['thigh' + k], s.J['foot' + k]; t = (h_[1] - q[:, 1]) / (h_[1] - a_[1]); c = h_ + (a_ - h_) * t[:, None]; c[:, 1] = q[:, 1]; c += [0, 0, .006]; d = q - c; r_ = np.hypot(d[:, 0], d[:, 2]).clip(1e-4); u = (y0 - q[:, 1]) / (y0 - y1); want = .098 * sp['wide'] * (1 - .30 * u) * (.80 if sp['kid'] else 1); s.v[m] = c + d * ((r_ + (want - r_) * np.clip(u * 3, 0, .80)) / r_)[:, None]
@@ -276,12 +277,22 @@ TOP = ['#f4f1ea', '#f4f1ea', '#dfe3e8', '#2b3550', '#3a3d46', '#7a8794', '#b9c4b
 LEG = ['#2c3448', '#3e4f70', '#5d7192', '#8c7a62', '#c4b498', '#2a2b31', '#55594f']; SHOE = ['#efece4', '#efece4', '#2b2c33', '#8d8478', '#a94a3f', '#456087']; CAP = ['#2b3550', '#c6545a', '#f4f1ea', '#33343b', '#4c8c86']
 PLAIN = (0, 5, 6)                                                     # shirts that go with a collar
 CAST = {}
-def ready():                                                          # builds the cast once in a run: 10 s
+def ready(court=False):
+    """Builds the cast once in a run: 10 s. court: for the crowd of a court. Figure.later is left out, because the neighbours have shoes of their own (380 triangles on everybody that nobody asked for), and folk.png, which belongs to all courts, stays byte for byte as it is, after a look that it is still theirs."""
     if CAST: return CAST
     import os, shutil, subprocess, tempfile
-    D = os.path.dirname(os.path.abspath(__file__)); T = os.path.join(tempfile.gettempdir(), f'folk{os.getpid()}'); G = os.environ.get('GODOT', D + '/../../../tools/godot/Godot.app/Contents/MacOS/Godot'); C = cast(); store(C, T + '.bin')
+    D = os.path.dirname(os.path.abspath(__file__)); T = os.path.join(tempfile.gettempdir(), f'folk{os.getpid()}'); G = os.environ.get('GODOT', D + '/../../../tools/godot/Godot.app/Contents/MacOS/Godot'); C = cast(); pic = D + '/../../game/assets/env/folk.png'
+    if court:
+        ours = lambda f, t: t[~np.isin(f.nm[t[:, 0]], f.later)]
+        for f in C.values(): f.parts = [(ours(f, a), ours(f, b), na, nb) for a, b, na, nb in f.parts]
+    store(C, T + '.bin')
     r = subprocess.run([G, '--headless', '--path', D + '/../../game', '-s', '../tools/pipeline/lod.gd', '--', T + '.bin', T + '.lod', ], capture_output=True, text=True, timeout=120); assert os.path.exists(T + '.lod') and 'lod:' in r.stdout, r.stdout + r.stderr
-    load_lods(C, T + '.lod'); os.remove(T + '.bin'); os.remove(T + '.lod'); atlas(C).save(T + '.png'); shutil.copy(T + '.png', T + '.p2'); shutil.move(T + '.p2', D + '/../../game/assets/env/folk.png'); os.remove(T + '.png'); CAST.update(C); return CAST
+    load_lods(C, T + '.lod'); os.remove(T + '.bin'); os.remove(T + '.lod'); A = atlas(C)
+    if court and os.path.exists(pic):
+        from PIL import Image
+        a, b = (np.asarray(q.convert('RGB')).astype(int) for q in (Image.open(pic), A)); assert a.shape == b.shape and np.abs(a - b).mean() < 1.5, f'folk.png is not the picture of these people any more: {np.abs(a - b).mean() if a.shape == b.shape else (a.shape, b.shape)}'
+    else: A.save(T + '.png'); shutil.move(T + '.png', pic)
+    CAST.update(C); return CAST
 def thing(parts):                                                     # small things in a hand: (Part, colour) -> v, n, t, c
     v = np.vstack([p.v for p, _ in parts]); n = np.vstack([p.normals() for p, _ in parts]); c = np.vstack([np.tile(hexc(h), (len(p.v), 1)) for p, h in parts]); k = np.cumsum([0] + [len(p.v) for p, _ in parts]); return v, n, np.vstack([p.t + o for (p, _), o in zip(parts, k)]), c
 def slab(w, h, d, r=.25):                                             # a flat thing with round corners, facing z

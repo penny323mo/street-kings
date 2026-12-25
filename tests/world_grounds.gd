@@ -78,12 +78,13 @@ func _plan() -> void:
 	ok(air.is_empty(), "nothing is seen where something is in the way: %s" % [air.slice(0, 10)])
 	for q: Vector2 in people: if e._inside(q): ok(not st.free_at(q, 0.1), "he walks through somebody at %s" % q)
 func _walk() -> void:
-	await make(Journey.fresh("lok")); var p := e.me(); var st := e.street; var n := 0; var in_wall := 0; var out := 0; var blind := 0; var inside := 0; var close_ := 0; var stuck := 0; var leap := 0.0; var cam_leap := 0.0; var worst := ""; var jump := ""; var A: Array = st.plan.area; var F := flood(p.pos, false).keys(); var low := 0
+	await make(Journey.fresh("lok")); var p := e.me(); var st := e.street; var n := 0; var in_wall := 0; var out := 0; var blind := 0; var inside := 0; var close_ := 0; var stuck := 0; var leap := 0.0; var cam_leap := 0.0; var worst := ""; var jump := ""; var wall := Vector2.ZERO; var A: Array = st.plan.area; var F := flood(p.pos, false).keys(); var low := 0
 	for part in 40:
 		if part % 4 == 0: var s: Vector2 = Vector2(F[rng.randi() % F.size()]) * STEP; e._stand(s, 0.0, rng.randf() * TAU)
 		var v := Vector2.from_angle(rng.randf() * TAU) * float([0.5, 1.0, 1.5][part % 3]); e.view.turn(Vector2(rng.randf_range(-1.5, 1.5), rng.randf_range(-0.2, 0.2))); var cp := Vector3.INF
 		for i in 130:
-			var was := p.pos; go(DT, v); n += 1; leap = maxf(leap, was.distance_to(p.pos)); in_wall += int(not st.push(p.pos, Explore.BODY - 0.012).is_equal_approx(p.pos)); out += int(not e._inside(p.pos))
+			var was := p.pos; go(DT, v); n += 1; leap = maxf(leap, was.distance_to(p.pos)); out += int(not e._inside(p.pos))
+			if not st.push(p.pos, Explore.BODY - 0.012).is_equal_approx(p.pos): in_wall += 1; wall = p.pos
 			var c := e.view.cam.position; var o := e.view.chars[0].position + Vector3(0, 1.42, 0); if st.sight(o, c, 0.05) < 0.999: blind += 1; worst = "%s from %s" % [c, o]
 			for q: Array in st.box: if q[6] and c.x > q[0] and c.x < q[2] and c.z > q[1] and c.z < q[3] and c.y < q[5]: inside += 1; worst = "in %s" % [q]
 			for q: Array in st.thick: if Vector2(c.x - q[0], c.z - q[1]).length() < q[2] * 0.8 and c.y < 4.0: inside += 1; worst = "in the trunk %s" % [q]
@@ -93,7 +94,7 @@ func _walk() -> void:
 		for a in 8: e._stand(stood, 0.0, 0.0); go(0.7, Vector2.from_angle(TAU * a / 8.0), false); best = maxf(best, p.pos.distance_to(stood))
 		if best < 0.9: stuck += 1; worst += " stuck at %s" % stood
 		e._stand(stood, 0.0, e.view.yaw)
-	ok(in_wall == 0 and out == 0, "in %d ticks %d times in a wall, %d times outside" % [n, in_wall, out]); ok(leap < 0.16, "he jumped %.2f m in a tick" % leap); ok(stuck == 0, "%d of 40 places hold him fast %s" % [stuck, worst]); ok(blind == 0 and inside < n / 200 and low == 0, "the camera: %d times behind a wall, %d in something, %d in the ground, of %d; %s" % [blind, inside, low, n, worst]); ok(close_ == 0, "%d frames with the camera nearer than 1.6 m" % close_); ok(cam_leap < 0.9, "the camera jumps %.2f m in a frame %s" % [cam_leap, jump])
+	ok(in_wall == 0 and out == 0, "in %d ticks %d times in a wall (%s), %d times outside" % [n, in_wall, wall, out]); ok(leap < 0.16, "he jumped %.2f m in a tick" % leap); ok(stuck == 0, "%d of 40 places hold him fast %s" % [stuck, worst]); ok(blind == 0 and inside < n / 200 and low == 0, "the camera: %d times behind a wall, %d in something, %d in the ground, of %d; %s" % [blind, inside, low, n, worst]); ok(close_ == 0, "%d frames with the camera nearer than 1.6 m" % close_); ok(cam_leap < 0.9, "the camera jumps %.2f m in a frame %s" % [cam_leap, jump])
 ## The three and the king: the same matches as on the map, and back on the spot after it.
 func _ask() -> void:
 	for rep: int in [0, 60]:
@@ -142,10 +143,55 @@ func _ball() -> void:
 			var to := Vector2(t.p.x, t.p.z) - e.me().pos; if to.length() > 6.0 or not t.field.has_point(e.me().pos): e._stand(e.street.push(Vector2(t.p.x, t.p.z).lerp(t.field.get_center(), 0.2), Explore.BODY), 0.0, 0.0)
 			e.view.yaw = Court.yaw(to) + rng.randf_range(-0.25, 0.25); go(DT, Vector2(0, -1), false); n += int(t.cool == 9); away += int(t.in_goal == 0 and not t.field.has_point(Vector2(t.p.x, t.p.z)))
 		ok(n > 6 and away == 0, "the ball in the cage: %d touches, %d ticks outside" % [n, away])
+## Is it in the picture, above the card, and does nothing lie before it? Walls, trunks, posts and other people count, wire does not.
+func seen(at: Vector3, whose: Array) -> String:
+	var c := e.view.cam; if c.is_position_behind(at): return "behind the camera"
+	var s := c.unproject_position(at); if s.x < 24.0 or s.x > e.over.size.x - 24.0 or s.y < 12.0 or s.y > e._sheet_box(1).position.y: return "at %s, outside the picture" % s.round()
+	var o := c.position; if e.street.between(o, at) and e.street.sight(o, at, 0.0) < 0.98: return "behind a wall"
+	for q: Array in e.street.rnd:
+		var m := Vector2(q[0], q[1]); if whose.any(func(w: Vector2) -> bool: return w.distance_to(m) < 0.2): continue
+		var n := Geometry2D.get_closest_point_to_segment(m, Vector2(o.x, o.z), Vector2(at.x, at.z)); var t := n.distance_to(Vector2(o.x, o.z)) / maxf(Vector2(at.x - o.x, at.z - o.z).length(), 0.01); if n.distance_to(m) < q[2] * 0.8 and lerpf(o.y, at.y, t) < q[3] and t < 0.97 and t * o.distance_to(at) > 1.5: return "behind %s" % [q]
+	return ""
+## Places from which he can talk to somebody, all round him.
+func round_him(at: Vector2, F: Dictionary, word: String) -> Array:
+	var out := []
+	for i in 12:
+		var q := e.street.push(at + Vector2.from_angle(TAU * i / 12.0) * (1.15 if i % 2 == 0 else 1.6), Explore.BODY); if not e._inside(q) or close(F, q) > 0.3 or out.any(func(w: Vector2) -> bool: return w.distance_to(q) < 0.3): continue
+		e._stand(q, 0.0, 0.0); go(0.05); if e.near().get("word") == word: out.append(q)
+	return out
+## Everybody who has a name here can be reached. When he talks to one of them each looks at the other, and the picture shows both faces, wherever he stands and wherever the camera was.
+func _talk() -> void:
+	var d := Journey.fresh("lok"); await make(d); var a0: Array = e.street.plan.spawn.bus if e.street.plan.spawn.has("bus") else e.street.plan.spawn[""]; var F := flood(Vector2(a0[0], a0[1]), false); var n := 0; var poor := []; var names := e.scene.locals.keys().filter(func(k: String) -> bool: return k != "cat"); ok(names.size() >= 2, "only %s have a name" % [names])
+	for k: String in names:
+		var l: Dictionary = e.scene.locals[k]; var at: Vector2 = l.p; var L := round_him(at, F, Wx.s("street.talk")); ok(L.size() >= 3, "%s can be talked to from %d sides only" % [k, L.size()])
+		for g: Dictionary in e.gangs + e.kings: for m: Dictionary in g.men: ok(at.distance_to(m.p.pos) > 1.8, "%s stands among the players" % k)
+		for i in L.size():
+			e._stand(L[i], TAU * i / 5.0, TAU * i / 3.0); go(0.4); e.talk(k); ok(e.talking == k and e.words != "", "%s says nothing" % k); go(2.0); n += 1; var him := e.me().pos; var face := e.view.chars[0].position + Vector3(0, 1.5, 0); var eyes := Vector3(at.x, l.eye, at.y)
+			var turn := absf(wrapf(Court.yaw(him - at) - Folk.looks(l), -PI, PI)); var back := absf(wrapf(Court.yaw(at - him) - e.me().face, -PI, PI)); ok(turn < (0.65 if l.sit else 0.2) and back < 0.2, "%s looks %.2f rad past him, he %.2f past, from %s" % [k, turn, back, him])
+			var s1 := seen(face, [him, at]); var s2 := seen(eyes, [him, at]); if s1 + s2 != "": poor.append([k, him.snappedf(0.1), s1, s2])
+			var gap := absf(e.view.cam.unproject_position(face).x - e.view.cam.unproject_position(eyes).x); ok(gap > 80.0, "one stands before the other: %d px between him and %s, from %s" % [gap, k, him])
+			var c := Vector2(e.view.cam.position.x, e.view.cam.position.z); var v: Vector2 = (l.mat as ShaderMaterial).get_shader_parameter("thin"); ok(smoothstep(v.x, v.y, c.distance_to(at)) > 0.99, "%s fades while he talks, from %s" % [k, him]); e.close_sheet()
+	ok(poor.is_empty(), "%d of %d talks do not show both: %s" % [poor.size(), n, poor.slice(0, 6)])
+	# the tales of this place from their first word to the last, saved and loaded after every step; the steps elsewhere are told there
+	var mine := Journey.TALES.keys().filter(func(t: String) -> bool: return Journey.TALES[t].any(func(q: Array) -> bool: return q[0] == where)); var steps := Journey.stories().filter(func(s: Dictionary) -> bool: return s.id.get_slice("_", 0) in mine and s.id.get_slice("_", 1).is_valid_int() and s.id.get_slice("_", 0) in Journey.TALES)
+	for turn in 2:          # whoever has something to say is asked, once in this order and once in that
+		d = Journey.fresh("lok"); await make(d)
+		for guard in 40:
+			var due: Array = steps.filter(func(s: Dictionary) -> bool: return s.place != where and Journey._due(d, s)); if not due.is_empty(): Journey.told(d, due[0].id); continue
+			for k: String in names: var s := Journey.story(d, where, k); if not s.is_empty() and s in steps: due.append(s)
+			due.append_array(Journey.looks(d, where)); if due.is_empty(): break
+			var st: Dictionary = due[0 if turn == 0 else rng.randi() % due.size()]; var id: String = st.id; var i := int(st.rep > 0) * 2; var q := [st.place, st.by]
+			var look: bool = q[1] == "look"; var at: Vector2 = e.spot(id).at if look else e.scene.locals[q[1]].p; var L := round_him(at, F, Wx.s("street.look" if look else "street.talk")); ok(not L.is_empty(), "nobody can get to %s" % id); if L.is_empty(): continue
+			var was := Journey.rep(d, where); e._stand(L[0], 1.0, 2.0); go(0.2); e.act(); ok(e.words == Wx.s("story." + id) and id in d.seen, "%s: he hears '%s'" % [id, e.words]); go(2.0); var bring := Journey.TALE if i == 2 else 0; ok(Journey.rep(d, where) == was + bring and e.gained == bring, "%s brings %d" % [id, Journey.rep(d, where) - was])
+			if look: var to: Vector3 = e.target; var s := seen(to, [e.me().pos]); ok(s == "", "%s: what he looks at is %s" % [id, s]); ok(absf(wrapf(Court.yaw(Vector2(to.x, to.z) - e.me().pos) - e.me().face, -PI, PI)) < 0.2, "%s: he looks elsewhere" % id)
+			e.close_sheet(); d = Journey.mend(JSON.parse_string(JSON.stringify(d)), "lok"); await make(d); ok(id in d.seen, "%s is not in the save" % id)
+		ok(steps.all(func(s: Dictionary) -> bool: return s.id in d.seen), "%s: not every tale has an end" % turn)
+	for g: Dictionary in e.gangs: var L := round_him(Explore.middle(g.men), F, Wx.s("street.game")); ok(not L.is_empty() or e.street.push(Explore.middle(g.men), 1.2) != Explore.middle(g.men), "the three cannot be asked any more")
 func _all() -> void:
-	SaveGame.path = "user://test_world_grounds.json"; SaveGame.load_all(); root.size = Vector2i(1280, 720); Tx.set_lang("zh"); rng.seed = 7; seed(7); var only := OS.get_cmdline_user_args()
+	SaveGame.path = "user://test_world_grounds.json"; SaveGame.load_all(); root.size = Vector2i(1280, 720); Tx.set_lang("zh"); var s0 := int(OS.get_environment("SEED")) if OS.has_environment("SEED") else 7; rng.seed = s0; seed(s0); var only := OS.get_cmdline_user_args()
 	for id: String in Street.grounds():
 		if not only.is_empty() and not id in only: continue
-		where = id; ok(Places.has(id) and Places.has_street(id), "the map does not know that one can walk there"); await _plan(); await _walk(); await _ask(); await _lens(); await _ball(); print("%s: %d checks, %d failed so far" % [id, good + bad, bad])
-	if only.is_empty() or "tapseac" in only: where = "tapseac"; await _lens()          # the rest of Tap Seac has world_street and world_walk
+		where = id; ok(Places.has(id) and Places.has_street(id), "the map does not know that one can walk there"); if OS.has_environment("PART"): await call("_" + OS.get_environment("PART")); continue          # one part alone, and SEED for other ways through it, while one works at it
+		await _plan(); await _walk(); await _ask(); await _talk(); await _lens(); await _ball(); print("%s: %d checks, %d failed so far" % [id, good + bad, bad])
+	if only.is_empty() or "tapseac" in only: where = "tapseac"; await _lens(); await _talk()          # the rest of Tap Seac has world_street and world_walk
 	where = ""; ok(Wx.missing.is_empty(), "no text for %s" % [Wx.missing.keys()]); print("world_grounds: %d checks, %d failed" % [good + bad, bad]); quit(1 if bad else 0)

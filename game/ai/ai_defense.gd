@@ -122,7 +122,7 @@ static func _on_ball(ai: AIDirector, m: MatchSim, q: AIDirector.Mind, p: PlayerS
 	elif m.tick % 6 == p.id and near < 1.25 and p.act == Act.NONE:
 		var chance: float = 0.012 + 0.018 * (p.data.steal - 50) / 40.0 + 0.012 * p.data.ai.gamble
 		if m.bstate == B.DRIBBLE and m.db.air: chance *= 2.4
-		if m.fouls[p.team] >= 4: chance *= 0.4
+		if m.foul_limit > 0 and m.fouls[p.team] >= m.foul_limit - 1: chance *= 0.4
 		if ai.rng.randf() < chance: it.pass_ball = true
 
 static func _off_ball(ai: AIDirector, m: MatchSim, q: AIDirector.Mind, p: PlayerSim, h: PlayerSim, it: Intent) -> void:

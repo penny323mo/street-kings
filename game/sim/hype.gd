@@ -67,5 +67,5 @@ static func stop(m: MatchSim, p: PlayerSim) -> void:
 	m.score[p.team] += 1; m.stats[p.id].pts += 1; m.emit("STOP_POINT", p.id, {"team": p.team}); m.call_point()
 static func decided(m: MatchSim) -> void:
 	if m.house != "lock" or m.phase != MatchSim.Phase.LIVE: return
-	if m.overtime and m.score[0] != m.score[1]: m.finish("GOLDEN"); return
-	for t in 2: if m.target > 0 and m.score[t] >= m.target: m.finish("TARGET"); return
+	for t in 2:
+		var why := m.decided_by(t); if why != "": m.finish(why); return

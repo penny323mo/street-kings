@@ -24,6 +24,8 @@ var aside := 0.0                           # radians it stands beside its place 
 var before := 99.0                         # m behind him: a trunk further off stays behind the camera
 var still := 9.0                           # seconds since the hand turned it
 var pivot := Vector3.INF
+var faced := INF                           # the way it looked a frame ago
+var sweep := 0.0                           # radians a second it comes round
 var talk := 0.0                            # 1 while a question stands at the bottom of the screen: the people move up, out from behind it
 var talk_yaw := INF                        # and the camera comes round to where they and he are both seen; INF = nobody talks
 func setup(r: MatchRunner) -> void:
@@ -44,6 +46,8 @@ func _way(o: Vector3) -> float:
 		for i in 2: var y := yaw + a * (i * 2 - 1); room[i] = street.sight(o, o - Vector3(sin(y), 0, cos(y)) * NEAR, SKIN - 0.02)
 		if maxf(room[0], room[1]) > 0.97: return 1.0 if room[1] > room[0] or room[1] == room[0] and round >= 0.0 else -1.0
 	return 1.0
+## How much of the way back is free: behind the point it turns about, and as his own head sees it, or beside the corner of a house a wall would stand between them.
+func _room(at: Vector3, o: Vector3, f: Vector3, full: float, wide_ := 0.0) -> float: var b := o - f * full; return minf(street.sight(o, b, SKIN - 0.02 + wide_), street.sight(Vector3(at.x, o.y, at.z), b, 0.06 + wide_))
 func _camera(bp: Vector3, dt: float) -> void:
 	shake *= exp(-dt * 6.0); still += dt; play = move_toward(play, play_to, dt * 1.6); var k := smoothstep(0.0, 1.0, play); var p := run.sim.players[0]; var at := chars[0].position; at.y *= 0.35
 	var to := smoothstep(2.6, p.top_speed(false) * 1.05, p.vel.length()) * float(play_to < 0.5) if talk_yaw == INF else 0.0; wide = lerpf(wide, to, 1.0 - exp(-dt * (1.5 if to > wide else 1.1)))
@@ -60,12 +64,16 @@ func _camera(bp: Vector3, dt: float) -> void:
 	aside = way.x if aside > 8.0 else lerpf(aside, way.x, 1.0 - exp(-dt * 5.0)); before = way.y if before > 90.0 else lerpf(before, way.y, 1.0 - exp(-dt * 7.0)); var f := Vector3(sin(yaw - aside), 0, cos(yaw - aside)); var rt := Vector3(-f.z, 0, f.x); var ps := cam.get_viewport().get_visible_rect().size if cam.is_inside_tree() else Vector2(1280, 720)
 	var o := pivot + rt * lerpf(WALK.side, BALL.side, k)
 	if street != null: var q := street.push(Vector2(o.x, o.z), SKIN + 0.01); o = Vector3(q.x, o.y, q.y)
-	full = minf(full, before); var room := full * (street.sight(o, o - f * full, SKIN - 0.02) if street != null else 1.0)
+	full = minf(full, before); var room := full * (_room(at, o, f, full) if street != null else 1.0)
 	if room < NEAR and play_to < 0.5 and talk_yaw == INF and still > 0.25:
 		if round == 0.0: round = _way(o)
 		yaw = wrapf(yaw + round * dt * lerpf(0.5, 2.6, clampf((NEAR - room) / 1.2, 0.0, 1.0)), -PI, PI)
 	else: round = 0.0
-	far = room if room < far else lerpf(far, room, 1.0 - exp(-dt * 3.0))          # in at once, or it would look through the wall; out slowly
-	var over := 1.0 - minf(far / NEAR, 1.0) ** 2; var pos := o - f * far + Vector3(0, far * tan(pitch) + 1.9 * over, 0); pos.y = maxf(pos.y, 0.35); var j := Vector3(randf_range(-1, 1), randf_range(-1, 1), 0) * shake * shake_scale * 0.35
+	# a corner that will come between them in a moment: it comes closer before that, or it would jump
+	sweep = lerpf(sweep, clampf(wrapf(yaw - aside - faced, -PI, PI) / maxf(dt, 0.001), -5.0, 5.0), 1.0 - exp(-dt * 14.0)) if faced != INF and far < 90.0 else 0.0; faced = yaw - aside; var soon := minf(room, maxf(full * _room(at, o, f, full, 0.12), NEAR)) if street != null else room
+	if street != null and k < 0.5: for t: float in [0.16, 0.34]: var y := faced + sweep * t; var g := Vector3(sin(y), 0, cos(y)); var v := Vector3(p.vel.x * t, 0, p.vel.y * t); var h := pivot + v + Vector3(-g.z, 0, g.x) * WALK.side; var q := street.push(Vector2(h.x, h.z), SKIN + 0.01); soon = minf(soon, full * _room(at + v, Vector3(q.x, o.y, q.y), g, full))
+	far = minf(far, room); far = maxf(lerpf(far, soon, 1.0 - exp(-dt * 15.0)), far - 26.0 * dt) if soon < far else lerpf(far, soon, 1.0 - exp(-dt * 3.0))          # in at once, or it would look through the wall; out slowly
+	var over := 1.0 - minf(far / NEAR, 1.0) ** 2; var pos := o - f * far + Vector3(0, far * tan(pitch) + 1.9 * over, 0); pos.y = maxf(pos.y, 0.35);
+	var j := Vector3(randf_range(-1, 1), randf_range(-1, 1), 0) * shake * shake_scale * 0.35
 	cam.fov = (lerpf(WALK.fov, BALL.fov, k) + RUN * wide * (1.0 - k)) * clampf(1.9 / (ps.x / maxf(ps.y, 1.0)), 1.0, 1.25); cam.transform = Transform3D(Basis.IDENTITY, pos + j).looking_at(o + f * lerpf(1.2, 0.7, over) + Vector3(0, 0.05 - 0.95 * tk, 0) + j)
 	cam.near = clampf(minf(street.room(cam.position, 1.6) * CLIP, far * 0.35), 0.05, 0.85) if street != null else 0.1          # a rail of the fence he walks along does not lie across him

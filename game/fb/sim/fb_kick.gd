@@ -150,8 +150,9 @@ static func _time(l: float, v: float) -> float: return l / maxf(v * 0.80 - 0.03 
 
 ## A high ball has to come down on the man it is for, chest to knee, not two metres in front of him where the first opponent takes it: how fast (along, up), from the flight itself.
 const DROP := 1.0
-static func loft(ball: FbBall, dir: Vector2, l: float) -> Vector2:
-	var up_ := deg_to_rad(lerpf(48.0, 31.0, clampf((l - 4.0) / 14.0, 0.0, 1.0))); l = maxf(l, 2.0); var u := sqrt(l * G / sin(2.0 * up_)); var g := FbBall.new()
+static func loft(ball: FbBall, dir: Vector2, l: float, over := 0.0) -> Vector2:          # over: metres to a man right in front of him, 0 = nobody. Then steeper, as far as the net over the cage allows
+	var up_ := deg_to_rad(lerpf(48.0, 31.0, clampf((l - 4.0) / 14.0, 0.0, 1.0))); if over > 0.0: up_ = maxf(up_, minf(atan(2.0 / over), atan(15.5 / maxf(l, 9.0))))
+	l = maxf(l, 2.0); var u := sqrt(l * G / sin(2.0 * up_)); var g := FbBall.new()
 	for i in 4:
 		g.spin = ball.spin; var at := ball.pos; var v := FbPitch.up(dir * u * cos(up_), u * sin(up_))
 		for k in 150:
@@ -169,12 +170,16 @@ static func _pass(m: FbSim, p: FbPlayer) -> void:
 	m.ball.spin = Vector3.ZERO
 	if p.act == A.HEADER: m.ball.vel = FbPitch.up(dir.rotated(yaw) * minf(v * 0.8, 9.0) * w, 0.6)
 	elif kind == FbIntent.PassKind.LOFTED:
-		m.ball.spin = Vector3(dir.y, 0, -dir.x) * -14.0; var up_ := loft(m.ball, dir, (to - from).length()); m.ball.vel = FbPitch.up(dir.rotated(yaw) * up_.x * w, up_.y)
+		m.ball.spin = Vector3(dir.y, 0, -dir.x) * -14.0; var over := 0.0
+		for o in m.players:
+			var e := o.pos - from; var on := e.dot(dir); if o.team != p.team and o.out <= 0 and on > 0.5 and on < 4.0 and absf(dir.cross(e)) < 0.6: over = on if over == 0.0 else minf(over, on)
+		var up_ := loft(m.ball, dir, (to - from).length(), over); m.ball.vel = FbPitch.up(dir.rotated(yaw) * up_.x * w, up_.y)
 	else:
 		if not via.is_empty(): v = clampf(v * 1.25 + 0.8, 7.0, 16.0)
 		m.ball.vel = FbPitch.up(dir.rotated(yaw) * v * w, m.rng.randf_range(0.0, 0.5) if m.ball.pos.y < 0.2 else 0.0); m.ball.spin = FbBall.rolling(dir * v) * 0.35
 	p.stats.passes += 1; m.owner = -1; m.loose(p, 0); m.passing = {"by": p.id, "to": i.mate, "tick": m.tick, "at": to, "bank": not via.is_empty()}; p.lock = m.tick + 16
 	if q != null: q.aware = m.tick
+	if q != null: for o in m.players: if o.team == p.team and o != q and o != p and o.id != m.human_id: o.aware = m.tick + (110 if kind == FbIntent.PassKind.LOFTED else 60)          # a pass for a friend is his, the third man lets it go through (until somebody touches it)
 	if FbUlt.on(p, "tide"): for o in m.players: if o.team != p.team: o.aware += 8          # nobody sees it coming
 	m.emit("PASS", p.id, {"to": i.mate, "kind": kind, "foot": i.foot, "bank": not via.is_empty()})
 

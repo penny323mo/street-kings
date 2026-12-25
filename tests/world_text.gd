@@ -60,4 +60,12 @@ func _all() -> void:
 			for id: String in Places.ids(): map.at = id; map.pos = map._node_at(id); map.focus = map.pos; map.look = id; map._aim(1.0); map._card(); await look_at_it("%s %s %s" % [l, n, id])
 			for h: String in ["keys", "pad", "touch"]: map.device = h; map.hint_t = 0.0; map.walked = false; await look_at_it("%s hint %s" % [l, h])
 			map.device = ""; map.said = {"s": Wx.s("map.new", [Places.title("kuniam")]), "t": 0.0}; await look_at_it(l + " news")
+	# what somebody says in the street has two lines on its card, over the button, and no line begins with a full stop or a comma
+	for l: String in Tx.LANGS:
+		Tx.set_lang(l)
+		for k: String in Wx.TABLE:
+			if not k.begins_with("story.") and not k.begins_with("say."): continue
+			var s := Explore.lines(Wx.s(k), 768, 23); var n := s.count("\n") + 1 if not Tx.en() else roundi(Kit.body.get_multiline_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, 772, 23).y / Kit.body.get_height(23)); ok(n <= 2, "%s, %s: %d lines" % [l, k, n])
+			if not Tx.en(): ok(s.replace("\n", "") == Wx.s(k) and Array(s.split("\n")).all(func(q: String) -> bool: return q != "" and not q[0] in Explore.MARKS), "%s is broken badly: %s" % [k, s])
+	Tx.set_lang("zh")
 	ok(Wx.missing.is_empty(), "unknown keys: %s" % [Wx.missing.keys()]); print("world_text: %d words, %d texts measured, %d checks, %d failed" % [Wx.TABLE.size() + Places.LIST.size() * 3, seen, good + bad, bad]); quit(1 if bad else 0)

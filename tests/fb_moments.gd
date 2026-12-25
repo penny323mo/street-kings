@@ -50,9 +50,11 @@ func _go() -> void:
 		if x.begins_with("seeds="): seeds = Array(x.trim_prefix("seeds=").split(","))
 		elif x.begins_with("cheers="): cheers = x.ends_with("1")
 		elif x == "why": why = true
+		elif x == "screen": await _screen(); quit(1 if bad else 0); return          # only the match screen
 	for s: String in seeds: _match_of(int(s))
 	_seen("goals of the matches", goals.size()); _goals(); _plays(); _skip(int(seeds[0])); _last(int(seeds[0])); _training(int(seeds[0]))
 	if cheers: _cheers()
+	await _screen()
 	print("fb_moments: %d failed" % bad); quit(1 if bad else 0)
 
 var goals: Array = []                        # [name, pictures as [kind, seconds], seconds until the kick-off, began before the touch, ended after the line, cm, tick, seed]
@@ -205,3 +207,23 @@ func _covered(v: FbView, i: int) -> float:
 			for k: int in [4, 3, 1, 0, 14, 17, 15, 18]: var p := v.anims[o].gp[k] - e; var u := clampf(p.dot(l) / l.length_squared(), 0.0, 0.92); cut = cut or (p - l * u).length() < (0.13 if k > 4 else 0.19)
 		out += 0.2 * float(cut)
 	return out
+
+## The match screen itself: while the pictures run nothing lies over them, a tap ends them and is not a kick as well, and a thumb on the stick stays there.
+func _so(c: bool, what: String) -> void: ok(c, "G9", what)
+func _screen() -> void:
+	SaveGame.path = "user://test_moments.json"; SaveGame.load_all()
+	for how: String in ["tap", "wait"]:
+		var m := FbMatch.new(); root.add_child(m); m.setup({"sport": "football", "kind": "football", "home": ["lok", "mika", "rocco"], "away": ["imani", "chiu", "bao"], "level": 2, "mate_level": 2, "pitch": "areia", "time": 120.0, "target": 5, "seed": 11}, null)
+		m.touch.visible = true; m.input.device = "touch"; var T0 := Time.get_ticks_msec(); while not m.run.sim.live() and Time.get_ticks_msec() - T0 < 8000: await physics_frame          # real time: without a window pictures are not counted
+		var stick := InputEventScreenTouch.new(); stick.index = -7; stick.pressed = true; stick.position = Vector2(root.size.x * 0.1, root.size.y * 0.75); root.push_input(stick)
+		m.run.sim.owner = -1; m.run.sim.ball.place(Vector2(FbPitch.HALF_L - 0.6, 0.0)); m.run.sim.ball.vel = Vector3(14, 0, 0); var n := Time.get_ticks_msec()
+		while not m.view.moments.away() and Time.get_ticks_msec() - n < 6000: await process_frame
+		await process_frame; await process_frame; _so(m.view.moments.away() and m.hud.bare and m.touch.modulate.a == 0.0, "%s: the buttons are gone while the goal is shown again (%d ms)" % [how, Time.get_ticks_msec() - n]); _so(m.touch.steering(), how + ": the thumb is on the stick")
+		if how == "tap":
+			var t := InputEventScreenTouch.new(); t.index = 3; t.pressed = true; t.position = Vector2(root.size.x * 0.912, root.size.y * 0.82); root.push_input(t); await process_frame; await process_frame
+			_so(not m.view.moments.away(), "one tap and the match goes on"); var u := t.duplicate(); u.pressed = false; root.push_input(u); await process_frame
+			_so(m.input.q.is_empty() and m.run.sim.players[0].charge <= 0.0, "and it is no kick: %s" % m.input.q)
+		else:
+			n = Time.get_ticks_msec(); while m.view.moments.away() and Time.get_ticks_msec() - n < 8000: await process_frame
+			_so(not m.view.moments.away(), "it ends by itself (%d ms)" % (Time.get_ticks_msec() - n)); await process_frame; await process_frame
+		await process_frame; _so(not m.hud.bare and m.touch.modulate.a == 1.0 and m.touch.steering(), how + ": the buttons are back, the thumb still steers"); _so(m.run.sim.score == [1, 0], "%s: the goal counts once: %s" % [how, m.run.sim.score]); m.free(); Engine.time_scale = 1.0

@@ -13,10 +13,29 @@ func _go() -> void:
 	ok(new[4].when < new[1].when and new[1].when <= new[0].when + 6, "a man who has just got free: good players see him sooner", "half of the passes after %d, %d, %d, %d, %d ticks" % new.map(func(r: Dictionary) -> int: return r.when))
 	for level in [0, 2, 4]:
 		var c := _scene("open", level, true, true); ok(c.tried >= 0.85, "level %d: the human calls and the pass comes" % level, "%d%% within 2 s, has it %d%%" % [roundi(c.tried * 100), roundi(c.ball * 100)])
+	for kind: String in ["open", "over"]:
+		var s := []; for level in [1, 2, 4]: s.append(_scene(kind, level, true, true, false, true))
+		ok(s.all(func(r: Dictionary) -> bool: return r.ball >= (0.80 if kind == "open" else 0.40)), "he calls and stands still, %s: the ball reaches him" % ("the lane is open" if kind == "open" else "one man in the lane"), "at levels 1, 2, 4 he has it in %d, %d, %d%%" % s.map(func(r: Dictionary) -> int: return roundi(r.ball * 100)))
+	_alone()
 	var back := []
 	for level in 5: back.append(_back(level))
 	ok(back[1] < 240 and back[4] <= 110 and back[4] <= back[1], "a defender goes back to a man who stands at the goal", "half of the time after %d, %d, %d, %d, %d ticks" % back)
 	print("fb_free: %d failed" % bad); quit(1 if bad else 0)
+
+## Alone in front of the open goal, his man a stride behind him: a goal, at every level. And a person who only runs on between the posts takes the ball over the line with him.
+func _alone() -> void:
+	for level in [0, 2, 4, -1]:
+		var n := 40; var goals := 0; var when := []
+		for i in n:
+			var s := _place(i, maxi(level, 0), level < 0); var m: FbSim = s[0]; var ai: FbAI = s[1]; var rr: RandomNumberGenerator = s[2]; var at := Vector2(rr.randf_range(6.5, 9.0), rr.randf_range(-1.2, 1.2) if level >= 0 else rr.randf_range(-0.5, 0.5)); var v := rr.randf_range(3.5, 5.5)
+			put(m, 0, at, Vector2.RIGHT); m.players[0].vel = Vector2.RIGHT * v; put(m, 3, at + Vector2(-1.3, rr.randf_range(-0.8, 0.8)), Vector2.RIGHT); m.players[3].vel = Vector2.RIGHT * v * 0.8
+			for k in [1, 2, 4, 5]: put(m, k, Vector2(-9.0 + k, 5.0 if k % 2 == 0 else -5.0), Vector2.RIGHT)
+			give(m, 0)
+			for j in 150:
+				ai.think(m, its, [0] if level < 0 else []); if level < 0: its[0].clear(); its[0].move = Vector2.RIGHT; its[0].sprint = true
+				m.step(its); var got := m.events.any(func(e: Dictionary) -> bool: return e.type == "GOAL" and e.team == 0); m.events.clear()
+				if got: goals += 1; when.append(j); break
+		when.sort(); ok(goals >= n * 0.85, "alone in front of the open goal, %s: a goal" % ("level %d" % level if level >= 0 else "a person who only runs on"), "%d of %d within 2.5 s, half of them after %.1f s" % [goals, n, (when[when.size() / 2] if when.size() else 0) / 60.0])
 
 func _text(r: Dictionary) -> String: return "tried %3d%%, has it or shot %3d%% within 2 s, half of the passes after %d ticks" % [roundi(r.tried * 100), roundi(r.ball * 100), r.when]
 
@@ -29,7 +48,7 @@ func _place(i: int, level: int, human: bool) -> Array:
 	var ai := FbAI.new(); ai.setup(m, [level, level, level, level, level, level], 900 + i); ai.human = 0 if human else -1
 	return [m, ai, rr]
 
-func _scene(kind: String, level: int, human: bool, calls: bool, just := false) -> Dictionary:          # just: he gets free in this moment, else he has stood there for a while
+func _scene(kind: String, level: int, human: bool, calls: bool, just := false, still := false) -> Dictionary:          # just: he gets free in this moment, else he has stood there for a while
 	var tried := 0; var has_it := 0; var when := []
 	for i in n:
 		var s := _place(i, level, human); var m: FbSim = s[0]; var ai: FbAI = s[1]; var rr: RandomNumberGenerator = s[2]
@@ -41,6 +60,7 @@ func _scene(kind: String, level: int, human: bool, calls: bool, just := false) -
 		give(m, 1); m.players[1].aware = 0; var t := -1; var got := false
 		for j in 170:
 			var auto: bool = not human or m.owner == 0 or not m.passing.is_empty() and m.passing.to == 0; ai.think(m, its, [] if auto else [0])
+			if still: auto = false          # a person who has called, lets go of the stick and waits: nobody steers him
 			if not auto: its[0].clear(); its[0].pass_ball = calls and j >= 8 and j < 12
 			m.step(its)
 			for e in m.events:

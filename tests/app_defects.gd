@@ -213,7 +213,7 @@ func _copy() -> void:
 # ---------------------------------------------------------------- Back
 func _back() -> void:
 	await fresh(); SaveGame.data.mine = {"made": true, "body": "chiu"}
-	for x: Array in [["title", "title"], ["menu", "title"], ["career", "menu"], ["htc", "menu"], ["setup", "menu"], ["chars", "menu"], ["challenges", "menu"], ["records", "menu"], ["settings", "menu"], ["mine", "chars"], ["credits", "settings"], ["keys", "settings"], ["wipe", "settings"], ["tutorial_done", "menu"]]:
+	for x: Array in [["title", "title"], ["menu", "title"], ["career", "menu"], ["htc", "menu"], ["setup", "menu"], ["rules", "setup"], ["chars", "menu"], ["challenges", "menu"], ["records", "menu"], ["settings", "menu"], ["mine", "chars"], ["credits", "settings"], ["keys", "settings"], ["wipe", "settings"], ["tutorial_done", "menu"]]:
 		main.screens.go(x[0]); await frames(); main.screens.back(); await frames(); ok(main.screens.current == x[1] and main.demo and not paused, "Back from %s" % x[0], main.screens.current)
 	main.screens.go("stage", 0); await frames(); main.screens.back(); ok(main.screens.current == "career", "Back from stage", main.screens.current)
 	# with a match waiting, every way out of the settings leads back to the pause

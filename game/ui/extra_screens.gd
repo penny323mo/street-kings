@@ -26,6 +26,38 @@ func _s_mine() -> void:
 
 func _s_settings() -> void:
 	super(); var a := area(); btn(Tx.s("set.credits"), Vector2(a.end.x - 300, a.position.y + 4), func() -> void: go("credits"), Vector2(156, 48)).fsize = 20
+## What people agree on before a game (CR-065): four sets on the left, every rule by itself on the right.
+func _s_rules() -> void:
+	var L: Dictionary = SaveGame.data.last; var a := area(); head(Tx.s("rules.head")); var x := a.position.x + 20.0; var y := a.position.y + 84.0; var sets: Array[SlantButton] = []; var lw := 150.0 if Tx.en() else 110.0
+	for r: Dictionary in RuleSet.AGREED:
+		var b := btn(Tx.s("agreed." + r.id), Vector2(x, y + sets.size() * 98), func() -> void:
+			for k: String in ["shot", "keep", "margin", "ot", "house"]: L[k] = r[k]
+			SaveGame.store(); go("rules"), Vector2(330, 86), Tx.s("agreed_d." + r.id)); sets.append(b)
+	var mark := func() -> void: for k in sets.size(): sets[k].on = RuleSet.AGREED[k].id == RuleSet.name_of(L); sets[k].queue_redraw()
+	mark.call(); first = sets[maxi(sets.find_custom(func(b: SlantButton) -> bool: return b.on), 0)]; var rx := x + 366.0; var w := a.end.x - rx; var n := 0
+	for k: String in ["shot", "keep", "margin", "ot", "house"]:
+		var vals: Array = RuleSet.CHOICES.get(k, Hype.HOUSE); var now := vals.find_custom(func(v: Variant) -> bool: return str(v) == str(int(L[k]) if L[k] is float else L[k])); var at := y + n * 98; n += 1
+		var word := func(v: Variant) -> String: return Tx.s("house." + _house(v)) if k == "house" else Tx.s("rule." + ("%s.%s" % [k, v]))
+		var why := func(v: Variant) -> String: return Tx.s("house_d." + _house(v)) if k == "house" else Tx.s("rule_d." + ("%s.%s" % [k, v]))
+		var say := lab(why.call(vals[maxi(now, 0)]), Vector2(rx + 4, at + 56), 17, Color(Kit.MIST, 0.8), Kit.body, w - 8.0)
+		pick(Tx.s("rules.bonus") if k == "house" else Tx.s("rules." + k), rx, at, vals.map(word), maxi(now, 0), func(i: int) -> void: L[k] = vals[i]; say.text = why.call(vals[i]); SaveGame.store(); mark.call(), lw + 300.0, lw)
+	btn(Tx.s("rules.done"), Vector2(x, y + 4 * 98 + 10), back, Vector2(330, 72), "", Kit.TEAL).fsize = 26
+
+## What was chosen is still on its way (CR-064). It begins by itself when it has come.
+func _s_wait() -> void:
+	var need: Array = ctx.need; Packs.want(need); _behind(PROCESS_MODE_DISABLED)          # the map or the street behind takes no taps
+	mid(ctx.title, size.y * 0.24, 900.0, 46, Kit.MIST, Kit.bold); var say := lab("", Vector2(size.x / 2 - 450, size.y * 0.54), 24, Kit.MIST, Kit.body, 900.0); say.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	var bar := Control.new(); bar.mouse_filter = MOUSE_FILTER_IGNORE; add(bar, Vector2(size.x / 2 - 260, size.y * 0.44)); bar.size = Vector2(520, 16)
+	bar.draw.connect(func() -> void: Kit.panel(bar, Rect2(0, 0, 520, 16), Color(Kit.MIST, 0.18)); var w := 520.0 * clampf(Packs.share(need), 0.0, 1.0); if w > 8.0: Kit.panel(bar, Rect2(0, 0, w, 16), Kit.ORANGE))
+	btn(Tx.s("wait.stop"), Vector2(size.x / 2 - 150, size.y * 0.70), back, Vector2(300, 70))
+	var t := Timer.new(); t.wait_time = 0.2; t.autostart = true; box.add_child(t); var here := box; var left := [need.filter(func(p: String) -> bool: return not Packs.has(p)).size()]
+	var look := func() -> void:
+		if here != box: return
+		if Packs.here(need): var then: Callable = ctx.then; _behind(PROCESS_MODE_INHERIT); go("none"); then.call(); return
+		var n := need.filter(func(p: String) -> bool: return not Packs.has(p)).size(); if n < left[0]: left[0] = n; Packs.want(need)          # the next of them to the front
+		var p := Packs.share(need); bar.queue_redraw(); say.text = Tx.s("wait.off") if Packs.offline() else (Tx.s("wait.bad") if p < 0.0 else Tx.s("wait.on", [floori(clampf(p, 0.0, 1.0) * 100.0)]))
+	t.timeout.connect(look); look.call_deferred()
+func _behind(m: ProcessMode) -> void: for n: Node in [main.map, main.street]: if n != null: n.process_mode = m
 func _s_credits() -> void:
 	head(Tx.s("set.credits")); var a := area(); var t := RichTextLabel.new(); add(t, a.position + Vector2(20, 74)); t.size = a.size - Vector2(40, 84); t.focus_mode = Control.FOCUS_ALL; t.scroll_active = true
 	t.add_theme_font_override("normal_font", Kit.body); t.add_theme_font_size_override("normal_font_size", 20); t.add_text(Tx.s("credits.intro") + "\n\n")
@@ -62,4 +94,8 @@ func back() -> void:
 		"wear": main.sound.play("ui_back", 0.6); go("chars")
 		"tape": go("results", ctx)
 		"credits": go("settings")
+		"rules": main.sound.play("ui_back", 0.6); go("setup")
+		"wait":
+			main.sound.play("ui_back", 0.6); _behind(PROCESS_MODE_INHERIT)
+			go(ctx.from, ctx.ctx)
 		_: super()

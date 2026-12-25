@@ -9,7 +9,7 @@ static func run(ai: AIDirector, m: MatchSim, q: AIDirector.Mind, p: PlayerSim, i
 	else: _off_ball(ai, m, q, p, it)
 
 static func clock_value(m: MatchSim, q: AIDirector.Mind) -> float:               # what continuing the possession is worth
-	if not m.use_shot_clock: return 0.95
+	if m.practice: return 0.95
 	return lerpf(0.42, q.L.worth, pow(clampf((m.shot_clock - 1.0) / 9.0, 0.0, 1.0), 0.6))
 
 static func _on_ball(m: MatchSim, p: PlayerSim) -> PlayerSim:

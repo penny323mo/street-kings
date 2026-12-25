@@ -4,7 +4,7 @@ The court was baked without what its match cameras never see; walking round it o
 Writes game/assets/world/street_tapseac.{stg,json} and its pictures. Usage: world_street.py raw | world_street.py cull <pictures of world_cull.gd> (world_street.sh does both)"""
 import zlib, json, os, sys, hashlib, numpy as np
 from PIL import Image
-import env as E, tapseac as T, back as B, folk, world_blocks, world_shops as P, world_art as A
+import env as E, tapseac as T, back as B, folk, world_folk, world_blocks, world_shops as P, world_art as A
 from world_lib import Mesh, write, OUT, D
 from world_bus import disc, tyre, bus, display, number
 from tapseac import flatq, PLASTER, WHITE, OCHRE, IRON, GREEN
@@ -263,7 +263,7 @@ def raw():
     f = missing(full['fence'], (np.zeros((3, 3), 'f4'), np.arange(3))) if 0 else None
     fl, vp = full['live'], V.pack(); I = missing(fl, baked('macau', 'live')); c = fl['v'][I].mean(1); I = I[c[:, 1] < 4.4]; u, I = np.unique(I, return_inverse=True)          # trunks and roots of the trees at the court, all round
     vp = {k: (np.vstack if a.ndim > 1 else np.concatenate)([a, fl[k][u]]) if k != 'i' else np.r_[a, I.ravel() + len(vp['v'])] for k, a in vp.items()}
-    surf.update(fence=F.pack(), live=vp, signs=S.pack(), floor_paving=G1.pack(), floor_waves=G2.pack(), floor_tiles=G3.pack(), floor_pitch=G4.pack(), folk_w=C.pack(), folk_e=C2.pack(), **{f'crowd_{k}': v.pack() for k, v in SPOT.items()}); write(NAME, surf)
+    surf.update(fence=F.pack(), live=vp, signs=S.pack(), floor_paving=G1.pack(), floor_waves=G2.pack(), floor_tiles=G3.pack(), floor_pitch=G4.pack(), folk_w=C.pack(), folk_e=C2.pack()); write(NAME, surf); world_folk.save({k: v.pack() for k, v in SPOT.items()})          # the four neighbours have a file of their own: they stand at other places too, in other clothes
     at = np.array([0, 28.4]); json.dump({'box': box, 'round': rnd}, open(OUT + NAME + '.json', 'w'), separators=(',', ':'))
     pictures(pl)
 def pictures(pl):
