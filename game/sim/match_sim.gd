@@ -39,7 +39,7 @@ var over_kind := "golden"                    # overtime: "golden" the next baske
 var over_from := [0, 0]                 # the score when overtime began
 var deuced := false
 const HURRY := 3.0
-const UNSEEN := 14.0
+const UNSEEN := 12.0                     # the last play after the horn is whistled by it, so it is as long as the usual one
 var human_id := -1                      # receives the check ball
 # ball
 var ball := BallSolver.new()
