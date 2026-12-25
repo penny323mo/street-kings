@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-25 21:51 UTC+8",
+ "updated": "2026-12-25 23:33 UTC+8",
  "phase": 7,
  "first_commit": "2026-12-22T07:13:01+08:00",
  "requirements": {
@@ -17,11 +17,11 @@
  "built_awaiting_people_or_device": 24,
  "partly_met": 22,
  "open": 1,
- "task": "alpha.17 已上線；alpha.18：「中計！」、足球觸控假射、難度、自由探索",
- "next": "籃球平衡和難度量度；足球驗收；alpha.18",
+ "task": "alpha.18 已上線；alpha.19：「中計！」、足球觸控假射、落地時的球、難度、自由探索",
+ "next": "籃球平衡和難度量度；足球驗收；alpha.19",
  "blockers": "iPhone 真機；Xcode；真人測試",
- "reported": "2026-12-25 21:51",
- "next_report": "2026-12-25 22:21",
- "build": "v1.1.0-alpha.17",
- "commit": "4289ca0"
+ "reported": "2026-12-25 23:33",
+ "next_report": "2026-12-26 00:03",
+ "build": "v1.1.0-alpha.18",
+ "commit": "1def6cb"
 }
