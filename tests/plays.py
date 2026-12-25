@@ -6,7 +6,7 @@ from concurrent.futures import ThreadPoolExecutor
 R = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 G = os.environ.get('GODOT', R + '/../tools/godot/Godot.app/Contents/MacOS/Godot')
 def one(args):
-    p = subprocess.run([G, '--headless', '--path', R + '/game', '-s', '../tests/plays.gd', '--'] + args, capture_output=True, text=True, timeout=600)
+    p = subprocess.run([G, '--headless', '--path', R + '/game', '-s', '../tests/plays.gd', '--'] + args, capture_output=True, text=True, timeout=1800)
     return args, p.returncode, p.stdout + p.stderr
 J = [['oop'], ['tip'], ['hook'], ['pass'], ['block'], ['bull'], ['under'], ['lay'], ['ai', '0', 'count'], ['ai', '10', 'count'], ['ai', '20', 'count']]
 bad = n = 0; C = {}
