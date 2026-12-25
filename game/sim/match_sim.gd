@@ -30,6 +30,16 @@ var free := false                        # a free court: nothing ever stops play
 var fetch := false                       # free court: the player has asked for the ball
 var practice := false                   # endless, no clocks, ball always returns to player 0
 var use_shot_clock := true
+var shot_len := 12.0                     # length of the shot clock. Without one it runs all the same, unseen and down to HURRY only, so that nobody dribbles for ever (CR-065)
+var keep := false                        # who scores attacks again
+var margin := 0                          # points one has to be ahead to win by the target
+var take_out := true                     # a ball that was won has to go behind the arc first
+var foul_limit := 5                      # from this team foul on the others get a point as well, 0 = never
+var over_kind := "golden"                    # overtime: "golden" the next basket wins, "four" the first four points
+var over_from := [0, 0]                 # the score when overtime began
+var deuced := false
+const HURRY := 3.0
+const UNSEEN := 14.0
 var human_id := -1                      # receives the check ball
 # ball
 var ball := BallSolver.new()
@@ -69,13 +79,16 @@ func setup(home: Array, away: Array, seed_: int, opts := {}) -> void:
 		stats.append({"pts": 0, "fgm": 0, "fga": 0, "tpm": 0, "tpa": 0, "reb": 0, "ast": 0, "stl": 0, "blk": 0, "tov": 0, "dunk": 0, "perfect": 0, "touch": 0})
 	clock = opts.get("time", 180.0); target = opts.get("target", 21); house = opts.get("house", "")
 	practice = opts.get("practice", false); free = practice and opts.get("free", false); human_id = opts.get("human", -1)
-	use_shot_clock = opts.get("shot_clock", true) and not practice
+	use_shot_clock = opts.get("shot_clock", true) and not practice; shot_len = opts.get("shot_seconds", 12.0) if use_shot_clock or practice else UNSEEN; shot_clock = shot_len
+	keep = opts.get("keep", false); margin = opts.get("margin", 0); over_kind = opts.get("overtime", "golden"); take_out = opts.get("clear", true); foul_limit = opts.get("fouls", 5)
 	offense = opts.get("first", rng.randi() % 2 if away.size() > 0 else 0)
 	next_offense = offense
 	for p in players:
 		p.pos = check_spot(p) + Vector2(0, 0.6); p.face = Court.yaw(-p.pos)
 	_begin_check()
 	if away.size() > 0: ball.pos = BallPlay.hold_point(matchup(handler(offense)))          # the man who guards the start checks the ball (CR-046)
+
+func rules() -> Dictionary: return {"shot_clock": use_shot_clock or practice, "shot_seconds": shot_len, "keep": keep, "margin": margin, "overtime": over_kind, "house": house}
 
 func team_of(id: int) -> Array:
 	return players.filter(func(p: PlayerSim) -> bool: return p.team == players[id].team)
@@ -173,12 +186,13 @@ func _clocks() -> void:
 		if shot_clock == 0.0:
 			if bstate == B.SHOT: shot_pending = true
 			else: violation("SHOT_CLOCK")
+	elif not use_shot_clock and bstate != B.REBOUND and bstate != B.LOOSE: shot_clock = maxf(minf(HURRY, shot_clock), shot_clock - Court.TICK)
 	if shot_pending and bstate != B.SHOT: violation("SHOT_CLOCK")
 
 func _end_period() -> void:
 	last_play = false
 	if score[0] == score[1]:
-		overtime = true; clock_pending = false; clock = 0.0
+		overtime = true; clock_pending = false; clock = 0.0; over_from = score.duplicate()
 		emit("OVERTIME"); next_offense = rng.randi() % 2; dead("OVERTIME")
 	else: finish("TIME")
 
@@ -214,6 +228,10 @@ func _drop() -> bool:
 	bstate = B.DEAD; ball.vel = Vector3(v.x, -0.5, v.y); owner = -1
 	return true
 
+## Has this side won? The reason, or "" (CR-065). Every basket, every bonus point and every point for a stop asks here.
+func decided_by(t: int) -> String:
+	if overtime: return "GOLDEN" if (score[t] - over_from[t] >= 4 if over_kind == "four" else score[t] > score[1 - t]) else ""
+	return "TARGET" if target > 0 and score[t] >= target and score[t] - score[1 - t] >= margin else ""
 func scored(pts: int, who: int, extra := {}) -> void:
 	var team: int = players[who].team if who >= 0 else offense
 	score[team] += pts
@@ -224,17 +242,17 @@ func scored(pts: int, who: int, extra := {}) -> void:
 	if extra.get("assist", -1) >= 0: Ult.gain(self, players[extra.assist], 30.0)
 	emit("BASKET", who, extra)
 	bstate = B.SCORING; owner = -1; passing = {}
-	next_offense = team if practice else 1 - team
+	next_offense = team if practice or keep else 1 - team
 	if free: return                          # the ball drops through the net and is anybody's
 	if practice: dead("BASKET"); return
-	if overtime: finish("GOLDEN"); return
-	if target > 0 and score[team] >= target: finish("TARGET"); return
+	var why := decided_by(team); if why != "": finish(why); return
 	if clock_pending or last_play: _end_period(); return
 	call_point(); dead("BASKET")
 
 ## One more basket of two and this side has won (CR-029 B1). Said once a match for each side.
-func match_point(t: int) -> bool: return target > 0 and not practice and not overtime and phase != Phase.OVER and score[t] > 0 and score[t] >= target - 2
+func match_point(t: int) -> bool: return target > 0 and not practice and not overtime and phase != Phase.OVER and score[t] > 0 and score[t] >= target - 2 and score[t] + 2 - score[1 - t] >= margin
 func call_point() -> void:
+	if not deuced and target > 0 and not overtime and maxi(score[0], score[1]) >= target: deuced = true; emit("DEUCE")          # there, and not far enough ahead
 	for t in 2: if match_point(t) and not pointed[t]: pointed[t] = true; emit("MATCH_POINT", -1, {"team": t, "both": match_point(1 - t)})
 
 func foul(by: PlayerSim, on: PlayerSim, _shooting := false) -> void:
@@ -242,10 +260,10 @@ func foul(by: PlayerSim, on: PlayerSim, _shooting := false) -> void:
 	emit("FOUL", by.id, {"on": on.id, "count": fouls[by.team]})
 	next_offense = on.team
 	if clock_pending: clock_pending = false; last_play = true; emit("LAST_PLAY", on.id)          # the horn has gone, the foul still gives the ball
-	if fouls[by.team] >= 5:             # street bonus: one point and the ball
+	if foul_limit > 0 and fouls[by.team] >= foul_limit:             # street bonus: one point and the ball
 		score[on.team] += 1; stats[on.id].pts += 1
 		emit("BONUS", on.id)
-		if overtime or target > 0 and score[on.team] >= target: finish("TARGET"); return
+		if decided_by(on.team) != "": finish("TARGET"); return
 		call_point()
 	dead("FOUL")
 
@@ -371,7 +389,7 @@ func _check() -> void:
 	if (ready or phase_t > CHECK_MAX) and owner == h.id:
 		if phase_t > CHECK_MAX: emit("CHECK_TIMEOUT")
 		BallPlay.give(self, h)
-		phase = Phase.LIVE; phase_t = 0; cleared = true; shot_clock = 12.0
+		phase = Phase.LIVE; phase_t = 0; cleared = true; shot_clock = shot_len
 		emit("LIVE", h.id)
 var info_toss := {}
 

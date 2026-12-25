@@ -26,6 +26,23 @@ func _s_mine() -> void:
 
 func _s_settings() -> void:
 	super(); var a := area(); btn(Tx.s("set.credits"), Vector2(a.end.x - 300, a.position.y + 4), func() -> void: go("credits"), Vector2(156, 48)).fsize = 20
+## What people agree on before a game (CR-065): four sets on the left, every rule by itself on the right.
+func _s_rules() -> void:
+	var L: Dictionary = SaveGame.data.last; var a := area(); head(Tx.s("rules.head")); var x := a.position.x + 20.0; var y := a.position.y + 84.0; var sets: Array[SlantButton] = []; var lw := 150.0 if Tx.en() else 110.0
+	for r: Dictionary in RuleSet.AGREED:
+		var b := btn(Tx.s("agreed." + r.id), Vector2(x, y + sets.size() * 98), func() -> void:
+			for k: String in ["shot", "keep", "margin", "ot", "house"]: L[k] = r[k]
+			SaveGame.store(); go("rules"), Vector2(330, 86), Tx.s("agreed_d." + r.id)); sets.append(b)
+	var mark := func() -> void: for k in sets.size(): sets[k].on = RuleSet.AGREED[k].id == RuleSet.name_of(L); sets[k].queue_redraw()
+	mark.call(); first = sets[maxi(sets.find_custom(func(b: SlantButton) -> bool: return b.on), 0)]; var rx := x + 366.0; var w := a.end.x - rx; var n := 0
+	for k: String in ["shot", "keep", "margin", "ot", "house"]:
+		var vals: Array = RuleSet.CHOICES.get(k, Hype.HOUSE); var now := vals.find_custom(func(v: Variant) -> bool: return str(v) == str(int(L[k]) if L[k] is float else L[k])); var at := y + n * 98; n += 1
+		var word := func(v: Variant) -> String: return Tx.s("house." + _house(v)) if k == "house" else Tx.s("rule." + ("%s.%s" % [k, v]))
+		var why := func(v: Variant) -> String: return Tx.s("house_d." + _house(v)) if k == "house" else Tx.s("rule_d." + ("%s.%s" % [k, v]))
+		var say := lab(why.call(vals[maxi(now, 0)]), Vector2(rx + 4, at + 56), 17, Color(Kit.MIST, 0.8), Kit.body, w - 8.0)
+		pick(Tx.s("rules.bonus") if k == "house" else Tx.s("rules." + k), rx, at, vals.map(word), maxi(now, 0), func(i: int) -> void: L[k] = vals[i]; say.text = why.call(vals[i]); SaveGame.store(); mark.call(), lw + 300.0, lw)
+	btn(Tx.s("rules.done"), Vector2(x, y + 4 * 98 + 10), back, Vector2(330, 72), "", Kit.TEAL).fsize = 26
+
 ## The court that was chosen is still on its way (CR-064). The match begins by itself when it has come.
 func _s_wait() -> void:
 	var court: String = ctx.cfg.court; Packs.want(court); if main.map: main.map.process_mode = PROCESS_MODE_DISABLED          # the map behind takes no taps
@@ -75,6 +92,7 @@ func back() -> void:
 		"wear": main.sound.play("ui_back", 0.6); go("chars")
 		"tape": go("results", ctx)
 		"credits": go("settings")
+		"rules": main.sound.play("ui_back", 0.6); go("setup")
 		"wait":
 			main.sound.play("ui_back", 0.6); if main.map: main.map.process_mode = PROCESS_MODE_INHERIT
 			go(ctx.from, ctx.ctx)
