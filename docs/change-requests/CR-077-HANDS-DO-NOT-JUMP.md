@@ -36,6 +36,6 @@
 | 抄波時上臂橫過身體（`arm_cross STEAL`） | 0.52% | 0.05% | 1% |
 | 抄波的手離球，中位數 | 5 厘米 | 5 厘米 | — |
 
-- `ball_body`、`anim_contact`、`passes`、`arms`、`dribble_hand`、`feel`、`basics` 在 HND-01、02 之後各 0 項不合格；HND-03 之後重跑 `hands_feet`，0 項不合格。全部測試在 alpha.19 的合併版上再跑一次。
+- `ball_body`、`anim_contact`、`passes`、`arms`、`dribble_hand`、`feel`、`basics` 在 HND-01、02 之後各 0 項不合格；HND-03 之後重跑 `hands_feet`，0 項不合格。之後在 alpha.19 的合併版 `d28f2e8` 跑完整測試：115 項中 114 項合格，包括 `anatomy`；餘下一項是字型欠標點，與動作無關，已修正並重測合格。
 - 仍然會有短暫的摺手：抄波的 3,436 格中有 17 格。
 - 未有真人評價。

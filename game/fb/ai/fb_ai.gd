@@ -8,7 +8,7 @@ const K := FbIntent.PassKind
 ## bite: tackles at the wrong moment, a second; read: share of the good moments for a tackle he takes, a tick; space: metres he stands off more than he should; aim: metres his shots are aimed beside the best place;
 ## chase: a loose ball he can get to in so many ticks is worth a run, also when a friend is nearer; guard: how much the man behind the ball, and the last one, mind the opponent who waits near their goal; back: how hard he runs back when he is beaten; run: chance of a sprint into space; one: chance that he thinks of a first-time ball; trick: and of a skill move
 const LEVELS := [
-	{"react": 46, "think": 40, "err": 1.10, "temp": 0.130, "bite": 0.30, "read": 0.02, "space": 1.30, "chase": 8, "aim": 0.95, "guard": 0.0, "back": 0.62, "run": 0.25, "one": 0.03, "trick": 0.03},
+	{"react": 39, "think": 40, "err": 1.10, "temp": 0.130, "bite": 0.30, "read": 0.02, "space": 1.30, "chase": 8, "aim": 0.95, "guard": 0.0, "back": 0.70, "run": 0.25, "one": 0.03, "trick": 0.03},
 	{"react": 34, "think": 30, "err": 0.75, "temp": 0.085, "bite": 0.25, "read": 0.05, "space": 0.75, "chase": 18, "aim": 0.62, "guard": 0.25, "back": 0.76, "run": 0.45, "one": 0.12, "trick": 0.15},
 	{"react": 24, "think": 21, "err": 0.45, "temp": 0.052, "bite": 0.18, "read": 0.12, "space": 0.35, "chase": 30, "aim": 0.38, "guard": 0.55, "back": 0.90, "run": 0.70, "one": 0.32, "trick": 0.22},
 	{"react": 18, "think": 14, "err": 0.22, "temp": 0.028, "bite": 0.10, "read": 0.26, "space": 0.10, "chase": 42, "aim": 0.18, "guard": 0.85, "back": 0.95, "run": 0.90, "one": 0.75, "trick": 0.75},
