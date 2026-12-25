@@ -2,6 +2,7 @@ extends SceneTree
 ## CR-052: a glance tells friend from foe. godot --headless --path game -s ../tests/team_kits.gd ; exit 1 on failure.
 ## T1 both kits for everybody. T2 in a match a team wears one set, your own player too. T3 the shirts differ in light as well as in colour, also for red-green colour blindness. T4 numbers can be read.
 ## T5 skin, hair and shoes stay his own. T6 alone on the court everybody wears his own kit.
+## T7 the other side has no colour at all, body, face and what he wears; one's own side keeps all of it; so does everybody when nobody plays (CR-076). T8 and in football. T9 seen in grey the dark parts are never as dark as the darkest floor.
 var bad := 0
 func ok(c: bool, n: String, s := "") -> void: print("%s %s  %s" % ["PASS" if c else "FAIL", n, s]); bad += int(not c)
 static func lum(c: Color) -> float: return c.srgb_to_linear().get_luminance()
@@ -12,21 +13,28 @@ static func img(id: String, kit: String) -> Image:
 	var i: Image = (load("res://assets/chars/%s%s.png" % [id, kit]) as Texture2D).get_image()
 	if i.is_compressed(): i.decompress()
 	return i
-static func mean(i: Image, r: Rect2i) -> Color:
+## As toon.gdshader shows a man of the other side.
+static func drab(c: Color) -> Color: var v := lum(c); v = v * 0.88 + 0.10 * exp(-16.0 * v); return Color(v, v, v).linear_to_srgb()
+static func greys(c: CharModel) -> Array:
+	var l := [c.body_mat, c.face_mat]; var w := c.skel.get_node_or_null("wear") as MeshInstance3D; if w: l.append(w.get_surface_override_material(0))
+	return l.map(func(m: ShaderMaterial) -> float: var v: Variant = m.get_shader_parameter("grey"); return v if v != null else 0.0)
+static func mean(i: Image, r: Rect2i, seen := false) -> Color:
 	var c := Vector3.ZERO; var n := 0
 	for y in range(r.position.y, r.end.y, 4):
-		for x in range(r.position.x, r.end.x, 4): var p := i.get_pixel(x, y); c += Vector3(p.r, p.g, p.b); n += 1
+		for x in range(r.position.x, r.end.x, 4):
+			var p := i.get_pixel(x, y); if seen: p = drab(p)
+			c += Vector3(p.r, p.g, p.b); n += 1
 	c /= n; return Color(c.x, c.y, c.z)
 func worn(c: CharModel) -> String: return (c.body_mat.get_shader_parameter("atlas") as Texture2D).resource_path.get_file()
-func view(home: Array, away: Array) -> MatchView:
-	var run := MatchRunner.new(); root.add_child(run); run.set_physics_process(false); var lv := []; lv.resize(home.size() + away.size()); lv.fill(3); run.start(home, away, lv, 7); var v := MatchView.new(); root.add_child(v); v.setup(run); v.set_process(false); return v
+func view(home: Array, away: Array, human := -1) -> MatchView:
+	var run := MatchRunner.new(); root.add_child(run); run.set_physics_process(false); var lv := []; lv.resize(home.size() + away.size()); lv.fill(3); run.start(home, away, lv, 7, {"human": human}); var v := MatchView.new(); root.add_child(v); v.setup(run); v.set_process(false); return v
 func _initialize() -> void: _go.call_deferred()
 func _go() -> void:
 	SaveGame.path = "user://test_kits.json"; var none := []; var light := []; var dark := []; var weak := []; var dim := []; var changed := []
 	for d: Dictionary in Roster.LIST:
 		var id: String = d.id
 		if not ResourceLoader.exists("res://assets/chars/%s_home.png" % id) or not ResourceLoader.exists("res://assets/chars/%s_away.png" % id): none.append(id); continue
-		var own := img(id, ""); var h := img(id, "_home"); var a := img(id, "_away"); var s := Rect2i(0, 0, 1024, 500); var mh := mean(h, s); var ma := mean(a, s); light.append(mh); dark.append(ma)
+		var own := img(id, ""); var h := img(id, "_home"); var a := img(id, "_away"); var s := Rect2i(0, 0, 1024, 500); var mh := mean(h, s); var ma := mean(a, s, true); light.append(mh); dark.append(ma)
 		for i in [h, a]:                                   # the number on the back: its darkest or lightest part against the plain cloth beside it
 			var cloth := mean(i, Rect2i(530, 130, 60, 60)); var best := 0.0
 			for y in range(130, 330, 3):
@@ -53,4 +61,14 @@ func _go() -> void:
 	var me := CharModel.new().build(MyPlayer.ID); me.body_mat.set_shader_parameter("kit", Vector3(0.4, 1, 1)); me.dress(0)
 	ok(wrong.is_empty() and worn(me).ends_with("_home.png") and me.body_mat.get_shader_parameter("kit") == Vector3(0, 1, 1), "T2 a team wears one set", str(wrong)); me.free()
 	var solo := view(Roster.LIST.slice(0, 1), []); ok(worn(solo.chars[0]) == "%s.png" % solo.chars[0].head.id, "T6 alone: his own kit", worn(solo.chars[0]))
+	SaveGame.data.wear = {}; for d: Dictionary in Roster.LIST: SaveGame.data.wear[d.id] = {"head": 1, "arm": 1, "leg": 1, "col": 0}
+	var play := view(Roster.LIST.slice(0, 3), Roster.LIST.slice(3, 6), 0); var off := []; var worn_ := 0
+	for i in 6:
+		var g := greys(play.chars[i]); worn_ += int(g.size() == 3); var w_ := 0.0 if play.run.sim.players[i].team == 0 else 1.0
+		if g.any(func(x: float) -> bool: return x != w_): off.append([i, g])
+	for c in v.chars: if greys(c).any(func(x: float) -> bool: return x != 0.0): off.append(["nobody plays", c.head.id])
+	ok(off.is_empty() and worn_ == 6, "T7 only the other side is grey, with all he wears", str(off)); off = []
+	var fr := FbRunner.new(); root.add_child(fr); fr.set_physics_process(false); var L := Roster.LIST; fr.start([L[0], L[3], L[5]], [L[1], L[2], L[4]], [3, 3, 3, 3, 3, 3], 3, {"human": 0}); var fv := FbView.new(); root.add_child(fv); fv.setup(fr); fv.set_process(false)
+	for i in 6: if greys(fv.chars[i]).any(func(x: float) -> bool: return x != (0.0 if fr.sim.players[i].team == 0 else 1.0)): off.append([i, greys(fv.chars[i])])
+	ok(off.is_empty(), "T8 and in football", str(off)); var least := lum(drab(Color.BLACK)); ok(least > 0.08, "T9 black cloth, hair and dark skin come up", "darkest %.3f" % least)
 	print("%d failed" % bad); quit(int(bad > 0))

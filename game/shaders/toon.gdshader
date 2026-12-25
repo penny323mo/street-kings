@@ -12,6 +12,8 @@ uniform vec3 kit = vec3(0.0, 1.0, 1.0);          // hue turn, saturation, value:
 uniform vec4 tight = vec4(0.0);                  // close-fitting sleeves painted on the skin (CR-059): left arm, right arm, left calf, right calf; UV2 is the place along the limb
 uniform vec3 cloth : source_color = vec3(1.0);
 uniform vec3 trim : source_color = vec3(1.0);
+uniform float grey = 0.0;                         // 1 = a man of the other side: no colour on him at all, skin, hair and shoes too (CR-076)
+vec3 drab(vec3 c) { return mix(c, vec3(dot(c, vec3(0.2126, 0.7152, 0.0722))), grey); }
 vec3 sleeve(vec3 c, float at, vec2 ends, float w) {
 	float e = min(at - ends.x, ends.y - at), s = fwidth(at) + 0.0001;          // inside the sleeve this is above 0
 	vec3 k = mix(trim, cloth, smoothstep(w - s, w + s, e));
@@ -33,14 +35,15 @@ void fragment() {
 		if ((UV2.y < 0.0 ? tight.z : tight.w) > 0.5) c = sleeve(c, abs(UV2.y), vec2(1.20, 1.72), 0.045);
 	}
 	if (!FRONT_FACING) { NORMAL = -NORMAL; c *= vec3(0.40, 0.36, 0.46); }          // the inside of a trouser leg or a sleeve is in the shade (CR-036)
+	if (grey > 0.0) { c = drab(c); c = mix(c, c * 0.88 + 0.10 * exp(-16.0 * c), grey); }          // black cloth, dark hair and dark skin come up, or he sinks into a dark floor; the shirt stays as dark as the kits need it
 	ALBEDO = mix(c, flash.rgb, flash.a);
 	ROUGHNESS = 1.0; SPECULAR = 0.0;
 	float f = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 3.0);
-	EMISSION = ALBEDO * ambient + rim_col * smoothstep(0.30, 0.42, f) * rim_amount * clamp(NORMAL.y * 0.8 + abs(NORMAL.x) * 0.35 + 0.15, 0.0, 1.0) * (0.35 + 0.65 * ALBEDO);
+	EMISSION = ALBEDO * drab(ambient) + drab(rim_col) * smoothstep(0.30, 0.42, f) * rim_amount * clamp(NORMAL.y * 0.8 + abs(NORMAL.x) * 0.35 + 0.15, 0.0, 1.0) * (0.35 + 0.65 * ALBEDO);
 }
 void light() {
 	float d = dot(NORMAL, LIGHT);
 	float k = smoothstep(-0.02, 0.06, d) * mix(1.0, smoothstep(0.35, 0.65, ATTENUATION), LIGHT_IS_DIRECTIONAL ? cast : 0.0);
-	if (LIGHT_IS_DIRECTIONAL) DIFFUSE_LIGHT += mix(shade_tint, vec3(1.0), k) * LIGHT_COLOR / PI;
-	else DIFFUSE_LIGHT += smoothstep(0.0, 0.5, d) * ATTENUATION * LIGHT_COLOR / PI;
+	if (LIGHT_IS_DIRECTIONAL) DIFFUSE_LIGHT += mix(drab(shade_tint), vec3(1.0), k) * drab(LIGHT_COLOR) / PI;
+	else DIFFUSE_LIGHT += smoothstep(0.0, 0.5, d) * ATTENUATION * drab(LIGHT_COLOR) / PI;
 }
