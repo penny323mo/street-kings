@@ -94,7 +94,7 @@ def rooftop(E, m, F, th, r):
         c = h(['#dfd2bf', '#d5c3b6', '#c9d2d4', '#d2cddb'][i % 4]); b.mat = PLASTER; k = len(b.v); E.tower(b, 0, -4, w, 8, H + 6, c, r, .03); b.move(k, -a * .6, (x, -6, z)); b.box((x - 3.5, -26, z - 6), (x + 3.5, -5.9, z - 2), c * .8, 'xXZ')
     turn(b, F, kf); return b
 # --------------------------------------------------------------- only the fourth side of a court that is built already (back.sh)
-# The people of the oldest courts were drawn before the players got new shoes; folk.py cannot draw them like that any more. So their files stay as they are and only the surface "back" is exchanged.
+# The people of the oldest courts were drawn with the bodies of that time (before CR-036); folk.py builds them with today's. So their files stay as they are and only the surface "back" is exchanged.
 SIZE = dict(v=('nv', 12), n=('nv', 12), uv=('nv', 8), uv2=('nv', 8), x=('nv', 0), c=('nv', 4), i=('ni', 4), lo=('nlo', 4))
 def parts(H, b): return {s: {a: bytes(b[q[a]:q[a] + q[k] * (w or 4 * q['xw'])]) for a, (k, w) in SIZE.items() if a in q} for s, q in H['surfaces'].items()}
 def whole(H, P):
@@ -107,7 +107,7 @@ def swap(E, id_, new):                                                      # th
 def fresh(E, id_, mod, tmp):                                                # the generator without its people; what it writes is kept
     import types; from PIL import Image; got = {}; was = E.write, E.crowd
     def nobody(C, S, r): C.quad((0, 0, 0), (1, 0, 0), (1, 1, 0), (0, 1, 0), (1, 1, 1)); C.spots = []
-    E.crowd = nobody; E.write = lambda i, surf, *a, **k: got.update(surf)
+    E.folk.ready(court=True); E.crowd = nobody; E.write = lambda i, surf, *a, **k: got.update(surf)
     try: mod.build(E)
     finally: E.write, E.crowd = was
     t = os.path.relpath(tmp, E.G + 'env'); E.write(t, dict(back=got['back']), types.SimpleNamespace(im=Image.new('RGBA', (1, 1)))); return E.load(tmp + '.stg')

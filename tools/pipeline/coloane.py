@@ -4,7 +4,7 @@ Distances are shortened. What is real, what is ours and what could not be verifi
 import numpy as np
 from tapseac import flatq, plate, banyan, crown, window, cooler, balustrade, ground, PLASTER, LEAVES, WOOD, PLAIN, CLAY
 from guia import scale
-from kuniam import turned, mist, bench, people
+from kuniam import turned, mist, bench
 import back
 L = np.pi / 2; ZINC, IRON, SLAB, BRICK = '#8b979b', '#2d3336', '#b9b6ac', '#8f5146'; SEA = -1.4
 
@@ -218,7 +218,7 @@ def build(E):
     E.leaves(V, ['#7f9a4f', '#a08a4a'], 9, q, (-13, 13, -7, 3))
     S = [(x + r.normal(0, .06), 0, -5.24, r.normal(0, .14), True) for x in (-7.7, -6.9, -5.7, -3.9, -3.1, 2.1, 2.9, 5.7, 6.4, 7.7)] + [(x, 0, z, r.normal(0, .2), False) for x, z in ((-4.8, -4.7), (.9, -4.8), (4.8, -4.6))]
     for sd in (-1, 1): S += [(sd * (10.6 + .55 * (i % 2)), 0, z + r.normal(0, .12), -sd * L + r.normal(0, .2), False) for i, z in enumerate((-2.6, -1.2, .6, 2.2))] + [(sd * 11.43, 0, z, -sd * L, True) for z in (4.6, 5.4, 6.7)]
-    people(E, C, S, r); B = behind(E, m, F, th, np.random.default_rng(93)); E.write('coloane', dict(solid=m.pack(), back=B.pack(), paving=W.pack(), signs=m.signs.pack(), fence=F.pack(), crowd=C.pack(), live=V.pack(), water=S_.pack()), sg, C.spots)
+    E.crowd(C, S, r); B = behind(E, m, F, th, np.random.default_rng(93)); E.write('coloane', dict(solid=m.pack(), back=B.pack(), paving=W.pack(), signs=m.signs.pack(), fence=F.pack(), crowd=C.pack(), live=V.pack(), water=S_.pack()), sg, C.spots)
     from env_themes import tex                                              # red bricks two and two, laid like a basket: reads as the herringbone of the square and has no line that runs through
     def bricks(x, y, g):
         n = 12; i, j = np.floor(x * n).astype(int), np.floor(y * n).astype(int); u, v = (x * n) % 1, (y * n) % 1; turn = (i + j) % 2 == 0; a, b = np.where(turn, u, v), np.where(turn, v, u); half = (b > .5).astype(int); b2 = (b * 2) % 1; t = g.normal(0, 1, (n, n, 2))[j, i, half]

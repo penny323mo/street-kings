@@ -146,19 +146,6 @@ def behind(E, m, F, th, r):
         for i in range(17): x = -50 + i * 3.7 + q.uniform(-.6, .6); g = q.uniform(1.7, 2.3); back.lump(b, (x, -1.5, -57.5 - q.uniform(0, 1.2)), (g * 1.4, g, g), G[(i + 1) % 3] * q.uniform(.92, 1.08), (-x, 61), 60 + i, 5, 4, .62, 6., -.6)
     for x, w, fl, kind in ((-46, 26, 17, 'slate'), (-36, 24, 22, 'white'), (-8, 24, 18, 'white'), (0, 26, 15, 'pink')): k = len(b.v); house(E, b, float(w), fl, kind, r); scale(b, k, .24); b.move(k, 0, (x, 0, -76)); mist(b, k, .16, h('#c9dcea'))
     flatq(b, -60, 14, -8, 3.6, -66, G[1] * .7); back.turn(b, F, kf); return b
-def people(E, C, S, r):                                                    # folk.py writes the picture of the neighbours again, but it belongs to all courts: it is put back byte for byte, after a look that it is still theirs
-    import folk; from PIL import Image
-    for q in folk.FOLK.values(): [q['pal'].setdefault(k, q['pal']['shoe'] if k != 'mark' else '#efe9dc') for k in ('trim', 'trim2', 'tread', 'mark')]          # parts the players' shoes got after the neighbours were made, as in world_street.py
-    store = folk.store
-    def less(C_, p):                                                       # treads, stripes and hems of the players' later shoes and shirts were left over on the neighbours, who have shoes of their own: 380 triangles on everybody that nobody asked for
-        ours = lambda f, t: t[~np.isin(f.nm[t[:, 0]], ('tread', 'mark', 'trim', 'trim2'))]
-        for f in C_.values(): f.parts = [(ours(f, a), ours(f, b), na, nb) for a, b, na, nb in f.parts]
-        store(C_, p)
-    folk.store = less
-    pic = E.G + 'env/folk.png'; was = open(pic, 'rb').read(); a = np.asarray(Image.open(pic).convert('RGB')).astype(int)
-    try: E.crowd(C, S, r); b = np.asarray(Image.open(pic).convert('RGB')).astype(int)
-    finally: open(pic, 'wb').write(was); folk.store = store
-    assert a.shape == b.shape and np.abs(a - b).mean() < 1.5, f'folk.png is not the picture of these people any more: {np.abs(a - b).mean() if a.shape == b.shape else (a.shape, b.shape)}'
 def build(E):
     h = E.hexc; r = np.random.default_rng(61); q = np.random.default_rng(62); th = dict(sun=E.SUN, light=np.array([1.08, 1.04, .96]), shade=np.array([.58, .67, .82]), haze=h('#cfe2ee'), haze_d=110, haze_k=.34, glow=0., shutters=[h('#2f6b4f')], arcade=[(.98, .74, .40)])
     m = E.Mesh(th); m.signs = E.Mesh(th); sg = E.Signs(); W, F, C, V, S_ = (E.Mesh(th) for _ in range(5)); P = np.array(SHORE)
@@ -201,7 +188,7 @@ def build(E):
     E.leaves(V, ['#7fae55', '#a9c46a'], 9, q, (-13, 13, -7, 3))
     S = [(x + r.normal(0, .06), 0, -5.24, r.normal(0, .14), True) for x in (-7.9, -7.1, -5.8, -3.7, -2.9, 2.0, 2.8, 5.8, 6.5, 7.9)] + [(x, 0, z, r.normal(0, .2), False) for x, z in ((-4.7, -4.7), (.9, -4.8), (4.7, -4.6))]
     for sd in (-1, 1): S += [(sd * (10.6 + .55 * (i % 2)), 0, z + r.normal(0, .12), -sd * L + r.normal(0, .2), False) for i, z in enumerate((-2.6, -1.2, .6, 2.2))] + [(sd * 11.43, 0, z, -sd * L, True) for z in (4.6, 5.4, 6.7)]
-    people(E, C, S, r); B = behind(E, m, F, th, np.random.default_rng(91)); E.write('kuniam', dict(solid=m.pack(), back=B.pack(), paving=W.pack(), signs=m.signs.pack(), fence=F.pack(), crowd=C.pack(), live=V.pack(), water=S_.pack()), sg, C.spots)
+    E.crowd(C, S, r); B = behind(E, m, F, th, np.random.default_rng(91)); E.write('kuniam', dict(solid=m.pack(), back=B.pack(), paving=W.pack(), signs=m.signs.pack(), fence=F.pack(), crowd=C.pack(), live=V.pack(), water=S_.pack()), sg, C.spots)
     from env_themes import tex                                              # small grey pavers, a cream one in every sixth place, each row shifted
     def pavers(x, y, g):
         n = 24; i, j = np.floor(x * n).astype(int), np.floor(y * n).astype(int); u, v = (x * n) % 1, (y * n) % 1; dot = (i + (j // 2 % 2) * 2) % 4 == 0; dot &= j % 2 == 0; t = g.normal(0, 1, (n, n))[j, i]; c = np.where(dot, 212., 158. + 7 * t); return np.where((u < .07) | (v < .07), c * .86, c)[..., None] * np.array([1.0, .965, .925])
