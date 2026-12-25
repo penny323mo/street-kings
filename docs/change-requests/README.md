@@ -83,3 +83,4 @@ R1 原文保存在 commit `736e7ed`。以下同樣全部 **PROPOSED**。
 | CR-069 | [假動作要騙得到人](CR-069-FAKES-WORK.md)（狀態：實作中，1.1.0-alpha.17） | AI | 縮短反應時間：會改變所有防守 | 假動作有效；電腦的假動作同樣有效，陣容平衡要重新量度 | `tests/fake_bite.gd` |
 | CR-070 | [腳掌不可在一格畫面內反轉](CR-070-FEET-DO-NOT-FLIP.md)（狀態：實作中，1.1.0-alpha.17） | 動畫 | 只限制最後的轉速：會留下錯的方向 | 慢跑片段重新烘焙；兩種運動的腳步都要重新檢查 | 自動測試、`tests/all.sh` |
 | CR-071 | [足球難度要在一對一中看得出](CR-071-FOOTBALL-DUELS.md)（狀態：實作中，1.1.0-alpha.17） | 足球電腦 | 調高高級電腦的速度：違反 FB-AI-02 | 高級電腦會主動過人；三對三勝率要重新量度 | `fb_ladder`、`tests/all.sh` |
+| CR-073 | [自由模式的人站得自然，鏡頭不入柱，故事講的東西看得見](CR-073-AT-EASE.md)（狀態：實作中） | 自由模式 | 改寫那一句文字來避開「。）」單獨一行：下一句又會出現 | 只改自由模式和地圖；比賽的動作和模擬不變 | `tests/world_walk.gd`、`tests/world_text.gd`、`tests/world_grounds.gd` |
