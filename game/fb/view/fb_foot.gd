@@ -37,7 +37,7 @@ static func shape(m: CharModel) -> Array:
 				if not seen[k].has(c): seen[k][c] = true; out[k].append(p)
 	shapes[id] = out; return out
 
-## Of those only the ones that can ever be the lowest: the corners of the convex hull. The answer is the same and it takes a fraction of the time (FB-PERF-01).
+## Of those only the ones that are the lowest when the foot is turned in any of a hundred ways: corners of the convex hull, about one in seven. The answer is the same to a hundredth of a millimetre, at worst to a millimetre and a half (FB-PERF-01).
 static var hulls := {}
 static func hull(m: CharModel) -> Array:
 	var id: String = m.head.id
@@ -48,7 +48,12 @@ static func hull(m: CharModel) -> Array:
 		for c: Vector3 in me.create_convex_shape(true, false).points:          # its corners are rounded a little: the point itself is taken
 			var best := 0; for i in all.size(): if all[i].distance_squared_to(c) < all[best].distance_squared_to(c): best = i
 			if not had.has(best): had[best] = true; few.append(all[best])
-		out.append(few)
+		var low := PackedVector3Array(); had.clear()
+		for i in 100:
+			var y := 1.0 - 1.2 * (i + 0.5) / 100.0; var w := sqrt(1.0 - y * y); var up := Vector3(cos(i * 2.399963) * w, y, sin(i * 2.399963) * w); var best := 0; var lo := 9.0          # evenly over the ways a foot is held: never sole up
+			for j in few.size(): var h := few[j].dot(up); if h < lo: lo = h; best = j
+			if not had.has(best): had[best] = true; low.append(few[best])
+		out.append(low)
 	hulls[id] = out; return out
 ## How far the lowest point of shoe k is above the ankle when the foot is turned like this, m (below: negative).
 static func lowest(m: CharModel, k: int, q: Quaternion) -> float:
@@ -57,9 +62,11 @@ static func lowest(m: CharModel, k: int, q: Quaternion) -> float:
 	return lo
 ## Is any point of it lower than y? Stops at the first one.
 static func under(m: CharModel, k: int, q: Quaternion, y: float) -> bool:
-	var up := q.inverse() * Vector3.UP
-	for v: Vector3 in hull(m)[k]: if v.dot(up) < y: return true
+	var up := q.inverse() * Vector3.UP; var h: PackedVector3Array = hull(m)[k]
+	if last < h.size() and h[last].dot(up) < y: return true          # mostly the same one as the last time
+	for i in h.size(): if h[i].dot(up) < y: last = i; return true
 	return false
+static var last := 0
 
 ## How the foot is held for this kind of touch when the ball is to go along d (over the floor). k: 0 left, 1 right.
 static func turn(kind: String, k: int, d: Vector3) -> Quaternion:

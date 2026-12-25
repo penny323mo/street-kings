@@ -26,7 +26,7 @@ var spec := {}
 var shift := Vector3.ZERO                    # hips over the standing foot
 
 func _init(m: CharModel) -> void:
-	super(m); gait = fg; joints = fj; fg.model = m; steps = FbStepper.new(); slide = FbSlide.new()
+	super(m); shoes_late = true; gait = fg; joints = fj; fg.model = m; steps = FbStepper.new(); slide = FbSlide.new()
 	if ms == null: ms = MatchSim.new(); ms.owner = -1; ms.phase = MatchSim.Phase.LIVE; ms.bstate = MatchSim.B.PASS
 func leg_len() -> float: return rest[14].length() + rest[15].length()
 func fw3(f: float) -> Vector3: return Vector3(sin(f), 0, cos(f))
@@ -629,6 +629,6 @@ func _write(dt: float) -> void:
 			if plan.stands(k) or foot_was[k] == Vector3.INF or k == plan.kick and absf(now - plan.T) < 0.03: continue
 			var a: int = L_LEG if k == 0 else R_LEG; var need := 0.024 * smoothstep(0.03, 0.06, Vector2(gp[a + 2].x - foot_was[k].x, gp[a + 2].z - foot_was[k].z).length()) * (smoothstep(0.03, 0.07, absf(now - plan.T)) if k == plan.kick else 1.0); var low := _lowest(k, g[a + 2]) + gp[a + 2].y - place_l.y
 			if low < need: var q := g[a + 2]; _ik(a, gp[a + 2] + Vector3.UP * minf(need - low, dt * 1.6), 1.0, Vector3.DOWN); g[a + 2] = q
-	_shoes_out(dt)
+	_shoes_out(dt); _shoes_calm(pup, place_l, dt, 45.0 if plan.on else SHOE)          # a kick is the quickest thing a leg does
 	super(dt)
 	for k in 2: if toe_w[k] > 0.0: model.skel.set_bone_pose_rotation(19 + k, model.skel.get_bone_pose_rotation(19 + k).slerp(Quaternion.IDENTITY, toe_w[k]))
