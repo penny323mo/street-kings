@@ -44,7 +44,7 @@ window.fetch = (u, o) => { const n = String(u && u.url || u).split('/').pop().sp
 // CR-054. On a poor connection a download stops without an error. Every request is watched: no byte for STALL ms ends it and it is asked for again. Bytes are counted as they come, so that the bar always tells the truth.
 const STALL = window.__stall || 12000, LANES = 6, mb = x => (x / 1e6).toFixed(1); let got = 0, all = 0, known = false, last = performance.now(), trail = [];
 const pause = ms => new Promise(r => { const f = () => { clearTimeout(t); removeEventListener('online', f); r(); }, t = setTimeout(f, ms); addEventListener('online', f); });      // back on the net: at once
-const count = n => { got += n; if (n > 0) last = performance.now(); };
+const tally = n => { got += n; if (n > 0) last = performance.now(); };
 const pct = document.getElementById('pct'), sumEl = document.getElementById('sum');
 const speed = v => v >= 1000 ? (v / 1000).toFixed(1) + ' MB/s' : Math.round(v) + ' KB/s';
 const show = p => { bar.style.width = p + '%'; pct.textContent = Math.floor(p) + '%'; };
@@ -56,7 +56,7 @@ const tell = () => {          // the numbers stay on the screen the whole time, 
   else if (now - last > 5000) msg.textContent = T('網絡很慢，正在重試…', 'Slow connection, trying again…');
   else msg.textContent = (known ? T('更新中', 'Updating') : T('下載中', 'Downloading')) + (span > 1000 ? '　' + speed(v) : '') + (span > 2000 && left > 4 ? T(`　約餘 ${left > 90 ? Math.round(left / 60) + ' 分鐘' : Math.ceil(left / 10) * 10 + ' 秒'}`, `  about ${left > 90 ? Math.round(left / 60) + ' min' : Math.ceil(left / 10) * 10 + ' s'} left`) : '');
 };
-async function take(url) {
+async function take(url, count = tally) {
   const c = new AbortController(); let n = 0, t; const beat = () => { clearTimeout(t); t = setTimeout(() => c.abort(), STALL); }; beat();
   try {
     const r = await net(url, { signal: c.signal }); if (!r.ok) throw Object.assign(new Error('HTTP ' + r.status), { wrong: true }); const q = r.body.getReader(), a = [];
@@ -65,23 +65,44 @@ async function take(url) {
   } catch (e) { count(-n); throw e; } finally { clearTimeout(t); }
 }
 // Asks until the file is whole. A lost connection is asked again for minutes; a wrong or missing file three times, then nothing starts.
-async function sure(url, size, sum) {
+async function sure(url, size, sum, count = tally) {
   for (let wrong = 0, lost = 0; ;) {
-    try { const b = await take(url + (wrong ? '?again=' + wrong : '')); if (b.length === size && await sha(b) === sum) return b; count(-b.length); wrong++; } catch (e) { if (e.wrong) wrong++; else lost++; }
+    try { const b = await take(url + (wrong ? '?again=' + wrong : ''), count); if (b.length === size && await sha(b) === sum) return b; count(-b.length); wrong++; } catch (e) { if (e.wrong) wrong++; else lost++; }
     if (wrong > 2 || lost > 40) throw new Error(url); await pause(wrong ? 400 * wrong : Math.min(400 * 2 ** lost, 6000));
   }
 }
 const lanes = async jobs => { const q = jobs.slice(), run = async () => { while (q.length) await q.shift()(); }; await Promise.all(Array.from({ length: LANES }, run)); };
+// What the parts of a file are, where they go in it, and whether this phone has them already.
+let store = null; const key = q => location.origin + '/street-kings-part/' + q;
+const cutUp = (n, f) => { const l = []; f.out = new Uint8Array(f.size); let at = 0; for (const [q, size, raw] of f.parts) { l.push({ n, f, q, size, raw, at }); at += raw; } if (at !== f.size) throw new Error(n); return l; };
+const put = async (j, b) => { const r = new Uint8Array(await new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()); if (r.length !== j.raw) throw new Error(j.q.slice(0, 8)); j.f.out.set(r, j.at); };
+const had = async j => { try { const r = store && await store.match(key(j.q)); if (r) { const b = new Uint8Array(await r.arrayBuffer()); if (b.length === j.size && await sha(b) === j.q) { await put(j, b); return true; } await store.delete(key(j.q)); } } catch (e) {} return false; };
+const fetchPart = async (j, count) => { const b = await sure(j.q.slice(0, 20) + '.part', j.size, j.q, count); if (store) await store.put(key(j.q), new Response(b)).catch(() => { store = null; }); await put(j, b); };
+// CR-064. The game starts with one court; the others follow while it is played. game/app/packs.gd reads s: the share of a court that is here, 2 when it lies in the engine's file system, -1 when it could not be had. want(court) puts it first.
+let rest = {}, wish = ''; const packs = window.__packs = { s: {}, want(c) { wish = c + '.pck'; } };          // asked for before they start to come: remembered
+async function others(engine) {
+  const q = [], left = {}, back = {};
+  const add = n => { const f = rest[n], c = n.slice(0, -4); packs.s[c] = 0; back[c] = 0; const l = f.parts ? cutUp(n, f) : [{ n, f, size: f.size }]; left[n] = l.length; f.all = l.reduce((a, j) => a + j.size, 0); f.bad = false; f.turn = (f.turn || 0) + 1; l.forEach(j => { j.turn = f.turn; }); q.push(...l); };
+  const one = async j => {
+    const c = j.n.slice(0, -4), f = j.f, old = () => f.bad || j.turn !== f.turn; if (old()) return;
+    const note = k => { back[c] += k; packs.s[c] = Math.min(.99, Math.max(0, back[c]) / f.all); };
+    try { if (!f.parts) f.out = await sure(j.n, f.size, f.sha256, note); else if (await had(j)) note(j.size); else await fetchPart(j, note); if (old() || --left[j.n]) return; if (await sha(f.out) !== f.sha256) throw new Error(j.n); engine.copyToFS('/packs/' + j.n, f.out); f.out = null; packs.s[c] = 2; }
+    catch (e) { if (old()) return; f.bad = true; f.out = null; packs.s[c] = -1; }
+  };
+  const run = async () => { while (q.length) { const i = q.findIndex(j => j.n === wish); await one(q.splice(Math.max(i, 0), 1)[0]); } };
+  let going = 0; const go = () => { while (going < 2) { going++; run().finally(() => { going--; }); } };
+  packs.want = c => { wish = c + '.pck'; if (rest[wish] && packs.s[c] === -1) { add(wish); go(); } };
+  Object.keys(rest).forEach(add); go();
+  addEventListener('online', () => { for (const n in rest) if (packs.s[n.slice(0, -4)] === -1) add(n); go(); });
+}
 // The two big files come in parts named after their content. What was fetched once stays on the phone: a broken visit goes on where it stopped, and a new version brings only the parts that changed.
 async function big(idx) {
-  let store = null; try { store = await caches.open('street-kings-parts'); } catch (e) {}          // private browsing has none
-  const key = q => location.origin + '/street-kings-part/' + q, keep = new Set(), jobs = [], need = []; all = got = 0;
-  for (const [n, f] of Object.entries(idx)) { f.out = new Uint8Array(f.size); let at = 0; for (const [q, size, raw] of f.parts) { keep.add(key(q)); jobs.push({ f, q, size, raw, at }); at += raw; } if (at !== f.size) throw new Error(n); }
-  const put = async (j, b) => { const r = new Uint8Array(await new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()); if (r.length !== j.raw) throw new Error(j.q.slice(0, 8)); j.f.out.set(r, j.at); };
-  await lanes(jobs.map(j => async () => { try { const r = store && await store.match(key(j.q)); if (r) { const b = new Uint8Array(await r.arrayBuffer()); if (b.length === j.size && await sha(b) === j.q) return await put(j, b); await store.delete(key(j.q)); } } catch (e) {} need.push(j); }));
+  try { store = await caches.open('street-kings-parts'); } catch (e) {}          // private browsing has none
+  const keep = new Set(Object.values(idx).flatMap(f => f.parts.map(p => key(p[0])))), first = Object.entries(idx).filter(([, f]) => !f.later), jobs = first.flatMap(([n, f]) => cutUp(n, f)), need = []; all = got = 0; rest = Object.fromEntries(Object.entries(idx).filter(([, f]) => f.later));
+  await lanes(jobs.map(j => async () => { if (!await had(j)) need.push(j); }));
   known = need.length < jobs.length; all = need.reduce((a, j) => a + j.size, 0); last = performance.now(); window.__need = all; const clock = setInterval(tell, 250); tell();
-  try { await lanes(need.sort((a, b) => jobs.indexOf(a) - jobs.indexOf(b)).map(j => async () => { const b = await sure(j.q.slice(0, 20) + '.part', j.size, j.q); if (store) await store.put(key(j.q), new Response(b)).catch(() => { store = null; }); await put(j, b); })); } finally { clearInterval(clock); }
-  got = all; tell(); for (const [n, f] of Object.entries(idx)) { if (await sha(f.out) !== f.sha256) throw new Error(n); ready.set(n, f.out.buffer); }
+  try { await lanes(need.sort((a, b) => jobs.indexOf(a) - jobs.indexOf(b)).map(j => () => fetchPart(j))); } finally { clearInterval(clock); }
+  got = all; tell(); for (const [n, f] of first) { if (await sha(f.out) !== f.sha256) throw new Error(n); ready.set(n, f.out.buffer); }
   if (store) store.keys().then(k => k.forEach(r => keep.has(r.url) || store.delete(r))).catch(() => {});
 }
 // The folder name is the digest of all files in it. A mixed or partial build must not start.
@@ -92,7 +113,7 @@ async function verify() {
   const packed = 'DecompressionStream' in window && m.files.some(f => f.path === 'parts.json'), heavy = /\.(wasm|pck)$/; let idx = null;
   await lanes(m.files.filter(f => !/\.(png|part|html)$/.test(f.path) && !heavy.test(f.path)).map(f => async () => { const b = await sure(f.path, f.size, f.sha256); if (f.path === 'parts.json') idx = JSON.parse(new TextDecoder().decode(b)); }));
   if (packed) await big(idx);
-  else { const l = m.files.filter(f => heavy.test(f.path)); got = 0; all = l.reduce((a, f) => a + f.size, 0); const clock = setInterval(tell, 250); try { for (const f of l) ready.set(f.path, (await sure(f.path, f.size, f.sha256)).buffer); } finally { clearInterval(clock); } }          // Safari before 16.4
+  else { const l = m.files.filter(f => /^index\.(wasm|pck)$/.test(f.path)); rest = Object.fromEntries(m.files.filter(f => heavy.test(f.path) && !l.includes(f)).map(f => [f.path, { size: f.size, sha256: f.sha256 }])); got = 0; all = l.reduce((a, f) => a + f.size, 0); const clock = setInterval(tell, 250); try { for (const f of l) ready.set(f.path, (await sure(f.path, f.size, f.sha256)).buffer); } finally { clearInterval(clock); } }          // Safari before 16.4
   window.__digest = dir[1]; const js = m.files.find(f => f.path === 'index.js'); if (!js) throw new Error('index.js');
   return 'sha256-' + btoa(String.fromCharCode(...js.sha256.match(/../g).map(x => parseInt(x, 16))));
 }
@@ -110,7 +131,7 @@ document.getElementById('turn').textContent = T('請將手機打橫', 'Please tu
   await idle;
   if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
   document.getElementById('canvas').addEventListener('webglcontextlost', () => { cover.style.display = 'flex'; fail(T('畫面資源被系統收回，請重新載入。進度已在上一場完結時儲存。', 'The system took back the graphics memory. Please reload. Progress was saved after your last game.')); });
-  new Engine(CONFIG).startGame({ onProgress: () => { show(100); msg.textContent = T('下載完成，準備中…', 'Downloaded, getting ready…'); } }).then(() => { cover.style.display = 'none'; window.__started = true; }, e => fail(T('未能啟動：', 'Could not start: ') + (e.message || e)));
+  const engine = new Engine(CONFIG); engine.startGame({ onProgress: () => { show(100); msg.textContent = T('下載完成，準備中…', 'Downloaded, getting ready…'); } }).then(() => { cover.style.display = 'none'; window.__started = true; setTimeout(() => others(engine), 1200); }, e => fail(T('未能啟動：', 'Could not start: ') + (e.message || e)));
 })().catch(e => fail(T('未能啟動：', 'Could not start: ') + (e.message || e)));
 </script>
 </body>

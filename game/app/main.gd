@@ -82,11 +82,12 @@ func open_map(who: String) -> void:
 func _demo() -> void:
 	demo = true; show_rec = null; cfg = {}
 	var ids: Array = Roster.LIST.map(func(d: Dictionary) -> String: return d.id); ids.shuffle()
-	ids = ids.map(Roster.by_id); _build(ids.slice(0, 3), ids.slice(3, 6), [3, 3, 3, 3, 3, 3], randi(), RuleSet.opts(RuleSet.make("demo")), SaveGame.data.last.court)
+	ids = ids.map(Roster.by_id); _build(ids.slice(0, 3), ids.slice(3, 6), [3, 3, 3, 3, 3, 3], randi(), RuleSet.opts(RuleSet.make("demo")), Packs.or_home(SaveGame.data.last.court))
 	hud.visible = false; touch.visible = false; sound.play_music("menu"); sound.ambience(false)
 
 ## cfg: kind, home[ids] with the player first, away[ids], level, mate_level, rules (see RuleSet), court
 func start_match(c: Dictionary) -> void:
+	if not Packs.has(c.get("court", "macau")): screens.go("wait", {"cfg": c, "from": screens.current, "ctx": screens.ctx}); return          # it begins by itself when the court has come
 	cfg = c; demo = false; show_rec = null; resume()          # a replay on the screen ends here
 	var levels := []
 	for i in c.home.size(): levels.append(c.get("mate_level", c.level))
