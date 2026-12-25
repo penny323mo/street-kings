@@ -11,7 +11,7 @@ const LEVELS := [
 	{"react": 46, "think": 40, "err": 1.10, "temp": 0.130, "bite": 0.30, "read": 0.02, "space": 1.30, "chase": 8, "aim": 0.95, "guard": 0.0, "back": 0.62, "run": 0.25, "one": 0.03, "trick": 0.03},
 	{"react": 34, "think": 30, "err": 0.75, "temp": 0.085, "bite": 0.25, "read": 0.05, "space": 0.75, "chase": 18, "aim": 0.62, "guard": 0.25, "back": 0.76, "run": 0.45, "one": 0.12, "trick": 0.15},
 	{"react": 24, "think": 21, "err": 0.45, "temp": 0.052, "bite": 0.18, "read": 0.12, "space": 0.35, "chase": 30, "aim": 0.38, "guard": 0.55, "back": 0.90, "run": 0.70, "one": 0.32, "trick": 0.22},
-	{"react": 16, "think": 14, "err": 0.22, "temp": 0.028, "bite": 0.10, "read": 0.26, "space": 0.10, "chase": 42, "aim": 0.18, "guard": 0.85, "back": 1.00, "run": 0.90, "one": 0.75, "trick": 0.75},
+	{"react": 18, "think": 14, "err": 0.22, "temp": 0.028, "bite": 0.10, "read": 0.26, "space": 0.10, "chase": 42, "aim": 0.18, "guard": 0.85, "back": 0.95, "run": 0.90, "one": 0.75, "trick": 0.75},
 	{"react": 11, "think": 10, "err": 0.10, "temp": 0.012, "bite": 0.05, "read": 0.45, "space": 0.00, "chase": 50, "aim": 0.08, "guard": 1.0, "back": 1.00, "run": 1.00, "one": 0.95, "trick": 1.0}]
 
 class Mind:
