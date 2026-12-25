@@ -47,7 +47,7 @@ func _hold(was: Array, stood: Array, pos: Vector3, v: Vector3, face: float, heig
 		rot[k] = q * Quaternion(Vector3.RIGHT, up); at[k] = _stand(ball[k], rot[k], pos.y, ah); down[k] = true; seen[k] = at[k] - pos; return
 	var flat := Quaternion(Vector3.UP, face); var b := Vector3(joint[k].x, pos.y, joint[k].z) + v * 0.05 + flat * Vector3(0, 0, BALL - 0.03); var heel := maxf(_heel(b, flat, pos.y, ah, joint[k], leg, pelvis), 0.0); var to_q := flat * Quaternion(Vector3.RIGHT, heel); var to := _stand(b, to_q, pos.y, ah)          # his hips are up between two steps: he comes down on the ball of the foot
 	var from_: Vector3 = was[k] + v * dt; var far := Vector2(to.x - from_.x, to.z - from_.z).length(); to.y += 0.05 * smoothstep(0.02, 0.05, far)          # first over the place, then down
-	at[k] = from_ + (to - from_).limit_length(minf((LEG + 1.6 * sp) * dt, maxf(far * 0.65, 0.03))); rot[k] = rot[k].slerp(to_q, 0.6); var low := INF; for q: Vector3 in FbFoot.shape(model)[k]: low = minf(low, (rot[k] * q).y)
+	at[k] = from_ + (to - from_).limit_length(minf((LEG + 1.6 * sp) * dt, maxf(far * 0.65, 0.03))); rot[k] = rot[k].slerp(to_q, 0.6); var low := FbFoot.lowest(model, k, rot[k])
 	at[k].y = maxf(at[k].y, pos.y - low + 0.03 * smoothstep(0.02, 0.05, far)); seen[k] = at[k] - pos          # toes that still point down are not to scrape on the way
 	if far < 0.03 and at[k].y < to.y + 0.012: down[k] = true; rot[k] = to_q; yaw[k] = face; ball[k] = Vector3(at[k].x, pos.y, at[k].z) + (b - Vector3(to.x, pos.y, to.z)); at[k] = _stand(ball[k], to_q, pos.y, ah); seen[k] = at[k] - pos
 ## How far the heel has to be up, rad, for the leg to reach a foot whose ball is there. -1: it does not reach.

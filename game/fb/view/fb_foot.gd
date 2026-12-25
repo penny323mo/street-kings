@@ -37,6 +37,30 @@ static func shape(m: CharModel) -> Array:
 				if not seen[k].has(c): seen[k][c] = true; out[k].append(p)
 	shapes[id] = out; return out
 
+## Of those only the ones that can ever be the lowest: the corners of the convex hull. The answer is the same and it takes a fraction of the time (FB-PERF-01).
+static var hulls := {}
+static func hull(m: CharModel) -> Array:
+	var id: String = m.head.id
+	if hulls.has(id): return hulls[id]
+	var out: Array = []
+	for all: PackedVector3Array in shape(m):
+		var a := []; a.resize(Mesh.ARRAY_MAX); a[Mesh.ARRAY_VERTEX] = all; var me := ArrayMesh.new(); me.add_surface_from_arrays(Mesh.PRIMITIVE_POINTS, a); var few := PackedVector3Array(); var had := {}
+		for c: Vector3 in me.create_convex_shape(true, false).points:          # its corners are rounded a little: the point itself is taken
+			var best := 0; for i in all.size(): if all[i].distance_squared_to(c) < all[best].distance_squared_to(c): best = i
+			if not had.has(best): had[best] = true; few.append(all[best])
+		out.append(few)
+	hulls[id] = out; return out
+## How far the lowest point of shoe k is above the ankle when the foot is turned like this, m (below: negative).
+static func lowest(m: CharModel, k: int, q: Quaternion) -> float:
+	var up := q.inverse() * Vector3.UP; var lo := 9.0
+	for v: Vector3 in hull(m)[k]: var y := v.dot(up); if y < lo: lo = y
+	return lo
+## Is any point of it lower than y? Stops at the first one.
+static func under(m: CharModel, k: int, q: Quaternion, y: float) -> bool:
+	var up := q.inverse() * Vector3.UP
+	for v: Vector3 in hull(m)[k]: if v.dot(up) < y: return true
+	return false
+
 ## How the foot is held for this kind of touch when the ball is to go along d (over the floor). k: 0 left, 1 right.
 static func turn(kind: String, k: int, d: Vector3) -> Quaternion:
 	var q: Dictionary = KIND[kind]; var s := 1.0 if k == 1 else -1.0

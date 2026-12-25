@@ -473,14 +473,12 @@ func _level(k: int, floor_y: float) -> void:
 		var q0 := g[f]; var flat := Quaternion(Vector3.UP, 2.0 * atan2(q0.y, q0.w)); var lo := 0.0; var hi := 1.0          # the turn about the vertical alone: toes past straight down only seem to point behind him
 		for i in 7:
 			var m := (lo + hi) * 0.5; var q := q0.slerp(flat, m)
-			if _lowest(k, q) + gp[f].y - floor_y < -0.004 and _bend(a, q) < 0.61: lo = m
+			if _bend(a, q) < 0.61 and FbFoot.under(model, k, q, floor_y - gp[f].y - 0.004): lo = m
 			else: hi = m
 		g[f] = q0.slerp(flat, lo); low = _lowest(k, g[f]) + gp[f].y - floor_y
 		if low < -0.004: var q := g[f]; _ik(a, gp[f] - Vector3(0, low + 0.002, 0), 1.0, Vector3.DOWN); g[f] = q; foot_last[k] = gp[f]
 func _bend(a: int, q: Quaternion) -> float: return asin(clampf(((g[a + 1].inverse() * q) * Vector3.BACK).y, -1.0, 1.0))          # toes towards the shin, rad
-func _lowest(k: int, q: Quaternion) -> float:
-	var lo := 9.0; for v: Vector3 in FbFoot.shape(model)[k]: lo = minf(lo, (q * v).y)
-	return lo
+func _lowest(k: int, q: Quaternion) -> float: return FbFoot.lowest(model, k, q)
 ## The part of the foot for a ball that goes this way.
 func _part(e: Dictionary, face: float) -> String:
 	var a := wrapf(atan2(e.dir.x, e.dir.z) - face, -PI, PI) * (-1.0 if e.k == 1 else 1.0); return "outside" if a > 0.55 else "inside" if a < -0.55 else "push" if pup.vel.length() > 2.2 else "tap"          # above zero: to the side of this foot
