@@ -94,7 +94,9 @@ func _walk() -> void:
 		for a in 8: e._stand(stood, 0.0, 0.0); go(0.7, Vector2.from_angle(TAU * a / 8.0), false); best = maxf(best, p.pos.distance_to(stood))
 		if best < 0.9: stuck += 1; worst += " stuck at %s" % stood
 		e._stand(stood, 0.0, e.view.yaw)
-	ok(in_wall == 0 and out == 0, "in %d ticks %d times in a wall (%s), %d times outside" % [n, in_wall, wall, out]); ok(leap < 0.16, "he jumped %.2f m in a tick" % leap); ok(stuck == 0, "%d of 40 places hold him fast %s" % [stuck, worst]); ok(blind == 0 and inside < n / 200 and low == 0, "the camera: %d times behind a wall, %d in something, %d in the ground, of %d; %s" % [blind, inside, low, n, worst]); ok(close_ == 0, "%d frames with the camera nearer than 1.6 m" % close_); ok(cam_leap < 0.9, "the camera jumps %.2f m in a frame %s" % [cam_leap, jump])
+	ok(in_wall == 0 and out == 0, "in %d ticks %d times in a wall (%s), %d times outside" % [n, in_wall, wall, out]); ok(leap < 0.16, "he jumped %.2f m in a tick" % leap); ok(stuck == 0, "%d of 40 places hold him fast %s" % [stuck, worst]); ok(blind == 0 and inside == 0 and low == 0, "the camera: %d times behind a wall, %d in something, %d in the ground, of %d; %s" % [blind, inside, low, n, worst]); ok(close_ == 0, "%d frames with the camera nearer than 1.6 m" % close_); ok(cam_leap < 0.9, "the camera jumps %.2f m in a frame %s" % [cam_leap, jump])
+const AGAIN := {"areia": [6, 9], "saivan": [5]}          # ways on which the camera once jumped along the end of a wall and went through a pier (CR-073)
+func _again() -> void: for s: int in AGAIN.get(where, []): rng.seed = s; seed(s); await _walk()
 ## The three and the king: the same matches as on the map, and back on the spot after it.
 func _ask() -> void:
 	for rep: int in [0, 60]:
@@ -192,6 +194,6 @@ func _all() -> void:
 	for id: String in Street.grounds():
 		if not only.is_empty() and not id in only: continue
 		where = id; ok(Places.has(id) and Places.has_street(id), "the map does not know that one can walk there"); if OS.has_environment("PART"): await call("_" + OS.get_environment("PART")); continue          # one part alone, and SEED for other ways through it, while one works at it
-		await _plan(); await _walk(); await _ask(); await _talk(); await _lens(); await _ball(); print("%s: %d checks, %d failed so far" % [id, good + bad, bad])
+		await _plan(); await _walk(); await _again(); await _ask(); await _talk(); await _lens(); await _ball(); print("%s: %d checks, %d failed so far" % [id, good + bad, bad])
 	if only.is_empty() or "tapseac" in only: where = "tapseac"; await _lens(); await _talk()          # the rest of Tap Seac has world_street and world_walk
 	where = ""; ok(Wx.missing.is_empty(), "no text for %s" % [Wx.missing.keys()]); print("world_grounds: %d checks, %d failed" % [good + bad, bad]); quit(1 if bad else 0)

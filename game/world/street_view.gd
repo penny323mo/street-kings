@@ -47,6 +47,11 @@ var far := 4.5                             # how far behind him the camera is no
 const NEAR := 2.6                         # with a wall at its back it does not go into his neck: it goes up a little and comes round along the wall until it has this much room
 var round := 0.0                           # the way it comes round now, -1 or 1, 0 = it has room
 var aside := 0.0                           # radians it stands beside its place because a trunk is in the way
+const SOON := [0.07, 0.15, 0.3, 0.45]            # s: so long before a corner comes between them it begins to come closer, or it would jump
+var lean := 9.0                            # 0..1: how far over his shoulder it looks; beside a wall it looks from right behind him
+const SWING := 1.6                         # rad/s: so fast it swings out for a trunk; it sees it coming, it need not jerk
+const ROUND := 4.0                         # m/s round a trunk, on top of his own pace
+const AHEAD := [0.0, 0.25, 0.5]            # s: a trunk is seen coming that long before
 var before := 99.0                         # m behind him: a trunk further off stays behind the camera
 var still := 9.0                           # seconds since the hand turned it
 var pivot := Vector3.INF
@@ -66,7 +71,7 @@ func fresh() -> void: anims[0] = Walker.new(chars[0])
 func walker() -> Walker: return anims[0] as Walker
 func turn(v: Vector2) -> void: yaw = wrapf(yaw - v.x, -PI, PI); pitch = clampf(pitch + v.y, LOW, HIGH); still = 0.0
 ## Sets it down behind him without a flight through the scene.
-func jump() -> void: pivot = Vector3.INF; play = play_to; far = 99.0; round = 0.0; aside = 9.0; before = 99.0
+func jump() -> void: pivot = Vector3.INF; play = play_to; far = 99.0; round = 0.0; aside = 9.0; before = 99.0; lean = 9.0
 ## Which way round has the shorter turn to a place with room.
 func _way(o: Vector3) -> float:
 	for a: float in [0.3, 0.6, 0.9, 1.2, 1.5, 1.8, 2.1, 2.4]:
@@ -76,6 +81,28 @@ func _way(o: Vector3) -> float:
 	return 1.0
 ## How much of the way back is free: behind the point it turns about, and as his own head sees it, or beside the corner of a house a wall would stand between them.
 func _room(at: Vector3, o: Vector3, f: Vector3, full: float, wide_ := 0.0) -> float: var b := o - f * full; return minf(street.sight(o, b, SKIN - 0.02 + wide_), street.sight(Vector3(at.x, o.y, at.z), b, 0.06 + wide_))
+## Where he will be in a moment: along a wall, not in it.
+func _slide(from: Vector2, to: Vector2, n: int) -> Vector2:
+	for i in n: from = street.push(from + (to - from) / (n - i), SKIN + 0.01)
+	return from
+## How far over his shoulder it can look and still see as much behind him: the share, how much of the way back is free then, and the share where a wall begins.
+func _shoulder(me: Vector2, c: Vector2, f: Vector3, wide_: float, full: float, y: float) -> Vector3:
+	var at := Vector3(me.x, 0, me.y); var from := Vector3(c.x, y, c.y); var side := Vector3(-f.z, 0, f.x) * wide_; var most := street.sight(from, from + side, SKIN) if wide_ > 0.01 else 1.0; var L: Array[float] = []
+	for i in 4:
+		var r := _room(at, from + side * most * (1.0 - i / 3.0), f, full); L.append(r); if r > 0.95: return Vector3(most * (1.0 - i / 3.0), r, most)
+	var best: float = L.max(); for i in 4: if L[i] >= best - 0.1: return Vector3(most * (1.0 - i / 3.0), L[i], most)
+	return Vector3(0.0, L[3], most)
+## The last word: the camera is never inside a trunk or a pier. Where the line behind him ends in one it goes round the bark, on the side it has come from and no further than most in one picture. Gives how far behind him it stands then.
+func _off(at: Vector3, o: Vector3, f: Vector3, most: float) -> float:
+	var a := Vector2(o.x, o.z); var c := a - Vector2(f.x, f.z) * far
+	for q: Array in street.thick:
+		var m := Vector2(q[0], q[1]); var r: float = q[2] + 0.06; var d := c - m
+		if d.length_squared() >= r * r or a.distance_squared_to(m) <= r * r: continue
+		var was := Vector2(cam.position.x, cam.position.z) - m; d = d.normalized() if d.length() > 0.001 else Vector2(f.z, -f.x); if was.length() < r + 0.2 and was.length() > 0.05: d = was.normalized().rotated(clampf(was.angle_to(d), -most / r, most / r))
+		c = m + d * r; var w := a - c; var l := w.length(); var g := w / l; aside = clampf(wrapf(yaw - atan2(w.x, w.y), -PI, PI), -1.4, 1.4)
+		var free := l * _room(at, o, Vector3(g.x, 0, g.y), l); if free > l - 0.001: return l
+		var to := (a - m).dot(g); return minf(free, to - sqrt(maxf(r * r - (a - m - g * to).length_squared(), 0.0)))          # a wall is behind the trunk: it stays in front of both
+	return far
 func _camera(bp: Vector3, dt: float) -> void:
 	shake *= exp(-dt * 6.0); still += dt; play = move_toward(play, play_to, dt * 1.6); var k := smoothstep(0.0, 1.0, play); var p := run.sim.players[0]; var at := chars[0].position; at.y *= 0.35
 	var to := smoothstep(2.6, p.top_speed(false) * 1.05, p.vel.length()) * float(play_to < 0.5) if talk_yaw == INF else 0.0; wide = lerpf(wide, to, 1.0 - exp(-dt * (1.5 if to > wide else 1.1)))
@@ -87,20 +114,29 @@ func _camera(bp: Vector3, dt: float) -> void:
 		var off := wrapf(Court.yaw(p.vel) - yaw, -PI, PI); yaw += sin(off) * minf(p.vel.length(), 4.5) * 0.30 * dt * smoothstep(0.0, 0.8, still - 1.1); pitch = lerpf(pitch, WALK.up, 1.0 - exp(-dt * 0.8))
 	var want := at + Vector3(0, lerpf(WALK.head, BALL.head, k), 0)
 	if k > 0.0: want += Vector3(clampf(bp.x - at.x, -2.5, 2.5) * 0.25, 0, clampf(-at.z, -3.0, 0.0) * 0.45) * k
-	if pivot == Vector3.INF or pivot.distance_to(want) > 6.0: pivot = want; far = 99.0; aside = 9.0; before = 99.0
-	pivot = pivot.lerp(want, 1.0 - exp(-dt * 11.0)); var full := lerpf(WALK.far, BALL.far, k) * cos(pitch); var way := street.dodge(Vector2(pivot.x, pivot.z), -Vector2(sin(yaw), cos(yaw)), full, aside if aside < 8.0 else 0.0) if street != null and k < 0.5 else Vector2(0, full)
-	aside = way.x if aside > 8.0 else lerpf(aside, way.x, 1.0 - exp(-dt * 5.0)); before = way.y if before > 90.0 else lerpf(before, way.y, 1.0 - exp(-dt * 7.0)); var f := Vector3(sin(yaw - aside), 0, cos(yaw - aside)); var rt := Vector3(-f.z, 0, f.x); var ps := cam.get_viewport().get_visible_rect().size if cam.is_inside_tree() else Vector2(1280, 720)
-	var o := pivot + rt * lerpf(WALK.side, BALL.side, k)
-	if street != null: var q := street.push(Vector2(o.x, o.z), SKIN + 0.01); o = Vector3(q.x, o.y, q.y)
-	full = minf(full, before); var room := full * (_room(at, o, f, full) if street != null else 1.0)
+	if pivot == Vector3.INF or pivot.distance_to(want) > 6.0: pivot = want; far = 99.0; aside = 9.0; before = 99.0; lean = 9.0
+	pivot = pivot.lerp(want, 1.0 - exp(-dt * 11.0)); var full := lerpf(WALK.far, BALL.far, k) * cos(pitch); var way := Vector2(0, full)
+	if street != null and k < 0.5:
+		for t: float in AHEAD: var w := street.dodge(Vector2(pivot.x, pivot.z) + p.vel * t, -Vector2(sin(yaw), cos(yaw)), full, aside if aside < 8.0 else 0.0); way = Vector2(w.x if absf(w.x) > absf(way.x) else way.x, minf(way.y, w.y) if t < 0.3 else way.y)
+	aside = way.x if aside > 8.0 else aside + clampf((way.x - aside) * (1.0 - exp(-dt * 5.0)), -SWING * dt, SWING * dt); before = way.y if before > 90.0 else lerpf(before, way.y, 1.0 - exp(-dt * 7.0)); var f := Vector3(sin(yaw - aside), 0, cos(yaw - aside)); var rt := Vector3(-f.z, 0, f.x); var ps := cam.get_viewport().get_visible_rect().size if cam.is_inside_tree() else Vector2(1280, 720)
+	var wide_ := lerpf(WALK.side, BALL.side, k); var o := pivot + rt * wide_; var pull := 0.0; full = minf(full, before)
+	if street != null:
+		var me := Vector2(at.x, at.z); var c := street.push(Vector2(pivot.x, pivot.z), SKIN + 0.01); if street.sight(Vector3(me.x, o.y, me.y), Vector3(c.x, o.y, c.y), 0.06) < 1.0: c = me          # what it turns about is never on the other side of a wall
+		var now := _shoulder(me, c, f, wide_, full, o.y); var to_: float = now.x
+		if k < 0.5: for t: float in SOON: var y := yaw - aside + clampf(sweep * t, -0.9, 0.9); var a := _slide(me, me + p.vel * t, ceili(t * 12.0)); var q := _shoulder(a, a, Vector3(sin(y), 0, cos(y)), wide_, full, o.y); to_ = minf(to_, q.x); pull = maxf(pull, (minf(far, now.y * full) - q.y * full) / (t * 0.7))          # where he will be in a moment, and how fast it has to come closer to be near enough by then
+		lean = to_ if lean > 8.0 else move_toward(lean, to_, dt * (9.0 if to_ < lean else 3.0)); o = Vector3(c.x, o.y, c.y) + rt * wide_ * minf(lean, now.z)
+	var room := full * (_room(at, o, f, full) if street != null else 1.0)
 	if room < NEAR and play_to < 0.5 and talk_yaw == INF and still > 0.25:
 		if round == 0.0: round = _way(o)
-		yaw = wrapf(yaw + round * dt * lerpf(0.5, 2.6, clampf((NEAR - room) / 1.2, 0.0, 1.0)), -PI, PI)
+		var y := yaw - aside + round * 0.10; var r := full * _room(at, o, Vector3(sin(y), 0, cos(y)), full); if far > r: pull = maxf(pull, (far - r) / 0.12)          # past the end of a wall it comes closer first and turns then
+		if far < r + 0.15: yaw = wrapf(yaw + round * dt * lerpf(0.5, 2.6, clampf((NEAR - room) / 1.2, 0.0, 1.0)), -PI, PI)
 	else: round = 0.0
 	# a corner that will come between them in a moment: it comes closer before that, or it would jump
 	sweep = lerpf(sweep, clampf(wrapf(yaw - aside - faced, -PI, PI) / maxf(dt, 0.001), -5.0, 5.0), 1.0 - exp(-dt * 14.0)) if faced != INF and far < 90.0 else 0.0; faced = yaw - aside; var soon := minf(room, maxf(full * _room(at, o, f, full, 0.12), NEAR)) if street != null else room
-	if street != null and k < 0.5: for t: float in [0.16, 0.34]: var y := faced + sweep * t; var g := Vector3(sin(y), 0, cos(y)); var v := Vector3(p.vel.x * t, 0, p.vel.y * t); var h := pivot + v + Vector3(-g.z, 0, g.x) * WALK.side; var q := street.push(Vector2(h.x, h.z), SKIN + 0.01); soon = minf(soon, full * _room(at + v, Vector3(q.x, o.y, q.y), g, full))
-	far = minf(far, room); far = maxf(lerpf(far, soon, 1.0 - exp(-dt * 15.0)), far - 26.0 * dt) if soon < far else lerpf(far, soon, 1.0 - exp(-dt * 3.0))          # in at once, or it would look through the wall; out slowly
+	if far > 90.0 or street == null: far = minf(far, room)
+	elif far > room: far = room if room < full - 0.001 else minf(far, far * _room(at, o, f, far))          # a wall counts at once; for a trunk behind him it only comes closer
+	far = maxf(minf(lerpf(far, soon, 1.0 - exp(-dt * (15.0 if soon < far else 3.0))), far - pull * dt if pull > 0.0 else INF), far - 26.0 * dt)          # in at once, or it would look through the wall; out slowly
+	if street != null and k < 0.5: far = _off(at, o, f, (p.vel.length() + ROUND) * dt); f = Vector3(sin(yaw - aside), 0, cos(yaw - aside)); faced = yaw - aside
 	var over := 1.0 - minf(far / NEAR, 1.0) ** 2; var pos := o - f * far + Vector3(0, far * tan(pitch) + 1.9 * over, 0); pos.y = maxf(pos.y, 0.35);
 	var j := Vector3(randf_range(-1, 1), randf_range(-1, 1), 0) * shake * shake_scale * 0.35
 	cam.fov = (lerpf(WALK.fov, BALL.fov, k) + RUN * wide * (1.0 - k)) * clampf(1.9 / (ps.x / maxf(ps.y, 1.0)), 1.0, 1.25); cam.transform = Transform3D(Basis.IDENTITY, pos + j).looking_at(o + f * lerpf(1.2, 0.7, over) + Vector3(0, 0.05 - 0.95 * tk, 0) + j)
