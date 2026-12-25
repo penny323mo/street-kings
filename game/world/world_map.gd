@@ -341,7 +341,7 @@ func _btn(t: String, y: float, h: float, sub: String, tint: Color, cb: Callable,
 func _card() -> void:
 	for c in card.get_children(): card.remove_child(c); c.queue_free()
 	card.queue_redraw(); var here := look == at and not walking; var r := _box(); if not shown_open(look): return
-	var l := Label.new(); l.text = Places.about(look); l.add_theme_font_override("font", Kit.body); l.add_theme_font_size_override("font_size", 19); l.add_theme_color_override("font_color", Kit.MIST); l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART if Tx.en() else TextServer.AUTOWRAP_ARBITRARY; about = l; l.position = r.position + Vector2(36, 92); l.custom_minimum_size.x = r.size.x - 66; l.size = Vector2(r.size.x - 66, 0); card.add_child(l)
+	var l := Label.new(); l.text = Wx.lines(Places.about(look), r.size.x - 66, 19); l.add_theme_font_override("font", Kit.body); l.add_theme_font_size_override("font_size", 19); l.add_theme_color_override("font_color", Kit.MIST); about = l; l.position = r.position + Vector2(36, 92); l.custom_minimum_size.x = r.size.x - 66; l.size = Vector2(r.size.x - 66, 0); card.add_child(l)
 	var y := r.end.y - 18.0; var P := Places.by_id(look); var list := []
 	if stop != "":
 		if can_ride(look): _btn(Wx.s("card.ride"), y - 86.0, 78.0, Wx.s("card.ride_sub", [Places.title(look)]), Kit.ORANGE.darkened(0.12), ride.bind(look))

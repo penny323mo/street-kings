@@ -300,22 +300,11 @@ func look(s: Dictionary) -> void:
 	if sheet != null: return
 	target = spot(s.id).to; talking = "look"; gained = Journey.told(d, s.id); words = Wx.s("story." + s.id); view.talk_yaw = _best_yaw([Vector2(target.x, target.z)], 2); Wx.ping("ui", 0.5); _sheet([[Wx.s("street.bye"), "", Kit.TEAL.darkened(0.18), close_sheet]])
 var words := ""                            # what he says
-const MARKS := "，。？！：；、）」"
-## Lines of a width; none begins with a mark that belongs to the word before it.
-static func lines(s: String, w: float, size: int) -> String:
-	if Tx.en(): return s
-	var out := ""; var line := ""
-	for c in s:
-		if line != "" and Kit.width(line + c, size, Kit.body) > w:
-			var cut := line.length(); if c in MARKS: cut -= 1; while cut > 0 and line[cut] in MARKS: cut -= 1
-			out += line.left(cut) + "\n"; line = line.substr(cut)
-		line += c
-	return out + line
 func _sheet(L: Array) -> void:
 	pad.let_go(); touch.let_go(); sheet = Control.new(); sheet.mouse_filter = Control.MOUSE_FILTER_IGNORE; ui.add_child(sheet); sheet.size = over.size; sheet.draw.connect(_draw_sheet); var box := _sheet_box(L.size()); var w := (box.size.x - 40.0 - 12.0 * (L.size() - 1)) / L.size(); var i := 0; sheet.set_meta("list", L)
 	if talking != "": w = 190.0
 	for e: Array in L: var b := SlantButton.make(e[0], e[3], Vector2(w, 76 if talking == "" else 58), e[1], e[2]); b.fsize = 24; b.position = Vector2(box.position.x + 20 + i * (w + 12.0), box.end.y - 92) if talking == "" else Vector2(box.end.x - w - 20.0, box.end.y - 72); b.size = b.custom_minimum_size; sheet.add_child(b); i += 1
-	if talking != "": var l := Label.new(); l.text = lines(words, box.size.x - 92, 23); l.add_theme_font_override("font", Kit.body); l.add_theme_font_size_override("font_size", 23); l.add_theme_color_override("font_color", Kit.MIST); l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART if Tx.en() else TextServer.AUTOWRAP_OFF; l.position = box.position + Vector2(44, 58); l.size = Vector2(box.size.x - 88, 0); l.custom_minimum_size.x = box.size.x - 88; sheet.add_child(l)
+	if talking != "": var l := Label.new(); l.text = Wx.lines(words, box.size.x - 92, 23); l.add_theme_font_override("font", Kit.body); l.add_theme_font_size_override("font_size", 23); l.add_theme_color_override("font_color", Kit.MIST); l.position = box.position + Vector2(44, 58); l.size = Vector2(box.size.x - 88, 0); l.custom_minimum_size.x = box.size.x - 88; sheet.add_child(l)
 	if device != "touch": (sheet.get_child(0) as Control).grab_focus()
 ## From where everybody is seen best: nobody hides another, no wall and no passer-by stands before them, and the camera does not travel far. With one neighbour it stands well to the side, so that both faces are seen.
 func _best_yaw(men: Array, turn := 9) -> float:
