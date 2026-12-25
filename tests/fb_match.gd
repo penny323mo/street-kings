@@ -9,7 +9,7 @@ func _init() -> void: _go.call_deferred()
 func _go() -> void:
 	var a := {"matches": 10, "seed": 1, "level": 3, "level2": -1, "v": 0, "json": 0}
 	for x in OS.get_cmdline_user_args(): var k := x.split("="); if k.size() == 2: a[k[0]] = int(k[1])
-	var party := [0, 0]; var hero := -1; var late := 0; var bare := 0; var stray := 0; var struck := 0; var tot := {}; var why := {}; var wins := [0, 0]; var goals := []; var unfinished := 0; var ticks := 0; var stall := 0; var chase := 0; var live := 0; var camp := []; var pass_runs := []; var from_off := 0; var by := {}; var spread := []; var speed := 0.0; var home_goal := {}; var kinds := {}; var ms := 0; var sides := [0, 0]; var over := 0
+	var party := [0, 0]; var hero := -1; var late := 0; var bare := 0; var stray := 0; var struck := 0; var ults := {}; var tot := {}; var why := {}; var wins := [0, 0]; var goals := []; var unfinished := 0; var ticks := 0; var stall := 0; var chase := 0; var live := 0; var camp := []; var pass_runs := []; var from_off := 0; var by := {}; var spread := []; var speed := 0.0; var home_goal := {}; var kinds := {}; var ms := 0; var sides := [0, 0]; var over := 0
 	for g in a.matches:
 		var r := RandomNumberGenerator.new(); r.seed = a.seed * 1000 + g; var ids := range(6)
 		for i in range(5, 0, -1): var j := r.randi() % (i + 1); var t: int = ids[i]; ids[i] = ids[j]; ids[j] = t
@@ -39,6 +39,7 @@ func _go() -> void:
 					var p := m.players[e.id]; late += int(m.tick - lost.get(e.id, -99) < 24); bare += int(m.phase == FbSim.Phase.LIVE and (not p.act in FOLLOW or p.t != p.info.get("hit", -1)))          # not in the step in which time runs out: they already stand on their spots
 				if e.type == "SHOT": struck += 1; stray += int(Vector2(e.dir.x, e.dir.z).angle_to(FbPitch.goal(m.players[e.id].team) - m.ball.flat()) > 0.7 or Vector2(e.dir.x, e.dir.z).angle_to(FbPitch.goal(m.players[e.id].team) - m.ball.flat()) < -0.7)
 				if e.type == "SHOT": kinds[A.keys()[e.kind]] = kinds.get(A.keys()[e.kind], 0) + 1
+				if e.type == "ULT": ults[e.kind] = ults.get(e.kind, 0) + 1
 				if e.type == "GOAL": hero = -1 if e.own else e.by
 				if e.type == "GOAL": from_off += int(m.tick - ko < 240)
 				if e.type == "PASS": var t: int = m.players[e.id].team; run = run + 1 if t == run_team else 1; run_team = t; if run > 6: pass_runs.append(run)
@@ -68,6 +69,7 @@ func _go() -> void:
 	ok(pass_runs.is_empty() or pass_runs.max() <= 14, "no endless passing", "longest run without a shot %d" % (pass_runs.max() if pass_runs.size() else 6))
 	ok(party[0] == 0 or party[1] > party[0] * 0.8, "the scorer stands and celebrates from 1.0 to 2.3 s after the goal", "%d%% of the time" % (100 * party[1] / maxi(party[0], 1)))
 	if a.level >= 1: var ul: float = tot.get("ULT", 0) / n; ok(ul >= 1.0 and ul <= 14.0, "signature moves: some in every match, not all the time", "%.1f a match among six men" % ul)
+	if a.level >= 2 and n >= 6: ok(ults.size() == 6, "each of the six finds an occasion for his signature move", str(ults))
 	ok(stray <= struck * 0.12, "shots go towards the goal", "%d of %d more than 40 degrees off" % [stray, struck])
 	ok(late == 0, "who has lost the ball does not kick it any more", "%d kicks within 0.4 s of a steal" % late)
 	ok(bare == 0, "every pass and shot is the contact of a swing that could be seen coming", "%d without" % bare)
