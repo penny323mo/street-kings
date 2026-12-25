@@ -17,7 +17,7 @@ func _run() -> void:
 	var held := 0; var loose := 0; var over := 0; var over_off := 0; var near: Array[float] = []; var arms := 0; var fast := 0; var high := 0; var top := 0.0; var where := []; var runs := 0; var kneel := 0; var trail := 0; var face: Array[float] = []; var bent: Array[float] = []
 	while left > 0:
 		var run := MatchRunner.new(); root.add_child(run); run.set_physics_process(false); run.start([L[0], L[3], L[5]], [L[1], L[2], L[4]], [3, 3, 3, 3, 3, 3], sd); run.fixed_alpha = 1.0
-		var view := MatchView.new(); root.add_child(view); view.setup(run); view.set_process(false); var own := {}; var was := {}; var cur := {}
+		var view := MatchView.new(); root.add_child(view); view.setup(run); view.halves = false; view.set_process(false); var own := {}; var was := {}; var cur := {}
 		while run.sim.phase != MatchSim.Phase.OVER and left > 0:
 			run.tick(); view._process(1.0 / 60.0); left -= 1; var m := run.sim; var bp: Vector3 = view.ball.position
 			for p in m.players:
@@ -63,7 +63,7 @@ func _run() -> void:
 ## Fakes are rare in a match: here whoever has dribbled for a quarter of a second makes one, standing or running.
 func _fakes(sd: int, face: Array[float], bent: Array[float]) -> void:
 	var L := Roster.LIST; var act := PlayerSim.Act; var run := MatchRunner.new(); root.add_child(run); run.set_physics_process(false); run.start([L[0], L[3], L[5]], [L[1], L[2], L[4]], [3, 3, 3, 3, 3, 3], sd); run.fixed_alpha = 1.0
-	var view := MatchView.new(); root.add_child(view); view.setup(run); view.set_process(false); var had := 0; var top := -1.0; var got := []
+	var view := MatchView.new(); root.add_child(view); view.setup(run); view.halves = false; view.set_process(false); var had := 0; var top := -1.0; var got := []
 	for i in 7200:
 		run.tick(); view._process(1.0 / 60.0); var m := run.sim
 		if m.phase == MatchSim.Phase.OVER: break

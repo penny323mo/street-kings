@@ -113,6 +113,19 @@ func _event(e: Dictionary) -> void:
 		"GAME_OVER": orbit_in = maxf(orbit_in, 0.0); for i in chars.size(): chars[i].expression(1 if run.sim.players[i].team == e.winner else 2)
 		"SHOT": chars[e.who].expression(1)
 
+## Who is far from the ball and only runs or stands is worked out in every second picture (CR-082, as in football since CR-078). Never the player's man, who has the ball or who gets it. Men who may wait take turns, so that every picture has as much to do as the next.
+var halves := true                           # tests: false works everybody out in every picture
+var calm: Array[bool] = [false, false, false, false, false, false]
+var due: Array[bool] = [false, false, false, false, false, false]
+const FAR_BALL := 2.5; const SLOW := 0.0255          # m, s: under 40 pictures a second a pose in two would be too few
+func _who_waits(sim: MatchSim, bp: Vector3, dt: float) -> void:
+	var play := halves and sim.phase == MatchSim.Phase.LIVE and run.hold <= 0 and dt > 0.0 and dt <= SLOW and orbit < 0.0 and focus < 0 and cine.is_empty() and racks == null; var last := 0; var now_ := 0; var to := sim.receiver()
+	for i in chars.size():
+		var p := sim.players[i]; var more := 0.0 if calm[i] else 0.5; last += int(anims[i].skipped)
+		calm[i] = play and i != run.human and i != sim.owner and i != to and p.act == PlayerSim.Act.NONE and not p.air and p.ult <= 0 and Vector2(p.pos.x - bp.x, p.pos.y - bp.z).length() > FAR_BALL + more
+		due[i] = calm[i] and anims[i].since_skip == 1; now_ += int(due[i])
+	for i in chars.size():
+		if calm[i] and not due[i] and not anims[i].skipped and anims[i].behind >= 0.75 and now_ <= last: due[i] = true; now_ += 1
 func _process(dt: float) -> void:
 	if run == null or run.before.is_empty(): return
 	var a := run.alpha(); var sim := run.sim
@@ -125,10 +138,12 @@ func _process(dt: float) -> void:
 	var need := Vector3.ZERO          # his own chest has the last word: a man who stands close moves the ball aside, never into the one who holds it (KI-91)
 	if sim.owner >= 0 and sim.bstate != MatchSim.B.DRIBBLE: var gone := run.pos_of(sim.owner, a) - chars[sim.owner].position; need = (anims[sim.owner].joints.beside(bp - gone) + gone - bp).limit_length(0.14)
 	tuck = tuck.lerp(need, 1.0 - exp(-dt * (90.0 if need.length() > tuck.length() else 14.0))); bp += tuck          # out at once, back slowly: the arms go with the ball
+	_who_waits(sim, bp, dt)
 	for i in chars.size():
-		var p := sim.players[i]; var at := run.pos_of(i, a); var f := run.face_of(i, a)
+		var p := sim.players[i]; var at := run.pos_of(i, a); var f := run.face_of(i, a); var an := anims[i]
 		chars[i].position = at; chars[i].rotation.y = f
-		anims[i].update(sim, p, at, f, bp, a, dt)
+		if calm[i] or an.behind > 0.0 or an.newer.size(): an.late(at, p.air, dt, calm[i], due[i], func(d: float) -> void: an.update(sim, p, at, f, bp, a, d)); at = chars[i].position          # the ring is under him where he is drawn
+		else: an.update(sim, p, at, f, bp, a, dt)
 		rings[i].position = Vector3(at.x, 0.012, at.z); rings[i].scale = Vector3.ONE * clampf(1.0 - at.y * 0.45, 0.4, 1.0)
 	Animator.make_room(anims, sim.players, dt)
 	marks.begin()

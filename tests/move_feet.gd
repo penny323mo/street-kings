@@ -7,7 +7,7 @@ func _init() -> void: _go.call_deferred()
 func _go() -> void:
 	seed(37); var S := {}; var bad := 0
 	for who in 6:
-		var run := MatchRunner.new(); root.add_child(run); run.set_physics_process(false); run.start([Roster.LIST[who]], [Roster.LIST[(who + 1) % 6]], [3, 3], 60 + who); run.fixed_alpha = 1.0; var v := MatchView.new(); root.add_child(v); v.setup(run); v.set_process(false)
+		var run := MatchRunner.new(); root.add_child(run); run.set_physics_process(false); run.start([Roster.LIST[who]], [Roster.LIST[(who + 1) % 6]], [3, 3], 60 + who); run.fixed_alpha = 1.0; var v := MatchView.new(); root.add_child(v); v.setup(run); v.halves = false; v.set_process(false)
 		var m := run.sim; var p := m.players[0]; var an: Animator = v.anims[0]; var its := [Intent.new(), Intent.new()]; var wait := 0
 		while m.phase != MatchSim.Phase.LIVE and wait < 2000: wait += 1; m.step(its)
 		for a: int in PlayerSim.DRIBBLES:

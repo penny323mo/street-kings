@@ -91,3 +91,4 @@ R1 原文保存在 commit `736e7ed`。以下同樣全部 **PROPOSED**。
 | CR-077 | [手和球不可在一格內跳動](CR-077-HANDS-DO-NOT-JUMP.md)（狀態：已實作，1.1.0-alpha.19，待 Owner 確認） | 動畫 | 接波時兩隻手各自瞄準球的一邊：量度後仍然不合格 | 只改畫面，不改模擬；所有雙手持球的動作都要重新檢查 | `tests/anatomy.py`、`tests/hands_feet.gd` |
 | CR-078 | [遠離球的人，隔一格才重新計算](CR-078-EVERY-SECOND-PICTURE.md)（狀態：已實作，1.1.0-alpha.20；運算量仍高於籃球） | 足球動畫、效能 | 刪去動作的修正步驟：會令鞋底入地和手腳跳動重新出現 | 遠處的人顯示遲一格；重播和影子要跟着改 | `tests/fb_half.gd`、`tests/fb_perf.gd` |
 | CR-080 | [一個 Godot 檢查全部程式檔案](CR-080-ONE-READER.md)（狀態：完成，1.1.0-alpha.20） | 測試工具 | 維持每個檔案各開一次：排隊時要十分鐘以上 | 檢查結果不可變少：每次混入三個錯誤核對 | `tools/gdcheck.sh` |
+| CR-082 | [籃球中遠離球的人，隔一格才重新計算](CR-082-BASKETBALL-EVERY-SECOND-PICTURE.md)（狀態：實作中） | 籃球動畫、效能 | 維持每格計算全部六人：每格多用約五分之一的運算 | 動作不可變差：同一場比賽兩種畫法對照 | `tests/bb_half.gd` |

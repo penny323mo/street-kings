@@ -18,7 +18,7 @@ func _run(secs: int) -> void:
 		var o := [0, 3, 5, 1, 2, 4]; var h := []; var w := []
 		for i in 3: h.append(Roster.LIST[o[i]]); w.append(Roster.LIST[o[i + 3]])
 		run.start(h, w, [3, 3, 3, 3, 3, 3], sd); run.fixed_alpha = 1.0; sd += 1
-		var view := MatchView.new(); root.add_child(view); view.setup(run); view.set_process(false); await process_frame
+		var view := MatchView.new(); root.add_child(view); view.setup(run); view.halves = false; view.set_process(false); await process_frame
 		var pf := {}; var pj := {}; var own := {}; var ph := {}
 		var after := 120                                   # two seconds of celebration count too
 		while after > 0 and left > 0:
