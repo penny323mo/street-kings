@@ -71,5 +71,5 @@ R1 原文保存在 commit `736e7ed`。以下同樣全部 **PROPOSED**。
 | CR-058 | [觀音像海濱球場](CR-058-KUN-IAM-COURT.md)（狀態：已實作，rc.37，待 Owner 確認） | 美術、內容 | 只換背景、不起新場：看得出是同一個場 | 八星開放；下載增加約 0.6 MB（同版把五張圖改小後的淨數以發佈記錄為準） | `tests/spectacle.gd`、`tests/free_court.gd`、`tests/world_places.gd` |
 | CR-059 | [配件](CR-059-ACCESSORIES.md)（狀態：已實作，rc.38，待 Owner 確認） | 美術、存檔、UI | 整套可換的衣服：每件都要跟六個身體重做，下載和三角形都不夠 | 只改外觀；身體的 `.skm` 改為壓縮，安裝包少 2.39 MB，下載幾乎不變 | 新增 `tests/wear.gd` |
 | CR-061 | [路環市政球場](CR-061-COLOANE-COURT.md)（狀態：已實作，rc.39，待 Owner 確認） | 美術、內容、UI | 等找到球場地面的照片才做：可能永遠找不到，改為列明哪些是虛構 | 十六星開放；下載增加約 1.3 MB（以發佈記錄為準） | `tests/spectacle.gd`、`tests/free_court.gd`、`tests/world_places.gd`、`tests/l10n.gd` |
-| CR-063 | [背後的山和樹不再方正](CR-063-ROUND-BACKGROUNDS.md)（狀態：已實作，rc.40，待 Owner 確認） | 美術 | 用一張山的圖片代替模型：走近和轉鏡頭時會看出是平面 | 只改三個球場的背景；加約 19 KB | `tests/spectacle.gd`、`tests/world_places.gd` |
+| CR-063 | [背後的山和樹不再方正](CR-063-ROUND-BACKGROUNDS.md)（狀態：已實作，rc.40、rc.42，待 Owner 確認） | 美術 | 用一張山的圖片代替模型：走近和轉鏡頭時會看出是平面 | 只改三個球場的背景；加約 19 KB | `tests/spectacle.gd`、`tests/world_places.gd` |
 | CR-064 | [先入場，其他球場之後補](CR-064-COURTS-LATER.md)（狀態：已實作，rc.41，待 Owner 確認） | 載入 | 把球場畫質減低來縮小檔案：每個球場都會變差，而且加新球場時問題會再出現 | 網頁版拆成五個包；macOS 版不變 | `tests/packs.py`、`tests/loader.mjs`、`tests/wait_court.gd` |

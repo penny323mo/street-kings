@@ -233,4 +233,4 @@ SUN = np.array([.585, .616, .527])
 import folk, env_themes
 if __name__ == '__main__':
     if sys.argv[1:2] == ['cull']: cull(*sys.argv[2:4])
-    else: [env_themes.ALL[k](sys.modules['__main__']) for k in sys.argv[1:] or env_themes.ALL]
+    else: folk.ready(court=True); [env_themes.ALL[k](sys.modules['__main__']) for k in sys.argv[1:] or env_themes.ALL]
