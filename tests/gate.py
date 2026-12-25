@@ -33,6 +33,18 @@ with tempfile.TemporaryDirectory() as T:
     while not g.held(T + '/p') and time.time() - t < 20: time.sleep(0.1)
     ok(len(g.held(T + '/p')) == 1, 'a place is taken'); time.sleep(0.5); subprocess.run(['pkill', '-KILL', '-P', str(p.pid)]); p.kill(); p.wait(); time.sleep(0.3); ok(not g.held(T + '/p'), 'and comes back when the program is killed', g.held(T + '/p'))
 
+with tempfile.TemporaryDirectory() as T:          # who came first goes in first, and one who gave up does not hold up the others
+    fake = T + '/fake'; open(fake, 'w').write('#!/bin/sh\necho $$ >> "%s/log"\nexec sleep "$1"\n' % T); os.chmod(fake, 0o755); go = lambda s: subprocess.Popen([sys.executable, '-I', R + '/tools/godot_gate.py', fake, T + '/p', str(s)]); ps = []
+    for k in range(4): ps.append(go(4))
+    t = time.time()
+    while len(g.held(T + '/p')) < 4 and time.time() - t < 20: time.sleep(0.1)
+    late = []
+    for k in range(8): late.append(go(0.4)); time.sleep(0.25)
+    ok(len([f for f in os.listdir(T + '/p') if f.startswith('wait')]) == 8, 'eight wait'); late[2].kill(); late[2].wait(); want = [p.pid for k, p in enumerate(late) if k != 2]
+    for p in ps + late: p.wait(120)
+    got = [int(x) for x in open(T + '/log').read().split()][4:]; ok(sorted(got) == sorted(want) and all(abs(got.index(x) - want.index(x)) < g.SLOTS for x in want), 'who came first goes in first', (got, want))
+    ok(not [f for f in os.listdir(T + '/p') if f.startswith('wait')], 'no ticket is left')
+
 for d in ('tools', 'tools/pipeline', 'tests'):
     for f in sorted(os.listdir(os.path.join(R, d))):
         if not f.endswith(('.sh', '.py', '.mjs')) or f == 'gate.py': continue
