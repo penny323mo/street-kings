@@ -27,7 +27,7 @@ func _alone(who: String, each: int, turns: int) -> Dictionary:          # runs t
 		if k > 0: r.wait.append(since / 60.0)
 	return r
 func _run() -> void:
-	var a := OS.get_cmdline_user_args(); var sd := int(a[0]) if a.size() > 0 else 5; var secs := int(a[1]) if a.size() > 1 else 900
+	var a := OS.get_cmdline_user_args(); var sd := int(a[0]) if a.size() > 0 else 5; var secs := int(a[1]) if a.size() > 1 else 2700          # a quarter of an hour was too little: 12.7 % there and 10.8 % over an hour of the same version (2026-12-25)
 	for who: String in ["lok", "chiu", "bao"]:
 		var r := _alone(who, 75, 12); var w: Array = r.wait; w.sort()
 		ok(r.right + r.wrong > 60 and r.wrong <= (r.right + r.wrong) * 0.1, "D1 %s changes hands when he turns round" % who, "wrong hand at the end of %.0f %% of the runs, the ball is over %.2f s after the stick (median), %.2f at worst" % [100.0 * r.wrong / maxf(r.right + r.wrong, 1), w[w.size() / 2] if w.size() else -1.0, w[-1] if w.size() else -1.0])
