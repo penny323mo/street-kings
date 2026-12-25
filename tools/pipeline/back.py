@@ -3,7 +3,7 @@ A surface of its own: the match camera has all of it behind it, so nothing of it
 import os, numpy as np
 import env_themes                                                             # first: the places import each other through it
 from tapseac import flatq, flats, shed, coping, low_wall, net, ground, crown, tank, stairhouse, roof, window, PLASTER, LEAVES
-from guia import lighthouse, scale
+from guia import WALLS, far_tower, lighthouse, scale
 def mesh(E, th): t = dict(th); s = th['sun']; t['sun'] = np.array([-s[0], s[1], -s[2]]); t['shade'] = np.minimum(th['shade'] * 1.25, 1.); return E.Mesh(t)
 def turn(b, F, kf): b.move(0, np.pi, (0, 0, 0)); F.move(kf, np.pi, (0, 0, 0))
 def tree(m, x, z, H, R, cols, r, trunk):                                     # crown of a few lumps on a forked trunk
@@ -16,10 +16,10 @@ def ridge(m, x0, x1, z, top, cols, r, n, peak=.5):                           # a
     for j in range(3):
         for i in range(n): u = (i + .5 * (j % 2) + r.uniform(-.2, .2)) / n; y = top * max(.10, 1 - abs((u - peak) / max(peak, 1 - peak)) ** 1.8) * (1, .68, .36)[j]; g = (x1 - x0) / n * r.uniform(.72, .98); m.blob((x0 + (x1 - x0) * u, y - g * .35, z + j * 5.0), (g, g * (.62, .62, 1.15)[j], g * .7), cols[(i + j) % len(cols)] * (1.06, .92, .80)[j] * r.uniform(.94, 1.06), i + j * 31, 8, 4)
     m.quad((x0, 0, z + 9), (x1, 0, z + 9), (x1, top * .35, z + 3), (x0, top * .35, z + 3), cols[0] * .78); m.mat = 0
-def lump(m, c, e, col, face, seed=0, n=5, k=5, foot=.45, tile=11., lo=-.30, hi=1.95):
-    """One round crown as somebody sees it who stands where face looks to: the front half of an egg with its own normals. Few steps across, more from foot to top: only the outline shows them. The light is painted on it, soft, dark at its foot where the next crown stands before it."""
+def lump(m, c, e, col, face, seed=0, n=5, k=5, foot=.45, tile=11., lo=-.30, hi=1.95, wide=1.72):
+    """One round crown as somebody sees it who stands where face looks to: the front half of an egg with its own normals. Few steps across, more from foot to top: only the outline shows them. The light is painted on it, soft, dark at its foot where the next crown stands before it. wide=pi: all round, for what is seen from more than one side."""
     g = np.random.default_rng(seed); p = g.uniform(0, 6.28, 3); c, e, col = (np.asarray(q, 'f8') for q in (c, e, col)); f = np.array([face[0], 0, face[1]], 'f8'); f /= np.linalg.norm(f); s = np.array([f[2], 0, -f[0]]); t = m.th
-    A, B = np.meshgrid(np.linspace(-1.72, 1.72, n + 1), np.linspace(lo, hi, k + 1)); d = (np.cos(B) * np.cos(A))[..., None] * f + (np.cos(B) * np.sin(A))[..., None] * s + np.sin(B)[..., None] * [0, 1., 0]
+    A, B = np.meshgrid(np.linspace(-wide, wide, n + 1), np.linspace(lo, hi, k + 1)); d = (np.cos(B) * np.cos(A))[..., None] * f + (np.cos(B) * np.sin(A))[..., None] * s + np.sin(B)[..., None] * [0, 1., 0]
     w = 1 + .055 * np.sin(3 * A + p[0]) * np.cos(B) + .045 * np.sin(4 * A + 2 * B + p[1]); V = c + (d @ np.stack([f, [0, 1., 0], s], 1)) * [e[2], e[1], e[0]] * w[..., None] @ np.stack([f, [0, 1., 0], s]); v = V.reshape(-1, 3); N = d.reshape(-1, 3)
     soft = lambda x: (lambda u: u * u * (3 - 2 * u))(np.clip(x, 0, 1)); l = soft((N @ t['sun'] + .45) / 1.35)[:, None]; up = soft((v[:, 1:2] - c[1] + e[1] * .30) / (e[1] * 1.15)); C = col * (t['shade'] * (.80 + .20 * up) * (1 - l) + t['light'] * l) * (foot + (1.04 - foot) * up)
     q = np.clip((-v[:, 2:3] - 12) / t['haze_d'], 0, 1) * t['haze_k']; C = C * (1 - q) + t['haze'] * q; I = [[j * (n + 1) + i, j * (n + 1) + i + 1, (j + 1) * (n + 1) + i + 1] for j in range(k) for i in range(n)] + [[j * (n + 1) + i, (j + 1) * (n + 1) + i + 1, (j + 1) * (n + 1) + i] for j in range(k) for i in range(n)]; I = np.array(I)
@@ -37,14 +37,18 @@ def slope(m, x0, x1, z, top, cols, seed, rows=6, w=4.0, peaks=((.44, .30, 1.),),
             u = (i + .5 * (j % 2) + r.uniform(-.24, .24)) / c_; k = r.choice([.72, 1., 1.12, 1.42]) * r.uniform(.92, 1.08); y = float(top * H(u) * fall(q) * (1 + r.uniform(-.05, .05))); fold = float(F(u, q)); x = x0 + L * u; zz = z + j * deep - (1 - fold) * 1.8
             c = cols[int(r.integers(len(cols)))] * (.74 + .38 * fold) * (1.05 - .20 * q) * r.uniform(.95, 1.05); c = c * (1 - .16 * (1 - q)) + cool * .16 * (1 - q); lump(m, (x, y - g * .30, zz), (g * k, g * (.40 + .36 * k) * r.uniform(.90, 1.10), g * .8), c, (-x, 4 - zz), seed * 100 + j * 40 + i)
     m.mat = 0
+def coreless(m, k):                                                          # takes the flat-sided core that crown() added as chunk k away again; its leaves stay
+    for l in (m.v, m.n, m.c, m.uv, m.i, m.m): del l[k]
+    d = m.k; m.k = sum(len(v) for v in m.v)
+    for l in range(k, len(m.i)): m.i[l] = m.i[l] - (d - m.k)
+def soft_crown(m, p, g, c, r, n):                                           # crown() for a tree beside the court: a core that is round from all sides, and no leaf or underside is darker than leaves in the shade are. The same dice as crown()
+    k = len(m.v); crown(m, p, g, c, r, n); coreless(m, k); c = c * .92 + np.array([.36, .56, .31]) * .17; s = c * m.th['shade']; m.c[k:] = [np.maximum(q, s * (1.02 + .11 * (j % 3))).astype('f4') for j, q in enumerate(m.c[k:])]
+    lump(m, p, (g * 1.13, g * .63, g * .95), c, (-p[0], 4 - p[2]), int(p[0] * 7) % 97 + int(p[1] * 9), 11, 6, .82, lo=-1.50, hi=1.50, wide=np.pi)
 def round_tree(m, x, z, H, R, cols, r, trunk):                               # tree() with crowns that are round and softly lit; the same dice as tree(), so nothing else moves
     P = [(0, .40), (.06, .29), (.22, .23), (.55, .16)]; [m.cyl((x + .27 * a, H * a, z), (x + .27 * b, H * b, z), g, o, trunk, 7) for (a, g), (b, o) in zip(P, P[1:])]
     for s in (-1, 1): m.cyl((x + .12, H * .42, z), (x + s * R * .28, H * .60, z), .12, .09, trunk, 5); m.cyl((x + s * R * .28, H * .60, z), (x + s * R * .5, H * .78, z), .09, .05, trunk, 5)
     for i in range(6):
-        a = i * 2.4; q = 0 if i == 0 else R * .55; p = (x + np.cos(a) * q, H * (.80 + .10 * (i % 3)), z + np.sin(a) * q * .7); g = R * .56; c = cols[i % len(cols)] * r.uniform(.95, 1.10); k = len(m.v); crown(m, p, g, c, r, 16); s = int(p[0] * 7) % 97 + i
-        for l in (m.v, m.n, m.c, m.uv, m.i, m.m): del l[k]                    # the core of crown() has flat sides: a lump takes its place
-        d = m.k; m.k = sum(len(v) for v in m.v); 
-        for l in range(k, len(m.i)): m.i[l] = m.i[l] - (d - m.k)
+        a = i * 2.4; q = 0 if i == 0 else R * .55; p = (x + np.cos(a) * q, H * (.80 + .10 * (i % 3)), z + np.sin(a) * q * .7); g = R * .56; c = cols[i % len(cols)] * r.uniform(.95, 1.10); k = len(m.v); crown(m, p, g, c, r, 16); coreless(m, k); s = int(p[0] * 7) % 97 + i
         with m.of(LEAVES): lump(m, p, (g * 1.12, g * .62, g * .90), c * 1.06, (-p[0], 4 - p[2]), s, 7, 6, .56, 3.2, -1.25, 1.9)
 def penha(E, m, x, y, z):                                                    # the chapel on Penha Hill, lit from below at night
     h = E.hexc; W, S, D = h('#efe3c4'), h('#c9b88f'), h('#2b2a33'); k = len(m.v); L = dict(lit=False)
@@ -90,11 +94,10 @@ def rooftop(E, m, F, th, r):
         for y1 in (H - 1.0, H - 3.9, H - 6.8): [flatq(b, q - .7, q + .7, y1 - 1.5, y1, .03, h('#56646c') * r.uniform(.85, 1.15)) for q in np.arange(-w / 2 + 1.4, w / 2 - .6, 2.4)]
         b.move(k, 0, (x, y, z))
     for i in range(15):
-        a = -1.12 + i * .16; d = 80 + 6 * (i % 3); x, z = np.sin(a) * d, -np.cos(a) * d; w = r.uniform(8, 11); H = r.uniform(8, 22);          # inside the sphere of the sky (110 m), or it cuts them
-        c = h(['#dfd2bf', '#d5c3b6', '#c9d2d4', '#d2cddb'][i % 4]); b.mat = PLASTER; k = len(b.v); E.tower(b, 0, -4, w, 8, H + 6, c, r, .03); b.move(k, -a * .6, (x, -6, z)); b.box((x - 3.5, -26, z - 6), (x + 3.5, -5.9, z - 2), c * .8, 'xXZ')
+        a = -1.12 + i * .16; d = 80 + 6 * (i % 3); x, z = np.sin(a) * d, -np.cos(a) * d; w = r.uniform(8, 11); H = r.uniform(8, 22); far_tower(E, b, x, z, w, H, h(WALLS[i % 4]), r, (i * 2 + i // 3) % 3)          # inside the sphere of the sky (110 m), or it cuts them
     turn(b, F, kf); return b
-# --------------------------------------------------------------- only the fourth side of a court that is built already (back.sh)
-# The people of the oldest courts were drawn before the players got new shoes; folk.py cannot draw them like that any more. So their files stay as they are and only the surface "back" is exchanged.
+# --------------------------------------------------------------- only some surfaces of a court that is built already (back.sh): the fourth side, or also what stands still (solid)
+# The people of the oldest courts were drawn with the bodies of that time (before CR-036); folk.py builds them with today's. So their files stay as they are and only the surfaces that are asked for are exchanged.
 SIZE = dict(v=('nv', 12), n=('nv', 12), uv=('nv', 8), uv2=('nv', 8), x=('nv', 0), c=('nv', 4), i=('ni', 4), lo=('nlo', 4))
 def parts(H, b): return {s: {a: bytes(b[q[a]:q[a] + q[k] * (w or 4 * q['xw'])]) for a, (k, w) in SIZE.items() if a in q} for s, q in H['surfaces'].items()}
 def whole(H, P):
@@ -102,16 +105,18 @@ def whole(H, P):
     for s, q in H['surfaces'].items():
         for a, d in P[s].items(): q[a] = len(b); b += d
     return H, bytes(b)
-def swap(E, id_, new):                                                      # the file of the court with the back of new = (H, b)
-    p = E.G + f'env/{id_}.stg'; H, b = E.load(p); P = parts(H, b); P['back'] = parts(*new)['back']; H['surfaces']['back'] = dict(new[0]['surfaces']['back']); E.save(p, *whole(H, P))
-def fresh(E, id_, mod, tmp):                                                # the generator without its people; what it writes is kept
+def swap(E, id_, new, which):                                               # the file of the court with these surfaces of new = (H, b)
+    p = E.G + f'env/{id_}.stg'; H, b = E.load(p); P = parts(H, b); N = parts(*new)
+    for s in which: P[s] = N[s]; H['surfaces'][s] = dict(new[0]['surfaces'][s])
+    E.save(p, *whole(H, P))
+def fresh(E, id_, mod, tmp, which):                                                # the generator without its people; what it writes is kept
     import types; from PIL import Image; got = {}; was = E.write, E.crowd
     def nobody(C, S, r): C.quad((0, 0, 0), (1, 0, 0), (1, 1, 0), (0, 1, 0), (1, 1, 1)); C.spots = []
-    E.crowd = nobody; E.write = lambda i, surf, *a, **k: got.update(surf)
+    E.folk.ready(court=True); E.crowd = nobody; E.write = lambda i, surf, *a, **k: got.update(surf)
     try: mod.build(E)
     finally: E.write, E.crowd = was
-    t = os.path.relpath(tmp, E.G + 'env'); E.write(t, dict(back=got['back']), types.SimpleNamespace(im=Image.new('RGBA', (1, 1)))); return E.load(tmp + '.stg')
-if __name__ == '__main__':                                                  # back.py raw <court> <keep>, then cull.gd and env.py cull, then back.py join <court> <keep>
-    import sys, shutil, importlib, env as E; do, id_, keep = sys.argv[1:4]; f = E.G + f'env/{id_}.stg'
-    if do == 'raw': shutil.copy(f, keep); swap(E, id_, fresh(E, id_, importlib.import_module(dict(macau='tapseac', harbor='saivan', rooftop='guia')[id_]), keep + '_back'))
-    else: new = E.load(f); shutil.copy(keep, f); was = E.load(f)[0]['surfaces']['back']['ni'] // 3; swap(E, id_, new); print(id_, 'back', was, '->', new[0]['surfaces']['back']['ni'] // 3, 'triangles,', os.path.getsize(f) // 1024, 'KB')
+    t = os.path.relpath(tmp, E.G + 'env'); E.write(t, {s: got[s] for s in which}, types.SimpleNamespace(im=Image.new('RGBA', (1, 1)))); return E.load(tmp + '.stg')
+if __name__ == '__main__':                                                  # back.py raw <court> <keep> [surfaces], then cull.gd and env.py cull, then back.py join <court> <keep> [surfaces]
+    import sys, shutil, importlib, env as E; do, id_, keep = sys.argv[1:4]; which = (sys.argv[4] if len(sys.argv) > 4 else 'back').split(','); f = E.G + f'env/{id_}.stg'
+    if do == 'raw': shutil.copy(f, keep); swap(E, id_, fresh(E, id_, importlib.import_module(dict(macau='tapseac', harbor='saivan', rooftop='guia')[id_]), keep + '_new', which), which)
+    else: new = E.load(f); shutil.copy(keep, f); was = E.load(f)[0]['surfaces']; swap(E, id_, new, which); print(id_, *(f"{s} {was[s]['ni'] // 3} -> {new[0]['surfaces'][s]['ni'] // 3} triangles," for s in which), os.path.getsize(f) // 1024, 'KB')

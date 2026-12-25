@@ -67,7 +67,7 @@ func _on(e: Dictionary) -> void:
 		"ENERGY_FULL": if e.who == run.human: play("full", 0.7)
 		"FOUL", "OUT", "VIOLATION": play("whistle", 0.45)
 		"HORN", "GAME_OVER": play("buzzer", 0.5); if e.type == "GAME_OVER": play("cheer", 1.0, 0.92)
-		"MATCH_POINT": play("ooh", 0.9, 0.9); play("boom", 0.7, 0.7)
+		"MATCH_POINT", "DEUCE": play("ooh", 0.9, 0.9); play("boom", 0.7, 0.7)
 func _process(dt: float) -> void:
 	if run == null or not is_instance_valid(run) or not run.running or get_tree().paused: return
 	var c := ceili(run.sim.shot_clock)

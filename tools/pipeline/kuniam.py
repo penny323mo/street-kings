@@ -8,6 +8,7 @@ import back
 L = np.pi / 2; STEEL, SLATE, STONE, WHITE = '#1f5a50', '#567d90', '#cfc8ba', '#f3f1ea'
 SEA = -1.4
 SHORE = [(-18., 34.), (-15.8, 15.), (-14.4, 1.), (-12.6, -7.), (-8.6, -14.), (-3., -21.), (3., -28.5), (7.5, -37.), (10., -47.), (11., -62.)]          # the edge of the promenade, from behind the camera to the landing of the causeway
+POINT = [(-60., 70.), (-18., 34.)]                                        # and further on behind the players: the land the Science Center stands on
 
 @contextlib.contextmanager
 def turned(m, yaw):                                                        # builds in front of the camera what will be turned by yaw: the sun is turned the other way, so the light is right in the end
@@ -90,8 +91,8 @@ def nape(E, m, r, f=.19):
         k = len(m.v)
         with turned(m, -yaw): house(E, m, float(w), fl, kind, r)
         scale(m, k, f); m.move(k, -yaw, (x, -.2, z)); mist(m, k, .16 + .10 * (z < -80), E.hexc('#c9dcea'))
-def slope(E, m, r):                                                        # the white kerb of the promenade and the bank of pale rocks below it
-    h = E.hexc; P = np.array(SHORE); K, R_ = h('#ece9e0'), h('#cbbfa9')
+def slope(E, m, r, shore=SHORE):                                           # the white kerb of the promenade and the bank of pale rocks below it
+    h = E.hexc; P = np.array(shore); K, R_ = h('#ece9e0'), h('#cbbfa9')
     for a, b in zip(P, P[1:]):
         d = b - a; l = np.linalg.norm(d); d /= l; n = np.array([d[1], -d[0]]); q = lambda p, o, y: (p[0] + n[0] * o, y, p[1] + n[1] * o)
         with m.of(PLASTER): m.quad(q(b, -.35, 0), q(a, -.35, 0), q(a, -.35, .42), q(b, -.35, .42), K * .97); m.quad(q(b, -.35, .42), q(a, -.35, .42), q(a, 0, .42), q(b, 0, .42), K * 1.04); m.quad(q(a, 0, -.2), q(b, 0, -.2), q(b, 0, .42), q(a, 0, .42), K * .9); m.quad(q(a, 3.4, SEA - .3), q(b, 3.4, SEA - .3), q(b, 0, -.15), q(a, 0, -.15), R_ * .86)
@@ -140,30 +141,18 @@ def behind(E, m, F, th, r):
     [flatq(b, x, x + 7, y, y + .35, .04, h('#5b6468')) for x, y in ((-3, 5.4), (0, 4.6), (-9, 7.2))]; [flatq(b, -15, 13 if y < 6.6 else 2, y, y + .06, .03, C * .80) for y in np.arange(3.0, 8.0, .8)]; b.box((-13, 0, 0), (11, 2.7, 3.4), h('#f3f1ea'), 'xXYZ'); [flatq(b, x, x + 2.6, .5, 2.1, 3.43, h('#5f7f8c')) for x in np.arange(-12.4, 9, 3.3)]; t = np.linspace(0, 1, 11); X, Y = 16 - 36 * t, 7.0 + 6.6 * t ** 2.2
     for s, dy in ((1, .5), (-1, 0.)): b.sheet([[(x, y + dy, z) for x, y in zip(X, Y)] for z in (-9, 1.6)], [[(.25 * s, s, 0)] * 11] * 2, h('#e9ebe8') * (1 if s > 0 else .7))
     b.sheet([[(x, y + d, 1.6) for x, y in zip(X, Y)] for d in (0, .5)], [[(0, 0, 1.)] * 11] * 2, h('#f1f2ef')); b.move(k, .35, (-23, 0, -42))
-    q = np.random.default_rng(17)                                           # the shrubs: the back row as it always stood, and a lower one before the plain green strip
+    q = np.random.default_rng(17)                                           # the shrubs: the back row as it always stood, and a lower one before it
     with b.of(LEAVES):
         for i in range(26): x = -48 + i * 3.9; g = r.uniform(1.8, 2.8); back.lump(b, (x, 1.2, -60 - 4 * (i % 2)), (g * 1.3, g, g), G[i % 3] * r.uniform(.85, 1.1) * 1.08, (-x, 64), i, 6, 5, .66, 6., -.8)
-        for i in range(17): x = -50 + i * 3.7 + q.uniform(-.6, .6); g = q.uniform(1.7, 2.3); back.lump(b, (x, -1.5, -57.5 - q.uniform(0, 1.2)), (g * 1.4, g, g), G[(i + 1) % 3] * q.uniform(.92, 1.08), (-x, 61), 60 + i, 5, 4, .62, 6., -.6)
+        for i in range(17): x = -50 + i * 3.7 + q.uniform(-.6, .6); g = q.uniform(1.7, 2.3); back.lump(b, (x, -.1, -57.5 - q.uniform(0, 1.2)), (g * 1.4, g, g), G[(i + 1) % 3] * q.uniform(.92, 1.08), (-x, 61), 60 + i, 5, 4, .62, 6., -.6)
     for x, w, fl, kind in ((-46, 26, 17, 'slate'), (-36, 24, 22, 'white'), (-8, 24, 18, 'white'), (0, 26, 15, 'pink')): k = len(b.v); house(E, b, float(w), fl, kind, r); scale(b, k, .24); b.move(k, 0, (x, 0, -76)); mist(b, k, .16, h('#c9dcea'))
-    flatq(b, -60, 14, -8, 3.6, -66, G[1] * .7); back.turn(b, F, kf); return b
-def people(E, C, S, r):                                                    # folk.py writes the picture of the neighbours again, but it belongs to all courts: it is put back byte for byte, after a look that it is still theirs
-    import folk; from PIL import Image
-    for q in folk.FOLK.values(): [q['pal'].setdefault(k, q['pal']['shoe'] if k != 'mark' else '#efe9dc') for k in ('trim', 'trim2', 'tread', 'mark')]          # parts the players' shoes got after the neighbours were made, as in world_street.py
-    store = folk.store
-    def less(C_, p):                                                       # treads, stripes and hems of the players' later shoes and shirts were left over on the neighbours, who have shoes of their own: 380 triangles on everybody that nobody asked for
-        ours = lambda f, t: t[~np.isin(f.nm[t[:, 0]], ('tread', 'mark', 'trim', 'trim2'))]
-        for f in C_.values(): f.parts = [(ours(f, a), ours(f, b), na, nb) for a, b, na, nb in f.parts]
-        store(C_, p)
-    folk.store = less
-    pic = E.G + 'env/folk.png'; was = open(pic, 'rb').read(); a = np.asarray(Image.open(pic).convert('RGB')).astype(int)
-    try: E.crowd(C, S, r); b = np.asarray(Image.open(pic).convert('RGB')).astype(int)
-    finally: open(pic, 'wb').write(was); folk.store = store
-    assert a.shape == b.shape and np.abs(a - b).mean() < 1.5, f'folk.png is not the picture of these people any more: {np.abs(a - b).mean() if a.shape == b.shape else (a.shape, b.shape)}'
+    with b.of(LEAVES): b.quad((-60, .0, -47), (11, .0, -47), (13.5, .0, -66), (-60, .0, -66), h('#86a75a'))          # the lawn in front of them
+    flatq(b, -60, 14, -.1, 3.6, -66, G[1] * .7); back.turn(b, F, kf); slope(E, b, np.random.default_rng(18), POINT); return b
 def build(E):
     h = E.hexc; r = np.random.default_rng(61); q = np.random.default_rng(62); th = dict(sun=E.SUN, light=np.array([1.08, 1.04, .96]), shade=np.array([.58, .67, .82]), haze=h('#cfe2ee'), haze_d=110, haze_k=.34, glow=0., shutters=[h('#2f6b4f')], arcade=[(.98, .74, .40)])
     m = E.Mesh(th); m.signs = E.Mesh(th); sg = E.Signs(); W, F, C, V, S_ = (E.Mesh(th) for _ in range(5)); P = np.array(SHORE)
-    for a, b in zip(P, P[1:]): W.quad((a[0], -.02, a[1]), (70, -.02, a[1]), (70, -.02, b[1]), (b[0], -.02, b[1]), (1, 1, 1), [(a[0] / 3, a[1] / 3), (70 / 3, a[1] / 3), (70 / 3, b[1] / 3), (b[0] / 3, b[1] / 3)])
-    S_.quad((-140, SEA, 40), (12, SEA, 40), (12, SEA, -122), (-140, SEA, -122), h('#4f8f92'), lit=False); slope(E, m, r)
+    for a, b in zip(np.vstack([POINT[:1], P]), P): W.quad((a[0], -.02, a[1]), (70, -.02, a[1]), (70, -.02, b[1]), (b[0], -.02, b[1]), (1, 1, 1), [(a[0] / 3, a[1] / 3), (70 / 3, a[1] / 3), (70 / 3, b[1] / 3), (b[0] / 3, b[1] / 3)])
+    S_.quad((-125, SEA, 70), (12, SEA, 70), (12, SEA, -122), (-125, SEA, -122), h('#4f8f92'), lit=False); slope(E, m, r)
     # ------ over the water: the statue and its causeway, the old bridge, Taipa and its hills in the haze, the wooded shore behind the statue
     statue(E, m, (-9.6, SEA, -36.)); old_bridge(E, m, (-104, -66), (-14, -84)); G = [h('#4d8450'), h('#3f7446'), h('#5f9656')]
     k = len(m.v); m.mat = LEAVES
@@ -192,7 +181,7 @@ def build(E):
     for i, ((x, y, z), near) in enumerate(P2): 
         with m.of(PLASTER): m.box((x - .62, y - .9, z - .62), (x + .62, y + .30, z + .62), h('#d8d2c4'), 'xXYzZ', h('#5a4636'))
         sapling(E, V, x, z, q, i * .21, y + .3, 2.3 + .3 * (i % 2))
-    for i, (x, z, H, R) in enumerate(((15.6, -8.2, 6.4, 3.1), (16.2, 3.4, 6.8, 3.2), (-12.9, 13.4, 4.8, 2.3))): k = len(V.v); banyan(E, V, x, z, H, R, r, .7); V.tag(k, E.TREE, i * .37, lambda v: v[:, 1] / 9, (x, 0, z))
+    for i, (x, z, H, R) in enumerate(((15.6, -8.2, 6.4, 3.1), (16.2, 3.4, 6.8, 3.2), (-12.9, 13.4, 4.8, 2.3))): k = len(V.v); banyan(E, V, x, z, H, R, r, .7, back.soft_crown); V.tag(k, E.TREE, i * .37, lambda v: v[:, 1] / 9, (x, 0, z))
     # ------ one plate each: the name of the place and of the avenue
     p = plate(sg, E, '觀音像海濱休憩區', ['ZONA DE LAZER DA MARGINAL', 'DA ESTÁTUA DE KUN IAM'], 'name', 640, 200); E.sign(m.signs, p, (-9.2, 1.62, -3.90), (-6.6, 1.62, -3.90), (-6.6, 2.43, -3.90), (-9.2, 2.43, -3.90)); m.box((-9.25, 1.58, -3.96), (-6.55, 2.47, -3.91), h('#dcd6c8'), 'xXYyZ')
     # ------ what moves: a fishing boat far out, gulls, leaves
@@ -201,7 +190,7 @@ def build(E):
     E.leaves(V, ['#7fae55', '#a9c46a'], 9, q, (-13, 13, -7, 3))
     S = [(x + r.normal(0, .06), 0, -5.24, r.normal(0, .14), True) for x in (-7.9, -7.1, -5.8, -3.7, -2.9, 2.0, 2.8, 5.8, 6.5, 7.9)] + [(x, 0, z, r.normal(0, .2), False) for x, z in ((-4.7, -4.7), (.9, -4.8), (4.7, -4.6))]
     for sd in (-1, 1): S += [(sd * (10.6 + .55 * (i % 2)), 0, z + r.normal(0, .12), -sd * L + r.normal(0, .2), False) for i, z in enumerate((-2.6, -1.2, .6, 2.2))] + [(sd * 11.43, 0, z, -sd * L, True) for z in (4.6, 5.4, 6.7)]
-    people(E, C, S, r); B = behind(E, m, F, th, np.random.default_rng(91)); E.write('kuniam', dict(solid=m.pack(), back=B.pack(), paving=W.pack(), signs=m.signs.pack(), fence=F.pack(), crowd=C.pack(), live=V.pack(), water=S_.pack()), sg, C.spots)
+    E.crowd(C, S, r); B = behind(E, m, F, th, np.random.default_rng(91)); E.write('kuniam', dict(solid=m.pack(), back=B.pack(), paving=W.pack(), signs=m.signs.pack(), fence=F.pack(), crowd=C.pack(), live=V.pack(), water=S_.pack()), sg, C.spots)
     from env_themes import tex                                              # small grey pavers, a cream one in every sixth place, each row shifted
     def pavers(x, y, g):
         n = 24; i, j = np.floor(x * n).astype(int), np.floor(y * n).astype(int); u, v = (x * n) % 1, (y * n) % 1; dot = (i + (j // 2 % 2) * 2) % 4 == 0; dot &= j % 2 == 0; t = g.normal(0, 1, (n, n))[j, i]; c = np.where(dot, 212., 158. + 7 * t); return np.where((u < .07) | (v < .07), c * .86, c)[..., None] * np.array([1.0, .965, .925])
