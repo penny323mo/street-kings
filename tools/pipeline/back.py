@@ -3,7 +3,7 @@ A surface of its own: the match camera has all of it behind it, so nothing of it
 import os, numpy as np
 import env_themes                                                             # first: the places import each other through it
 from tapseac import flatq, flats, shed, coping, low_wall, net, ground, crown, tank, stairhouse, roof, window, PLASTER, LEAVES
-from guia import lighthouse, scale
+from guia import WALLS, far_tower, lighthouse, scale
 def mesh(E, th): t = dict(th); s = th['sun']; t['sun'] = np.array([-s[0], s[1], -s[2]]); t['shade'] = np.minimum(th['shade'] * 1.25, 1.); return E.Mesh(t)
 def turn(b, F, kf): b.move(0, np.pi, (0, 0, 0)); F.move(kf, np.pi, (0, 0, 0))
 def tree(m, x, z, H, R, cols, r, trunk):                                     # crown of a few lumps on a forked trunk
@@ -94,11 +94,10 @@ def rooftop(E, m, F, th, r):
         for y1 in (H - 1.0, H - 3.9, H - 6.8): [flatq(b, q - .7, q + .7, y1 - 1.5, y1, .03, h('#56646c') * r.uniform(.85, 1.15)) for q in np.arange(-w / 2 + 1.4, w / 2 - .6, 2.4)]
         b.move(k, 0, (x, y, z))
     for i in range(15):
-        a = -1.12 + i * .16; d = 80 + 6 * (i % 3); x, z = np.sin(a) * d, -np.cos(a) * d; w = r.uniform(8, 11); H = r.uniform(8, 22);          # inside the sphere of the sky (110 m), or it cuts them
-        c = h(['#dfd2bf', '#d5c3b6', '#c9d2d4', '#d2cddb'][i % 4]); b.mat = PLASTER; k = len(b.v); E.tower(b, 0, -4, w, 8, H + 6, c, r, .03); b.move(k, -a * .6, (x, -6, z)); b.box((x - 3.5, -26, z - 6), (x + 3.5, -5.9, z - 2), c * .8, 'xXZ')
+        a = -1.12 + i * .16; d = 80 + 6 * (i % 3); x, z = np.sin(a) * d, -np.cos(a) * d; w = r.uniform(8, 11); H = r.uniform(8, 22); far_tower(E, b, x, z, w, H, h(WALLS[i % 4]), r, (i * 2 + i // 3) % 3)          # inside the sphere of the sky (110 m), or it cuts them
     turn(b, F, kf); return b
-# --------------------------------------------------------------- only the fourth side of a court that is built already (back.sh)
-# The people of the oldest courts were drawn with the bodies of that time (before CR-036); folk.py builds them with today's. So their files stay as they are and only the surface "back" is exchanged.
+# --------------------------------------------------------------- only some surfaces of a court that is built already (back.sh): the fourth side, or also what stands still (solid)
+# The people of the oldest courts were drawn with the bodies of that time (before CR-036); folk.py builds them with today's. So their files stay as they are and only the surfaces that are asked for are exchanged.
 SIZE = dict(v=('nv', 12), n=('nv', 12), uv=('nv', 8), uv2=('nv', 8), x=('nv', 0), c=('nv', 4), i=('ni', 4), lo=('nlo', 4))
 def parts(H, b): return {s: {a: bytes(b[q[a]:q[a] + q[k] * (w or 4 * q['xw'])]) for a, (k, w) in SIZE.items() if a in q} for s, q in H['surfaces'].items()}
 def whole(H, P):
@@ -106,16 +105,18 @@ def whole(H, P):
     for s, q in H['surfaces'].items():
         for a, d in P[s].items(): q[a] = len(b); b += d
     return H, bytes(b)
-def swap(E, id_, new):                                                      # the file of the court with the back of new = (H, b)
-    p = E.G + f'env/{id_}.stg'; H, b = E.load(p); P = parts(H, b); P['back'] = parts(*new)['back']; H['surfaces']['back'] = dict(new[0]['surfaces']['back']); E.save(p, *whole(H, P))
-def fresh(E, id_, mod, tmp):                                                # the generator without its people; what it writes is kept
+def swap(E, id_, new, which):                                               # the file of the court with these surfaces of new = (H, b)
+    p = E.G + f'env/{id_}.stg'; H, b = E.load(p); P = parts(H, b); N = parts(*new)
+    for s in which: P[s] = N[s]; H['surfaces'][s] = dict(new[0]['surfaces'][s])
+    E.save(p, *whole(H, P))
+def fresh(E, id_, mod, tmp, which):                                                # the generator without its people; what it writes is kept
     import types; from PIL import Image; got = {}; was = E.write, E.crowd
     def nobody(C, S, r): C.quad((0, 0, 0), (1, 0, 0), (1, 1, 0), (0, 1, 0), (1, 1, 1)); C.spots = []
     E.folk.ready(court=True); E.crowd = nobody; E.write = lambda i, surf, *a, **k: got.update(surf)
     try: mod.build(E)
     finally: E.write, E.crowd = was
-    t = os.path.relpath(tmp, E.G + 'env'); E.write(t, dict(back=got['back']), types.SimpleNamespace(im=Image.new('RGBA', (1, 1)))); return E.load(tmp + '.stg')
-if __name__ == '__main__':                                                  # back.py raw <court> <keep>, then cull.gd and env.py cull, then back.py join <court> <keep>
-    import sys, shutil, importlib, env as E; do, id_, keep = sys.argv[1:4]; f = E.G + f'env/{id_}.stg'
-    if do == 'raw': shutil.copy(f, keep); swap(E, id_, fresh(E, id_, importlib.import_module(dict(macau='tapseac', harbor='saivan', rooftop='guia')[id_]), keep + '_back'))
-    else: new = E.load(f); shutil.copy(keep, f); was = E.load(f)[0]['surfaces']['back']['ni'] // 3; swap(E, id_, new); print(id_, 'back', was, '->', new[0]['surfaces']['back']['ni'] // 3, 'triangles,', os.path.getsize(f) // 1024, 'KB')
+    t = os.path.relpath(tmp, E.G + 'env'); E.write(t, {s: got[s] for s in which}, types.SimpleNamespace(im=Image.new('RGBA', (1, 1)))); return E.load(tmp + '.stg')
+if __name__ == '__main__':                                                  # back.py raw <court> <keep> [surfaces], then cull.gd and env.py cull, then back.py join <court> <keep> [surfaces]
+    import sys, shutil, importlib, env as E; do, id_, keep = sys.argv[1:4]; which = (sys.argv[4] if len(sys.argv) > 4 else 'back').split(','); f = E.G + f'env/{id_}.stg'
+    if do == 'raw': shutil.copy(f, keep); swap(E, id_, fresh(E, id_, importlib.import_module(dict(macau='tapseac', harbor='saivan', rooftop='guia')[id_]), keep + '_new', which), which)
+    else: new = E.load(f); shutil.copy(keep, f); was = E.load(f)[0]['surfaces']; swap(E, id_, new, which); print(id_, *(f"{s} {was[s]['ni'] // 3} -> {new[0]['surfaces'][s]['ni'] // 3} triangles," for s in which), os.path.getsize(f) // 1024, 'KB')
