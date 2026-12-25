@@ -6,13 +6,13 @@ const K := FbIntent.PassKind
 
 # ---- the man on the ball ----
 static func ball(ai: FbAI, m: FbSim, q: FbAI.Mind, p: FbPlayer, it: FbIntent) -> void:
-	for o in m.players: if o.id == ai.human and o.calling > 57 and o.team == p.team and (q.plan.k in ["drive", "hold"] or q.plan.k == "shoot" and m.tick < q.plan.go and q.plan.p < 0.8): q.next = mini(q.next, m.tick + 5); if q.plan.k == "shoot": q.plan.to_tick = mini(q.plan.to_tick, m.tick + 5)          # somebody shouts for it
+	for o in m.players: if o.id == ai.human and o.calling > 57 and o.team == p.team and (q.plan.k in ["drive", "hold", "duel"] or q.plan.k == "shoot" and m.tick < q.plan.go and q.plan.p < 0.8): q.next = mini(q.next, m.tick + 5); if q.plan.k == "shoot": q.plan.to_tick = mini(q.plan.to_tick, m.tick + 5)          # somebody shouts for it
 	if q.plan.k == "skill":
 		if p.act == A.SKILL: it.move = p.info.exit; return
-		if p.skilled >= q.plan.at: q.trick_to = m.tick + roundi(ai.rng.randf_range(150.0, 330.0) * (1.15 - float(p.data.fb.ai.dribble))); q.plan = {"k": "drive", "dir": q.plan.dir, "fast": true, "to_tick": m.tick + 16}; q.next = m.tick + 16          # and on past him
+		if p.skilled >= q.plan.at: q.trick_to = m.tick + roundi(ai.rng.randf_range(150.0, 330.0) * (1.15 - float(p.data.fb.ai.dribble))); var on := 8 if q.plan.has("goal") else 16; q.plan = {"k": "drive", "dir": q.plan.dir if on == 16 else (FbPitch.goal(p.team) - p.pos).normalized(), "fast": true, "to_tick": m.tick + on}; q.next = m.tick + on          # and on past him
 		elif m.tick < q.plan.to_tick: it.move = q.plan.dir; it.skill = q.plan.move; return
 	if q.plan.k in ["shoot", "pass"] and m.tick >= q.plan.go and _swings(p): q.plan.to_tick = maxi(q.plan.to_tick, m.tick + 2)          # no second thoughts while the ball is a stride ahead of him: the kick would go where the new thought leads
-	if not q.plan.k in ["drive", "shoot", "pass", "hold"] or m.tick >= q.next and q.plan.k in ["drive", "hold", "none"] or m.tick >= q.plan.get("to_tick", 0): decide(ai, m, q, p)
+	if not q.plan.k in ["drive", "shoot", "pass", "hold", "duel"] or m.tick >= q.next and q.plan.k in ["drive", "hold", "none", "duel"] or m.tick >= q.plan.get("to_tick", 0): decide(ai, m, q, p)
 	act(ai, m, q, p, it)
 ## His foot is on its way to the ball: what he has begun he finishes.
 static func _swings(p: FbPlayer) -> bool: return not p.kick.is_empty() or p.act in FbKick.FOLLOW and p.t < p.info.get("hit", -1)
@@ -33,6 +33,10 @@ static func act(ai: FbAI, m: FbSim, q: FbAI.Mind, p: FbPlayer, it: FbIntent) -> 
 			it.move = pl.dir; it.pass_ball = m.tick < pl.go; it.pass_to = pl.to; it.pass_kind = pl.kind
 		"hold": it.shield = true; it.move = pl.dir * 0.5
 		"drive": it.move = pl.dir; it.sprint = pl.fast
+		"duel":          # at a pace at which he can still do something, and the move so early that the feint comes when the man is near enough to believe it
+			var o: FbPlayer = m.players[pl.on]; var M: Dictionary = FbSkill.MOVES[pl.move]; var s := (int(M.first) + int(M.tell) + 3) * FbPitch.TICK; var d := o.pos - p.pos; var l := d.length()
+			it.move = (d / maxf(l, 0.1)).lerp((FbPitch.goal(p.team) - p.pos).normalized(), 0.3).normalized() * (0.6 if l < 5.0 else 1.0); it.sprint = l > 5.5
+			if m.owner == p.id and (o.pos + o.vel * s).distance_to(p.pos + p.vel * s) < pl.near: var out := (FbPitch.goal(p.team) - o.pos).normalized(); q.plan = {"k": "skill", "move": pl.move, "dir": out, "goal": true, "at": m.tick, "to_tick": m.tick + 12}; it.move = out; it.skill = pl.move          # past him on the side where there is room, and out of it towards the goal
 
 static func decide(ai: FbAI, m: FbSim, q: FbAI.Mind, p: FbPlayer) -> void:
 	var L := q.L; var at := m.ball.flat(); var t := p.team; var goal := FbPitch.goal(t); var taste: Dictionary = p.data.fb.ai; var near := FbAI.room(m, t, p.pos); near = lerpf(near, minf(near, _soon(m, p)), L.one); var own := FbAI.value(t, at); var opts := []
@@ -97,6 +101,7 @@ static func decide(ai: FbAI, m: FbSim, q: FbAI.Mind, p: FbPlayer) -> void:
 			opts.append([-0.05 + 0.10 * clampf((theirs - ours) / 3.0, -1.0, 1.0) * float(L.run) - (1.0 - clear) * danger - 0.5 * FbAI.value(1 - t, to), {"k": "pass", "sure": 0.0, "to": -2, "kind": K.GROUND, "dir": d, "go": m.tick + 10, "to_tick": m.tick + 34}])
 	opts.append([FbAI.worth(t, at) - own * 0.5 - 0.02 - tight * danger * lerpf(0.55, 0.30, p.r.strength), {"k": "hold", "dir": (p.pos - at).normalized(), "to_tick": m.tick + 24}])
 	if ai.rng.randf() < L.trick: _tricks(ai, m, p, opts, own, danger)
+	_take_on(ai, m, q, p, opts, danger)
 	var best := -INF; var pick := {}; var whim := {}          # his misjudgement of an idea (to shoot, to run, to give it to him), and a little one of each way to do it: else the idea with the most ways would always win
 	for o: Array in opts:
 		var idea := str(o[1].k, o[1].get("to", "")); if not whim.has(idea): whim[idea] = rng_n(ai)
@@ -120,6 +125,10 @@ static func shut(m: FbSim, team: int, at: Vector2, to: Vector2) -> bool:
 static func _strike(m: FbSim, p: FbPlayer, at: Vector2, goal: Vector2, power: float, hold: int, eye: Vector2) -> Dictionary:
 	var touch: int = p.next_touch.get("tick", m.tick) - m.tick; var s := (hold + 13 if touch <= 0 else (touch if touch >= hold + 13 else maxi(hold + 13, touch + 15))) * FbPitch.TICK; var u := (goal - at).normalized(); var spot := at + p.vel * minf(s, 0.25) + u * p.vel.length() * 0.7 * maxf(s - 0.25, 0.0); var back := absf(p.fwd().angle_to(goal - at)) - 4.5 * maxf(hold * FbPitch.TICK - 0.05, 0.0)
 	if touch >= hold + 8 and p.next_touch.has("at"): spot = Vector2(p.next_touch.at.x, p.next_touch.at.z)          # the ball is a stride ahead: that is where his foot gets to it
+	for o in m.players:          # he does not run through a man: who backs off in front of him is still in front of him when his foot gets to the ball
+		if o.team == p.team or o.out > 0 or o.fooled > 0 or o.act in [A.FALL, A.GETUP]: continue
+		var e := o.pos - at; var on := e.dot(u); if on < 0.25 or absf(u.cross(e)) > 0.75: continue
+		var gap := maxf(on + o.vel.dot(u) * minf(s, 0.5) - (spot - at).dot(u), 0.7); if on - gap < (spot - at).dot(u): spot = at + u * maxf(on - gap, 0.0) + u.orthogonal() * (spot - at).dot(u.orthogonal())
 	spot = FbPitch.clamp_in(spot, 0.3); var c := FbAI.chance(m, p, spot, power, eye, s * 0.7, back > FbKick.TURN); c["from"] = spot; return c
 static func _near_on(m: FbSim, team: int, at: Vector2) -> float: return 1.0 - clampf((FbAI.room(m, team, at) - 0.6) / 0.8, 0.0, 1.0)
 ## To the side on which there is room.
@@ -147,6 +156,23 @@ static func _tricks(ai: FbAI, m: FbSim, p: FbPlayer, opts: Array, own: float, da
 			var d := u.rotated(s * float(M.exit)); var to := p.pos + d * 2.6; if absf(to.x) > FbPitch.HALF_L - 0.5 or absf(to.y) > FbPitch.HALF_W - 0.5: continue
 			var free := clampf((FbAI.room(m, p.team, to) - 0.6) / 1.4, 0.0, 1.0); var keep := clampf((float(KEEP[k]) + 0.5 * (fool - 0.35)) * lerpf(0.75, 1.0, free), 0.05, 0.92); keep = maxf(keep - 0.05 * minf(p.shown.get(o.id * 100 + k, 0), 4.0), 0.05); var past := fool * 0.80 * free if k != FbIntent.Skill.DRAG_BACK else 0.0
 			opts.append([past * FbAI.worth(p.team, to) + maxf(keep - past, 0.0) * (FbAI.worth(p.team, m.ball.flat()) - own * 0.1) - (1.0 - keep) * danger + 0.05 * float(p.data.fb.ai.dribble), {"k": "skill", "move": k, "dir": d, "at": m.tick, "to_tick": m.tick + 12}])
+## Takes on the man who stands between him and the goal: up to him under control, past him with a move, and then there is nobody left. Who can do that sees it before the man is there; a beginner shoots at his legs.
+const TAKE := {FbIntent.Skill.CROQUETA: 1.2, FbIntent.Skill.ROULETTE: 1.2, FbIntent.Skill.BODY_FEINT: 1.5, FbIntent.Skill.STEP_OVER: 1.6}          # how near the man has to be at the feint (measured one against one)
+static func _take_on(ai: FbAI, m: FbSim, q: FbAI.Mind, p: FbPlayer, opts: Array, danger: float) -> void:
+	if m.tick >= q.bold_to: q.bold = ai.rng.randf() < pow(float(q.L.trick), 0.7); q.bold_to = m.tick + 150
+	if not q.bold or m.tick < q.trick_to or m.tick - p.skilled < FbSkill.REST or p.stamina < 0.15 or m.direct >= 0 or p.busy() and p.act != A.TRAP: return
+	var goal := FbPitch.goal(p.team); var u := (goal - p.pos).normalized(); var o: FbPlayer = null; var best := 7.0
+	for e in m.players:
+		if e.team == p.team or e.out > 0 or e.act in [A.FALL, A.GETUP]: continue
+		var d := e.pos - p.pos; var l := d.length(); if l > 1.0 and l < best and absf(u.angle_to(d)) < 0.55: best = l; o = e
+	if o == null: return
+	var past := FbPitch.clamp_in(o.pos + u * 1.4, 0.6); var s := (best + 1.4) / (p.vmax * 0.65); var help := 0.0          # who else could be there by then: behind him, or on his heels while he walks up
+	for e in m.players: if e.team != p.team and e.id != o.id and e.out <= 0 and not e.act in [A.FALL, A.GETUP]: help = maxf(help, maxf(_there(e, past, s), _there(e, past.lerp(goal, 0.5), s + 0.5)))
+	var left := past.distance_to(goal); var after := maxf(FbAI.worth(p.team, past), 0.72 * clampf(1.25 - left / 10.0, 0.0, 1.0)) * (1.0 - 0.8 * help)
+	for k: int in TAKE:
+		if k == FbIntent.Skill.ROULETTE and p.r.technique < 0.45: continue
+		var fool := FbSkill.odds(p, o, k, TAKE[k] - 0.1, p.vmax * 0.6)
+		opts.append([fool * 0.85 * after + (1.0 - fool) * (0.40 * FbAI.worth(p.team, m.ball.flat()) - 0.60 * danger) + 0.03 * float(p.data.fb.ai.dribble), {"k": "duel", "on": o.id, "move": k, "near": float(TAKE[k]) + rng_n(ai) * float(q.L.err) * 0.35, "to_tick": m.tick + int(q.L.think) + 1}])
 static func rng_n(ai: FbAI) -> float: return ai.rng.randfn()
 
 # ---- the man the ball comes to ----
