@@ -4,7 +4,10 @@ extends Node3D
 const DIR := "res://assets/world/"
 const LOCALS := {"keeper": [-8.6, 14.2, 2.4], "auntie": [7.6, 27.0, -1.2], "uncle": [-11.95, 24.2, 1.57], "kid": [2.3, 38.0, -0.5], "cat": [16.41, 43.59, 0.0]}          # x, z, which way he looks when nobody talks to him
 var stage: Stage
-var locals := {}                           # who -> {node, p, home}
+var locals := {}                           # whom one can talk to -> see Folk.stand()
+var skins: Array[ShaderMaterial] = []      # theirs
+var says := ""                             # who of them speaks, and for how long yet
+var says_t := 0.0
 var people: ShaderMaterial
 var birds: Pigeons
 var toy: CageBall                          # null without the football half of the game
@@ -28,8 +31,8 @@ func build(s: Stage, place: String) -> StreetScene:
 		elif k in ["live_w", "live_e"]: var i := _add(m[k], s.live_mat); i.custom_aabb = (m[k] as ArrayMesh).get_aabb().grow(1.2); lod.add(i, i.custom_aabb, [m[k], WorldLod.cut((m[k] as ArrayMesh).surface_get_arrays(0), m[k + "_lo"])], TREES, true)
 		elif k.begins_with("folk"): _folk(m[k])
 		elif k.begins_with("floor_"): var w := k.trim_prefix("floor_"); _add(m[k], Stage._sm("ground", g.merged({"tex": load("res://assets/env/%s.jpg" % C.ground if w == "paving" else DIR + "floor_%s.jpg" % w), "gloss": C.gloss * (0.6 if w in ["paving", "waves"] else 1.0), "wet": 0.0, "calm": 0.8 if w in ["paving", "waves"] else 0.0})))
-		elif k.begins_with("crowd_"): var who := k.trim_prefix("crowd_"); var a: Array = LOCALS[who]; var i := _add(m[k], people); i.position = Vector3(a[0], 0, a[1]); i.rotation.y = a[2]; lod.add(i, AABB(i.position + Vector3(-0.4, 0, -0.4), Vector3(0.8, 1.7, 0.8)), WorldLod.people(m[k], [0.45, 0.2]), FOLK, false, FACE); locals[who] = {"node": i, "p": Vector2(a[0], a[1]), "home": float(a[2]), "yaw": float(a[2])}
-	var q: Array = LOCALS.cat; locals["cat"] = {"node": null, "p": Vector2(q[0], q[1]), "home": 0.0, "yaw": 0.0}          # it lies on the seat of a scooter and is part of what moves there
+	for k: String in LOCALS: if k != "cat": Folk.stand(self, k, Folk.dress(k, {}, locals.size() + 1), LOCALS[k], k == "uncle")
+	var q: Array = LOCALS.cat; locals["cat"] = {"node": null, "p": Vector2(q[0], q[1]), "home": 0.0, "yaw": 0.0, "eye": 0.95}          # it lies on the seat of a scooter and is part of what moves there
 	birds = Pigeons.new().build(Street.PLAN[place].birds, Street.new(place), C.lit, C.shade); add_child(birds); toy = CageBall.make(Street.PLAN[place].cage); if toy != null: add_child(toy)
 	court = CourtParts.new(); add_child(court); if not court.build(s, place, lod, m): for k: String in ["live_0", "live_1", "live_2"]: _add(m[k], s.live_mat)
 	s.back.mesh = null                                     # the fourth side of the match is built anew further off, and its net goes with it
@@ -57,6 +60,6 @@ func _add(m: Mesh, mat: Material) -> MeshInstance3D: var i := MeshInstance3D.new
 func step(dt: float, who: Vector2, v: float, street: Street) -> void:
 	if birds.step(dt, who, v, street): Wx.ping("whoosh", 0.35)
 	if toy != null: toy.visible = who.distance_to(Vector2(toy.p.x, toy.p.z)) < 30.0; toy.show_(dt)
-	for k: String in locals:
-		var l: Dictionary = locals[k]; if l.node == null: continue
-		var to := who - (l.p as Vector2); var goal: float = Court.yaw(to) if to.length() < 3.6 and k != "uncle" else l.home; l.yaw = lerp_angle(l.yaw, goal, 1.0 - exp(-dt * 3.5)); (l.node as Node3D).rotation.y = l.yaw
+	_neighbours(dt, who)
+func _neighbours(dt: float, who: Vector2) -> void:
+	says_t -= dt; for k: String in locals: if locals[k].node != null: Folk.step(locals[k], dt, who, stage.clock, k == says and says_t > 0.0)

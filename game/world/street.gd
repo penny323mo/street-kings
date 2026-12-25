@@ -16,6 +16,7 @@ var box: Array = []
 var rnd: Array = []
 var thick: Array = []                       # [x, z, r]: trunks, piers, the kiosk: they do not stop the camera, it goes round them
 var grid := {}                             # cell -> [boxes, rounds] that touch it: only the neighbours are asked
+var walls: Array = []                       # those of the boxes that stop the camera
 var plan := {}
 func _init(place: String) -> void:
 	plan = plan_of(place)
@@ -24,6 +25,7 @@ func _init(place: String) -> void:
 	for i in box.size(): if box[i][4] < 1.8: _note(i, 0, box[i][0], box[i][1], box[i][2], box[i][3])
 	for q: Array in box: if not q[6] and q[5] > 2.2 and q[2] - q[0] < 1.6 and q[3] - q[1] < 1.6: thick.append([(q[0] + q[2]) * 0.5, (q[1] + q[3]) * 0.5, maxf(q[2] - q[0], q[3] - q[1]) * 0.5])
 	for q: Array in rnd: if q[2] > 0.4 and q[3] > 2.2: thick.append([q[0], q[1], q[2]])
+	walls = box.filter(func(q: Array) -> bool: return q[6])
 	for i in rnd.size(): var c: Array = rnd[i]; _note(i, 1, c[0] - c[2], c[1] - c[2], c[0] + c[2], c[1] + c[2])
 func _note(i: int, k: int, x0: float, z0: float, x1: float, z1: float) -> void:
 	for a in range(floori((x0 - 0.6) / CELL), floori((x1 + 0.6) / CELL) + 1): for b in range(floori((z0 - 0.6) / CELL), floori((z1 + 0.6) / CELL) + 1):
@@ -111,9 +113,9 @@ func room(p: Vector3, most: float) -> float:
 	return d
 ## How far one can see from a towards b, 0..1, before a wall is nearer than r. Only walls count: a post between him and the camera passes by, a camera that jumps for it is worse.
 func sight(a: Vector3, b: Vector3, r: float) -> float:
-	var best := 1.0; var d := b - a
-	for q: Array in box:
-		if not q[6]: continue
+	var best := 1.0; var d := b - a; var x0 := minf(a.x, b.x) - r; var x1 := maxf(a.x, b.x) + r; var z0 := minf(a.z, b.z) - r; var z1 := maxf(a.z, b.z) + r
+	for q: Array in walls:
+		if q[0] > x1 or q[2] < x0 or q[1] > z1 or q[3] < z0: continue
 		var t0 := 0.0; var t1 := best; var hit := true; var gap := maxf(maxf(q[0] - a.x, a.x - q[2]), maxf(maxf(q[1] - a.z, a.z - q[3]), maxf(q[4] - a.y, a.y - q[5]))); var w := r if gap <= 0.0 else minf(r, gap - 0.004)          # an eye that push() keeps off a corner by r is nearer than r to both walls: it still stands outside
 		for k in 3:
 			var lo: float = [q[0] - w, q[4] - w, q[1] - w][k]; var hi: float = [q[2] + w, q[5] + w, q[3] + w][k]
