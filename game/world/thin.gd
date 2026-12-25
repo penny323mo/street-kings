@@ -8,8 +8,8 @@ var mats: Array[ShaderMaterial] = []
 var now := Vector2.ZERO
 ## Between the lens and him: with a wall at its back the camera comes close, and then so does all this, or whoever he talks to would fade.
 static func at(d: float) -> Vector2: return Vector2(minf(GONE, d * 0.6), minf(WHOLE, d * 0.9))
-## The people round a basketball court have lost whatever the cameras of a match never see: hems, shoulders, hair at the back. Where the outside is missing, somebody who walks behind them sees the inside of the cloth, a little darker, and in a head only the dark, but not the sky.
-const INSIDE := [["cull_back", "cull_disabled"], ["n = normalize(nrm);", "n = normalize(nrm) * (FRONT_FACING ? 1.0 : -1.0); if (!FRONT_FACING) c = q.y < 0.75 ? vec3(0.07, 0.055, 0.06) : c * 0.72;"], ["float f = 1.0 - clamp(dot(normalize(NORMAL), VIEW), 0.0, 1.0);", "float f = FRONT_FACING ? 1.0 - clamp(dot(normalize(NORMAL), VIEW), 0.0, 1.0) : 0.0;"]]
+## The people round a court have lost whatever the cameras of a match never see: hems, shoulders, hair at the back. Where the outside is missing, somebody who walks behind them sees the inside of the cloth, a little darker, and in a head only the dark, but not the sky.
+const INSIDE := [["cull_back", "cull_disabled"], ["varying float open_;", "varying float open_;\nvarying float tall_;"], ["VERTEX = v; ", "tall_ = floor(UV.y) / 64.0; VERTEX = v; "], ["n = normalize(nrm);", "n = normalize(nrm) * (FRONT_FACING ? 1.0 : -1.0); if (!FRONT_FACING) c = q.y < 0.75 && (tall_ > 1.02 || q.x < 0.96 || q.y > 0.02) ? vec3(0.07, 0.055, 0.06) : c * 0.72;"], ["float f = 1.0 - clamp(dot(normalize(NORMAL), VIEW), 0.0, 1.0);", "float f = FRONT_FACING ? 1.0 - clamp(dot(normalize(NORMAL), VIEW), 0.0, 1.0) : 0.0;"]]
 static func put(m: ShaderMaterial, inside := false) -> void:
 	var k := m.shader.resource_path; if k == "": return          # it has been here before
 	if not made.has(k):
