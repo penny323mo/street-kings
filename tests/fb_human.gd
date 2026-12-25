@@ -19,8 +19,8 @@ func _check() -> void:
 	if part in [0, 2]:
 		var r := play("idle", 1, 1, n, a.seed + 90); _show(r); ok(r.quick == 0, "with a player who stands still nobody scores within 4 s of a kick-off", "%d of %d goals, the earliest after %.1f s" % [r.quick, r.goals, r.first]); ok(r.passes >= 1.0, "his mates look for him all the same", "%.1f passes a minute" % r.passes)
 	if part in [0, 3]:
-		# who only runs straight at the goal and shoots, with mates of level 2. Measured on 2026-12-24 with 48 matches each: 4.8 to 1.0 at level 0, 2.2 to 2.3 at level 4. One match says little (the goals of a side vary by 1.4), so this part plays three times as many as the others
-		n *= 3
+		# who only runs straight at the goal and shoots, with mates of level 2. Measured on 2026-12-24 with 48 matches each: 4.8 to 1.0 at level 0, 2.2 to 2.3 at level 4. One match says little (the goals of a side vary by 1.4), so this part plays ten times as many as the others: with twelve matches a side the quick goals came out as 11 of 138 (too many), with forty others as 16 of 476 (2026-12-25)
+		n *= 10
 		var r := play("straight", 0, 2, n, a.seed + 50); _show(r); var h := play("straight", 4, 2, n, a.seed + 50); _show(h); var easy: float = r["for"] - r.against; var hard: float = h["for"] - h.against
 		ok(r.mine >= 1.0 and easy >= 2.0, "level 0 can be beaten by running straight and shooting", "%.1f to %.1f, his own %.1f a match" % [r["for"], r.against, r.mine]); ok(hard <= easy - 1.5 and h.against >= r.against + 0.8, "at level 4 that is not enough", "%.1f to %.1f" % [h["for"], h.against]); ok(r.quick + h.quick <= int(ceil(0.06 * (r.goals + h.goals))), "even he hardly ever scores within 4 s of a kick-off", "%d of %d goals" % [r.quick + h.quick, r.goals + h.goals])
 

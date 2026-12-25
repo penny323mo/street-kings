@@ -26,7 +26,7 @@ var spec := {}
 var shift := Vector3.ZERO                    # hips over the standing foot
 
 func _init(m: CharModel) -> void:
-	super(m); gait = fg; joints = fj; fg.model = m; steps = FbStepper.new(); slide = FbSlide.new()
+	super(m); shoes_late = true; gait = fg; joints = fj; fg.model = m; steps = FbStepper.new(); slide = FbSlide.new()
 	if ms == null: ms = MatchSim.new(); ms.owner = -1; ms.phase = MatchSim.Phase.LIVE; ms.bstate = MatchSim.B.PASS
 func leg_len() -> float: return rest[14].length() + rest[15].length()
 func fw3(f: float) -> Vector3: return Vector3(sin(f), 0, cos(f))
@@ -467,20 +467,18 @@ func _steps(p: PlayerSim, pos: Vector3, dt: float) -> void:
 ## A shoe whose toes or heel would be in the floor is turned until it lies on it. The stepper and the slide take the place of a foot at once but its turn only little by little, so a foot that stands can still point down as in the clip.
 ## An ankle does not bend further than about 40 degrees: what is left after that lifts the heel, as in a deep lunge.
 func _level(k: int, floor_y: float) -> void:
-	var a: int = L_LEG if k == 0 else R_LEG; var f := a + 2
+	var a: int = L_LEG if k == 0 else R_LEG; var f := a + 2; if gp[f].y - floor_y > FbFoot.reach(model): return          # high in the air
 	for n in 2:
 		var low := _lowest(k, g[f]) + gp[f].y - floor_y; if low > -0.004: return
 		var q0 := g[f]; var flat := Quaternion(Vector3.UP, 2.0 * atan2(q0.y, q0.w)); var lo := 0.0; var hi := 1.0          # the turn about the vertical alone: toes past straight down only seem to point behind him
 		for i in 7:
 			var m := (lo + hi) * 0.5; var q := q0.slerp(flat, m)
-			if _lowest(k, q) + gp[f].y - floor_y < -0.004 and _bend(a, q) < 0.61: lo = m
+			if _bend(a, q) < 0.61 and _lowest(k, q) < floor_y - gp[f].y - 0.004: lo = m
 			else: hi = m
 		g[f] = q0.slerp(flat, lo); low = _lowest(k, g[f]) + gp[f].y - floor_y
 		if low < -0.004: var q := g[f]; _ik(a, gp[f] - Vector3(0, low + 0.002, 0), 1.0, Vector3.DOWN); g[f] = q; foot_last[k] = gp[f]
 func _bend(a: int, q: Quaternion) -> float: return asin(clampf(((g[a + 1].inverse() * q) * Vector3.BACK).y, -1.0, 1.0))          # toes towards the shin, rad
-func _lowest(k: int, q: Quaternion) -> float:
-	var lo := 9.0; for v: Vector3 in FbFoot.shape(model)[k]: lo = minf(lo, (q * v).y)
-	return lo
+func _lowest(k: int, q: Quaternion) -> float: return FbFoot.lowest(model, k, q)
 ## The part of the foot for a ball that goes this way.
 func _part(e: Dictionary, face: float) -> String:
 	var a := wrapf(atan2(e.dir.x, e.dir.z) - face, -PI, PI) * (-1.0 if e.k == 1 else 1.0); return "outside" if a > 0.55 else "inside" if a < -0.55 else "push" if pup.vel.length() > 2.2 else "tap"          # above zero: to the side of this foot
@@ -631,6 +629,6 @@ func _write(dt: float) -> void:
 			if plan.stands(k) or foot_was[k] == Vector3.INF or k == plan.kick and absf(now - plan.T) < 0.03: continue
 			var a: int = L_LEG if k == 0 else R_LEG; var need := 0.024 * smoothstep(0.03, 0.06, Vector2(gp[a + 2].x - foot_was[k].x, gp[a + 2].z - foot_was[k].z).length()) * (smoothstep(0.03, 0.07, absf(now - plan.T)) if k == plan.kick else 1.0); var low := _lowest(k, g[a + 2]) + gp[a + 2].y - place_l.y
 			if low < need: var q := g[a + 2]; _ik(a, gp[a + 2] + Vector3.UP * minf(need - low, dt * 1.6), 1.0, Vector3.DOWN); g[a + 2] = q
-	_shoes_out(dt)
+	_shoes_out(dt); _shoes_calm(pup, place_l, dt, 45.0 if plan.on else SHOE)          # a kick is the quickest thing a leg does
 	super(dt)
 	for k in 2: if toe_w[k] > 0.0: model.skel.set_bone_pose_rotation(19 + k, model.skel.get_bone_pose_rotation(19 + k).slerp(Quaternion.IDENTITY, toe_w[k]))

@@ -584,6 +584,23 @@ func _clear(p: PlayerSim, pos: Vector3) -> void:
 			var soon := p.act in [Act.BLOCK, Act.REBOUND]; var need := 0.055 * smoothstep(0.006 if soon else 0.025, 0.03 if soon else 0.08, Vector2(gp[f].x - was.x, gp[f].z - was.z).length()); var y := gp[f].y - pos.y - model.ankle
 			if y < need: _ik(L_LEG if k == 0 else R_LEG, gp[f] + Vector3.UP * (need - y), 1.0, Vector3.DOWN)
 		drawn[k] = gp[f]; beside[k] = gp[f] - pos
+	if not shoes_late: _shoes_calm(p, pos, fdt)
+
+## From one way of stepping to another a foot may be asked to point quite differently at once: it turns there as fast as an ankle and a knee can turn it, 32 degrees in a picture (CR-070).
+const SHOE := 32.0
+var shoe: Array[Quaternion] = [Quaternion.IDENTITY, Quaternion.IDENTITY]          # as last drawn
+var shoe_at := [Vector3.INF, Vector3.INF]
+var shoes_late := false                      # somebody else calls it, after his own last word about the feet
+func _shoes_calm(p: PlayerSim, pos: Vector3, dt: float, most := SHOE) -> void:
+	for k in 2:
+		var f := 15 if k == 0 else 18; var q := g[f].normalized()
+		if dt > 0.0 and shoe_at[k] != Vector3.INF and gp[f].distance_to(shoe_at[k]) < 0.6 and p.act != Act.FALL:
+			var by := shoe[k].angle_to(q); var may := deg_to_rad(most) * dt * 60.0
+			if by > may:
+				q = shoe[k].slerp(q, may / by).normalized(); g[f] = q
+				var low := minf((q * Vector3(0, -model.ankle, Gait.BALL)).y, (q * Vector3(0, -model.ankle, Gait.HEEL)).y)          # not through the floor on the way
+				if not p.air and gp[f].y + low < pos.y - 0.004: _ik(L_LEG if k == 0 else R_LEG, Vector3(gp[f].x, pos.y - low, gp[f].z), 1.0, Vector3.DOWN); g[f] = q
+		shoe[k] = q; shoe_at[k] = gp[f]
 
 ## The body turns quicker than the foot may follow: the knee stays before the hip, or it folds the wrong way.
 func _knee_front(k: int, to: Vector3) -> void:

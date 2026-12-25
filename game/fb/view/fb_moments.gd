@@ -67,11 +67,12 @@ func _again(v: FbView) -> void:
 	if tape.shots.size() < 8 or till - now < 0.2: _to_cheer(v); return
 	s = S.TOUCH; cuts += 1; fired = 0; v.fx.visible = false
 	while fired < tape.hits.size() and float(tape.hits[fired][0]) < now: fired += 1
-	var b := tape.ball(maxf(touch_t, now)); var end := tape.ball(line_t); var d := end - b; d.y = 0.0; d = d.normalized() if d.length() > 0.3 else Vector3(signf(end.x), 0, 0); var r := d.cross(Vector3.UP); var best := INF
+	var bodies := tape.bodies(touch_t, man); var b := tape.ball(maxf(touch_t, now)); var end := tape.ball(line_t); var d := end - b; d.y = 0.0; d = d.normalized() if d.length() > 0.3 else Vector3(signf(end.x), 0, 0); var r := d.cross(Vector3.UP); var best := INF
 	for place: Vector2 in [Vector2(3.3, 0.95), Vector2(3.3, -0.95), Vector2(3.3, 1.7), Vector2(3.3, -1.7), Vector2(2.4, 2.6), Vector2(2.4, -2.6), Vector2(0.9, 3.3), Vector2(0.9, -3.3), Vector2(-0.9, 3.2), Vector2(-0.9, -3.2)]:          # behind him, beside him, and in a crowd before the goal from where the defenders stand
-		for up: float in [1.05, 1.75, 2.5]:
+		for up: float in [1.05, 1.75, 2.5, 3.6]:          # the last one looks down into a crowd
 			var q := _inside(b - d * place.x + r * place.y); q.y = up; var c := absf(place.y) * 0.10 + (up - 1.05) * 0.25 + _blocked(v, q, b, touch_t, man) * 0.6 + _blocked(v, q, b, touch_t, -1) * 0.6 + _blocked(v, q, b, touch_t - 0.10, man) * 0.6          # the touch is what it is there for: his own back is in the way as well
 			for n in 5: var tt := lerpf(now, line_t, n / 4.0); c += _blocked(v, q, tape.ball(tt), tt, man) * 0.5
+			if c < best: c += _limbs(q, b, bodies) * 1.5
 			if c < best: best = c; eye = q
 	# and where it arrives: before the goal with nobody in the way when the ball lies in the net
 	var goal := Vector3(signf(end.x) * FbPitch.HALF_L, 0.95, end.z * 0.5); var real := maxf((line_t + 0.10 - touch_t) / speed, 0.15); best = INF; look_to = goal; fov = 42.0
@@ -90,15 +91,23 @@ func _near(p: Vector3, tt: float) -> float:
 	var d := INF; for w in _men(tt): var o := w - p; d = minf(d, Vector2(o.x, o.z).length())
 	return d
 static func _inside(p: Vector3) -> Vector3: return Vector3(clampf(p.x, -FbPitch.HALF_L + 0.5, FbPitch.HALF_L - 0.5), p.y, clampf(p.z, -FbPitch.HALF_W + 0.4, FbPitch.HALF_W + 2.0))
-## How much somebody stands between the camera and what it looks at, at that time of the replay: 0 to about 1 for every one of them. INF for t: now, or in so many seconds when everybody walks on as he does.
+## How much somebody stands between the camera and what it looks at, unless it looks over his head, at that time of the replay: 0 to about 1 for every one of them. INF for t: now, or in so many seconds when everybody walks on as he does.
 func _blocked(v: FbView, from: Vector3, to: Vector3, tt: float, but: int, ahead := 0.0) -> float:
 	var sum := 0.0; var l := to - from; l.y = 0.0; var far := l.length(); if far < 0.1: return 0.0
 	var then := _men(tt) if tt != INF else PackedVector3Array()
 	for i in v.chars.size():
 		var p := (then[i] if tt != INF else v.chars[i].position) - from; if ahead > 0.0: var w := v.run.sim.players[i].vel as Vector2; p += Vector3(w.x, 0, w.y) * ahead
 		p.y = 0.0; var along := p.dot(l) / far
-		if p.length() < 1.3: sum += 1.5
-		if i != but and along > 0.0 and along < far - 0.3: sum += 1.0 - smoothstep(0.25, 0.65, absf(p.cross(l / far).y))
+		if p.length() < 1.3: sum += 1.5 * (1.0 - smoothstep(2.6, 3.4, from.y))
+		if i != but and along > 0.0 and along < far - 0.3: sum += (1.0 - smoothstep(0.25, 0.65, absf(p.cross(l / far).y))) * (1.0 - smoothstep(1.95, 2.25, lerpf(from.y, to.y, along / far)))          # over his head
+	return sum
+## Not where he is but how he stands: a leg stretched out for the ball hides it as well as a back does. The number of men in the way.
+static func _limbs(from: Vector3, to: Vector3, bodies: Array[PackedVector3Array]) -> float:
+	var sum := 0.0; var l := to - from; var l2 := l.length_squared()
+	for one in bodies:
+		var worst := 0.0
+		for i in one.size(): var p := one[i] - from; var far := (p - l * clampf(p.dot(l) / l2, 0.0, 0.96)).length(); worst = maxf(worst, 1.0 - smoothstep(0.17, 0.26, far) if i < 4 else 1.0 - smoothstep(0.10, 0.18, far))
+		sum += worst
 	return sum
 func _touch(v: FbView, dt: float) -> void:
 	now += dt * speed; if now >= till: _to_cheer(v); return
@@ -108,15 +117,16 @@ func _touch(v: FbView, dt: float) -> void:
 	var k := smoothstep(touch_t, line_t + 0.10, now); var e := eye.lerp(eye_to, k); var at := aim.lerp(look_to, k).lerp(b + Vector3(0, 0.25, 0), 0.30); _place(v, e, at, lerpf(fov, 40.0, k))
 
 # ---------------------------------------------------------------- the man who did it
+const CHEST := Vector3(0, 1.2, 0)
 func _to_cheer(v: FbView) -> void:
 	s = S.CHEER; cuts += 1; v.fx.visible = true; swing = 0.0; swing_v = 0.0; if man < 0: return
 	var c := v.chars[man].position; var f: float = v.anims[man].face_now; var best := INF
 	for far: float in [4.3, 3.5]:
-		for up: float in [0.85, 1.45]:
+		for up: float in [0.85, 1.45, 2.5, 3.3]:          # the last two look over those who stand round him on the goal line
 			for m in 15:          # places round him, to the left and to the right by turns, as far as a view from the side: who cheers towards the corner has the boards before him
 				var turn := ((m + 1) / 2) * (0.28 if m % 2 == 0 else -0.28); var q := c + Vector3(sin(f + turn), 0, cos(f + turn)) * far; if absf(q.x) > FbPitch.HALF_L - 0.4: continue
 				q.y = up; var cost := absf(turn) * 0.30 + (up - 0.85) * 0.35 + (4.3 - far) * 0.35 - minf(_people(v, q, c), 9.0) * 0.09
-				for n in 4: cost += _blocked(v, q, c, INF, man, n * 0.4) * (0.6 if n == 0 else 0.3) + _bigger(v, q, c, n * 0.4) * 0.45          # those who walk back to the middle cross the picture later
+				for n in 4: cost += _blocked(v, q, c + CHEST, INF, man, n * 0.4) * (0.6 if n == 0 else 0.3) + _bigger(v, q, c, n * 0.4) * 0.45 * (1.0 - 0.6 * smoothstep(1.5, 3.0, up))          # those who walk back to the middle cross the picture later
 				if cost < best: best = cost; eye = q; fov = 41.0 if far > 4.0 else 49.0          # room for two raised hands
 	eye_to = eye + (Vector3(c.x, eye.y, c.z) - eye).normalized() * 0.55; aim = Vector3(c.x, 1.17, c.z)
 ## Others who stand nearer to the camera than he does are bigger than he is in his own picture.
@@ -144,5 +154,5 @@ func _cheer(v: FbView, dt: float) -> void:
 ## How much is in the way from there, now and in the next half second. INF: outside.
 func _way(v: FbView, c: Vector3, o: Vector3, turn: float) -> float:
 	var q := Vector3(c.x, 0, c.z) + o.rotated(Vector3.UP, turn); if absf(q.x) > FbPitch.HALF_L - 0.35: return INF
-	return _blocked(v, q, c, INF, man) + _blocked(v, q, c, INF, man, 0.25) + _blocked(v, q, c, INF, man, 0.5)
+	c = Vector3(c.x, 0, c.z) + CHEST; return _blocked(v, q, c, INF, man) + _blocked(v, q, c, INF, man, 0.25) + _blocked(v, q, c, INF, man, 0.5)
 func _place(v: FbView, e: Vector3, at: Vector3, f: float) -> void: v.cam.fov = f; v.cam.look_at_from_position(e, at)

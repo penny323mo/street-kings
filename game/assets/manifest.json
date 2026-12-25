@@ -1,7 +1,7 @@
 {
  "anim/clips.bin": {
   "size": 217408,
-  "sha256": "720552f967d281aad4e901555c0b4d758381a5ee29ae19ffda4d377af73c966e",
+  "sha256": "1990e088713a501ef9c8b84946e9702164470f8669642b6b17a59d62f46b1b36",
   "source": "CMU Graphics Lab Motion Capture Database, retargeted by tools/pipeline/bake_anim.py",
   "licence": "CMU mocap terms: free use, no resale of the data itself; credit shown in the game"
  },

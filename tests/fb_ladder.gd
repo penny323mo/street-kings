@@ -1,6 +1,6 @@
 extends SceneTree
 ## Do the levels show? (SPEC-FB-001, FB-AI-02) Computer against computer, SIMULATED.
-##   godot --headless --path game -s ../tests/fb_ladder.gd                  a person who stands still with the ball is attacked in the end; exit 1 on failure
+##   godot --headless --path game -s ../tests/fb_ladder.gd                  one man against one, levels 0, 2 and 4 against a level-2 defender; exit 1 on failure
 ##   … -- mode=beat a=4 b=2 rounds=160 seed=1    attacker of level A, defender of level B, 10 s, the places and the rule of the exercise "beat your man" (CR-062)
 ##   … -- mode=1v1 a=4 b=3 matches=48 seed=1    whole matches, one a side; every line-up twice, with the levels changed over
 ##   … -- mode=3v3 a=4 b=3 matches=48 seed=1    the same with three a side. These print and decide nothing: 48 matches say +-7 %.
@@ -11,7 +11,10 @@ func _go() -> void:
 	for x in OS.get_cmdline_user_args(): var k := x.split("="); if k.size() == 2: a[k[0]] = int(k[1]) if k[0] != "mode" else k[1]
 	if a.mode == "beat": var r := beat(a.a, a.b, a.rounds, a.seed); print("beat: level %d attacks level %d: %d rounds, goal %.0f%%, lost %.0f%%, time up %.0f%%, has tried a move in %.0f%%" % [a.a, a.b, a.rounds, r.goal * 100, r.lost * 100, r.time * 100, r.tried * 100]); quit(); return
 	if a.mode in ["1v1", "3v3"]: var r := play(a.mode, a.a, a.b, a.matches, a.seed); print("%s: level %d against %d: %d matches, wins %.0f%% (a draw counts half, %d draws), goals %.2f : %.2f" % [a.mode, a.a, a.b, a.matches, r.win * 100, r.draws, r.goals[0], r.goals[1]]); quit(); return
-	var bad := 0
+	var bad := 0; var got := {}
+	for l in [0, 2, 4]: got[l] = beat(l, 2, 100, 1)
+	var t := "goals in %d, %d, %d%% of 100 rounds at levels 0, 2, 4; a move tried in %d, %d, %d%%" % [got[0].goal * 100, got[2].goal * 100, got[4].goal * 100, got[0].tried * 100, got[2].tried * 100, got[4].tried * 100]
+	for c: Array in [["the best level beats his man clearly more often than the lowest", got[4].goal >= got[0].goal + 0.20], ["and more often than the middle one", got[4].goal >= got[2].goal + 0.10], ["nobody beats him every time", got[4].goal <= 0.80], ["the lowest level is not helpless", got[0].goal >= 0.08]]: print("%s %s  %s" % ["PASS" if c[1] else "FAIL", c[0], t]); bad += int(not c[1])
 	for l in [0, 2, 4]:
 		var w := still(l, 24); var c: bool = w[21] <= 5.0 and w[2] >= 0.8; print("%s a man who stands still with the ball is not left alone for ever, level %d  the first try after %.1f s (median), %.1f s in nine of ten rounds" % ["PASS" if c else "FAIL", l, w[12], w[21]]); bad += int(not c)
 	print("fb_ladder: %d failed" % bad); quit(1 if bad else 0)

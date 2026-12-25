@@ -28,6 +28,13 @@ func ball(t: float) -> Vector3: var q := _at(t); return (q[0][1] as Vector3).ler
 func places(t: float) -> PackedVector3Array:
 	var q := _at(t); var out := PackedVector3Array(); for i in (q[0][4] as Array).size(): out.append((q[0][4][i][0] as Vector3).lerp(q[1][4][i][0], q[2]))
 	return out
+## The bodies of all but one man at that time: head, neck, chest and hips, then both legs from the hip to the foot.
+func bodies(t: float, but: int) -> Array[PackedVector3Array]:
+	var q := _at(t); var men: Array = q[1 if q[2] > 0.5 else 0][4]; var out: Array[PackedVector3Array] = []
+	for i in men.size():
+		if i == but: continue
+		var j: Array[Vector3] = men[i][3]; out.append(PackedVector3Array([j[4], j[3], j[1], j[0], j[14], j[17], j[15], j[18], (j[13] + j[14]) * 0.5, (j[16] + j[17]) * 0.5, (j[14] + j[15]) * 0.5, (j[17] + j[18]) * 0.5]))
+	return out
 func hips(t: float) -> Array[Vector3]:
 	var q := _at(t); var out: Array[Vector3] = []; for i in (q[0][4] as Array).size(): out.append((q[0][4][i][3][0] as Vector3).lerp(q[1][4][i][3][0], q[2]))
 	return out
