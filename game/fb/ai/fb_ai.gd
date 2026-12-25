@@ -28,6 +28,7 @@ class Mind:
 	var err := Vector2.ZERO
 	var err_to := 0
 	var tackled := -999
+	var stood := 0                           # ticks for which the man on the ball in front of him has not moved
 	var first_to := 0                        # tick before which he does not think of a first-time ball again
 	var trick_to := 0                        # tick before which he tries no skill move again: who does one after the other is easy to read
 	var gave := -999                         # tick of his last pass: he runs on after it
