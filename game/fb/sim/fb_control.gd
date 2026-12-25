@@ -12,26 +12,27 @@ static func place_for(b: Vector3, u: Vector2, f: int, ahead := AHEAD, side := SI
 static func turned(from: Vector2, to: Vector2, most: float) -> Vector2: return from.rotated(clampf(from.angle_to(to), -most, most))
 ## How hard it is for him to be at p in so many ticks: 1 is all his legs can do, INF more than he can run.
 static func effort(p: FbPlayer, at: Vector2, ticks: int) -> float:
-	var a := p.pull_to(at, ticks); var end := (at - p.pos) * 2.0 / (ticks * FbPitch.TICK) - p.vel
+	var end := (at - p.pos) * 2.0 / (ticks * FbPitch.TICK) - p.vel
 	if end.length() > p.vmax * 1.04 or absf(at.x) > FbPitch.HALF_L - 0.1 or absf(at.y) > FbPitch.HALF_W - 0.1: return INF
-	return a.length() / maxf(p.legs(p.vel, a, a.dot(p.vel) < 0.0), 0.1)
+	var a := p.pull_to(at, ticks); return a.length() / maxf(p.legs(p.vel, a, a.dot(p.vel) < 0.0), 0.1)
 
 ## The earliest tick from k0 on at which a foot of his can be at the ball. free: any foot (he has not just touched it); else the feet take turns in whole steps.
 static func find(m: FbSim, p: FbPlayer, dir: Vector2, k0: int, k1: int, high := LOW, free := false, most := 0.92) -> Dictionary:
-	var st := p.step_ticks(maxf(p.vel.length(), 1.5)); var aim := dir if dir != Vector2.ZERO else p.fwd()
+	var ahead := p.fwd(); var st := p.step_ticks(maxf(p.vel.length(), 1.5)); var aim := dir if dir != Vector2.ZERO else ahead; var u1 := turned(ahead, aim, 0.9); var most_v := p.vmax * 1.04 + 0.001
 	for k in range(k0, k1 + 1):
 		var b := m.ball_at(m.tick + k)
 		if b.y > high: continue
 		var flat := Vector2(b.x, b.z); var go := flat - p.pos; var far := go.length()
 		if far > 0.6 + p.vmax * (k + 1) * FbPitch.TICK: continue
+		var s := (k + 1) * FbPitch.TICK; if (go * 2.0 / s - p.vel).length() - 0.94 / s > most_v: continue          # he stands within 47 cm of the ball whichever way he takes it: wherever that is, he would have to run faster than he can (see effort)
 		var n := (m.tick + k - p.touched) / st; var whole := maxf(roundf(n), 1.0); var any := free or whole > 3.0
 		if not any and absf(n - whole) > 0.2 * whole: continue
 		var feet: Array = [1, -1] if any else [p.foot_last if int(whole) % 2 == 0 else -p.foot_last]
-		var drift := flat - p.pos - p.vel * ((k + 1) * FbPitch.TICK * 0.6); var u0 := drift.normalized() if drift.length() > 0.3 else p.fwd()
+		var drift := flat - p.pos - p.vel * ((k + 1) * FbPitch.TICK * 0.6); var u0 := drift.normalized() if drift.length() > 0.3 else ahead; var ways: Array[Vector2] = []
+		for u: Vector2 in [u1, turned(u0, aim, 0.45), u0]: if absf(ahead.angle_to(u)) <= 0.12 * k + 0.3: ways.append(u)
 		var best := most; var out := {}
 		for f: int in feet:
-			for u: Vector2 in [turned(p.fwd(), aim, 0.9), turned(u0, aim, 0.45), u0]:
-				if absf(p.fwd().angle_to(u)) > 0.12 * k + 0.3: continue
+			for u in ways:
 				var at := place_for(b, u, f); var e := effort(p, at, k + 1)
 				if e < best: best = e; out = {"k": k, "tick": m.tick + k, "foot": f, "p": at, "u": u, "at": b}
 		if not out.is_empty(): return out

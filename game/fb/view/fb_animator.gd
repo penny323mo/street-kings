@@ -467,13 +467,13 @@ func _steps(p: PlayerSim, pos: Vector3, dt: float) -> void:
 ## A shoe whose toes or heel would be in the floor is turned until it lies on it. The stepper and the slide take the place of a foot at once but its turn only little by little, so a foot that stands can still point down as in the clip.
 ## An ankle does not bend further than about 40 degrees: what is left after that lifts the heel, as in a deep lunge.
 func _level(k: int, floor_y: float) -> void:
-	var a: int = L_LEG if k == 0 else R_LEG; var f := a + 2
+	var a: int = L_LEG if k == 0 else R_LEG; var f := a + 2; if gp[f].y - floor_y > FbFoot.reach(model): return          # high in the air
 	for n in 2:
 		var low := _lowest(k, g[f]) + gp[f].y - floor_y; if low > -0.004: return
 		var q0 := g[f]; var flat := Quaternion(Vector3.UP, 2.0 * atan2(q0.y, q0.w)); var lo := 0.0; var hi := 1.0          # the turn about the vertical alone: toes past straight down only seem to point behind him
 		for i in 7:
 			var m := (lo + hi) * 0.5; var q := q0.slerp(flat, m)
-			if _bend(a, q) < 0.61 and FbFoot.under(model, k, q, floor_y - gp[f].y - 0.004): lo = m
+			if _bend(a, q) < 0.61 and _lowest(k, q) < floor_y - gp[f].y - 0.004: lo = m
 			else: hi = m
 		g[f] = q0.slerp(flat, lo); low = _lowest(k, g[f]) + gp[f].y - floor_y
 		if low < -0.004: var q := g[f]; _ik(a, gp[f] - Vector3(0, low + 0.002, 0), 1.0, Vector3.DOWN); g[f] = q; foot_last[k] = gp[f]

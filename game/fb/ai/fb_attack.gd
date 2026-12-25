@@ -56,9 +56,11 @@ static func decide(ai: FbAI, m: FbSim, q: FbAI.Mind, p: FbPlayer) -> void:
 	for o in m.players:
 		if o.team != t or o.id == p.id or o.out > 0 or o.act in [A.FALL, A.GETUP]: continue
 		for kind: int in [K.GROUND, K.THROUGH, K.LOFTED]:
-			var w := pass_odds(m, p, o, kind, at, q.err * 0.2); var to: Vector2 = w.to; var l: float = w.l; var free: float = w.free; var sure: float = w.sure
-			if l < 2.2 or l > (21.0 if kind == K.LOFTED else 15.0) or kind == K.LOFTED and l < 5.0 or kind == K.THROUGH and (o.vel.x * FbPitch.ahead(t) < 1.2): continue
+			if kind == K.THROUGH and o.vel.x * FbPitch.ahead(t) < 1.2: continue
+			var ld := FbKick.lead(m, p, o, kind, 0.3); var to: Vector2 = ld.p; var l := to.distance_to(at)
+			if l < 2.2 or l > (21.0 if kind == K.LOFTED else 15.0) or kind == K.LOFTED and l < 5.0: continue
 			if l > 8.0 and o.calling <= 0 and m.tick - ai.free_at[o.id] < int(L.react): continue          # a man far away is not seen the moment he is free: the better the player, the sooner
+			var w := pass_odds(m, p, o, kind, at, q.err * 0.2, ld); var free: float = w.free; var sure: float = w.sure
 			var there := FbAI.worth(t, to) + FbAI.value(t, to) * lerpf(-0.25, 0.25, clampf(free / 3.0, 0.0, 1.0)); if to.distance_to(goal) < 9.0: there = maxf(there, 0.75 * FbAI.chance(m, o, to, 0.4, Vector2.ZERO, float(w.s) * 0.5).p)          # a friend free in front of the goal
 			var lost := 0.08 + own * 0.35 + FbAI.value(1 - t, to if kind == K.LOFTED else at.lerp(to, 0.4)) * (1.0 if FbAI.behind(m, p) > 0 else 1.5)          # a ball that is lost far up the pitch costs less than one lost here
 			var v := sure * there - (1.0 - sure) * (lost + (0.5 if fresh else 0.0)) - 0.012
@@ -110,8 +112,9 @@ static func decide(ai: FbAI, m: FbSim, q: FbAI.Mind, p: FbPlayer) -> void:
 	q.why = opts; q.plan = pick
 	if pick.k == "pass": q.gave = m.tick
 ## Will a pass to that friend arrive? What decides is by how many seconds the first opponent is at the place before the ball is under control; measured with some 750 passes that were ordered in matches.
-static func pass_odds(m: FbSim, p: FbPlayer, o: FbPlayer, kind: int, at: Vector2, eye: Vector2) -> Dictionary:
-	var ld := FbKick.lead(m, p, o, kind, 0.3); var to: Vector2 = ld.p; var high := kind == K.LOFTED; var early := -1.0
+static func pass_odds(m: FbSim, p: FbPlayer, o: FbPlayer, kind: int, at: Vector2, eye: Vector2, ld := {}) -> Dictionary:          # ld: FbKick.lead, if it is known already
+	if ld.is_empty(): ld = FbKick.lead(m, p, o, kind, 0.3)
+	var to: Vector2 = ld.p; var high := kind == K.LOFTED; var early := -1.0
 	var lane := FbKick.lane(m, p.team, at + eye, to, high); if kind == K.GROUND and lane < 0.5 and not FbKick.bank(m, p, at, to, Vector2.ZERO).is_empty(): lane = 0.50          # off the boards about every second one arrives (measured)
 	for e in m.players: if e.team != p.team and e.out <= 0 and not e.act in [A.FALL, A.GETUP]: early = maxf(early, float(ld.s) + 0.1 - (maxf((to - e.pos - e.vel * 0.3).length() - 0.6, 0.0) / (e.vmax * 0.80)))
 	var sure := lane * clampf(0.78 - 0.30 * early, 0.45, 0.97) * (0.72 if kind == K.THROUGH else 1.0) if not high else lerpf(0.45, 1.0, lane) * clampf(0.60 - 0.31 * early, 0.05, 0.85) * (0.15 if shut(m, p.team, at, to) else 1.0)

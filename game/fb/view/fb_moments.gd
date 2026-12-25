@@ -67,11 +67,12 @@ func _again(v: FbView) -> void:
 	if tape.shots.size() < 8 or till - now < 0.2: _to_cheer(v); return
 	s = S.TOUCH; cuts += 1; fired = 0; v.fx.visible = false
 	while fired < tape.hits.size() and float(tape.hits[fired][0]) < now: fired += 1
-	var b := tape.ball(maxf(touch_t, now)); var end := tape.ball(line_t); var d := end - b; d.y = 0.0; d = d.normalized() if d.length() > 0.3 else Vector3(signf(end.x), 0, 0); var r := d.cross(Vector3.UP); var best := INF
+	var bodies := tape.bodies(touch_t, man); var b := tape.ball(maxf(touch_t, now)); var end := tape.ball(line_t); var d := end - b; d.y = 0.0; d = d.normalized() if d.length() > 0.3 else Vector3(signf(end.x), 0, 0); var r := d.cross(Vector3.UP); var best := INF
 	for place: Vector2 in [Vector2(3.3, 0.95), Vector2(3.3, -0.95), Vector2(3.3, 1.7), Vector2(3.3, -1.7), Vector2(2.4, 2.6), Vector2(2.4, -2.6), Vector2(0.9, 3.3), Vector2(0.9, -3.3), Vector2(-0.9, 3.2), Vector2(-0.9, -3.2)]:          # behind him, beside him, and in a crowd before the goal from where the defenders stand
 		for up: float in [1.05, 1.75, 2.5]:
 			var q := _inside(b - d * place.x + r * place.y); q.y = up; var c := absf(place.y) * 0.10 + (up - 1.05) * 0.25 + _blocked(v, q, b, touch_t, man) * 0.6 + _blocked(v, q, b, touch_t, -1) * 0.6 + _blocked(v, q, b, touch_t - 0.10, man) * 0.6          # the touch is what it is there for: his own back is in the way as well
 			for n in 5: var tt := lerpf(now, line_t, n / 4.0); c += _blocked(v, q, tape.ball(tt), tt, man) * 0.5
+			if c < best: c += _limbs(q, b, bodies) * 1.5
 			if c < best: best = c; eye = q
 	# and where it arrives: before the goal with nobody in the way when the ball lies in the net
 	var goal := Vector3(signf(end.x) * FbPitch.HALF_L, 0.95, end.z * 0.5); var real := maxf((line_t + 0.10 - touch_t) / speed, 0.15); best = INF; look_to = goal; fov = 42.0
@@ -99,6 +100,14 @@ func _blocked(v: FbView, from: Vector3, to: Vector3, tt: float, but: int, ahead 
 		p.y = 0.0; var along := p.dot(l) / far
 		if p.length() < 1.3: sum += 1.5
 		if i != but and along > 0.0 and along < far - 0.3: sum += 1.0 - smoothstep(0.25, 0.65, absf(p.cross(l / far).y))
+	return sum
+## Not where he is but how he stands: a leg stretched out for the ball hides it as well as a back does. The number of men in the way.
+static func _limbs(from: Vector3, to: Vector3, bodies: Array[PackedVector3Array]) -> float:
+	var sum := 0.0; var l := to - from; var l2 := l.length_squared()
+	for one in bodies:
+		var worst := 0.0
+		for i in one.size(): var p := one[i] - from; var far := (p - l * clampf(p.dot(l) / l2, 0.0, 0.96)).length(); worst = maxf(worst, 1.0 - smoothstep(0.17, 0.26, far) if i < 4 else 1.0 - smoothstep(0.10, 0.18, far))
+		sum += worst
 	return sum
 func _touch(v: FbView, dt: float) -> void:
 	now += dt * speed; if now >= till: _to_cheer(v); return

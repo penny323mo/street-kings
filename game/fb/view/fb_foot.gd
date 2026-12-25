@@ -55,18 +55,40 @@ static func hull(m: CharModel) -> Array:
 			if not had.has(best): had[best] = true; low.append(few[best])
 		out.append(low)
 	hulls[id] = out; return out
-## How far the lowest point of shoe k is above the ankle when the foot is turned like this, m (below: negative).
+## How far the lowest point of shoe k is above the ankle when the foot is turned like this, m (below: negative). Only two or three points can be the lowest when the foot is turned about like this; those are looked up, the height is worked out (FB-PERF-01).
+## A table of heights does not do: heel and toes of a foot that stands flat are equally low, and just there the height has a kink (4 mm wrong).
+const GRID := 8.0                            # places to each side of a shoe that stands flat, laid out so that they are equally close wherever it is turned
+const WIDE := 20
+static var table := {}
 static func lowest(m: CharModel, k: int, q: Quaternion) -> float:
-	var up := q.inverse() * Vector3.UP; var lo := 9.0
-	for v: Vector3 in hull(m)[k]: var y := v.dot(up); if y < lo: lo = y
+	var up := q.inverse() * Vector3.UP
+	if up.y < -0.05: return _exact(hull(m)[k], up)          # sole up: no table for that
+	var id: String = m.head.id; var s := GRID / (1.0 + up.y); var n := int(up.x * s + WIDE * 0.5) * WIDE + int(up.z * s + WIDE * 0.5)
+	if not table.has(id): var e := []; e.resize(WIDE * WIDE); table[id] = [e, e.duplicate()]
+	var t: Array = table[id][k]
+	if t[n] == null: t[n] = _few(hull(m)[k], n / WIDE, n % WIDE)
+	return _exact(t[n], up)
+static func _exact(h: PackedVector3Array, up: Vector3) -> float:
+	var lo := 9.0
+	for v in h: var y := v.dot(up); if y < lo: lo = y
 	return lo
-## Is any point of it lower than y? Stops at the first one.
-static func under(m: CharModel, k: int, q: Quaternion, y: float) -> bool:
-	var up := q.inverse() * Vector3.UP; var h: PackedVector3Array = hull(m)[k]
-	if last < h.size() and h[last].dot(up) < y: return true          # mostly the same one as the last time
-	for i in h.size(): if h[i].dot(up) < y: last = i; return true
-	return false
-static var last := 0
+static func _few(h: PackedVector3Array, i: int, j: int) -> PackedVector3Array:          # the points that are the lowest somewhere in this place of the table
+	var out := PackedVector3Array(); var had := {}
+	for a in 7:
+		for b in 7:
+			var u := (i + a / 6.0 - WIDE * 0.5) / GRID; var w := (j + b / 6.0 - WIDE * 0.5) / GRID; var l := u * u + w * w; var up := Vector3(2.0 * u, 1.0 - l, 2.0 * w); var lo := 9.0; var best := 0
+			for c in h.size(): var y := h[c].dot(up); if y < lo: lo = y; best = c
+			if not had.has(best): had[best] = true; out.append(h[best])
+	return out
+## Nothing of the shoe is further from the ankle than this, m.
+static var reaches := {}
+static func reach(m: CharModel) -> float:
+	var id: String = m.head.id
+	if reaches.has(id): return reaches[id]
+	var far := 0.0
+	for h: PackedVector3Array in hull(m): for v in h: far = maxf(far, v.length())
+	reaches[id] = far
+	return reaches[id]
 
 ## How the foot is held for this kind of touch when the ball is to go along d (over the floor). k: 0 left, 1 right.
 static func turn(kind: String, k: int, d: Vector3) -> Quaternion:
