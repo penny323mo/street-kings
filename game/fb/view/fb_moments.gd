@@ -9,7 +9,7 @@ const LONG := 1.25
 const BEFORE := 0.16; const AFTER := 0.30    # s of the match before the touch and after the line that it shows
 const MOST := 2.92                           # s from the line to the next kick-off
 const FREE := 0.35                           # s: a tap before that was meant for the ball
-var on := true
+var on := true                               # false: only the match camera. In training there is none of it either, the next try comes after a second
 var s: int = S.NONE
 var t := 0.0                                 # s of real time since the ball was over the line
 var tape := FbTape.new()
@@ -32,7 +32,7 @@ func event(e: Dictionary, sim: FbSim) -> void:
 	match e.type as String:
 		"SHOT", "PASS", "TOUCH", "TRAP", "SKILL", "BLOCK": if s == S.NONE and id >= 0: touch_t = at
 		"NET", "POST", "BAR": tape.hits.append([at, e.duplicate()])
-		"GOAL": if on: s = S.NET; t = 0.0; long = AGAIN; line_t = at; cuts = 0; man = id if not e.get("own", false) else _friend(sim, int(e.team))
+		"GOAL": if on and not sim.free: s = S.NET; t = 0.0; long = AGAIN; line_t = at; cuts = 0; man = id if not e.get("own", false) else _friend(sim, int(e.team))
 ## An own goal has no hero: the nearest of those who are glad.
 func _friend(sim: FbSim, team: int) -> int:
 	var best := -1

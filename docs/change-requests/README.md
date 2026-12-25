@@ -71,6 +71,6 @@ R1 原文保存在 commit `736e7ed`。以下同樣全部 **PROPOSED**。
 | CR-057 | [足球聯賽、成長、紀錄和存檔](CR-057-FOOTBALL-CAREER.md)（狀態：存檔保護在 rc.37；其餘在足球測試版進行中） | 存檔、UI | 足球另用一個存檔檔案：存檔碼和備份要做兩套 | 只加一個新項目，籃球存檔內容不變 | `tests/app_defects.gd`；足球版加 `tests/fb_career.gd` |
 | CR-058 | [觀音像海濱球場](CR-058-KUN-IAM-COURT.md)（狀態：已實作，rc.37，待 Owner 確認） | 美術、內容 | 只換背景、不起新場：看得出是同一個場 | 八星開放；下載增加約 0.6 MB（同版把五張圖改小後的淨數以發佈記錄為準） | `tests/spectacle.gd`、`tests/free_court.gd`、`tests/world_places.gd` |
 | CR-059 | [配件](CR-059-ACCESSORIES.md)（狀態：已實作，rc.38，待 Owner 確認） | 美術、存檔、UI | 整套可換的衣服：每件都要跟六個身體重做，下載和三角形都不夠 | 只改外觀；身體的 `.skm` 改為壓縮，安裝包少 2.39 MB，下載幾乎不變 | 新增 `tests/wear.gd` |
-| CR-060 | [足球的關鍵時刻：入球、擋射、搶截、中柱](CR-060-FOOTBALL-LOOKS.md)（狀態：進行中，足球測試版） | 足球畫面 | 只把比賽鏡頭推近：看不到最後一腳，球網和觀眾也不清楚 | 只改畫面，不改比賽模擬；入球畫面最多 3 秒，可跳過 | 新增 `tests/fb_moments.gd` |
+| CR-060 | [足球的關鍵時刻：入球、擋射、搶截、中柱](CR-060-FOOTBALL-LOOKS.md)（狀態：畫面已實作，未接上比賽介面，未發行） | 足球畫面 | 只把比賽鏡頭推近：看不到最後一腳，球網和觀眾也不清楚 | 只改畫面，不改比賽模擬；入球畫面最多 3 秒，可跳過 | 新增 `tests/fb_moments.gd` |
 | CR-061 | [路環市政球場](CR-061-COLOANE-COURT.md)（狀態：已實作，rc.39，待 Owner 確認） | 美術、內容、UI | 等找到球場地面的照片才做：可能永遠找不到，改為列明哪些是虛構 | 十六星開放；下載增加約 1.3 MB（以發佈記錄為準） | `tests/spectacle.gd`、`tests/free_court.gd`、`tests/world_places.gd`、`tests/l10n.gd` |
 | CR-062 | [足球技巧訓練和一對一](CR-062-FOOTBALL-TRAINING.md)（狀態：進行中，足球測試版） | 足球模式、存檔、UI | 由籃球教學改：籃球的步驟和足球無關 | 只在足球加兩頁和兩項存檔；比賽規則不變 | 新增 `tests/fb_drill.gd` |

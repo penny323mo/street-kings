@@ -8,6 +8,7 @@ extends SceneTree
 ##   G5 the replay is what was drawn: foot and ball within 1 cm
 ##   G6 a goal that ends the match, watched or tapped away: the match camera is back as it was, with its own angle of view, and the effects are seen
 ##   G7 the replay shows the touch itself: in 90 % of the goals the ball is in the picture then and nobody else is before it
+##   G8 in training (CR-062) the next try comes 66 ticks after a goal: no replay is begun there that would be cut off, and with moments.on = false or without effects a goal of a match passes as well
 ##   P1 in open play nothing is cut and nothing jumps: camera 24 m/s at most, ball and own man in the picture 99 %, clear of the thumbs 97 %
 ##   P2 slow motion 0.35 s at most, a stop of 5 pictures at most, 4 for a tackle
 ##   P3 with the shaking switched off the camera does not come nearer
@@ -50,11 +51,11 @@ func _go() -> void:
 		elif x.begins_with("cheers="): cheers = x.ends_with("1")
 		elif x == "why": why = true
 	for s: String in seeds: _match_of(int(s))
-	_seen("goals of the matches", goals.size()); _goals(); _plays(); _skip(int(seeds[0])); _last(int(seeds[0]))
+	_seen("goals of the matches", goals.size()); _goals(); _plays(); _skip(int(seeds[0])); _last(int(seeds[0])); _training(int(seeds[0]))
 	if cheers: _cheers()
 	print("fb_moments: %d failed" % bad); quit(1 if bad else 0)
 
-var goals: Array = []                        # [name, pictures as [kind, seconds], seconds until the kick-off, began before the touch, ended after the line, cm]
+var goals: Array = []                        # [name, pictures as [kind, seconds], seconds until the kick-off, began before the touch, ended after the line, cm, tick, seed]
 var plays := {"n": 0, "seen": 0, "clear": 0, "fast": 0.0, "slow": 0.0, "hold": 0, "tackle": 0, "calm": 0.0, "POST": 0, "BLOCK": 0, "TACKLE": 0}
 ## What happens in this match is looked up first, then it is played again and drawn where something happens.
 func _match_of(sd: int) -> void:
@@ -67,10 +68,11 @@ func _match_of(sd: int) -> void:
 	while i < at.size():
 		var T: int = at[i][0]; if T < show.run.sim.tick + 10: i += 1; continue
 		while show.run.sim.tick < T - 125: show.run.tick(); show.run.hold = 0
-		if at[i][1] == "GOAL": _goal(show, "seed %d tick %d" % [sd, T], T)
+		if at[i][1] == "GOAL": sd_ = sd; _goal(show, "seed %d tick %d" % [sd, T], T)
 		else: _play(show, T, at[i][1])
 		i += 1
 	show.done()
+var sd_ := 0
 func _goal(show: Show, name_: String, T: int) -> void:
 	var m := show.view.moments; var live := {}; var kinds: Array = []; var secs := 0.0; var began := INF; var ended := -INF; var cm := -1.0; var guard := 0
 	while show.run.sim.phase != FbSim.Phase.GOAL and guard < 400:
@@ -87,7 +89,7 @@ func _goal(show: Show, name_: String, T: int) -> void:
 			for c in show.view.chars.size(): for k in 2: cm = maxf(cm, 100.0 * foot(show.view.chars[c], k).distance_to(live[near][c][k]))
 		var n0 := m.now if m.s == FbMoments.S.TOUCH else INF; show.frame(); if m.s == FbMoments.S.CHEER: _see(show, name_)
 		if m.s == FbMoments.S.TOUCH and n0 <= m.touch_t and m.now > m.touch_t: var q := show.on_screen(show.view.ball_at); var hid := _before(show.view, show.view.ball_at, m.man); touches.append([name_, absf(q.x) < 0.95 and absf(q.y) < 0.95 and not hid, hid])
-	goals.append([name_, kinds, secs, began <= m.touch_t - 0.05 or began <= m.line_t - FbMoments.AGAIN * 1.40, ended >= m.line_t + 0.2, cm])
+	goals.append([name_, kinds, secs, began <= m.touch_t - 0.05 or began <= m.line_t - FbMoments.AGAIN * 1.40, ended >= m.line_t + 0.2, cm, T, sd_])
 	if why: print("     %s: %.2f s, %s" % [name_, secs, str(kinds.map(func(k: Array) -> String: return "%s %.2f" % [FbMoments.S.keys()[k[0]], k[1]]))])
 func _play(show: Show, T: int, kind: String) -> void:
 	var was := Vector3.INF; plays[kind if kind != "BAR" else "POST"] += 1; show.asked = 0.0; show.longest = 0
@@ -161,6 +163,19 @@ func _last(sd: int) -> void:
 	ok(all, "G6 the goal that ends the match", "; ".join(said))
 
 var seen := {}                               # goal -> [pictures, he is whole in it, somebody is before him]
+func _training(sd: int) -> void:
+	var L := Roster.LIST; var r: Node = load("res://fb/app/fb_runner.gd").new(); r.start([L[0]], [], [5], sd, {"free": true}); var show := Show.new(self, r); var n := [0]; r.happened.connect(func(e: Dictionary) -> void: n[0] += int(e.type == "GOAL"))
+	var drill := FbDrill.new(); drill.begin(r, "finish", sd); var away_ := 0; var tap := 0; for i in 3600:
+		show.frame(); away_ += int(show.view.moments.away()); tap += int(show.view.moments.can_skip()); if drill.over: break
+	show.done(); var said := "%d goals in training, %d pictures away from the match camera, %d with something to skip" % [n[0], away_, tap]; var all: bool = n[0] >= 1 and away_ == 0 and tap == 0
+	for how: String in ["moments off", "effects off"]:
+		var T: int = goals[0][6] if goals.size() else -1; if T < 0: continue
+		show = Show.new(self, match_(goals[0][7])); while show.run.sim.tick < T - 125: show.run.tick(); show.run.hold = 0
+		show.view.moments.on = how != "moments off"; show.view.fx.on = how != "effects off"; var seen := 0; var goal_ := false
+		for i in 900:
+			show.frame(); seen += int(show.view.moments.away()); goal_ = goal_ or show.run.sim.phase == FbSim.Phase.GOAL; if goal_ and show.run.sim.phase != FbSim.Phase.GOAL: break
+		var fine: bool = goal_ and show.run.sim.phase != FbSim.Phase.GOAL and show.view.moments.s == FbMoments.S.NONE and (seen == 0) == (how == "moments off"); all = all and fine; said += "; %s: %d pictures away, back %s" % [how, seen, fine]; show.done()
+	ok(all, "G8 where no replay belongs", said)
 func _see(show: Show, name_: String) -> void:
 	var v := show.view; var i := v.moments.man; var q := v.anims[i]; var r: Array = seen.get_or_add(name_, [0, 0, 0]); var pts := [show.on_screen(q.gp[4] + Vector3.UP * 0.24), show.on_screen(foot(v.chars[i], 0)), show.on_screen(foot(v.chars[i], 1)), show.on_screen(q.gp[8] + Vector3.UP * 0.15), show.on_screen(q.gp[12] + Vector3.UP * 0.15)]
 	r[0] += 1; r[1] += int(pts.all(func(p: Vector2) -> bool: return absf(p.x) < 0.98 and absf(p.y) < 0.98)); r[2] += int(_covered(v, i) > 0.5)
