@@ -4,6 +4,32 @@ extends MatchView
 class Walker extends Animator:             # a man in the street does not follow a ball with his eyes that lies fifty steps away
 	var eye := Vector3.INF
 	func update(m: MatchSim, p: PlayerSim, pos: Vector3, face: float, ball: Vector3, alpha: float, dt: float) -> void: super(m, p, pos, face, StreetView.gaze(pos, eye) if eye != Vector3.INF else ball, alpha, dt)
+	# Nor does he stand there ready to catch a pass: his arms hang, his legs are nearly straight, he breathes. As soon as he plays he is the one of the matches again. Everything of this is laid over the clips here; the Animator of the matches knows nothing of it.
+	const ARM := [Vector3(-0.06, 0.16, -1.40), Vector3(0.0, -0.30, 0.0), Vector3(0.0, -0.10, 0.0)]          # upper arm, forearm, hand of the left side: about x, y and z; the right side is its mirror, not to the last degree
+	const LEG := [-0.05, 0.12, -0.07]      # thigh, shin, foot about x
+	const TRUNK := [0.0, 0.05, -0.02]      # hips, belly, chest about x: over the middle of both feet, not over one of them as in the clip
+	const BREATH := 3.8                    # s from one breath to the next
+	var plays := false
+	var calm := 1.0                        # 0 as in a match, 1 at ease
+	var calm_t := 0.0
+	var own := {}                          # his style as the matches know it, and
+	var eased := {}                        # the same man at ease
+	func _loco(p: PlayerSim, v2: Vector2, dt: float, has: bool) -> String:
+		if not is_same(own, sty): own = sty; eased = sty.duplicate()
+		var was := calm; calm = move_toward(calm, float(not plays), dt * 4.0); calm_t += dt
+		if was == 1.0 and plays or was == 0.0 and not plays: key = "cut" if key != "" else ""          # the pose of a moment ago is carried over
+		eased.idle = own.idle if plays else "idle"; eased.lean = own.lean * (1.0 - 0.7 * calm); eased.low = own.low * (1.0 - calm); eased.arms = own.arms * (1.0 - 0.6 * calm); eased.beat = lerpf(own.beat, minf(own.beat, 0.75), calm); sty = eased
+		var k := super(p, v2, dt, has); var w := calm * (1.0 - smoothstep(0.15, 0.9, vel_s.length())) * (1.0 - crouch)
+		if w <= 0.0 or plays: return k
+		var b := sin(calm_t * TAU / BREATH)
+		for i in 2:
+			var s := 1.0 if i == 0 else -1.0; var a := L_ARM if i == 0 else R_ARM
+			pose[a] = pose[a].slerp(Quaternion(Vector3.BACK, 0.045 * b * s), w)
+			for j in 3: var v: Vector3 = ARM[j] * (1.0 + 0.22 * s * float(j == 1)) + Vector3(0.05 * s * float(j == 0), 0, 0); pose[a + 1 + j] = pose[a + 1 + j].slerp(Quaternion(Vector3.RIGHT, v.x) * Quaternion(Vector3.BACK, v.z * s) * Quaternion(Vector3.UP, v.y * s), w * 0.85)
+			var l := L_LEG if i == 0 else R_LEG; for j in 3: pose[l + j] = pose[l + j].slerp(Quaternion(Vector3.RIGHT, LEG[j]) * Quaternion(Vector3.BACK, 0.05 * s * float(j == 0)), w * 0.8)
+		for i in 3: pose[i] = pose[i].slerp(Quaternion(Vector3.RIGHT, TRUNK[i]), w * 0.75)
+		hips.x *= 1.0 - 0.75 * w; pose[2] = pose[2] * Quaternion(Vector3.RIGHT, -0.028 * b * w)
+		return k
 const WALK := {"far": 4.5, "up": 0.20, "fov": 50.0, "head": 1.42, "side": 0.34}
 const RUN := 6.0                          # degrees the picture opens when he runs; it takes its time, both ways
 const BALL := {"far": 7.4, "up": 0.36, "fov": 46.0, "head": 1.30, "side": 0.0}
@@ -30,8 +56,10 @@ var talk := 0.0                            # 1 while a question stands at the bo
 var talk_yaw := INF                        # and the camera comes round to where they and he are both seen; INF = nobody talks
 func setup(r: MatchRunner) -> void:
 	super(r); cam.far = 210.0; anims[0] = Walker.new(chars[0]); close.render_target_update_mode = SubViewport.UPDATE_DISABLED
-## What the Animator is told to be the ball when he looks at somebody: the same way, but out of reach, or he would stretch his hands out for it.
-static func gaze(from: Vector3, to: Vector3) -> Vector3: var v := Vector3(to.x - from.x, 0, to.z - from.z); return Vector3(from.x, to.y, from.z) + (v.normalized() * maxf(v.length(), 2.6) if v.length() > 0.01 else Vector3(0, 0, 2.6))
+## What the Animator is told to be the ball when he looks at somebody: the same way, also downwards to a child, but out of reach, or he would stretch his hands out for it.
+static func gaze(from: Vector3, to: Vector3) -> Vector3:
+	var v := Vector3(to.x - from.x, 0, to.z - from.z); var l := v.length(); if l < 0.01: return Vector3(from.x, to.y, from.z + 2.6)
+	var k := maxf(l, 2.6) / l; return from + v * k + Vector3(0, maxf(1.6 + (to.y - from.y - 1.6) * k, 0.1), 0)
 func show_close(_k: String) -> void: pass  # nobody draws the close-up here
 ## A new body on a new spot: the old one would drag its feet there.
 func fresh() -> void: anims[0] = Walker.new(chars[0])

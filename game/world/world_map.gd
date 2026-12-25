@@ -116,7 +116,7 @@ func _build() -> void:
 	var cell := PlaneMesh.new(); cell.size = Vector2(1, 1); cell.orientation = PlaneMesh.FACE_Z; var cm := StandardMaterial3D.new(); cm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; cm.albedo_texture = cuts; cm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; cm.uv1_scale = Vector3(0.496, 0.246, 1); cm.uv1_offset = Vector3(0.002, 0.252, 0); cm.no_depth_test = true; sky = _many(cell, cm, CLOUDS.size())
 	add_child(cam); cam.fov = 30.0; cam.near = 0.5; cam.far = 260.0; cam.current = true
 func _figure() -> void:
-	model = CharModel.new().build(who); add_child(model); anim = Animator.new(model)
+	model = CharModel.new().build(who); add_child(model); anim = StreetView.Walker.new(model)
 	sim = MatchSim.new(); sim.setup([Roster.by_id(who)], [], 1, {"practice": true}); sim.owner = -1; sim.bstate = MatchSim.B.DEAD
 	var g := GradientTexture2D.new(); g.fill = GradientTexture2D.FILL_RADIAL; g.fill_from = Vector2(0.5, 0.5); g.fill_to = Vector2(1.0, 0.5); g.gradient = Gradient.new(); g.gradient.colors = PackedColorArray([Color(0.10, 0.08, 0.20, 0.62), Color(0.10, 0.08, 0.20, 0.0)])
 	var m := _flat(Color.WHITE); m.albedo_texture = g; m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; var p := PlaneMesh.new(); p.size = Vector2(1.5, 1.2); shadow = _inst(p, m)

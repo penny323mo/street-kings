@@ -168,7 +168,7 @@ func _talk() -> void:
 		for i in L.size():
 			e._stand(L[i], TAU * i / 5.0, TAU * i / 3.0); go(0.4); e.talk(k); ok(e.talking == k and e.words != "", "%s says nothing" % k); go(2.0); n += 1; var him := e.me().pos; var face := e.view.chars[0].position + Vector3(0, 1.5, 0); var eyes := Vector3(at.x, l.eye, at.y)
 			var turn := absf(wrapf(Court.yaw(him - at) - Folk.looks(l), -PI, PI)); var back := absf(wrapf(Court.yaw(at - him) - e.me().face, -PI, PI)); ok(turn < (0.65 if l.sit else 0.2) and back < 0.2, "%s looks %.2f rad past him, he %.2f past, from %s" % [k, turn, back, him])
-			var s1 := seen(face, [him, at]); var s2 := seen(eyes, [him, at]); if s1 + s2 != "": poor.append([k, him.snappedf(0.1), s1, s2])
+			var s1 := seen(face, [him, at]); var s2 := seen(eyes, [him, at]); var w := e.view.walker(); var hd: Vector3 = w.g[4] * Vector3.BACK; var hip: float = e.view.chars[0].hip; ok(maxf(w.gp[8].y, w.gp[12].y) < hip, "his hands are up while he talks to %s, from %s" % [k, him]); ok(hd.angle_to(eyes - w.gp[4]) < 0.35, "his head does not turn to %s, from %s" % [k, him]); if s1 + s2 != "": poor.append([k, him.snappedf(0.1), s1, s2])
 			var gap := absf(e.view.cam.unproject_position(face).x - e.view.cam.unproject_position(eyes).x); ok(gap > 80.0, "one stands before the other: %d px between him and %s, from %s" % [gap, k, him])
 			var c := Vector2(e.view.cam.position.x, e.view.cam.position.z); var v: Vector2 = (l.mat as ShaderMaterial).get_shader_parameter("thin"); ok(smoothstep(v.x, v.y, c.distance_to(at)) > 0.99, "%s fades while he talks, from %s" % [k, him]); e.close_sheet()
 	ok(poor.is_empty(), "%d of %d talks do not show both: %s" % [poor.size(), n, poor.slice(0, 6)])
