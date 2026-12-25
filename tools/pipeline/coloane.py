@@ -151,7 +151,7 @@ def cage(E, m, F, l, H, y0=.12, col=ZINC):                                 # rou
 def shore(E, m, r):                                                        # over the channel: wooded hills and the towers of the other side, pale in the wet air. All on an arc round the court: what stands farther than 145 m the camera does not draw
     h = E.hexc; k = len(m.v); G = [h('#5d8260'), h('#527657'), h('#6f946c')]; at = lambda t, q: (-q * np.sin(t), -q * np.cos(t)); m.mat = LEAVES
     for i in range(62):
-        t = -.30 + 2.9 * i / 61; y = 9.0 * np.exp(-((t - .72) / .16) ** 2) + 7.0 * np.exp(-((t - .22) / .22) ** 2) + (t > .84) * (4.0 + 3.0 * np.sin(i * .55) + 1.4 * np.sin(i * 1.3)) * min(1, (t - .84) * 4) + 1.6; g = r.uniform(4.6, 6.2); x, z = at(t, 128); w = abs(np.cos(t)); m.blob((x, SEA + y - g * .5, z), (g * (1 + .5 * w), g * .8, g * (1.5 - .5 * w)), G[i % 3] * r.uniform(.94, 1.06), i, 8, 4)
+        t = -.30 + 2.9 * i / 61; y = 9.0 * np.exp(-((t - .72) / .16) ** 2) + 7.0 * np.exp(-((t - .22) / .22) ** 2) + (t > .84) * (4.0 + 3.0 * np.sin(i * .55) + 1.4 * np.sin(i * 1.3)) * min(1, (t - .84) * 4) + 1.6; g = r.uniform(4.6, 6.2); x, z = at(t, 128); w = abs(np.cos(t)); back.lump(m, (x, SEA + y - g * .5, z), (g * 1.5, g * .8, g), G[i % 3] * r.uniform(.94, 1.06), (-x, 4 - z), i, 5, 5, .60, 22., -1.1)
     T = np.linspace(-.36, 2.62, 19); [m.quad(*[(x, SEA + y, z) for (x, z), y in ((at(e, 126), 0), (at(c, 126), 0), (at(c, 126), 3.0), (at(e, 126), 3.0))], G[1]) for c, e in zip(T, T[1:])]; m.mat = 0; mist(m, k, .62, h('#b3bfca')); k = len(m.v)
     for i, t in enumerate(np.arange(.14, .72, .0285)):                          # each tower looks at the court
         H = 3.4 + 4.2 * abs(np.sin(i * 1.7)) * (r.random() * .5 + .5); x, z = at(t, 112); q = len(m.v); m.box((-1.25, SEA, -2), (1.25, SEA + H, 0), h(['#d9d6cf', '#cfd5da', '#e0d3c4'][i % 3]), 'xXYZ'); [flatq(m, -.95, .95, SEA + y, SEA + y + .22, .05, h('#8c98a0')) for y in np.arange(.9, H - .3, .62)]; m.move(q, t, (x, 0, z))
@@ -163,13 +163,13 @@ def behind(E, m, F, th, r):
     """With the back to the hoop: the banyans of the avenue, a nursery behind its wire, the Tin Hau temple among trees, the green hill of Coloane."""
     h = E.hexc; b = back.mesh(E, th); kf = len(F.v); G = [h('#4c7f48'), h('#437343'), h('#649250')]; T = h('#6b5647')
     k, q = len(b.v), len(F.v); cage(E, b, F, 36., 3.4); b.move(k, 0, (-18, 0, -20.2)); F.move(q, 0, (-18, 0, -20.2))
-    for i, (x, z, H, R) in enumerate(((-20.5, -25.5, 7.4, 3.6), (-13.0, -27.5, 6.8, 3.3), (14.5, -27.0, 7.0, 3.4), (21.5, -25.0, 7.6, 3.7))): back.tree(b, x, z, H, R, G, r, T); [b.cyl((x + u, H * .62, z + .3), (x + u * .8, .1, z + .4), .05, .07, T * 1.1, 5) for u in (-.9, -.45, .55, 1.0)]
+    for i, (x, z, H, R) in enumerate(((-20.5, -25.5, 7.4, 3.6), (-13.0, -27.5, 6.8, 3.3), (14.5, -27.0, 7.0, 3.4), (21.5, -25.0, 7.6, 3.7))): back.round_tree(b, x, z, H, R, G, r, T); [b.cyl((x + u, H * .62, z + .3), (x + u * .8, .1, z + .4), .05, .07, T * 1.1, 5) for u in (-.9, -.45, .55, 1.0)]
     for j in range(3): [b.box((x0, .32, -24.2 - j * 1.5), (x0 + 4.0, .42, -23.4 - j * 1.5), h('#8f8a80'), 'xXYZ') for x0 in (-9.2, -4.4, .4, 5.2)]; k = len(b.v); pots(E, b, [x + r.normal(0, .1) for x in np.arange(-8.8, 9.0, .78)], 0, r, 1.25); b.move(k, 0, (0, .42, -23.8 - j * 1.5))          # the nursery: rows of pots on planks
     k = len(b.v); w = 11.                                                  # Tin Hau: grey brick between granite posts, yellow ridge
     with b.of(PLASTER): b.box((-w / 2, 0, -7), (w / 2, 3.9, -1.6), h('#7f8b90'), 'xXZ'); [b.box((x - .16, 0, -.2), (x + .16, 3.9, .12), h('#c4bfb2'), 'xXZ') for x in (-5.2, -1.9, 1.9, 5.2)]; b.box((-w / 2 - .4, 0, -1.6), (w / 2 + .4, .45, .5), h('#b9b3a6'), 'xXYZ')
     flatq(b, -.9, .9, .45, 2.9, -1.57, h('#4b2622')); [b.box((s * 3.5 - .42, .9, -1.6), (s * 3.5 + .42, 2.2, -1.5), h('#a8322b'), 'xXyYZ') for s in (-1, 1)]; tiled(E, b, -w / 2 - .4, w / 2 + .4, 3.9, 1.9, .7, -7.6, '#67655f', '#d9b65c', .4); b.move(k, .12, (-3.5, .8, -44)); b.box((-14, 0, -52), (8, .8, -42.5), h('#a49d8f'), 'xXYZ')
     for x, w, fl, c in ((-27, 9., 2, '#d9cdb4'), (25, 9., 1, '#b9d3c6'), (13.5, 7., 1, '#e6cf98')): k = len(b.v); lane(E, b, w, fl, c, r, top=1, low=True); b.move(k, 0, (x, 0, -36))
-    back.ridge(b, -66, 66, -76, 17., [h('#55805a'), h('#487350'), h('#6a9463')], r, 21, .44); back.turn(b, F, kf); return b
+    back.slope(b, -68, 68, -78, 17., [h('#55805a'), h('#487350'), h('#6a9463')], 21, peaks=((.42, .22, 1.), (.68, .17, .80), (.10, .20, .62), (.94, .16, .50)), low=.30); r.random(9 * 21); back.turn(b, F, kf); return b          # the hill has its own dice; the numbers the old one took are thrown away, so that nobody in the crowd changes places
 
 def build(E):
     h = E.hexc; r = np.random.default_rng(71); q = np.random.default_rng(72); th = dict(sun=E.SUN, light=np.array([1.16, 1.03, .81]), shade=np.array([.56, .59, .72]), haze=h('#aab4c2'), haze_d=120, haze_k=.42, glow=0., shutters=[h('#2f5c48')], arcade=[(.98, .74, .40)])
@@ -195,13 +195,13 @@ def build(E):
     flatq(m, 20, 60, 0, .01, -60, h('#6d7074')); m.quad((17.6, .0, 34), (25.0, .0, 34), (25.0, .0, -12.5), (17.6, .0, -12.5), h('#75746f')); [m.quad((21.2, .012, z + 2.0), (21.4, .012, z + 2.0), (21.4, .012, z), (21.2, .012, z), h('#e3dfd2')) for z in np.arange(-10, 28, 4.6)]
     for x0, x1 in ((17.4, 17.6), (25.0, 25.2)): m.box((x0, -.02, -12.5), (x1, .12, 34), h('#c9c4b7'), 'xXYZ')
     for z, one in ((-7.4, lambda: cottage(E, m, '#f0dcb0', 8.0, 3.6, r, 3, '#6a5f5c', '#8a4638')), (1.6, lambda: lane(E, m, 8., 1, '#c9dccb', r, top=2, low=True)), (10.6, lambda: lane(E, m, 7.6, 1, '#ecc6ac', r, top=1, low=True)), (19.6, lambda: cottage(E, m, '#e9e2d0', 8.0, 3.7, r)), (28.6, lambda: lane(E, m, 8., 1, '#ead59a', r, top=1, low=True))): put(E, m, V, (29.5, 0, z), -L, one)
-    for x, z, H, R in ((34, -15.5, 6.2, 3.0), (27.4, 24.4, 6.2, 3.0), (27.0, 33.0, 6.4, 3.2), (38, 36, 7.0, 3.6)): back.tree(m, x, z, H, R, [h('#4c8146'), h('#437543'), h('#6a9a52')], r, h('#6b5647'))
+    for x, z, H, R in ((34, -15.5, 6.2, 3.0), (27.4, 24.4, 6.2, 3.0), (27.0, 33.0, 6.4, 3.2), (38, 36, 7.0, 3.6)): back.round_tree(m, x, z, H, R, [h('#4c8146'), h('#437543'), h('#6a9a52')], r, h('#6b5647'))
     for i, (x, z, H, R) in enumerate(((15.4, -8.6, 7.0, 3.3), (15.9, 4.2, 7.4, 3.5), (26.8, 6.4, 7.0, 3.2))): k = len(V.v); banyan(E, V, x, z, H, R, r, .7); V.tag(k, E.TREE, i * .37, lambda v: v[:, 1] / 9, (x, 0, z))
     for i, (z, c) in enumerate(((-2.4, '#3f7f7a'), (-1.2, '#c9c3b4'), (9.8, '#b8473a'))): k = len(m.v); E.scooter(m, 0, 0, L + .25, h(c)); m.move(k, 0, (16.6, 0, z))
     # ------ to the left: a garden behind the wire, a shed, the wall of the shore
     for j in range(3): k = len(m.v); pots(E, m, [x + r.normal(0, .16) for x in np.arange(-7.5 + .3 * j, 7.5, 1.15)], 0, r, 1.35); m.move(k, L, (-14.6 - j * 1.8, 0, 3.5))
     for x, z, H in ((-19.4, -3.6, 3.4), (-20.6, -1.9, 2.9), (-20.2, 6.4, 3.6), (-19.2, 8.3, 3.0), (-21.4, 12.6, 3.3), (-17.6, -8.4, 3.0)): banana(E, m, x, z, H, r)
-    for i, (x, z, H, R) in enumerate(((-22.5, -6.5, 5.4, 2.5), (-21.5, 9.5, 6.0, 2.8))): back.tree(m, x, z, H, R, [h('#4c8146'), h('#437543'), h('#6a9a52')], r, h('#6b5647'))
+    for i, (x, z, H, R) in enumerate(((-22.5, -6.5, 5.4, 2.5), (-21.5, 9.5, 6.0, 2.8))): back.round_tree(m, x, z, H, R, [h('#4c8146'), h('#437543'), h('#6a9a52')], r, h('#6b5647'))
     k = len(m.v); m.box((-2.2, 0, -3), (2.2, 2.4, 0), h('#8fa6a0'), 'xXZ'); m.quad((-2.5, 2.35, .5), (2.5, 2.35, .5), (2.5, 2.9, -3.3), (-2.5, 2.9, -3.3), h('#8a5a45')); flatq(m, -.5, .5, 0, 2.0, .02, h('#5b4a40')); m.move(k, L, (-22.5, 0, 2.0))
     # ------ round the court: zinc posts and wire, planks to sit on, two lamps
     for yaw, off, l, H in ((L, (-9.9, 0, 12.4), 16.4, 4.6), (-L, (9.9, 0, -4.0), 16.4, 4.6), (0, (-9.9, 0, -4.0), 19.8, 3.0)): k, kf = len(m.v), len(F.v); cage(E, m, F, l, H); m.move(k, yaw, off); F.move(kf, yaw, off)

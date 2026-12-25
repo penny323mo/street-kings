@@ -133,14 +133,17 @@ def behind(E, m, F, th, r):
     """What a player sees with his back to the hoop: the cage, trees of the roundabout, the Science Center at the water's side, the Friendship Bridge, the Cultural Centre with its rising roof."""
     h = E.hexc; b = back.mesh(E, th); kf = len(F.v); G = [h('#4f8a48'), h('#437a43'), h('#649a52')]
     k, q = len(b.v), len(F.v); cage(E, b, F, 34., 4.6); b.move(k, 0, (-17, 0, -20.2)); F.move(q, 0, (-17, 0, -20.2))
-    for i, (x, z, H, R) in enumerate(((-20, -25.5, 6.2, 2.9), (-12.5, -27, 5.0, 2.5), (-4.0, -26.5, 5.6, 2.7), (4.0, -28, 4.6, 2.3), (9.6, -26, 4.2, 2.1))): back.tree(b, x, z, H, R, G, r, h('#6d5a4a'))
+    for i, (x, z, H, R) in enumerate(((-20, -25.5, 6.2, 2.9), (-12.5, -27, 5.0, 2.5), (-4.0, -26.5, 5.6, 2.7), (4.0, -28, 4.6, 2.3), (9.6, -26, 4.2, 2.1))): back.round_tree(b, x, z, H, R, G, r, h('#6d5a4a'))
     k = len(b.v); science_center(E, b); b.move(k, 0, (27, 0, -48)); k = len(b.v); old = np.linspace(8, 90, 24); [b.box((x, 2.6 + 1.8 * np.exp(-((x - 60) / 14) ** 2), -92), (x + 3.7, 3.3 + 1.8 * np.exp(-((x - 60) / 14) ** 2), -90), h('#e2e4e0'), 'YZ') for x in old]; [b.box((x, -1.4, -91.6), (x + .5, 2.7 + 1.8 * np.exp(-((x - 60) / 14) ** 2), -90.6), h('#c9ccc8'), 'xZ') for x in old]; mist(b, k, .35, h('#c4dcea'))
     k = len(b.v); C = h('#ecdcb9')                                          # the Cultural Centre: plain stone in courses with long slits, a white hall before it, a roof that climbs like a ski jump
     with b.of(PLASTER): b.box((-15, 0, -10), (13, 6.6, 0), C, 'xXYZ'); b.box((-15, 6.6, -10), (2, 8.2, -.4), C * .97, 'xXYZ')
     [flatq(b, x, x + 7, y, y + .35, .04, h('#5b6468')) for x, y in ((-3, 5.4), (0, 4.6), (-9, 7.2))]; [flatq(b, -15, 13 if y < 6.6 else 2, y, y + .06, .03, C * .80) for y in np.arange(3.0, 8.0, .8)]; b.box((-13, 0, 0), (11, 2.7, 3.4), h('#f3f1ea'), 'xXYZ'); [flatq(b, x, x + 2.6, .5, 2.1, 3.43, h('#5f7f8c')) for x in np.arange(-12.4, 9, 3.3)]; t = np.linspace(0, 1, 11); X, Y = 16 - 36 * t, 7.0 + 6.6 * t ** 2.2
     for s, dy in ((1, .5), (-1, 0.)): b.sheet([[(x, y + dy, z) for x, y in zip(X, Y)] for z in (-9, 1.6)], [[(.25 * s, s, 0)] * 11] * 2, h('#e9ebe8') * (1 if s > 0 else .7))
     b.sheet([[(x, y + d, 1.6) for x, y in zip(X, Y)] for d in (0, .5)], [[(0, 0, 1.)] * 11] * 2, h('#f1f2ef')); b.move(k, .35, (-23, 0, -42))
-    for i in range(26): x = -48 + i * 3.9; g = r.uniform(1.8, 2.8); b.blob((x, 1.2, -60 - 4 * (i % 2)), (g * 1.3, g, g), G[i % 3] * r.uniform(.85, 1.1), i, 7, 4)
+    q = np.random.default_rng(17)                                           # the shrubs: the back row as it always stood, and a lower one before the plain green strip
+    with b.of(LEAVES):
+        for i in range(26): x = -48 + i * 3.9; g = r.uniform(1.8, 2.8); back.lump(b, (x, 1.2, -60 - 4 * (i % 2)), (g * 1.3, g, g), G[i % 3] * r.uniform(.85, 1.1) * 1.08, (-x, 64), i, 6, 5, .66, 6., -.8)
+        for i in range(17): x = -50 + i * 3.7 + q.uniform(-.6, .6); g = q.uniform(1.7, 2.3); back.lump(b, (x, -1.5, -57.5 - q.uniform(0, 1.2)), (g * 1.4, g, g), G[(i + 1) % 3] * q.uniform(.92, 1.08), (-x, 61), 60 + i, 5, 4, .62, 6., -.6)
     for x, w, fl, kind in ((-46, 26, 17, 'slate'), (-36, 24, 22, 'white'), (-8, 24, 18, 'white'), (0, 26, 15, 'pink')): k = len(b.v); house(E, b, float(w), fl, kind, r); scale(b, k, .24); b.move(k, 0, (x, 0, -76)); mist(b, k, .16, h('#c9dcea'))
     flatq(b, -60, 14, -8, 3.6, -66, G[1] * .7); back.turn(b, F, kf); return b
 def people(E, C, S, r):                                                    # folk.py writes the picture of the neighbours again, but it belongs to all courts: it is put back byte for byte, after a look that it is still theirs
@@ -170,7 +173,7 @@ def build(E):
     # ------ on land to the right: lawn and flowers, the avenue with its trees, the footbridge and its slab, the white sails of the skating rink
     with m.of(LEAVES): m.quad((5.5, .0, -16.5), (26, .0, -16.5), (26, .0, -23.5), (5.5, .0, -23.5), h('#86a75a')); m.quad((14.4, .0, 14), (20, .0, 14), (20, .0, -14), (14.4, .0, -14), h('#86a75a'))
     flatq(m, 20, 70, 0, .01, -60, h('#6d7074')); m.quad((20.6, .0, 30), (31, .0, 30), (31, .0, -62), (20.6, .0, -62), h('#74777b')); [m.quad((25.7, .012, z + 2.2), (25.95, .012, z + 2.2), (25.95, .012, z), (25.7, .012, z), h('#e9e7de')) for z in np.arange(-58, 26, 5.)]
-    for x, z, H, R in ((14.6, -26, 4.8, 2.4), (17.8, -34, 5.2, 2.6), (12.6, -40, 4.4, 2.2), (17.0, -46, 5.0, 2.5), (22.4, -28, 5.4, 2.6), (33.4, -14, 5.0, 2.5), (34.0, -4, 4.6, 2.4), (33.4, 6, 5.2, 2.6), (34.0, 16, 4.8, 2.4), (33.4, 26, 5.0, 2.5), (17.4, 13.6, 4.8, 2.4)): back.tree(m, x, z, H, R, G, r, h('#6d5a4a'))
+    for x, z, H, R in ((14.6, -26, 4.8, 2.4), (17.8, -34, 5.2, 2.6), (12.6, -40, 4.4, 2.2), (17.0, -46, 5.0, 2.5), (22.4, -28, 5.4, 2.6), (33.4, -14, 5.0, 2.5), (34.0, -4, 4.6, 2.4), (33.4, 6, 5.2, 2.6), (34.0, 16, 4.8, 2.4), (33.4, 26, 5.0, 2.5), (17.4, 13.6, 4.8, 2.4)): back.round_tree(m, x, z, H, R, G, r, h('#6d5a4a'))
     with m.of(LEAVES): m.rbox((31.4, 0, -20), (32.3, .8, 34), h('#93ad4e'), .2, 2, h('#a5bd5c'), lip=.1)          # the clipped hedge of the avenue
     with m.of(PLASTER): m.box((9.4, 0, -15.6), (11.0, 4.5, -15.0), h('#b3aca0'), 'xXYZ', ao=.12)
     footbridge(E, m, (3.6, .12, -12.6), (24.5, 5.3, -14.6)); m.box((16.2, 0, -14.4), (17.0, 3.1, -13.6), h('#a79f92'), 'xXZ')

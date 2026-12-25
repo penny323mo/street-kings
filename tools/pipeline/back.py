@@ -1,6 +1,7 @@
 """The fourth side of the three courts (CR-033): what a player has in front of him when he turns his back to the hoop. Seen in close-ups, replays and the winner's shot.
 A surface of its own: the match camera has all of it behind it, so nothing of it is drawn in play. Built as if it stood in front (towards -z) and turned at the end, so light and haze are right."""
-import numpy as np
+import os, numpy as np
+import env_themes                                                             # first: the places import each other through it
 from tapseac import flatq, flats, shed, coping, low_wall, net, ground, crown, tank, stairhouse, roof, window, PLASTER, LEAVES
 from guia import lighthouse, scale
 def mesh(E, th): t = dict(th); s = th['sun']; t['sun'] = np.array([-s[0], s[1], -s[2]]); t['shade'] = np.minimum(th['shade'] * 1.25, 1.); return E.Mesh(t)
@@ -15,6 +16,36 @@ def ridge(m, x0, x1, z, top, cols, r, n, peak=.5):                           # a
     for j in range(3):
         for i in range(n): u = (i + .5 * (j % 2) + r.uniform(-.2, .2)) / n; y = top * max(.10, 1 - abs((u - peak) / max(peak, 1 - peak)) ** 1.8) * (1, .68, .36)[j]; g = (x1 - x0) / n * r.uniform(.72, .98); m.blob((x0 + (x1 - x0) * u, y - g * .35, z + j * 5.0), (g, g * (.62, .62, 1.15)[j], g * .7), cols[(i + j) % len(cols)] * (1.06, .92, .80)[j] * r.uniform(.94, 1.06), i + j * 31, 8, 4)
     m.quad((x0, 0, z + 9), (x1, 0, z + 9), (x1, top * .35, z + 3), (x0, top * .35, z + 3), cols[0] * .78); m.mat = 0
+def lump(m, c, e, col, face, seed=0, n=5, k=5, foot=.45, tile=11., lo=-.30, hi=1.95):
+    """One round crown as somebody sees it who stands where face looks to: the front half of an egg with its own normals. Few steps across, more from foot to top: only the outline shows them. The light is painted on it, soft, dark at its foot where the next crown stands before it."""
+    g = np.random.default_rng(seed); p = g.uniform(0, 6.28, 3); c, e, col = (np.asarray(q, 'f8') for q in (c, e, col)); f = np.array([face[0], 0, face[1]], 'f8'); f /= np.linalg.norm(f); s = np.array([f[2], 0, -f[0]]); t = m.th
+    A, B = np.meshgrid(np.linspace(-1.72, 1.72, n + 1), np.linspace(lo, hi, k + 1)); d = (np.cos(B) * np.cos(A))[..., None] * f + (np.cos(B) * np.sin(A))[..., None] * s + np.sin(B)[..., None] * [0, 1., 0]
+    w = 1 + .055 * np.sin(3 * A + p[0]) * np.cos(B) + .045 * np.sin(4 * A + 2 * B + p[1]); V = c + (d @ np.stack([f, [0, 1., 0], s], 1)) * [e[2], e[1], e[0]] * w[..., None] @ np.stack([f, [0, 1., 0], s]); v = V.reshape(-1, 3); N = d.reshape(-1, 3)
+    soft = lambda x: (lambda u: u * u * (3 - 2 * u))(np.clip(x, 0, 1)); l = soft((N @ t['sun'] + .45) / 1.35)[:, None]; up = soft((v[:, 1:2] - c[1] + e[1] * .30) / (e[1] * 1.15)); C = col * (t['shade'] * (.80 + .20 * up) * (1 - l) + t['light'] * l) * (foot + (1.04 - foot) * up)
+    q = np.clip((-v[:, 2:3] - 12) / t['haze_d'], 0, 1) * t['haze_k']; C = C * (1 - q) + t['haze'] * q; I = [[j * (n + 1) + i, j * (n + 1) + i + 1, (j + 1) * (n + 1) + i + 1] for j in range(k) for i in range(n)] + [[j * (n + 1) + i, (j + 1) * (n + 1) + i + 1, (j + 1) * (n + 1) + i] for j in range(k) for i in range(n)]; I = np.array(I)
+    if (np.cross(v[I[:, 1]] - v[I[:, 0]], v[I[:, 2]] - v[I[:, 0]]) * N[I].mean(1)).sum() > 0: I = I[:, ::-1]
+    m.tri(v, N, I, C, np.c_[v @ s, -v[:, 1]] / tile + p[2], lit=False)
+def slope(m, x0, x1, z, top, cols, seed, rows=6, w=4.0, peaks=((.44, .30, 1.),), low=.10, deep=3.8):
+    """A wooded hill of round crowns in rows, one before the other, on a dark body that closes every gap: broad summits, folds that run down it, paler ridges between them. peaks: (where, how wide, how high) from 0 to 1. The far rows are bluer, the near ones larger and deeper in colour. It has its own dice, so nothing else of the place moves."""
+    r = np.random.default_rng(seed); H = lambda u: np.maximum(low, np.max([h * np.exp(-np.abs((u - c) / b) ** 2.4) for c, b, h in peaks], 0)) + .030 * np.sin(u * 21 + 1) + .016 * np.sin(u * 47); L = x1 - x0; cool = m.th['haze']; fall = lambda q: 1 - .82 * q ** .9; F = lambda u, q: .5 + .5 * np.cos(u * 25 + 9.5 * q * np.where(u > .5, .6, -.6) + 1.)
+    U = np.linspace(0, 1, 29); Q = np.linspace(0, 1, 4); V = np.array([[(x0 + L * u, top * H(u) * fall(q) - w * .02, z + q * deep * (rows - 1) - 1.6) for u in U] for q in Q]); a = np.clip((-V[..., 2:3] - 12) / m.th['haze_d'], 0, 1) * m.th['haze_k']
+    m.mat = LEAVES; body = cols[1] * m.th['shade'] * .62; I = [[q * 29 + i, q * 29 + i + 1, (q + 1) * 29 + i + 1] for q in range(3) for i in range(28)] + [[q * 29 + i, (q + 1) * 29 + i + 1, (q + 1) * 29 + i] for q in range(3) for i in range(28)]
+    I = np.array(I); P = V.reshape(-1, 3); I = I[:, ::-1] if np.cross(P[I[0, 1]] - P[I[0, 0]], P[I[0, 2]] - P[I[0, 0]]) @ [0, .5, .87] > 0 else I; m.tri(P, np.tile([0, .5, .87], (116, 1)), I, (body * (1 - a) + cool * a).reshape(-1, 3), P[:, :2] * [1, -1] / 11., lit=False); e = z + deep * (rows - 1) - 1.4; flatq(m, x0 * e / z, x1 * e / z, -9., 3.4, e, body, lit=False)
+    for j in range(rows):
+        q = j / max(1, rows - 1); g = w * (.84 + .40 * q); c_ = int(L / (g * 1.46))
+        for i in range(c_ + 1):
+            u = (i + .5 * (j % 2) + r.uniform(-.24, .24)) / c_; k = r.choice([.72, 1., 1.12, 1.42]) * r.uniform(.92, 1.08); y = float(top * H(u) * fall(q) * (1 + r.uniform(-.05, .05))); fold = float(F(u, q)); x = x0 + L * u; zz = z + j * deep - (1 - fold) * 1.8
+            c = cols[int(r.integers(len(cols)))] * (.74 + .38 * fold) * (1.05 - .20 * q) * r.uniform(.95, 1.05); c = c * (1 - .16 * (1 - q)) + cool * .16 * (1 - q); lump(m, (x, y - g * .30, zz), (g * k, g * (.40 + .36 * k) * r.uniform(.90, 1.10), g * .8), c, (-x, 4 - zz), seed * 100 + j * 40 + i)
+    m.mat = 0
+def round_tree(m, x, z, H, R, cols, r, trunk):                               # tree() with crowns that are round and softly lit; the same dice as tree(), so nothing else moves
+    P = [(0, .40), (.06, .29), (.22, .23), (.55, .16)]; [m.cyl((x + .27 * a, H * a, z), (x + .27 * b, H * b, z), g, o, trunk, 7) for (a, g), (b, o) in zip(P, P[1:])]
+    for s in (-1, 1): m.cyl((x + .12, H * .42, z), (x + s * R * .28, H * .60, z), .12, .09, trunk, 5); m.cyl((x + s * R * .28, H * .60, z), (x + s * R * .5, H * .78, z), .09, .05, trunk, 5)
+    for i in range(6):
+        a = i * 2.4; q = 0 if i == 0 else R * .55; p = (x + np.cos(a) * q, H * (.80 + .10 * (i % 3)), z + np.sin(a) * q * .7); g = R * .56; c = cols[i % len(cols)] * r.uniform(.95, 1.10); k = len(m.v); crown(m, p, g, c, r, 16); s = int(p[0] * 7) % 97 + i
+        for l in (m.v, m.n, m.c, m.uv, m.i, m.m): del l[k]                    # the core of crown() has flat sides: a lump takes its place
+        d = m.k; m.k = sum(len(v) for v in m.v); 
+        for l in range(k, len(m.i)): m.i[l] = m.i[l] - (d - m.k)
+        with m.of(LEAVES): lump(m, p, (g * 1.12, g * .62, g * .90), c * 1.06, (-p[0], 4 - p[2]), s, 7, 6, .56, 3.2, -1.25, 1.9)
 def penha(E, m, x, y, z):                                                    # the chapel on Penha Hill, lit from below at night
     h = E.hexc; W, S, D = h('#efe3c4'), h('#c9b88f'), h('#2b2a33'); k = len(m.v); L = dict(lit=False)
     m.box((-3.0, 0, -7), (3.0, 4.6, 0), W * .92, 'xXZ', **L); m.tri([(-3.0, 4.6, 0), (3.0, 4.6, 0), (0, 6.6, 0)], [[0, 0, 1]] * 3, [[0, 1, 2]], W * .96, lit=False); [m.quad(*[(s * v[0], v[1], v[2]) for v in ((3.2, 4.5, .2), (3.2, 4.5, -7), (0, 6.8, -7), (0, 6.8, .2))][::s], h('#5d5560'), **L) for s in (1, -1)]
@@ -38,14 +69,14 @@ def harbor(E, m, F, th, r):
     """Sai Van from the water's side: the lamps of the promenade, houses with a few lights on, and Penha Hill with the chapel on it."""
     h = E.hexc; b = mesh(E, th); kf = len(F.v); G = [h('#2f5a4a'), h('#274d43'), h('#3a6a52')]
     k, q = net(E, b, F, 34., .12, 4.4); b.move(k, 0, (-17, 0, -20.)); F.move(q, 0, (-17, 0, -20.))
-    for i, x in enumerate((-19., -12.5, 12., 18.5)): tree(b, x, -24.2 - .6 * (i % 2), (6.0, 4.6, 4.4, 5.8)[i], (2.8, 2.2, 2.2, 2.8)[i], G, r, h('#5a4a44'))
+    for i, x in enumerate((-19., -12.5, 12., 18.5)): round_tree(b, x, -24.2 - .6 * (i % 2), (6.0, 4.6, 4.4, 5.8)[i], (2.8, 2.2, 2.2, 2.8)[i], G, r, h('#5a4a44'))
     for x in (-9., .4, 9.4): b.cyl((x, 0, -21.6), (x, 3.7, -21.6), .06, .05, h('#39424a'), 6); b.cyl((x, 3.66, -21.6), (x, 3.86, -21.6), .12, .42, h('#ffe7b0'), 8, lit=False)
     b.mat = PLASTER
     for x, w, H in ((-36, 11, 14.), (-24.5, 10, 9.), (24, 11, 9.5), (37, 12, 15.)):
         c = h('#6c6f86') * r.uniform(.9, 1.1); b.rbox((x - w / 2, 0, -46), (x + w / 2, H, -38), c, .60, 5); O = b.outline(x - w / 2, x + w / 2, -46, -38, .60, 4); b.rbox((x - w / 2 - .2, H, -46), (x + w / 2 + .2, H + .5, -37.8), c * .85, .75, 5, lip=.12); b.rbox((x - 1.6, H + .5, -43), (x + 1.4, H + 2.6, -39.5), c * .92, .45, 4, lip=.15)
         for y in np.arange(1.6, H - 1.6, 2.8): b.band(O, y - .56, [(0, -.07), (.13, -.03), (.13, .04), (0, .07)], c * 1.12); [b.box((a - .62, y - .1, -38), (a + .62, y + 1.5, -37.97), c * .70, 'Z') for a in np.arange(x - w / 2 + 1.2, x + w / 2 - .6, 2.0)]; [flatq(b, a - .55, a + .55, y, y + 1.4, -37.95, h('#ffd58c') if r.random() < .34 else h('#2f3a55'), lit=False) for a in np.arange(x - w / 2 + 1.2, x + w / 2 - .6, 2.0)]
-    ridge(b, -60, 60, -74, 9.4, [h('#29584c'), h('#214a45'), h('#336654')], r, 26, .46); k = len(b.v); penha(E, b, 0, 0, 0); scale(b, k, .72); b.move(k, 0, (-3.5, 8.2, -68.))
-    for i in range(9): x = -30 + i * 7.4; b.blob((x, 3.0 + 3.0 * max(0, 1 - abs(x + 5) / 34) + (i % 2), -61.5), (.22, .22, .22), h('#ffd88a'), 0, 5, 3)
+    slope(b, -62, 62, -74, 9.6, [h('#29584c'), h('#214a45'), h('#336654')], 26, rows=4, w=3.8, deep=3.4, peaks=((.46, .24, 1.), (.76, .16, .72), (.14, .18, .66)), low=.34); k = len(b.v); penha(E, b, 0, 0, 0); scale(b, k, .72); b.move(k, 0, (-3.5, 8.2, -68.))
+    for i in range(9): x = -30 + i * 7.4; b.blob((x, 3.0 + 3.0 * max(0, 1 - abs(x + 5) / 34) + (i % 2), -58.6), (.22, .22, .22), h('#ffd88a'), 0, 5, 3)
     turn(b, F, kf); return b
 def rooftop(E, m, F, th, r):
     """The other half of the roof: its parapet, the water tanks, and the walk-ups that go down towards the harbour."""
@@ -62,3 +93,25 @@ def rooftop(E, m, F, th, r):
         a = -1.12 + i * .16; d = 80 + 6 * (i % 3); x, z = np.sin(a) * d, -np.cos(a) * d; w = r.uniform(8, 11); H = r.uniform(8, 22);          # inside the sphere of the sky (110 m), or it cuts them
         c = h(['#dfd2bf', '#d5c3b6', '#c9d2d4', '#d2cddb'][i % 4]); b.mat = PLASTER; k = len(b.v); E.tower(b, 0, -4, w, 8, H + 6, c, r, .03); b.move(k, -a * .6, (x, -6, z)); b.box((x - 3.5, -26, z - 6), (x + 3.5, -5.9, z - 2), c * .8, 'xXZ')
     turn(b, F, kf); return b
+# --------------------------------------------------------------- only the fourth side of a court that is built already (back.sh)
+# The people of the oldest courts were drawn before the players got new shoes; folk.py cannot draw them like that any more. So their files stay as they are and only the surface "back" is exchanged.
+SIZE = dict(v=('nv', 12), n=('nv', 12), uv=('nv', 8), uv2=('nv', 8), x=('nv', 0), c=('nv', 4), i=('ni', 4), lo=('nlo', 4))
+def parts(H, b): return {s: {a: bytes(b[q[a]:q[a] + q[k] * (w or 4 * q['xw'])]) for a, (k, w) in SIZE.items() if a in q} for s, q in H['surfaces'].items()}
+def whole(H, P):
+    b = bytearray()
+    for s, q in H['surfaces'].items():
+        for a, d in P[s].items(): q[a] = len(b); b += d
+    return H, bytes(b)
+def swap(E, id_, new):                                                      # the file of the court with the back of new = (H, b)
+    p = E.G + f'env/{id_}.stg'; H, b = E.load(p); P = parts(H, b); P['back'] = parts(*new)['back']; H['surfaces']['back'] = dict(new[0]['surfaces']['back']); E.save(p, *whole(H, P))
+def fresh(E, id_, mod, tmp):                                                # the generator without its people; what it writes is kept
+    import types; from PIL import Image; got = {}; was = E.write, E.crowd
+    def nobody(C, S, r): C.quad((0, 0, 0), (1, 0, 0), (1, 1, 0), (0, 1, 0), (1, 1, 1)); C.spots = []
+    E.crowd = nobody; E.write = lambda i, surf, *a, **k: got.update(surf)
+    try: mod.build(E)
+    finally: E.write, E.crowd = was
+    t = os.path.relpath(tmp, E.G + 'env'); E.write(t, dict(back=got['back']), types.SimpleNamespace(im=Image.new('RGBA', (1, 1)))); return E.load(tmp + '.stg')
+if __name__ == '__main__':                                                  # back.py raw <court> <keep>, then cull.gd and env.py cull, then back.py join <court> <keep>
+    import sys, shutil, importlib, env as E; do, id_, keep = sys.argv[1:4]; f = E.G + f'env/{id_}.stg'
+    if do == 'raw': shutil.copy(f, keep); swap(E, id_, fresh(E, id_, importlib.import_module(dict(macau='tapseac', harbor='saivan', rooftop='guia')[id_]), keep + '_back'))
+    else: new = E.load(f); shutil.copy(keep, f); was = E.load(f)[0]['surfaces']['back']['ni'] // 3; swap(E, id_, new); print(id_, 'back', was, '->', new[0]['surfaces']['back']['ni'] // 3, 'triangles,', os.path.getsize(f) // 1024, 'KB')
