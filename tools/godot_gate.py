@@ -11,7 +11,7 @@ SLOTS = 4
 DAYS = ((2026, 12, 26), (2026, 12, 27), (2026, 12, 28))      # each from 15:00 to 06:00 of the next morning, Macau time
 CAP = 600                                                    # seconds of processor time, in the protected hours
 HEAVY = {'sim_run.gd', 'balance.gd', 'accept_ai.gd', 'accept_sim.gd', 'open_looks.gd', 'repro.gd', 'world_weight.gd', 'world_horizon.gd', 'weight.gd', 'fb_human.gd', 'fb_load.gd', 'fb_accept.gd',
-         'digest.gd', 'ladder.gd', 'foot.gd', 'ladm.gd', 'lada.gd', 'tp.gd', 'td.gd', 'gl.gd', 'ultb.gd'}          # the second line: batches the agents keep outside the repository
+         'digest.gd', 'ladder.gd', 'foot.gd', 'ladm.gd', 'lada.gd', 'tp.gd', 'td.gd', 'gl.gd', 'ultb.gd', 'fact.gd', 'who.gd'}          # the second line: batches the agents keep outside the repository
 MANY = 20                                                    # a run that is asked for more matches, rounds or tries than this is a batch, whatever its name
 
 
