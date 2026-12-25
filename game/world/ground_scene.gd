@@ -8,7 +8,7 @@ var wait := 0.0
 func build(s: Stage, place: String) -> StreetScene:
 	stage = s; var P := Street.plan_of(place); var walls: Material = s.back.material_override; var night: bool = _look().stars > 0.0
 	var b := _add(_without(s.back.mesh, P.get("drop", [])), walls); s.back.mesh = null; b.name = "Fourth"          # the match takes this side away for its camera
-	people = s.crowd_mat; Thin.put(people, people.shader.resource_path.ends_with("crowd.gdshader")); if s.people != null: _folk(_fewer(s)); s.people.mesh = null; s.people = null; s.crowd_ix = PackedInt32Array()
+	people = s.crowd_mat; Thin.put(people, people.shader.resource_path.ends_with("crowd.gdshader")); _named(P.get("folk", {})); if s.people != null: _folk(_fewer(s)); s.people.mesh = null; s.people = null; s.crowd_ix = PackedInt32Array()
 	var fe := ShaderMaterial.new(); fe.shader = load("res://world/shaders/fence.gdshader"); fe.set_shader_parameter("chain", Stage.chain()); fe.set_shader_parameter("net", _look().get("net", 0.4) if not s is FbStage else 0.4)
 	for c in s.get_children(): if c is MeshInstance3D and c.material_override is StandardMaterial3D and (c.material_override as StandardMaterial3D).transparency == BaseMaterial3D.TRANSPARENCY_ALPHA: c.material_override = fe          # a net right before the lens is only a grey bar
 	var sg := StandardMaterial3D.new(); sg.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; sg.albedo_texture = load(DIR + "ground_signs.jpg"); if night: sg.albedo_color = Color(NIGHT, NIGHT, NIGHT)
@@ -52,6 +52,13 @@ static func _without(m: ArrayMesh, boxes: Array) -> ArrayMesh:
 	for i in range(0, ix.size(), 3): var c := (v[ix[i]] + v[ix[i + 1]] + v[ix[i + 2]]) / 3.0; if not R.any(func(r: Rect2) -> bool: return r.has_point(Vector2(c.x, c.z))): keep.append_array(ix.slice(i, i + 3))
 	return WorldLod.cut(a, keep)
 func _look() -> Dictionary: return FbStage.PITCHES[FbStage.here] if stage is FbStage else Stage.COURTS[Stage.now]
+## Who has a name here: out of the crowd of the match, or one of the four of Tap Seac in other clothes. They stand in the list of all who are in the way (feet()) like everybody else.
+func _named(F: Dictionary) -> void:
+	var want := {}; for k: String in F: if F[k].has("crowd"): want[Folk.number(int(F[k].crowd))] = k
+	if not want.is_empty():
+		var a := stage.fine.surface_get_arrays(0); var L := Folk.sort(a, a[Mesh.ARRAY_INDEX], want); a[Mesh.ARRAY_INDEX] = L[""]; var rest := ArrayMesh.new(); rest.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a, [], {}, WorldLod._how(a)); stage.fine = rest; if not stage.crowd_ix.is_empty(): stage.crowd_ix = Folk.sort(a, stage.crowd_ix, want)[""]
+		for k: String in want.values(): var i := int(F[k].crowd); var p := _v(stage.spots[i]); Folk.stand(self, k, Folk.alone(a, L[k], Vector3(p.x, 0, p.z)), F[k].at); stage.spots[i] = Vector3(F[k].at[0], 1.6, F[k].at[1])
+	for k: String in F: if F[k].has("body"): Folk.stand(self, k, Folk.dress(F[k].body, F[k], locals.size() + 1), F[k].at, F[k].body == "uncle"); stage.spots.append(Vector3(F[k].at[0], 1.6, F[k].at[1]))
 ## Nobody plays: the simple bodies are enough, close by there are the players.
 func _fewer(s: Stage) -> ArrayMesh:
 	if s.crowd_ix.is_empty(): return s.fine
@@ -67,5 +74,5 @@ func bring(place: String) -> void:
 	var P := Street.plan_of(place); if not P.has("lane"): return
 	bus = StreetBus.make((get_node("Fourth") as MeshInstance3D).material_override, NIGHT if _look().stars > 0.0 else 1.0); add_child(bus); bus.position = Vector3(P.lane[0], 0.0, P.lane[1]); bus.face(P.lane[2]); wait = 0.7
 func step(dt: float, who: Vector2, _v2: float, _street: Street) -> void:
-	if toy != null: toy.visible = who.distance_to(Vector2(toy.p.x, toy.p.z)) < 40.0; toy.show_(dt)
+	_neighbours(dt, who); if toy != null: toy.visible = who.distance_to(Vector2(toy.p.x, toy.p.z)) < 40.0; toy.show_(dt)
 	if bus != null: wait -= dt; if wait < 0.0 and not bus.leave(dt): bus.queue_free(); bus = null
