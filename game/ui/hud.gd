@@ -11,6 +11,7 @@ var names := ["", ""]                      # set by Main in the current language
 var bump := [0.0, 0.0]
 var show_timing := true
 var training := false
+var field: ShootField                       # who else shoots in a contest (CR-066)
 var hint := ""
 var tip := ""                              # the free court: how to get the ball back, until it has been read
 var tip_t := 0.0
@@ -38,8 +39,12 @@ func _tag(id: int, text: String, col: Color) -> void: tags = tags.filter(func(t:
 func _on(e: Dictionary) -> void:
 	var s := run.sim; var me := run.human
 	match e.type:
+		"INSIDE": pop(Tx.s("shoot.inside"), "", Kit.RED, false, 1.1)
 		"BASKET":
 			bump[e.team] = 1.0
+			if e.has("contest"):
+				if e.gold: pop(Tx.s("shoot.gold"), "", Kit.GOLD, true, 1.1)
+				return
 			if e.has("loose"): pop(Tx.s("pop.basket"), "", Kit.TEAM[e.team]); return
 			if e.get("style", false): _tag(e.who, Tx.s("pop.style"), Kit.GOLD)
 			var sub := Tx.s("pop.scorer", [_name(e.who), e.pts]) if e.assist < 0 else Tx.s("pop.assist", [_name(e.who), e.pts, _name(e.assist)])
@@ -53,6 +58,7 @@ func _on(e: Dictionary) -> void:
 			else: pop(Tx.s("pop.swish") if e.swish else Tx.s("pop.basket"), sub, Kit.TEAM[e.team])
 		"SHOT": if e.who == me: timing = {"t": 0.0, "tc": e.tc, "ms": e.ms, "c": e.c, "far": run.sim.shot.get("d", 0.0) > 7.4, "weak": e.tc != 0 and e.get("rate", 99.0) < 65.0}
 		"BLOCK": pop(Tx.s("pop.pin") if e.get("st", "") == "pin" else Tx.s("pop.grab") if e.get("st", "") == "grab" else Tx.s("pop.block"), _name(e.who), Kit.TEAM[s.players[e.who].team], true, 1.1)
+		"PUMP": if e.who == me: _tag(me, Tx.s("tag_.fake"), Kit.TEAL)
 		"MOVE": if e.who == me and e.get("chain", 1) >= 2: _tag(me, (Tx.s("tag_.combo", [e.chain]) if not e.get("sig", false) else Tx.s("move." + PlayerSim.Act.keys()[e.act]) + "  " + Tx.s("tag_.combo", [e.chain])), Kit.GOLD)
 		"ULT": cut = {"t": 0.0, "d": 0.95 if e.who == me else 0.70, "text": Tx.s("ult." + e.kind), "sub": _name(e.who), "col": Fx.ULT_COL[e.kind]}; pops.clear()
 		"ENERGY_FULL": if e.who == me: _tag(me, Tx.s("tag_.full"), Kit.GOLD)
@@ -88,8 +94,18 @@ func _process(dt: float) -> void:
 	tags = tags.filter(func(t: Dictionary) -> bool: return t.t < 0.9)
 	for i in 2: bump[i] = maxf(0.0, bump[i] - dt * 2.0)
 	if not cut.is_empty(): cut.t += dt; if cut.t >= cut.d: cut = {}
+	_stuck(dt)
 	if not timing.is_empty(): timing.t += dt; if timing.t > 1.1: timing = {}
 	queue_redraw()
+
+## The dribble is used up and he pushes the stick: say once why his feet stay where they are.
+var stuck_t := 0.0
+func _stuck(dt: float) -> void:
+	var on := false
+	if run != null and run.human >= 0:
+		var m := run.sim; var p := m.players[run.human]; on = m.owner == p.id and m.bstate == MatchSim.B.HELD and m.dribble_used and p.act == PlayerSim.Act.NONE and p.intent.move.length() > 0.6
+		if on and stuck_t < 0.30 and stuck_t + dt >= 0.30: _tag(p.id, Tx.s("no.NO_DRIBBLE"), Kit.GREY)
+	stuck_t = stuck_t + dt if on else 0.0
 
 func _gui_or_touch(at: Vector2) -> bool: return pause_rect().grow(12).has_point(at)
 func pause_rect() -> Rect2: var s := Kit.safe(self); return Rect2(s.position, Vector2(52, 44))
@@ -115,6 +131,7 @@ func _draw() -> void:
 
 func _score() -> void:
 	var m := run.sim; var c := size.x / 2; var y := Kit.safe(self).position.y
+	if m.contest: _contest(m, c, y); return
 	if training and m.free:
 		var st: Dictionary = m.stats[0]; var b := Rect2(c - 120, y, 240, 46); Kit.panel(self, b, Color(Kit.INK, 0.88), 0.25); Kit.panel(self, Rect2(b.position, Vector2(14, 46)), Kit.TEAL, 0.25)
 		Kit.text(self, Tx.s("practice.made", [st.fgm, st.fga]), b.get_center() + Vector2(4, 0), 24, Kit.MIST, null, 1, 0, Kit.INK, 200.0)
@@ -141,6 +158,24 @@ func _score() -> void:
 	if m.use_shot_clock and m.phase == MatchSim.Phase.LIVE:
 		var sc := m.shot_clock; var hot := sc <= 4.0; var q := Rect2(c + 276, y, 56, 50); Kit.panel(self, q, Kit.RED if hot else Color(Kit.INK, 0.85), 0.25)
 		Kit.text(self, str(ceili(sc)), q.get_center(), 30 if not hot else 36, Color.WHITE, Kit.num)
+
+## A shooting contest: what is left of the time, my points, the points to beat, and what became of every ball (CR-066).
+func _contest(m: MatchSim, c: float, y: float) -> void:
+	var s := m.contest; var left := s.seconds(); var rush := s.stage == Shootout.GO and left <= 10.0; var beat := pow(fposmod(left, 1.0), 2.0) if rush and calm() == 0.0 else 0.0; var need := field.best() if field else 0
+	Kit.panel(self, Rect2(c - 242, y, 170, 50), Color(Kit.INK, 0.95), 0.25); Kit.panel(self, Rect2(c - 242, y, 20, 50), Kit.TEAL, 0.25); Kit.text(self, str(s.pts), Vector2(c - 150, y + 26), int(38 + 14 * bump[0]), Kit.GOLD if bump[0] > 0.0 else Color.WHITE, Kit.num)
+	Kit.panel(self, Rect2(c + 72, y, 170, 50), Color(Kit.INK, 0.95), 0.25); Kit.text(self, Tx.s("shoot.beat", [need]) if field and field.done() else "…", Vector2(c + 157, y + 26), 22, Kit.GOLD if s.pts < need else Kit.TEAL, null, 1, 0, Kit.INK, 140.0)
+	var k := Rect2(c - 62, y - 4, 124, 58).grow(5.0 * beat); Kit.panel(self, k, Kit.RED if rush else Kit.MIST, 0.25); Kit.text(self, clock_text(left), k.get_center(), 36, Color.WHITE if rush else Kit.INK, Kit.num)
+	Kit.panel(self, Rect2(c - 296, y + 58, 592, 32), Color(Kit.INK, 0.72), 0.18); ShootScreens.pips(self, s.got, Vector2(c, y + 74), 8.0, s.now[0] if m.owner == 0 else -1)
+	if s.stage == Shootout.READY and not run.before.is_empty():
+		var t := Shootout.WAIT - s.t; var w := minf(Kit.width(Tx.s("shoot.tip"), 21) + 60.0, Kit.safe(self).size.x); var q := Rect2(c - w / 2, y + 102, w, 44); Kit.panel(self, q, Color(Kit.INK, 0.88), 0.18); Kit.text(self, Tx.s("shoot.tip"), q.get_center(), 21, Kit.MIST, null, 1, 0, Kit.INK, w - 40.0)
+		var f := fposmod(t / 60.0, 1.0)
+		if s.hold and t <= 60: Kit.text(self, Tx.s("shoot.wait"), Vector2(c, size.y * 0.44), 40, Kit.GOLD, null, 1, 10)          # a slow machine: the others have not finished
+		else: Kit.text(self, str(ceili(t / 60.0)), Vector2(c, size.y * 0.44), int(110 + 60 * f), Kit.GOLD, Kit.num, 1, 14)
+	elif s.stage == Shootout.GO and s.t < 40: Kit.text(self, Tx.s("shoot.go"), Vector2(c, size.y * 0.42), 84, Color(Kit.GOLD, clampf((40 - s.t) / 12.0, 0.0, 1.0)), null, 1, 14, Color(Kit.INK, clampf((40 - s.t) / 12.0, 0.0, 1.0)))
+	elif s.stage == Shootout.OVER: Kit.text(self, Tx.s("shoot.pts", [s.pts]), Vector2(c, size.y * 0.42), 96, Kit.GOLD if s.pts >= need else Kit.MIST, null, 1, 14)
+	var r := s.rack(m.players[0])
+	if s.stage == Shootout.GO and r >= 0 and m.owner != 0 and m.players[0].pos.distance_to(Shootout.SPOTS[r]) > Shootout.NEAR:          # where the next balls are
+		var at := view.cam.unproject_position(Court.up(Shootout.RACKS[r], 1.55)) + Vector2(0, -8.0 * _pulse(1.6)); at = at.clamp(Vector2(40, 40), size - Vector2(40, 60)); Ink.tri(self, at + Vector2(-17, -22), at + Vector2(17, -22), at + Vector2(0, 4), Kit.INK); Ink.tri(self, at + Vector2(-12, -19), at + Vector2(12, -19), at + Vector2(0, 0), Kit.GOLD)
 
 ## The clock of the match is about to run out (CR-029 B2).
 static func last_ten(m: MatchSim) -> bool: return m.phase == MatchSim.Phase.LIVE and not m.practice and not m.overtime and m.clock <= 10.0 and m.clock > 0.0
@@ -202,11 +237,12 @@ func _in(at: Vector2, w: float, k: float) -> Vector2:
 	var s := Kit.safe(self); return Vector2(clampf(at.x, s.position.x + w * k, maxf(s.position.x + w * k, s.end.x - w * (1.0 - k))), at.y)
 
 func _meter(p: PlayerSim, ch: Vector3, k: float) -> void:
-	if not show_timing or p.act != PlayerSim.Act.SHOT or p.info.get("wait", false) or p.info.has("rel"): return
+	if not show_timing or p.act != PlayerSim.Act.SHOT or p.info.has("rel"): return
 	var c := view.cam.unproject_position(ch + Vector3(0, 1.1, 0)) + Vector2(62 * k + 30, 0); var r := 46.0 * maxf(k, 0.8); var id := float(Moves.ideal(p)); var tot := id + 11.0; var a0 := PI * 0.42; var a1 := -PI * 0.42; var f := func(t: float) -> float: return lerpf(a0, a1, clampf(t / tot, 0.0, 1.0))
 	Ink.ring(self, c - Vector2(r, 0), r, 11.0, Color(Kit.INK, 0.75), a1, a0)
 	Ink.ring(self, c - Vector2(r, 0), r, 7.0, Color(Kit.TEAL, 0.9), f.call(id + 4.0), f.call(id - 4.0)); Ink.ring(self, c - Vector2(r, 0), r, 11.0, Kit.GOLD, f.call(id + 1.5), f.call(id - 1.5))
-	var t := p.t + run.alpha(); var a: float = f.call(t); var u := Vector2(cos(a), sin(a)); draw_line(c - Vector2(r, 0) + u * (r - 10), c - Vector2(r, 0) + u * (r + 10), Color.WHITE, 4.0, true)
+	Ink.ring(self, c - Vector2(r, 0), r, 7.0, Color(Kit.MIST, 0.38), f.call(float(Moves.JUMP_T)), f.call(0.0))          # let go in here and it is a fake (CR-068)
+	var t := 0.0 if p.info.get("wait", false) else p.t + run.alpha(); var a: float = f.call(t); var u := Vector2(cos(a), sin(a)); draw_line(c - Vector2(r, 0) + u * (r - 10), c - Vector2(r, 0) + u * (r + 10), Color.WHITE, 4.0, true)
 
 ## Net close-up: a slanted frame that shoots in from the left, colour by kind of basket.
 func _close() -> void:

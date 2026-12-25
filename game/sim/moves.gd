@@ -375,7 +375,7 @@ static func _shot(m: MatchSim, p: PlayerSim) -> void:
 	var id := ideal(p)
 	var to := Court.yaw(-p.pos)
 	if not p.info.has("rel") and not p.intent.shoot:
-		if p.t < 9:                                   # quick tap: pump fake
+		if p.t < JUMP_T:                              # let go before his feet leave the floor: a pump fake (CR-068)
 			var keep := p.info; p.start(Act.PUMP); p.info["assist"] = keep.get("assist", -1); m.dribble_used = not keep.get("fresh", false); m.emit("PUMP", p.id); return      # caught, not dribbled yet: he may still drive (docs/01 section 3)
 		p.info["rel"] = maxi(p.t, 15); p.info["ms"] = (p.t - id) * 1000.0 / 60.0 + p.intent.sub_ms
 	if p.t == JUMP_T:

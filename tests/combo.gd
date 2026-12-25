@@ -11,17 +11,18 @@ func ok(c: bool, n: String, info: String) -> void:
 ## One play. Returns the ticks from the press to the gather, the lowest hips, how far below the gather, how far they rose and sank again before that, the largest change of speed in a tick, and whether he ran upright in between.
 func _play(who: int, sd: int, mv: String, close: bool, late: int) -> Dictionary:
 	var run := MatchRunner.new(); root.add_child(run); run.set_physics_process(false); run.start([Roster.LIST[who]], [Roster.LIST[(who + 1) % 6]], [3, 3], sd); run.fixed_alpha = 1.0
-	var v := MatchView.new(); root.add_child(v); v.setup(run); v.set_process(false); var m := run.sim; var its := [Intent.new(), Intent.new()]; var p := m.players[0]; var pi := PlayerInput.new(); pi.device = "touch"; pi.me = p; var clk := {"n": 0}; pi.clock = func() -> int: clk.n += 1; return clk.n * 16667          # the presses go through the real input, as a tap on the screen
+	var v := MatchView.new(); root.add_child(v); v.setup(run); v.set_process(false); var m := run.sim; var its := [Intent.new(), Intent.new()]; var p := m.players[0]; var pi := PlayerInput.new(); pi.device = "touch"; pi.me = p; var clk := {"n": 0}; pi.clock = func() -> int: clk.n += 1; return clk.n * 16667          # the presses go through the real input, as a thumb on the screen: a tap for a lay-up, held to the usual moment for a shot (CR-068)
 	var an: Animator = v.anims[0]
 	while m.phase != MatchSim.Phase.LIVE: m.step(its)
 	m.players[1].pos = Vector2(-6.8, 9.0); m.players[1].was = m.players[1].pos; p.pos = Vector2(1.2, 6.2 if close else 7.6); p.was = p.pos; p.vel = Vector2.ZERO; p.act = 0; p.info = {}; p.face = Court.yaw(-p.pos); m.owner = 0; BallPlay.give(m, p)
 	m.cleared = true; m.ball.pos = BallPlay.hold_point(p); m.hold_blend = 0; m.use_shot_clock = false; var u := -p.pos.normalized()
 	for i in 40 + sd % 20: its[0].move = u * (1.0 if close else 0.5); m.step(its); v._process(1.0 / 60.0)
 	m.events.clear(); if mv != "": p.last_moves = {}; Moves._begin(m, p, {"k": "skill", "act": PlayerSim.Act[mv]})
-	var at := -1; var r := {"wait": -1, "low": 9.0, "from": 9.0, "sunk": 0.0, "bob": 0.0, "dv": 0.0, "up": false, "out": false}; var pv := p.vel; var top := -9.0; var last := 0.0
+	var at := -1; var gone := false; var r := {"wait": -1, "low": 9.0, "from": 9.0, "sunk": 0.0, "bob": 0.0, "dv": 0.0, "up": false, "out": false}; var pv := p.vel; var top := -9.0; var last := 0.0
 	for i in 220:
 		if at < 0 and (mv == "" or p.act == PlayerSim.Act[mv] and not p.info.get("wait", false) and p.t >= late): at = i
-		its[0].move = u * (0.0 if not close and at >= 0 else 1.0 if close else 0.5); its[0].shoot = at >= 0 and i < at + 5; pi.has_ball = m.owner == 0; pi._keep(its[0]); pi._auto(its[0], pi._tick_us()); m.step(its); v._process(1.0 / 60.0)
+		its[0].move = u * (0.0 if not close and at >= 0 else 1.0 if close else 0.5); if p.act == PlayerSim.Act.SHOT and not p.info.get("wait", false) and p.t + 1 >= Moves.ideal(p) + 3: gone = true
+		its[0].shoot = at >= 0 and (i < at + 5 if close else not gone); pi.has_ball = m.owner == 0; pi._keep(its[0]); pi._auto(its[0], pi._tick_us()); m.step(its); v._process(1.0 / 60.0)
 		for e in m.events:
 			if e.type == "STARTED" and e.get("what", "") == "shoot": r.wait = i - at
 			if e.type in ["SHOT", "DUNK"]: r.out = true

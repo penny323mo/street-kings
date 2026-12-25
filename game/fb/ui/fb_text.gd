@@ -1,8 +1,8 @@
 class_name FbText
 ## Words of the football half, Chinese and English, in the manner of Tx (which stays the table of everything shared).
 const TABLE := {
-	"menu": ["街頭足球", "Street Football"], "menu_sub": ["開發中　三對三籠式足球", "In development: 3 v 3 cage football"],
-	"alpha": ["開發中版本", "In development"],
+	"menu": ["街頭足球", "Street Football"], "menu_sub": ["測試版　三對三籠式足球", "Test version: 3 v 3 cage football"],
+	"alpha": ["測試版本", "Test version"],
 	"setup.start": ["開波", "Kick off"], "setup.pitch": ["球場", "Pitch"], "setup.time": ["時間", "Time"], "setup.goal": ["入球", "Goals"], "setup.goals": ["先入 {0} 球", "First to {0}"], "setup.free": ["只計時間", "Time only"],
 	"b.shoot": ["射門", "SHOOT"], "b.pass": ["傳球", "PASS"], "b.skill": ["花式", "SKILL"], "b.sprint": ["衝刺", "SPRINT"], "b.shield": ["護球", "SHIELD"], "b.ult": ["大招", "ULT"],
 	"b.call": ["叫波", "CALL"], "b.first": ["即射", "FIRST"], "b.tackle": ["搶波", "TACKLE"], "b.slide": ["鏟波", "SLIDE"], "b.jockey": ["盯人", "JOCKEY"], "b.touch": ["即傳", "ONE-TWO"],

@@ -77,3 +77,8 @@ R1 原文保存在 commit `736e7ed`。以下同樣全部 **PROPOSED**。
 | CR-063 | [背後的山和樹不再方正](CR-063-ROUND-BACKGROUNDS.md)（狀態：已實作，rc.40、rc.42，待 Owner 確認） | 美術 | 用一張山的圖片代替模型：走近和轉鏡頭時會看出是平面 | 只改三個球場的背景；加約 19 KB | `tests/spectacle.gd`、`tests/world_places.gd` |
 | CR-064 | [先入場，其他球場之後補](CR-064-COURTS-LATER.md)（狀態：已實作，rc.41，待 Owner 確認） | 載入 | 把球場畫質減低來縮小檔案：每個球場都會變差，而且加新球場時問題會再出現 | 網頁版拆成五個包；macOS 版不變 | `tests/packs.py`、`tests/loader.mjs`、`tests/wait_court.gd` |
 | CR-065 | [自己定街場規則](CR-065-COURT-RULES.md)（狀態：已實作，rc.43，待 Owner 確認） | 玩法 | 每條規則在設定畫面各佔一行：設定畫面已經太滿 | 快速比賽多一個規則畫面；標準規則的比賽不變 | `tests/court_rules.gd` |
+| CR-066 | [鬥射](CR-066-SHOOTOUT.md)（狀態：已實作，rc.44，待 Owner 確認） | 玩法 | 只加一個「一分鐘入幾多球」的練習：沒有對手、沒有要追的分數 | 主選單多一個入口、多一個計分方式；一般比賽不變 | `tests/shootout.gd`、`tests/shootout_rules.gd` |
+| CR-067 | [足球進入主試玩入口](CR-067-FOOTBALL-IN.md)（狀態：已實作，1.1.0-alpha.16，待 Owner 確認） | 範圍 | 繼續分開兩個網址：Owner 找不到足球，亦要求盡快上線 | 主選單多一個入口；籃球比賽和存檔不變；足球仍標明測試版 | `tests/all.sh`（兩種運動） |
+| CR-068 | [輕點是假動作，按住才是射球](CR-068-TAP-IS-A-FAKE.md)（狀態：已實作，1.1.0-alpha.16，待 Owner 確認） | 操作 | 只加提示、保留「向下掃」：沒有人會猜到，亦與儲力條矛盾 | 觸控輕按不再射球；近框收尾、電腦球員不變 | `tests/feel.gd` |
+| CR-069 | [假動作要騙得到人](CR-069-FAKES-WORK.md)（狀態：實作中，1.1.0-alpha.17） | AI | 縮短反應時間：會改變所有防守 | 假動作有效；電腦的假動作同樣有效，陣容平衡要重新量度 | `tests/fake_bite.gd` |
+| CR-070 | [腳掌不可在一格畫面內反轉](CR-070-FEET-DO-NOT-FLIP.md)（狀態：實作中，1.1.0-alpha.17） | 動畫 | 只限制最後的轉速：會留下錯的方向 | 慢跑片段重新烘焙；兩種運動的腳步都要重新檢查 | 自動測試、`tests/all.sh` |

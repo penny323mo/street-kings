@@ -1,9 +1,10 @@
 extends SceneTree
-## What the Owner found on the first play-test (KI-24), kept as checks: a tap shoots, no press is lost during a move, the net moves, a catch stays in front, the graphics choice sticks.
+## What the Owner found on the first play-test (KI-24), kept as checks: a tap fakes and a hold shoots (CR-068), no press is lost during a move, the net moves, a catch stays in front, the graphics choice sticks.
 ## godot --headless --path game -s ../tests/feel.gd   exit 1 on failure. SIMULATED fingers; no real phone.
 var done := 0
 var fails := 0
 var F := {}
+var aid := false                           # the setting "one tap"
 func ok(c: bool, n: String, info := "") -> void:
 	done += 1
 	if not c: fails += 1
@@ -20,7 +21,7 @@ func _go() -> void:
 ## Plays until the player dribbles outside, then presses. c: sprint, skill, tick of the press, ticks held, swipe down. Returns [first outcome, ticks from press to it].
 func _press(sd: int, dev: String, sprint: bool, skill: int, at: int, held: int, fake := false) -> Array:
 	var run := MatchRunner.new(); root.add_child(run); run.set_physics_process(false); run.start(Roster.LIST.slice(0, 1), Roster.LIST.slice(3, 4), [3, 0], sd, {"human": 0, "first": 0}); var m := run.sim
-	var pi := PlayerInput.new(); pi.device = dev; pi.me = m.players[0]; var clk := {"n": 0}; pi.clock = func() -> int: clk.n += 1; return clk.n * 16667
+	var pi := PlayerInput.new(); pi.device = dev; pi.assist = aid; pi.me = m.players[0]; var clk := {"n": 0}; pi.clock = func() -> int: clk.n += 1; return clk.n * 16667
 	run.human_input = func(it: Intent) -> void: it.move = F.mv; it.sprint = F.sp; it.skill = F.sk; it.shoot = F.sh; pi.has_ball = m.owner == 0; pi._keep(it); pi._auto(it, pi._tick_us())
 	var ev := []; run.happened.connect(func(e: Dictionary) -> void: if e.get("who", -1) == 0: ev.append([m.tick, e.type]))
 	F = {"mv": Vector2.ZERO, "sp": false, "sk": 0, "sh": false}; var t0 := -1; var p := m.players[0]
@@ -43,11 +44,16 @@ func _many(n: String, want: String, ms: int, dev: String, sprint: bool, skill: i
 		var r := _press(500 + i, dev, sprint, skill, at, held, fake)
 		if r[0] == "no ball": continue                     # stolen or bumped away: not a question of the button
 		had += 1; out[r[0]] = out.get(r[0], 0) + 1; if r[0] == want: t.append(r[1])
+	if want == "": ok(had >= 25 and not out.has("SHOT"), n, str(out)); return
 	t.sort(); var mid: int = t[t.size() / 2] * 1000 / 60 if t.size() else 0; ok(had >= 25 and t.size() == had and (ms == 0 or mid <= ms), n, "%s, typical %d ms" % [out, mid])
 func _shots() -> void:
 	var S := Intent.Skill
-	_many("a tap on the screen shoots", "SHOT", 600, "touch", false, 0, 3, 5); _many("a very short tap too", "SHOT", 600, "touch", false, 0, 3, 1); _many("while sprinting", "SHOT", 600, "touch", true, 0, 3, 5)
-	for sk: Array in [["crossover", S.CROSS], ["behind the back", S.BEHIND], ["hesitation", S.HESI], ["step-back", S.STEPBACK], ["spin", S.SPIN]]: _many("a tap 0.15 s after " + sk[0], "SHOT", 1300, "touch", false, sk[1], 9, 5)
+	for dev: String in ["touch", "keys"]:                   # the length of the press decides (Owner, 2026-12-25): until his feet leave the floor it is a fake
+		for h: int in [1, 5, 11] if dev == "touch" else [5]: _many("%s: a tap of %d ms fakes" % [dev, h * 1000 / 60], "PUMP" if dev == "touch" else "", 400, dev, false, 0, 3, h)
+	_many("a tap while sprinting fakes", "PUMP", 400, "touch", true, 0, 3, 5)
+	for h: int in [12, 18, 26, 34]: _many("held for %d ms it is a shot" % (h * 1000 / 60), "SHOT", 900, "touch", false, 0, 3, h)
+	_many("held while sprinting", "SHOT", 900, "touch", true, 0, 3, 26); aid = true; _many("the setting \"one tap\" still shoots with a tap", "SHOT", 600, "touch", false, 0, 3, 5); aid = false
+	for sk: Array in [["crossover", S.CROSS], ["behind the back", S.BEHIND], ["hesitation", S.HESI], ["step-back", S.STEPBACK], ["spin", S.SPIN]]: _many("a tap 0.15 s after " + sk[0], "PUMP", 1100, "touch", false, sk[1], 9, 5); _many("SHOOT held 0.15 s after " + sk[0], "SHOT", 1500, "touch", false, sk[1], 9, 40)
 	_many("SHOOT held through a crossover with a key", "SHOT", 1300, "keys", false, S.CROSS, 9, 90); _many("a swipe down on SHOOT fakes", "PUMP", 0, "touch", false, 0, 3, 3, true)
 	var early := {}
 	for i in 20: var r := _press(700 + i, "keys", false, 0, 3, 1); early[r[0]] = early.get(r[0], 0) + 1

@@ -217,6 +217,10 @@ func result(kind: String, n: int, win: bool) -> Dictionary:
 	var lines := [[Tx.s("line.points", [2]), Tx.s("line.points_d", [Roster.title("me")])], [Tx.s("line.chem"), Tx.s("line.chem_d", [Roster.title("me"), Roster.title("rocco"), 3])], ["★★☆", Tx.s("line.stage", [Career.goal_text(6), Tx.s("line.unmet"), 4])], [Tx.s("line.challenge"), Tx.s("line.challenge_d", [Career.challenge_title(Career.CHALLENGES[11]), Career.challenge_text(Career.CHALLENGES[11])])]]
 	if kind == "world": cfg.merge({"sport": "basketball", "place": "kuniam"}); lines = Career.world_lines(cfg, {"crown": win, "gain": 30 if win else 0, "rep": 100, "opened": ["kuniam", "saivan", "hacsa"] if win else []}) + lines.slice(0, 1)
 	return {"cfg": cfg, "won": win, "score": [21, 19] if win else [19, 21], "stats": st, "ids": home + away, "teams": range(n * 2).map(func(i: int) -> int: return int(i >= n)), "mvp": 0, "why": ["TARGET", "TIME", "GOLDEN"][n - 1], "rec": rec, "lines": lines, "tape": findings().slice(0, 3)}
+## The end of a shooting contest, with the widest numbers.
+func contest(rank: int, best: bool, mine: bool) -> Dictionary:
+	var f := ShootField.new("me" if mine else "lok", 4, 7); var got := [[1, 1, 1, 1, 2], [1, 0, 1, 1, 2], [1, 1, 1, 1, 2], [0, 1, 1, 1, 2], [1, 1, 1, 1, 0]]; for u: Shootout.Turn in f.turns: u.sim.contest.pts = 24; u.sim.contest.got = got
+	f.mine = {"pts": 28 if rank == 1 else 1, "got": got}; return {"cfg": {"kind": "shootout", "home": [f.me], "field": f, "court": "macau"}, "pts": f.mine.pts, "rank": rank, "new": best, "table": f.table()}
 func findings() -> Array:
 	var o := []
 	for k: String in made()["tape_t."]: o.append({"t": Tx.s("tape_t." + k, [12]), "d": Tx.s("tape_d." + k, [128]), "tick": 1})
@@ -232,7 +236,8 @@ func _screens() -> void:
 				SaveGame.data = SaveGame.DEFAULTS.duplicate(true); if full: rich()
 				SaveGame.data.settings.lang = lang; SaveGame.data.settings.text = 1.4; main.apply_settings(); main.screens.next_run = {}; main.screens.who = "me" if full else "lok"; main.screens.sel = 0; var at := " %s %s" % [shape[0], "full" if full else "new"]
 				main.screens.title_t = 1.0
-				for s: String in ["title", "menu", "career", "htc", "setup", "rules", "chars", "challenges", "records", "settings", "keys", "mine", "wear", "wipe", "tutorial_done", "world"]: await open(s, null, s + at)
+				for s: String in ["title", "menu", "career", "htc", "setup", "rules", "chars", "challenges", "records", "settings", "keys", "mine", "wear", "wipe", "tutorial_done", "world", "shoot"]: await open(s, null, s + at)
+				for x: Array in [[1, true], [4, false]]: await open("shoot_end", contest(x[0], x[1], full), "contest %s%s" % [x, at])
 				for i in Career.STAGES.size(): main.screens.who = ""; await open("stage", i, "stage %d%s" % [i, at])
 				for m in [1, 2, 3]: SaveGame.data.last.mode = m; SaveGame.data.last.me = "imani" if m < 3 else "lok"; SaveGame.data.last.mates = [[], ["mika"], ["mika", "rocco"]][m - 1]; SaveGame.data.last.court = "harbor" if full else "macau"; SaveGame.data.last.def = 2; SaveGame.data.settings.level = 2; SaveGame.data.last.std = true; await open("setup", null, "setup %d%s" % [m, at])
 				for k in 12: SaveGame.data.mine = {"made": true, "body": Roster.LIST[k % 6].id, "style": k % 5, "traits": [["deep", "mid", "rim", "glue"], ["eyes", "lock", "thief", "tower"], ["glass", "bolt"]][k % 3], "kit": k % 7, "name": k}; await open("mine", null, "mine %d%s" % [k, at])

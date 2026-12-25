@@ -2,6 +2,7 @@ class_name FbDefence
 extends RefCounted
 ## Without the ball: one goes to the man on the ball, one shuts a lane, one stays between the ball and the goal. The jobs change hands as play moves (FbAI._jobs).
 const A := FbPlayer.Act
+const WAIT := 50                             # ticks he leaves a man alone who stands still with the ball, and the time he needs to notice
 
 static func play(ai: FbAI, m: FbSim, q: FbAI.Mind, p: FbPlayer, it: FbIntent, stay := false) -> void:
 	q.plan = {"k": "none"}
@@ -21,6 +22,7 @@ static func _press(ai: FbAI, m: FbSim, q: FbAI.Mind, p: FbPlayer, it: FbIntent) 
 	var c := _carrier(m, p); var b := m.ball.flat(); var own := FbPitch.own(p.team); var L := q.L
 	if c == null: ai._go(p, it, FbAI.keep_off(m, p, b), 0.3, true); return
 	var seen := c.pos + c.vel * 0.12 + q.err * 0.35; var u := (own - seen).normalized(); var rel := p.pos - seen; var on := rel.dot(u); var off := absf(rel.cross(u)); var gap := p.pos.distance_to(b)
+	q.stood = q.stood + 1 if c.vel.length() < 1.2 and gap < 3.4 and m.owner == c.id and m.circle < 0 else maxi(q.stood - 4, 0); var come := clampf((q.stood - WAIT - float(L.react)) / 45.0, 0.0, 1.0)          # he waits for him to do something, but not for ever: then he comes closer and goes for the ball
 	var pace := maxf(c.vel.dot(u), 0.0); var top := p.vmax * 0.92
 	if on < 0.5 or off > 0.7 + 0.45 * on:                     # he is past him, or not yet in his way
 		var to := own + (seen - own).normalized() * 1.3; var far := seen.distance_to(own)
@@ -30,7 +32,7 @@ static func _press(ai: FbAI, m: FbSim, q: FbAI.Mind, p: FbPlayer, it: FbIntent) 
 			if (seen + u * d).distance_to(p.pos) / top + 0.10 < d / maxf(pace, 1.6): to = seen + u * d; break
 		ai._go(p, it, FbAI.keep_off(m, p, to), 0.15, true); it.move *= float(L.back)
 	else:
-		var far := seen.distance_to(own); var high := clampf((far - 12.0) / 4.0, 0.0, 1.0); var stand := 0.95 + 0.7 * clampf((far - 4.0) / 5.0, 0.0, 1.0) * (1.0 - high) + float(L.space)          # high up the pitch he may lose him: there he goes close
+		var far := seen.distance_to(own); var high := clampf((far - 12.0) / 4.0, 0.0, 1.0); var stand := 0.95 + 0.7 * clampf((far - 4.0) / 5.0, 0.0, 1.0) * (1.0 - high) + float(L.space); stand = lerpf(stand, 0.80, come)          # high up the pitch he may lose him: there he goes close
 		var to := FbAI.keep_off(m, p, seen + u * stand); var v := c.vel * 0.85 * clampf(1.6 - 0.2 * on, 0.0, 1.0) + (to - p.pos) * 3.2          # with him, step by step
 		it.sprint = v.length() > p.vmax * 0.66; it.move = (v / (p.vmax * (1.0 if it.sprint else 0.7))).limit_length(1.0); it.shield = gap < 2.6 and v.length() < p.vmax * 0.5
 	if m.circle >= 0 or m.only >= 0 or p.act != A.NONE: return
@@ -39,8 +41,8 @@ static func _press(ai: FbAI, m: FbSim, q: FbAI.Mind, p: FbPlayer, it: FbIntent) 
 	var n := FbPitch.TICK * 8.0; var bb := m.ball_at(m.tick + 8); var then := Vector2(bb.x, bb.z); var way := then - p.pos - p.vel * n * 0.6
 	if way.length() > 1.25: return
 	var away := maxf(then.distance_to(c.pos + c.vel * n), b.distance_to(c.pos)); var next: int = c.next_touch.get("tick", m.tick + 20) - m.tick
-	var good := (away > 0.60 or next > 12) and way.length() < 1.0 and absf(p.fwd().angle_to(then - p.pos)) < 1.2 and FbControl._clear(m, p, then) and not c.guard
-	if good and ai.rng.randf() < L.read * (1.0 + 0.5 * float(p.data.fb.ai.press)) * (1.5 if seen.distance_to(own) > 13.0 else 1.0) or ai.rng.randf() < L.bite * FbPitch.TICK: it.tackle = true; q.tackled = m.tick
+	var good := (away > 0.60 or next > 12) and way.length() < 1.0 and absf(p.fwd().angle_to(then - p.pos)) < 1.2 and FbControl._clear(m, p, then) and (not c.guard or come >= 1.0 and ai.rng.randf() < 0.3)
+	if good and ai.rng.randf() < L.read * (1.0 + 0.5 * float(p.data.fb.ai.press)) * (1.5 if seen.distance_to(own) > 13.0 else 1.0) * (1.0 + 2.0 * come) or ai.rng.randf() < L.bite * FbPitch.TICK: it.tackle = true; q.tackled = m.tick
 
 ## Goal side of the most dangerous man without the ball, a step into the lane to him.
 static func _lane(ai: FbAI, m: FbSim, q: FbAI.Mind, p: FbPlayer, it: FbIntent) -> void:
