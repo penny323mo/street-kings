@@ -24,7 +24,7 @@ func follow(sole: Array, toes: Array[float], c: Vector2, pos: Vector2, fw: Vecto
 		if s.is_empty() or not s.has("to"): going[k] = 0.0; continue
 		if s.has("down") and going[k] == 0.0: going[k] = UP * clampf((was[k].y - floor_y) / HIGH, 0.0, 1.0)          # it was in the air already, high or low
 		going[k] += dt; var to: Vector3 = s.to; var w: Vector3 = was[k]; var far := Vector2(to.x - w.x, to.z - w.z).length(); var go := at[k] - w - by; go.y = 0.0
-		var most := minf((SLOW + 3.2 * v.length()) * dt, maxf(far * 0.42, 0.022)) * lerpf(0.25, 1.0, smoothstep(0.0, UP, going[k]))          # up first, then on; the last part of the way slower and slower
+		var most := minf((SLOW + 3.2 * v.length()) * dt, maxf(far * (1.0 - pow(0.58, dt * 60.0)), 1.32 * dt)) * lerpf(0.25, 1.0, smoothstep(0.0, UP, going[k]))          # up first, then on; the last part of the way slower and slower
 		if go.length() > most: go *= most / go.length(); at[k].x = w.x + by.x + go.x; at[k].z = w.z + by.z + go.z
 		var left := Vector2(to.x - at[k].x, to.z - at[k].z).length()
 		if swing[k].is_empty() and left > 0.012: swing[k] = s

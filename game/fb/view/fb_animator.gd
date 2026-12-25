@@ -44,6 +44,59 @@ func show(sim: FbSim, p: FbPlayer, pos: Vector3, look_: float, bp: Vector3, alph
 	if put_: for i in 6: update(ms, pup, pos, face, _gaze(p, pos, face), al_, 1.0 / 60.0)          # just put there: his legs find their place before anybody sees him, or a knee points backwards in the first picture
 	update(ms, pup, pos, face, _gaze(p, pos, face), al_, dt)
 
+## Far from the ball he is worked out in every second picture only (CR-078). He is drawn one picture late: half-way between his last two poses in the one picture, as worked out in the next. The four pictures before and after bring the delay in and out.
+const BONES := 23
+var behind := 0.0                            # how late he is drawn, in pictures
+var skipped := false                         # this picture was not worked out
+var since_skip := 9                          # pictures since the last one that was not
+var owed := 0.0                              # s that passed in it
+var passed := Vector3.ZERO                   # where he was then
+var drawn_for: Array = []                    # the pose of this picture when it is that of the one before, in which he was left out: [turn, turns of the bones, hips]. The replay keeps it
+var older: Array = []                        # [place, turn, hips in the model, turns of the bones]
+var newer: Array = []
+var apart := 0.0                             # s between those two
+var late_by := Vector3.ZERO                  # from where he was worked out to where he is drawn
+## calm: he may be drawn late. turn_: and this is a picture in which he may be left out.
+func picture(sim: FbSim, p: FbPlayer, pos: Vector3, look_: float, bp: Vector3, alpha: float, dt: float, calm: bool, turn_: bool) -> void:
+	if newer.size() or not calm: behind = move_toward(behind, 1.0 if calm else 0.0, 0.25)
+	drawn_for = []; since_skip += 1; skipped = calm and turn_ and behind >= 1.0 and since_skip > 1 and owed == 0.0
+	if skipped: since_skip = 0; owed = dt; passed = pos; _put(newer); return
+	show(sim, p, pos, look_, bp, alpha, dt + owed); var gap := dt + owed; var left_out := owed > 0.0; owed = 0.0
+	if behind <= 0.0 and not calm: older = []; newer = []; late_by = Vector3.ZERO; return
+	apart = gap; older = newer; newer = _seen()
+	if older.is_empty() or (older[0] as Vector3).distance_to(newer[0]) > 1.0: behind = 0.0; late_by = Vector3.ZERO; return
+	var w := 1.0 - behind * dt / maxf(gap, 1e-5); if w < 1.0: _put(older, newer, w, passed if left_out and behind >= 1.0 else Vector3.INF)
+func _seen() -> Array:
+	var q: Array[Quaternion] = []; var sk := model.skel; for b in BONES: q.append(sk.get_bone_pose_rotation(b))
+	var low := [false, false]; for k in 2: var f := 15 if k == 0 else 18; low[k] = gp[f].y + (g[f] * Vector3(0, -model.ankle, Gait.BALL)).y - place_l.y < 0.010 and not pup.air
+	return [model.position, model.rotation.y, sk.get_bone_pose_position(0), q, [gp[15], gp[18]], low]
+## Between a picture in which a foot stands and one in which it is on its way it has not gone half of that way: a foot leaves the floor slowly and is slow again when it comes down. Half-way it would be drawn sliding over the floor.
+const EASE := 1.45                           # 1: half of the way at half-time, and he slides; 2: he is so late that the other half is quicker than a leg
+func _foot_between(k: int, a: Array, b: Array, w: float) -> void:
+	var x := pow(w, EASE) if a[5][k] else 1.0 - pow(1.0 - w, EASE); var from: Vector3 = a[4][k]; var to_: Vector3 = b[4][k]
+	var body: Vector3 = b[0] - a[0]; var far := (to_ - from - body).length(); var most := LEG_SWING * 0.95 * apart + 1.6 * body.length()          # and in neither half quicker than a leg
+	if far > 0.01: x = clampf(x, 1.0 - most * (1.0 - w) / far, maxf(most * w / far, 1.0 - most * (1.0 - w) / far))
+	var to := Vector3(lerpf(from.x, to_.x, x), lerpf(from.y, to_.y, w), lerpf(from.z, to_.z, x))
+	var sk := model.skel; var t := 13 if k == 0 else 16; var q0 := Quaternion(Vector3.UP, model.rotation.y); var hips_q := q0 * sk.get_bone_pose_rotation(0); var hip_ := model.position + q0 * sk.get_bone_pose_position(0) + hips_q * rest[t]
+	var tq := hips_q * sk.get_bone_pose_rotation(t); var knee_ := hip_ + tq * rest[t + 1]; var sq := tq * sk.get_bone_pose_rotation(t + 1); var foot_ := knee_ + sq * rest[t + 2]; var fq := sq * sk.get_bone_pose_rotation(t + 2)
+	var la := rest[t + 1].length(); var lb := rest[t + 2].length(); var d := to - hip_; var l := clampf(d.length(), absf(la - lb) + 0.01, (la + lb) * 0.997); var u := d.normalized(); var bend := (knee_ - hip_) - u * (knee_ - hip_).dot(u); if bend.length() < 0.004: return
+	var on := (la * la + l * l - lb * lb) / (2.0 * l); var e := hip_ + u * on + bend.normalized() * sqrt(maxf(la * la - on * on, 0.0)); var h := hip_ + u * l
+	var tq2 := Quaternion((knee_ - hip_).normalized(), (e - hip_).normalized()) * tq; var sq2 := Quaternion((foot_ - knee_).normalized(), (h - e).normalized()) * sq
+	sk.set_bone_pose_rotation(t, (hips_q.inverse() * tq2).normalized()); sk.set_bone_pose_rotation(t + 1, (tq2.inverse() * sq2).normalized()); sk.set_bone_pose_rotation(t + 2, (sq2.inverse() * fq).normalized())
+func _put(a: Array, b: Array = [], w := 0.0, at := Vector3.INF) -> void:
+	var sk := model.skel; var qa: Array[Quaternion] = a[3]
+	if b.is_empty():
+		model.position = a[0]; model.rotation.y = a[1]; sk.set_bone_pose_position(0, a[2]); for i in BONES: sk.set_bone_pose_rotation(i, qa[i])
+	else:
+		var qb: Array[Quaternion] = b[3]; model.position = at if at != Vector3.INF else (a[0] as Vector3).lerp(b[0], w); model.rotation.y = lerp_angle(a[1], b[1], w); sk.set_bone_pose_position(0, (a[2] as Vector3).lerp(b[2], w))
+		var q: Array[Quaternion] = []; for i in BONES: q.append(qa[i].slerp(qb[i], w)); sk.set_bone_pose_rotation(i, q[i])
+		for k in 2:
+			if a[5][k] != b[5][k]: _foot_between(k, a, b, w); for i in 3: var l := (13 if k == 0 else 16) + i; q[l] = sk.get_bone_pose_rotation(l)
+		if at != Vector3.INF: drawn_for = [model.rotation.y, q, sk.get_bone_pose_position(0)]
+	late_by = model.position - place_l
+## A joint where it is drawn.
+func seen(b: int) -> Vector3: return gp[b] + late_by
+
 ## Nobody runs sideways at speed. The simulation keeps his face on the ball; drawn, his hips turn into the run and he looks over his shoulder. In a kick they are where the simulation has him, unless the ball goes far to the side. Slow steps to the side and backwards stay what they are.
 var hips_ := 0.0                             # turn of the drawn body against the simulated one, rad
 func _hips(p: FbPlayer, look_: float, dt: float) -> float:
@@ -478,7 +531,16 @@ func _level(k: int, floor_y: float) -> void:
 		g[f] = q0.slerp(flat, lo); low = _lowest(k, g[f]) + gp[f].y - floor_y
 		if low < -0.004: var q := g[f]; _ik(a, gp[f] - Vector3(0, low + 0.002, 0), 1.0, Vector3.DOWN); g[f] = q; foot_last[k] = gp[f]
 func _bend(a: int, q: Quaternion) -> float: return asin(clampf(((g[a + 1].inverse() * q) * Vector3.BACK).y, -1.0, 1.0))          # toes towards the shin, rad
-func _lowest(k: int, q: Quaternion) -> float: return FbFoot.lowest(model, k, q)
+var lows := []                               # the table of FbFoot for his two shoes
+func _lowest(k: int, q: Quaternion) -> float:          # FbFoot.lowest, without looking up whose shoe it is every time
+	var up := q.inverse() * Vector3.UP
+	if up.y >= -0.05 and lows.size():
+		var s := FbFoot.GRID / (1.0 + up.y); var t: Variant = lows[k][int(up.x * s + FbFoot.WIDE * 0.5) * FbFoot.WIDE + int(up.z * s + FbFoot.WIDE * 0.5)]
+		if t != null:
+			var lo := 9.0
+			for v: Vector3 in t as PackedVector3Array: var y := v.dot(up); if y < lo: lo = y
+			return lo
+	var r := FbFoot.lowest(model, k, q); lows = FbFoot.table.get(model.head.id, []); return r
 ## The part of the foot for a ball that goes this way.
 func _part(e: Dictionary, face: float) -> String:
 	var a := wrapf(atan2(e.dir.x, e.dir.z) - face, -PI, PI) * (-1.0 if e.k == 1 else 1.0); return "outside" if a > 0.55 else "inside" if a < -0.55 else "push" if pup.vel.length() > 2.2 else "tap"          # above zero: to the side of this foot
@@ -568,11 +630,11 @@ func _knee_up(k: int, x: float) -> void:
 ## An arm that the joints have turned to the other side of a limit goes there in a few pictures, not in one.
 var arm_was: Array[Quaternion] = []
 func _arms_calm(dt: float) -> void:
-	var now_: Array[Quaternion] = []
+	var now_: Array[Quaternion] = []; var most := deg_to_rad(27.0) * dt * 60.0; var near := cos(minf(most, PI) * 0.5) + 1e-6          # nearly always it has turned less than that: seen from the product alone
 	for a: int in [L_ARM, R_ARM]:
 		for b in range(a, a + 4):
 			var up := g[PAR[b]]; var q := (up.inverse() * g[b]).normalized(); var n := now_.size()
-			if arm_was.size() > n and dt > 0.0: var by := arm_was[n].angle_to(q); var most := deg_to_rad(27.0) * dt * 60.0; if by > most: q = arm_was[n].slerp(q, most / by)
+			if arm_was.size() > n and dt > 0.0 and absf(arm_was[n].dot(q)) < near: var by := arm_was[n].angle_to(q); if by > most: q = arm_was[n].slerp(q, most / by)
 			now_.append(q); g[b] = (up * q).normalized(); gp[b] = gp[PAR[b]] + up * rest[b]
 	arm_was = now_
 ## Stepper, slide and run each have their own idea of where the toes point. Between them a foot on the floor turns on its ball as fast as a man can, not in one picture; for more than a little turn he lifts it.

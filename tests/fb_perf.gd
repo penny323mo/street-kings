@@ -18,17 +18,19 @@ func _go() -> void:
 	for i in 120: run.tick(); view._process(1.0 / 60.0); fr.tick(); fv.draw(1.0 / 60.0)          # the first pictures load and warm up
 	for turn: int in a.turns:
 		var one := {}
-		for sport: String in (["bb", "fb"] if turn % 2 == 0 else ["fb", "bb"]):
-			var s := []; var v := []
-			for i in 600:
-				var t0 := Time.get_ticks_usec()
-				if sport == "bb": run.tick()
-				else: fr.tick()
-				var t1 := Time.get_ticks_usec()
-				if sport == "bb": view._process(1.0 / 60.0)
-				else: fr.hold = 0; fv.draw(1.0 / 60.0)
-				var t2 := Time.get_ticks_usec(); s.append(t1 - t0); v.append(t2 - t1); went[sport] += (run.sim.players[0].vel if sport == "bb" else fr.sim.players[0].vel).length() / 60.0
-			t[sport + "_sim"].append_array(s); t[sport + "_view"].append_array(v); var w := []; for i in s.size(): w.append(s[i] + v[i])
+		var s := {"bb": [], "fb": []}; var v := {"bb": [], "fb": []}
+		for block in 60:          # ten pictures of the one, ten of the other: whatever else the machine does meets both alike
+			for sport: String in (["bb", "fb"] if (turn + block) % 2 == 0 else ["fb", "bb"]):
+				for i in 10:
+					var t0 := Time.get_ticks_usec()
+					if sport == "bb": run.tick()
+					else: fr.tick()
+					var t1 := Time.get_ticks_usec()
+					if sport == "bb": view._process(1.0 / 60.0)
+					else: fr.hold = 0; fv.draw(1.0 / 60.0)
+					var t2 := Time.get_ticks_usec(); s[sport].append(t1 - t0); v[sport].append(t2 - t1); went[sport] += (run.sim.players[0].vel if sport == "bb" else fr.sim.players[0].vel).length() / 60.0
+		for sport: String in s:
+			t[sport + "_sim"].append_array(s[sport]); t[sport + "_view"].append_array(v[sport]); var w := []; for i in s[sport].size(): w.append(s[sport][i] + v[sport][i])
 			one[sport] = [mid(w), mid(w, 0.95)]
 		ratio.append([one.fb[0] / one.bb[0], one.fb[1] / one.bb[1]])
 		if run.sim.phase == MatchSim.Phase.OVER or fr.sim.phase == FbSim.Phase.OVER: break
