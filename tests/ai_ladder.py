@@ -13,7 +13,7 @@ def pair(lo, hi):                                      # both sides of the draw,
 PAIRS = [(0, 1), (1, 2), (2, 3), (3, 4)] + ([] if 'near' in sys.argv else [(0, 2), (1, 3), (2, 4), (0, 4)])
 only = next((a[5:].split(',') for a in sys.argv if a.startswith('only=')), None); PAIRS = [p for p in PAIRS if not only or f'{p[0]}{p[1]}' in only]
 bad = 0
-with ThreadPoolExecutor(5) as ex:
+with ThreadPoolExecutor(2) as ex:
     for lo, hi, w, stuck, err in ex.map(lambda p: pair(*p), PAIRS):
         need = .60 if hi - lo == 1 else (.70 if hi - lo == 2 else .85); top = .75 if hi - lo == 1 else 1.0; ok = need <= w <= top and not stuck and not err; bad += not ok
         print(f"L{hi} beats L{lo}: {w:.1%} ±{196 * (w * (1 - w) / n) ** .5:.1f} of {n} to {goal} (need {need:.0%} to {top:.0%}) {'PASS' if ok else 'FAIL'}", *err)

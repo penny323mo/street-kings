@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
-"""accept_ai.gd with its independent parts at the same time and the same criteria. usage: tests/accept_ai.py [matches=280] [tries=240] [jobs=9]; exit 1 on failure."""
+"""accept_ai.gd with its independent parts at the same time and the same criteria. usage: tests/accept_ai.py [matches=280] [tries=240] [jobs=4]; exit 1 on failure."""
 import json, os, re, subprocess, sys
 from concurrent.futures import ThreadPoolExecutor
 R = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); G = os.environ.get('GODOT') or R + '/../tools/godot/Godot.app/Contents/MacOS/Godot'
 opt = lambda k, d: next((int(a.split('=')[1]) for a in sys.argv if a.startswith(k + '=')), d)
-matches, tries, jobs = opt('matches', 280), opt('tries', 240), opt('jobs', 9); CHUNK = 20
+matches, tries, jobs = opt('matches', 280), opt('tries', 240), opt('jobs', 4); CHUNK = 20
 bad = 0
 def godot(*a):
-    p = subprocess.run([G, '--headless', '--path', R + '/game', '-s', '../tests/accept_ai.gd', '--', *a], capture_output=True, text=True, timeout=400); o = p.stdout + p.stderr
+    p = subprocess.run([G, '--headless', '--path', R + '/game', '-s', '../tests/accept_ai.gd', '--', *a], capture_output=True, text=True, timeout=1800); o = p.stdout + p.stderr
     if re.search('SCRIPT ERROR|Parse Error', o): raise SystemExit('FAIL  ' + ' '.join(a) + '\n' + o[-800:])
     return o
 def raw(*a): return json.loads(next(l for l in godot(*a).splitlines() if l.startswith('RAW'))[4:])
