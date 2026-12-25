@@ -111,19 +111,30 @@ static func _on_ball(ai: AIDirector, m: MatchSim, q: AIDirector.Mind, p: PlayerS
 	ai.steer(p, it, spot, (far > 1.1 or beaten) and not short, 0.10)
 	it.guard = short or not (far > 1.6 or beaten)
 	var near := p.pos.distance_to(h.pos)
+	if _bites(ai, m, q, p, h, near): it.guard = true; it.shoot = true; return
 	# contest or jump
-	if act in [Act.SHOT, Act.LAYUP, Act.DUNK] or act == Act.PUMP and ai.rng.randf() < 0.02:
+	if act in [Act.SHOT, Act.LAYUP, Act.DUNK]:
 		it.guard = true
 		if p.act == Act.NONE and not p.intent.shoot and near < (2.5 if act == Act.SHOT and h.pos.length() > 4.0 else 1.75) and not q.plan.get("jumped", -1) == m.possession:
-			var bite: float = 1.0 if act != Act.PUMP else q.L.bite
-			var ready: bool = h.act == Act.SHOT and h.t > 4 or h.act in [Act.LAYUP, Act.DUNK] and h.t > h.info.takeoff - 9 or act == Act.PUMP
-			if ready and ai.rng.randf() < bite * clampf(-0.06 + p.data.block * 0.0060, 0.08, 0.55) * (0.5 if near > 1.3 else 1.0) + (0.55 * float(q.L.help) if act == Act.SHOT and near > 1.1 else 0.0): it.shoot = true          # too far to touch it: he flies at him with a hand up
+			var ready: bool = h.act == Act.SHOT and h.t > 4 or h.act in [Act.LAYUP, Act.DUNK] and h.t > h.info.takeoff - 9
+			if ready and ai.rng.randf() < clampf(-0.06 + p.data.block * 0.0060, 0.08, 0.55) * (0.5 if near > 1.3 else 1.0) + (0.55 * float(q.L.help) if act == Act.SHOT and near > 1.1 else 0.0): it.shoot = true          # too far to touch it: he flies at him with a hand up
 			if ready: q.plan["jumped"] = m.possession
 	elif m.tick % 6 == p.id and near < 1.25 and p.act == Act.NONE:
 		var chance: float = 0.012 + 0.018 * (p.data.steal - 50) / 40.0 + 0.012 * p.data.ai.gamble
 		if m.bstate == B.DRIBBLE and m.db.air: chance *= 2.4
 		if m.foul_limit > 0 and m.fouls[p.team] >= m.foul_limit - 1: chance *= 0.4
 		if ai.rng.randf() < chance: it.pass_ball = true
+
+## The ball goes up to the forehead and he leaves the floor by reflex, before he can tell a fake from a shot: that is what a fake lives on (CR-069). He decides once for each fake.
+## The better the shooter from here the easier he is taken in, and the same trick works less often each time within one possession. Until CR-069 he had to notice the fake first, which took all but the best longer than the fake lasts.
+const FAKE_NEAR := 2.2
+static func threat(p: PlayerSim) -> float: return 1.0 if p.pos.length() < 3.0 else clampf(((p.data.three if Court.is_three(p.pos) else p.data.mid) - 25.0) / 50.0, 0.30, 1.0)
+static func _bites(ai: AIDirector, m: MatchSim, q: AIDirector.Mind, p: PlayerSim, h: PlayerSim, near: float) -> bool:
+	if h.act == Act.PUMP and q.plan.get("fk", -1) != m.tick - h.t:
+		q.plan["fk"] = m.tick - h.t; var n: int = q.plan.get("fk_n", 0) if q.plan.get("fk_poss", -1) == m.possession else 0; q.plan["fk_poss"] = m.possession; q.plan["fk_n"] = n + 1
+		q.plan["fk_at"] = m.tick - h.t + clampi(int(q.react * 0.5), 12, 24) if near < FAKE_NEAR and ai.rng.randf() < q.L.bite * threat(h) * pow(0.6, n) else -1
+	if q.plan.get("fk_at", -1) < 0 or m.tick < q.plan.fk_at: return false
+	q.plan["fk_at"] = -1; return p.act == Act.NONE and near < FAKE_NEAR and m.owner == h.id and h.act in [Act.NONE, Act.PUMP]
 
 static func _off_ball(ai: AIDirector, m: MatchSim, q: AIDirector.Mind, p: PlayerSim, h: PlayerSim, it: Intent) -> void:
 	var a := m.players[q.man]
