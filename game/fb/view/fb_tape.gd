@@ -18,10 +18,16 @@ func take(t: float, ball: Vector3, sim: FbSim, chars: Array[CharModel], anims: A
 func from() -> float: return shots[0][0] if shots.size() else INF
 ## The two pictures round a time and how far it is from the first to the second.
 func _at(t: float) -> Array:
-	var i := 0; while i < shots.size() - 2 and float(shots[i + 1][0]) < t: i += 1
+	var i := 0; var j := maxi(shots.size() - 2, 0)
+	while i < j:
+		var m := (i + j) / 2
+		if float(shots[m + 1][0]) < t: i = m + 1
+		else: j = m
 	var a: Array = shots[i]; var b: Array = shots[mini(i + 1, shots.size() - 1)]; return [a, b, clampf((t - float(a[0])) / maxf(float(b[0]) - float(a[0]), 1e-5), 0.0, 1.0)]
 func ball(t: float) -> Vector3: var q := _at(t); return (q[0][1] as Vector3).lerp(q[1][1], q[2])
-func place(t: float, i: int) -> Vector3: var q := _at(t); return (q[0][4][i][0] as Vector3).lerp(q[1][4][i][0], q[2])
+func places(t: float) -> PackedVector3Array:
+	var q := _at(t); var out := PackedVector3Array(); for i in (q[0][4] as Array).size(): out.append((q[0][4][i][0] as Vector3).lerp(q[1][4][i][0], q[2]))
+	return out
 func hips(t: float) -> Array[Vector3]:
 	var q := _at(t); var out: Array[Vector3] = []; for i in (q[0][4] as Array).size(): out.append((q[0][4][i][3][0] as Vector3).lerp(q[1][4][i][3][0], q[2]))
 	return out

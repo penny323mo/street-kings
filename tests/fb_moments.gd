@@ -7,6 +7,7 @@ extends SceneTree
 ##   G4 all six at all four pitches, and every goal of the matches: the scorer from his raised hands to his feet in the picture 95 % of his cheer, somebody before him 15 % at most
 ##   G5 the replay is what was drawn: foot and ball within 1 cm
 ##   G6 a goal that ends the match, watched or tapped away: the match camera is back as it was, with its own angle of view, and the effects are seen
+##   G7 the replay shows the touch itself: in 90 % of the goals the ball is in the picture then and nobody else is before it
 ##   P1 in open play nothing is cut and nothing jumps: camera 24 m/s at most, ball and own man in the picture 99 %, clear of the thumbs 97 %
 ##   P2 slow motion 0.35 s at most, a stop of 5 pictures at most, 4 for a tackle
 ##   P3 with the shaking switched off the camera does not come nearer
@@ -84,7 +85,8 @@ func _goal(show: Show, name_: String, T: int) -> void:
 			var near := -1.0; for t: float in live: if absf(t - m.touch_t) < absf(near - m.touch_t): near = t
 			m.tape.put(near, show.view.chars); cm = 0.0
 			for c in show.view.chars.size(): for k in 2: cm = maxf(cm, 100.0 * foot(show.view.chars[c], k).distance_to(live[near][c][k]))
-		show.frame(); if m.s == FbMoments.S.CHEER: _see(show, name_)
+		var n0 := m.now if m.s == FbMoments.S.TOUCH else INF; show.frame(); if m.s == FbMoments.S.CHEER: _see(show, name_)
+		if m.s == FbMoments.S.TOUCH and n0 <= m.touch_t and m.now > m.touch_t: var q := show.on_screen(show.view.ball_at); var hid := _before(show.view, show.view.ball_at, m.man); touches.append([name_, absf(q.x) < 0.95 and absf(q.y) < 0.95 and not hid, hid])
 	goals.append([name_, kinds, secs, began <= m.touch_t - 0.05 or began <= m.line_t - FbMoments.AGAIN * 1.40, ended >= m.line_t + 0.2, cm])
 	if why: print("     %s: %.2f s, %s" % [name_, secs, str(kinds.map(func(k: Array) -> String: return "%s %.2f" % [FbMoments.S.keys()[k[0]], k[1]]))])
 func _play(show: Show, T: int, kind: String) -> void:
@@ -102,7 +104,17 @@ func _play(show: Show, T: int, kind: String) -> void:
 	for n in 60: cam.step(Vector3(11, 0.1, 1), Vector3.ZERO, Vector3(10, 0, 1), Vector3.ZERO, [] as Array[Vector3], 2.1, DT); plays.calm = maxf(plays.calm, cam.eased)
 	cam.free()
 
+var touches: Array = []                      # [goal, the ball is seen at the touch, somebody is before it]
+## Somebody else on the way from the camera to there, as he is drawn: the replay has its own places.
+func _before(v: FbView, to: Vector3, but: int) -> bool:
+	var e := v.cam.position; var l := to - e
+	for o in v.chars.size():
+		if o == but: continue
+		for k: int in [4, 3, 1, 0, 14, 17, 15, 18]: var p := v.chars[o].global_transform * v.chars[o].skel.get_bone_global_pose(k).origin - e; var u := clampf(p.dot(l) / l.length_squared(), 0.0, 0.96); if (p - l * u).length() < (0.10 if k > 4 else 0.17): return true
+	return false
 func _goals() -> void:
+	var good := touches.filter(func(t: Array) -> bool: return t[1]).size(); if why: print("     the touch is not seen: ", touches.filter(func(t: Array) -> bool: return not t[1]))
+	ok(touches.size() == goals.size() and good >= touches.size() * 0.90, "G7 the last touch is seen", "%d of %d" % [good, goals.size()])
 	var three := 0; var short := INF; var most := 0.0; var span := 0; var cm := 0.0; var who := ""
 	for g: Array in goals:
 		var ks: Array = (g[1] as Array).map(func(k: Array) -> int: return k[0]); three += int(ks == [FbMoments.S.NET, FbMoments.S.TOUCH, FbMoments.S.CHEER]); for k: Array in g[1]: short = minf(short, k[1])
