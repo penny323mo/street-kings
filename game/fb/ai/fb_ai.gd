@@ -88,6 +88,7 @@ func _read(m: FbSim) -> void:
 	var s := -1
 	if m.owner >= 0: s = m.players[m.owner].team
 	elif not m.passing.is_empty(): s = m.players[m.passing.by].team
+	elif not m.shot.is_empty() and m.tick - m.shot.tick < 60 and m.phase == FbSim.Phase.LIVE: s = m.players[m.shot.by].team          # after a shot his friends look for the rebound, they do not turn round and run home
 	if s != side: side = s; side_at = m.tick
 	if m.tick % 6 != 0 and not times.is_empty(): return
 	times.clear()

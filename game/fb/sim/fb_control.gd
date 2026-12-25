@@ -145,13 +145,14 @@ static func take(m: FbSim, p: FbPlayer) -> bool:
 	if not open(m, p): return false
 	var f := find(m, p, p.it.move, FbPlayer.HIT_MIN[FbPlayer.Act.TRAP], 13, CHEST, true, 0.85)
 	if f.is_empty(): return false
+	if m.owner < 0 and f.at.y > 0.35 and not _clear(m, p, Vector2(f.at.x, f.at.z)): return false          # a ball that comes down: who stands in front of him has it, nobody reaches through a man
 	if m.owner >= 0:                                          # the foot of the man on the ball is there first
 		var o := m.players[m.owner]; if o.next_touch.get("tick", 1 << 30) <= f.tick or not _clear(m, p, Vector2(f.at.x, f.at.z)): return false
 	p.start(FbPlayer.Act.TRAP, f.k + 5, {"foot": f.foot, "hit": f.k, "at": f.at, "kind": "foot" if f.at.y < 0.6 else ("thigh" if f.at.y < 1.0 else "chest"), "power": 0.0, "path": m.path_no}); p.spot = {"p": f.p, "u": f.u, "tick": f.tick}
 	return true
 static func _clear(m: FbSim, p: FbPlayer, to: Vector2) -> bool:          # no opponent's body stands between him and the ball
 	for o in m.players:
-		if o.team != p.team and Geometry2D.get_closest_point_to_segment(o.pos, p.pos, to).distance_to(o.pos) < 0.22: return false
+		if o.team != p.team and Geometry2D.get_closest_point_to_segment(o.pos, p.pos, to).distance_to(o.pos) < (0.40 if not m.passing.is_empty() and m.passing.to == o.id and o.vel.length() < 2.0 else 0.22): return false          # who waits for the ball makes himself broad
 	return true
 
 ## The contact of a first touch.
@@ -160,8 +161,8 @@ static func trap(m: FbSim, p: FbPlayer) -> void:
 	if rel.length() > FbPlayer.REACH + 0.05 or m.ball.pos.y > CHEST + 0.1: p.finish(); return
 	var foe := m.last_touch >= 0 and m.players[m.last_touch].team != p.team; var v := m.ball.vel - FbPitch.up(p.vel); var s := v.length(); var h := maxf(m.ball.pos.y - 0.3, 0.0)
 	var round_ := absf(p.fwd().angle_to(Vector2(-v.x, -v.z))) if s > 2.0 else 0.0
-	# what makes a ball hard to kill: its speed, its height, coming from the side or from behind, a man close by, his own run
-	var hard := 0.055 * maxf(s - 3.0, 0.0) + 0.22 * h + 0.10 * maxf(round_ - 0.9, 0.0) + 0.18 * m.pressure(p) + 0.022 * p.vel.length() + 0.15 * p.tired() + (0.10 if foe else 0.0) - (0.25 if not m.passing.is_empty() and m.players[m.passing.by].team == p.team and FbUlt.on(m.players[m.passing.by], "tide") else 0.0)
+	# what makes a ball hard to kill: its speed, its height, coming from the side or from behind, a man close by, his own run; it is easier for a man who has seen it come and waits for it
+	var hard := 0.055 * maxf(s - 3.0, 0.0) + 0.22 * h + 0.10 * maxf(round_ - 0.9, 0.0) + 0.18 * m.pressure(p) + 0.022 * p.vel.length() + 0.15 * p.tired() + (0.10 if foe else 0.0) - (0.14 if not m.passing.is_empty() and m.passing.to == p.id and m.tick - m.passing.tick > 30 and p.vel.length() < 2.0 else 0.0) - (0.25 if not m.passing.is_empty() and m.players[m.passing.by].team == p.team and FbUlt.on(m.players[m.passing.by], "tide") else 0.0)
 	var fail: float = 1.0 / (1.0 + exp((lerpf(0.30, 0.80, p.r.control) + 0.20 - hard) / 0.12)); var err: float = absf(m.rng.randfn()) * 0.30 * (1.0 - 0.75 * p.r.control) * (0.4 + hard)
 	var bad := m.rng.randf() < fail; var was := m.ball.vel; m.took(p, not bad); m.touched(p, p.info.foot, "TRAP" if not bad else "")
 	if bad:                                                   # it comes off him

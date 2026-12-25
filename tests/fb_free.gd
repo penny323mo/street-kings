@@ -13,6 +13,9 @@ func _go() -> void:
 	ok(new[4].when < new[1].when and new[1].when <= new[0].when + 6, "a man who has just got free: good players see him sooner", "half of the passes after %d, %d, %d, %d, %d ticks" % new.map(func(r: Dictionary) -> int: return r.when))
 	for level in [0, 2, 4]:
 		var c := _scene("open", level, true, true); ok(c.tried >= 0.85, "level %d: the human calls and the pass comes" % level, "%d%% within 2 s, has it %d%%" % [roundi(c.tried * 100), roundi(c.ball * 100)])
+	for kind: String in ["open", "over"]:
+		var s := []; for level in [1, 2, 4]: s.append(_scene(kind, level, true, true, false, true))
+		ok(s.all(func(r: Dictionary) -> bool: return r.ball >= (0.80 if kind == "open" else 0.40)), "he calls and stands still, %s: the ball reaches him" % ("the lane is open" if kind == "open" else "one man in the lane"), "at levels 1, 2, 4 he has it in %d, %d, %d%%" % s.map(func(r: Dictionary) -> int: return roundi(r.ball * 100)))
 	var back := []
 	for level in 5: back.append(_back(level))
 	ok(back[1] < 240 and back[4] <= 110 and back[4] <= back[1], "a defender goes back to a man who stands at the goal", "half of the time after %d, %d, %d, %d, %d ticks" % back)
@@ -29,7 +32,7 @@ func _place(i: int, level: int, human: bool) -> Array:
 	var ai := FbAI.new(); ai.setup(m, [level, level, level, level, level, level], 900 + i); ai.human = 0 if human else -1
 	return [m, ai, rr]
 
-func _scene(kind: String, level: int, human: bool, calls: bool, just := false) -> Dictionary:          # just: he gets free in this moment, else he has stood there for a while
+func _scene(kind: String, level: int, human: bool, calls: bool, just := false, still := false) -> Dictionary:          # just: he gets free in this moment, else he has stood there for a while
 	var tried := 0; var has_it := 0; var when := []
 	for i in n:
 		var s := _place(i, level, human); var m: FbSim = s[0]; var ai: FbAI = s[1]; var rr: RandomNumberGenerator = s[2]
@@ -41,6 +44,7 @@ func _scene(kind: String, level: int, human: bool, calls: bool, just := false) -
 		give(m, 1); m.players[1].aware = 0; var t := -1; var got := false
 		for j in 170:
 			var auto: bool = not human or m.owner == 0 or not m.passing.is_empty() and m.passing.to == 0; ai.think(m, its, [] if auto else [0])
+			if still: auto = false          # a person who has called, lets go of the stick and waits: nobody steers him
 			if not auto: its[0].clear(); its[0].pass_ball = calls and j >= 8 and j < 12
 			m.step(its)
 			for e in m.events:

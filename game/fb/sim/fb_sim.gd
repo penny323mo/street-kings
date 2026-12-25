@@ -195,8 +195,15 @@ func _run(p: FbPlayer) -> void:
 	if phase == Phase.LIVE and p.kick.is_empty() and FbControl.take(self, p): _meet(p); return
 	_walk(p)
 	if (p.charge > 0.0 or not p.kick.is_empty()) and coming(p): p.want *= 0.5; p.look = FbPitch.yaw(ball.flat() - p.pos)          # who waits to strike a ball watches it come
-	# a player who lets the stick go while a pass comes to him goes to meet it
-	if p.it.move.length() < 0.2 and not passing.is_empty() and passing.to == p.id: var f := FbControl.find(self, p, Vector2.ZERO, 6, 80, FbControl.CHEST, true); if not f.is_empty() and f.k > 8: var d: Vector2 = f.p - p.pos; p.want = (d / maxf(f.k * FbPitch.TICK, 0.1)).limit_length(p.vmax * 0.9)
+	# a player who lets the stick go while a pass comes to him lets it come, one step towards it; he runs to meet it only if an opponent could be there first
+	if p.it.move.length() < 0.2 and not passing.is_empty() and passing.to == p.id: var f := FbControl.find(self, p, Vector2.ZERO, 6, 80, FbControl.CHEST, true); if not f.is_empty() and f.k > 8: var d: Vector2 = f.p - p.pos; p.want = (d / clampf(f.k * FbPitch.TICK, 0.1, 0.30 if f.at.y > 0.5 else 9.0)).limit_length(p.vmax * 0.95 if f.at.y > 0.5 or _threat(p) else 1.4)          # where a high ball comes down he wants to stand first, before an opponent does
+## Could an opponent get to the ball before it is with him?
+func _threat(p: FbPlayer) -> bool:
+	var b := ball.flat(); var v := maxf(ball.flat_vel().length(), 3.0)
+	for o in players:
+		if o.team == p.team or o.out > 0 or o.act in [A.FALL, A.GETUP]: continue
+		var to := Geometry2D.get_closest_point_to_segment(o.pos + o.vel * 0.3, b, p.pos); if o.pos.distance_to(to) - 0.7 < o.vmax * 0.75 * maxf(b.distance_to(to) / v - 0.15, 0.0) or o.pos.distance_to(p.pos) < 2.0: return true
+	return false
 func _walk(p: FbPlayer) -> void:
 	var to := ball.flat() - p.pos; p.stance = p.it.shield and owner != p.id
 	var d := p.it.move; p.want = d * p.top() * (p.aside(d.normalized()) if d.length() > 0.1 else 1.0)
@@ -253,7 +260,7 @@ func _by_reach() -> Array:
 	var now := players.filter(func(p: FbPlayer) -> bool: return p.act != A.NONE or p.next_touch.get("tick", -1) == tick)
 	if now.size() > 1:
 		var b := ball.flat(); var w := {}
-		for p: FbPlayer in now: w[p.id] = p.pos.distance_to(b) - 0.25 * (p.r.strength + p.r.balance) + rng.randf() * 0.25
+		for p: FbPlayer in now: w[p.id] = p.pos.distance_to(b) - 0.25 * (p.r.strength + p.r.balance) + rng.randf() * 0.25 - (0.20 if not passing.is_empty() and passing.to == p.id else 0.0)          # the man it is meant for has seen it from the start and stands right for it
 		now.sort_custom(func(x: FbPlayer, y: FbPlayer) -> bool: return w[x.id] < w[y.id])
 	return now
 func _contact(p: FbPlayer) -> void:
