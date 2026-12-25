@@ -179,7 +179,8 @@ static func goalside(m: FbSim, p: FbPlayer, c: FbPlayer) -> int:
 const CROWD := [1.0, 0.80, 0.30, 0.15]
 ## Chance of a shot from here, and where to aim: the widest gap between posts and bodies, against how much his shots stray.
 static func chance(m: FbSim, p: FbPlayer, at: Vector2, power := 0.6, eye := Vector2.ZERO, wait := 0.0, heel := false) -> Dictionary:          # wait: seconds until his foot is at the ball, the others use them; heel: he has his back to the goal and can only use the heel
-	var g := FbPitch.goal_x(p.team); var x := absf(g - at.x); if x < 0.4: return {"p": 0.0, "aim": Vector2(g, 0)}
+	var g := FbPitch.goal_x(p.team); var x := absf(g - at.x)
+	if x < 0.4: return {"p": 0.9 if absf(at.y) < FbPitch.GOAL_W * 0.5 - 0.3 and room(m, p.team, at) > 0.6 else 0.0, "aim": Vector2(g + signf(g) * 0.4, at.y * 0.7)}          # on the line already: a tap, if he stands between the posts
 	var sk: float = p.r.finishing * 0.6 + p.r.shooting * 0.4; var l0 := at.distance_to(Vector2(g, 0)); var near := room(m, p.team, at)
 	var sd := deg_to_rad(lerpf(FbKick.WILD[0], FbKick.WILD[1], sk) * (1.0 + 0.7 * clampf((2.1 - near) / 1.4, 0.0, 1.0)) * (1.25 + maxf(power - 0.75, 0.0) * 1.3) * (2.4 if heel else 1.0) * FbUlt.stray(p, A.SHOT)); var v := 8.5 if heel else lerpf(12.0, lerpf(20.0, 29.0, p.r.shooting), power) * 0.93
 	var best := {"p": 0.0, "aim": Vector2(g, 0)}; var s := signf(g); var past := FbUlt.past(p)

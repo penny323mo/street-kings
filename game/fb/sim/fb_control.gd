@@ -101,7 +101,8 @@ static func send_on(m: FbSim, p: FbPlayer, f: int, err: float, out := Vector2.ZE
 	var q := p.foresee(sv, ticks + 0); var run: Vector2 = q[1]; var u := run.normalized() if run.length() > 1.0 else turned(p.fwd(), go, 1.6)
 	if p.it.shield: var o := m.nearest(p, 1 - p.team); if o != null and o.pos.distance_to(p.pos) < 2.6: u = turned(p.fwd(), (p.pos - o.pos).normalized(), 1.2)
 	var nf := -f if steps % 2 == 1 else f; var at: Vector2 = q[0]
-	var to := FbPitch.clamp_in(at + u * (AHEAD + (0.05 if fast else 0.0)) + Vector2(-u.y, u.x) * (SIDE * nf), FbPitch.R + 0.02)
+	var raw := at + u * (AHEAD + (0.05 if fast else 0.0)) + Vector2(-u.y, u.x) * (SIDE * nf); var to := FbPitch.clamp_in(raw, FbPitch.R + 0.02)
+	if _over(m, p, raw, go): return
 	send(m.ball, to, ticks)
 	# no touch is perfect: the faster he runs and the closer they are, the more it strays
 	var v := m.ball.flat_vel(); var wild := lerpf(5.0, 1.2, p.r.dribbling) * (0.5 + 0.10 * v.length()) * (1.0 + 0.6 * press) * (1.0 + 0.5 * p.tired())
@@ -113,6 +114,14 @@ static func send_on(m: FbSim, p: FbPlayer, f: int, err: float, out := Vector2.ZE
 	var b: Vector3 = p.next_touch.at; p.spot = {"p": place_for(b, u, nf, AHEAD + (0.05 if fast else 0.0)), "u": u, "tick": m.tick + ticks}
 	if effort(p, p.spot.p, ticks + 0) > 1.3 or b.y > LOW: p.next_touch = {}; p.spot = {}          # too far off: he will have to look for it
 
+## The next touch would be behind the goal line and the way there leads between the posts: he pushes it in, he does not stop it in front of the line as he would in front of the boards.
+static func _over(m: FbSim, p: FbPlayer, raw: Vector2, go: Vector2) -> bool:
+	var s := FbPitch.ahead(p.team); var b := m.ball.flat(); var gap := FbPitch.HALF_L - b.x * s; var d := raw - b
+	if raw.x * s < FbPitch.HALF_L - FbPitch.R or go.x * s < 0.5 or d.x * s < 0.05 or gap < 0.0: return false
+	var cross := b.y + d.y * gap / (d.x * s); var most := FbPitch.GOAL_W * 0.5 - FbPitch.R - 0.06
+	if absf(cross) > most + 0.45: return false          # not between the posts
+	var way := (Vector2(FbPitch.HALF_L * s, clampf(cross, -most, most)) - b).normalized().rotated(deg_to_rad(m.rng.randfn() * lerpf(5.0, 1.2, p.r.dribbling))); var v := maxf(p.vel.length() * 1.1, 4.0)
+	m.ball.vel = FbPitch.up(way * v); m.ball.spin = FbBall.rolling(way * v); m.fresh(); return true
 static func _off(m: FbSim, _p: FbPlayer, err: float) -> Vector3:
 	if err <= 0.0: return Vector3.ZERO
 	var a := m.rng.randf_range(-PI, PI); var s := err * m.rng.randf_range(1.0, 3.6); return Vector3(sin(a) * s, 0.0, cos(a) * s)

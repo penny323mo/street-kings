@@ -11,9 +11,11 @@ static func ball(ai: FbAI, m: FbSim, q: FbAI.Mind, p: FbPlayer, it: FbIntent) ->
 		if p.act == A.SKILL: it.move = p.info.exit; return
 		if p.skilled >= q.plan.at: q.trick_to = m.tick + roundi(ai.rng.randf_range(150.0, 330.0) * (1.15 - float(p.data.fb.ai.dribble))); q.plan = {"k": "drive", "dir": q.plan.dir, "fast": true, "to_tick": m.tick + 16}; q.next = m.tick + 16          # and on past him
 		elif m.tick < q.plan.to_tick: it.move = q.plan.dir; it.skill = q.plan.move; return
+	if q.plan.k in ["shoot", "pass"] and m.tick >= q.plan.go and _swings(p): q.plan.to_tick = maxi(q.plan.to_tick, m.tick + 2)          # no second thoughts while the ball is a stride ahead of him: the kick would go where the new thought leads
 	if not q.plan.k in ["drive", "shoot", "pass", "hold"] or m.tick >= q.next and q.plan.k in ["drive", "hold", "none"] or m.tick >= q.plan.get("to_tick", 0): decide(ai, m, q, p)
 	act(ai, m, q, p, it)
-
+## His foot is on its way to the ball: what he has begun he finishes.
+static func _swings(p: FbPlayer) -> bool: return not p.kick.is_empty() or p.act in FbKick.FOLLOW and p.t < p.info.get("hit", -1)
 static func act(ai: FbAI, m: FbSim, q: FbAI.Mind, p: FbPlayer, it: FbIntent) -> void:
 	var pl := q.plan
 	match pl.k:
@@ -24,7 +26,9 @@ static func act(ai: FbAI, m: FbSim, q: FbAI.Mind, p: FbPlayer, it: FbIntent) -> 
 			if m.tick < pl.go - 1 and p.charge > 0.18 and not pl.get("first", false) and pl.get("hot", true):          # a man is nearly there: now, with the power he has, not when the bar is right
 				for o in m.players: if o.team != p.team and o.out <= 0 and not o.act in [A.FALL, A.GETUP] and _there(o, m.ball.flat() + p.vel * 0.2, 0.28) > 0.5: pl["hot"] = false; if ai.rng.randf() < q.L.one: pl.to_tick -= pl.go - m.tick; pl.go = m.tick; break
 			if m.tick == pl.go and not pl.get("first", false) and pl.get("late", 0) < 12 and absf(p.fwd().angle_to(pl.aim - m.ball.flat())) > FbKick.TURN - 0.15: pl.go += 3; pl.to_tick += 3; pl["late"] = pl.get("late", 0) + 3          # not yet round: a moment longer rather than with the heel
-			var from: Vector2 = pl.get("from", m.ball.flat() + p.vel * 0.25); var d: Vector2 = pl.aim - from; it.move = d.normalized(); it.aim = it.move; it.sprint = m.tick < pl.go and pl.get("run", false); it.shoot = m.tick < pl.go; it.curl = pl.get("curl", 0.0); it.chip = pl.get("chip", false)
+			var from: Vector2 = pl.get("from", m.ball.flat() + p.vel * 0.25); if p.act in FbKick.FOLLOW and p.t <= p.info.get("hit", -1): from = Vector2(p.info.at.x, p.info.at.z)
+			var d: Vector2 = pl.aim - from; var up := FbPitch.ahead(p.team); if d.x * up < 0.5: d.x = 0.5 * up          # a stride before the line: into the net, not back out of it
+			it.move = d.normalized(); it.aim = it.move; it.sprint = m.tick < pl.go and pl.get("run", false); it.shoot = m.tick < pl.go; it.curl = pl.get("curl", 0.0); it.chip = pl.get("chip", false)
 		"pass":
 			it.move = pl.dir; it.pass_ball = m.tick < pl.go; it.pass_to = pl.to; it.pass_kind = pl.kind
 		"hold": it.shield = true; it.move = pl.dir * 0.5
@@ -66,7 +70,11 @@ static func decide(ai: FbAI, m: FbSim, q: FbAI.Mind, p: FbPlayer) -> void:
 			var d := (goal - at).normalized() if i == 0 else ((goal - at).normalized().rotated(0.38) if i == 13 else Vector2.from_angle(TAU * i / 12.0)); var turn := absf((p.vel if p.vel.length() > 1.0 else p.fwd()).angle_to(d)); var on := maxf(v0.dot(d), 0.0); var risk := hug * (0.32 + 0.30 * cos(d.angle_to(by.pos - p.pos))) if by != null else 0.0;          # a man at his heels: away from him is better than towards him
 			var got := -INF; var far := 0.0
 			for step in 4:                                     # how far does he get on this way before somebody is there?
-				var l := 2.0 + 1.9 * step; var to := at + d * l
+				var l := 2.0 + 1.9 * step; var to := at + d * l; var line := (absf(goal.x - at.x)) / maxf(d.x * FbPitch.ahead(t), 0.01); var cross := at.y + d.y * line
+				if line < l + 0.8 and line < 8.0 and absf(cross) < FbPitch.GOAL_W * 0.5 - 0.35:          # this way leads between the posts: he can carry it over the line
+					var sl := line / (p.vmax * 0.80) + turn * 0.10; for o: FbPlayer in foes: risk = maxf(risk, _there(o, Vector2(goal.x, cross) - d * 0.4, sl) * lerpf(0.92, 0.62, p.r.dribbling))
+					var vl := 0.72 * (1.0 - risk) - risk * lose; if vl > got: got = vl; far = line + 1.0
+					break
 				if absf(to.x) > FbPitch.HALF_L - 0.7 or absf(to.y) > FbPitch.HALF_W - 0.7: break
 				var s := l / lerpf(p.vmax * 0.80, on, clampf(0.4 - l * 0.03, 0.0, 1.0) if on < p.vmax * 0.8 else 0.0) + turn * 0.10
 				for o: FbPlayer in foes: risk = maxf(risk, _there(o, to + q.err * 0.4, s) * lerpf(0.92, 0.62, p.r.dribbling))
@@ -74,7 +82,8 @@ static func decide(ai: FbAI, m: FbSim, q: FbAI.Mind, p: FbPlayer) -> void:
 				if left < 8.0 and risk < 0.7:                      # and what would he have there: a man in the way, or the open goal?
 					var open := 0.0
 					for o: FbPlayer in foes: open = maxf(open, _there(o, to.lerp(goal, 0.45), s + 0.25))
-					worth = maxf(worth, 0.80 * (1.0 - 0.75 * open) * clampf(1.25 - left / 10.0, 0.0, 1.0) * clampf(absf(goal.x - to.x) / maxf(left, 0.1) * 1.4, 0.0, 1.0))
+					var foot := maxf(absf(goal.x - to.x) - 0.40 * p.vmax * 0.8, 0.0)          # a swing takes a third of a second: at a run his foot meets the ball a good two metres further on, and there has to be some way left to the goal
+					worth = maxf(worth, 0.72 * clampf(foot / 0.8, 0.0, 1.0) * (1.0 - 0.75 * open) * clampf(1.25 - left / 10.0, 0.0, 1.0) * clampf(absf(goal.x - to.x) / maxf(left, 0.1) * 1.4, 0.0, 1.0))
 				var v := worth * (1.0 - risk) - risk * lose
 				if v > got: got = v; far = l
 			if got == -INF: continue
@@ -110,6 +119,7 @@ static func shut(m: FbSim, team: int, at: Vector2, to: Vector2) -> bool:
 ## A shot asked for now: what is it worth when his foot gets to the ball? The ball may be a stride ahead of him, he has gone on by then, and perhaps not yet turned to the goal.
 static func _strike(m: FbSim, p: FbPlayer, at: Vector2, goal: Vector2, power: float, hold: int, eye: Vector2) -> Dictionary:
 	var touch: int = p.next_touch.get("tick", m.tick) - m.tick; var s := (hold + 13 if touch <= 0 else (touch if touch >= hold + 13 else maxi(hold + 13, touch + 15))) * FbPitch.TICK; var u := (goal - at).normalized(); var spot := at + p.vel * minf(s, 0.25) + u * p.vel.length() * 0.7 * maxf(s - 0.25, 0.0); var back := absf(p.fwd().angle_to(goal - at)) - 4.5 * maxf(hold * FbPitch.TICK - 0.05, 0.0)
+	if touch >= hold + 8 and p.next_touch.has("at"): spot = Vector2(p.next_touch.at.x, p.next_touch.at.z)          # the ball is a stride ahead: that is where his foot gets to it
 	spot = FbPitch.clamp_in(spot, 0.3); var c := FbAI.chance(m, p, spot, power, eye, s * 0.7, back > FbKick.TURN); c["from"] = spot; return c
 static func _near_on(m: FbSim, team: int, at: Vector2) -> float: return 1.0 - clampf((FbAI.room(m, team, at) - 0.6) / 0.8, 0.0, 1.0)
 ## To the side on which there is room.
