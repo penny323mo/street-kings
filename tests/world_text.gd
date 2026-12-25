@@ -47,6 +47,33 @@ func look_at_it(what: String) -> void:
 	ok(low < top + 1.0, "%s: \"%s\" ends at %d, the buttons begin at %d" % [what, lowest, low, top])
 	if map.about != null and is_instance_valid(map.about) and map.about.is_inside_tree(): ok(map.about.get_combined_minimum_size().x <= box.size.x - 60.0, what + ": the text about the place is too wide")
 	for a in spy: for b in spy: if a.c == map.card and b.c == map.card and a.s < b.s: ok(not (a.r as Rect2).grow(-1.5).intersects((b.r as Rect2).grow(-1.5)), "%s: \"%s\" lies on \"%s\"" % [what, a.s, b.s])
+## Lines put together again as somebody reads them: a space between two words, none between two Chinese characters (a Chinese name in an English sentence).
+static func glued(q: Array) -> String:
+	var out := ""; for x: String in q: out += (" " if out != "" and (out.unicode_at(out.length() - 1) < 0x2E80 or x.unicode_at(0) < 0x2E80) else "") + x
+	return " ".join(out.split(" ", false))
+## Letters and characters of a line, without its marks.
+static func count(t: String) -> int:
+	var n := 0; for c: String in t: n += int(not c in " ，。、？！：；）」』》〉】…—～％,.?!:;)%”’（「『《〈【(“‘")
+	return n
+## No line of any card of the free roam begins with a mark that closes something, whatever the text and however wide the card: every word there is, at every width a card can have on a phone, a tablet and a monitor. The marks are written down here once more, so that a hole in the list of the game is found.
+func broken() -> void:
+	var shut := "，。、？！：；）」』》〉】…—,.?!:;)%"; var open := "（「『《〈【("; var n := 0
+	for l: String in Tx.LANGS:
+		Tx.set_lang(l); var all := {}; for k: String in Wx.TABLE: all[k] = Wx.s(k, ["塔石", 20, 3])
+		for p in Places.LIST: all[p.id] = Places.about(p.id)
+		all["odd"] = "他說：「真的嗎？！」（他笑了。）……「是，是2026年的報紙。」" if l == "zh" else "He says: (really?!) \"yes, yes\" ... (the paper of 2026.)"
+		for k: String in all:
+			for w in range(230, 900, 29):
+				for size: int in [19, 23]:
+					var s: String = all[k]; var q := Array(Wx.lines(s, w, size).split("\n")); if q.size() < 2: continue
+					n += 1; var bad_ := q.filter(func(t: String) -> bool: return t == "" or t[0] in shut or t[0] == " " or t[-1] in open or Kit.width(t, size, Kit.body) > w); if not bad_.is_empty(): ok(false, "%s %s at %d is broken badly: %s" % [l, k, w, q])
+					if "".join(q).replace(" ", "") != s.replace(" ", "") or l == "en" and glued(q) != " ".join(s.split(" ", false)): ok(false, "%s %s at %d: not the same words any more: %s" % [l, k, w, q])
+					# no last line of one or two characters, where the line before it has some to give
+					var last := count(q[-1]); var before: String = q[-2]; var gives: bool = before.length() >= 9 if l == "zh" else before.rfind(" ") > (before.length() + q[-1].length() + 1) / 2; if last < (3 if before[-1] in shut else 4) and gives: ok(false, "%s %s at %d ends with %d characters alone: %s" % [l, k, w, last, q])
+	Tx.set_lang("zh"); var lamp := Wx.lines(Wx.s("story.lamp_2"), 768, 23).split("\n"); ok(lamp[-1] == "燈還未亮。）", "the lamp of the lighthouse: %s" % [lamp])
+	ok(n > 5000, "only %d broken texts looked at" % n)
+	# and nobody breaks lines in another way
+	for f in DirAccess.get_files_at("res://world"): if f.ends_with(".gd"): var t := FileAccess.get_file_as_string("res://world/" + f); ok(not "autowrap" in t and not "draw_multiline" in t, f + " breaks its lines without Wx.lines()")
 func _all() -> void:
 	SaveGame.path = "user://test_world_text.json"; SaveGame.load_all(); root.size = Vector2i(844, 390); Kit.side = 47.0
 	for k: String in Wx.TABLE: pair(k, Wx.TABLE[k])
@@ -60,12 +87,12 @@ func _all() -> void:
 			for id: String in Places.ids(): map.at = id; map.pos = map._node_at(id); map.focus = map.pos; map.look = id; map._aim(1.0); map._card(); await look_at_it("%s %s %s" % [l, n, id])
 			for h: String in ["keys", "pad", "touch"]: map.device = h; map.hint_t = 0.0; map.walked = false; await look_at_it("%s hint %s" % [l, h])
 			map.device = ""; map.said = {"s": Wx.s("map.new", [Places.title("kuniam")]), "t": 0.0}; await look_at_it(l + " news")
-	# what somebody says in the street has two lines on its card, over the button, and no line begins with a full stop or a comma
+	broken()
+	# what somebody says in the street has two lines on its card, over the button
 	for l: String in Tx.LANGS:
 		Tx.set_lang(l)
 		for k: String in Wx.TABLE:
 			if not k.begins_with("story.") and not k.begins_with("say."): continue
-			var s := Explore.lines(Wx.s(k), 768, 23); var n := s.count("\n") + 1 if not Tx.en() else roundi(Kit.body.get_multiline_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, 772, 23).y / Kit.body.get_height(23)); ok(n <= 2, "%s, %s: %d lines" % [l, k, n])
-			if not Tx.en(): ok(s.replace("\n", "") == Wx.s(k) and Array(s.split("\n")).all(func(q: String) -> bool: return q != "" and not q[0] in Explore.MARKS), "%s is broken badly: %s" % [k, s])
+			var n := Wx.lines(Wx.s(k), 768, 23).count("\n") + 1; ok(n <= 2, "%s, %s: %d lines" % [l, k, n])
 	Tx.set_lang("zh")
 	ok(Wx.missing.is_empty(), "unknown keys: %s" % [Wx.missing.keys()]); print("world_text: %d words, %d texts measured, %d checks, %d failed" % [Wx.TABLE.size() + Places.LIST.size() * 3, seen, good + bad, bad]); quit(1 if bad else 0)

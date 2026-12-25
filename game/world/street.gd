@@ -86,7 +86,7 @@ func dodge(o: Vector2, back: Vector2, far: float, was: float) -> Vector2:
 		var v := Vector2(q[0], q[1]) - o; var along := v.dot(back); var side := v.dot(rt); var need: float = q[2] + 0.36
 		if along < 0.4 or along > far + need or absf(side) > need * 2.5: continue
 		if along - need > 2.4: best.y = minf(best.y, lerpf(along - need, far, smoothstep(need * 0.8, need * 1.25, absf(side)))); continue
-		var s := -signf(side) if absf(side) > 0.25 or was == 0.0 else signf(was); var a := atan2(need, along) * smoothstep(0.4, 1.3, along) + atan2(side, along) * s          # so far that the edge of it lies beside the line
+		var s := -signf(side) if absf(was) < 0.08 and (absf(side) > 0.25 or was == 0.0) or absf(side) > need else signf(was); var a := atan2(need, along) * smoothstep(0.4, 1.3, along) + atan2(side, along) * s          # so far that the edge of it lies beside the line
 		if a > absf(best.x): best.x = a * s
 	best.x = clampf(best.x, -1.0, 1.0); return best
 ## Does something stand in the line from a to b? Boards, walls, the kiosk; not a post one looks past, nor what b itself stands or lies on.
@@ -116,7 +116,7 @@ func sight(a: Vector3, b: Vector3, r: float) -> float:
 	var best := 1.0; var d := b - a; var x0 := minf(a.x, b.x) - r; var x1 := maxf(a.x, b.x) + r; var z0 := minf(a.z, b.z) - r; var z1 := maxf(a.z, b.z) + r
 	for q: Array in walls:
 		if q[0] > x1 or q[2] < x0 or q[1] > z1 or q[3] < z0: continue
-		var t0 := 0.0; var t1 := best; var hit := true; var gap := maxf(maxf(q[0] - a.x, a.x - q[2]), maxf(maxf(q[1] - a.z, a.z - q[3]), maxf(q[4] - a.y, a.y - q[5]))); var w := r if gap <= 0.0 else minf(r, gap - 0.004)          # an eye that push() keeps off a corner by r is nearer than r to both walls: it still stands outside
+		var t0 := 0.0; var t1 := best; var hit := true; var gap := maxf(Vector2(maxf(maxf(q[0] - a.x, a.x - q[2]), 0.0), maxf(maxf(q[1] - a.z, a.z - q[3]), 0.0)).length(), maxf(q[4] - a.y, a.y - q[5])); var w := r if gap <= 0.0 else minf(r, gap - 0.004)          # an eye that push() keeps off a corner by r is nearer than r to both walls: it still stands outside
 		for k in 3:
 			var lo: float = [q[0] - w, q[4] - w, q[1] - w][k]; var hi: float = [q[2] + w, q[5] + w, q[3] + w][k]
 			if absf(d[k]) < 1e-6:
@@ -124,5 +124,12 @@ func sight(a: Vector3, b: Vector3, r: float) -> float:
 				continue
 			var u := (lo - a[k]) / d[k]; var v := (hi - a[k]) / d[k]; t0 = maxf(t0, minf(u, v)); t1 = minf(t1, maxf(u, v))
 			if t0 > t1: hit = false; break
+		if hit and w > 0.001:                    # its corners are round, as they are for push(): with square ones somebody who has just passed a corner would see nothing behind him
+			var e := Vector2(a.x + d.x * t0, a.z + d.z * t0); var m := Vector2(clampf(e.x, q[0], q[2]), clampf(e.y, q[1], q[3]))
+			if absf(e.x - m.x) > 1e-5 and absf(e.y - m.y) > 1e-5:
+				var u := Vector2(a.x, a.z) - m; var g := Vector2(d.x, d.z); var aa := g.length_squared(); var bb := u.dot(g); var cc := bb * bb - aa * (u.length_squared() - w * w)
+				if cc < 0.0 or aa < 1e-9: continue
+				var s0 := (-bb - sqrt(cc)) / aa; if s0 > t1 or (-bb + sqrt(cc)) / aa < t0: continue
+				t0 = maxf(t0, s0)
 		if hit: best = minf(best, t0)
 	return best

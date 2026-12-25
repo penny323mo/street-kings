@@ -94,7 +94,9 @@ func _walk() -> void:
 		for a in 8: e._stand(stood, 0.0, 0.0); go(0.7, Vector2.from_angle(TAU * a / 8.0), false); best = maxf(best, p.pos.distance_to(stood))
 		if best < 0.9: stuck += 1; worst += " stuck at %s" % stood
 		e._stand(stood, 0.0, e.view.yaw)
-	ok(in_wall == 0 and out == 0, "in %d ticks %d times in a wall (%s), %d times outside" % [n, in_wall, wall, out]); ok(leap < 0.16, "he jumped %.2f m in a tick" % leap); ok(stuck == 0, "%d of 40 places hold him fast %s" % [stuck, worst]); ok(blind == 0 and inside < n / 200 and low == 0, "the camera: %d times behind a wall, %d in something, %d in the ground, of %d; %s" % [blind, inside, low, n, worst]); ok(close_ == 0, "%d frames with the camera nearer than 1.6 m" % close_); ok(cam_leap < 0.9, "the camera jumps %.2f m in a frame %s" % [cam_leap, jump])
+	ok(in_wall == 0 and out == 0, "in %d ticks %d times in a wall (%s), %d times outside" % [n, in_wall, wall, out]); ok(leap < 0.16, "he jumped %.2f m in a tick" % leap); ok(stuck == 0, "%d of 40 places hold him fast %s" % [stuck, worst]); ok(blind == 0 and inside == 0 and low == 0, "the camera: %d times behind a wall, %d in something, %d in the ground, of %d; %s" % [blind, inside, low, n, worst]); ok(close_ == 0, "%d frames with the camera nearer than 1.6 m" % close_); ok(cam_leap < 0.9, "the camera jumps %.2f m in a frame %s" % [cam_leap, jump])
+const AGAIN := {"areia": [6, 9], "saivan": [5]}          # ways on which the camera once jumped along the end of a wall and went through a pier (CR-073)
+func _again() -> void: for s: int in AGAIN.get(where, []): rng.seed = s; seed(s); await _walk()
 ## The three and the king: the same matches as on the map, and back on the spot after it.
 func _ask() -> void:
 	for rep: int in [0, 60]:
@@ -168,7 +170,7 @@ func _talk() -> void:
 		for i in L.size():
 			e._stand(L[i], TAU * i / 5.0, TAU * i / 3.0); go(0.4); e.talk(k); ok(e.talking == k and e.words != "", "%s says nothing" % k); go(2.0); n += 1; var him := e.me().pos; var face := e.view.chars[0].position + Vector3(0, 1.5, 0); var eyes := Vector3(at.x, l.eye, at.y)
 			var turn := absf(wrapf(Court.yaw(him - at) - Folk.looks(l), -PI, PI)); var back := absf(wrapf(Court.yaw(at - him) - e.me().face, -PI, PI)); ok(turn < (0.65 if l.sit else 0.2) and back < 0.2, "%s looks %.2f rad past him, he %.2f past, from %s" % [k, turn, back, him])
-			var s1 := seen(face, [him, at]); var s2 := seen(eyes, [him, at]); if s1 + s2 != "": poor.append([k, him.snappedf(0.1), s1, s2])
+			var s1 := seen(face, [him, at]); var s2 := seen(eyes, [him, at]); var w := e.view.walker(); var hd: Vector3 = w.g[4] * Vector3.BACK; var hip: float = e.view.chars[0].hip; ok(maxf(w.gp[8].y, w.gp[12].y) < hip, "his hands are up while he talks to %s, from %s" % [k, him]); ok(hd.angle_to(eyes - w.gp[4]) < 0.35, "his head does not turn to %s, from %s" % [k, him]); if s1 + s2 != "": poor.append([k, him.snappedf(0.1), s1, s2])
 			var gap := absf(e.view.cam.unproject_position(face).x - e.view.cam.unproject_position(eyes).x); ok(gap > 80.0, "one stands before the other: %d px between him and %s, from %s" % [gap, k, him])
 			var c := Vector2(e.view.cam.position.x, e.view.cam.position.z); var v: Vector2 = (l.mat as ShaderMaterial).get_shader_parameter("thin"); ok(smoothstep(v.x, v.y, c.distance_to(at)) > 0.99, "%s fades while he talks, from %s" % [k, him]); e.close_sheet()
 	ok(poor.is_empty(), "%d of %d talks do not show both: %s" % [poor.size(), n, poor.slice(0, 6)])
@@ -192,6 +194,6 @@ func _all() -> void:
 	for id: String in Street.grounds():
 		if not only.is_empty() and not id in only: continue
 		where = id; ok(Places.has(id) and Places.has_street(id), "the map does not know that one can walk there"); if OS.has_environment("PART"): await call("_" + OS.get_environment("PART")); continue          # one part alone, and SEED for other ways through it, while one works at it
-		await _plan(); await _walk(); await _ask(); await _talk(); await _lens(); await _ball(); print("%s: %d checks, %d failed so far" % [id, good + bad, bad])
+		await _plan(); await _walk(); await _again(); await _ask(); await _talk(); await _lens(); await _ball(); print("%s: %d checks, %d failed so far" % [id, good + bad, bad])
 	if only.is_empty() or "tapseac" in only: where = "tapseac"; await _lens(); await _talk()          # the rest of Tap Seac has world_street and world_walk
 	where = ""; ok(Wx.missing.is_empty(), "no text for %s" % [Wx.missing.keys()]); print("world_grounds: %d checks, %d failed" % [good + bad, bad]); quit(1 if bad else 0)

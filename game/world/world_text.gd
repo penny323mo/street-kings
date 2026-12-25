@@ -204,6 +204,33 @@ static func brings(d: Dictionary, c: Dictionary) -> String:
 	var lv := Tx.s("level." + str(c.level)); var gain := mini(Journey.WIN, Journey.TOP - Journey.rep(d, c.place))
 	if Journey.is_king(d, c.place, c.sport): return s("card.next_king", [lv]) if gain <= 0 else s("card.next_king_rep", [lv, gain])
 	return s("card.next", [lv, gain]) if gain > 0 else s("card.next_full", [lv])
+## Text in lines no wider than w, for every card of the map and of the street: the only place where they are broken. No line begins with a mark that closes something or ends with one that opens it, and a word or a number in Latin letters stays whole. The last line is never one or two characters alone: then the line before it ends earlier, behind a mark if there is one.
+const SHUT := "，。、？！：；）」』》〉】…—～％,.?!:;)%”’"
+const OPEN := "（「『《〈【(“‘"
+const LEAST := 4                           # characters on the last line, marks not counted; three behind a mark
+static func lines(s: String, w: float, size: int) -> String:
+	var out := PackedStringArray(); var line := ""
+	for c: String in s:
+		if line != "" and c != " " and Kit.width(line + c, size, Kit.body) > w:
+			var t := line + c; var cut := line.length(); while cut > 0 and not _may(t[cut - 1], t[cut]): cut -= 1
+			if cut == 0: cut = line.length()          # one word longer than the line
+			out.append(line.left(cut)); line = line.substr(cut)
+		line += c
+	if not out.is_empty() and _count(line) < LEAST:
+		var k := out.size() - 1; var t := out[k] + line; var best := 0
+		for cut in range(out[k].length() - 1, t.length() * 2 / 5 - 1, -1):
+			var mark := t.left(cut).strip_edges(false, true).right(1) in SHUT; if not _may(t[cut - 1], t[cut]) or _count(t.substr(cut)) < LEAST - int(mark) or Kit.width(t.substr(cut), size, Kit.body) > w: continue
+			if mark: best = cut; break
+			if best == 0: best = cut
+		if best > 0: out[k] = t.left(best); line = t.substr(best)
+	out.append(line); for i in out.size() - 1: out[i] = out[i].strip_edges(false, true)
+	return "\n".join(out)
+static func _count(s: String) -> int:
+	var n := 0; for c: String in s: n += int(c != " " and not c in SHUT and not c in OPEN)
+	return n
+## May a line end after a and the next one begin with b?
+static func _may(a: String, b: String) -> bool: return not (b == " " or b in SHUT or a in OPEN or _latin(a) and _latin(b))
+static func _latin(c: String) -> bool: return c != " " and c.unicode_at(0) < 0x2E80
 ## A sound of the game's own, when the game is there.
 static func ping(name_: String, v := 0.6) -> void: if Main.inst != null and Main.inst.sound != null: Main.inst.sound.play(name_, v)
 ## One of the small pictures of tools/pipeline/world_icons.py, r is half its side. All of them lie in one texture, so they are drawn in one go.
