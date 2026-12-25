@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 """The two large acceptance runs of docs/07: 45 shooting cells with 20,000 balls each (REQ-PHYS-006, within 2 points of the targets that were written first) and a million random balls at the hoop (REQ-PHYS-002).
-usage: tests/accept.py [jobs=10] [small]   Exit 1 on failure."""
+usage: tests/accept.py [jobs=4] [small]   Exit 1 on failure."""
 import collections, os, re, subprocess, sys
 from concurrent.futures import ThreadPoolExecutor
 R = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); G = os.environ.get('GODOT', os.path.abspath(R + '/../tools/godot/Godot.app/Contents/MacOS/Godot'))
-J = int(next((a[5:] for a in sys.argv if a.startswith('jobs=')), 10)); K = 20 if 'small' in sys.argv else 1
+J = int(next((a[5:] for a in sys.argv if a.startswith('jobs=')), 4)); K = 20 if 'small' in sys.argv else 1
 def run(a): return subprocess.run([G, '--headless', '--path', R + '/game', '-s', '../tests/accept.gd', '--', *a], capture_output=True, text=True)
 rows = re.findall(r'^\| (0|0\.4|0\.8) \| (perfect|good|other) \| (\d+) \| (\d+) \| (\d+) \| (\d+) \| (\d+) \|', open(R + '/docs/07-PHYSICS-SPEC.md').read(), re.M)
 want = {(['0', '0.4', '0.8'].index(c), ['perfect', 'good', 'other'].index(k), d): int(v[d]) for c, k, *v in rows for d in range(5)}

@@ -1,10 +1,13 @@
 # 測試
 
-一個指令跑全部：`tests/all.sh`（約 80 秒）。發行前：`tests/all.sh --long`（約 40 分鐘）。任何失敗都以非 0 結束；紀錄在 `../builds/test-logs/`。
+**先裝閘：`tools/gate_install.sh`（[AMENDMENT-005](../docs/governance/AMENDMENT-005-SHARED-MAC.md)）。** 之後本項目每個 Godot 都以最低優先次序執行，全項目最多同時 4 個；現況：`python3 tools/godot_gate.py --status ../tools/godot/places`。
+
+一個指令跑全部：`tests/all.sh`；發行前：`tests/all.sh --long`。低優先次序之下所需時間視乎主機忙閒，未重新量度。保護時段內兩者都拒絕執行（exit 75）。任何失敗都以非 0 結束；紀錄在 `../builds/test-logs/`。
 
 | 檔案 | 內容 |
 |---|---|
 | `tools/gdcheck.sh` | 編譯全部 GDScript |
+| `gate.py` | 資源閘：最多 4 個、低優先次序、位置會交還、保護時段正確、沒有工具要求多於 4 個（用替身程式，不開 Godot） |
 | `unit.gd` | 球物理、投籃、確定性、重播、規則、操作反應 |
 | `accept.gd` | `docs/02` 可自動量度的驗收標準；`GAP` 表示未達標而已登記在 known-issues，不算通過 |
 | `accept.py` | 45 格命中率（90 萬球）、100 萬球穿透測試 |

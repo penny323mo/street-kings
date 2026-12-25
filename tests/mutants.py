@@ -44,9 +44,9 @@ def go(m):
     with tempfile.TemporaryDirectory() as t:
         shutil.copytree(R + '/game', t + '/game'); shutil.copytree(R + '/tests', t + '/tests'); p = f'{t}/game/{f}'; s = open(p).read()
         if s.count(a) != 1: return name, 'NOT APPLIED (%d places)' % s.count(a)
-        open(p, 'w').write(s.replace(a, b)); r = subprocess.run([G, '--headless', '--path', t + '/game', '-s', f'../tests/{suite.split()[0]}.gd', *(['--', suite.split()[1]] if ' ' in suite else [])], capture_output=True, text=True, timeout=170); o = r.stdout + r.stderr
+        open(p, 'w').write(s.replace(a, b)); r = subprocess.run([G, '--headless', '--path', t + '/game', '-s', f'../tests/{suite.split()[0]}.gd', *(['--', suite.split()[1]] if ' ' in suite else [])], capture_output=True, text=True, timeout=1800); o = r.stdout + r.stderr
         hit = next((l for l in o.splitlines() if l.startswith('FAIL') or 'SCRIPT ERROR' in l), ''); return name, ('caught: ' + hit[:100].replace('SCRIPT ERROR', 'script error')) if r.returncode or hit else 'MISSED'
 L = [m for m in M if len(sys.argv) < 2 or m[0] in sys.argv[1:]]; bad = 0
-with ThreadPoolExecutor(6) as ex:
+with ThreadPoolExecutor(4) as ex:
     for n, r in ex.map(go, L): bad += not r.startswith('caught'); print(f'{n:34} {r}')
 print(f'mutants: {len(L)} planted, {bad} missed'); sys.exit(1 if bad else 0)

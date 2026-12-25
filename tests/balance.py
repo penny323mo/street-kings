@@ -9,7 +9,7 @@ def go(j):
     w, i, s = j; r = subprocess.run([G, '--headless', '--path', ROOT + '/game', '-s', '../tests/balance.gd', '--', f'what={w}', f'i={i}', f'matches={CH}', f'seed={seed + s}', f'target={arg.get("target", 21)}'], capture_output=True, text=True)
     l = [x for x in r.stdout.splitlines() if x.startswith('JSON')]; return json.loads(l[0][4:]) if l and 'SCRIPT ERROR' not in r.stderr else sys.exit(r.stderr[-800:])
 T = {}
-with ThreadPoolExecutor(9) as ex:
+with ThreadPoolExecutor(4) as ex:
     for d in ex.map(go, jobs): t = T.setdefault((d['what'], d['i']), [0, 0, 0, d['ids']]); t[0] += d['w']; t[1] += d['n']; t[2] += d['bad']
 bad = 0
 for (w, i), (a, m, b, ids) in sorted(T.items()):
