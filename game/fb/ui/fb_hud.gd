@@ -1,0 +1,102 @@
+class_name FbHud
+extends Control
+## Score, clock, what just happened and the power of the shot.
+signal pause_pressed
+var run: FbRunner
+var view: FbView
+var pops: Array = []                         # {t, d, text, sub, col, big}
+var bump := [0.0, 0.0]
+var names := ["", ""]
+var tip := ""
+var tip_t := 0.0
+var target := 5
+var fps_on := false
+var show_power := true
+var drill: FbDrill = null
+func _ready() -> void: mouse_filter = MOUSE_FILTER_IGNORE; _fit(); get_viewport().size_changed.connect(_fit)
+func _fit() -> void: size = get_viewport_rect().size
+func bind(r: FbRunner, v: FbView) -> void: run = r; view = v; r.happened.connect(_on)
+func follow(d: FbDrill) -> void: drill = d; d.judged.connect(func(good: bool, why: String) -> void: if why != "goal": pop(FbText.s("dr." + why), "", Kit.TEAL if good else Kit.RED, false, 1.0))
+var bare := false                          # a goal is shown again: only the score and whose goal it was (CR-060)
+func pop(text: String, sub := "", col := Kit.MIST, big := false, dur := 1.3) -> void:
+	pops.append({"t": 0.0, "d": dur, "text": text, "sub": sub, "col": col, "big": big}); if pops.size() > 3: pops.pop_front()
+func _who(i: int) -> String: return Roster.title(run.sim.players[i].data.id) if i >= 0 else ""
+func _on(e: Dictionary) -> void:
+	var id: int = e.get("id", -1); var col: Color = Kit.TEAM[run.sim.players[id].team] if id >= 0 else Kit.GOLD
+	match e.type as String:
+		"GOAL":
+			bump[e.team] = 1.0; var own: bool = e.get("own", false); var a: int = e.get("assist", -1)
+			pop(FbText.s("goal.own" if own else "goal"), FbText.s("assist", [_who(id), _who(a)]) if a >= 0 and not own else _who(id), Kit.TEAM[e.team], true, 2.4)
+		"KICKOFF": pop(FbText.s("kickoff"), "", Kit.GOLD, false, 0.9)
+		"NUTMEG": pop(FbText.s("nutmeg"), _who(id), Kit.GOLD)
+		"POST": pop(FbText.s("post"), "", Kit.ORANGE)
+		"BAR": pop(FbText.s("bar"), "", Kit.ORANGE)
+		"BLOCK": pop(FbText.s("block"), _who(id), col, false, 0.9)
+		"STEAL": if run.human in [id, e.get("from", -1)]: pop(FbText.s("steal"), _who(id), col, false, 0.9)
+		"INTERCEPT": if id == run.human: pop(FbText.s("cut"), _who(id), col, false, 0.9)
+		"BEAT": if id == run.human: pop(FbText.s("beat"), _who(id), col, false, 0.9)
+		"FOUL": pop(FbText.s("foul"), _who(id), Kit.RED)
+		"NO_GOAL": pop(FbText.s("nogoal"), "", Kit.RED)
+		"GOLDEN": pop(FbText.s("golden"), "", Kit.GOLD, true, 2.0)
+		"TIME_UP": pop(FbText.s("time"), "", Kit.MIST)
+func _process(dt: float) -> void:
+	tip_t += dt; for p: Dictionary in pops: p.t += dt
+	pops = pops.filter(func(p: Dictionary) -> bool: return p.t < p.d); for i in 2: bump[i] = maxf(0.0, bump[i] - dt * 2.0)
+	queue_redraw()
+func pause_rect() -> Rect2: var s := Kit.safe(self); return Rect2(s.position, Vector2(52, 44))
+func _input(e: InputEvent) -> void:
+	if is_visible_in_tree() and not bare and (e is InputEventMouseButton or e is InputEventScreenTouch) and e.pressed and pause_rect().grow(12).has_point(e.position): pause_pressed.emit(); get_viewport().set_input_as_handled()
+
+func _draw() -> void:
+	if run == null: return
+	Kit.hold(); _score(); if not bare: _power(); _lost()
+	Kit.flush(self); Kit.hold(); _pops(); Kit.flush(self)
+	if bare: return
+	var s := Kit.safe(self); var r := pause_rect(); Kit.panel(self, r, Color(Kit.INK, 0.75)); for k in 2: Ink.box(self, Rect2(r.get_center() + Vector2(-9 + k * 11, -9), Vector2(6, 18)), Kit.MIST)
+	if fps_on: Kit.text(self, "%d FPS" % Engine.get_frames_per_second(), Vector2(s.position.x + 64, s.position.y + 22), 18, Kit.MIST, Kit.num, 0, 4)
+	if tip != "" and tip_t < 7.0:
+		var a := clampf(tip_t * 4.0, 0.0, 1.0) * clampf((7.0 - tip_t) * 2.0, 0.0, 1.0); var w := minf(Kit.width(tip, 20) + 60.0, s.size.x); var b := Rect2(size.x / 2 - w / 2, s.position.y + (62 if drill == null else 96), w, 42)
+		Kit.panel(self, b, Color(Kit.INK, 0.86 * a), 0.18); Kit.panel(self, Rect2(b.position, Vector2(12, 42)), Color(Kit.GOLD, a), 0.18); Kit.text(self, tip, b.get_center() + Vector2(4, 0), 20, Color(Kit.MIST, a), null, 1, 0, Kit.INK, w - 44.0)
+## The panel of an exercise: its name, what one has, the time of this try, and a mark for each try.
+func _exercise() -> void:
+	var c := size.x / 2; var y := Kit.safe(self).position.y; var n: int = drill.k.tries; var t := ceili(maxf(drill.left, 0.0) / 60.0); var rush := t <= 3
+	Kit.panel(self, Rect2(c - 268, y, 206, 50), Color(Kit.INK, 0.95), 0.25); Kit.panel(self, Rect2(c - 268, y, 22, 50), Kit.TEAL, 0.25); Kit.text(self, FbText.s("dr." + drill.k.id), Vector2(c - 154, y + 25), 22, Kit.MIST, null, 1, 0, Kit.INK, 168.0)
+	Kit.panel(self, Rect2(c - 62, y - 4, 124, 58), Kit.RED if rush else Kit.MIST, 0.25); Kit.text(self, str(t), Vector2(c, y + 25), 38, Color.WHITE if rush else Kit.INK, Kit.num)
+	var got := FbDrill.stars(drill.k.id, drill.score); Kit.panel(self, Rect2(c + 62, y, 206, 50), Color(Kit.INK, 0.95), 0.25); Kit.text(self, str(drill.score), Vector2(c + 112, y + 26), 38, Color.WHITE, Kit.num); Kit.text(self, "★".repeat(got) + "☆".repeat(3 - got), Vector2(c + 196, y + 25), 24, Kit.GOLD)
+	if n > 0: Kit.panel(self, Rect2(c - n * 15.0 - 10, y + 58, n * 30.0 + 20, 28), Color(Kit.INK, 0.9), 0.25)
+	for i in n: Ink.disc(self, Vector2(c + (i - (n - 1) / 2.0) * 30.0, y + 72), 9.0, Color(Kit.GREY, 0.55) if i >= drill.marks.size() else (Kit.TEAL if drill.marks[i] else Kit.RED))
+func _score() -> void:
+	if drill != null: _exercise(); return
+	var m := run.sim; var c := size.x / 2; var y := Kit.safe(self).position.y
+	for t in 2:
+		var sg := -1.0 if t == 0 else 1.0; var r := Rect2(c + (-268.0 if t == 0 else 62.0), y, 206, 50)
+		Kit.panel(self, r, Color(Kit.INK, 0.95), 0.25); Kit.panel(self, Rect2(r.position + Vector2(0 if t == 0 else 196, 0), Vector2(22 if t == 0 else 10, 50)), Kit.TEAM[t], 0.25)
+		Kit.text(self, names[t], Vector2(r.get_center().x + sg * 30, r.get_center().y), 20, Kit.MIST, null, 1, 0, Kit.INK, 116.0)
+		Kit.text(self, str(m.score[t]), Vector2(r.get_center().x - sg * 60, r.get_center().y + 1), int(38 + 14 * bump[t]), Kit.GOLD if bump[t] > 0.0 else Color.WHITE, Kit.num)
+	var rush: bool = m.clock <= 10.0 and m.phase != FbSim.Phase.OVER; var k := Rect2(c - 62, y - 4, 124, 58); Kit.panel(self, k, Kit.RED if rush or m.golden else Kit.MIST, 0.25); var on := Color.WHITE if rush or m.golden else Kit.INK
+	Kit.text(self, Hud.clock_text(maxf(m.clock, 0.0)), k.get_center() + Vector2(0, -7), 32, on, Kit.num)
+	Kit.text(self, FbText.s("golden") if m.golden else (FbText.s("first", [target]) if target > 0 else FbText.s("timed")), k.get_center() + Vector2(0, 18), 12, Color(on, 0.7), null, 1, 0, Kit.INK, 104.0)
+## A bar over his head while SHOOT is held: gold is full power, red is too much.
+func _power() -> void:
+	if run.human < 0 or not show_power: return
+	var p := run.sim.players[run.human]
+	if p.charge <= 0.0: return
+	var q: Dictionary = view.screen_of(run.human, p.height + 0.55)
+	if not q.inside: return
+	var at: Vector2 = q.at; var r := Rect2(at.x - 46, at.y - 6, 92, 12); Kit.panel(self, r.grow(3), Color(Kit.INK, 0.85), 0.3); var f := minf(p.charge, 1.2) / 1.2; Kit.panel(self, Rect2(r.position, Vector2(92 * f, 12)), Kit.RED if p.charge > 1.0 else (Kit.GOLD if p.charge > 0.75 else Kit.TEAL), 0.3); Ink.box(self, Rect2(r.position.x + 92 / 1.2, r.position.y - 3, 2, 18), Color.WHITE)
+## When my man is out of the picture, an arrow at the edge says where he is.
+func _lost() -> void:
+	if run.human < 0: return
+	var q: Dictionary = view.screen_of(run.human, 1.0); var box := Kit.safe(self).grow(-26.0); var at: Vector2 = q.at
+	if q.inside and get_viewport_rect().grow(-6.0).has_point(at): return
+	var c := size * 0.5; var d := (at - c).normalized() if q.get("front", true) else (c - at).normalized(); if d == Vector2.ZERO: d = Vector2.DOWN
+	var k := minf(box.size.x * 0.5 / maxf(absf(d.x), 0.001), box.size.y * 0.5 / maxf(absf(d.y), 0.001)); var p := box.get_center() + d * k; var n := d.orthogonal()
+	Ink.disc(self, p - d * 6.0, 23.0, Color(Kit.INK, 0.8)); Ink.tri(self, p + d * 15.0, p - d * 12.0 + n * 14.0, p - d * 12.0 - n * 14.0, Kit.GOLD)
+func _pops() -> void:
+	var y := size.y * (0.25 if not bare else 0.80)          # below the man who cheers, not over his face
+	for p: Dictionary in pops:
+		var a := clampf(p.t * 9.0, 0.0, 1.0) * clampf((p.d - p.t) * 5.0, 0.0, 1.0); var z := int((64 if p.big else 30) * (1.0 + 0.35 * maxf(0.0, 1.0 - p.t * 8.0))); var w := Kit.width(p.text, z) + z * 1.5; var h := z * 1.28; var c := Vector2(size.x * 0.5 + (1.0 - a) * 40, y)
+		Kit.panel(self, Rect2(c.x - w / 2, c.y - h / 2, w, h), Color(p.col if p.big else Kit.INK, 0.94 * a), 0.3); if not p.big: Kit.panel(self, Rect2(c.x - w / 2, c.y + h / 2 - 5, w * 0.96, 5), Color(p.col, a), 0.3)
+		Kit.text(self, p.text, c, z, Color(Color.WHITE, a), null, 1, 10 if p.big else 0, Color(Kit.INK, a))
+		if p.sub != "": var sw := Kit.width(p.sub, 22) + 44; var r := Rect2(c.x - sw / 2, c.y + h / 2 + 3, sw, 33); Kit.panel(self, r, Color(Kit.INK, 0.88 * a), 0.3); Kit.text(self, p.sub, r.get_center(), 22, Color(Kit.MIST, a))
+		y += h + (33.0 if p.sub != "" else 0.0) + 14

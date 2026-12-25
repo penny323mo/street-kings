@@ -67,10 +67,16 @@ R1 原文保存在 commit `736e7ed`。以下同樣全部 **PROPOSED**。
 | CR-053 | [傳球前看到會傳給誰](CR-053-PASS-MARK.md)（狀態：已實作，rc.33，待 Owner 確認） | UI、PASS | 只在傳出後才看到對象 | 模擬行為不變，只抽出共用函數 | 新增 `tests/pass_mark.gd` |
 | CR-054 | [網絡差也載入到](CR-054-POOR-NETWORK.md)（狀態：已實作，rc.34，待 Owner 確認） | WEB、PERF | 只改進度條的文字：斷線仍要由頭下載 | 只改網頁載入，不改遊戲；網站多放一份分件，舊瀏覽器用原檔 | 新增 `tests/loader.mjs` |
 | CR-055 | [出了畫面的隊友](CR-055-AWAY-TAGS.md)（狀態：已實作，rc.36，待 Owner 確認） | UI | 把鏡頭拉遠：人會太小 | 只改畫面提示，不改規則；大招特寫時不再有標記浮在臉上 | 新增 `tests/away_tags.gd` |
+| CR-056 | [自由走動：每個已建好的地點](CR-056-FREE-ROAM-PLACES.md)（狀態：足球測試版 alpha.13，觀音像未做） | 內容 | 一個連續的澳門大地圖：手機的三角形和下載量不夠 | 塔石的巴士站改為揀下一站 | 新增 `tests/world_ride.gd`、`tests/world_grounds.gd` |
 | CR-057 | [足球聯賽、成長、紀錄和存檔](CR-057-FOOTBALL-CAREER.md)（狀態：存檔保護在 rc.37；其餘在足球測試版進行中） | 存檔、UI | 足球另用一個存檔檔案：存檔碼和備份要做兩套 | 只加一個新項目，籃球存檔內容不變 | `tests/app_defects.gd`；足球版加 `tests/fb_career.gd` |
 | CR-058 | [觀音像海濱球場](CR-058-KUN-IAM-COURT.md)（狀態：已實作，rc.37，待 Owner 確認） | 美術、內容 | 只換背景、不起新場：看得出是同一個場 | 八星開放；下載增加約 0.6 MB（同版把五張圖改小後的淨數以發佈記錄為準） | `tests/spectacle.gd`、`tests/free_court.gd`、`tests/world_places.gd` |
 | CR-059 | [配件](CR-059-ACCESSORIES.md)（狀態：已實作，rc.38，待 Owner 確認） | 美術、存檔、UI | 整套可換的衣服：每件都要跟六個身體重做，下載和三角形都不夠 | 只改外觀；身體的 `.skm` 改為壓縮，安裝包少 2.39 MB，下載幾乎不變 | 新增 `tests/wear.gd` |
+| CR-060 | [足球的關鍵時刻：入球、擋射、搶截、中柱](CR-060-FOOTBALL-LOOKS.md)（狀態：畫面已實作，未接上比賽介面，未發行） | 足球畫面 | 只把比賽鏡頭推近：看不到最後一腳，球網和觀眾也不清楚 | 只改畫面，不改比賽模擬；入球畫面最多 3 秒，可跳過 | 新增 `tests/fb_moments.gd` |
 | CR-061 | [路環市政球場](CR-061-COLOANE-COURT.md)（狀態：已實作，rc.39，待 Owner 確認） | 美術、內容、UI | 等找到球場地面的照片才做：可能永遠找不到，改為列明哪些是虛構 | 十六星開放；下載增加約 1.3 MB（以發佈記錄為準） | `tests/spectacle.gd`、`tests/free_court.gd`、`tests/world_places.gd`、`tests/l10n.gd` |
+| CR-062 | [足球技巧訓練和一對一](CR-062-FOOTBALL-TRAINING.md)（狀態：進行中，足球測試版） | 足球模式、存檔、UI | 由籃球教學改：籃球的步驟和足球無關 | 只在足球加兩頁和兩項存檔；比賽規則不變 | 新增 `tests/fb_drill.gd` |
 | CR-063 | [背後的山和樹不再方正](CR-063-ROUND-BACKGROUNDS.md)（狀態：已實作，rc.40、rc.42，待 Owner 確認） | 美術 | 用一張山的圖片代替模型：走近和轉鏡頭時會看出是平面 | 只改三個球場的背景；加約 19 KB | `tests/spectacle.gd`、`tests/world_places.gd` |
 | CR-064 | [先入場，其他球場之後補](CR-064-COURTS-LATER.md)（狀態：已實作，rc.41，待 Owner 確認） | 載入 | 把球場畫質減低來縮小檔案：每個球場都會變差，而且加新球場時問題會再出現 | 網頁版拆成五個包；macOS 版不變 | `tests/packs.py`、`tests/loader.mjs`、`tests/wait_court.gd` |
 | CR-065 | [自己定街場規則](CR-065-COURT-RULES.md)（狀態：已實作，rc.43，待 Owner 確認） | 玩法 | 每條規則在設定畫面各佔一行：設定畫面已經太滿 | 快速比賽多一個規則畫面；標準規則的比賽不變 | `tests/court_rules.gd` |
+| CR-066 | [鬥射](CR-066-SHOOTOUT.md)（狀態：已實作，rc.44，待 Owner 確認） | 玩法 | 只加一個「一分鐘入幾多球」的練習：沒有對手、沒有要追的分數 | 主選單多一個入口、多一個計分方式；一般比賽不變 | `tests/shootout.gd`、`tests/shootout_rules.gd` |
+| CR-067 | [足球進入主試玩入口](CR-067-FOOTBALL-IN.md)（狀態：已實作，1.1.0-alpha.16，待 Owner 確認） | 範圍 | 繼續分開兩個網址：Owner 找不到足球，亦要求盡快上線 | 主選單多一個入口；籃球比賽和存檔不變；足球仍標明測試版 | `tests/all.sh`（兩種運動） |
+| CR-068 | [輕點是假動作，按住才是射球](CR-068-TAP-IS-A-FAKE.md)（狀態：已實作，1.1.0-alpha.16，待 Owner 確認） | 操作 | 只加提示、保留「向下掃」：沒有人會猜到，亦與儲力條矛盾 | 觸控輕按不再射球；近框收尾、電腦球員不變 | `tests/feel.gd` |

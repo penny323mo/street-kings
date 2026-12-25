@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Reproducible builds. usage: tools/build.py [web] [macos] [ios]   Output goes to ../builds/. Exit non-zero on any export problem.
+"""Reproducible builds. usage: tools/build.py [web] [macos] [ios] [football]   Output goes to ../builds/, or to $SK_BUILDS: a preview must not overwrite the build of the stable game. football: with the football half switched on (ADR-017). Exit non-zero on any export problem.
 Web layout (docs/19 §5): site/index.html, site/version.json, site/b/<digest16>/...  The pointer is written last."""
 import hashlib, json, os, shutil, subprocess, sys, uuid, datetime, zlib
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import packs
@@ -48,7 +48,7 @@ def web(info):
     for n in keep[:-3]: shutil.rmtree(f'{site}/b/{n}')                    # old builds of this output folder only
     json.dump(dict(info, build_uid=str(uuid.uuid4()), built_at=datetime.datetime.now(datetime.timezone.utc).isoformat(timespec='seconds'), artifact_digest=dg, path=f'/b/{dg[:16]}/'), open(site + '/version.json', 'w'), indent=1); print('web', dg[:16], sum(x['size'] for x in files) // 10 ** 6, 'MB raw')
 def main(what):
-    dirty = bool(git('status', '--porcelain')); info = dict(version=VERSION, sha=git('rev-parse', 'HEAD') + ('-dirty' if dirty else ''), source_time=git('log', '-1', '--format=%cI')); json.dump(info, open(R + '/game/build_info.json', 'w'))
+    dirty = bool(git('status', '--porcelain')); info = dict(version=VERSION, sha=git('rev-parse', 'HEAD') + ('-dirty' if dirty else ''), source_time=git('log', '-1', '--format=%cI'), **({'football': True} if 'football' in what else {})); json.dump(info, open(R + '/game/build_info.json', 'w'))
     if 'web' in what: web(info)
     if 'macos' in what: export('macOS', B + '/macos/StreetKings.zip'); print('macos', os.path.getsize(B + '/macos/StreetKings.zip') // 10 ** 6, 'MB')
     if 'ios' in what: export('iOS', B + '/ios/StreetKings.xcodeproj'); print('ios: Xcode project written, not compiled; choose the signing team in Xcode (the exported one is a placeholder)')

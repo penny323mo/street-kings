@@ -1,8 +1,8 @@
 #!/bin/sh
 # Every automatic check, independent parts side by side. usage: tests/all.sh [--long]   --long adds planted defects, the AI ladder, line-up balance and a 1200-match soak (about 35 minutes more).
-# Exit 1 when any part fails. Logs: ../builds/test-logs/
+# Exit 1 when any part fails. Logs: ../builds/test-logs/ . SK_BUILDS: another place for the logs and for the web build under test (the football test version has its own).
 cd "$(dirname "$0")/.." || exit 2
-G="${GODOT:-$PWD/../tools/godot/Godot.app/Contents/MacOS/Godot}"; L="$PWD/../builds/test-logs"; T="$(command -v timeout)"; mkdir -p "$L"; rm -f "$L"/*.log "$L"/*.rc
+G="${GODOT:-$PWD/../tools/godot/Godot.app/Contents/MacOS/Godot}"; B="${SK_BUILDS:-$PWD/../builds}"; export SITE="$B/site"; L="$B/test-logs"; T="$(command -v timeout)"; mkdir -p "$L"; rm -f "$L"/*.log "$L"/*.rc
 # AMENDMENT-005: at most 4 at a time, and not at all in the protected hours. tools/godot_gate.py keeps the count for the whole project; waiting for a place counts as time here, so the limits only catch what hangs
 python3 tools/godot_gate.py --quiet && { echo "protected hours (AMENDMENT-005): no large regression before 06:00. Run single tests instead."; exit 75; }
 # a test that stops on a script error would wait for ever: forty minutes, then it has failed. Godot ends with 0 when a test cannot even be read, so the log is looked at too
@@ -21,12 +21,36 @@ part move_feet "$G" --headless --path game -s ../tests/move_feet.gd
 part passes "$G" --headless --path game -s ../tests/passes.gd
 part ink "$G" --headless --path game -s ../tests/ink.gd
 part airborne "$G" --headless --path game -s ../tests/airborne.gd
+part fbmoments "$G" --headless --path game -s ../tests/fb_moments.gd
+part fbdrill   "$G" --headless --path game -s ../tests/fb_drill.gd
+part fbladder  "$G" --headless --path game -s ../tests/fb_ladder.gd
+part fbflow    "$G" --headless --path game -s ../tests/fb_flow.gd
+part fbcareer  "$G" --headless --path game -s ../tests/fb_career.gd
+part fbwords   "$G" --headless --path game -s ../tests/fb_words.gd
+part fbphys    "$G" --headless --path game -s ../tests/fb_physics.gd
+part fbplay    "$G" --headless --path game -s ../tests/fb_play.gd
+part fbmatch   "$G" --headless --path game -s ../tests/fb_match.gd
+for n in 1 2 3; do part fbhuman$n "$G" --headless --path game -s ../tests/fb_human.gd -- check=1 matches=4 part=$n; done
+part fbcam     "$G" --headless --path game -s ../tests/fb_cam.gd
+part fbanimult "$G" --headless --path game -s ../tests/fb_anim_ults.gd
+part fbanimrec "$G" --headless --path game -s ../tests/fb_anim_receiver.gd -- matches=5
+part fbfree    "$G" --headless --path game -s ../tests/fb_free.gd
+part fbults    "$G" --headless --path game -s ../tests/fb_ults.gd
+part fbskill   "$G" --headless --path game -s ../tests/fb_skill.gd
+part fbanimgoal "$G" --headless --path game -s ../tests/fb_anim.gd -- scenes=res://../tests/fb_anim_goals.gd
+part fbmoods "$G" --headless --path game -s ../tests/fb_anim_moods.gd
+part fbmoodsb "$G" --headless --path game -s ../tests/fb_anim.gd -- scenes=res://../tests/fb_anim_moods.gd
+part fbanim    "$G" --headless --path game -s ../tests/fb_anim.gd -- seconds=40
+part fbload    "$G" --headless --path game -s ../tests/fb_load.gd
+part fbstage   "$G" --headless --path game -s ../tests/fb_stage.gd
 part kits      "$G" --headless --path game -s ../tests/team_kits.gd
 part passmark  "$G" --headless --path game -s ../tests/pass_mark.gd
 part lighter   "$G" --headless --path game -s ../tests/lighter.gd
 part worldflow "$G" --headless --path game -s ../tests/world_flow.gd
 part worldmap "$G" --headless --path game -s ../tests/world_map.gd
 part places  "$G" --headless --path game -s ../tests/world_places.gd
+for n in walk street journey ride; do part world_$n "$G" --headless --path game -s ../tests/world_$n.gd; done
+for n in tapseac saivan areia guia southshore taipa kuniam; do part ground_$n "$G" --headless --path game -s ../tests/world_grounds.gd -- $n; done
 part worldtxt "$G" --headless --path game -s ../tests/world_text.gd
 part arms "$G" --headless --path game -s ../tests/arms.gd
 part ball_body "$G" --headless --path game -s ../tests/ball_body.gd
@@ -42,6 +66,8 @@ part quality "$G" --headless --path game -s ../tests/quality.gd
 part features "$G" --headless --path game -s ../tests/features.gd
 part rules "$G" --headless --path game -s ../tests/rules.gd
 part flow "$G" --headless --path game -s ../tests/flow.gd
+part shootout  "$G" --headless --path game -s ../tests/shootout.gd
+part shootrule "$G" --headless --path game -s ../tests/shootout_rules.gd
 for n in data a b ends; do part rules_$n "$G" --headless --path game -s ../tests/court_rules.gd -- $n; done
 part waitcourt "$G" --headless --path game -s ../tests/wait_court.gd
 part combo "$G" --headless --path game -s ../tests/combo.gd
@@ -63,11 +89,11 @@ part away "$G" --headless --path game -s ../tests/away_tags.gd
 part assets python3 tests/assets.py
 part docs python3 tests/docs.py
 for n in 1 2 3; do part sim$n python3 tests/sim_stats.py matches=120 jobs=4 n=$n seed=$((n * 31)); done
-[ -d ../builds/site/b ] && part web node tests/web.mjs
+[ -d "$SITE/b" ] && part web node tests/web.mjs
 wait
 # measures how smoothly the bar moves: on its own, or it measures the other tests
-[ -d ../builds/site/b ] && part loader node tests/loader.mjs
-[ -d ../builds/site/b ] && part packs python3 tests/packs.py
+[ -d "$SITE/b" ] && part loader node tests/loader.mjs
+[ -d "$SITE/b" ] && part packs python3 tests/packs.py
 wait
 if [ "$1" = "--long" ]; then
   part mutants python3 tests/mutants.py; wait; part accept_big python3 tests/accept.py; wait; part ladder python3 tests/ai_ladder.py matches=1600; wait; part ladder11 python3 tests/ai_ladder.py matches=1600 near target=11; wait; part acceptai python3 tests/accept_ai.py matches=1400; wait; part balance python3 tests/balance.py matches=350; wait

@@ -22,10 +22,10 @@ func pair(id: String, row: Array) -> void:
 	ok(not "|" in row[0], id + ": a plural in Chinese")
 ## Every key the code asks for by its full name is in the table.
 func asked() -> void:
-	var r := RegEx.create_from_string("Wx\\.s\\(\"([\\w.]+)\"")
+	var r := RegEx.create_from_string("Wx\\.s\\(\"([\\w.]+)\"[,)]")
 	for f in DirAccess.get_files_at("res://world"):
 		if not f.ends_with(".gd"): continue
-		for m in r.search_all(FileAccess.get_file_as_string("res://world/" + f)): var k := m.get_string(1); ok(k.ends_with(".") or Wx.TABLE.has(k), "%s asks for %s" % [f, k])
+		for m in r.search_all(FileAccess.get_file_as_string("res://world/" + f)): var k := m.get_string(1); ok(Wx.TABLE.has(k), "%s asks for %s" % [f, k])
 func state(n: String, who: String) -> Dictionary:
 	var d := Journey.fresh(who)
 	for i: String in Places.ids(): if n != "new": d.rep[i] = {"mid": 39, "ready": 60, "king": 96, "full": 100}[n]
@@ -43,7 +43,7 @@ func look_at_it(what: String) -> void:
 		elif it == map.card: ok(box.grow_side(SIDE_LEFT, -20).grow_side(SIDE_RIGHT, -12).encloses(r), at + " sticks out of the card by %s" % [r])
 		elif it == map.over and t.s in Places.LIST.map(func(p: Dictionary) -> String: return Places.title(p.id)): ok(r.size.x < 300.0, at + " is a plate %d wide" % r.size.x)
 		elif it == map.over: ok(Rect2(Vector2.ZERO, v).encloses(r), at + " leaves the screen")
-		if it == map.card and r.end.y > low: low = r.end.y; lowest = t.s
+	for t: Dictionary in spy: if t.c == map.card and (t.r as Rect2).end.y > low: low = (t.r as Rect2).end.y; lowest = t.s
 	ok(low < top + 1.0, "%s: \"%s\" ends at %d, the buttons begin at %d" % [what, lowest, low, top])
 	if map.about != null and is_instance_valid(map.about) and map.about.is_inside_tree(): ok(map.about.get_combined_minimum_size().x <= box.size.x - 60.0, what + ": the text about the place is too wide")
 	for a in spy: for b in spy: if a.c == map.card and b.c == map.card and a.s < b.s: ok(not (a.r as Rect2).grow(-1.5).intersects((b.r as Rect2).grow(-1.5)), "%s: \"%s\" lies on \"%s\"" % [what, a.s, b.s])
@@ -60,4 +60,12 @@ func _all() -> void:
 			for id: String in Places.ids(): map.at = id; map.pos = map._node_at(id); map.focus = map.pos; map.look = id; map._aim(1.0); map._card(); await look_at_it("%s %s %s" % [l, n, id])
 			for h: String in ["keys", "pad", "touch"]: map.device = h; map.hint_t = 0.0; map.walked = false; await look_at_it("%s hint %s" % [l, h])
 			map.device = ""; map.said = {"s": Wx.s("map.new", [Places.title("kuniam")]), "t": 0.0}; await look_at_it(l + " news")
+	# what somebody says in the street has two lines on its card, over the button, and no line begins with a full stop or a comma
+	for l: String in Tx.LANGS:
+		Tx.set_lang(l)
+		for k: String in Wx.TABLE:
+			if not k.begins_with("story.") and not k.begins_with("say."): continue
+			var s := Explore.lines(Wx.s(k), 768, 23); var n := s.count("\n") + 1 if not Tx.en() else roundi(Kit.body.get_multiline_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, 772, 23).y / Kit.body.get_height(23)); ok(n <= 2, "%s, %s: %d lines" % [l, k, n])
+			if not Tx.en(): ok(s.replace("\n", "") == Wx.s(k) and Array(s.split("\n")).all(func(q: String) -> bool: return q != "" and not q[0] in Explore.MARKS), "%s is broken badly: %s" % [k, s])
+	Tx.set_lang("zh")
 	ok(Wx.missing.is_empty(), "unknown keys: %s" % [Wx.missing.keys()]); print("world_text: %d words, %d texts measured, %d checks, %d failed" % [Wx.TABLE.size() + Places.LIST.size() * 3, seen, good + bad, bad]); quit(1 if bad else 0)

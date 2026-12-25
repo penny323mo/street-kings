@@ -14,6 +14,10 @@ static func finish(cfg: Dictionary, s: MatchSim, rec: Replay = null) -> Dictiona
 		if won: cfg.run.streak += 1; SaveGame.data.htc.best = maxi(SaveGame.data.htc.best, cfg.run.streak)
 		else: cfg.run["over"] = true
 	SaveGame.store(); return r
+## A shooting contest (CR-066) has its own book: nothing of it goes into the totals of the matches.
+static func shootout(cfg: Dictionary, s: MatchSim) -> Dictionary:
+	var f: ShootField = cfg.field; var c := s.contest; var b: Dictionary = SaveGame.data.shoot; f.mine = {"pts": c.pts, "got": c.got.duplicate(true)}; var r := {"cfg": cfg, "pts": c.pts, "rank": f.rank(), "new": c.pts > int(b.best), "table": f.table()}
+	b.best = maxi(int(b.best), c.pts); b.played += 1; b.wins += int(r.rank == 1); SaveGame.store(); return r
 ## The level a player should try next: one down after two defeats in a row, one up after three wins in a row, otherwise the same (CR-029 A7).
 static func advice(cfg: Dictionary) -> int:
 	var t: Dictionary = SaveGame.data.totals; var lv: int = cfg.get("level", 0)

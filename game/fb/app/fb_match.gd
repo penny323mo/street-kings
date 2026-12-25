@@ -1,0 +1,90 @@
+class_name FbMatch
+extends Node3D
+## One football match on the screen: simulation, pitch, picture, overlay, buttons and sounds. The shell (Main) builds it, pauses it with the tree and gets the result.
+signal over(res: Dictionary)
+signal pause_pressed
+var cfg := {}
+var run := FbRunner.new()
+var stage := FbStage.new()
+var view := FbView.new()
+var hud := FbHud.new()
+var touch := FbTouch.new()
+var input := FbInput.new()
+var sound: Sound
+var over_t := -1.0
+var slow := 0.0
+var bare := false                           # the replay of a goal and the cheer have the screen to themselves (CR-060)
+var drill: FbDrill = null                   # skill training: an exercise instead of a match (CR-062)
+
+## c: sport football, home and away [ids] with the player first, level, mate_level, pitch, time (s), target, seed
+func setup(c: Dictionary, snd: Sound) -> void:
+	cfg = c; sound = snd; var lv := []; var S: Dictionary = SaveGame.data.settings
+	for i: String in c.home: lv.append(int(c.get("mate_level", c.level)))
+	for i: String in c.away: lv.append(int(c.level))
+	add_child(run); run.start(c.home.map(FbCareer.rated), c.away.map(Roster.by_id), lv, int(c.get("seed", randi())), {"human": int(c.get("human", 0)), "time": float(c.get("time", 180.0)), "target": int(c.get("target", 5)), "free": c.get("kind", "") == "drill"})
+	stage.build(c.get("pitch", "areia")); add_child(stage); stage.party = S.fx; add_child(view); view.setup(run); view.shake_scale = S.shake; view.fx.on = S.fx
+	var layer := CanvasLayer.new(); layer.layer = 0; add_child(layer); layer.add_child(hud); layer.add_child(touch); add_child(input)
+	hud.bind(run, view); hud.names = [FbText.s("us"), FbText.s("them")]; hud.target = int(c.get("target", 5)); hud.pause_pressed.connect(func() -> void: pause_pressed.emit())
+	touch.size_k = S.touch_size; touch.alpha = S.touch_alpha; touch.flip = S.flip; hud.fps_on = S.fps; touch.visible = DisplayServer.is_touchscreen_available() or OS.has_feature("mobile")
+	input.touch = touch; input.sim = run.sim; input.me = maxi(run.human, 0); run.human_input = input.fill; run.happened.connect(_on)
+	run.held = func() -> void: input.q.clear()
+	var last := Skip.new(); last.m = self; add_child(last); view.wants_slow.connect(func(s: float) -> void: slow = maxf(slow, s))
+	if c.get("kind", "") == "duel": hud.names = [Roster.title(c.home[0]), Roster.title(c.away[0])]
+	hud.tip = FbText.s("tip." + ("touch" if touch.visible else input.device)); hud.tip_t = 0.0
+	if c.get("kind", "") == "drill":
+		drill = FbDrill.new(); drill.begin(run, c.drill, int(c.get("seed", randi()))); hud.follow(drill); hud.tip = FbText.s("dr_d." + c.drill)
+
+func _on(e: Dictionary) -> void:
+	stage.event(e); _hear(e)
+	if e.type == "GAME_OVER": over_t = 0.0
+	if e.type == "GOAL": slow = 0.55
+## A tap, a key or a button ends the replay; it is not a kick as well. This node is the last one, so it hears of it before the buttons do. Pause works all the time.
+class Skip extends Node:
+	var m: FbMatch
+	func _input(e: InputEvent) -> void: m.tap(e)
+func tap(e: InputEvent) -> void:
+	if not bare or get_tree().paused or e.is_action("ui_cancel") or e is InputEventJoypadButton and e.button_index == JOY_BUTTON_START or e.is_echo() or not e.is_pressed(): return
+	if (e is InputEventScreenTouch or e is InputEventMouseButton or e is InputEventKey or e is InputEventJoypadButton) and view.skip(): get_viewport().set_input_as_handled()
+func let_go() -> void: input.drop()
+
+func _process(dt: float) -> void:
+	stage.ball_at(view.ball_at, run.sim.ball.vel)
+	if input.device == "touch" and not touch.visible: touch.visible = true
+	elif input.device != "touch" and touch.visible and not DisplayServer.is_touchscreen_available(): touch.visible = false
+	if bare != view.moments.away(): bare = not bare; hud.bare = bare; touch.modulate.a = 0.0 if bare else 1.0; input.q.clear()          # a thumb that rests on the stick stays there
+	view.thumb = 0.0 if not touch.visible else (-1.0 if touch.flip else 1.0)
+	if run.human >= 0:
+		var p := run.sim.players[run.human]; touch.energy = p.energy / 100.0; touch.ult_left = 1.0 if p.ult > 0 else 0.0; touch.charge = p.charge; touch.see(view.cam, view.chars, view.ball_at, dt)
+	if slow > 0.0: slow -= dt / maxf(Engine.time_scale, 0.05); Engine.time_scale = 0.35 if slow > 0.0 else 1.0
+	if drill != null and drill.over and over_t < 0.0 and hud.visible: over_t = 3.2
+	if over_t >= 0.0: over_t += dt; if over_t > 4.0: over_t = -1.0; hud.visible = false; touch.visible = false; over.emit(result())
+func _exit_tree() -> void: Engine.time_scale = 1.0
+
+func result() -> Dictionary:
+	var s := run.sim; var r := {"cfg": cfg, "lines": [], "score": s.score.duplicate(), "won": s.winner == 0, "mvp": s.mvp, "kept": s.kept.duplicate(), "gold": s.over_reason == "golden", "ids": [], "teams": [], "stats": []}
+	for p in s.players: r.ids.append(p.data.id); r.teams.append(p.team); r.stats.append(p.stats.duplicate())
+	if drill != null: r.won = true; r["drill"] = FbDrill.settle(cfg.drill, drill.score, cfg.home[0]); r["n"] = drill.score; SaveGame.store(); return r
+	if cfg.get("kind", "") == "world": r["world"] = Journey.settle(Journey.of(SaveGame.data.world, cfg.home[0]), cfg, r.won, absi(s.score[0] - s.score[1]) * 2); r.lines = Career.world_lines(cfg, r.world); SaveGame.store()
+	if run.human == 0: r.lines += FbCareer.settle(cfg, r); SaveGame.store()          # a match that plays itself brings nothing
+	return r
+
+## Sounds of basketball that fit, until football has its own.
+func _hear(e: Dictionary) -> void:
+	if sound == null: return
+	var v := float(e.get("v", 3.0))
+	match e.type as String:
+		"TOUCH": sound.play("catch", 0.13, randf_range(0.62, 0.72))
+		"PASS": sound.play("catch", 0.42, 0.60); sound.play("whoosh", 0.16, 1.2)
+		"SHOT": var k := float(e.get("power", 0.6)); sound.play("boom", 0.30 + 0.45 * k, 1.9 - 0.4 * k); sound.play("whoosh", 0.25 + 0.35 * k, 0.9)
+		"TRAP": sound.play("catch", 0.25, 0.7)
+		"BOUNCE": sound.play("bounce%d" % (randi() % 3), clampf(v / 14.0, 0.0, 0.35), 1.25)
+		"WALL": if v > 1.5: sound.play("fence" if e.get("wire", false) else "board", clampf(v / 16.0, 0.08, 0.8), 0.9)
+		"POST", "BAR": sound.play("rim%d" % (randi() % 2), 0.95, 0.7); sound.play("ooh", 0.8)
+		"NET": sound.play("net", clampf(v / 10.0, 0.2, 1.0), 0.8)
+		"GOAL": sound.play("cheer", 1.0); sound.play("ooh", 0.5); sound.play("boom", 0.7, 0.8)
+		"NUTMEG", "BEAT": sound.play("ooh", 0.7)
+		"BLOCK": sound.play("swat", 0.5, 0.8); sound.play("ooh", 0.35)
+		"STEAL", "INTERCEPT": sound.play("swat", 0.35, 1.0)
+		"SLIDE": sound.play("squeak%d" % (randi() % 4), 0.4, 0.8)
+		"FOUL", "KICKOFF", "TIME_UP", "NO_GOAL": sound.play("whistle", 0.45)
+		"GAME_OVER": sound.play("buzzer", 0.4); sound.play("cheer", 1.0, 0.92)

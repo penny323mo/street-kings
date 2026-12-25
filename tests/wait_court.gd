@@ -32,8 +32,17 @@ func _go() -> void:
 		main.to_menu(); await process_frame; SaveGame.data.world.me = "lok"; main.open_map("lok"); await rest(0.2); var m := main.map; c.court = "kuniam"; m.play.emit(c); await rest(0.3)
 		ok(main.screens.current == "wait" and not m.can_process(), "from the map: it waits and the map behind takes no taps"); main.screens.back(); await rest(0.1); ok(main.map == m and m.can_process() and main.screens.current == "none", "cancel goes back to the map")
 		m.play.emit(c); await rest(0.2); Packs.gone.kuniam = 2.0; await rest(); ok(Stage.now == "kuniam" and main.map == null and not main.demo, "and from the map it starts by itself", Stage.now)
+		# a football pitch, and a street that needs two packs
+		main.to_menu(); await process_frame; var f := {"sport": "football", "kind": "football", "home": ["lok", "mika", "rocco"], "away": ["imani", "chiu", "bao"], "level": 2, "mate_level": 2, "pitch": "taipa", "time": 120, "target": 3}
+		main.screens.go("fb_hub"); main.start_match(f); await rest(0.3); ok(main.screens.current == "wait" and main.fb == null and FbStage.title("taipa", lang) in said(), "a missing pitch is waited for", said()); Packs.gone.fb_taipa = 2.0; await rest(); ok(main.fb != null and main.screens.current == "none", "the football match starts by itself")
+		main.to_menu(); await process_frame; main.on_foot = ""; main.open_map("lok"); await rest(0.2); m = main.map; m.explore.emit("tapseac", "lok"); await rest(0.3); ok(main.screens.current == "wait" and Places.title("tapseac") in said(), "a missing street is waited for", said())
+		Packs.gone.street_tapseac = 0.5; await rest(); ok(main.street == null and "75" in said(), "of two things one is here and the other half", said()); main.screens.back(); await rest(0.1); ok(main.map == m and m.can_process() and main.on_foot == "", "cancel goes back to the map")
+		m.explore.emit("tapseac", "lok"); await rest(0.2); Packs.gone.street_tapseac = 2.0; await rest(); ok(main.street != null and main.street.can_process() and main.screens.current == "none", "he stands in the street by himself"); main.on_foot = ""; main.to_menu(); await process_frame
 		Packs.gone.kuniam = 0.0; Packs.gone.coloane = 0.0; SaveGame.data.career = Dictionary(SaveGame.data.career); for i in 12: SaveGame.data.career[str(i)] = 3
 		var seen := {}; for i in 40: var r := Career.new_run("lok", ["mika", "rocco"]); r.seed = i * 7919; seen[Career.run_match(r).court] = 1
 		ok(seen.keys() == ["macau"], "a run of matches takes only courts that are here", str(seen.keys()))
+	# what one sees on foot is cut into the pack that is asked for there
+	var py := FileAccess.get_file_as_string(ProjectSettings.globalize_path("res://").path_join("../tools/packs.py")); var walk: Dictionary = JSON.parse_string(py.get_slice("WALK = ", 1).get_slice("}", 0).replace("'", '"') + "}")
+	for P: Dictionary in Places.LIST: if Places.has_street(P.id): ok(Packs.of_street(P.id).back() == ("street_" + P.id if Street.PLAN.has(P.id) else walk.get(P.id)), "the ground of " + P.id, str(Packs.of_street(P.id)))
 	Packs.gone = {}; ok(Packs.LATER.all(Packs.has), "off the web everything is here"); main.free(); await process_frame
 	print("wait_court: %d checks, %d failed" % [done, fails]); quit(1 if fails else 0)

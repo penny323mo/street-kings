@@ -1,7 +1,7 @@
 // The exported site in a real Chrome: loads, plays a match with the keyboard and with touch, no console error; a mixed or cut build must refuse to start.
 // usage: node tests/web.mjs [--shots dir]   (needs tools/build.py web first). Exit 1 on failure. Uses its own temporary browser profile.
 import http from 'node:http'; import fs from 'node:fs'; import path from 'node:path'; import os from 'node:os'; import { spawn } from 'node:child_process'; import { createHash } from 'node:crypto';
-const root = path.resolve(import.meta.dirname, '../../builds/site'), CH = process.env.CHROME || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
+const root = process.env.SITE || path.resolve(import.meta.dirname, '../../builds/site'), CH = process.env.CHROME || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
 const shots = process.argv.includes('--shots') ? process.argv[process.argv.indexOf('--shots') + 1] : null; const T = { html: 'text/html', js: 'text/javascript', wasm: 'application/wasm', json: 'application/json', png: 'image/png' };
 let harm = null, alias = u => u, sent = 0; const sleep = ms => new Promise(r => setTimeout(r, ms));
 const srv = http.createServer((q, s) => { let u = new URL(q.url, 'http://x').pathname; if (u.endsWith('/')) u += 'index.html'; const f = path.join(root, path.normalize(alias(u))); if (!f.startsWith(root) || !fs.existsSync(f)) { s.writeHead(404, { 'content-type': 'text/html' }); return s.end(fs.readFileSync(root + '/404.html')); }          // as GitHub Pages and Vercel do

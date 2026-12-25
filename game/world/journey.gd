@@ -11,10 +11,27 @@ const KING_AT := 40                        # from here the king of the ground an
 const STEPS := [0, 20, 40, 70]             # what the neighbourhood calls him: rank 0..3, 4 is the king
 const RANKS := [0, 1, 3, 7, 13]            # crowns for each rank in the whole city
 ## Outfits (hue turn, saturation, brightness for the kit), earned with crowns; they change nothing but the look.
-const FITS := [{"id": "own", "crowns": 0, "kit": [0.0, 1.0, 1.0]}, {"id": "tile", "crowns": 1, "kit": [0.55, 0.9, 1.05]}, {"id": "tram", "crowns": 3, "kit": [0.12, 1.0, 1.05]}, {"id": "banyan", "crowns": 5, "kit": [0.33, 0.85, 0.9]}, {"id": "wave", "crowns": 8, "kit": [0.0, 0.0, 0.9]}, {"id": "gold", "crowns": 12, "kit": [0.10, 1.2, 1.15]}]
+const FITS := [{"id": "own", "crowns": 0, "kit": [0.0, 1.0, 1.0]}, {"id": "tile", "crowns": 1, "kit": [0.55, 0.9, 1.05]}, {"id": "lantern", "crowns": 3, "kit": [0.12, 1.0, 1.05]}, {"id": "banyan", "crowns": 5, "kit": [0.33, 0.85, 0.9]}, {"id": "wave", "crowns": 8, "kit": [0.0, 0.0, 0.9]}, {"id": "gold", "crowns": 12, "kit": [0.10, 1.2, 1.15]}]
 ## Small stories: told once, by somebody in the street of that place, when the time has come. The words are Wx "story.<id>".
-const STORIES := [{"id": "hello", "place": "tapseac", "when": "always", "by": "keeper"}, {"id": "first_win", "place": "tapseac", "when": "win", "by": "auntie"}, {"id": "first_loss", "place": "tapseac", "when": "loss", "by": "keeper"}, {"id": "both", "place": "tapseac", "when": "both", "by": "uncle"}, {"id": "crown", "place": "tapseac", "when": "crown", "by": "kid"}, {"id": "bridge", "place": "tapseac", "when": "taipa", "by": "uncle"}, {"id": "king", "place": "tapseac", "when": "king", "by": "keeper"}]
+const STORIES := [{"id": "hello", "place": "tapseac", "when": "always", "by": "keeper"}, {"id": "first_win", "place": "tapseac", "when": "win", "by": "auntie"}, {"id": "first_loss", "place": "tapseac", "when": "loss", "by": "keeper"}, {"id": "both", "place": "tapseac", "when": "both", "by": "uncle"}, {"id": "crown", "place": "tapseac", "when": "crown", "by": "kid"}, {"id": "bridge", "place": "tapseac", "when": "taipa", "by": "uncle"}, {"id": "king", "place": "tapseac", "when": "king", "by": "keeper"},
+	{"id": "cat", "place": "tapseac", "when": "found", "by": "cat"}, {"id": "cat_home", "place": "tapseac", "when": "cat", "by": "keeper"}]          # the cat of the poster lies somewhere in the street; who strokes it has found it
 
+## Tales in two or three steps: [place, who tells it]; "look" is no person but a spot where he sees something himself (grounds.json look). A step comes when the one before it lies in `seen`, so the save holds a tale as far as it has come and nothing else has to be kept. The words are Wx "story.<tale>_<step>".
+## The last step brings TALE reputation at its place. All tales of a place together bring less than the first rank or the next place needs: they never take the place of a match.
+const TALES := {
+	"paper": [["areia", "kwong"], ["tapseac", "keeper"], ["areia", "kwong"]], "boat": [["areia", "long"], ["areia", "look"], ["areia", "long"]],
+	"lamp": [["guia", "hoi"], ["guia", "look"], ["guia", "hoi"]], "wash": [["guia", "choi"], ["guia", "look"], ["guia", "choi"]], "knows": [["guia", "mei"], ["guia", "hoi"], ["guia", "mei"]],
+	"lake": [["saivan", "ching"], ["saivan", "look"], ["saivan", "ching"]], "late": [["saivan", "tak"], ["saivan", "ching"], ["saivan", "tak"]],
+	"greet": [["kuniam", "yung"], ["kuniam", "look"], ["kuniam", "yung"]], "wind": [["kuniam", "kit"], ["kuniam", "look"], ["kuniam", "kit"]],
+	"slide": [["taipa", "ming"], ["taipa", "look"], ["taipa", "ming"]], "book": [["taipa", "lam"], ["southshore", "kin"], ["taipa", "lam"]], "grass": [["southshore", "sum"], ["southshore", "look"], ["southshore", "sum"]]}
+const TALE := 4
+static var _all: Array[Dictionary] = []
+## Every story there is: a tale that has begun comes before what somebody has to say of himself.
+static func stories() -> Array[Dictionary]:
+	if _all.is_empty():
+		for t: String in TALES: for i: int in TALES[t].size(): _all.append({"id": "%s_%d" % [t, i + 1], "place": TALES[t][i][0], "by": TALES[t][i][1], "when": "always", "after": "%s_%d" % [t, i] if i > 0 else "", "rep": TALE if i == TALES[t].size() - 1 else 0})
+		for s: Dictionary in STORIES: _all.append(s)
+	return _all
 static func fresh(who: String) -> Dictionary: return {"v": V, "who": who, "at": "tapseac", "rep": {}, "won": {}, "lost": {}, "kings": [], "news": [], "seen": [], "fit": "own", "street": {}}
 ## Whatever the save file holds becomes a legal journey: unknown places are dropped, numbers are held in their range (JSON gives floats).
 static func mend(raw: Variant, who := "lok") -> Dictionary:
@@ -26,7 +43,8 @@ static func mend(raw: Variant, who := "lok") -> Dictionary:
 	for f: String in ["won", "lost"]: if r.get(f) is Dictionary: for k: Variant in r[f]: if k is String and _key_ok(k) and (r[f][k] is float or r[f][k] is int): d[f][k] = clampi(int(r[f][k]), 0, 99999)
 	if r.get("kings") is Array: for k: Variant in r.kings: if k is String and _key_ok(k) and not k in d.kings: d.kings.append(k)
 	if r.get("news") is Array: for k: Variant in r.news: if k is String and Places.has(k) and not k in d.news: d.news.append(k)
-	if r.get("seen") is Array: for k: Variant in r.seen: if k is String and STORIES.any(func(s: Dictionary) -> bool: return s.id == k) and not k in d.seen: d.seen.append(k)
+	if r.get("seen") is Array: for k: Variant in r.seen: if k is String and stories().any(func(s: Dictionary) -> bool: return s.id == k) and not k in d.seen: d.seen.append(k)
+	for s: Dictionary in stories(): if s.get("after", "") != "" and not s.after in d.seen: d.seen.erase(s.id)          # no step without the one before it
 	if r.get("street") is Dictionary: for k: Variant in r.street: if k is String and Places.has(k) and r.street[k] is Dictionary: d.street[k] = r.street[k]
 	if r.get("fit") is String and r.fit in fits(d): d.fit = r.fit
 	if not is_open(d, d.at): d.at = "tapseac"
@@ -68,6 +86,10 @@ static func city_rank(d: Dictionary) -> int:
 	for i in RANKS.size(): if crowns(d) >= RANKS[i]: r = i
 	return r
 static func king_ready(d: Dictionary, place: String, sport: String) -> bool: return Places.built(place, sport) and rep(d, place) >= KING_AT and not is_king(d, place, sport)
+## Hue turn, saturation and brightness of what he wears, for the shader of CharModel.
+static func kit(d: Dictionary) -> Vector3:
+	for f: Dictionary in FITS: if f.id == d.fit: return Vector3(f.kit[0], f.kit[1], f.kit[2])
+	return Vector3(0, 1, 1)
 static func fits(d: Dictionary) -> Array: return FITS.filter(func(f: Dictionary) -> bool: return crowns(d) >= f.crowns).map(func(f: Dictionary) -> String: return f.id)
 
 ## The match he can start there. king: against the king and his team; otherwise whoever is at the ground today: a level lower, or as good as the king was once the crown is his.
@@ -98,11 +120,24 @@ static func settle(d: Dictionary, c: Dictionary, won: bool, margin := 0) -> Dict
 		out.opened.append(i)
 		if not i in d.news: d.news.append(i)
 	out.fits = fits(d).filter(func(i: String) -> bool: return not i in f0); return out
-## The story somebody in this street wants to tell now, {} when there is none.
-static func story(d: Dictionary, place: String) -> Dictionary:
-	for s: Dictionary in STORIES: if s.place == place and not s.id in d.seen and _time_for(d, s.when): return s
+## The story somebody in this street wants to tell now, {} when there is none. by: only what this one has to tell.
+static func story(d: Dictionary, place: String, by := "") -> Dictionary:
+	for s: Dictionary in stories(): if s.place == place and (by == "" or s.by == by) and _due(d, s): return s
 	return {}
-static func told(d: Dictionary, id: String) -> void: if not id in d.seen: d.seen.append(id)
+static func _due(d: Dictionary, s: Dictionary) -> bool: return not s.id in d.seen and (s.get("after", "") == "" or s.after in d.seen) and _time_for(d, s.when)
+## Everything he can see for himself here now.
+static func looks(d: Dictionary, place: String) -> Array: return stories().filter(func(s: Dictionary) -> bool: return s.place == place and s.by == "look" and _due(d, s))
+## It is told, once. Returns the reputation it brings; whatever that opens is news, as after a match.
+static func told(d: Dictionary, id: String) -> int:
+	if id in d.seen: return 0
+	d.seen.append(id); var s: Dictionary = stories()[stories().find_custom(func(q: Dictionary) -> bool: return q.id == id)]; var n: int = s.get("rep", 0); if n == 0: return 0
+	var before := open_places(d); var was := rep(d, s.place); d.rep[s.place] = mini(was + n, TOP)
+	for i: String in open_places(d): if not i in before and not Places.ready(i).is_empty() and not i in d.news: d.news.append(i)
+	return rep(d, s.place) - was
+## What he has asked for and is still waiting for, "" when it is nothing: he says it again to whoever comes back without it.
+static func asked(d: Dictionary, place: String, by: String) -> String:
+	for s: Dictionary in stories(): if s.get("after", "") != "" and s.after in d.seen and not s.id in d.seen: for q: Dictionary in stories(): if q.id == s.after and q.place == place and q.by == by: return q.id
+	return ""
 static func _sum(t: Dictionary, sport := "") -> int:
 	var n := 0
 	for k: String in t: if sport == "" or k.ends_with("/" + sport): n += int(t[k])
@@ -114,6 +149,7 @@ static func _time_for(d: Dictionary, w: String) -> bool:
 		"loss": return _sum(d.lost) > 0
 		"both": return _sum(d.won, "basketball") > 0 and _sum(d.won, "football") > 0
 		"crown": return crowns(d) > 0
-		"taipa": return is_open(d, "taipa")
+		"taipa": return is_open(d, "taipa") and not Places.ready("taipa").is_empty()
 		"king": return city_rank(d) >= 4
+		"cat": return "cat" in d.seen
 	return false

@@ -28,6 +28,7 @@ var over_reason := ""
 var winner := -1
 var free := false                        # a free court: nothing ever stops play (CR-025)
 var fetch := false                       # free court: the player has asked for the ball
+var contest: Shootout                   # a shooting contest is going on (CR-066), else null
 var practice := false                   # endless, no clocks, ball always returns to player 0
 var use_shot_clock := true
 var shot_len := 12.0                     # length of the shot clock. Without one it runs all the same, unseen and down to HURRY only, so that nobody dribbles for ever (CR-065)
@@ -85,6 +86,8 @@ func setup(home: Array, away: Array, seed_: int, opts := {}) -> void:
 	next_offense = offense
 	for p in players:
 		p.pos = check_spot(p) + Vector2(0, 0.6); p.face = Court.yaw(-p.pos)
+	contest = Shootout.new() if opts.get("contest", false) else null
+	if contest: contest.begin(self); return
 	_begin_check()
 	if away.size() > 0: ball.pos = BallPlay.hold_point(matchup(handler(offense)))          # the man who guards the start checks the ball (CR-046)
 
@@ -144,6 +147,7 @@ func matchup(p: PlayerSim, _order := []) -> PlayerSim:
 func step(intents: Array) -> void:
 	tick += 1
 	for i in players.size(): players[i].intent.copy_from(intents[i]); players[i].was = players[i].pos
+	if contest: contest.allow(self, players[0].intent)
 	match phase:
 		Phase.LIVE: _live()
 		Phase.CHECK: _check()
@@ -166,6 +170,7 @@ func _live() -> void:
 	_separate()
 	if phase != Phase.LIVE: _loose_physics(); return
 	BallPlay.update(self)
+	if contest: contest.tick(self); return
 	if phase == Phase.LIVE: Hype.decided(self)
 	if phase == Phase.LIVE: _clocks()
 

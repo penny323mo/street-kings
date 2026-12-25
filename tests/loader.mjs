@@ -48,7 +48,7 @@ const cases = {
   async wish() {          // coloane is the last in the row
     const s = await server({}), a = await visit(s, { then: async ev => { s.opt.rate = 500; await ev('window.__packs.want("coloane")'); return until(ev, x => LATER.some(n => x[n] === 2)); } }); ok(a.end === 'ok' && a.more.s.coloane === 2 && LATER.every(n => n === 'coloane' || a.more.s[n] !== 2), 'the court that was chosen comes first', `${JSON.stringify(a.more?.s)} after ${a.more?.ms} ms`); s.close(); },
   async spoilt() {
-    const bad = idx['harbor.pck'].parts[1][0].slice(0, 20), s = await server({ swap: (u, b) => u.includes(bad) ? (b = Buffer.from(b), b[b.length >> 1] ^= 1, b) : b });
+    const bad = idx['harbor.pck'].parts[0][0].slice(0, 20), s = await server({ swap: (u, b) => u.includes(bad) ? (b = Buffer.from(b), b[b.length >> 1] ^= 1, b) : b });
     const a = await visit(s, { then: async ev => { const x = await until(ev, x => LATER.every(n => x[n] === (n === 'harbor' ? -1 : 2))); s.opt.swap = null; await ev('window.__packs.want("harbor")'); return [x, await until(ev, x => all(x, 2)), await ev('window.__failed || ""')]; } });
     ok(a.end === 'ok' && a.more[0].s.harbor === -1 && LATER.every(n => n === 'harbor' || a.more[0].s[n] === 2) && a.more[2] === '', 'a spoilt court is refused, the game and the others go on', JSON.stringify(a.more?.[0].s)); ok(all(a.more[1].s, 2), 'and it comes when it is asked for again', JSON.stringify(a.more?.[1].s)); s.close(); },
   async away() {
@@ -56,7 +56,7 @@ const cases = {
     ok(a.end === 'ok' && LATER.every(n => a.more[0][n] < 1) && all(a.more[1].s, 2), 'no net after the start: they come when it is back', `${JSON.stringify(a.more?.[0])} -> ${JSON.stringify(a.more?.[1].s)} after ${a.more?.[1].ms} ms`); s.close(); },
   async plain() { const s = await server({}), a = await visit(s, { before: 'delete window.DecompressionStream;', then: ev => until(ev, x => all(x, 2)) }); ok(a.end === 'ok' && all(a.more.s, 2) && !Object.keys(s.asked).some(n => n.endsWith('.part')), 'a browser that cannot unpack gets the other courts too', JSON.stringify(a.more?.s)); s.close(); },
 };
-const LATER = Object.keys(idx).filter(n => idx[n].later).map(n => n.slice(0, -4)), later = new Set(LATER.flatMap(n => idx[n + '.pck'].parts.map(p => p[0].slice(0, 20) + '.part'))), all = (x, v) => LATER.length === 4 && LATER.every(n => x[n] === v);
+const LATER = Object.keys(idx).filter(n => idx[n].later).map(n => n.slice(0, -4)), later = new Set(LATER.flatMap(n => idx[n + '.pck'].parts.map(p => p[0].slice(0, 20) + '.part'))), all = (x, v) => LATER.length > 3 && LATER.every(n => x[n] === v);
 async function until(ev, f, ms = 25000) { const t = Date.now(); let s = {}; while (Date.now() - t < ms) { s = await ev('({...window.__packs.s})') || {}; if (f(s)) break; await sleep(100); } return { s, ms: Date.now() - t }; }
 try { const pickd = process.argv.slice(2), q = Object.entries(cases).filter(([n]) => !pickd.length || pickd.includes(n)), run = async () => { while (q.length) { const [n, f] = q.shift(); try { await f(); } catch (e) { ok(false, n, e.stack); } } }; await Promise.all([run(), run(), run()]); } catch (e) { ok(false, 'test run', e.stack); }
 ws.close(); const gone = new Promise(r => ch.on('exit', r)); ch.kill(); await gone; fs.rmSync(prof, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); console.log(`loader: ${fails} failed`); process.exit(fails ? 1 : 0);
