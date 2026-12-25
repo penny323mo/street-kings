@@ -6,6 +6,7 @@ var chars: Array[CharModel] = []
 var lods: Array[FbLod] = []                 # lighter bodies away from the camera, coarse shadows (CR-051)
 var anims: Array[Animator] = []
 var rings: Array[MeshInstance3D] = []
+var marks := FbMarks.new()                # the ring in the colour of the team under each team-mate, as in football (CR-076)
 var ball := MeshInstance3D.new()
 var ball_shadow: MeshInstance3D
 var hoop := Hoop.new()
@@ -60,9 +61,15 @@ static func blob(r: float, a := 0.42) -> MeshInstance3D:
 	var g := GradientTexture2D.new(); g.width = 64; g.height = 64; g.fill = GradientTexture2D.FILL_RADIAL; g.fill_from = Vector2(0.5, 0.5); g.fill_to = Vector2(1.0, 0.5); var gr := Gradient.new(); gr.set_color(0, Color(0.05, 0.04, 0.10, a)); gr.set_color(1, Color(0.05, 0.04, 0.10, 0)); g.gradient = gr
 	m.albedo_texture = g; var i := MeshInstance3D.new(); i.mesh = q; i.material_override = m; i.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; return i
 
+## Who has a ring under him: the team-mates of the human player, while the match is seen from its own camera (CR-076).
+func ringed() -> Array[int]:
+	var r: Array[int] = []
+	if run.human >= 0 and focus < 0 and orbit < 0.0:
+		for p in run.sim.players: if p.id != run.human and p.team == run.sim.players[run.human].team: r.append(p.id)
+	return r
 func setup(r: MatchRunner) -> void:
 	run = r
-	add_child(hoop); add_child(fx); add_child(ghosts); show_ult.fx = fx
+	add_child(marks); add_child(hoop); add_child(fx); add_child(ghosts); show_ult.fx = fx
 	for p in r.sim.players:
 		var c := CharModel.new().build(p.data.id); add_child(c); chars.append(c); anims.append(Animator.new(c)); lods.append(FbLod.new(c)); c.rim(Stage.COURTS[Stage.now].rim, 0.75)
 		var b := blob(0.42); add_child(b); rings.append(b)
@@ -120,6 +127,9 @@ func _process(dt: float) -> void:
 		anims[i].update(sim, p, at, f, bp, a, dt)
 		rings[i].position = Vector3(at.x, 0.012, at.z); rings[i].scale = Vector3.ONE * clampf(1.0 - at.y * 0.45, 0.4, 1.0)
 	Animator.make_room(anims, sim.players, dt)
+	marks.begin()
+	for i in ringed(): marks.put(FbMarks.K.TEAM, chars[i].position, 0.48, Color(FbMarks.TEAM_COL[0], 0.85 * rings[i].scale.x), 0.0, 0.0, FbMarks.EDGE[0])
+	marks.end()
 	ball.position = bp
 	var v := sim.ball.vel; var w := sim.ball.rot
 	if sim.owner < 0:

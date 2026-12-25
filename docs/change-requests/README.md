@@ -83,4 +83,4 @@ R1 原文保存在 commit `736e7ed`。以下同樣全部 **PROPOSED**。
 | CR-069 | [假動作要騙得到人](CR-069-FAKES-WORK.md)（狀態：已實作，1.1.0-alpha.17，待 Owner 確認） | AI | 縮短反應時間：會改變所有防守 | 假動作有效；電腦的假動作同樣有效，陣容平衡要重新量度 | `tests/fake_bite.gd` |
 | CR-070 | [腳掌不可在一格畫面內反轉](CR-070-FEET-DO-NOT-FLIP.md)（狀態：已實作，1.1.0-alpha.17，待 Owner 確認） | 動畫 | 只限制最後的轉速：會留下錯的方向 | 慢跑片段重新烘焙；兩種運動的腳步都要重新檢查 | 自動測試、`tests/all.sh` |
 | CR-071 | [足球難度要在一對一中看得出](CR-071-FOOTBALL-DUELS.md)（狀態：已實作，1.1.0-alpha.17，待 Owner 確認） | 足球電腦 | 調高高級電腦的速度：違反 FB-AI-02 | 高級電腦會主動過人；三對三勝率要重新量度 | `fb_ladder`、`tests/all.sh` |
-| CR-076 | [對手成個人沒有顏色](CR-076-OTHER-SIDE-GREY.md)（狀態：已實作，1.1.0-alpha.18，待 Owner 確認） | ART、UI | 我方穿各自的球衣、我方青綠衫、對手淺灰：各在一種場地或對色弱的人分不到 | 只改畫面，不改模擬；示範賽和練習保持彩色 | `tests/team_kits.gd` T3、T7 至 T9 |
+| CR-076 | [對手成個人沒有顏色](CR-076-OTHER-SIDE-GREY.md)（狀態：已實作，1.1.0-alpha.18，待 Owner 確認） | ART、UI | 我方穿各自的球衣、我方青綠衫、對手淺灰：各在一種場地或對色弱的人分不到 | 只改畫面，不改模擬；示範賽和練習保持彩色 | `tests/team_kits.gd` T3、T7 至 T11 |

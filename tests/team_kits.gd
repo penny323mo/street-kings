@@ -3,6 +3,7 @@ extends SceneTree
 ## T1 both kits for everybody. T2 in a match a team wears one set, your own player too. T3 the shirts differ in light as well as in colour, also for red-green colour blindness. T4 numbers can be read.
 ## T5 skin, hair and shoes stay his own. T6 alone on the court everybody wears his own kit.
 ## T7 the other side has no colour at all, body, face and what he wears; one's own side keeps all of it; so does everybody when nobody plays (CR-076). T8 and in football. T9 seen in grey the dark parts are never as dark as the darkest floor.
+## T10 a ring in the colour of the team under each team-mate, under nobody else, and none when nobody plays, alone or in a close-up. T11 the ball over the head: over the man who has it, never over your own.
 var bad := 0
 func ok(c: bool, n: String, s := "") -> void: print("%s %s  %s" % ["PASS" if c else "FAIL", n, s]); bad += int(not c)
 static func lum(c: Color) -> float: return c.srgb_to_linear().get_luminance()
@@ -71,4 +72,12 @@ func _go() -> void:
 	var fr := FbRunner.new(); root.add_child(fr); fr.set_physics_process(false); var L := Roster.LIST; fr.start([L[0], L[3], L[5]], [L[1], L[2], L[4]], [3, 3, 3, 3, 3, 3], 3, {"human": 0}); var fv := FbView.new(); root.add_child(fv); fv.setup(fr); fv.set_process(false)
 	for i in 6: if greys(fv.chars[i]).any(func(x: float) -> bool: return x != (0.0 if fr.sim.players[i].team == 0 else 1.0)): off.append([i, greys(fv.chars[i])])
 	ok(off.is_empty(), "T8 and in football", str(off)); var least := lum(drab(Color.BLACK)); ok(least > 0.08, "T9 black cloth, hair and dark skin come up", "darkest %.3f" % least)
+	var ringed := func(m: MatchView) -> Array:
+		var who := m.ringed(); m._process(1.0 / 60.0); return who if m.marks.n == who.size() else ["%d drawn" % m.marks.n]
+	var r_ := [ringed.call(play), ringed.call(v), ringed.call(solo)]; play.focus = 0; r_.append(ringed.call(play)); play.focus = -1; r_.append(ringed.call(play))
+	ok(r_ == [[1, 2], [], [], [], [1, 2]], "T10 a ring under each team-mate", str(r_))
+	var hud := Hud.new(); hud.run = play.run; var over := []
+	for o in [-1, 0, 1, 4]: play.run.sim.owner = o; over.append(hud.ball_over())
+	hud.aimed = PackedFloat32Array([0, 1, 0, 0, 0, 0]); play.run.sim.owner = 1; over.append(hud.ball_over()); hud.free()
+	ok(over == [-1, -1, 1, 4, -1], "T11 whose ball it is", str(over))
 	print("%d failed" % bad); quit(int(bad > 0))

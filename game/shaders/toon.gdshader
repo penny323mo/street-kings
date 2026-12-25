@@ -13,6 +13,8 @@ uniform vec4 tight = vec4(0.0);                  // close-fitting sleeves painte
 uniform vec3 cloth : source_color = vec3(1.0);
 uniform vec3 trim : source_color = vec3(1.0);
 uniform float grey = 0.0;                         // 1 = a man of the other side: no colour on him at all, skin, hair and shoes too (CR-076)
+uniform vec3 foe : source_color = vec3(1.0, 0.20, 0.14);          // the light on his edge is red: he stands out from a dark floor, and red is the colour of the other side everywhere else
+uniform float foe_more = 1.6;
 vec3 drab(vec3 c) { return mix(c, vec3(dot(c, vec3(0.2126, 0.7152, 0.0722))), grey); }
 vec3 sleeve(vec3 c, float at, vec2 ends, float w) {
 	float e = min(at - ends.x, ends.y - at), s = fwidth(at) + 0.0001;          // inside the sleeve this is above 0
@@ -39,7 +41,7 @@ void fragment() {
 	ALBEDO = mix(c, flash.rgb, flash.a);
 	ROUGHNESS = 1.0; SPECULAR = 0.0;
 	float f = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 3.0);
-	EMISSION = ALBEDO * drab(ambient) + drab(rim_col) * smoothstep(0.30, 0.42, f) * rim_amount * clamp(NORMAL.y * 0.8 + abs(NORMAL.x) * 0.35 + 0.15, 0.0, 1.0) * (0.35 + 0.65 * ALBEDO);
+	EMISSION = ALBEDO * drab(ambient) + mix(rim_col, foe, grey) * smoothstep(0.30, 0.42, f) * rim_amount * clamp(NORMAL.y * 0.8 + abs(NORMAL.x) * 0.35 + 0.15, 0.0, 1.0) * (0.35 + 0.65 * ALBEDO) * (1.0 + grey * foe_more);
 }
 void light() {
 	float d = dot(NORMAL, LIGHT);
