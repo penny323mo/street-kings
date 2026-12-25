@@ -89,3 +89,4 @@ R1 原文保存在 commit `736e7ed`。以下同樣全部 **PROPOSED**。
 | CR-075 | [足球假射，手機也要做得到](CR-075-FAKE-SHOT-BY-TOUCH.md)（狀態：已實作，1.1.0-alpha.19，待 Owner 確認） | 足球操作 | 加一個假射按鈕：右邊已有六個按鈕，位置不足 | 只多一個觸控手勢；其他操作不變 | `tests/fb_flow.gd`、觸控試玩 |
 | CR-076 | [對手成個人沒有顏色](CR-076-OTHER-SIDE-GREY.md)（狀態：已實作，1.1.0-alpha.18，待 Owner 確認） | ART、UI | 我方穿各自的球衣、我方青綠衫、對手淺灰：各在一種場地或對色弱的人分不到 | 只改畫面，不改模擬；示範賽和練習保持彩色 | `tests/team_kits.gd` T3、T7 至 T11 |
 | CR-077 | [手和球不可在一格內跳動](CR-077-HANDS-DO-NOT-JUMP.md)（狀態：已實作，1.1.0-alpha.19，待 Owner 確認） | 動畫 | 接波時兩隻手各自瞄準球的一邊：量度後仍然不合格 | 只改畫面，不改模擬；所有雙手持球的動作都要重新檢查 | `tests/anatomy.py`、`tests/hands_feet.gd` |
+| CR-079 | [籃球最低難度要明顯比第二級容易](CR-079-LOWEST-LEVEL.md)（狀態：實作中） | 籃球電腦球員、難度 | 重打到合格：59.5% 只差少許，但差距一直收窄 | 初學者的對手變弱 | `tests/ai_ladder.py` |
