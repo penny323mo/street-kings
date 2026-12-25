@@ -51,6 +51,10 @@ func look_at_it(what: String) -> void:
 static func glued(q: Array) -> String:
 	var out := ""; for x: String in q: out += (" " if out != "" and (out.unicode_at(out.length() - 1) < 0x2E80 or x.unicode_at(0) < 0x2E80) else "") + x
 	return " ".join(out.split(" ", false))
+## Letters and characters of a line, without its marks.
+static func count(t: String) -> int:
+	var n := 0; for c: String in t: n += int(not c in " ，。、？！：；）」』》〉】…—～％,.?!:;)%”’（「『《〈【(“‘")
+	return n
 ## No line of any card of the free roam begins with a mark that closes something, whatever the text and however wide the card: every word there is, at every width a card can have on a phone, a tablet and a monitor. The marks are written down here once more, so that a hole in the list of the game is found.
 func broken() -> void:
 	var shut := "，。、？！：；）」』》〉】…—,.?!:;)%"; var open := "（「『《〈【("; var n := 0
@@ -64,6 +68,9 @@ func broken() -> void:
 					var s: String = all[k]; var q := Array(Wx.lines(s, w, size).split("\n")); if q.size() < 2: continue
 					n += 1; var bad_ := q.filter(func(t: String) -> bool: return t == "" or t[0] in shut or t[0] == " " or t[-1] in open or Kit.width(t, size, Kit.body) > w); if not bad_.is_empty(): ok(false, "%s %s at %d is broken badly: %s" % [l, k, w, q])
 					if "".join(q).replace(" ", "") != s.replace(" ", "") or l == "en" and glued(q) != " ".join(s.split(" ", false)): ok(false, "%s %s at %d: not the same words any more: %s" % [l, k, w, q])
+					# no last line of one or two characters, where the line before it has some to give
+					var last := count(q[-1]); var before: String = q[-2]; var gives: bool = before.length() >= 9 if l == "zh" else before.rfind(" ") > (before.length() + q[-1].length() + 1) / 2; if last < (3 if before[-1] in shut else 4) and gives: ok(false, "%s %s at %d ends with %d characters alone: %s" % [l, k, w, last, q])
+	Tx.set_lang("zh"); var lamp := Wx.lines(Wx.s("story.lamp_2"), 768, 23).split("\n"); ok(lamp[-1] == "燈還未亮。）", "the lamp of the lighthouse: %s" % [lamp])
 	ok(n > 5000, "only %d broken texts looked at" % n)
 	# and nobody breaks lines in another way
 	for f in DirAccess.get_files_at("res://world"): if f.ends_with(".gd"): var t := FileAccess.get_file_as_string("res://world/" + f); ok(not "autowrap" in t and not "draw_multiline" in t, f + " breaks its lines without Wx.lines()")
