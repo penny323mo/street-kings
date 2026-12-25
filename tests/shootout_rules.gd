@@ -11,7 +11,7 @@ func play(u: Shootout.Turn, until: Callable, most := 4000) -> int:
 		u.think(); u.sim.step([u.it]); u.sim.events.clear()
 	return -1
 func _go() -> void:
-	_buzzer(); _line(); _ball(); _hands(); _side(); _order(); _save(); _buttons(); _early()
+	_buzzer(); _line(); _ball(); _hands(); _side(); _order(); _save(); _buttons(); _early(); await _whole()
 	print("shootout_rules: %d checks, %d failed" % [n, bad]); quit(1 if bad else 0)
 
 ## The last ball is in the air when the time runs out: it counts. One still in the hands does not.
@@ -90,3 +90,26 @@ func _early() -> void:
 	var u := fresh(); var c := u.sim.contest; play(u, func(t: Shootout.Turn) -> bool: return t.sim.contest.shots == 1); var it := Intent.new(); it.shoot = true; var got := false
 	for i in 90: u.sim.step([it]); u.sim.events.clear(); if u.sim.owner == 0 and u.sim.players[0].act == PlayerSim.Act.SHOT: got = true; break
 	ok(got and u.sim.owner == 0 and c.left[0] == 3, "a button held early starts the next shot", "act %d" % u.sim.players[0].act)
+
+## From the menu to the table and once more. The records of the matches do not move.
+func _press(S: Control, t: String) -> bool:
+	for b: Node in S.box.get_children(): if b is SlantButton and b.label == t: b.pressed.emit(); return true
+	return false
+func _wait(k := 3) -> void: for _i in k: await process_frame
+func _whole() -> void:
+	SaveGame.path = "user://shootout_test.json"; DirAccess.remove_absolute(ProjectSettings.globalize_path(SaveGame.path)); SaveGame.data = SaveGame.DEFAULTS.duplicate(true); SaveGame.data.last.me = "mika"; var main := Main.new(); root.add_child(main); await _wait(6); var S := main.screens
+	S.go("menu"); await _wait(); ok(_press(S, Tx.s("menu.shoot")), "the menu has a button for it"); await _wait(); ok(S.current == "shoot", "and it opens", S.current); var totals := str(SaveGame.data.totals)
+	ok(_press(S, Tx.s("shoot.start")), "start"); await _wait(); var run := main.run; ok(main.cfg.kind == "shootout" and run.sim.contest != null and run.sim.players.size() == 1, "a contest begins"); run.set_physics_process(false)
+	var late := false; for i in 150: run.tick()
+	if not main.cfg.field.done(): late = run.sim.contest.stage == Shootout.READY
+	else: late = true
+	ok(late, "nobody starts before the others have finished"); var k := 0
+	while not main.cfg.field.done() and k < 3000: k += 1; await process_frame
+	var u := fresh(); u.sim = run.sim; u.ms = 0.0; run.human_input = func(it: Intent) -> void: u.it = it; u.think()
+	for i in 4000: run.tick(); if run.sim.phase == MatchSim.Phase.OVER: break
+	var pts: int = run.sim.contest.pts; ok(pts > 10, "a good shooter scores", str(pts)); var t0 := Time.get_ticks_msec()
+	while S.current != "shoot_end" and Time.get_ticks_msec() - t0 < 20000: await process_frame
+	ok(S.current == "shoot_end" and S.ctx.pts == pts and S.ctx.table.size() == 4, "the table comes", S.current); ok(SaveGame.data.shoot.best == pts and SaveGame.data.shoot.played == 1 and SaveGame.data.shoot.wins == int(S.ctx.rank == 1), "the best score is kept", str(SaveGame.data.shoot)); ok(str(SaveGame.data.totals) == totals, "the totals of the matches have not moved")
+	SaveGame.load_all(); ok(int(SaveGame.data.shoot.best) == pts, "also after a restart"); var f: ShootField = main.cfg.field; var need := f.best(); ok(_press(S, Tx.s("shoot.again")), "once more"); await _wait()
+	ok(S.current == "none" and main.cfg.field == f and f.best() == need and f.mine.is_empty() and main.run.sim.contest.shots == 0, "against the same scores"); main.pause(); await _wait(); main.leave(); await _wait(); ok(S.current == "menu" and main.demo, "and out again", S.current)
+	S.go("shoot"); await _wait(); S.back(); ok(S.current == "menu", "Back", S.current); main.queue_free(); await _wait(); DirAccess.remove_absolute(ProjectSettings.globalize_path(SaveGame.path))

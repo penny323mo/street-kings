@@ -42,8 +42,9 @@ func _process(dt: float) -> void:
 func _rows(c: Control, extra: float) -> void:
 	var i := 0
 	for r: Dictionary in field.table():
-		var y := 21.0 + i * (42.0 + extra); Kit.panel(c, Rect2(0, y - 18 - extra * 0.3, 642, 37 + extra * 0.6), Color(Kit.TEAL if r.me else Kit.INK, 0.75), 0.2); i += 1
-		Kit.text(c, str(i), Vector2(26, y), 22, Kit.GOLD if i == 1 else Kit.GREY, Kit.num); Kit.text(c, Tx.s("you", [Roster.title(r.id)]) if r.me else Roster.title(r.id), Vector2(48, y), 21, Kit.MIST, null, 0, 0, Kit.INK, 122.0)
+		var y := 21.0 + i * (42.0 + extra); var q := Rect2(0, y - 18 - extra * 0.3, 642, 37 + extra * 0.6); Kit.panel(c, q, Color(Kit.INK, 0.94 if r.me else 0.75), 0.2); if r.me: Kit.frame(c, q, Kit.GOLD, 3.0, 0.2)
+		i += 1
+		Kit.text(c, str(i), Vector2(26, y), 22, Kit.GOLD if i == 1 else Kit.GREY, Kit.num); Kit.text(c, Tx.s("you", [Roster.title(r.id)]) if r.me else Roster.title(r.id), Vector2(48, y), 21, Kit.GOLD if r.me else Kit.MIST, null, 0, 0, Kit.INK, 122.0)
 		pips(c, r.got, Vector2(182, y), 5.6, -1, 0); Kit.text(c, str(r.pts), Vector2(604, y), 28, Color.WHITE, Kit.num)
 
 func _s_shoot_end() -> void:

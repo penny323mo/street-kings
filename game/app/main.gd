@@ -151,7 +151,7 @@ func _process(dt: float) -> void:
 	if slow_t > 0.0: slow_t -= dt / Engine.time_scale; if slow_t <= 0.0: Engine.time_scale = 1.0
 	if map: return
 	if demo and run and run.sim.phase == MatchSim.Phase.OVER: _demo()
-	if not demo and input.device == "touch" and not touch.visible: touch.visible = true
+	if not demo and input.device == "touch" and not touch.visible and screens.current == "none": touch.visible = true          # not behind the table of results
 	elif not demo and input.device != "touch" and touch.visible and not DisplayServer.is_touchscreen_available(): touch.visible = false
 	if run and not demo and touch.visible and not paused: touch.see(view.cam, view.chars, dt)
 	if run and run.sim.contest and run.sim.contest.hold and cfg.has("field"): cfg.field.work(5.0 if run.sim.contest.t < Shootout.WAIT - 60 else 9.0); run.sim.contest.hold = not cfg.field.done()          # the others are not ready yet
