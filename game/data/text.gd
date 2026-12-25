@@ -594,6 +594,7 @@ const TABLE := {
 	"pop.overtime_d": ["先入球者勝", "Next basket wins"],
 	"tag_.combo": ["{0} 連招", "{0} chain"],
 	"tag_.fake": ["假動作", "Fake"],
+	"tag_.fooled": ["中計！", "Fooled!"],
 	"tag_.full": ["大招準備好！", "Signature ready!"],
 	"tag_.marked": ["絕佳機會", "Golden chance"],
 	"tag_.fed": ["餵得靚！快射", "Great feed! Shoot"],
