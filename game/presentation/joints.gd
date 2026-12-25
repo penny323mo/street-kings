@@ -11,6 +11,7 @@ const FLEX := 1.30; const SIDE := 0.60
 const RATE := 9.0                                     # rad/s
 const CLEAR := 0.115                                  # half the depth of a trunk, m
 var trunk := [Vector3.ZERO, Vector3.ZERO, Quaternion.IDENTITY, 0.1, 0.05, Quaternion.IDENTITY, 0.0]          # hips, neck, chest, half depth, half width more, belly, height of the chest
+var seen := [Vector3.ZERO, Vector3.ZERO]; var went := [Vector3.ZERO, Vector3.ZERO]          # hips and neck of the last picture, seen from the man, and how far they came in it
 var knee_a := [0.0, 0.0]
 var knee_on := false
 var knee_l := [Vector3.INF, Vector3.INF]              # knee from the hip, last shown, turned with the body
@@ -99,7 +100,8 @@ func arm(an: Animator, k: int, dt: float, hold: bool) -> void:
 		var r := inv * (gp[a + 2] - sh); var hi := smoothstep(-0.22, 0.06, r.y); r.z = maxf(r.z, lerpf(-1.0, front, hi)); r.x = maxf(r.x * s, lerpf(-1.0, -0.13, hi)) * s; gp[a + 2] = sh + che * r          # a raised hand is over the head or in front of it
 		gp[a + 2] = _clear(gp[a + 2])          # and not in the chest
 	# last of all the speed: whatever moved the hand, it does not get there in one frame
-	if was != Vector3.INF: gp[a + 2] = gp[0] + yaw * (was + (yaw.inverse() * (gp[a + 2] - gp[0]) - was).limit_length((13.5 if hold else top) * dt))
+	var there := func(q: Vector3) -> Vector3: return q if was == Vector3.INF else gp[0] + yaw * (was + (yaw.inverse() * (q - gp[0]) - was).limit_length((13.5 if hold else top) * dt))
+	gp[a + 2] = there.call(gp[a + 2])
 	if not hold: hq = Quaternion((asked - sh).normalized(), (gp[a + 2] - sh).normalized()) * hq          # the hand goes along with the arm
 	var turn0: float = swivel[k]
 	for pass_ in 3:
@@ -143,7 +145,7 @@ func arm(an: Animator, k: int, dt: float, hold: bool) -> void:
 		gp[a + 1] = el; gp[a + 2] = w; g[a] = up; g[a + 1] = fo * Quaternion(Vector3.RIGHT, tw * 0.5); g[a + 2] = hand
 		if not hold or pass_ == 2 or hand.angle_to(hq) < 0.02: break
 		# the palm stays on the ball although the hand could not turn as far as it was asked to
-		var ball := w + hq * Vector3(0.085 * hs * s, -(Court.R + 0.012), 0); gp[a + 2] = ball - hand * Vector3(0.085 * hs * s, -(Court.R + 0.012), 0)
+		var ball := w + hq * Vector3(0.085 * hs * s, -(Court.R + 0.012), 0); gp[a + 2] = there.call(ball - hand * Vector3(0.085 * hs * s, -(Court.R + 0.012), 0))          # nor faster than a hand moves: it went round a ball he had just caught in one picture (CR-077)
 		hq = hand; gp[a + 1] = sh + u * la * ca + e0 * la * sa          # the next pass turns it again
 
 func _seen(an: Animator, k: int) -> void:
@@ -170,8 +172,9 @@ func ball_in(q: Vector3) -> float:
 	var r: float = trunk[3]; trunk[3] = r + Court.R + 0.025; var d := _depth(q) - 0.04; trunk[3] = r; return d
 
 ## Where the centre of a held ball can be: in front of the chest.
+## The ball is placed before the body of this picture is known, so the chest is taken where it goes, not where it was: a man who folds over his feet after a landing met the ball with it (KI-91).
 func beside(q: Vector3) -> Vector3:
-	var r: float = trunk[3]; trunk[3] = r + Court.R * 0.85; var o := _clear(q); trunk[3] = r; return o
+	var own := trunk; trunk = own.duplicate(); trunk[0] += went[0]; trunk[1] += went[1]; trunk[3] += Court.R * 0.85; var o := _clear(q); trunk = own; return o
 
 func _depth(q: Vector3) -> float:          # how deep a point is inside the trunk, m
 	var a: Vector3 = trunk[0]; var d: Vector3 = trunk[1] - a; var c := a + d * clampf((q - a).dot(d) / d.length_squared(), 0.0, 1.0); var v: Vector3 = (trunk[5 if q.y < trunk[6] else 2] as Quaternion).inverse() * (q - c)
@@ -185,6 +188,7 @@ func _apart(an: Animator) -> void:
 	gp[15] += side * need * l / sum; gp[18] -= side * need * r / sum
 
 func solve(an: Animator, dt: float, hold: Array) -> void:
+	for i in 2: var c: Vector3 = an.gp[i * 3] - an.model.position; went[i] = (c - seen[i]).limit_length(0.05) if knee_on else Vector3.ZERO; seen[i] = c
 	var hs := an.model.height / 1.85; trunk = [an.gp[0], an.gp[3], an.g[2], CLEAR * hs, 0.05 * hs, an.g[1], an.gp[2].y]; _apart(an)
 	for k in 2: leg(an, k, dt)
 	_shins(an, hs)

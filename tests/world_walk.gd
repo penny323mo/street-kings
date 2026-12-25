@@ -21,7 +21,25 @@ func street() -> Explore: return main.get("street") as Explore
 func ask(sport: String) -> void:
 	var e := street(); e.device = "touch"; var g := e.gang(sport); ok(not g.is_empty(), "nobody waits for " + sport); if g.is_empty(): return
 	e._stand(e.street.push(Explore.middle(g.men) - Vector2(1.6, -0.6), Explore.BODY), 1.5, 1.5); await frames(20); ok(e.near().get("icon") == sport, "beside the three of " + sport, str(e.near())); e.act(); await frames(20); ok(e.sheet != null, "they ask for " + sport)
+## Out for a walk he stands at ease: hands beside the thighs, knees nearly straight, both feet down, and his shoulders rise when he breathes in. With the ball he is the man of the matches again.
+func at_ease() -> void:
+	for id: String in Roster.LIST.map(func(d: Dictionary) -> String: return d.id):
+		var m := MatchSim.new(); m.setup([Roster.by_id(id)], [], 5, {"practice": true}); m.owner = -1; m.bstate = MatchSim.B.DEAD; var p := m.players[0]; p.pos = Vector2.ZERO; p.was = p.pos; p.vel = Vector2.ZERO; p.face = 0.0
+		var c := CharModel.new().build(id); var c2 := CharModel.new().build(id); root.add_child(c); root.add_child(c2); var w := StreetView.Walker.new(c); var a := Animator.new(c2); var far := Vector3(0, 0.12, 60); var lo := 9.0; var hi := -9.0; var most := 0.0; var worst := [0.0, 0.0, 0.0, 9.0]
+		var tick := func() -> void: m.tick += 1; w.update(m, p, Vector3.ZERO, 0.0, far, 1.0, 1.0 / 60.0); a.update(m, p, Vector3.ZERO, 0.0, far, 1.0, 1.0 / 60.0)
+		w.eye = Vector3(3.0, 1.6, 3.0); for i in 60: tick.call()
+		for i in 300:
+			var was: Vector3 = w.gp[8]; tick.call(); most = maxf(most, was.distance_to(w.gp[8])); lo = minf(lo, w.gp[6].y); hi = maxf(hi, w.gp[6].y)
+			for k in 2: var h: Vector3 = w.gp[8 if k == 0 else 12]; worst[0] = maxf(worst[0], h.y / c.hip); worst[1] = maxf(worst[1], absf(h.z - w.gp[0].z)); var th: Vector3 = w.gp[14 if k == 0 else 17] - w.gp[13 if k == 0 else 16]; worst[2] = maxf(worst[2], th.angle_to(w.gp[15 if k == 0 else 18] - w.gp[14 if k == 0 else 17])); worst[3] = minf(worst[3], absf(h.x))
+		var head: Vector3 = w.g[4] * Vector3.BACK; var toe := maxf(w.gp[15].y, w.gp[18].y) - c.ankle; if OS.has_environment("PART"): print("%s hand %.2f of hip, %.2f m before him, %.2f beside; knees %.2f; feet %.3f; breath %.4f; step %.4f; head %.2f" % [id, worst[0], worst[1], worst[3], worst[2], toe, hi - lo, most, atan2(head.x, head.z)])
+		ok(worst[0] < 1.0 and worst[1] < 0.12 and worst[3] > 0.16, id + ": his hands do not hang beside him", str(worst)); ok(worst[2] < 0.45 and toe < 0.01, id + ": he does not stand on both feet with straight knees", "%s %.3f" % [worst, toe]); ok(hi - lo > 0.008 and hi - lo < 0.04 and most < 0.02, id + ": his breath", "%.4f %.4f" % [hi - lo, most]); ok(absf(atan2(head.x, head.z) - PI / 4) < 0.25, id + ": he does not turn his head to who speaks", str(head))
+		w.plays = true; w.eye = Vector3.INF; most = 0.0
+		for i in 90: var was: Vector3 = w.gp[8]; tick.call(); most = maxf(most, was.distance_to(w.gp[8]))
+		var off := 0.0; for k: int in [0, 4, 8, 12]: off = maxf(off, absf(w.gp[k].y - a.gp[k].y))
+		if OS.has_environment("PART"): print("  playing: %.3f m off, hand at most %.3f a frame" % [off, most])
+		ok(off < 0.05 and most < 0.08, id + ": with the ball he is not the one of the matches", "%.3f %.3f" % [off, most]); c.queue_free(); c2.queue_free()
 func _go() -> void:
+	at_ease(); if OS.has_environment("PART"): _end(); return
 	main = Main.new(); root.add_child(main); await frames(); SaveGame.data.flags.tutorial = true; main.open_map("lok"); await frames()
 	ok(main.map != null and street() == null, "the map"); await press(Wx.s("card.walk"), main.map); ok(street() != null and main.map == null and main.run == null and not main.hud.visible and not main.touch.visible, "the street, and nothing of a match or the map"); if street() == null: _end(); return
 	await frames(40); ok(not main.touch.visible, "the buttons of a match appear in the street"); main.pause(); main._page_hidden([]); ok(not main.paused, "the street pauses like a match"); var j: Dictionary = SaveGame.data.world.by.lok

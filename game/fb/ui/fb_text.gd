@@ -26,7 +26,7 @@ const TABLE := {
 	"role.dribbler": ["盤球手", "Dribbler"], "role.finisher": ["射手", "Finisher"], "role.stopper": ["防守中堅", "Stopper"], "role.runner": ["翼鋒", "Runner"], "role.playmaker": ["組織者", "Playmaker"], "role.cannon": ["重炮手", "Cannon"],
 	"rec.games": ["場數", "Matches"], "rec.wins": ["勝場", "Wins"], "rec.goals": ["入球", "Goals"], "rec.best_goals": ["單場最多", "Best match"], "rec.assists": ["助攻", "Assists"], "rec.shots": ["射門", "Shots"], "rec.on": ["中目標率", "On target"], "rec.pass": ["傳球成功率", "Pass accuracy"], "rec.dribbles": ["過人", "Dribbles"], "rec.nutmegs": ["穿襠", "Nutmegs"], "rec.tackles": ["搶截", "Tackles"], "rec.interceptions": ["截波", "Interceptions"], "rec.blocks": ["封波", "Blocks"], "rec.kept": ["控球率", "Possession"], "rec.mvp": ["最佳球員", "MVP"], "rec.row": ["最長連勝", "Longest streak"], "rec.seasons": ["賽季紀錄", "Seasons"], "rec.none": ["未有完成的賽季", "No season finished yet"], "rec.season": ["{0}　{1}　{2}　{3} 勝 {4} 負　入 {5} 失 {6}", "{0}, {1}, {2}, {3} W {4} L, goals {5}:{6}"],
 	"tip.keys": ["WASD 走動　空白鍵射門（按住蓄力）　J 傳　U 高傳　M 直線　I 花式　K 護球　Shift 衝刺　L 鏟波", "WASD move, Space shoot (hold for power), J pass, U loft, M through, I skill, K shield, Shift sprint, L slide"],
-	"tip.touch": ["按住射門蓄力，放手起腳。傳球掣向上掃係高波，向下掃係直線", "Hold SHOOT for power, let go to kick. Swipe PASS up for a lofted ball, down for a through ball"],
+	"tip.touch": ["按住射門蓄力，放手起腳；蓄力時向下掃係假射。傳球向上掃係高波，向下掃係直線", "Hold SHOOT for power, let go to kick, swipe down to fake it. Swipe PASS up to loft, down for a through ball"],
 	"tip.pad": ["X 射門　A 傳球　LB＋A 高傳　RB＋A 直線　B 花式　LT 護球　RT 衝刺　Y 鏟波", "X shoot, A pass, LB+A loft, RB+A through, B skill, LT shield, RT sprint, Y slide"],
 }
 static func s(k: String, v := []) -> String:

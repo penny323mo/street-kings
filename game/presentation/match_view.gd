@@ -6,6 +6,7 @@ var chars: Array[CharModel] = []
 var lods: Array[FbLod] = []                 # lighter bodies away from the camera, coarse shadows (CR-051)
 var anims: Array[Animator] = []
 var rings: Array[MeshInstance3D] = []
+var tuck := Vector3.ZERO                   # how far the ball is moved out of the chest of the man who holds it
 var marks := FbMarks.new()                # the ring in the colour of the team under each team-mate, as in football (CR-076)
 var ball := MeshInstance3D.new()
 var ball_shadow: MeshInstance3D
@@ -121,6 +122,9 @@ func _process(dt: float) -> void:
 	ball_off = ball_off.lerp(off, 1.0 - exp(-dt * (90.0 if off.length() > ball_off.length() else 14.0))); bp += ball_off
 	if sim.owner < 0 or sim.bstate != MatchSim.B.DRIBBLE and not sim.players[sim.owner].act in Animator.FINISH: bp += path.step(bp, (run.ball_now - run.ball_before) / Court.TICK, anims, sim.players, sim.owner, sim.receiver(), dt)
 	else: path.off = path.off.move_toward(Vector3.ZERO, BallPath.HELD * dt); bp += path.off
+	var need := Vector3.ZERO          # his own chest has the last word: a man who stands close moves the ball aside, never into the one who holds it (KI-91)
+	if sim.owner >= 0 and sim.bstate != MatchSim.B.DRIBBLE: var gone := run.pos_of(sim.owner, a) - chars[sim.owner].position; need = (anims[sim.owner].joints.beside(bp - gone) + gone - bp).limit_length(0.14)
+	tuck = tuck.lerp(need, 1.0 - exp(-dt * (90.0 if need.length() > tuck.length() else 14.0))); bp += tuck          # out at once, back slowly: the arms go with the ball
 	for i in chars.size():
 		var p := sim.players[i]; var at := run.pos_of(i, a); var f := run.face_of(i, a)
 		chars[i].position = at; chars[i].rotation.y = f
