@@ -137,8 +137,12 @@ func event(e: Dictionary, sim: MatchSim) -> void:
 		"PUTBACK": halo(b, Kit.ORANGE, 0.55, 0.24); rays(b, 10, 0.16, 0.22, 3.4, 0.02, [Kit.ORANGE, Color.WHITE], 0.22); ribbon(Color(Kit.ORANGE, 0.6), 0.09, 12, 0.8)
 		"TAKEOFF": dust(at, 7, 1.9, 0.22); pop.add(Pop.K.SHOCK, at, 0.15, 0.60, 0.32, Color(1, 1, 1, 0.55), Vector3.ZERO, 0.0, true); ribbon(Color(team.lerp(Color.WHITE, 0.4), 0.55), 0.08, 14, 1.2); for i in 6: line(at + Vector3(randf_range(-0.25, 0.25), 0.3, randf_range(-0.25, 0.25)), Vector3(0, 0.26, 0), Vector3(0, 2.4, 0), 0.014, Color(1, 1, 1, 0.55), 0.26)
 		"DUNK": dunk_fx(who != null and who.ult > 0)
+		"RACK": tr_left = 0.0; pts.clear(); hot = 0.0          # another ball: the band behind the last one ends here
 		"BASKET":
-			if e.has("loose") or e.get("kind", 0) == PlayerSim.Act.DUNK: pass
+			if e.has("contest") and not e.gold:
+				if e.swish: swish_fx(false)
+				else: rim_fx()
+			elif e.has("loose") or e.get("kind", 0) == PlayerSim.Act.DUNK: pass
 			elif e.get("kind", 0) == PlayerSim.Act.LAYUP: layup_fx(e.get("clutch", false))
 			elif e.swish: swish_fx(Hype.is_three(e))
 			else: rim_fx(); if Hype.is_three(e): confetti(RIM)

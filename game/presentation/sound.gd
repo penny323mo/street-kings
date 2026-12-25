@@ -52,7 +52,7 @@ func _on(e: Dictionary) -> void:
 		"BASKET":
 			if e.get("kind", 0) == PlayerSim.Act.LAYUP: play("layin", 0.95, randf_range(0.97, 1.04))
 			elif e.get("kind", 0) != PlayerSim.Act.DUNK: play("swish" if e.swish else "net", 1.0, randf_range(0.98, 1.03)); if e.swish and Hype.is_three(e): play("perfect", 0.35)
-			play("cheer", 0.55 if Hype.is_three(e) else 0.32, randf_range(0.95, 1.05))
+			play("cheer", 0.55 if Hype.is_three(e) and e.get("gold", true) else 0.32 if not e.has("contest") else 0.16, randf_range(0.95, 1.05))
 		"BLOCK": play("catch" if e.get("st", "") == "grab" else "swat", 0.9); play("ooh", 0.5); if e.get("st", "") == "pin": play("board", 1.0, 0.85); play("boom", 0.6)
 		"STEAL", "DEFLECT": play("swat", 0.5, 1.3)
 		"SHOVE": play("boom", 0.22 + 0.2 * e.k, 1.7)
@@ -67,13 +67,18 @@ func _on(e: Dictionary) -> void:
 		"ENERGY_FULL": if e.who == run.human: play("full", 0.7)
 		"FOUL", "OUT", "VIOLATION": play("whistle", 0.45)
 		"HORN", "GAME_OVER": play("buzzer", 0.5); if e.type == "GAME_OVER": play("cheer", 1.0, 0.92)
+		"COUNT": play("tick", 0.7, 0.9)
+		"GO": play("whistle", 0.45)
+		"RACK": play("catch", 0.35, 1.1)
+		"RACK_MISS": play("ooh", 0.12, 0.9)
+		"SHOOTOUT": play("cheer", 0.9, 0.95)
 		"MATCH_POINT", "DEUCE": play("ooh", 0.9, 0.9); play("boom", 0.7, 0.7)
 func _process(dt: float) -> void:
 	if run == null or not is_instance_valid(run) or not run.running or get_tree().paused: return
 	var c := ceili(run.sim.shot_clock)
 	if run.sim.use_shot_clock and run.sim.phase == MatchSim.Phase.LIVE and c <= 4 and c > 0 and c != last_tick: play("tick", 0.35)
 	var s := run.sim; var sec := ceili(s.clock); var tense := s.overtime or s.match_point(0) or s.match_point(1)
-	if s.phase == MatchSim.Phase.LIVE and not s.practice and not s.overtime and sec <= 10 and sec > 0 and sec != last_sec: play("tick", 0.5, 0.75 if sec > 3 else 1.1)          # the last ten seconds
+	if s.phase == MatchSim.Phase.LIVE and (not s.practice or s.contest != null) and not s.overtime and sec <= 10 and sec > 0 and sec != last_sec: play("tick", 0.5, 0.75 if sec > 3 else 1.1)          # the last ten seconds
 	last_sec = sec
 	last_tick = c; squeak_t -= dt; amb.volume_db = move_toward(amb.volume_db, -11.0 if s.fire[0] > 0 or s.fire[1] > 0 else -14.0 if tense else -20.0, dt * 14.0)          # the crowd does not sit down while a team burns or can win
 	if song == "game": music.volume_db = move_toward(music.volume_db, -10.0 if tense else -15.0, dt * 6.0)

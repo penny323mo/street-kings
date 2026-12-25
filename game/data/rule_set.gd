@@ -4,12 +4,13 @@ class_name RuleSet
 ## time: seconds.  target: points to win, 0 = none.  shot_clock: on or off.  overtime: what follows a level score.  practice: endless, no clocks.  free: play never stops, a partner fetches the ball when asked.  house: rule of the day of a quick match (Hype.HOUSE), "" = none.
 ## shot_seconds: length of the shot clock.  keep: who scores attacks again.  margin: points one has to be ahead to win by the target.  clear: a ball won has to be taken behind the arc.  fouls: from this team foul on the others get a point as well, 0 = never (CR-065).
 const SETS := {
-	"street": {"time": 180.0, "target": 21, "shot_clock": true, "overtime": "golden", "practice": false, "free": false, "house": "", "shot_seconds": 12.0, "keep": false, "margin": 0, "clear": true, "fouls": 5},      # quick match: about three minutes (CR-029)
-	"road": {"time": 240.0, "target": 11, "shot_clock": true, "overtime": "golden", "practice": false, "free": false, "house": "", "shot_seconds": 12.0, "keep": false, "margin": 0, "clear": true, "fouls": 5},        # street road; each stage sets its target
-	"hold": {"time": 120.0, "target": 7, "shot_clock": true, "overtime": "golden", "practice": false, "free": false, "house": "", "shot_seconds": 12.0, "keep": false, "margin": 0, "clear": true, "fouls": 5},         # hold the court
-	"practice": {"time": 180.0, "target": 11, "shot_clock": false, "overtime": "golden", "practice": true, "free": false, "house": "", "shot_seconds": 12.0, "keep": false, "margin": 0, "clear": true, "fouls": 5},    # tutorial
-	"court": {"time": 180.0, "target": 11, "shot_clock": false, "overtime": "golden", "practice": true, "free": true, "house": "", "shot_seconds": 12.0, "keep": false, "margin": 0, "clear": true, "fouls": 5},        # the free practice court: no whistle, the ball stays in play after a basket
-	"demo": {"time": 600.0, "target": 0, "shot_clock": true, "overtime": "golden", "practice": false, "free": false, "house": "", "shot_seconds": 12.0, "keep": false, "margin": 0, "clear": true, "fouls": 5}}         # the match behind the menus
+	"street": {"time": 180.0, "target": 21, "shot_clock": true, "overtime": "golden", "practice": false, "free": false, "house": "", "shot_seconds": 12.0, "keep": false, "margin": 0, "clear": true, "fouls": 5, "contest": false},      # quick match: about three minutes (CR-029)
+	"road": {"time": 240.0, "target": 11, "shot_clock": true, "overtime": "golden", "practice": false, "free": false, "house": "", "shot_seconds": 12.0, "keep": false, "margin": 0, "clear": true, "fouls": 5, "contest": false},        # street road; each stage sets its target
+	"hold": {"time": 120.0, "target": 7, "shot_clock": true, "overtime": "golden", "practice": false, "free": false, "house": "", "shot_seconds": 12.0, "keep": false, "margin": 0, "clear": true, "fouls": 5, "contest": false},         # hold the court
+	"practice": {"time": 180.0, "target": 11, "shot_clock": false, "overtime": "golden", "practice": true, "free": false, "house": "", "shot_seconds": 12.0, "keep": false, "margin": 0, "clear": true, "fouls": 5, "contest": false},    # tutorial
+	"court": {"time": 180.0, "target": 11, "shot_clock": false, "overtime": "golden", "practice": true, "free": true, "house": "", "shot_seconds": 12.0, "keep": false, "margin": 0, "clear": true, "fouls": 5, "contest": false},        # the free practice court: no whistle, the ball stays in play after a basket
+	"shootout": {"time": 180.0, "target": 11, "shot_clock": false, "overtime": "golden", "practice": true, "free": true, "house": "", "shot_seconds": 12.0, "keep": false, "margin": 0, "clear": true, "fouls": 5, "contest": true},    # the shooting contest: Shootout keeps its own time and points
+	"demo": {"time": 600.0, "target": 0, "shot_clock": true, "overtime": "golden", "practice": false, "free": false, "house": "", "shot_seconds": 12.0, "keep": false, "margin": 0, "clear": true, "fouls": 5, "contest": false}}         # the match behind the menus
 const OVERTIME := ["golden", "four"]       # the kinds MatchSim can play: next basket wins, or the first four points
 const SHOT_SECONDS := 12.0                 # length of the shot clock in MatchSim
 const TIMES := [120, 180, 300]             # choices of the quick match
@@ -58,6 +59,6 @@ static func make(id: String, change := {}) -> Dictionary:
 ## Rules of a match request: its own set, or the street rules with the loose "time" and "target" values that tools and tests pass.
 static func of(cfg: Dictionary) -> Dictionary:
 	if cfg.has("rules"): return cfg.rules
-	return make({"practice": "court", "tutorial": "practice"}.get(cfg.get("kind", ""), "street"), cfg)
+	return make({"practice": "court", "tutorial": "practice", "shootout": "shootout"}.get(cfg.get("kind", ""), "street"), cfg)
 ## What MatchSim.setup reads.
-static func opts(r: Dictionary) -> Dictionary: return {"time": r.time, "target": r.target, "shot_clock": r.shot_clock, "practice": r.practice, "free": r.get("free", false), "overtime": r.overtime, "house": r.get("house", ""), "shot_seconds": r.get("shot_seconds", 12.0), "keep": r.get("keep", false), "margin": r.get("margin", 0), "clear": r.get("clear", true), "fouls": r.get("fouls", 5)}
+static func opts(r: Dictionary) -> Dictionary: return {"time": r.time, "target": r.target, "shot_clock": r.shot_clock, "practice": r.practice, "free": r.get("free", false), "overtime": r.overtime, "house": r.get("house", ""), "shot_seconds": r.get("shot_seconds", 12.0), "keep": r.get("keep", false), "margin": r.get("margin", 0), "clear": r.get("clear", true), "fouls": r.get("fouls", 5), "contest": r.get("contest", false)}

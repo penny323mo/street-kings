@@ -375,6 +375,7 @@ static func _basket(m: MatchSim) -> void:
 	m.ball.gate.scored = false
 	m.ball.vel.x *= 0.5; m.ball.vel.z *= 0.5; m.ball.vel.y *= 0.55; m.ball.netted = true     # net
 	var s := m.shot
+	if m.contest: m.contest.basket(m, s); m.shot = {}; m.bstate = B.LOOSE; return
 	if not m.cleared: m.violation("CLEAR"); return          # knocked or thrown in before the ball was taken out: no points
 	if s.is_empty():                    # loose ball in: two points for the attack, whoever touched it last
 		if m.last_touch >= 0: m.scored(2, m.last_touch if m.players[m.last_touch].team == m.offense else m.handler(m.offense).id, {"loose": true, "swish": false})
@@ -520,6 +521,7 @@ static func can_reach(m: MatchSim, p: PlayerSim) -> bool:
 	return up < arm and far < minf(sqrt(arm * arm - up * up) + 0.10, 0.62)
 
 static func _claims(m: MatchSim) -> void:
+	if m.contest: return          # balls come from the racks
 	if m.bstate == B.PASS: return
 	if m.bstate == B.SHOT and (m.ball.vel.y > 0.0 or m.ball.pos.y > 2.9): return       # untouchable on its way (no goaltending)
 	if m.bstate == B.REBOUND and Court.flat(m.ball.pos).length() < 0.42 and m.ball.pos.y > 2.95: return

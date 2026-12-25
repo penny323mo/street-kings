@@ -66,6 +66,8 @@ part quality "$G" --headless --path game -s ../tests/quality.gd
 part features "$G" --headless --path game -s ../tests/features.gd
 part rules "$G" --headless --path game -s ../tests/rules.gd
 part flow "$G" --headless --path game -s ../tests/flow.gd
+part shootout  "$G" --headless --path game -s ../tests/shootout.gd
+part shootrule "$G" --headless --path game -s ../tests/shootout_rules.gd
 for n in data a b ends; do part rules_$n "$G" --headless --path game -s ../tests/court_rules.gd -- $n; done
 part waitcourt "$G" --headless --path game -s ../tests/wait_court.gd
 part combo "$G" --headless --path game -s ../tests/combo.gd

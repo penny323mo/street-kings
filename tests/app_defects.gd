@@ -78,7 +78,7 @@ func _saves() -> void:
 	var cases := {
 		"career list": {"career": {"0": []}}, "career text": {"career": {"0": "x"}}, "career range": {"career": {"0": 99, "2": -4, "50": 3, "x": 3}}, "career is a list": {"career": []},
 		"up list": {"chars": {"lok": {"points": 1, "earned": 1, "up": []}}}, "up text": {"chars": {"lok": {"points": "a", "earned": [], "up": {"three": "x", "zzz": 5, "speed": 900}}}}, "char list": {"chars": {"lok": []}}, "char unknown": {"chars": {"zzz": {"points": 1, "earned": 1, "up": {}}}}, "points range": {"chars": {"lok": {"points": 9999, "earned": -3, "up": {}}}},
-		"chem": {"chem": {"lok+bao": [], "zz+yy": 5, "bao+lok": "x"}}, "challenge": {"challenges": {"zzz": 1, "tri3": []}}, "totals": {"totals": {"pts": -5, "ast": 1e300}}, "best": {"htc": {"best": -9}},
+		"chem": {"chem": {"lok+bao": [], "zz+yy": 5, "bao+lok": "x"}}, "challenge": {"challenges": {"zzz": 1, "tri3": []}}, "totals": {"totals": {"pts": -5, "ast": 1e300}}, "best": {"htc": {"best": -9}}, "contest": {"shoot": {"best": 77, "wins": -1, "played": [], "level": 9}}, "contest list": {"shoot": []},
 		"me": {"last": {"me": "zzz"}}, "me without a player": {"last": {"me": "me"}}, "mode": {"last": {"mode": 0}}, "mode high": {"last": {"mode": 50}}, "off": {"last": {"off": 9, "def": -1}}, "court": {"last": {"court": "zzz"}}, "mates": {"last": {"mates": ["zz", "zz"], "mode": 3}}, "mates types": {"last": {"mates": [[], 4], "mode": 3}}, "mates twins": {"last": {"mates": ["bao", "bao"], "mode": 3}}, "mates me": {"last": {"me": "bao", "mates": ["bao"], "mode": 2}}, "time": {"last": {"time": -5, "target": 100000}},
 		"level": {"settings": {"level": 50}}, "level low": {"settings": {"level": -1}}, "quality": {"settings": {"quality": 9}}, "ball": {"settings": {"ball": "zzz"}}, "sizes": {"settings": {"touch_size": 900.0, "touch_alpha": -1.0, "text": 50.0, "shake": 1e9, "music": -4.0, "sfx": 1e12, "offset_ms": 1e9}}, "binds": {"settings": {"binds": {"shoot": [], "zzz": 3, "pass": "x"}}}, "mine": {"mine": {"made": true, "body": 5, "name": [], "style": {}, "kit": "x"}}}
 	for n: String in cases:
@@ -90,7 +90,7 @@ func _saves() -> void:
 			ok(int(d.career.get("1", 0)) == 2 or cases[n].get("career") is Array, w + " keeps the career"); ok(d.totals.games == 9 and d.totals.wins == 5 and Career.sheet("mika").up.get("three", 0) == 2 and int(d.chem.get("lok+mika", 0)) == 7 and d.challenges.has("ast5"), w + " keeps good progress", str(d.chars, d.chem, d.totals.games))
 			if way == "file": continue
 			main.apply_settings()
-			for s: String in ["menu", "career", "htc", "setup", "chars", "challenges", "records", "settings"]: main.screens.go(s); await process_frame; ok(main.screens.box != null and main.screens.box.get_child_count() >= 4, w + ": %s is whole" % s, str(main.screens.box.get_child_count()) if main.screens.box else "none")
+			for s: String in ["menu", "career", "htc", "shoot", "setup", "chars", "challenges", "records", "settings"]: main.screens.go(s); await process_frame; ok(main.screens.box != null and main.screens.box.get_child_count() >= 4, w + ": %s is whole" % s, str(main.screens.box.get_child_count()) if main.screens.box else "none")
 			main.screens.quick(); await process_frame; for i in 60: main.run.tick()
 			ok(not main.demo and main.run.sim.players.size() == 2 * int(d.last.mode), w + ": a match starts", str(main.run.sim.players.size())); main.to_menu(); await process_frame; clean(w)
 	# the good save itself passes through untouched
@@ -213,7 +213,7 @@ func _copy() -> void:
 # ---------------------------------------------------------------- Back
 func _back() -> void:
 	await fresh(); SaveGame.data.mine = {"made": true, "body": "chiu"}
-	for x: Array in [["title", "title"], ["menu", "title"], ["career", "menu"], ["htc", "menu"], ["setup", "menu"], ["rules", "setup"], ["chars", "menu"], ["challenges", "menu"], ["records", "menu"], ["settings", "menu"], ["mine", "chars"], ["credits", "settings"], ["keys", "settings"], ["wipe", "settings"], ["tutorial_done", "menu"]]:
+	for x: Array in [["title", "title"], ["menu", "title"], ["career", "menu"], ["htc", "menu"], ["shoot", "menu"], ["setup", "menu"], ["rules", "setup"], ["chars", "menu"], ["challenges", "menu"], ["records", "menu"], ["settings", "menu"], ["mine", "chars"], ["credits", "settings"], ["keys", "settings"], ["wipe", "settings"], ["tutorial_done", "menu"]]:
 		main.screens.go(x[0]); await frames(); main.screens.back(); await frames(); ok(main.screens.current == x[1] and main.demo and not paused, "Back from %s" % x[0], main.screens.current)
 	main.screens.go("stage", 0); await frames(); main.screens.back(); ok(main.screens.current == "career", "Back from stage", main.screens.current)
 	# with a match waiting, every way out of the settings leads back to the pause
