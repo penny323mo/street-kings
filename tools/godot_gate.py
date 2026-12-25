@@ -6,11 +6,13 @@ It is installed at the place of the program itself (tools/gate_install.sh), so t
   - in the protected hours large simulations and heavy measurements are refused (exit 75), at most 2 run, and none may use more than 10 minutes of processor time.
 The places are file locks that the system gives back when the process ends, however it ends. Nothing stays running by itself.
 usage: godot_gate.py <program> <places dir> [arguments of Godot]     godot_gate.py --status <places dir>     godot_gate.py --quiet   (exit 0 inside the protected hours)"""
-import contextlib, ctypes, fcntl, os, resource, sys, time
+import contextlib, ctypes, fcntl, os, re, resource, sys, time
 SLOTS = 4
 DAYS = ((2026, 12, 26), (2026, 12, 27), (2026, 12, 28))      # each from 15:00 to 06:00 of the next morning, Macau time
 CAP = 600                                                    # seconds of processor time, in the protected hours
-HEAVY = {'sim_run.gd', 'balance.gd', 'accept_ai.gd', 'accept_sim.gd', 'open_looks.gd', 'repro.gd', 'world_weight.gd', 'world_horizon.gd', 'weight.gd', 'fb_human.gd', 'fb_ladder.gd', 'fb_load.gd'}
+HEAVY = {'sim_run.gd', 'balance.gd', 'accept_ai.gd', 'accept_sim.gd', 'open_looks.gd', 'repro.gd', 'world_weight.gd', 'world_horizon.gd', 'weight.gd', 'fb_human.gd', 'fb_load.gd',
+         'digest.gd', 'ladder.gd', 'foot.gd', 'ladm.gd', 'lada.gd', 'tp.gd', 'td.gd', 'gl.gd', 'ultb.gd'}          # the second line: batches the agents keep outside the repository
+MANY = 20                                                    # a run that is asked for more matches, rounds or tries than this is a batch, whatever its name
 
 
 def quiet(now=None):
@@ -36,7 +38,10 @@ def state():
     return os.getloadavg()[0], os.cpu_count() or 1, p.value
 
 
-def heavy(args): return '--check-only' not in args and any(os.path.basename(a) in HEAVY for a in args)
+def heavy(args):
+    if '--check-only' in args: return False
+    if any(os.path.basename(a) in HEAVY for a in args): return True
+    return any(m and int(m[1]) > MANY for m in (re.fullmatch(r'(?:matches|rounds|tries|games|n)=(\d+)', a) for a in args))
 
 
 @contextlib.contextmanager
