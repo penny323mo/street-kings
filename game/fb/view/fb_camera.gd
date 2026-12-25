@@ -9,6 +9,7 @@ const NEAR := 9.6; const FAR := 15.5         # least and greatest distance to th
 const FARTHEST := 21.0                       # and as far as it goes when ball and own man are at two ends of the pitch
 const TOP_V := 15.0; const TOP_A := 90.0     # of that place, m/s and m/s2
 const ZOOM_V := 5.0                          # m/s
+const ZOOM_LATE := 19.0; const W_LATE := 12.0  # m/s, and the spring (1/s): while the ball is behind the thumbs
 const SIDE := 0.055                          # rad: it looks a little towards the goal at the end it is at
 const EDGE := 0.84                           # what matters stays inside this share of the picture, counted from the middle: 8 % away from the edges
 const BUTTON_X := 0.40; const BUTTON_Y := 0.20          # the buttons: the outer 30 % of the width, from 40 % of the height down
@@ -26,6 +27,7 @@ var push_at := Vector3.ZERO
 var hero := Vector3.INF                      # the scorer in the moment of the goal, on the floor: the picture goes in to the net only as far as he stays in it
 var keep: Array[Vector3] = []               # in the middle of the play instead: what has to stay clear of the thumbs while it goes in (ball, own man)
 var push_s := 1.0                            # how much quicker than after a goal it goes in and out again
+var late := 0.0                              # 0..1: the ball is behind the thumbs
 var eased := 0.0                             # how far it is in now
 const HERO := 0.92
 const TOP := 22.0                            # m/s: the camera itself is never quicker than this
@@ -101,8 +103,12 @@ func step(ball: Vector3, ball_v: Vector3, me: Vector3, me_v: Vector3, seen: Arra
 	var kick := push * smoothstep(0.0, 0.50, push_t) * (1.0 - smoothstep(0.75, 1.65, push_t)) * clampf(shake_scale, 0.0, 1.0)
 	look = {"at": want, "dist": far_}
 	# a spring without a swing, with limits
-	var w := 7.5; var a := ((want - at) * w * w - at_v * 2.0 * w).limit_length(TOP_A); at_v = (at_v + a * dt).limit_length(TOP_V); at += at_v * dt
-	var back := far_ > dist; dist = move_toward(dist, lerpf(dist, far_, 1.0 - exp(-dt * (6.0 if back else 1.6))), (ZOOM_V * 2.4 if back else ZOOM_V * 0.6) * dt); yaw = lerpf(yaw, clampf(-at.x / FbPitch.HALF_L, -1.0, 1.0) * SIDE, 1.0 - exp(-dt * 2.0))
+	if follow < 0 and thumbs > 0.0:          # a hard shot is under the buttons before the picture has followed it: until it is out again the picture moves over and goes back with less delay
+		var q := (ball - at) * basis_of(yaw); q.z -= dist; late = move_toward(late, 0.0 if clear(Vector2(q.x / (-q.z * th * asp), q.y / (-q.z * th)), thumbs, buttons) else 1.0, dt * 8.0)
+	else: late = 0.0
+	var w := lerpf(7.5, W_LATE, late); var a := ((want - at) * w * w - at_v * 2.0 * w).limit_length(TOP_A); at_v = (at_v + a * dt).limit_length(TOP_V); at += at_v * dt
+	var back := far_ > dist
+	dist = move_toward(dist, lerpf(dist, far_, 1.0 - exp(-dt * (lerpf(6.0, 12.0, late) if back else 1.6))), (lerpf(ZOOM_V * 2.4, ZOOM_LATE, late) if back else ZOOM_V * 0.6) * dt); yaw = lerpf(yaw, clampf(-at.x / FbPitch.HALF_L, -1.0, 1.0) * SIDE, 1.0 - exp(-dt * 2.0))
 	var o := basis_of(yaw)
 	if hero == Vector3.INF and keep.size() and kick > 0.0:          # a little nearer to what has happened, as long as he sees what he plays with
 		var room := 0.0

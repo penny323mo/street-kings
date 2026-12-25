@@ -51,7 +51,7 @@ static func decide(ai: FbAI, m: FbSim, q: FbAI.Mind, p: FbPlayer) -> void:
 			for o: FbPlayer in foes_: rob = maxf(rob, _there(o, c.from, (hold + 11) * FbPitch.TICK) * 0.55)          # what he sees less well the weaker he is: q.err is in the chance above
 			var v: float = c.p * 0.80 * (1.0 - rob) - rob * 0.06 + 0.05 * taste.shoot - 0.03 + (0.05 if late else 0.0)
 			if fresh and (c.p < 0.75 or at.distance_to(goal) > 6.0 or q.level < 3 and near < 2.5): v = -1.0          # nobody shoots straight from a kick-off unless the way is really open
-			opts.append([v, {"k": "shoot", "aim": c.aim + Vector2(0, rng_n(ai) * float(L.aim)), "go": m.tick + hold, "to_tick": m.tick + hold + 30, "curl": 0.0, "p": c.p, "run": at.distance_to(goal) > 3.5 and near > 0.9}])
+			opts.append([v, {"k": "shoot", "aim": c.aim + Vector2(0, rng_n(ai) * float(L.aim) * strays(at.distance_to(goal))), "go": m.tick + hold, "to_tick": m.tick + hold + 30, "curl": 0.0, "p": c.p, "run": at.distance_to(goal) > 3.5 and near > 0.9}])
 	# pass
 	for o in m.players:
 		if o.team != t or o.id == p.id or o.out > 0 or o.act in [A.FALL, A.GETUP]: continue
@@ -133,6 +133,9 @@ static func _strike(m: FbSim, p: FbPlayer, at: Vector2, goal: Vector2, power: fl
 		var e := o.pos - at; var on := e.dot(u); if on < 0.25 or absf(u.cross(e)) > 0.75: continue
 		var gap := maxf(on + o.vel.dot(u) * minf(s, 0.5) - (spot - at).dot(u), 0.7); if on - gap < (spot - at).dot(u): spot = at + u * maxf(on - gap, 0.0) + u.orthogonal() * (spot - at).dot(u.orthogonal())
 	spot = FbPitch.clamp_in(spot, 0.3); var c := FbAI.chance(m, p, spot, power, eye, s * 0.7, back > FbKick.TURN); c["from"] = spot; return c
+## A bad eye is wrong by an angle: from three metres he misses the place he aims at by less than from eight. LEVELS.aim is metres from AIMED and beyond.
+const AIMED := 8.0
+static func strays(d: float) -> float: return clampf(d / AIMED, 0.35, 1.0)
 static func _near_on(m: FbSim, team: int, at: Vector2) -> float: return 1.0 - clampf((FbAI.room(m, team, at) - 0.6) / 0.8, 0.0, 1.0)
 ## To the side on which there is room.
 static func _side(m: FbSim, p: FbPlayer) -> Vector2:
@@ -189,7 +192,7 @@ static func meet(ai: FbAI, m: FbSim, q: FbAI.Mind, p: FbPlayer, it: FbIntent) ->
 		q.first_to = m.tick + 40
 		if ai.rng.randf() > q.L.one: return
 		var at := Vector2(f.at.x, f.at.z); var c := FbAI.chance(m, p, at, 0.55, q.err * 0.3)
-		if at.distance_to(FbPitch.goal(p.team)) < 10.0 and c.p > 0.25 and m.tick - m.began > 240 and not ai.only_passes: q.plan = {"k": "shoot", "aim": c.aim + Vector2(0, rng_n(ai) * float(q.L.aim)), "from": at, "go": m.tick + clampi(f.k - 13, 3, 15), "to_tick": m.tick + 44, "p": c.p, "first": true}; return
+		if at.distance_to(FbPitch.goal(p.team)) < 10.0 and c.p > 0.25 and m.tick - m.began > 240 and not ai.only_passes: q.plan = {"k": "shoot", "aim": c.aim + Vector2(0, rng_n(ai) * float(q.L.aim) * strays(at.distance_to(FbPitch.goal(p.team)))), "from": at, "go": m.tick + clampi(f.k - 13, 3, 15), "to_tick": m.tick + 44, "p": c.p, "first": true}; return
 		if FbAI.room(m, p.team, at) < 1.6 and not m.passing.is_empty():
 			for o in m.players:
 				if o.team != p.team or o.id == p.id or o.out > 0: continue
