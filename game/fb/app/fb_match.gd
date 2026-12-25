@@ -13,6 +13,7 @@ var input := FbInput.new()
 var sound: Sound
 var over_t := -1.0
 var slow := 0.0
+var bare := false                           # the replay of a goal and the cheer have the screen to themselves (CR-060)
 var drill: FbDrill = null                   # skill training: an exercise instead of a match (CR-062)
 
 ## c: sport football, home and away [ids] with the player first, level, mate_level, pitch, time (s), target, seed
@@ -27,6 +28,7 @@ func setup(c: Dictionary, snd: Sound) -> void:
 	touch.size_k = S.touch_size; touch.alpha = S.touch_alpha; touch.flip = S.flip; hud.fps_on = S.fps; touch.visible = DisplayServer.is_touchscreen_available() or OS.has_feature("mobile")
 	input.touch = touch; input.sim = run.sim; input.me = maxi(run.human, 0); run.human_input = input.fill; run.happened.connect(_on)
 	run.held = func() -> void: input.q.clear()
+	var last := Skip.new(); last.m = self; add_child(last); view.wants_slow.connect(func(s: float) -> void: slow = maxf(slow, s))
 	if c.get("kind", "") == "duel": hud.names = [Roster.title(c.home[0]), Roster.title(c.away[0])]
 	hud.tip = FbText.s("tip." + ("touch" if touch.visible else input.device)); hud.tip_t = 0.0
 	if c.get("kind", "") == "drill":
@@ -36,12 +38,20 @@ func _on(e: Dictionary) -> void:
 	stage.event(e); _hear(e)
 	if e.type == "GAME_OVER": over_t = 0.0
 	if e.type == "GOAL": slow = 0.55
+## A tap, a key or a button ends the replay; it is not a kick as well. This node is the last one, so it hears of it before the buttons do. Pause works all the time.
+class Skip extends Node:
+	var m: FbMatch
+	func _input(e: InputEvent) -> void: m.tap(e)
+func tap(e: InputEvent) -> void:
+	if not bare or get_tree().paused or e.is_action("ui_cancel") or e is InputEventJoypadButton and e.button_index == JOY_BUTTON_START or e.is_echo() or not e.is_pressed(): return
+	if (e is InputEventScreenTouch or e is InputEventMouseButton or e is InputEventKey or e is InputEventJoypadButton) and view.skip(): get_viewport().set_input_as_handled()
 func let_go() -> void: input.drop()
 
 func _process(dt: float) -> void:
 	stage.ball_at(view.ball_at, run.sim.ball.vel)
 	if input.device == "touch" and not touch.visible: touch.visible = true
 	elif input.device != "touch" and touch.visible and not DisplayServer.is_touchscreen_available(): touch.visible = false
+	if bare != view.moments.away(): bare = not bare; hud.bare = bare; touch.modulate.a = 0.0 if bare else 1.0; input.q.clear()          # a thumb that rests on the stick stays there
 	view.thumb = 0.0 if not touch.visible else (-1.0 if touch.flip else 1.0)
 	if run.human >= 0:
 		var p := run.sim.players[run.human]; touch.energy = p.energy / 100.0; touch.ult_left = 1.0 if p.ult > 0 else 0.0; touch.charge = p.charge; touch.see(view.cam, view.chars, view.ball_at, dt)

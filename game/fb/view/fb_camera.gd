@@ -24,6 +24,8 @@ var push := 0.0                              # goals: how far it comes in, 0..1
 var push_t := 9.0
 var push_at := Vector3.ZERO
 var hero := Vector3.INF                      # the scorer in the moment of the goal, on the floor: the picture goes in to the net only as far as he stays in it
+var keep: Array[Vector3] = []               # in the middle of the play instead: what has to stay clear of the thumbs while it goes in (ball, own man)
+var push_s := 1.0                            # how much quicker than after a goal it goes in and out again
 var eased := 0.0                             # how far it is in now
 const HERO := 0.92
 const TOP := 22.0                            # m/s: the camera itself is never quicker than this
@@ -33,8 +35,8 @@ var thumbs := 1.0                            # 0: nobody plays with his fingers 
 var buttons := 1.0                           # the side of the buttons: 1 right, -1 left. They take more room than the stick
 var look := {}                               # what it wants, for tests
 func _init() -> void: fov = FOV; near = 0.2; far = 220.0
-func cut(ball: Vector3) -> void: seat = Vector3.INF; at = _keep(Vector3(ball.x, 0.6, ball.z), dist, 2.0); at_v = Vector3.ZERO; yaw = 0.0
-func push_in(where: Vector3, k: float) -> void: push = k; push_t = 0.0; push_at = where
+func cut(ball: Vector3) -> void: push_t = 9.0; eased = 0.0; seat = Vector3.INF; at = _keep(Vector3(ball.x, 0.6, ball.z), dist, 2.0); at_v = Vector3.ZERO; yaw = 0.0
+func push_in(where: Vector3, k: float, quick := 1.0) -> void: push = k; push_t = 0.0; push_at = where; push_s = quick
 static func basis_of(y: float) -> Basis: return Basis(Vector3.UP, y) * Basis(Vector3.RIGHT, -PITCH)
 ## Not further out over the boards than it has to be.
 static func _keep(p: Vector3, d: float, asp: float) -> Vector3:
@@ -77,7 +79,7 @@ const BACK := 1.6                            # going back a metre is worth movin
 ## ball, ball_v: as drawn, m and m/s; me: the player's man or the ball; ways: 1 when his team attacks +x; seen: the others who matter.
 func step(ball: Vector3, ball_v: Vector3, me: Vector3, me_v: Vector3, seen: Array[Vector3], asp: float, dt: float) -> void:
 	if dt <= 0.0: return
-	push_t += dt; shake *= exp(-dt * 6.0)
+	push_t += dt * push_s; shake *= exp(-dt * 6.0)
 	var lead := Vector3(ball_v.x, 0, ball_v.z) * 0.32 + Vector3(me_v.x, 0, me_v.z) * 0.16; lead = lead.limit_length(3.2)
 	var want := ball * 0.62 + me * 0.38 + lead; want.y = 0.6 + clampf(ball.y - 1.2, 0.0, 3.0) * 0.45
 	# how far back: the ball and the own man must be in it, the others if that does not make everybody small
@@ -90,10 +92,11 @@ func step(ball: Vector3, ball_v: Vector3, me: Vector3, me_v: Vector3, seen: Arra
 	if follow >= 0: want = me + Vector3(0, 0.9, 0); far_ = 7.6
 	want = _keep(want, far_, asp)
 	if follow < 0:
-		var bv := (Vector3(ball_v.x, 0, ball_v.z) * AHEAD).limit_length(2.4); var mv := Vector3(me_v.x, 0, me_v.z) * AHEAD
+		var bv := (Vector3(ball_v.x, 0, ball_v.z) * AHEAD).limit_length(2.4); if ball.y > 0.4: bv.y = clampf(maxf(ball.y + ball_v.y * AHEAD - 4.9 * AHEAD * AHEAD, 0.11) - ball.y, -1.4, 1.0)          # a ball that drops is behind the thumbs before the picture has followed
+		var mv := Vector3(me_v.x, 0, me_v.z) * AHEAD
 		var both: Array = [[ball, ball + bv], [me, me + Vector3.UP * TALL, me + mv, me + mv + Vector3.UP * TALL]] if own else [[ball, ball + bv]]
 		var got := _frame(want, far_, asp, both)
-		if not got[2] and own: got = _frame(want, far_, asp, [[ball, ball + bv]])          # the two do not fit: the ball stays, the overlay shows where his man is
+		if not got[2] and own: var mid := _keep((ball + me) * 0.5 + Vector3(0, 0.6, 0), FARTHEST, asp); var both_ends := absf((me - ball).dot(b.x)) < FARTHEST * th * asp * 1.90; got = _frame(mid if both_ends else want, FARTHEST if both_ends else far_, asp, [[ball, ball + bv]])          # the two do not fit: the ball stays. As long as both are in the picture from as far as it goes it remains there, or it would go in and out from tick to tick; further apart than that the overlay shows where his man is
 		fits = got[2]; want = got[0]; far_ = got[1]
 	var kick := push * smoothstep(0.0, 0.50, push_t) * (1.0 - smoothstep(0.75, 1.65, push_t)) * clampf(shake_scale, 0.0, 1.0)
 	look = {"at": want, "dist": far_}
@@ -101,6 +104,13 @@ func step(ball: Vector3, ball_v: Vector3, me: Vector3, me_v: Vector3, seen: Arra
 	var w := 7.5; var a := ((want - at) * w * w - at_v * 2.0 * w).limit_length(TOP_A); at_v = (at_v + a * dt).limit_length(TOP_V); at += at_v * dt
 	var back := far_ > dist; dist = move_toward(dist, lerpf(dist, far_, 1.0 - exp(-dt * (6.0 if back else 1.6))), (ZOOM_V * 2.4 if back else ZOOM_V * 0.6) * dt); yaw = lerpf(yaw, clampf(-at.x / FbPitch.HALF_L, -1.0, 1.0) * SIDE, 1.0 - exp(-dt * 2.0))
 	var o := basis_of(yaw)
+	if hero == Vector3.INF and keep.size() and kick > 0.0:          # a little nearer to what has happened, as long as he sees what he plays with
+		var room := 0.0
+		for i in 7:
+			var k_ := kick * (1.0 - i / 6.0); var e := at.lerp(push_at, k_ * 0.55) + o.z * dist * (1.0 - 0.38 * k_); var in_ := true
+			for w_: Vector3 in keep: var q := (w_ - e) * o; in_ = in_ and q.z < -0.1 and clear(Vector2(q.x / (-q.z * th * asp), q.y / (-q.z * th)) * 1.04, thumbs, buttons)
+			if in_: room = k_; break
+		kick = room
 	if hero != Vector3.INF and kick > 0.0:          # as near to the net as it can come without losing the man who has scored
 		var free := 0.0
 		for i in 9:
@@ -108,7 +118,7 @@ func step(ball: Vector3, ball_v: Vector3, me: Vector3, me_v: Vector3, seen: Arra
 			for y: float in [0.0, TALL + 0.35]: var q := (hero + Vector3(0, y, 0) - e) * o; in_ = in_ and absf(q.x) < -q.z * th * asp * HERO and absf(q.y) < -q.z * th * HERO
 			if in_: free = k_; break
 		kick = minf(kick, free)
-	eased = kick if hero == Vector3.INF else move_toward(eased, kick, dt * 5.0); kick = eased
+	eased = move_toward(eased, kick, dt * 5.0); kick = eased
 	var p := at.lerp(push_at, kick * 0.55); var j := Vector3(randf_range(-1, 1), randf_range(-1, 1), 0) * shake * shake_scale * 0.30
 	var to := p + o.z * dist * (1.0 - 0.38 * kick); seat = to if seat == Vector3.INF else seat.move_toward(to, TOP * dt)          # going in to the net and over to the scorer at once was a jump
 	transform = Transform3D(o, seat + j)

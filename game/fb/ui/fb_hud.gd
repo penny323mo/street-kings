@@ -17,6 +17,7 @@ func _ready() -> void: mouse_filter = MOUSE_FILTER_IGNORE; _fit(); get_viewport(
 func _fit() -> void: size = get_viewport_rect().size
 func bind(r: FbRunner, v: FbView) -> void: run = r; view = v; r.happened.connect(_on)
 func follow(d: FbDrill) -> void: drill = d; d.judged.connect(func(good: bool, why: String) -> void: if why != "goal": pop(FbText.s("dr." + why), "", Kit.TEAL if good else Kit.RED, false, 1.0))
+var bare := false                          # a goal is shown again: only the score and whose goal it was (CR-060)
 func pop(text: String, sub := "", col := Kit.MIST, big := false, dur := 1.3) -> void:
 	pops.append({"t": 0.0, "d": dur, "text": text, "sub": sub, "col": col, "big": big}); if pops.size() > 3: pops.pop_front()
 func _who(i: int) -> String: return Roster.title(run.sim.players[i].data.id) if i >= 0 else ""
@@ -44,11 +45,13 @@ func _process(dt: float) -> void:
 	queue_redraw()
 func pause_rect() -> Rect2: var s := Kit.safe(self); return Rect2(s.position, Vector2(52, 44))
 func _input(e: InputEvent) -> void:
-	if is_visible_in_tree() and (e is InputEventMouseButton or e is InputEventScreenTouch) and e.pressed and pause_rect().grow(12).has_point(e.position): pause_pressed.emit(); get_viewport().set_input_as_handled()
+	if is_visible_in_tree() and not bare and (e is InputEventMouseButton or e is InputEventScreenTouch) and e.pressed and pause_rect().grow(12).has_point(e.position): pause_pressed.emit(); get_viewport().set_input_as_handled()
 
 func _draw() -> void:
 	if run == null: return
-	Kit.hold(); _score(); _power(); _lost(); Kit.flush(self); Kit.hold(); _pops(); Kit.flush(self)
+	Kit.hold(); _score(); if not bare: _power(); _lost()
+	Kit.flush(self); Kit.hold(); _pops(); Kit.flush(self)
+	if bare: return
 	var s := Kit.safe(self); var r := pause_rect(); Kit.panel(self, r, Color(Kit.INK, 0.75)); for k in 2: Ink.box(self, Rect2(r.get_center() + Vector2(-9 + k * 11, -9), Vector2(6, 18)), Kit.MIST)
 	if fps_on: Kit.text(self, "%d FPS" % Engine.get_frames_per_second(), Vector2(s.position.x + 64, s.position.y + 22), 18, Kit.MIST, Kit.num, 0, 4)
 	if tip != "" and tip_t < 7.0:
@@ -90,7 +93,7 @@ func _lost() -> void:
 	var k := minf(box.size.x * 0.5 / maxf(absf(d.x), 0.001), box.size.y * 0.5 / maxf(absf(d.y), 0.001)); var p := box.get_center() + d * k; var n := d.orthogonal()
 	Ink.disc(self, p - d * 6.0, 23.0, Color(Kit.INK, 0.8)); Ink.tri(self, p + d * 15.0, p - d * 12.0 + n * 14.0, p - d * 12.0 - n * 14.0, Kit.GOLD)
 func _pops() -> void:
-	var y := size.y * 0.25
+	var y := size.y * (0.25 if not bare else 0.80)          # below the man who cheers, not over his face
 	for p: Dictionary in pops:
 		var a := clampf(p.t * 9.0, 0.0, 1.0) * clampf((p.d - p.t) * 5.0, 0.0, 1.0); var z := int((64 if p.big else 30) * (1.0 + 0.35 * maxf(0.0, 1.0 - p.t * 8.0))); var w := Kit.width(p.text, z) + z * 1.5; var h := z * 1.28; var c := Vector2(size.x * 0.5 + (1.0 - a) * 40, y)
 		Kit.panel(self, Rect2(c.x - w / 2, c.y - h / 2, w, h), Color(p.col if p.big else Kit.INK, 0.94 * a), 0.3); if not p.big: Kit.panel(self, Rect2(c.x - w / 2, c.y + h / 2 - 5, w * 0.96, 5), Color(p.col, a), 0.3)

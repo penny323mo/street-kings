@@ -62,7 +62,7 @@ var root_was := Vector3.ZERO                 # his place one picture ago
 func _fresh() -> void:
 	place_l = Vector3.INF; hips_was = Vector3.INF; toes_was = [INF, INF]; toes_up = [0.0, 0.0]; toes_off = [0.0, 0.0]; arm_was = []; hips_ = 0.0; steps = FbStepper.new(); slide = FbSlide.new(); foot = Footwork.new(); fg = FbGait.new(); fg.model = model; gait = fg; fj = FbJoints.new(); joints = fj; plan.clear(); touches.clear(); act_l = -1; act_t0 = -1.0; spec = {}
 	foot_last = [Vector3.INF, Vector3.INF]; foot_pin = [Vector3.INF, Vector3.INF]; foot_off = [Vector3.ZERO, Vector3.ZERO]; foot_was = [Vector3.INF, Vector3.INF]; foot_v = [Vector3.ZERO, Vector3.ZERO]; foot_cool = [0.0, 0.0]; toe_w = [0.0, 0.0]; knee = [Vector3.ZERO, Vector3.ZERO]
-	mw = 0.0; mb = []; out_s = -1.0; bites = false; heavy = false; fooled_l = 0; cw = 0.0; cb = []; stood = 0.0; stood_l = [false, false]; kept_off = [false, false]          # neither what he felt nor his cheer: a goal that does not count puts everybody back at once, also who sat out
+	mw = 0.0; mb = []; out_s = -1.0; bites = false; heavy = false; fooled_l = 0; cw = 0.0; cb = []; stood = 0.0; stood_l = [false, false]; feel = ""; kept_off = [false, false]          # neither what he felt nor his cheer: a goal that does not count puts everybody back at once, also who sat out
 	key = ""; decay = 0.0; was_move = false; ride = -1.0; air_gap = 0.0; floor_s = 0.0; under = Vector3.ZERO; stretch = Vector3.ZERO; shift = Vector3.ZERO; met = Vector3.ZERO; pw = 0.0; pw0 = 0.0; bv = []; plan_of = -1.0; acc = Vector2.ZERO; acc_t = -1; tip = Vector2.ZERO; tip_v = Vector2.ZERO; vel_s = Vector2.ZERO; face_l = INF; sink = 0.0; sink_v = 0.0; gp[15] = Vector3.ZERO; gp[18] = Vector3.ZERO; hip_seen = model.hip * 0.97
 
 ## What the shared Animator can show without a ball is left to it: stumbling, falling and getting up, celebrating. Its fall is one act of 64 ticks, here it is two.
@@ -370,6 +370,9 @@ var heavy := false                           # and until his legs obey him again
 var out_s := -1.0                            # s since he had to go out, -1: he plays
 var mw := 0.0
 var mb: Array = []
+var feel := ""                               # set by the view: a row of FbMoods.FEEL
+var feel_t := 0.0
+func feels(what: String) -> void: feel = what; feel_t = 0.0
 var both_hands := false                      # the hand of the row is meant for both
 func _mood(sim: FbSim, p: FbPlayer, pos: Vector3, face: float, dt: float) -> void:
 	if p.fooled > fooled_l: bites = true; heavy = true
@@ -384,7 +387,12 @@ func _mood(sim: FbSim, p: FbPlayer, pos: Vector3, face: float, dt: float) -> voi
 		elif v > 0.6: rows = FbMoods.OFF; at = fmod(out_s, 1.0)
 		else: rows = FbMoods.WAIT; at = fmod(out_s, 1.8)
 	elif heavy: rows = FbMoods.HEAVY; most = 0.8
-	both_hands = rows == FbMoods.ME; mw = move_toward(mw, most if rows.size() else 0.0, dt / 0.25)
+	if feel != "":          # only as long as nobody needs him
+		feel_t += dt; var l: Array = FbMoods.FEEL[feel]
+		if rows.size() or feel_t > float(l[-1][0]) or p.act != FbPlayer.Act.NONE and feel_t > 0.60 or sim.phase != FbSim.Phase.LIVE or sim.owner == p.id or sim.coming(p) or p.pos.distance_to(sim.ball.flat()) < 1.6 and feel_t > 0.35: feel = ""
+		elif p.act == FbPlayer.Act.NONE: rows = l; at = feel_t; most = 1.0 - 0.7 * smoothstep(4.5, 6.5, p.vel.length())
+		else: feel_t -= dt * 0.5          # he still finishes what he was doing
+	both_hands = rows == FbMoods.ME or feel == "oh"; mw = move_toward(mw, most if rows.size() else 0.0, dt / 0.25)
 	if rows.is_empty(): return
 	var to := FbPlan.sample(rows, at); while to.size() < 13: to.append(0.0)
 	if mb.is_empty() or mw <= 0.04: mb = to
