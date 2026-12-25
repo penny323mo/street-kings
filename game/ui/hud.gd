@@ -203,8 +203,8 @@ func taken() -> Array: return touch.taken() if touch != null and touch.visible e
 ## Whose ball it is: a ball in the colour of the side over the head of the man who has it (CR-076). Not over your own man, nor where the arrow of a pass stands.
 func ball_over() -> int: var o := run.sim.owner; return -1 if o < 0 or o == run.human or (o < aimed.size() and aimed[o] > 0.02) else o
 func _has_ball(at: Vector2, col: Color) -> void:
-	Ink.disc(self, at, 12.0, Kit.INK); Ink.disc(self, at, 9.5, col); draw_line(at + Vector2(-9, 0), at + Vector2(9, 0), Kit.INK, 1.6, true); draw_line(at + Vector2(0, -9), at + Vector2(0, 9), Kit.INK, 1.6, true)
-	for s: float in [-1.0, 1.0]: draw_arc(at + Vector2(s * 11.5, 0), 7.0, (PI if s > 0 else 0.0) - 1.0, (PI if s > 0 else 0.0) + 1.0, 8, Kit.INK, 1.4, true)
+	Ink.disc(self, at, 12.0, Kit.INK); Ink.disc(self, at, 9.5, col); Ink.box(self, Rect2(at.x - 9.0, at.y - 0.8, 18.0, 1.6), Kit.INK); Ink.box(self, Rect2(at.x - 0.8, at.y - 9.0, 1.6, 18.0), Kit.INK)
+	for s: float in [-1.0, 1.0]: Ink.ring(self, at + Vector2(s * 11.5, 0), 7.0, 1.5, Kit.INK, (PI if s > 0 else 0.0) - 1.0, (PI if s > 0 else 0.0) + 1.0)
 func _markers() -> void:
 	var m := run.sim; var cam := view.cam
 	if view.orbit >= 0.0 or view.focus >= 0 or cam.global_position.length() < 0.5: return          # no marks of the court float over a face
