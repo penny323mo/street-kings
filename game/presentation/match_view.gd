@@ -52,6 +52,7 @@ var orbit_in := -1.0                     # that long until it does: a winning ba
 var ball_rot := Basis.IDENTITY
 var cine := {}                           # highlight being replayed: {tick, who, side: where its camera begins}
 var cine_t := 0.0
+var racks: RackView                       # only in a shooting contest (CR-066)
 var auto := AutoQuality.new()            # lowers the picture when frames stay late
 
 static func blob(r: float, a := 0.42) -> MeshInstance3D:
@@ -69,17 +70,22 @@ func setup(r: MatchRunner) -> void:
 	var s := SphereMesh.new(); s.radius = Court.R; s.height = Court.R * 2; s.radial_segments = 24; s.rings = 12; ball.mesh = s
 	var m := ShaderMaterial.new(); m.shader = preload("res://shaders/ball.gdshader"); ball.material_override = m; add_child(ball)
 	ball_shadow = blob(0.20, 0.55); add_child(ball_shadow)
+	if r.sim.contest: racks = RackView.new(); add_child(racks); racks.setup(r, ball)
 	cam.fov = FOV; cam.near = 0.1; cam.far = 160; add_child(cam); cam.current = true
 	_close_up(); _warm(); auto.chars = chars; add_child(auto); auto.extras.call_deferred()
 	run.happened.connect(_event)
 
 func ball_skin(id: String) -> void:
-	for b: Dictionary in Career.BALLS: if b.id == id: var m: ShaderMaterial = ball.material_override; m.set_shader_parameter("base", Color(b.a)); m.set_shader_parameter("line", Color(b.b))
+	for b: Dictionary in Career.BALLS: if b.id == id: var m: ShaderMaterial = ball.material_override; m.set_shader_parameter("base", Color(b.a)); m.set_shader_parameter("line", Color(b.b)); if racks: racks.wear(Color(b.a), Color(b.b))
 
 func _event(e: Dictionary) -> void:
 	if e.type == "ULT": fx.lens = chars[e.who].rotation.y + FACE_SIDE
 	fx.event(e, run.sim); show_ult.event(e, run.sim)
+	if e.has("contest"):                                      # one ball a second: the net and the light, and more only for gold
+		hoop.light(Kit.GOLD if e.gold else Kit.TEAL); hoop.splash("swish" if e.swish else "rim"); chars[0].expression(1); if e.gold: lean_in(0.35)
+		return
 	match e.type:
+		"RACK": racks.hand(e.gold); path.off = Vector3.ZERO; ball_off = Vector3.ZERO
 		"RIM", "BOARD": hoop.hit(e.get("v", 1.0), e.type == "BOARD")
 		"DUNK": hoop.pull(1.0); hoop.splash("dunk", Vector3(0, 0, 1)); shake = 0.24; lean_in(1.0); run.hold = maxi(run.hold, 4)
 		"ULT": focus = e.who; run.hold = 40 if run.human == e.who else 26; shake = 0.20 if e.kind == "quake" else 0.05; chars[e.who].expression(1)
@@ -121,7 +127,8 @@ func _process(dt: float) -> void:
 	elif sim.bstate == MatchSim.B.DRIBBLE: ball_rot = (Basis(Vector3(cos(sim.players[sim.owner].face), 0, -sin(sim.players[sim.owner].face)), 6.0 * dt) * ball_rot).orthonormalized()
 	ball.basis = ball_rot
 	ball_shadow.position = Vector3(bp.x, 0.014, bp.z); ball_shadow.scale = Vector3.ONE * clampf(1.25 - bp.y * 0.22, 0.45, 1.2)
-	hoop.step(bp, v if sim.owner < 0 else Vector3.ZERO, dt); hoop.show_time(sim.shot_clock, sim.use_shot_clock, sim.clock, dt)
+	var near := [bp, v if sim.owner < 0 else Vector3.ZERO]; if racks: near = racks.step(a, dt, bp, near[1]); ball_shadow.visible = ball.visible
+	hoop.step(near[0], near[1], dt); hoop.show_time(sim.shot_clock, sim.use_shot_clock, sim.clock, dt)
 	_camera(bp, dt); for i in lods.size(): lods[i].step(cam.position.distance_to(chars[i].position + Vector3.UP))
 	aura_t += dt; close_t += dt
 	warming -= 1
@@ -158,6 +165,7 @@ func _camera(bp: Vector3, dt: float) -> void:
 		c /= maxf(k, 1); var an := 0.35 * sin(orbit * 0.25)
 		cam_pos = cam_pos.lerp(c + Vector3(sin(an) * 5.6, 1.7, cos(an) * 5.6), 1.0 - exp(-dt * 2.0)); cam_look = cam_look.lerp(c + Vector3(0, 1.25, 0), 1.0 - exp(-dt * 3.0))
 	else:
+		if racks and sim.owner != 0: bp = chars[0].position + Vector3(0, 1.2, 0)          # five balls roll about: the picture stays with the shooter
 		var me := Vector3(bp.x, 0, bp.z)
 		if run.human >= 0: me = chars[run.human].position
 		var fx_ := me.x * 0.60 + bp.x * 0.30; var fz := me.z * 0.45 + bp.z * 0.35

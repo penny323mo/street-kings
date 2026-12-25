@@ -124,8 +124,9 @@ static func contact(m: FbSim, p: FbPlayer) -> void:
 	FbControl.send_on(m, p, c.foot, err, (i.exit as Vector2) * p.vmax * float(i.pace) * (0.86 if p.tired() > 0.0 else 0.95))
 
 ## 0..1: how likely that man is to fall for it.
-static func odds(p: FbPlayer, o: FbPlayer, k: int) -> float:
-	var M: Dictionary = MOVES[k]; var d := o.pos - p.pos; var l := maxf(d.length(), 0.1); var v := p.vel.length(); var come := maxf(-o.vel.dot(d / l), 0.0); var fit := 0.0
+## at, pace: if he were so near and so fast.
+static func odds(p: FbPlayer, o: FbPlayer, k: int, at := -1.0, pace := -1.0) -> float:
+	var M: Dictionary = MOVES[k]; var d := o.pos - p.pos; var l := maxf(d.length(), 0.1); var v := p.vel.length() if pace < 0.0 else pace; var come := maxf(-o.vel.dot(d / l), 0.0); var fit := 0.0; if at >= 0.0: l = at
 	match k:
 		K.STEP_OVER, K.SCISSORS, K.STOP_GO: fit = 0.10 * clampf(come / 3.0, 0.0, 1.0) - 0.20 * clampf((v - 4.5) / 2.0, 0.0, 1.0) - 0.15 * float(l < 0.9)
 		K.BODY_FEINT, K.CUT: fit = 0.16 * clampf((v - 1.5) / 3.5, 0.0, 1.0) - 0.12 * float(v < 1.5)

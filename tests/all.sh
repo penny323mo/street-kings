@@ -16,6 +16,7 @@ part court "$G" --headless --path game -s ../tests/free_court.gd
 for n in body shots; do part real_$n "$G" --headless --path game -s ../tests/realism.gd -- $n; done
 part physics "$G" --headless --path game -s ../tests/physics.gd
 part after_basket "$G" --headless --path game -s ../tests/after_basket.gd
+part feetturn "$G" --headless --path game -s ../tests/feet_turn.gd
 part steps "$G" --headless --path game -s ../tests/steps.gd
 part move_feet "$G" --headless --path game -s ../tests/move_feet.gd
 part passes "$G" --headless --path game -s ../tests/passes.gd
@@ -23,6 +24,7 @@ part ink "$G" --headless --path game -s ../tests/ink.gd
 part airborne "$G" --headless --path game -s ../tests/airborne.gd
 part fbmoments "$G" --headless --path game -s ../tests/fb_moments.gd
 part fbdrill   "$G" --headless --path game -s ../tests/fb_drill.gd
+part fbladder  "$G" --headless --path game -s ../tests/fb_ladder.gd
 part fbflow    "$G" --headless --path game -s ../tests/fb_flow.gd
 part fbcareer  "$G" --headless --path game -s ../tests/fb_career.gd
 part fbwords   "$G" --headless --path game -s ../tests/fb_words.gd
@@ -65,6 +67,9 @@ part quality "$G" --headless --path game -s ../tests/quality.gd
 part features "$G" --headless --path game -s ../tests/features.gd
 part rules "$G" --headless --path game -s ../tests/rules.gd
 part flow "$G" --headless --path game -s ../tests/flow.gd
+part shootout  "$G" --headless --path game -s ../tests/shootout.gd
+part fakebite  "$G" --headless --path game -s ../tests/fake_bite.gd
+part shootrule "$G" --headless --path game -s ../tests/shootout_rules.gd
 for n in data a b ends; do part rules_$n "$G" --headless --path game -s ../tests/court_rules.gd -- $n; done
 part waitcourt "$G" --headless --path game -s ../tests/wait_court.gd
 part combo "$G" --headless --path game -s ../tests/combo.gd

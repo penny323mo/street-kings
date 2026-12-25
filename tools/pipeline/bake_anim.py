@@ -85,6 +85,32 @@ def loop(name, src, a, b, lo, hi, frames=None):
     q, h = resample(np.concatenate([q[:-1], q[:1]]), np.concatenate([h[:-1], h[:1]]), idx)
     add(name, q, h, loop=1, dur=round(l / 30, 4), speed=round(sp, 3), dir=round(di, 3), err=round(float(e), 3))
 
+def ankles(q, closed):
+    """The recording turns a shoe (and the shin with it) right over in some pictures when the heel comes up behind him: an ankle of 170 degrees (CR-070).
+    There the shin keeps its direction and turns about the axis of the knee, and the foot goes evenly from the last good picture to the next one."""
+    q = q.copy(); n = len(q); did = 0
+    for th, sh, ft in ((13, 14, 15), (16, 17, 18)):
+        ang = lambda i: np.degrees(2 * np.arccos(np.clip(np.abs(q[i, ft, 3]) / np.linalg.norm(q[i, ft]), 0, 1)))
+        bad = [ang(i) > 75 for i in range(n)]
+        if not any(bad): continue
+        bad = [bad[i] or (closed or i > 0) and bad[i - 1] or (closed or i < n - 1) and bad[(i + 1) % n] for i in range(n)]; did += sum(bad)
+        for i in range(n):
+            if not bad[i]: continue
+            d = Ro.from_quat(q[i, sh]).apply([0, -1, 0]); x = np.array([1., 0, 0]); x -= d * (x @ d); x /= np.linalg.norm(x); y = -d          # in the thigh: its x is the axis of the knee
+            q[i, sh] = Ro.from_matrix(np.stack([x, y, np.cross(x, y)], 1)).as_quat()
+        good = [i for i in range(n) if not bad[i]]; src = q[:, ft].copy()
+        for i in range(n):
+            if not bad[i]: continue
+            a = 1
+            while bad[(i - a) % n]: a += 1
+            b = 1
+            while bad[(i + b) % n]: b += 1
+            q[i, ft] = nlerp(src[(i - a) % n], src[(i + b) % n], a / (a + b))
+        for j in (sh, ft):
+            for i in range(1, n):
+                if q[i, j] @ q[i - 1, j] < 0: q[i, j] *= -1
+    return q, did
+
 def still(name, src, a, b):
     """slow idle: forward then backward so it always closes"""
     c = clip(src, a, b); n = len(c['yaw']); y = np.full(n, c['yaw'].mean()); xz = np.tile(c['hips'][:, [0, 2]].mean(0), (n, 1))
@@ -203,6 +229,8 @@ def moves():
 if __name__ == '__main__':
     main(); moves(); os.makedirs(OUT, exist_ok=True); blob = bytearray(); meta = {'bones': NAMES, 'parents': PAR, 'clips': {}}
     for n, (q, h, m) in clips.items():
+        q, did = ankles(q, bool(m.get('loop')))
+        if did: print(f'{n}: {did} pictures of a foot put right')
         meta['clips'][n] = dict(m, frames=len(q), off=len(blob) // 2)
         d = np.concatenate([np.round(h * 8192), np.round(q.reshape(len(q), -1) * 32767)], 1).clip(-32767, 32767).astype('<i2'); blob += d.tobytes()
     open(OUT + 'clips.bin', 'wb').write(blob); json.dump(meta, open(OUT + 'clips.json', 'w'), separators=(',', ':')); print(len(blob), 'bytes')

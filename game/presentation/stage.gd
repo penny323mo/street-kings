@@ -71,8 +71,8 @@ func cheer(v: float) -> void: beat = maxf(beat, v)
 func event(e: Dictionary) -> void:
 	var v := 0.0
 	match e.type:
-		"BASKET": v = 1.0 if e.get("kind", 0) == PlayerSim.Act.DUNK or Hype.is_three(e) else 0.5
-		"GAME_OVER": v = 1.0
+		"BASKET": v = (0.9 if e.gold else 0.3) if e.has("contest") else 1.0 if e.get("kind", 0) == PlayerSim.Act.DUNK or Hype.is_three(e) else 0.5
+		"GAME_OVER", "SHOOTOUT": v = 1.0
 		"CATCH": v = 0.75 if e.get("st", "") == "oop" else 0.0
 		"BLOCK", "ANKLES": v = 0.8
 		"DUNK", "MATCH_POINT": v = 0.9

@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-25 16:17 UTC+8",
+ "updated": "2026-12-25 19:12 UTC+8",
  "phase": 7,
  "first_commit": "2026-12-22T07:13:01+08:00",
  "requirements": {
@@ -17,11 +17,11 @@
  "built_awaiting_people_or_device": 24,
  "partly_met": 22,
  "open": 1,
- "task": "籃球 rc.42、足球 alpha.15 已上線；rc.43 完整測試中（自己定街場規則）",
- "next": "發佈 rc.43；併入足球；合併代理的工作後量度足球驗收",
+ "task": "alpha.16 已上線：足球在主網址；alpha.17：假動作有效、足球提速、腳掌反轉修正",
+ "next": "CR-070；平衡量度；完整測試；alpha.17；足球驗收",
  "blockers": "iPhone 真機；Xcode；真人測試",
- "reported": "2026-12-25 16:00",
- "next_report": "2026-12-25 17:30",
- "build": "v1.0.0-rc.42",
- "commit": "a016305"
+ "reported": "2026-12-25 19:12",
+ "next_report": "2026-12-25 19:45",
+ "build": "v1.1.0-alpha.16",
+ "commit": "a0573ce"
 }
