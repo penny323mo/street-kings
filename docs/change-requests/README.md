@@ -74,3 +74,5 @@ R1 原文保存在 commit `736e7ed`。以下同樣全部 **PROPOSED**。
 | CR-060 | [足球的關鍵時刻：入球、擋射、搶截、中柱](CR-060-FOOTBALL-LOOKS.md)（狀態：進行中，足球測試版） | 足球畫面 | 只把比賽鏡頭推近：看不到最後一腳，球網和觀眾也不清楚 | 只改畫面，不改比賽模擬；入球畫面最多 3 秒，可跳過 | 新增 `tests/fb_moments.gd` |
 | CR-061 | [路環市政球場](CR-061-COLOANE-COURT.md)（狀態：已實作，rc.39，待 Owner 確認） | 美術、內容、UI | 等找到球場地面的照片才做：可能永遠找不到，改為列明哪些是虛構 | 十六星開放；下載增加約 1.3 MB（以發佈記錄為準） | `tests/spectacle.gd`、`tests/free_court.gd`、`tests/world_places.gd`、`tests/l10n.gd` |
 | CR-062 | [足球技巧訓練和一對一](CR-062-FOOTBALL-TRAINING.md)（狀態：進行中，足球測試版） | 足球模式、存檔、UI | 由籃球教學改：籃球的步驟和足球無關 | 只在足球加兩頁和兩項存檔；比賽規則不變 | 新增 `tests/fb_drill.gd` |
+| CR-063 | [背後的山和樹不再方正](CR-063-ROUND-BACKGROUNDS.md)（狀態：已實作，rc.40，待 Owner 確認） | 美術 | 用一張山的圖片代替模型：走近和轉鏡頭時會看出是平面 | 只改三個球場的背景；加約 19 KB | `tests/spectacle.gd`、`tests/world_places.gd` |
+| CR-064 | [先入場，其他球場之後補](CR-064-COURTS-LATER.md)（狀態：已實作，rc.41，待 Owner 確認） | 載入 | 把球場畫質減低來縮小檔案：每個球場都會變差，而且加新球場時問題會再出現 | 網頁版拆成五個包；macOS 版不變 | `tests/packs.py`、`tests/loader.mjs`、`tests/wait_court.gd` |

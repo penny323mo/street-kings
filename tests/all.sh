@@ -61,6 +61,7 @@ part quality "$G" --headless --path game -s ../tests/quality.gd
 part features "$G" --headless --path game -s ../tests/features.gd
 part rules "$G" --headless --path game -s ../tests/rules.gd
 part flow "$G" --headless --path game -s ../tests/flow.gd
+part waitcourt "$G" --headless --path game -s ../tests/wait_court.gd
 part combo "$G" --headless --path game -s ../tests/combo.gd
 part basics "$G" --headless --path game -s ../tests/basics.gd
 part anim "$G" --headless --path game -s ../tests/anim_contact.gd
@@ -84,6 +85,7 @@ for n in 1 2 3; do part sim$n python3 tests/sim_stats.py matches=120 jobs=4 n=$n
 wait
 # measures how smoothly the bar moves: on its own, or it measures the other tests
 [ -d ../builds/site/b ] && part loader node tests/loader.mjs
+[ -d ../builds/site/b ] && part packs python3 tests/packs.py
 wait
 if [ "$1" = "--long" ]; then
   part mutants python3 tests/mutants.py; wait; part accept_big python3 tests/accept.py; wait; part ladder python3 tests/ai_ladder.py matches=1600; wait; part ladder11 python3 tests/ai_ladder.py matches=1600 near target=11; wait; part acceptai python3 tests/accept_ai.py matches=1400; wait; part balance python3 tests/balance.py matches=350; wait
