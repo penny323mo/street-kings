@@ -25,7 +25,8 @@ func _ready() -> void:
 func _fit() -> void: size = get_viewport_rect().size
 func bind(r: MatchRunner, v: MatchView) -> void:
 	run = r; view = v; r.happened.connect(_on)
-	if r.sim.house != "" and r.human >= 0: pop(Tx.s("house." + r.sim.house), Tx.s("house_d." + r.sim.house), Kit.GOLD, true, 5.0)
+	var odd := RuleSet.odd(r.sim.rules()) if r.human >= 0 else []; if odd.size() == 1 and r.sim.house != "": pop(Tx.s("house." + r.sim.house), Tx.s("house_d." + r.sim.house), Kit.GOLD, true, 5.0)
+	elif odd.size() > 0: pop(Tx.s("rules.head"), RuleSet.words(odd), Kit.GOLD, true, 5.0)
 
 func pop(text: String, sub := "", col := Kit.MIST, big := false, dur := 1.5) -> void:
 	pops.append({"t": 0.0, "d": dur, "text": text, "sub": sub, "col": col, "big": big})
@@ -64,13 +65,14 @@ func _on(e: Dictionary) -> void:
 		"ANKLES": pop(Tx.s("pop.ankles"), _name(e.who), Kit.GOLD, true, 1.1)
 		"AND_ONE": pop(Tx.s("pop.and_one"), Tx.s("plus", [1]), Kit.GOLD, true)
 		"FOUL": pop(Tx.s("pop.foul"), Tx.s("pop.foul_n", [_name(e.who), e.count]), Kit.MIST)
-		"BONUS": pop(Tx.s("pop.bonus"), Tx.s("pop.bonus_d"), Kit.GOLD)
+		"BONUS": pop(Tx.s("pop.bonus"), Tx.s("pop.bonus_d", [s.foul_limit]), Kit.GOLD)
 		"VIOLATION": pop(Tx.s("pop.clear") if e.get("why", "") == "CLEAR" else Tx.s("pop.violation"), Tx.s("pop.violation_d"), Kit.RED)
 		"OUT": pop(Tx.s("pop.out"), "", Kit.MIST, false, 0.9)
 		"HORN": pop(Tx.s("pop.horn"), "", Kit.GOLD)
 		"GOALTEND": pop(Tx.s("pop.goaltend"), Tx.s("pop.goaltend_d"), Kit.RED)
 		"LAST_PLAY": pop(Tx.s("pop.last_play"), "", Kit.GOLD)
-		"OVERTIME": pop(Tx.s("pop.overtime"), Tx.s("pop.overtime_d"), Kit.GOLD, true, 2.0)
+		"OVERTIME": pop(Tx.s("pop.overtime"), Tx.s("pop.overtime_d") if s.over_kind == "golden" else Tx.s("rule_d.ot.four"), Kit.GOLD, true, 2.0)
+		"DEUCE": pop(Tx.s("pop.deuce"), Tx.s("rule_d.margin.2"), Kit.GOLD, true, 2.4)
 		"CLEARED": if e.who == me: _tag(me, Tx.s("tag_.cleared"), Kit.TEAL)
 		"GAIN": if e.change and s.players[e.who].team == 0 and not s.cleared: _tag(e.who, Tx.s("tag_.clear"), Kit.GOLD)
 		"REJECTED":
@@ -131,10 +133,10 @@ func _score() -> void:
 		var hw := 172.0; var hr := Rect2(r.position.x + (24 if t == 0 else 6), r.end.y - 6, hw, 5); var hot: bool = m.fire[t] > 0; var hv: float = m.fire[t] / float(Hype.TICKS) if hot else m.hype[t] / Hype.FULL          # momentum
 		Ink.box(self, hr, Color(1, 1, 1, 0.14)); Ink.box(self, Rect2(hr.position, Vector2(hw * hv, 5)), Kit.ORANGE.lerp(Color.WHITE, 0.35 + 0.35 * sin(Time.get_ticks_msec() * 0.018)) if hot else Kit.GOLD)
 		if m.match_point(t): var pc := Rect2(r.end.x - 74 if t == 0 else r.position.x + 10, r.end.y + 2, 64, 21); Kit.panel(self, pc, Color(Kit.RED, 0.72 + 0.28 * _pulse(2.2)), 0.25); Kit.text(self, Tx.s("hud.point"), pc.get_center(), 14, Color.WHITE, Kit.bold, 1, 0, Kit.INK, 58.0)
-		for f in mini(m.fouls[t], 5): Ink.disc(self, Vector2(r.position.x + 40 + f * 11, r.end.y + 9), 3.6, Kit.RED if m.fouls[t] >= 5 else Kit.GOLD)
+		for f in mini(m.fouls[t], m.foul_limit): Ink.disc(self, Vector2(r.position.x + 40 + f * 11, r.end.y + 9), 3.6, Kit.RED if m.fouls[t] >= m.foul_limit else Kit.GOLD)
 	var rush := last_ten(m); var beat := pow(fposmod(m.clock, 1.0), 2.0) if rush and calm() == 0.0 else 0.0; var k := Rect2(c - 62, y - 4, 124, 58).grow(5.0 * beat); Kit.panel(self, k, Kit.RED if rush else Kit.MIST, 0.25); var on := Color.WHITE if rush else Kit.INK
 	Kit.text(self, Tx.s("hud.overtime") if m.overtime else clock_text(m.clock), k.get_center() + Vector2(0, -7), (int(36 + 8 * beat) if rush else 32) if not m.overtime else 24, on, Kit.num if not m.overtime else Kit.bold)
-	Kit.text(self, Tx.s("first_to", [m.target]) if m.target > 0 else Tx.s("hud.timed"), k.get_center() + Vector2(0, 18), 12, Color(on, 0.7))
+	Kit.text(self, Tx.s("rule." + ("ot." + m.over_kind)) if m.overtime else Tx.s("first_to", [m.target]) if m.target > 0 else Tx.s("hud.timed"), k.get_center() + Vector2(0, 18), 12, Color(on, 0.7))
 	if m.house != "": var hc := Rect2(c + 164, y + 54, 104, 24); Kit.panel(self, hc, Kit.GOLD, 0.25); Kit.text(self, Tx.s("house." + m.house), hc.get_center(), 16, Kit.INK, null, 1, 0, Kit.INK, 96.0)
 	if m.use_shot_clock and m.phase == MatchSim.Phase.LIVE:
 		var sc := m.shot_clock; var hot := sc <= 4.0; var q := Rect2(c + 276, y, 56, 50); Kit.panel(self, q, Kit.RED if hot else Color(Kit.INK, 0.85), 0.25)

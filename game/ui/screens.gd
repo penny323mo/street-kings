@@ -110,8 +110,8 @@ func _s_setup() -> void:
 	ry -= 6; var tm := RuleSet.TIMES; pick(Tx.s("setup.time"), rx, ry, tm.map(func(t: int) -> String: return Tx.s("minutes", [t / 60])), maxi(tm.find(int(L.time)), 0), func(i: int) -> void: L.time = tm[i]); ry += 60
 	var tg := RuleSet.TARGETS; pick(Tx.s("setup.target"), rx, ry, tg.map(func(t: int) -> String: return Tx.s("setup.target_n", [t])), maxi(tg.find(int(L.target)), 0), func(i: int) -> void: L.target = tg[i]); ry += 60
 	pick(Tx.s("setup.ratings"), rx, ry, [Tx.s("setup.trained"), Tx.s("setup.standard")], int(L.std), func(i: int) -> void: L.std = i == 1); ry += 60
-	var hd := Tx.s("house_d." + _house(L.house)); var hl := lab(hd, Vector2(x, a.position.y + 590), 18, Kit.GOLD)
-	pick(Tx.s("setup.house"), rx, ry, Hype.HOUSE.map(func(h: String) -> String: return Tx.s("house." + _house(h))), maxi(Hype.HOUSE.find(L.house), 0), func(i: int) -> void: L.house = Hype.HOUSE[i]; hl.text = Tx.s("house_d." + _house(L.house)))
+	var odd := RuleSet.odd(RuleSet.agreed(L)); var nm := RuleSet.name_of(L); lab(Tx.s("house_d.std") if odd.is_empty() else (Tx.s("house_d." + L.house) if odd == ["house." + L.house] else RuleSet.words(odd)), Vector2(x, a.position.y + 590), 18, Kit.GOLD)
+	var lw := 108.0 if Tx.en() else 86.0; lab(Tx.s("setup.house"), Vector2(rx + 4, ry + 10), 20); var rb := btn((Tx.s("agreed." + nm) if nm != "" else (RuleSet.words(odd) if odd.size() == 1 else Tx.s("agreed.own"))) + Tx.s("gap") + "▶", Vector2(rx + lw, ry), func() -> void: go("rules"), Vector2(290 - lw, 50)); rb.fsize = 20
 	var fy := a.position.y + 474; var open: Array = Stage.COURTS.keys().filter(Career.court_open); var cn := open.map(func(c: String) -> String: return Tx.s("court." + c))
 	pick(Tx.s("setup.court"), x, fy, cn, maxi(open.find(L.court), 0), func(k: int) -> void: L.court = open[k], 260); pick(Tx.s("tactic.off"), x + 270, fy, Tx.row("off.", range(3)), int(L.off), func(k: int) -> void: L.off = k, 250)
 	if L.mode > 1:
@@ -138,7 +138,7 @@ func quick() -> void:
 		home = [L.me] + L.mates; away = Roster.LIST.map(func(c: Dictionary) -> String: return c.id).filter(func(i: String) -> bool: return not i in home); away.shuffle(); away = away.slice(0, home.size())
 	if not Career.court_open(L.court): L.court = "macau"
 	SaveGame.store()
-	main.start_match({"kind": "quick", "home": home, "away": away, "level": SaveGame.data.settings.level, "mate_level": AIDirector.mate(SaveGame.data.settings.level), "rules": RuleSet.make("street", {"time": L.time, "target": L.target, "house": L.house}), "court": L.court})
+	main.start_match({"kind": "quick", "home": home, "away": away, "level": SaveGame.data.settings.level, "mate_level": AIDirector.mate(SaveGame.data.settings.level), "rules": RuleSet.agreed(L), "court": L.court})
 func practice() -> void: main.start_match({"kind": "practice", "home": [SaveGame.data.last.me, "mika" if SaveGame.data.last.me != "mika" else "lok"], "away": [], "level": 1, "rules": RuleSet.make("court"), "court": SaveGame.data.last.court})
 func tutorial() -> void: main.start_match({"kind": "tutorial", "home": [SaveGame.data.last.me, "imani" if SaveGame.data.last.me != "imani" else "rocco"], "away": [], "level": 1, "rules": RuleSet.make("practice"), "court": SaveGame.data.last.court})
 
