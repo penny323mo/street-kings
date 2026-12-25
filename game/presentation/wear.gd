@@ -32,7 +32,7 @@ static func put(m: CharModel, w: Dictionary) -> void:
 static func follow(m: CharModel) -> void:
 	var o := m.skel.get_node_or_null("wear") as MeshInstance3D; if o == null: return
 	var mat := o.get_surface_override_material(0) as ShaderMaterial; mat.next_pass = m.body_mat.next_pass
-	for k: String in ["rim_col", "rim_amount"]:
+	for k: String in ["rim_col", "rim_amount", "grey"]:
 		var v: Variant = m.body_mat.get_shader_parameter(k); if v != null: mat.set_shader_parameter(k, v)
 static func _open() -> void:
 	var b := FileAccess.get_file_as_bytes("res://assets/chars/wear.bin"); assert(b.slice(0, 4).get_string_from_ascii() == "WEA2"); b = b.slice(8).decompress(b.decode_u32(4), FileAccess.COMPRESSION_DEFLATE); var n := b.decode_u32(0); _file = {"head": JSON.parse_string(b.slice(4, 4 + n).get_string_from_utf8()), "b": b, "at": 4 + n}
