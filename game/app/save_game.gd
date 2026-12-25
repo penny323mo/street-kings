@@ -7,7 +7,7 @@ const DEFAULTS := {
 	"last": {"mode": 3, "me": "lok", "mates": [], "court": "macau", "time": 180, "target": 21, "off": 0, "def": 0, "std": false, "house": "", "shot": 12, "keep": false, "margin": 0, "ot": "golden"},
 	"flags": {"tutorial": false, "guard": false},
 	"totals": {"games": 0, "wins": 0, "pts": 0, "fgm": 0, "fga": 0, "tpm": 0, "tpa": 0, "reb": 0, "ast": 0, "stl": 0, "blk": 0, "tov": 0, "dunk": 0, "perfect": 0, "best_pts": 0, "streak": 0, "best_streak": 0, "row_won": 0, "row_lost": 0, "row_level": 0},
-	"chars": {}, "career": {}, "htc": {"best": 0}, "chem": {}, "challenges": {}, "mine": {}, "wear": {},          # accessories of each character (CR-059)
+	"chars": {}, "career": {}, "htc": {"best": 0}, "shoot": {"best": 0, "wins": 0, "played": 0, "level": 1}, "chem": {}, "challenges": {}, "mine": {}, "wear": {},          # accessories of each character (CR-059)
 	"world": {"me": "", "by": {}}}               # the map of Macau: who walked last, and one Journey for every character (CR-050)
 static var path := "user://save.json"
 static var data: Dictionary = DEFAULTS.duplicate(true)
@@ -81,6 +81,7 @@ static func legal(d: Dictionary) -> Dictionary:
 	if seen.size() != l.mates.size() + 1 or seen.size() > 3: l.mates = []
 	for k: String in d.totals: if not _in(d.totals[k], 0, 1e9): d.totals[k] = 0
 	if not _in(d.htc.best, 0, 1e6): d.htc.best = 0
+	for k: String in d.shoot: if not _in(d.shoot[k], 0, {"best": 30, "level": 4}.get(k, 1e6)): d.shoot[k] = z.shoot[k]
 	var by := {}; for k: Variant in d.world.by: if k in ids and (k != MyPlayer.ID or d.mine.get("made", false)): by[k] = Journey.mend(d.world.by[k], k); by[k].who = k
 	d.world = {"me": d.world.me if by.has(d.world.me) else "", "by": by}
 	d.career = _known(d.career, func(k: String) -> bool: return k.is_valid_int() and str(int(k)) == k and int(k) >= 0 and int(k) < Career.STAGES.size(), 0, 3)

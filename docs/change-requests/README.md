@@ -74,3 +74,4 @@ R1 原文保存在 commit `736e7ed`。以下同樣全部 **PROPOSED**。
 | CR-063 | [背後的山和樹不再方正](CR-063-ROUND-BACKGROUNDS.md)（狀態：已實作，rc.40、rc.42，待 Owner 確認） | 美術 | 用一張山的圖片代替模型：走近和轉鏡頭時會看出是平面 | 只改三個球場的背景；加約 19 KB | `tests/spectacle.gd`、`tests/world_places.gd` |
 | CR-064 | [先入場，其他球場之後補](CR-064-COURTS-LATER.md)（狀態：已實作，rc.41，待 Owner 確認） | 載入 | 把球場畫質減低來縮小檔案：每個球場都會變差，而且加新球場時問題會再出現 | 網頁版拆成五個包；macOS 版不變 | `tests/packs.py`、`tests/loader.mjs`、`tests/wait_court.gd` |
 | CR-065 | [自己定街場規則](CR-065-COURT-RULES.md)（狀態：已實作，rc.43，待 Owner 確認） | 玩法 | 每條規則在設定畫面各佔一行：設定畫面已經太滿 | 快速比賽多一個規則畫面；標準規則的比賽不變 | `tests/court_rules.gd` |
+| CR-066 | [鬥射](CR-066-SHOOTOUT.md)（狀態：實作中，rc.44） | 玩法 | 只加一個「一分鐘入幾多球」的練習：沒有對手、沒有要追的分數 | 主選單多一個入口、多一個計分方式；一般比賽不變 | `tests/shootout.gd`、`tests/shootout_rules.gd` |

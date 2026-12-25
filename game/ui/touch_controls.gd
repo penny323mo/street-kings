@@ -21,8 +21,10 @@ var pass_pulse := 0
 var court := false                         # the free practice court: PASS asks the partner for the ball, there are no screens
 var pick := false                          # a team-mate sets a screen for me: two buttons say what he does next
 var solo := false                          # nobody to pass to or to call: those buttons are not there
+var bare := false                          # a shooting contest: only SHOOT and SPRINT (CR-066)
 ## The word on a button now, "" = the button is not there.
 func label(k: String) -> String:
+	if bare: return k if k in ["shoot", "sprint"] else ""
 	if k == "pop": return "pop" if pick and mode == "ball" else ""
 	if k == "call" and pick and mode == "ball": return "roll"
 	if solo and (k == "call" or k == "pass" and mode in ["ball", "mate"]): return ""
@@ -57,7 +59,7 @@ func _input(e: InputEvent) -> void:
 			var best := ""; var bd := 1e9
 			var s := spots()
 			for k: String in s:
-				if (solo or court or k == "pop") and label(k) == "": continue
+				if (solo or court or bare or k == "pop") and label(k) == "": continue
 				var d: float = p.distance_to(s[k][0]) / s[k][1]
 				if d < 1.35 and d < bd: bd = d; best = k
 			if best != "":
@@ -82,7 +84,7 @@ func _input(e: InputEvent) -> void:
 		elif held.has(e.index) and held[e.index].b == "sprint":              # the thumb rolls from SPRINT onto another button without leaving the glass
 			var s := spots()
 			for k: String in ["shoot", "pass", "skill"]:
-				if not ((solo or court) and label(k) == "") and e.position.distance_to(s[k][0]) < s[k][1] * 0.9: held[e.index] = {"b": k, "o": e.position, "used": k == "skill", "ball": mode == "ball", "age": 0}; if k == "skill" and mode == "ball": owner_input._flick(stick_v)
+				if not ((solo or court or bare) and label(k) == "") and e.position.distance_to(s[k][0]) < s[k][1] * 0.9: held[e.index] = {"b": k, "o": e.position, "used": k == "skill", "ball": mode == "ball", "age": 0}; if k == "skill" and mode == "ball": owner_input._flick(stick_v)
 				if held[e.index].b == k: flash[k] = 1.0; fresh[k] = true; break
 var owner_input: PlayerInput
 

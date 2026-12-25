@@ -11,6 +11,7 @@ var names := ["", ""]                      # set by Main in the current language
 var bump := [0.0, 0.0]
 var show_timing := true
 var training := false
+var field: ShootField                       # who else shoots in a contest (CR-066)
 var hint := ""
 var tip := ""                              # the free court: how to get the ball back, until it has been read
 var tip_t := 0.0
@@ -38,8 +39,12 @@ func _tag(id: int, text: String, col: Color) -> void: tags = tags.filter(func(t:
 func _on(e: Dictionary) -> void:
 	var s := run.sim; var me := run.human
 	match e.type:
+		"INSIDE": pop(Tx.s("shoot.inside"), "", Kit.RED, false, 1.1)
 		"BASKET":
 			bump[e.team] = 1.0
+			if e.has("contest"):
+				if e.gold: pop(Tx.s("shoot.gold"), "", Kit.GOLD, true, 1.1)
+				return
 			if e.has("loose"): pop(Tx.s("pop.basket"), "", Kit.TEAM[e.team]); return
 			if e.get("style", false): _tag(e.who, Tx.s("pop.style"), Kit.GOLD)
 			var sub := Tx.s("pop.scorer", [_name(e.who), e.pts]) if e.assist < 0 else Tx.s("pop.assist", [_name(e.who), e.pts, _name(e.assist)])
@@ -115,6 +120,7 @@ func _draw() -> void:
 
 func _score() -> void:
 	var m := run.sim; var c := size.x / 2; var y := Kit.safe(self).position.y
+	if m.contest: _contest(m, c, y); return
 	if training and m.free:
 		var st: Dictionary = m.stats[0]; var b := Rect2(c - 120, y, 240, 46); Kit.panel(self, b, Color(Kit.INK, 0.88), 0.25); Kit.panel(self, Rect2(b.position, Vector2(14, 46)), Kit.TEAL, 0.25)
 		Kit.text(self, Tx.s("practice.made", [st.fgm, st.fga]), b.get_center() + Vector2(4, 0), 24, Kit.MIST, null, 1, 0, Kit.INK, 200.0)
@@ -141,6 +147,24 @@ func _score() -> void:
 	if m.use_shot_clock and m.phase == MatchSim.Phase.LIVE:
 		var sc := m.shot_clock; var hot := sc <= 4.0; var q := Rect2(c + 276, y, 56, 50); Kit.panel(self, q, Kit.RED if hot else Color(Kit.INK, 0.85), 0.25)
 		Kit.text(self, str(ceili(sc)), q.get_center(), 30 if not hot else 36, Color.WHITE, Kit.num)
+
+## A shooting contest: what is left of the time, my points, the points to beat, and what became of every ball (CR-066).
+func _contest(m: MatchSim, c: float, y: float) -> void:
+	var s := m.contest; var left := s.seconds(); var rush := s.stage == Shootout.GO and left <= 10.0; var beat := pow(fposmod(left, 1.0), 2.0) if rush and calm() == 0.0 else 0.0; var need := field.best() if field else 0
+	Kit.panel(self, Rect2(c - 242, y, 170, 50), Color(Kit.INK, 0.95), 0.25); Kit.panel(self, Rect2(c - 242, y, 20, 50), Kit.TEAL, 0.25); Kit.text(self, str(s.pts), Vector2(c - 150, y + 26), int(38 + 14 * bump[0]), Kit.GOLD if bump[0] > 0.0 else Color.WHITE, Kit.num)
+	Kit.panel(self, Rect2(c + 72, y, 170, 50), Color(Kit.INK, 0.95), 0.25); Kit.text(self, Tx.s("shoot.beat", [need]) if field and field.done() else "…", Vector2(c + 157, y + 26), 22, Kit.GOLD if s.pts < need else Kit.TEAL, null, 1, 0, Kit.INK, 140.0)
+	var k := Rect2(c - 62, y - 4, 124, 58).grow(5.0 * beat); Kit.panel(self, k, Kit.RED if rush else Kit.MIST, 0.25); Kit.text(self, clock_text(left), k.get_center(), 36, Color.WHITE if rush else Kit.INK, Kit.num)
+	Kit.panel(self, Rect2(c - 296, y + 58, 592, 32), Color(Kit.INK, 0.72), 0.18); ShootScreens.pips(self, s.got, Vector2(c, y + 74), 8.0, s.now[0] if m.owner == 0 else -1)
+	if s.stage == Shootout.READY and not run.before.is_empty():
+		var t := Shootout.WAIT - s.t; var w := minf(Kit.width(Tx.s("shoot.tip"), 21) + 60.0, Kit.safe(self).size.x); var q := Rect2(c - w / 2, y + 102, w, 44); Kit.panel(self, q, Color(Kit.INK, 0.88), 0.18); Kit.text(self, Tx.s("shoot.tip"), q.get_center(), 21, Kit.MIST, null, 1, 0, Kit.INK, w - 40.0)
+		var f := fposmod(t / 60.0, 1.0)
+		if s.hold and t <= 60: Kit.text(self, Tx.s("shoot.wait"), Vector2(c, size.y * 0.44), 40, Kit.GOLD, null, 1, 10)          # a slow machine: the others have not finished
+		else: Kit.text(self, str(ceili(t / 60.0)), Vector2(c, size.y * 0.44), int(110 + 60 * f), Kit.GOLD, Kit.num, 1, 14)
+	elif s.stage == Shootout.GO and s.t < 40: Kit.text(self, Tx.s("shoot.go"), Vector2(c, size.y * 0.42), 84, Color(Kit.GOLD, clampf((40 - s.t) / 12.0, 0.0, 1.0)), null, 1, 14, Color(Kit.INK, clampf((40 - s.t) / 12.0, 0.0, 1.0)))
+	elif s.stage == Shootout.OVER: Kit.text(self, Tx.s("shoot.pts", [s.pts]), Vector2(c, size.y * 0.42), 96, Kit.GOLD if s.pts >= need else Kit.MIST, null, 1, 14)
+	var r := s.rack(m.players[0])
+	if s.stage == Shootout.GO and r >= 0 and m.owner != 0 and m.players[0].pos.distance_to(Shootout.SPOTS[r]) > Shootout.NEAR:          # where the next balls are
+		var at := view.cam.unproject_position(Court.up(Shootout.RACKS[r], 1.55)) + Vector2(0, -8.0 * _pulse(1.6)); at = at.clamp(Vector2(40, 40), size - Vector2(40, 60)); Ink.tri(self, at + Vector2(-17, -22), at + Vector2(17, -22), at + Vector2(0, 4), Kit.INK); Ink.tri(self, at + Vector2(-12, -19), at + Vector2(12, -19), at + Vector2(0, 0), Kit.GOLD)
 
 ## The clock of the match is about to run out (CR-029 B2).
 static func last_ten(m: MatchSim) -> bool: return m.phase == MatchSim.Phase.LIVE and not m.practice and not m.overtime and m.clock <= 10.0 and m.clock > 0.0

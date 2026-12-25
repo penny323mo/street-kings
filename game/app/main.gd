@@ -36,7 +36,7 @@ func _ready() -> void:
 	add_child(sound); add_child(input); add_child(layer)
 	hud = Hud.new(); hud.process_mode = PROCESS_MODE_PAUSABLE; layer.add_child(hud); hud.pause_pressed.connect(pause)
 	touch = TouchControls.new(); touch.process_mode = PROCESS_MODE_PAUSABLE; layer.add_child(touch); touch.owner_input = input; input.touch = touch; hud.touch = touch
-	screens = ExtraScreens.new(); screens.main = self; layer.add_child(screens)
+	screens = ShootScreens.new(); screens.main = self; layer.add_child(screens)
 	if OS.is_debug_build(): var ov := AIOverlay.new(); ov.main = self; layer.add_child(ov)
 	get_tree().root.size_changed.connect(apply_settings); apply_settings(); _demo(); screens.go("title")
 	if OS.has_feature("web"):
@@ -102,8 +102,9 @@ func start_match(c: Dictionary) -> void:
 	if AutoQuality.capped() and not cap_told: cap_told = true; screens.toast(Tx.s("fps.tip", [roundi(AutoQuality.cap())]), 6.0)
 	tape = Tape.new(); run.happened.connect(func(e: Dictionary) -> void: tape.note(e, run.sim)); input.me = run.sim.players[0]; input.drop(); input.reset_clock()
 	sound.bind(run); sound.play_music("game"); sound.ambience(true)
-	hud.bind(run, view); hud.visible = true; hud.training = c.kind in ["practice", "tutorial"]; hud.names = team_names(c)
-	touch.visible = DisplayServer.is_touchscreen_available() or OS.has_feature("mobile"); touch.solo = run.sim.n < 2; touch.court = run.sim.free
+	hud.bind(run, view); hud.visible = true; hud.training = c.kind in ["practice", "tutorial", "shootout"]; hud.names = team_names(c)
+	touch.visible = DisplayServer.is_touchscreen_available() or OS.has_feature("mobile"); touch.solo = run.sim.n < 2; touch.court = run.sim.free; touch.bare = run.sim.contest != null
+	if run.sim.contest: run.sim.contest.hold = not c.field.done(); hud.field = c.field
 	hud.tip = Tx.s("practice.tip." + input.device) if run.sim.free else ""; hud.tip_t = 0.0
 	if c.kind == "tutorial": coach = Coach.new(); coach.setup(self); world.add_child(coach)
 	screens.go("none")
@@ -118,6 +119,7 @@ static func team_names(c: Dictionary) -> Array:
 func _on(e: Dictionary) -> void:
 	stage.event(e); if stage.beat > 0.75 and e.type in ["BASKET", "BLOCK", "ANKLES", "GAME_OVER"]: view.fx.flashes(stage.spots, 12)
 	if e.type == "GAME_OVER" and not demo: over_t = 0.0
+	elif e.type == "SHOOTOUT" and not demo: over_t = 1.0          # nothing to look at but the number
 	if not demo and Replay.decisive(e, run.sim): slow_t = 0.9; Engine.time_scale = 0.35; view.orbit_in = 0.4
 
 func _physics_process(_d: float) -> void:
@@ -152,9 +154,11 @@ func _process(dt: float) -> void:
 	if not demo and input.device == "touch" and not touch.visible: touch.visible = true
 	elif not demo and input.device != "touch" and touch.visible and not DisplayServer.is_touchscreen_available(): touch.visible = false
 	if run and not demo and touch.visible and not paused: touch.see(view.cam, view.chars, dt)
+	if run and run.sim.contest and run.sim.contest.hold and cfg.has("field"): cfg.field.work(5.0 if run.sim.contest.t < Shootout.WAIT - 60 else 9.0); run.sim.contest.hold = not cfg.field.done()          # the others are not ready yet
 	if over_t >= 0.0 and not paused:
 		over_t += dt
-		if over_t > 3.2: over_t = -1.0; hud.visible = false; touch.visible = false; var res := Records.finish(cfg, run.sim, run.rec); res["tape"] = tape.findings(); _after(res)
+		if over_t > 3.2 and run.sim.contest: over_t = -1.0; hud.visible = false; touch.visible = false; screens.go("shoot_end", Records.shootout(cfg, run.sim))
+		elif over_t > 3.2: over_t = -1.0; hud.visible = false; touch.visible = false; var res := Records.finish(cfg, run.sim, run.rec); res["tape"] = tape.findings(); _after(res)
 
 ## The result is saved by now. A match my side won with its last basket shows that basket once more (CR-029 B3).
 func _after(res: Dictionary) -> void:
