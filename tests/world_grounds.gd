@@ -1,0 +1,151 @@
+extends SceneTree
+## godot --headless --path game -s ../tests/world_grounds.gd [-- place ...]   Every ground of grounds.json as somebody finds it who gets off the bus there (CR-056): he can get to the three, the king, the ball and the stop; the ground ends at something one sees; whatever is solid is in the way and
+## whatever is in the way can be seen; the camera is in no wall; the match is the one of the map and he comes back to the spot.
+const DT := 1.0 / 60.0
+const STEP := 0.25                         # m between the points somebody might stand on
+const FINE := 0.1                          # m: how closely the surfaces are looked at
+var good := 0; var bad := 0; var e: Explore; var got := []; var rng := RandomNumberGenerator.new(); var where := ""
+func ok(c: bool, what: String) -> void:
+	if c: good += 1
+	else: bad += 1; print("FAIL ", where, ": ", what)
+func _initialize() -> void: _all.call_deferred()
+func frames(n: int) -> void: for i in n: await process_frame
+func make(d: Dictionary, spawn := "") -> void:
+	if e: e.queue_free(); await frames(2)
+	got = []; e = Explore.new(); root.add_child(e); e.setup("lok", where, spawn, d); e.set_physics_process(false); e.set_process(false); e.view.set_process(false); e.run.fixed_alpha = 1.0; e.device = "touch"
+	e.play.connect(func(c: Dictionary) -> void: got.append(["play", c])); e.map.connect(func() -> void: got.append(["map"]))
+func steer(v: Vector2) -> void: var c: Control = e.touch if e.with_ball else e.pad; e.touch.stick_id = TouchControls.NONE; e.pad.stick_id = TouchControls.NONE; if v != Vector2.ZERO: c.stick_id = 1; c.stick_v = v
+func go(t: float, v := Vector2.ZERO, show := true) -> void: for i in roundi(t * 60.0): steer(v); e.tick(); if show: e.view._process(DT); e._process(DT)
+func button(w: String) -> SlantButton:
+	if e.sheet != null: for c in e.sheet.get_children(): if c is SlantButton and w in c.label: return c
+	return null
+## Every point he can get to from p, a step at a time. free: also over the edge of the area, to see what holds him.
+func flood(p: Vector2, free: bool) -> Dictionary:
+	var a: Array = e.street.plan.area; var o := Vector2i((p / STEP).round()); var seen := {}; var q: Array[Vector2i] = []
+	for x in range(-2, 3): for y in range(-2, 3): var s := o + Vector2i(x, y); if e.street.free_at(Vector2(s) * STEP, Explore.BODY) and not seen.has(s): seen[s] = true; q.append(s)
+	while not q.is_empty() and seen.size() < 90000:
+		var c: Vector2i = q.pop_back()
+		for v: Vector2i in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]:
+			var n := c + v; var w := Vector2(n) * STEP; if seen.has(n): continue
+			if not free and not e._inside(w) or not Rect2(a[0], a[1], a[2] - a[0], a[3] - a[1]).grow(4.0).has_point(w): continue
+			if e.street.free_at(w, Explore.BODY) and e.street.free_at(w - Vector2(v) * STEP * 0.5, Explore.BODY - 0.01): seen[n] = true; q.append(n)
+	return seen
+static func close(s: Dictionary, p: Vector2) -> float:
+	var best := INF; for q: Vector2i in s: best = minf(best, (Vector2(q) * STEP).distance_squared_to(p))
+	return sqrt(best)
+## Where something solid is seen between the knee and the shoulder: cells of 0.1 m. Of what moves only trunks count, nets and people are left out: people are asked for by GroundScene.feet().
+func solid() -> Dictionary:
+	var S := {}; var A: Array = e.street.plan.area; var r := Rect2(A[0], A[1], A[2] - A[0], A[3] - A[1]).grow(1.0); var st: Node3D = e.stage; var todo: Array = [st, e.scene] + ([e.view.hoop] if e.hoops else []); var walls: Material = (e.scene.get_node("Fourth") as MeshInstance3D).material_override
+	while not todo.is_empty():
+		var n: Node = todo.pop_back(); if n is CharModel or n is CageBall or n is StreetBus or n is Node3D and not (n as Node3D).visible: continue
+		todo.append_array(n.get_children()); var mm := (n as MultiMeshInstance3D).multimesh if n is MultiMeshInstance3D else null; var m: Mesh = mm.mesh if mm != null else (n as MeshInstance3D).mesh if n is MeshInstance3D else null; if m == null or m.get_surface_count() == 0: continue
+		var piece: Array = e.scene.pieces.get(String(n.name).to_lower(), []) if mm != null else []; if (n as GeometryInstance3D).material_override != walls and piece.is_empty() and not e.view.hoop.is_ancestor_of(n) and not n.get_parent() is FbCage: continue
+		var a := m.surface_get_arrays(0); var V: PackedVector3Array = a[Mesh.ARRAY_VERTEX]; var ix: Variant = a[Mesh.ARRAY_INDEX]; var I: PackedInt32Array = ix if ix != null else PackedInt32Array(range(V.size())); var T: Array = [(n as Node3D).global_transform]
+		if mm != null: T = piece          # a run without a window does not keep what a MultiMesh was told
+		for t: Transform3D in T:
+			for i in range(0, I.size(), 3):
+				var p := t * V[I[i]]; var q := t * V[I[i + 1]]; var s := t * V[I[i + 2]]; if minf(p.y, minf(q.y, s.y)) > 1.4 or maxf(p.y, maxf(q.y, s.y)) < 0.45: continue
+				if not r.intersects(Rect2(p.x, p.z, 0, 0).expand(Vector2(q.x, q.z)).expand(Vector2(s.x, s.z)).grow(0.01)): continue
+				var k := clampi(ceili(maxf(p.distance_to(q), maxf(q.distance_to(s), s.distance_to(p))) / FINE), 1, 400)
+				for u in k + 1: for w in k + 1 - u: var c := p + (q - p) * (float(u) / k) + (s - p) * (float(w) / k); if c.y > 0.45 and c.y < 1.4: S[Vector2i((Vector2(c.x, c.z) / FINE).round())] = [n.name, c]
+	return S
+static func within(S: Dictionary, x0: float, z0: float, x1: float, z1: float) -> bool:
+	for x in range(floori(x0 / FINE), ceili(x1 / FINE) + 1): for z in range(floori(z0 / FINE), ceili(z1 / FINE) + 1): if S.has(Vector2i(x, z)): return true
+	return false
+func _plan() -> void:
+	await make(Journey.fresh("lok")); var st := e.street; var P := st.plan; var people := GroundScene.feet(e.stage); var A: Array = P.area
+	for s: String in P.spawn: var a: Array = P.spawn[s]; ok(st.free_at(Vector2(a[0], a[1]), Explore.BODY) and e._inside(Vector2(a[0], a[1])), "the spot '%s' lies in something" % s)
+	var bare := Street.new(where); for q: Vector2 in people: bare.add_round(q.x, q.y, 0.26)
+	for g: Dictionary in e.gangs + e.kings: for m: Dictionary in g.men: ok(bare.free_at(m.p.pos, 0.34), "%s stands in something at %s" % [m.p.data.id, m.p.pos])
+	var a0: Array = P.spawn.bus; var F := flood(Vector2(a0[0], a0[1]), false); ok(F.size() * STEP * STEP > 200.0, "only %.0f m² to walk on" % (F.size() * STEP * STEP))
+	for g: Dictionary in e.gangs: ok(close(F, Explore.middle(g.men)) < 2.2, "nobody gets to the three")
+	for g: Dictionary in e.kings: ok(close(F, g.men[0].p.pos) < 1.2, "nobody gets to the king")
+	ok(close(F, Vector2(P.bus[0], P.bus[1])) < 0.6, "nobody gets to the stop"); ok(e.gangs.size() == Places.ready(where).size(), "%d groups for %s" % [e.gangs.size(), Places.ready(where)])
+	if P.has("ball"): ok(close(F, Vector2(P.ball[0], P.ball[1])) < 1.0, "nobody gets to the ball")
+	if P.has("cage"): var c: Array = P.cage; ok(close(F, Vector2((c[0] + c[2]) / 2, (c[1] + c[3]) / 2)) < 0.4 and e.scene.toy != null, "nobody gets into the cage"); ok(F.has(Vector2i((Vector2(a0[0], a0[1]) / STEP).round())), "the cage has no way out")
+	# the edge: without the numbers of the table something one sees still holds him
+	var W := flood(Vector2(a0[0], a0[1]), true); var out := {}
+	for q: Vector2i in W: var p := Vector2(q) * STEP; if p.x < A[0] - STEP or p.x > A[2] + STEP or p.y < A[1] - STEP or p.y > A[3] + STEP: out[Vector2i((p / 3.0).round())] = p
+	ok(out.is_empty(), "the ground ends in the open at %s" % [out.values().slice(0, 8)])
+	# what is seen and what is in the way are the same things
+	var S := solid(); ok(S.size() > 2000, "only %d cells with something in them" % S.size()); var holes := {}
+	for q: Vector2i in F: var p := Vector2(q) * STEP; if within(S, p.x - 0.12, p.y - 0.12, p.x + 0.12, p.y + 0.12): holes[Vector2i((p / 1.5).round())] = p
+	if OS.has_environment("WHAT"): for p: Vector2 in holes.values(): for c: Vector2i in S: if (Vector2(c) * FINE).distance_to(p) < 0.3: print("  ", p, " ", S[c]); break
+	ok(holes.is_empty(), "he walks through something at %d places: %s" % [holes.size(), holes.values().slice(0, 14)])
+	var air := []
+	for b: Array in bare.box: if b[2] > A[0] and b[0] < A[2] and b[3] > A[1] and b[1] < A[3] and b[5] > 0.45 and not within(S, b[0] - 0.12, b[1] - 0.12, b[2] + 0.12, b[3] + 0.12): air.append(b)
+	for c: Array in Street.new(where).rnd: if c[3] > 0.45 and e._inside(Vector2(c[0], c[1])) and not within(S, c[0] - c[2] - 0.1, c[1] - c[2] - 0.1, c[0] + c[2] + 0.1, c[1] + c[2] + 0.1): air.append(c)
+	ok(air.is_empty(), "nothing is seen where something is in the way: %s" % [air.slice(0, 10)])
+	for q: Vector2 in people: if e._inside(q): ok(not st.free_at(q, 0.1), "he walks through somebody at %s" % q)
+func _walk() -> void:
+	await make(Journey.fresh("lok")); var p := e.me(); var st := e.street; var n := 0; var in_wall := 0; var out := 0; var blind := 0; var inside := 0; var close_ := 0; var stuck := 0; var leap := 0.0; var cam_leap := 0.0; var worst := ""; var jump := ""; var A: Array = st.plan.area; var F := flood(p.pos, false).keys(); var low := 0
+	for part in 40:
+		if part % 4 == 0: var s: Vector2 = Vector2(F[rng.randi() % F.size()]) * STEP; e._stand(s, 0.0, rng.randf() * TAU)
+		var v := Vector2.from_angle(rng.randf() * TAU) * float([0.5, 1.0, 1.5][part % 3]); e.view.turn(Vector2(rng.randf_range(-1.5, 1.5), rng.randf_range(-0.2, 0.2))); var cp := Vector3.INF
+		for i in 130:
+			var was := p.pos; go(DT, v); n += 1; leap = maxf(leap, was.distance_to(p.pos)); in_wall += int(not st.push(p.pos, Explore.BODY - 0.012).is_equal_approx(p.pos)); out += int(not e._inside(p.pos))
+			var c := e.view.cam.position; var o := e.view.chars[0].position + Vector3(0, 1.42, 0); if st.sight(o, c, 0.05) < 0.999: blind += 1; worst = "%s from %s" % [c, o]
+			for q: Array in st.box: if q[6] and c.x > q[0] and c.x < q[2] and c.z > q[1] and c.z < q[3] and c.y < q[5]: inside += 1; worst = "in %s" % [q]
+			for q: Array in st.thick: if Vector2(c.x - q[0], c.z - q[1]).length() < q[2] * 0.8 and c.y < 4.0: inside += 1; worst = "in the trunk %s" % [q]
+			low += int(c.y < 0.2); close_ += int(c.distance_to(o) < 1.6); if cp != Vector3.INF and i > 30 and cp.distance_to(c) > cam_leap: cam_leap = cp.distance_to(c); jump = "from %s to %s, he %s" % [cp, c, p.pos]
+			cp = c
+		var stood := p.pos; var best := 0.0
+		for a in 8: e._stand(stood, 0.0, 0.0); go(0.7, Vector2.from_angle(TAU * a / 8.0), false); best = maxf(best, p.pos.distance_to(stood))
+		if best < 0.9: stuck += 1; worst += " stuck at %s" % stood
+		e._stand(stood, 0.0, e.view.yaw)
+	ok(in_wall == 0 and out == 0, "in %d ticks %d times in a wall, %d times outside" % [n, in_wall, out]); ok(leap < 0.16, "he jumped %.2f m in a tick" % leap); ok(stuck == 0, "%d of 40 places hold him fast %s" % [stuck, worst]); ok(blind == 0 and inside < n / 200 and low == 0, "the camera: %d times behind a wall, %d in something, %d in the ground, of %d; %s" % [blind, inside, low, n, worst]); ok(close_ == 0, "%d frames with the camera nearer than 1.6 m" % close_); ok(cam_leap < 0.9, "the camera jumps %.2f m in a frame %s" % [cam_leap, jump])
+## The three and the king: the same matches as on the map, and back on the spot after it.
+func _ask() -> void:
+	for rep: int in [0, 60]:
+		var d := Journey.fresh("lok"); d.rep[where] = rep; await make(d)
+		for g: Dictionary in e.gangs:
+			var sp: String = g.sport; var spot := Vector2.INF
+			for i in 16: var q := e.street.push(Explore.middle(g.men) + Vector2.from_angle(TAU * i / 16.0) * 1.7, Explore.BODY); if e._inside(q): e._stand(q, 0.0, 0.0); go(0.1); if e.near().get("icon") == sp: spot = q; break
+			ok(spot != Vector2.INF, "one cannot talk to the three"); if spot == Vector2.INF: continue
+			e.act(); go(2.0); ok(e.sheet != null and button(Wx.s("street.yes")) != null, "they do not ask"); var hidden := 0
+			for m: Dictionary in g.men: var s := e.view.cam.unproject_position(m.model.position + Vector3(0, 1.5, 0)); hidden += int(s.x < 0 or s.x > e.over.size.x or s.y < 0 or e.view.cam.is_position_behind(m.model.position))
+			var pale := 0; for m: Dictionary in g.men: var v: Variant = (m.model as CharModel).body_mat.get_shader_parameter("thin"); pale += int(v == null or smoothstep(v.x, v.y, Vector2(e.view.cam.position.x, e.view.cam.position.z).distance_to(m.p.pos)) < 0.99)
+			ok(pale == 0, "%d of the three fade while he talks to them" % pale)
+			ok(hidden == 0, "%d of the three are outside the picture when they are asked" % hidden); got = []; button(Wx.s("street.yes")).pressed.emit(); ok(got.size() == 1 and got[0] == ["play", Journey.cfg(d, where, sp)], "not the match of the map: %s" % [got]); var s1: Dictionary = d.street.get(where, {}); ok(not s1.is_empty() and Vector2(s1.x, s1.z).distance_to(spot) < 0.02, "the spot is not kept"); e.close_sheet()
+		for k: Dictionary in e.kings:
+			var at: Vector2 = k.men[0].p.pos; var spot := Vector2.INF; for i in 16: var q := e.street.push(at + Vector2.from_angle(TAU * i / 16.0) * 1.2, Explore.BODY); if e._inside(q): e._stand(q, 0.0, 0.0); go(0.1); if e.near().get("icon") == "crown": spot = q; break
+			ok(spot != Vector2.INF, "one cannot talk to the king"); if spot == Vector2.INF: continue
+			e.act(); go(0.5); ok(e.sheet != null, "the king does not answer"); got = []; var b := button(Wx.s("king.go")); ok((b != null) == (rep >= Journey.KING_AT), "the king at reputation %d" % rep); if b: b.pressed.emit(); ok(got.size() == 1 and got[0] == ["play", Journey.cfg(d, where, k.sport, true)], "not the king's match: %s" % [got])
+			e.close_sheet()
+		var s := e.state(); d.street[where] = s; await make(JSON.parse_string(JSON.stringify(d))); ok(e.me().pos.distance_to(Vector2(s.x, s.z)) < 0.02, "he comes back to %s, not to %s" % [e.me().pos, s])
+		e._stand(e.street.push(Vector2(e.street.plan.bus[0], e.street.plan.bus[1]), Explore.BODY), 0.0, 0.0); go(0.1); got = []; ok(e.near().get("icon") == "bus", "nothing to press at the stop: %s" % [e.near()]); e.act(); ok(got == [["map"]] and WorldMap.from == where, "the stop does not open the map: %s %s" % [got, WorldMap.from]); WorldMap.from = ""
+## Whoever stands between the lens and him, nearer to it than 1.5 m, is not drawn: with skin, clothes, ink line and what he wears. The people of the place go by the same rule.
+func _lens() -> void:
+	var wore: Variant = SaveGame.data.get("wear", {}); SaveGame.data["wear"] = {}; for o: Dictionary in Roster.LIST: SaveGame.data.wear[o.id] = {"head": 1, "arm": 1, "leg": 0, "col": 0}          # with a band on the head: that is a mesh of its own
+	await make(Journey.fresh("lok")); SaveGame.data["wear"] = wore; var n := 0; var seen := []; var bare := {}; var worn := 0
+	for g: Dictionary in e.gangs + e.kings:
+		for c: Dictionary in g.men:
+			var worst := 0.0; worn += int((c.model as CharModel).skel.has_node("wear"))
+			for m: MeshInstance3D in (c.model as CharModel).find_children("*", "MeshInstance3D", true, false):
+				if m.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY: continue
+				for i in m.mesh.get_surface_count(): var q := m.get_active_material(i); while q != null: worst = maxf(worst, 0.0 if q is ShaderMaterial and Thin.RULE in (q as ShaderMaterial).shader.code else 1.0); q = q.next_pass
+			if worst > 0.0: bare[c.p.data.id] = true
+			for i in 24:
+				var a := TAU * i / 24.0; var at: Vector2 = c.p.pos + Vector2(sin(a), cos(a)) * lerpf(2.6, 3.6, (i % 3) * 0.5); if not e.street.free_at(at, Explore.BODY) or not e._inside(at): continue
+				e._stand(at, a, a); go(0.1); var l := e.view.cam.position; var o := Vector2(l.x, l.z).distance_to(at); var far := Vector2(l.x, l.z).distance_to(c.p.pos)
+				if far > minf(1.5, o * 0.6): continue
+				n += 1; var v: Variant = (c.model as CharModel).body_mat.get_shader_parameter("thin"); if v == null or smoothstep(v.x, v.y, far) > 0.0: seen.append([c.p.data.id, at, snappedf(far, 0.01)])
+	ok(worn > 0, "nobody wears anything"); ok(n > 5, "only %d views with somebody right before the lens" % n); ok(bare.is_empty(), "drawn however near they are: %s" % [bare.keys()]); ok(seen.is_empty(), "%d of %d views with somebody before the lens: %s" % [seen.size(), n, seen.slice(0, 4)])
+	ok(Thin.RULE in e.scene.people.shader.code and e.scene.people.get_shader_parameter("thin") == (e.gangs[0].men[0].model as CharModel).body_mat.get_shader_parameter("thin"), "the people of the place do not go by the rule")
+func _ball() -> void:
+	await make(Journey.fresh("lok")); var P := e.street.plan
+	if P.has("ball"):
+		e._stand(e.street.push(Vector2(P.ball[0], P.ball[1]) + Vector2(0.5, 0.6), Explore.BODY), PI, PI); go(0.2); ok(e.near().get("word") == Wx.s("street.take"), "the ball cannot be taken: %s" % [e.near()]); e.act(); go(3.0); ok(e.with_ball and e.run.sim.owner == 0, "he does not get the ball"); go(0.5, Vector2(0, 0.6)); ok(e.run.sim.owner == 0, "he loses it"); e.act(); go(1.5); ok(not e.with_ball, "he cannot put it down")
+	if e.scene.toy != null:
+		var t := e.scene.toy; var n := 0; var away := 0
+		for i in 60 * 30:
+			var to := Vector2(t.p.x, t.p.z) - e.me().pos; if to.length() > 6.0 or not t.field.has_point(e.me().pos): e._stand(e.street.push(Vector2(t.p.x, t.p.z).lerp(t.field.get_center(), 0.2), Explore.BODY), 0.0, 0.0)
+			e.view.yaw = Court.yaw(to) + rng.randf_range(-0.25, 0.25); go(DT, Vector2(0, -1), false); n += int(t.cool == 9); away += int(t.in_goal == 0 and not t.field.has_point(Vector2(t.p.x, t.p.z)))
+		ok(n > 6 and away == 0, "the ball in the cage: %d touches, %d ticks outside" % [n, away])
+func _all() -> void:
+	SaveGame.path = "user://test_world_grounds.json"; SaveGame.load_all(); root.size = Vector2i(1280, 720); Tx.set_lang("zh"); rng.seed = 7; seed(7); var only := OS.get_cmdline_user_args()
+	for id: String in Street.grounds():
+		if not only.is_empty() and not id in only: continue
+		where = id; ok(Places.has(id) and Places.has_street(id), "the map does not know that one can walk there"); await _plan(); await _walk(); await _ask(); await _lens(); await _ball(); print("%s: %d checks, %d failed so far" % [id, good + bad, bad])
+	if only.is_empty() or "tapseac" in only: where = "tapseac"; await _lens()          # the rest of Tap Seac has world_street and world_walk
+	where = ""; ok(Wx.missing.is_empty(), "no text for %s" % [Wx.missing.keys()]); print("world_grounds: %d checks, %d failed" % [good + bad, bad]); quit(1 if bad else 0)

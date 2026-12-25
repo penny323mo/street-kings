@@ -12,9 +12,11 @@ var tip_t := 0.0
 var target := 5
 var fps_on := false
 var show_power := true
+var drill: FbDrill = null
 func _ready() -> void: mouse_filter = MOUSE_FILTER_IGNORE; _fit(); get_viewport().size_changed.connect(_fit)
 func _fit() -> void: size = get_viewport_rect().size
 func bind(r: FbRunner, v: FbView) -> void: run = r; view = v; r.happened.connect(_on)
+func follow(d: FbDrill) -> void: drill = d; d.judged.connect(func(good: bool, why: String) -> void: if why != "goal": pop(FbText.s("dr." + why), "", Kit.TEAL if good else Kit.RED, false, 1.0))
 func pop(text: String, sub := "", col := Kit.MIST, big := false, dur := 1.3) -> void:
 	pops.append({"t": 0.0, "d": dur, "text": text, "sub": sub, "col": col, "big": big}); if pops.size() > 3: pops.pop_front()
 func _who(i: int) -> String: return Roster.title(run.sim.players[i].data.id) if i >= 0 else ""
@@ -50,9 +52,18 @@ func _draw() -> void:
 	var s := Kit.safe(self); var r := pause_rect(); Kit.panel(self, r, Color(Kit.INK, 0.75)); for k in 2: Ink.box(self, Rect2(r.get_center() + Vector2(-9 + k * 11, -9), Vector2(6, 18)), Kit.MIST)
 	if fps_on: Kit.text(self, "%d FPS" % Engine.get_frames_per_second(), Vector2(s.position.x + 64, s.position.y + 22), 18, Kit.MIST, Kit.num, 0, 4)
 	if tip != "" and tip_t < 7.0:
-		var a := clampf(tip_t * 4.0, 0.0, 1.0) * clampf((7.0 - tip_t) * 2.0, 0.0, 1.0); var w := minf(Kit.width(tip, 20) + 60.0, s.size.x); var b := Rect2(size.x / 2 - w / 2, s.position.y + 62, w, 42)
+		var a := clampf(tip_t * 4.0, 0.0, 1.0) * clampf((7.0 - tip_t) * 2.0, 0.0, 1.0); var w := minf(Kit.width(tip, 20) + 60.0, s.size.x); var b := Rect2(size.x / 2 - w / 2, s.position.y + (62 if drill == null else 96), w, 42)
 		Kit.panel(self, b, Color(Kit.INK, 0.86 * a), 0.18); Kit.panel(self, Rect2(b.position, Vector2(12, 42)), Color(Kit.GOLD, a), 0.18); Kit.text(self, tip, b.get_center() + Vector2(4, 0), 20, Color(Kit.MIST, a), null, 1, 0, Kit.INK, w - 44.0)
+## The panel of an exercise: its name, what one has, the time of this try, and a mark for each try.
+func _exercise() -> void:
+	var c := size.x / 2; var y := Kit.safe(self).position.y; var n: int = drill.k.tries; var t := ceili(maxf(drill.left, 0.0) / 60.0); var rush := t <= 3
+	Kit.panel(self, Rect2(c - 268, y, 206, 50), Color(Kit.INK, 0.95), 0.25); Kit.panel(self, Rect2(c - 268, y, 22, 50), Kit.TEAL, 0.25); Kit.text(self, FbText.s("dr." + drill.k.id), Vector2(c - 154, y + 25), 22, Kit.MIST, null, 1, 0, Kit.INK, 168.0)
+	Kit.panel(self, Rect2(c - 62, y - 4, 124, 58), Kit.RED if rush else Kit.MIST, 0.25); Kit.text(self, str(t), Vector2(c, y + 25), 38, Color.WHITE if rush else Kit.INK, Kit.num)
+	var got := FbDrill.stars(drill.k.id, drill.score); Kit.panel(self, Rect2(c + 62, y, 206, 50), Color(Kit.INK, 0.95), 0.25); Kit.text(self, str(drill.score), Vector2(c + 112, y + 26), 38, Color.WHITE, Kit.num); Kit.text(self, "★".repeat(got) + "☆".repeat(3 - got), Vector2(c + 196, y + 25), 24, Kit.GOLD)
+	if n > 0: Kit.panel(self, Rect2(c - n * 15.0 - 10, y + 58, n * 30.0 + 20, 28), Color(Kit.INK, 0.9), 0.25)
+	for i in n: Ink.disc(self, Vector2(c + (i - (n - 1) / 2.0) * 30.0, y + 72), 9.0, Color(Kit.GREY, 0.55) if i >= drill.marks.size() else (Kit.TEAL if drill.marks[i] else Kit.RED))
 func _score() -> void:
+	if drill != null: _exercise(); return
 	var m := run.sim; var c := size.x / 2; var y := Kit.safe(self).position.y
 	for t in 2:
 		var sg := -1.0 if t == 0 else 1.0; var r := Rect2(c + (-268.0 if t == 0 else 62.0), y, 206, 50)

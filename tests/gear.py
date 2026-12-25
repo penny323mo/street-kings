@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
 """Shoes and clothes of the six players, measured on the models the game loads (CR-036 G1 to G3, G6). Runs without packages; exit 1 on failure."""
 import json, math, os, struct, sys
-R = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); D = R + '/game/assets/chars/'; bad = 0
+R = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); D = R + '/game/assets/chars/'; bad = 0; sys.path.insert(0, R + '/tools/pipeline'); import skm
 sub = lambda a, b: [a[i] - b[i] for i in range(3)]; dot = lambda a, b: sum(x * y for x, y in zip(a, b)); cross = lambda a, b: [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]]
 def ok(c, t):
     global bad; bad += not c; print(('PASS ' if c else 'FAIL ') + t)
 def load(i):
-    b = open(D + i + '.skm', 'rb').read(); n = struct.unpack('<I', b[4:8])[0]; h = json.loads(b[8:8 + n]); s = h['surfaces'][0]; o = 8 + n
+    b = skm.read(D + i + '.skm'); n = struct.unpack('<I', b[4:8])[0]; h = json.loads(b[8:8 + n]); s = h['surfaces'][0]; o = 8 + n
     arr = lambda k, c, f: [struct.unpack_from('<%d%s' % (c, f), b, o + s[k] + j * c * 4) for j in range(s['nv'])]
     t = struct.unpack_from('<%di' % s['ni'], b, o + s['i']); return h, arr('v', 3, 'f'), arr('uv', 2, 'f'), arr('b', 4, 'i'), arr('w', 4, 'f'), [t[k:k + 3] for k in range(0, len(t), 3)], sum(x['ni'] for x in h['surfaces']) // 3
 for i in ('lok', 'mika', 'rocco', 'imani', 'chiu', 'bao'):

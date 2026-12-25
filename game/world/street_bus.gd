@@ -1,0 +1,17 @@
+class_name StreetBus
+extends Node3D
+## The bus of line 33 (tools/pipeline/world_bus.py), as it stands at the stop of Tap Seac: brings him to the other grounds and drives from place to place on the map. It looks along +x of its own.
+const DIR := "res://assets/world/"
+static var _kit := {}
+var v := 0.0
+var gone := 0.0                            # m since it left the stop
+## mat: what the walls of this place are drawn with, so that it stands in the same light.
+static func make(mat: Material, dim := 1.0) -> StreetBus:
+	if _kit.is_empty(): _kit = Stage._mesh(DIR + "bus.stg")
+	var b := StreetBus.new(); var s := StandardMaterial3D.new(); s.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; s.albedo_texture = load(DIR + "ground_signs.jpg"); s.albedo_color = Color(dim, dim, dim)
+	for k: String in ["solid", "signs"]: var i := MeshInstance3D.new(); i.mesh = _kit[k]; i.material_override = mat if k == "solid" else s; i.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; b.add_child(i)
+	return b
+## yaw as everywhere: the way it looks is (sin, cos).
+func face(yaw: float) -> void: rotation.y = yaw - PI / 2
+## Pulls away from the stop; false when it is so far away that it can go.
+func leave(dt: float) -> bool: v = minf(v + 3.4 * dt, 11.0); gone += v * dt; position += basis.x * v * dt; return gone < 62.0

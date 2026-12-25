@@ -351,6 +351,11 @@ func _line_up() -> void:
 		p.pos = Vector2(spots[i % 3].x * s, spots[i % 3].y * s); p.face = FbPitch.yaw(-p.pos); p.look = p.face
 	direct = _kicker().id
 
+## Training (CR-062): everybody at a given place, the ball too, and it goes on at once, without a kick-off.
+func arrange(spots: Array, at: Vector2, team: int) -> void:
+	starts = team; _line_up(); ball.place(at); fresh(); circle = -1; direct = -1; phase = Phase.LIVE; phase_t = 0; began = tick - 300; quiet_at = at          # long after an opening: shots are allowed, nobody stays back for it
+	for p in players: p.pos = spots[p.id]; p.face = FbPitch.yaw((at if p.pos.distance_to(at) > 0.1 else FbPitch.goal(p.team)) - p.pos); p.look = p.face
+
 func _over(why: String) -> void:
 	phase = Phase.OVER; phase_t = 0; over_reason = why
 	var shots := [0, 0]; for p in players: shots[p.team] += p.stats.on_target; p.charge = 0.0; p.kick = {}

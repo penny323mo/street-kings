@@ -15,7 +15,8 @@ var height := 1.8
 static func _load(id: String) -> Dictionary:
 	if cache.has(id): return cache[id]
 	var b := FileAccess.get_file_as_bytes("res://assets/chars/%s.skm" % id)
-	assert(b.slice(0, 4).get_string_from_ascii() == "SKM1")
+	if b.slice(0, 4).get_string_from_ascii() == "SKM2": b = b.slice(8).decompress(b.decode_u32(4), FileAccess.COMPRESSION_DEFLATE)          # packed as a whole (tools/pipeline/skm.py); inside is the plain layout
+	if b.slice(0, 4).get_string_from_ascii() != "SKM1": push_error("assets/chars/%s.skm is neither SKM1 nor SKM2, or it is damaged" % id); return {}
 	var n := b.decode_u32(4)
 	var hd: Dictionary = JSON.parse_string(b.slice(8, 8 + n).get_string_from_utf8())
 	var am := ArrayMesh.new()
@@ -25,6 +26,7 @@ static func _load(id: String) -> Dictionary:
 		a[Mesh.ARRAY_VERTEX] = b.slice(o + int(s.v), o + int(s.v) + nv * 12).to_vector3_array()
 		a[Mesh.ARRAY_NORMAL] = b.slice(o + int(s.n), o + int(s.n) + nv * 12).to_vector3_array()
 		a[Mesh.ARRAY_TEX_UV] = b.slice(o + int(s.uv), o + int(s.uv) + nv * 8).to_vector2_array()
+		if am.get_surface_count() == 0: a[Mesh.ARRAY_TEX_UV2] = Wear.zone(id)          # painted sleeves (CR-059)
 		a[Mesh.ARRAY_BONES] = b.slice(o + int(s.b), o + int(s.b) + nv * 16).to_int32_array()
 		a[Mesh.ARRAY_WEIGHTS] = b.slice(o + int(s.w), o + int(s.w) + nv * 16).to_float32_array()
 		a[Mesh.ARRAY_INDEX] = b.slice(o + int(s.i), o + int(s.i) + ni * 4).to_int32_array()
@@ -38,7 +40,7 @@ static func _load(id: String) -> Dictionary:
 	return cache[id]
 
 func build(id: String, outline := true) -> CharModel:
-	var kit := Vector3(0, 1, 1)
+	var kit := Vector3(0, 1, 1); var w := Wear.of(id)
 	if id == MyPlayer.ID: kit = MyPlayer.kit(); id = MyPlayer.look()
 	var c := _load(id); head = c.hd
 	hip = head.hip; ankle = head.ankle; height = head.height
@@ -53,7 +55,7 @@ func build(id: String, outline := true) -> CharModel:
 	mesh.custom_aabb = AABB(Vector3(-1.4, -0.4, -1.4), Vector3(2.8, 3.6, 2.8))
 	body_mat = _mat("res://assets/chars/%s.png" % id, outline); face_mat = _mat("res://assets/chars/%s_face.png" % id, false)
 	body_mat.set_shader_parameter("kit", kit); mesh.set_surface_override_material(0, body_mat); mesh.set_surface_override_material(1, face_mat); face_mat.set_shader_parameter("cast", 0.0)
-	return self
+	Wear.put(self, w); return self
 
 ## Team kit (CR-052): 0 light, 1 dark red. Cut, print and number stay his own; so do skin, hair, face and shoes.
 const TEAM_KIT := ["home", "away"]
@@ -64,6 +66,7 @@ static func dress_teams(chars: Array[CharModel], players: Array) -> void:
 ## The light of the place on the edge of the body (the menu keeps the quiet one).
 func rim(c: Color, k: float) -> void:
 	for m: ShaderMaterial in [body_mat, face_mat]: if m: m.set_shader_parameter("rim_col", c); m.set_shader_parameter("rim_amount", k * (0.5 if m == face_mat else 1.0))
+	Wear.follow(self)
 func _mat(tex: String, outline: bool) -> ShaderMaterial:
 	var m := ShaderMaterial.new(); m.shader = preload("res://shaders/toon.gdshader")
 	m.set_shader_parameter("atlas", load(tex))
@@ -74,5 +77,5 @@ func _mat(tex: String, outline: bool) -> ShaderMaterial:
 ## Outlines cost a second draw of every character.
 func outline(on: bool) -> void:
 	if line_mat == null: line_mat = body_mat.next_pass
-	body_mat.next_pass = line_mat if on else null
+	body_mat.next_pass = line_mat if on else null; Wear.follow(self)
 func expression(i: int) -> void: face_mat.set_shader_parameter("cell", Vector2(0.5 * (i % 2), 0.5 * (i / 2)))

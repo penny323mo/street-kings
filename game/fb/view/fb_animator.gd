@@ -115,9 +115,22 @@ func _learn(sim: FbSim, p: FbPlayer, pos: Vector3, face: float) -> void:
 	if plan.on and now < plan.T - 0.012 and not plan.floor_ and _called_off(p): plan.on = false          # the ball has been taken: he pulls out of it and runs
 	if plan.on and now > plan.T + 0.05 and p.act != FbPlayer.Act.FALL and _left_behind(pos): plan.on = false          # he slides on and the foot he stands on stays: time for a step
 	if plan.on and plan.end > plan.T and now > plan.T + 0.09 and not plan.floor_ and p.act == FbPlayer.Act.NONE and touches.size() and (touches[0].t as float) - now < 0.32: plan.on = false          # the next touch is due: he runs on
-	if not plan.on and p.act == FbPlayer.Act.NONE and touches.size() and not gait.on:          # too slow or too much across for a runner's touch: he stands on one foot and plays it with the other
+	if not plan.on and p.act == FbPlayer.Act.NONE and touches.size() and (not gait.on or fg.hit.is_empty() and (touches[0].t as float) - now > 0.15 and p.vel.dot(p.fwd()) < 0.5 * p.vel.length()):          # also who is about to drop out of his run, as long as the run has not begun the touch. Too slow or too much across for a runner's touch: he stands on one foot and plays it with the other
 		var e := touches[0]; var left: float = (e.t as float) - now; var sp := p.vel.length()
-		if left > 0.03 and left < 0.22 and Vector2(e.at.x - pos.x - p.vel.x * left, e.at.z - pos.z - p.vel.y * left).length() < 0.85 and (sp < 1.35 or Vector2(p.vel.x, p.vel.y).dot(Vector2(sin(face), cos(face))) < 0.72 * sp): for_touch = true; face_then = INF; _kick_at(FbMoves.KICK.tap, e.t, e.k, e.at, e.dir, clampf(p.vel.length() / 2.0, 0.0, 1.0), pos, face, _part(e, face))
+		if left > 0.03 and left < 0.22 and Vector2(e.at.x - pos.x - p.vel.x * left, e.at.z - pos.z - p.vel.y * left).length() < 0.85 and (sp < 1.35 or Vector2(p.vel.x, p.vel.y).dot(Vector2(sin(face), cos(face))) < 0.72 * sp): for_touch = true; face_then = _face_in(p, face, left); _stand_touch(e, p, pos)
+
+## A touch out of the stand. Where the ball has to come back past him there is no time to get a foot behind it: the sole goes on it and draws it back.
+const BACKWARDS := 1.9                       # rad from the way he faces
+func _stand_touch(e: Dictionary, p: FbPlayer, pos: Vector3) -> void:
+	var away := absf(wrapf(atan2(e.dir.x, e.dir.z) - face_then, -PI, PI)); var hard := clampf(p.vel.length() / 2.0, 0.0, 1.0)
+	if away > BACKWARDS: _kick_at(FbTricks.SPEC.pull, e.t, e.k, e.at, e.dir, hard, pos, face_then)
+	else: _kick_at(FbMoves.KICK.tap, e.t, e.k, e.at, e.dir, hard, pos, face_then, _part(e, face_then))
+## The way he will face in s seconds: the turn of the simulation (FbPlayer.move), run ahead. Who still turns plays the ball from there, not from where he looks now.
+func _face_in(p: FbPlayer, face: float, s: float) -> float:
+	var f := face; var w := p.wv; var turn := lerpf(9.0, 14.0, p.r.agility)
+	for i in roundi(s / FbPitch.TICK):
+		var da := wrapf(p.look - f, -PI, PI); w = move_toward(w, signf(da) * minf(turn, absf(da) * 16.0), FbPlayer.SPIN_UP * FbPitch.TICK); f += w * FbPitch.TICK
+	return wrapf(f, -PI, PI)
 
 ## The contact a plan was made for will not happen: his action is over before it, or the simulation has given up the place for it.
 func _left_behind(pos: Vector3) -> bool:
@@ -428,7 +441,13 @@ func _steps(p: PlayerSim, pos: Vector3, dt: float) -> void:
 		var z: Vector3 = (foot_q[k] as Quaternion) * Vector3.BACK; var y := atan2(z.x, z.z) if foot_was[k] != Vector3.INF and Vector2(z.x, z.z).length() > 0.35 else INF
 		(steps as FbStepper).drawn[k] = y; (slide as FbSlide).drawn[k] = y; fg.drawn[k] = y
 		if foot_was[k] != Vector3.INF and foot_last[k] != Vector3.INF: foot_last[k] = foot_was[k]          # and from the place it was drawn at, not from where it was asked to be: the joints may have held it back
-	var ran := gait.on; super._feet(p, pos, dt)
+	# Who is pushed out of a run stumbles on at 4 m/s. The shared pose is one for a man who hardly moves: both feet went along with the body, a travelling foot is held 7 cm up, so he flew. Trunk and arms play the shove, the legs go on running, slower and slower, and end in steps.
+	var ran := gait.on; var act_ := p.act; var key_ := key
+	if act_ == Act.STUMBLE and not p.air:
+		p.act = Act.NONE; key = "loco"
+		if gait.on: phase = fposmod(phase + gait.pace(sp, model.height) * 0.5 * dt, 1.0)
+		elif slide.on: phase = fposmod(phase + Slide.rate(sp, absf(p.vel.dot(p.right())) / maxf(sp, 0.01), model.height) * 0.5 * dt, 1.0)
+	super._feet(p, pos, dt); p.act = act_; key = key_
 	if steps.on and steps.w < 1.0 and dt > 0.0:          # the clip has no say in the way a foot points while the steps take over
 		for k in 2:
 			if foot_was[k] == Vector3.INF: continue
@@ -557,13 +576,13 @@ var toes_off := [0.0, 0.0]                   # rad that it is still behind
 var stride := 0.0                            # s that he has been in his running stride: that one needs no help
 func _toes_calm(dt: float) -> void:
 	stride = stride + dt if gait.on and not plan.on else 0.0
-	for k in 2:
+	for k in 2:          # who walks lifts a foot to turn it only while the other one stands: on one leg he turns on the ball of that foot
 		var a: int = L_LEG if k == 0 else R_LEG; var f := a + 2; var want_up := 0.0
 		if pup.act == Act.FALL or plan.on and (plan.floor_ or k == plan.kick and not plan.stands(k)): toes_was[k] = INF; toes_up[k] = 0.0; toes_off[k] = 0.0; continue          # it belongs to a kick
 		var yaw := 2.0 * atan2(g[f].y, g[f].w)          # the turn about the vertical: it stays the same thing when the toes point down behind him
 		if toes_was[k] != INF and dt > 0.0:
 			var by := wrapf(yaw - (toes_was[k] as float), -PI, PI); var high: float = maxf(gp[f].y - place_l.y - model.ankle, toes_up[k]); var most := deg_to_rad(lerpf(4.5, 16.0, smoothstep(0.008, 0.030, high))) * dt * 60.0
-			if absf(by) > 0.16 and stride < 0.25 and toes_up[1 - k] < 0.004 and gp[a + 2].y < place_l.y + model.ankle + 0.03: want_up = 0.040 * smoothstep(0.12, 0.45, absf(by))
+			if absf(by) > 0.16 and stride < 0.25 and toes_up[1 - k] < 0.004 and gp[a + 2].y < place_l.y + model.ankle + 0.03 and (pup.vel.length() > 2.0 or gp[18 if k == 0 else 15].y < place_l.y + model.ankle + 0.025): want_up = 0.040 * smoothstep(0.12, 0.45, absf(by))
 			var back := 0.0
 			if gp[f].y < place_l.y + model.ankle + 0.05 and stride < 0.25: back = clampf(by, -most, most) - by
 			else: back = (toes_off[k] as float) * exp(-dt * 25.0)          # in the air nothing holds it
