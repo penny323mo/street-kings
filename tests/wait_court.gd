@@ -1,0 +1,39 @@
+extends SceneTree
+## CR-064: a court that is not here yet. godot --headless --path game -s ../tests/wait_court.gd   Exit 1 on failure.
+var main: Main
+var fails := 0
+var done := 0
+func ok(c: bool, n: String, info := "") -> void: done += 1; if not c: fails += 1; print("FAIL ", n, " ", info)
+func _initialize() -> void:
+	SaveGame.path = "user://test_wait.json"
+	for x: String in ["", ".bak", ".bak2", ".tmp", ".damaged"]: if FileAccess.file_exists(SaveGame.path + x): DirAccess.remove_absolute(ProjectSettings.globalize_path(SaveGame.path + x))
+	_go.call_deferred()
+func press(l: String) -> void:
+	var l_ := main.screens.box.get_children().filter(func(n: Node) -> bool: return n is SlantButton and n.label == l); ok(l_.size() == 1, "one button " + l)
+	if l_: l_[0].pressed.emit()
+func said() -> String: return " ".join(main.screens.box.get_children().filter(func(n: Node) -> bool: return n is Label).map(func(n: Label) -> String: return n.text))
+func rest(s := 0.5) -> void: await create_timer(s).timeout
+func _go() -> void:
+	for lang: String in ["zh", "en"]:
+		if main: main.free()
+		Packs.gone = {}; for c: String in Packs.LATER: Packs.gone[c] = 0.0
+		SaveGame.load_all(); SaveGame.data.settings.lang = lang; SaveGame.data.last.court = "harbor"; SaveGame.store()
+		main = Main.new(); root.add_child(main); await process_frame; await process_frame
+		ok(Stage.now == "macau" and main.demo, "behind the title stands Tap Seac while the court of last time is missing", Stage.now)
+		var c := {"kind": "quick", "home": ["lok", "mika", "rocco"], "away": ["imani", "chiu", "bao"], "level": 2, "mate_level": 2, "rules": RuleSet.make("street"), "court": "coloane"}
+		main.screens.go("setup"); main.start_match(c); await rest(0.3); ok(main.screens.current == "wait" and main.demo, "a missing court is waited for", main.screens.current)
+		Packs.gone.coloane = 0.42; await rest(); ok("42" in said() and Tx.s("court.coloane") in said(), "which one and how far", said())
+		main.screens.go("wait", main.screens.ctx); await rest(0.1); ok(main.screens.current == "wait" and main.screens.ctx.from == "setup", "turning the phone keeps it")
+		Packs.gone["offline"] = 1.0; await rest(); ok(Tx.s("wait.off") in said(), "no net is said", said()); Packs.gone.erase("offline")
+		Packs.gone.coloane = -1.0; await rest(); ok(Tx.s("wait.bad") in said(), "a failure is said", said())
+		press(Tx.s("wait.stop")); await rest(0.1); ok(main.screens.current == "setup" and main.demo, "cancel goes back to where it was asked", main.screens.current)
+		Packs.gone.coloane = 2.0; await rest(); ok(main.demo and main.screens.current == "setup", "nothing starts after cancel")
+		Packs.gone.coloane = 0.9; main.start_match(c); await rest(0.3); Packs.gone.coloane = 2.0; await rest(); ok(not main.demo and main.screens.current == "none" and Stage.now == "coloane" and main.run.sim.players.size() == 6, "it starts by itself", Stage.now)
+		main.to_menu(); await process_frame; SaveGame.data.world.me = "lok"; main.open_map("lok"); await rest(0.2); var m := main.map; c.court = "kuniam"; m.play.emit(c); await rest(0.3)
+		ok(main.screens.current == "wait" and not m.can_process(), "from the map: it waits and the map behind takes no taps"); main.screens.back(); await rest(0.1); ok(main.map == m and m.can_process() and main.screens.current == "none", "cancel goes back to the map")
+		m.play.emit(c); await rest(0.2); Packs.gone.kuniam = 2.0; await rest(); ok(Stage.now == "kuniam" and main.map == null and not main.demo, "and from the map it starts by itself", Stage.now)
+		Packs.gone.kuniam = 0.0; Packs.gone.coloane = 0.0; SaveGame.data.career = Dictionary(SaveGame.data.career); for i in 12: SaveGame.data.career[str(i)] = 3
+		var seen := {}; for i in 40: var r := Career.new_run("lok", ["mika", "rocco"]); r.seed = i * 7919; seen[Career.run_match(r).court] = 1
+		ok(seen.keys() == ["macau"], "a run of matches takes only courts that are here", str(seen.keys()))
+	Packs.gone = {}; ok(Packs.LATER.all(Packs.has), "off the web everything is here"); main.free(); await process_frame
+	print("wait_court: %d checks, %d failed" % [done, fails]); quit(1 if fails else 0)
