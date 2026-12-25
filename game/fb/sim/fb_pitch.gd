@@ -18,6 +18,8 @@ const LINE := HALF_L + POST                  # back edge of the goal line, as wi
 const POST_Z := GOAL_W * 0.5 + POST          # middle of a post
 const BAR_Y := GOAL_H + POST                 # middle of the bar
 const CIRCLE := 3.0                          # nobody but the man at the ball comes closer at a kick-off or a free ball
+const AREA := 4.0                            # the painted area before a goal: this far from its mouth (fb_floor.py, dee)
+static func in_area(p: Vector2, team: int) -> bool: return Vector2(goal_x(team) - p.x, maxf(absf(p.y) - GOAL_W * 0.5, 0.0)).length() < AREA          # the one this team shoots at
 static func goal_x(team: int) -> float: return HALF_L if team == 0 else -HALF_L          # the goal this team shoots at
 static func goal(team: int) -> Vector2: return Vector2(goal_x(team), 0.0)
 static func own(team: int) -> Vector2: return Vector2(-goal_x(team), 0.0)
