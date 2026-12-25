@@ -179,7 +179,7 @@ def build(E):
     for i, ((x, y, z), near) in enumerate(P2): 
         with m.of(PLASTER): m.box((x - .62, y - .9, z - .62), (x + .62, y + .30, z + .62), h('#d8d2c4'), 'xXYzZ', h('#5a4636'))
         sapling(E, V, x, z, q, i * .21, y + .3, 2.3 + .3 * (i % 2))
-    for i, (x, z, H, R) in enumerate(((15.6, -8.2, 6.4, 3.1), (16.2, 3.4, 6.8, 3.2), (-12.9, 13.4, 4.8, 2.3))): k = len(V.v); banyan(E, V, x, z, H, R, r, .7); V.tag(k, E.TREE, i * .37, lambda v: v[:, 1] / 9, (x, 0, z))
+    for i, (x, z, H, R) in enumerate(((15.6, -8.2, 6.4, 3.1), (16.2, 3.4, 6.8, 3.2), (-12.9, 13.4, 4.8, 2.3))): k = len(V.v); banyan(E, V, x, z, H, R, r, .7, back.soft_crown); V.tag(k, E.TREE, i * .37, lambda v: v[:, 1] / 9, (x, 0, z))
     # ------ one plate each: the name of the place and of the avenue
     p = plate(sg, E, '觀音像海濱休憩區', ['ZONA DE LAZER DA MARGINAL', 'DA ESTÁTUA DE KUN IAM'], 'name', 640, 200); E.sign(m.signs, p, (-9.2, 1.62, -3.90), (-6.6, 1.62, -3.90), (-6.6, 2.43, -3.90), (-9.2, 2.43, -3.90)); m.box((-9.25, 1.58, -3.96), (-6.55, 2.47, -3.91), h('#dcd6c8'), 'xXYyZ')
     # ------ what moves: a fishing boat far out, gulls, leaves

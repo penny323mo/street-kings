@@ -177,8 +177,8 @@ def crown(m, p, g, c, r, n):                                                 # o
         y = 1 - 1.62 * (i + .5) / n; a = i * 2.39996 + r.uniform(-.3, .3); d = np.array([np.cos(a) * np.sqrt(max(0, 1 - y * y)), y, np.sin(a) * np.sqrt(max(0, 1 - y * y))]); o = p + d * e * r.uniform(.90, 1.04); u = np.cross(d, [0, 1., .01]); u /= np.linalg.norm(u); dn = np.cross(u, d); dn = dn if dn[1] < 0 else -dn; tone = (1.22 if d @ np.array([.585, .616, .527]) > .45 else 1.02 if d[1] > -.05 else .80) * r.uniform(.94, 1.07); w = g * r.uniform(.22, .32)
         for q in (-.95, 0., .95):                                         # three leaves hang from one point
             t = dn * np.cos(q) + u * np.sin(q); t = t * .86 + d * .50; x = np.cross(t, d); x /= max(np.linalg.norm(x), 1e-6); m.tri([o, o + t * w * .55 + x * w * .27 + d * w * .10, o + t * w * 1.15, o + t * w * .55 - x * w * .27 + d * w * .10], [d] * 4, [[0, 1, 2], [0, 2, 3]], c * tone * (1.06 if q == 0 else .97))
-def banyan(E, m, x, z, H, R, r, dense=1.):
-    """Low fork, hanging roots, a wide flat crown in three tones: dark inside, light on the sun side."""
+def banyan(E, m, x, z, H, R, r, dense=1., crown=crown):
+    """Low fork, hanging roots, a wide flat crown in three tones: dark inside, light on the sun side. crown: what draws one lump of it (back.soft_crown at Kun Iam)"""
     h = E.hexc; b = h('#6b5647'); T = [(0, .62), (.05, .50), (.14, .42), (.26, .37), (.35, .33)]
     for (q0, r0), (q1, r1) in zip(T, T[1:]): m.cyl((x + .1 * q0 / .35, H * q0, z), (x + .1 * q1 / .35, H * q1, z), r0, r1, b * (.86 + .4 * q0), 9)
     for a in np.arange(0, 6.2, .9): f = r.uniform(.8, 1.2); P = [(.78 * f, .02, .05), (.52, H * .035, .10), (.36, H * .12, .11), (.24, H * .30, .07)]; [m.cyl((x + np.cos(a) * p[0], p[1], z + np.sin(a) * p[0]), (x + np.cos(a) * q[0], q[1], z + np.sin(a) * q[0]), p[2], q[2], b * (.94 + .1 * (a % 2 > 1)), 6) for p, q in zip(P, P[1:])]
