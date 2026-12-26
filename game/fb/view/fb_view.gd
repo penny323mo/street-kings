@@ -139,10 +139,13 @@ func _mark(sim: FbSim, bp: Vector3) -> void:
 	for i in chars.size(): var k := FbUlts.kind(sim.players[i]); if FbUlts.COL.has(k): marks.put(FbMarks.K.TARGET, chars[i].position, 0.84 + 0.04 * sin(clock * 6.0), Color(FbUlts.COL[k], 0.95), 0.0, clock * 2.2)
 	marks.end()
 
+const BALL_SHADE := 0.45                     # m wider for a ball drawn twice its size
+## Radius of the shadow under the ball: from the match camera the ball is drawn bigger and would hide its own shadow, which sets it off from worn white paint (CR-086).
+static func shade_of(d: float) -> float: return 0.19 + BALL_SHADE * (FbBallView.size_at(d) / FbPitch.R - 1.0)
 func shadows(hips: Array[Vector3], bp: Vector3) -> void:
 	var dark := Color(0.05, 0.04, 0.10)
 	for i in chars.size(): var q := hips[i]; var up := chars[i].position.y; marks.put(FbMarks.K.SHADOW, Vector3(lerpf(chars[i].position.x, q.x, 0.6), 0, lerpf(chars[i].position.z, q.z, 0.6)), 0.46 * clampf(1.0 - up * 0.30, 0.5, 1.0), Color(dark, 0.50 * clampf(1.0 - up * 0.45, 0.35, 1.0)))
-	marks.put(FbMarks.K.SHADOW, bp, 0.19 + clampf(bp.y - 0.11, 0.0, 3.0) * 0.05, Color(dark, 0.78 / (1.0 + maxf(bp.y - 0.11, 0.0) * 0.55)))
+	marks.put(FbMarks.K.SHADOW, bp, shade_of(cam.global_position.distance_to(bp) if cam.is_inside_tree() else 0.0) + clampf(bp.y - 0.11, 0.0, 3.0) * 0.05, Color(dark, 0.78 / (1.0 + maxf(bp.y - 0.11, 0.0) * 0.55)))
 
 func _camera(sim: FbSim, bp: Vector3, dt: float) -> void:
 	var s := size_ if size_ != Vector2.ZERO else get_viewport().get_visible_rect().size if is_inside_tree() else Vector2(1280, 720); var asp := s.x / maxf(s.y, 1.0); cam.shake_scale = shake_scale; cam.buttons = thumb if thumb != 0.0 else 1.0; cam.thumbs = 1.0 if thumb != 0.0 else 0.0
