@@ -69,7 +69,7 @@ func _draw() -> void:
 ## One thing to try, with the picture of its button. Done: it says so and goes. Beside the scoreboard and no lower (CR-109): the camera keeps the men below that line.
 func _lesson(s: Rect2) -> void:
 	var say := FbTips.words(tips.now.id, device); var from := pause_rect().end.x + 8.0; var room := size.x / 2 - 268.0 - 4.0 - from; var ls := Tips.lines(say, room - 104.0)
-	lesson = Rect2(from, s.position.y + 1.0, minf(room, Tips.wide(say) if ls.size() == 1 else ls.reduce(func(a: float, l: String) -> float: return maxf(a, Kit.width(l, 18)), 0.0) + 104.0), 48); tips.plate(self, lesson, say, true)
+	lesson = Rect2(from, s.position.y + 1.0, minf(room, Tips.wide(say) if ls.size() == 1 else ls.reduce(func(a: float, l: String) -> float: return maxf(a, Kit.width(l, 17)), 0.0) + 104.0), 48); tips.plate(self, lesson, say, true)
 ## The panel of an exercise: its name, what one has, the time of this try, and a mark for each try.
 func _exercise() -> void:
 	var c := size.x / 2; var y := Kit.safe(self).position.y; var n: int = drill.k.tries; var t := ceili(maxf(drill.left, 0.0) / 60.0); var rush := t <= 3

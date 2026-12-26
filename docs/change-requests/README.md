@@ -96,10 +96,10 @@ R1 原文保存在 commit `736e7ed`。以下同樣全部 **PROPOSED**。
 | CR-082 | [籃球中遠離球的人，隔一格才重新計算](CR-082-BASKETBALL-EVERY-SECOND-PICTURE.md)（狀態：已實作，1.1.0-alpha.20；運算量減幅未穩定達到 15%） | 籃球動畫、效能 | 維持每格計算全部六人：每格多用約五分之一的運算 | 動作不可變差：同一場比賽兩種畫法對照 | `tests/bb_half.gd` |
 | CR-083 | [足球約戰：踢館和殘局](CR-083-FOOTBALL-CALLED-OUT.md)（狀態：1.1.0-alpha.21 有五隊踢館和四個殘局；追兩球和黃金入球難度不合格，未放入） | 足球生涯、模擬的起始選項、介面、存檔 | 只加更多聯賽地區：指令要的是球隊挑戰和特殊挑戰 | 人數不等時電腦的站位；殘局不可混入足球紀錄 | `tests/fb_called.gd` |
 | CR-084 | [籃球最後幾秒：電腦識得睇時間，加絕殺時刻](CR-084-LAST-SECONDS.md)（狀態：實作中，1.1.0-alpha.22） | 籃球電腦、模擬的起始選項、介面、存檔 | 只加模式、不改電腦：電腦不知道剩多少時間，最後一攻未必出手 | 打到完時間的比賽結果會變，要重新量度難度和分隊 | `tests/last_seconds.gd` |
-| CR-086 | [足球好不好看、有沒有手感](CR-086-FOOTBALL-FEEL.md)（狀態：實作中） | 足球鏡頭、球、慶祝、射門的反應 | 只加特效：龍門仍然在按鈕下面，看不到射門的結果 | 鏡頭退後少少，角色會細一點；標準不變 | `tests/fb_seen.gd`、`tests/fb_look.gd` |
+| CR-086 | [足球好不好看、有沒有手感](CR-086-FOOTBALL-FEEL.md)（狀態：實作中；第 1、10、11 項在 1.1.0-alpha.28） | 足球鏡頭、球、慶祝、射門的反應 | 只加特效：龍門仍然在按鈕下面，看不到射門的結果 | 鏡頭退後少少，角色會細一點；標準不變 | `tests/fb_seen.gd`、`tests/fb_look.gd` |
 | CR-087 | [第一眼、手感、想再玩](CR-087-FIRST-SIGHT.md)（狀態：實作中，1.1.0-alpha.22） | 主選單、載入、鏡頭、按鍵、入球一刻、完場 | 繼續量度平衡：Owner 認為暫時意義不大 | 鏡頭拉近後看不到遠處隊友；首次下載上限 | 截圖比較、`tests/l10n.gd`、`tests/packs.py` |
 | CR-088 | [足球有自己的衣着和裝備](CR-088-FOOTBALL-CLOTHES.md)（狀態：已實作，1.1.0-alpha.22） | 角色模型、隊衫、配件資料、足球畫面、分包 | 只換貼圖顏色：籃球背心、護肘、高筒籃球鞋仍在，一看就不是足球 | 模型和貼圖多約 1 MB：分開一包，去足球才下載 | `tests/team_kits.gd`（T12、T13）、`tests/assets.py`、`tests/packs.py` |
-| CR-090 | [每個地點都有生氣，有值得去的理由](CR-090-LIVING-PLACES.md)（狀態：實作中，1.1.0-alpha.22；到達時望到地點（LIVE-01）、走動的人和路過的車（LIVE-02）、黑沙環的廣場（LIVE-03）、圓的小樹（LIVE-04）、氹仔可以玩的滑梯（LIVE-05）、西灣湖的牛雜檔和氹仔的風箏（LIVE-06）、遠處的人有頭（LIVE-07）已實作） | 自由模式的地點、鏡頭 | 只修正個別模型：玩家最先留意到的是空馬路和沒有人走動 | 每格 80 次繪圖的上限；塔石已有 78 次 | `tests/world_grounds.gd`、`tests/world_weight.gd` |
+| CR-090 | [每個地點都有生氣，有值得去的理由](CR-090-LIVING-PLACES.md)（狀態：實作中，1.1.0-alpha.22；到達時望到地點（LIVE-01）、走動的人和路過的車（LIVE-02）、黑沙環的廣場（LIVE-03）、圓的小樹（LIVE-04）、氹仔可以玩的滑梯（LIVE-05）、西灣湖的牛雜檔和氹仔的風箏（LIVE-06）、遠處的人有頭（LIVE-07）、氹仔公園旁的成都街（LIVE-08，1.1.0-alpha.28）已實作） | 自由模式的地點、鏡頭 | 只修正個別模型：玩家最先留意到的是空馬路和沒有人走動 | 每格 80 次繪圖的上限；塔石已有 78 次 | `tests/world_grounds.gd`、`tests/world_weight.gd` |
 | CR-091 | [開場亮相](CR-091-THE-OPENING.md)（狀態：已上線，1.1.0-alpha.23） | 比賽開始前兩秒，兩種運動 | 鏡頭在真球場繞一圈：開場時六個人分散站，認不到誰是誰 | 多六個人物，只在比賽未開始時畫 | `tests/versus.gd` |
 | CR-092 | [選單每一頁都看到人和球場](CR-092-FACES-AND-PLACES.md)（狀態：已上線，1.1.0-alpha.23） | 主頁以外的選單，兩種運動 | 把頭像存成圖片：素材上限只餘很少，亦不會跟着配件改變 | 第一次進入頁面時每人要建一次模型 | `tests/faces.gd` |
 | CR-093 | [街頭之路要似一條路](CR-093-A-ROAD-ONE-CAN-SEE.md)（狀態：已上線，1.1.0-alpha.24） | 籃球主線的選單 | 做成可以走動的立體街道：澳門地圖和自由探索已經有 | 平板上每格較窄，文字要量度 | `tests/faces.gd`、`tests/l10n.gd` |
@@ -117,7 +117,7 @@ R1 原文保存在 commit `736e7ed`。以下同樣全部 **PROPOSED**。
 | CR-105 | [殘局和對手一眼看到](CR-105-THE-MOMENT-ON-A-BOARD.md)（狀態：已上線，1.1.0-alpha.27） | 絕殺時刻、約戰兩頁 | 選中後才放大記分牌：同一資料出現三次 | 無 | `tests/last_seconds.gd`、`tests/fb_called.gd` |
 | CR-106 | [訓練畫在戰術板上，守擂看得見難度](CR-106-ON-THE-TRAINERS-BOARD.md)（狀態：已上線，1.1.0-alpha.27） | 技巧訓練、守擂兩頁 | 用比賽截圖：看不出路線，也佔素材 | 無 | `tests/fb_drill.gd`、`tests/l10n.gd` |
 | CR-107 | [球不藏在搖桿後面](CR-107-THE-BALL-BESIDE-THE-STICK.md)（狀態：已上線，1.1.0-alpha.27） | 籃球鏡頭 | 搖桿變淡：手指仍然遮住 | 無 | `tests/bb_seen.gd` |
-| CR-108 | [用面孔揀隊友](CR-108-PICK-YOUR-TEAM-BY-FACE.md)（狀態：實作中，1.1.0-alpha.28） | 快速比賽、暫停頁 | 彈出選單：多按兩次 | 存檔可以只有一名隊友；足球紀錄新增 `mates`（舊存檔照樣可用） | `tests/settings.gd`、`tests/l10n.gd` |
-| CR-109 | [足球的提示放在記分牌旁邊](CR-109-LESSON-BESIDE-THE-SCOREBOARD.md)（狀態：實作中，1.1.0-alpha.28） | 足球比賽畫面 | 放在畫面下方：會遮住搖桿和近邊球員 | 無 | `tests/fb_tips.gd` |
-| CR-110 | [傳球被截走，就不再跳起接](CR-110-NO-JUMP-FOR-A-LOST-PASS.md)（狀態：實作中，1.1.0-alpha.28） | 籃球規則（空中接力） | 只改動作不改規則：人仍然會離開防守位置 | 無 | `tests/plays.gd` |
-| CR-111 | [死波時，按鈕顯示下一步](CR-111-BUTTONS-SAY-WHAT-COMES-NEXT.md)（狀態：實作中，1.1.0-alpha.28） | 兩種運動的觸控按鈕 | 死波時隱藏按鈕：開球前不能先準備 | 無 | `tests/advice.gd` |
+| CR-108 | [用面孔揀隊友](CR-108-PICK-YOUR-TEAM-BY-FACE.md)（狀態：已實作，1.1.0-alpha.28） | 快速比賽、暫停頁 | 彈出選單：多按兩次 | 存檔可以只有一名隊友；足球紀錄新增 `mates`（舊存檔照樣可用） | `tests/settings.gd`、`tests/l10n.gd` |
+| CR-109 | [足球的提示放在記分牌旁邊](CR-109-LESSON-BESIDE-THE-SCOREBOARD.md)（狀態：已實作，1.1.0-alpha.28） | 足球比賽畫面 | 放在畫面下方：會遮住搖桿和近邊球員 | 無 | `tests/fb_tips.gd` |
+| CR-110 | [傳球被截走，就不再跳起接](CR-110-NO-JUMP-FOR-A-LOST-PASS.md)（狀態：已實作，1.1.0-alpha.28） | 籃球規則（空中接力） | 只改動作不改規則：人仍然會離開防守位置 | 無 | `tests/plays.gd` |
+| CR-111 | [死波時，按鈕顯示下一步](CR-111-BUTTONS-SAY-WHAT-COMES-NEXT.md)（狀態：已實作，1.1.0-alpha.28） | 兩種運動的觸控按鈕 | 死波時隱藏按鈕：開球前不能先準備 | 無 | `tests/advice.gd` |
