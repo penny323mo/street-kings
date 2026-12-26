@@ -20,7 +20,7 @@ func _s_clutch() -> void:
 	first = btn(Tx.s("clutch.start"), Vector2(a.end.x - 300, a.end.y - 78), _clutch.bind(clu, step), Vector2(300, 76), "", Kit.TEAL); first.fsize = 32
 ## The clock of the board.
 static func _time(d: Dictionary) -> String: return Tx.s("clutch.extra") if d.start.get("golden", false) else MomentTile.clock(d.secs)
-func _tile(b: MomentTile, at: Vector2, sz: Vector2) -> void: b.custom_minimum_size = sz; b.size = sz; add(b, at); b.focus_entered.connect(func() -> void: main.sound.play("ui", 0.25))
+func _tile(b: SlantButton, at: Vector2, sz: Vector2) -> void: b.custom_minimum_size = sz; b.size = sz; add(b, at); b.focus_entered.connect(func() -> void: main.sound.play("ui", 0.25))
 ## The score and the time it begins with, in words: always what the match is given.
 static func state(d: Dictionary) -> String:
 	var s: Array = d.start.score; var v := [s[0], s[1], int(d.secs)]; return Tx.s("clutch.over", v) if d.start.get("golden", false) else Tx.s("clutch.at", v)

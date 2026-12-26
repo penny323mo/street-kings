@@ -65,10 +65,11 @@ var rival := "rocco"
 func _pitch() -> String: var keys := FbStage.PITCHES.keys(); return keys[mini(FbCareer.d().setup.pitch, keys.size() - 1)]
 func _s_fb_train() -> void:
 	var L: Dictionary = SaveGame.data.last; var D := FbCareer.d(); var a := area(); head(FbText.s("hub.train")); _who_view(L.me); var x := a.position.x + 390; var y := a.position.y + 78; var w := minf(a.end.x - x - 10.0, 820.0)
-	lab(FbText.s("tr.about"), Vector2(x, y), 19, Kit.MIST, null, w); y += 62; y += _choose(L.me, Vector2(x, y), w, 4, func(id: String) -> void: L.me = id; go("fb_train")) + 14.0
+	y += _choose(L.me, Vector2(x, y), row_w(x, w), maxi(people().size(), 6), func(id: String) -> void: L.me = id; go("fb_train")) + 4.0; var h := minf((a.end.y - y - 76.0) / 2.0, 206.0)
 	for i in FbDrill.LIST.size():
-		var k: Dictionary = FbDrill.LIST[i]; var at := Vector2(x + (i % 2) * w / 2.0, y + (i / 2) * 142); var b := btn(FbText.s("dr." + k.id) + "  " + star_text(int(D.drill.get(k.id, 0))), at, func() -> void: SaveGame.store(); main.start_match(FbDrill.cfg(k.id, L.me, _pitch())), Vector2(w / 2.0 - 8, 72), FbText.s("tr.need", k.stars) + Tx.s("gap") + FbText.s("tr.best", [int(D.best.get(k.id, 0))]), Kit.TEAL); b.left = true
-		lab(FbText.s("dr_d." + k.id), at + Vector2(6, 78), 17, Kit.MIST, null, w / 2.0 - 20); if i == 0: first = b
+		var k: Dictionary = FbDrill.LIST[i]; var b := DrillTile.of(k.id, FbText.s("dr." + k.id), FbText.s("dr_d." + k.id), int(D.drill.get(k.id, 0)), k.stars, FbText.s("tr.best", [int(D.best.get(k.id, 0))]), func() -> void: main.sound.play("ui_ok", 0.6); SaveGame.store(); main.start_match(FbDrill.cfg(k.id, L.me, _pitch())))
+		_tile(b, Vector2(x + (i % 2) * w / 2.0, y + (i / 2) * h), Vector2(w / 2.0 - 8, h - 10.0)); if i == 0: first = b
+	lab(FbText.s("tr.about"), Vector2(x, y + 2.0 * h + 4.0), 18, Kit.MIST, null, w)
 func _s_fb_duel() -> void:
 	var L: Dictionary = SaveGame.data.last; var D := FbCareer.d(); var a := area(); head(FbText.s("hub.duel")); _who_view(L.me); var x := a.position.x + 390; var y := a.position.y + 78; var w := minf(a.end.x - x - 10.0, 820.0); var twin: String = L.me if L.me != MyPlayer.ID else MyPlayer.look()
 	if rival == twin: rival = Roster.LIST.filter(func(c: Dictionary) -> bool: return c.id != twin)[0].id

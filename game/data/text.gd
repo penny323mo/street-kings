@@ -428,8 +428,9 @@ const TABLE := {
 	"road.pick": ["選擇你的角色（隊友自動補上）", "Choose your player (teammates are filled in)"],
 	"road.go": ["出場", "Play"],
 	# hold the court
-	"hold.rules": ["贏就留低，輸就落場。每場先到 {0} 分，限時 {1} 分鐘。每次守住球場，可以選一張街頭卡強化全隊，效果保留到落敗為止。對手逐隊變強；第八隊起對手能力也會上升。", "Win and you stay; lose and you are off. First to {0}, {1}-minute limit. After every win, pick a card that boosts your team until you lose. Rivals get smarter; from the eighth team on, stronger too."],
+	"hold.rules": ["贏就留低，輸就落場。每場先到 {0} 分，限時 {1} 分鐘。每贏一隊，選一張街頭卡強化全隊，落敗為止。", "Win and you stay, lose and you are off. First to {0}, {1} minutes. Every win brings a card that helps your team until you lose."],
 	"hold.best": ["最高連勝", "Best streak"],
+	"hold.more": ["更強", "Stronger"],
 	"hold.start": ["開擂", "Take the court"],
 	"hold.held": ["守住！連勝 {0} 場", "Court held! {0} win in a row|Court held! {0} wins in a row"],
 	"hold.pick": ["選一張街頭卡", "Pick a street card"],

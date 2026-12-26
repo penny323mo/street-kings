@@ -105,6 +105,12 @@ func _find(n: Node, l: String) -> SlantButton:
 func press(l: String) -> void: var b := _find(main.screens, l); ok(b != null and not b.disabled, "D6 button " + l, main.screens.current); if b: b.pressed.emit(); await frames()
 func _menus() -> void:
 	SaveGame.data.flags.tutorial = true; main = Main.new(); root.add_child(main); await frames(); main.screens.go("fb_hub"); await frames(); await press(FbText.s("hub.train")); ok(main.screens.current == "fb_train", "D6 the page of training")
+	for l: String in Tx.LANGS:                                  # CR-106: what is drawn is what is played, and it can be read
+		SaveGame.data.settings.lang = l; main.apply_settings(); FbCareer.d().drill = {"finish": 3, "attack": 1}; FbCareer.d().best = {"finish": 12, "keep": 14}; main.screens.go("fb_train"); await frames()
+		for k: Dictionary in FbDrill.LIST:
+			var b := _find(main.screens, FbText.s("dr." + k.id)) as DrillTile; var p: Dictionary = DrillTile.PLANS[k.id]; ok(b != null and b.fits() and b.plan == k.id and b.need == k.stars and b.stars == int({"finish": 3, "attack": 1}.get(k.id, 0)), "D6 the tile of %s: its stars, and room for its words (%s)" % [k.id, l])
+			ok(1 + p.get("mates", []).size() == k.home and p.get("foes", []).size() == k.away, "D6 as many men on the board as in the exercise " + k.id)
+	SaveGame.data.settings.lang = "zh"; main.apply_settings(); FbCareer.d().drill = {}; FbCareer.d().best = {}
 	for k: Dictionary in FbDrill.LIST:
 		main.screens.go("fb_train"); await frames(); await press(FbText.s("dr." + k.id)); ok(main.fb != null and main.fb.drill != null and main.fb.drill.k.id == k.id and main.fb.run.human == 0 and main.fb.run.sim.players.size() == k.home + k.away, "D6 it starts " + k.id)
 		main.pause(); await frames(1); main.resume(); await frames(); main.fb.run.human = -1; var n := 0
