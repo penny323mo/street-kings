@@ -119,7 +119,7 @@ func setup(r: MatchRunner) -> void:
 static func gaze(from: Vector3, to: Vector3) -> Vector3:
 	var v := Vector3(to.x - from.x, 0, to.z - from.z); var l := v.length(); if l < 0.01: return Vector3(from.x, to.y, from.z + 2.6)
 	var k := maxf(l, 2.6) / l; return from + v * k + Vector3(0, maxf(1.6 + (to.y - from.y - 1.6) * k, 0.1), 0)
-func show_close(_k: String) -> void: pass  # nobody draws the close-up here
+func show_close(_k: String, _who := -1) -> void: pass  # nobody draws the close-up here
 ## A new body on a new spot: the old one would drag its feet there.
 func fresh() -> void: anims[0] = Walker.new(chars[0])
 func walker() -> Walker: return anims[0] as Walker

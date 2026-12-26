@@ -1,0 +1,46 @@
+extends SceneTree
+## CR-102: what the basketball buttons do, told one at a time. godot --headless --path game -s ../tests/bb_tips.gd
+var done := 0
+var fails := 0
+func ok(c: bool, what: String, more := "") -> void:
+	done += 1
+	if not c: fails += 1; print("FAIL ", what, "  ", more)
+func _initialize() -> void: _go.call_deferred()
+func frames(n: int) -> void: for i in n: await process_frame
+func ticks(n: int) -> void: for i in n: await physics_frame
+func run_(t: BbTips, role: String, best: String, sec: float, live := true) -> Array:          # the lessons that came up
+	var got := []; var was: String = t.now.get("id", "")
+	for i in int(sec * 60.0):
+		t.step(1.0 / 60.0, role, best, live); var id: String = t.now.get("id", "")
+		if id != "" and id != was: got.append(id)
+		was = id
+	return got
+func _go() -> void:
+	SaveGame.path = "user://bb_tips.json"; for f: String in ["", ".bak"]: DirAccess.remove_absolute(ProjectSettings.globalize_path(SaveGame.path + f))
+	SaveGame.data = SaveGame.DEFAULTS.duplicate(true); Versus.off = true
+	# the book
+	var t := BbTips.new({}); ok(run_(t, "ball", "shoot", 4.0) == ["shoot"], "the button that is lit is the one that is told"); t.heard({"type": "SHOT", "who": 3}); ok(not t.knows("shoot"), "somebody else's shot does not count"); t.heard({"type": "SHOT", "who": 0}); ok(t.knows("shoot") and t.good > 0.0, "his own does")
+	ok(run_(t, "ball", "shoot", 14.0) == ["fake"], "then the fake, which builds on it"); t.heard({"type": "PUMP", "who": 0}); ok(t.knows("fake"), "a fake is known when it was made")
+	t = BbTips.new({}); ok(run_(t, "ball", "free", 36.0) == ["dunk", "dunk", "dunk"], "room to run: to the rim, three times at the most"); ok(run_(t, "ball", "free", 12.0) == ["screen"], "then the pick"); t = BbTips.new({}); t.skip = BbTips.ALONE; t.did("dunk"); ok(run_(t, "ball", "free", 20.0).is_empty(), "nobody to ask for one when he is alone")
+	t = BbTips.new({}); var it := Intent.new(); it.guard = true; t.held(it, "def", false); ok(not t.knows("guard"), "held while he steers it is not that"); t.held(it, "def", true); ok(t.knows("guard"), "followed by itself: known"); ok(run_(t, "def", "skill", 8.0) == ["block"], "then the block"); it = Intent.new(); it.shoot = true; t.held(it, "ball", false); ok(not t.knows("block"), "a shot is no block"); t.held(it, "def", false); ok(t.knows("block"), "a jump on defence is")
+	# the save
+	var d: Dictionary = SaveGame.DEFAULTS.duplicate(true); d.told = {"shoot": 2, "pass": 99, "nothing": 1, "call": "x"}; var m := SaveGame.legal(d); ok(m.told == {"shoot": 2}, "a broken book is mended", str(m.told)); var old := SaveGame.DEFAULTS.duplicate(true); old.erase("told"); ok(SaveGame.decode(SaveGame.encode(old)).data.told == {}, "a save from before has an empty one")
+	# in a match
+	var main := Main.new(); root.add_child(main); await frames(3); var cfg := {"kind": "quick", "home": ["lok", "imani", "bao"], "away": ["mika", "rocco", "chiu"], "level": 1, "court": "macau", "seed": 9, "first": 0, "rules": RuleSet.make("street")}
+	main.start_match(cfg); await frames(5); ok(main.tips != null and main.hud.tip == "", "a match has lessons, and no long line at the start"); var seen := {}
+	for i in 1500: await physics_frame; if not main.tips.now.is_empty(): seen[main.tips.now.id] = true
+	ok(not seen.is_empty() and seen.size() <= 5, "who only stands there is told something, and not everything at once", str(seen.keys())); ok(not SaveGame.data.told.is_empty(), "and the book remembers it", str(SaveGame.data.told))
+	var over := ""; main.set_physics_process(false); main.run.process_mode = Node.PROCESS_MODE_DISABLED; main.input.set_process(false)
+	for sz: Vector2i in [Vector2i(844, 390), Vector2i(1280, 720), Vector2i(1024, 768)]:
+		root.size = sz; await frames(2)
+		for lang: String in Tx.LANGS:
+			Tx.set_lang(lang)
+			for dev: String in ["touch", "keys", "pad"]:
+				for x: Dictionary in BbTips.ALL:
+					main.hud.device = dev; main.tips.now = x; main.tips.t = 1.0; main.tips.good = 0.0; main.hud.pops.clear(); Kit.spy = []; main.hud.queue_redraw(); await process_frame; await process_frame
+					var say := BbTips.words(x.id, dev); var r: Rect2 = main.hud.lesson; var s := Kit.safe(main.hud); var small: Array = (Kit.spy as Array).filter(func(q: Variant) -> bool: return say in str(q)); Kit.spy = null
+					if r.size.x <= 0.0 or not s.grow(1.0).encloses(r) or r.intersects(main.hud.pause_rect()) or say.contains("{") or say.contains("bt.") or say.contains("touch.") or small.is_empty() or Kit.width(say, 22) > r.size.x - 92.0 or r.end.x > main.hud.size.x / 2.0: over += "%s %s %s %s %s\n" % [sz, lang, dev, x.id, r]
+	ok(over == "", "every lesson fits beside the hoop on every screen, in both languages, for touch, keys and pad", over); Tx.set_lang("zh"); main.set_physics_process(true); main.to_menu(); await frames(3); ok(main.tips == null and main.hud.tips == null, "none in the menu")
+	SaveGame.data.flags.guard = true; SaveGame.data.told = {}; cfg.home = ["lok"]; cfg.away = ["mika"]; main.start_match(cfg); await frames(3); ok(main.tips.knows("guard") and "pass" in main.tips.skip, "who had found the guard button before is not told; alone there is nobody to pass to"); main.to_menu(); await frames(2)
+	main.start_match({"kind": "practice", "home": ["lok", "mika"], "away": [], "level": 1, "rules": RuleSet.make("court"), "court": "macau"}); await frames(3); ok(main.tips == null, "the free court has its own words"); main.to_menu(); await frames(2)
+	main.queue_free(); await frames(3); print("bb_tips: %d checks, %d failed" % [done, fails]); quit(1 if fails else 0)

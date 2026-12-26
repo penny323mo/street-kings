@@ -9,6 +9,9 @@ var bump := [0.0, 0.0]
 var names := ["", ""]
 var tip := ""
 var tip_t := 0.0
+var tips: FbTips = null                     # CR-097
+var device := "touch"
+var lesson := Rect2()                       # where it was drawn last, for tests
 var target := 5
 var fps_on := false
 var show_power := true
@@ -61,6 +64,11 @@ func _draw() -> void:
 	if tip != "" and tip_t < 7.0:
 		var a := clampf(tip_t * 4.0, 0.0, 1.0) * clampf((7.0 - tip_t) * 2.0, 0.0, 1.0); var w := minf(Kit.width(tip, 20) + 60.0, s.size.x); var b := Rect2(size.x / 2 - w / 2, s.position.y + (62 if drill == null else 96), w, 42)
 		Kit.panel(self, b, Color(Kit.INK, 0.86 * a), 0.18); Kit.panel(self, Rect2(b.position, Vector2(12, 42)), Color(Kit.GOLD, a), 0.18); Kit.text(self, tip, b.get_center() + Vector2(4, 0), 20, Color(Kit.MIST, a), null, 1, 0, Kit.INK, w - 44.0)
+	elif tips != null and not tips.now.is_empty(): _lesson(s)
+	else: lesson = Rect2()
+## One thing to try, with the picture of its button. Done: it says so and goes.
+func _lesson(s: Rect2) -> void:
+	var say := FbTips.words(tips.now.id, device); var w := minf(Tips.wide(say), s.size.x); lesson = Rect2(size.x / 2 - w / 2, s.position.y + 64, w, 48); tips.plate(self, lesson, say, true)
 ## The panel of an exercise: its name, what one has, the time of this try, and a mark for each try.
 func _exercise() -> void:
 	var c := size.x / 2; var y := Kit.safe(self).position.y; var n: int = drill.k.tries; var t := ceili(maxf(drill.left, 0.0) / 60.0); var rush := t <= 3

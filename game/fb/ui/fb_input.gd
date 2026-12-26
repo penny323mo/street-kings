@@ -28,6 +28,28 @@ static func role(s: FbSim, i: int) -> String:
 	if s.owner >= 0: return "mate" if s.players[s.owner].team == t else "def"
 	return "loose" if s.players[i].pos.distance_to(FbPitch.flat(s.ball.pos)) < 3.0 else ("mate" if s.last_touch >= 0 and s.players[s.last_touch].team == t else "def")
 
+## Which button is worth pressing now (CR-087 FS-05): lit, that is all. My side shoots at the goal at +x.
+static func best(s: FbSim, i: int) -> String:
+	var p := s.players[i]; if not s.live() or p.out > 0 or p.act in [FbPlayer.Act.FALL, FbPlayer.Act.GETUP, FbPlayer.Act.STUMBLE]: return ""
+	var goal := Vector2(FbPitch.HALF_L, 0.0) * (1.0 if p.team == 0 else -1.0); var far := p.pos.distance_to(goal); var o := s.nearest(p, 1 - p.team); var near := o.pos.distance_to(p.pos) if o != null else 99.0; var b := FbPitch.flat(s.ball.pos)
+	match role(s, i):
+		"ball":
+			if p.charge > 0.0: return "shoot"
+			var open := true          # nobody stands in the way of the shot
+			for q in s.players: if q.team != p.team and q.out <= 0 and Geometry2D.get_closest_point_to_segment(q.pos, p.pos, goal).distance_to(q.pos) < 0.75: open = false; break
+			if far < 9.0 and open or far < 4.5: return "shoot"
+			if near < 1.6:
+				for q in s.players:
+					if q.team == p.team and q.id != i and q.out <= 0: var w := s.nearest(q, 1 - p.team); if w == null or w.pos.distance_to(q.pos) > 2.4: return "pass"
+				return "skill"
+			return ""
+		"mate": return "pass" if near > 2.2 else ""
+		"loose": return "shoot" if s.last_touch >= 0 and s.players[s.last_touch].team == p.team and far < 8.0 else "pass" if s.last_touch >= 0 and s.players[s.last_touch].team == p.team else "sprint"
+		"def":
+			if s.owner < 0: return "sprint"
+			var d := p.pos.distance_to(b); return "shoot" if d < 1.3 else "skill" if d < 3.5 else ""
+	return ""
+
 const FLICK := 4.0                           # units of the screen
 const FAKE := 7.0                            # further, so that a thumb that only slips a little still shoots (CR-075)
 var faked := false                           # once for each time SHOOT is pressed
@@ -36,6 +58,7 @@ func fill(it: FbIntent) -> void:
 	var m := Vector2(float(down("right")) - float(down("left")), float(down("down")) - float(down("up"))); var j := Vector2(Input.get_joy_axis(0, JOY_AXIS_LEFT_X), Input.get_joy_axis(0, JOY_AXIS_LEFT_Y))
 	if j.length() > 0.18: m = j * clampf((j.length() - 0.18) / 0.72, 0.0, 1.0) / j.length()
 	var mode := role(sim, me); var def := mode == "def"; var T := touch != null and touch.visible; var A := pad(JOY_BUTTON_A)
+	if T: touch.look.best = best(sim, me)
 	if T: touch.mode = mode; if touch.steering() and touch.stick_v.length() > 0.10: m = touch.stick_v * minf(1.0, touch.stick_v.length() / 0.80) / touch.stick_v.length()
 	it.move = m.limit_length(1.0)
 	it.sprint = down("sprint") or Input.get_joy_axis(0, JOY_AXIS_TRIGGER_RIGHT) > 0.4 or T and touch.on("sprint")

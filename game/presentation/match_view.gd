@@ -24,23 +24,51 @@ func lean_in(k: float) -> void:
 	if run.sim.free: return                  # play goes on there: the camera stays with the player
 	if punch_t > 0.5 or k > punch: punch = k; punch_t = 0.0
 const CLOSE := 2                         # render layer of ring, net, ball and sparks: all the close-up shows
-var close := SubViewport.new()           # the net close-up, drawn by the HUD for a second after a basket
+const CLOSE_MAN := 8                      # render layer the scorer is put on while the close-up shows him, so that nobody stands before him (CR-087 FS-06)
+var close := SubViewport.new()           # the close-up, drawn by the HUD for a second after a basket: the ball in the net, then the one who made it
+var close_cam := Camera3D.new()
 var close_t := 9.0
-const CLOSE_LEN := 1.2
+const CLOSE_LEN := 1.45
+const CLOSE_NET := 0.34                   # s of it that show the net; a dunk begins with the man, the ring is in his picture
 var close_k := ""
+var close_who := -1
+var close_at := Vector3.ZERO              # his head as the close-up follows it
+var close_yaw := 0.0
 func _close_up() -> void:
 	close.size = Vector2i(560, 500); close.transparent_bg = true; close.msaa_3d = Viewport.MSAA_4X; close.render_target_update_mode = SubViewport.UPDATE_DISABLED; add_child(close)
-	var c := Camera3D.new(); c.cull_mask = CLOSE; c.fov = 21.0; c.near = 0.1; c.far = 12.0; var en := Environment.new(); en.background_mode = Environment.BG_CLEAR_COLOR; en.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR; en.ambient_light_color = Color.WHITE; en.ambient_light_energy = 0.75; c.environment = en
-	close.add_child(c); c.current = true; c.look_at_from_position(Vector3(0.75, 2.62, 2.75), Vector3(0, 2.86, 0))
+	var c := close_cam; c.cull_mask = CLOSE; c.fov = 21.0; c.near = 0.1; c.far = 12.0; var en := Environment.new(); en.background_mode = Environment.BG_CLEAR_COLOR; en.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR; en.ambient_light_color = Color.WHITE; en.ambient_light_energy = 0.75; c.environment = en
+	close.add_child(c); c.current = true; _net_shot()
 	ball.layers |= CLOSE; fx.trail.layers |= CLOSE; for q: Node in hoop.rim_node.get_children() + [hoop.net]: if q is MeshInstance3D: q.layers |= CLOSE
 var warming := 12                          # frames in which everything a basket needs is drawn once, unseen, so that the first one does not stutter
 func _warm() -> void:
 	var at := Vector3(0, Court.HOOP_Y - 0.2, 0); close.render_target_update_mode = SubViewport.UPDATE_ALWAYS; fx.warm(at)
 	var speck := MeshInstance3D.new(); speck.mesh = ball.mesh; speck.material_override = ball.material_override; speck.layers = CLOSE; speck.scale = Vector3.ONE * 0.01; add_child(speck); speck.position = at   # the ball as the close-up draws it, one millimetre wide
 	get_tree().create_timer(0.5, false).timeout.connect(speck.queue_free)
-func show_close(k: String) -> void:
+func _net_shot() -> void: close_cam.cull_mask = CLOSE; close_cam.fov = 21.0; close_cam.look_at_from_position(Vector3(0.75, 2.62, 2.75), Vector3(0, 2.86, 0))
+func show_close(k: String, who := -1) -> void:
 	if not fx.on or not cine.is_empty(): return
-	close_k = k; close_t = 0.0; close.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	_leave(); close_k = k; close_t = 0.0; close_who = who; close.render_target_update_mode = SubViewport.UPDATE_ALWAYS; _net_shot()
+	if k == "dunk": _to_man()
+## True while the close-up shows him.
+func close_man() -> bool: return close_who >= 0 and close_cam.cull_mask & CLOSE_MAN != 0
+func _on_layer(c: CharModel, on: bool) -> void:
+	for q: Node in c.skel.get_children(): if q is MeshInstance3D and (q as MeshInstance3D).cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY: q.layers = q.layers | CLOSE_MAN if on else q.layers & ~CLOSE_MAN
+func _to_man() -> void:
+	if close_who < 0: return
+	var w := chars[close_who]; _on_layer(w, true); close_at = _head(w); close_yaw = w.rotation.y; close_cam.cull_mask = CLOSE_MAN | (CLOSE if close_k == "dunk" else 0); close_cam.fov = 30.0
+func _leave() -> void:
+	if close_who >= 0: _on_layer(chars[close_who], false)
+	close_who = -1
+func _head(w: CharModel) -> Vector3: return w.skel.global_transform * w.skel.get_bone_global_pose(w.skel.find_bone("head")).origin
+## From the waist up, a little from below and from the side; it follows him softly, so that he moves in the picture and does not stand still in it.
+func _close_step(dt: float) -> void:
+	if close_who < 0: return
+	if close_t >= CLOSE_LEN: _leave(); return
+	if not close_man():
+		if close_t < CLOSE_NET: return
+		_to_man()
+	var w := chars[close_who]; var to := _head(w); close_at = Vector3(lerpf(close_at.x, to.x, 1.0 - exp(-dt * 9.0)), lerpf(close_at.y, to.y, 1.0 - exp(-dt * 20.0)), lerpf(close_at.z, to.z, 1.0 - exp(-dt * 9.0))); close_yaw = lerp_angle(close_yaw, w.rotation.y, 1.0 - exp(-dt * 3.0)); var f := close_yaw + FACE_SIDE; var d := lerpf(2.55, 1.95, smoothstep(0.0, CLOSE_LEN, close_t)) + (0.5 if close_k == "dunk" else 0.0)
+	close_cam.look_at_from_position(close_at + Vector3(sin(f) * d, -0.36, cos(f) * d), close_at + Vector3(0, -0.04, 0))
 var ghosts := Ghosts.new()
 var show_ult := UltShow.new()
 var path := BallPath.new()                 # shows a free ball going round bodies
@@ -114,7 +142,7 @@ func _event(e: Dictionary) -> void:
 			var team: int = e.team; hoop.light(Kit.TEAL if team == 0 else Kit.RED)
 			if not e.has("loose"):
 				var v := run.sim.ball.vel; var lay: bool = e.kind == PlayerSim.Act.LAYUP; hoop.splash("layup" if lay else (("three" if Hype.is_three(e) else "swish") if e.swish else "rim"), Vector3(v.x, 0, v.z) * 0.35)
-				lean_in(0.4 if lay else 0.6); show_close("layup" if lay else (("three" if Hype.is_three(e) else "swish") if e.swish else "rim"))
+				lean_in(0.4 if lay else 0.6); show_close("dunk" if e.kind == PlayerSim.Act.DUNK else "layup" if lay else (("three" if Hype.is_three(e) else "swish") if e.swish else "rim"), e.who); anims[e.who].rejoice()
 			else: hoop.splash("rim")
 			for i in chars.size():
 				chars[i].expression(1 if run.sim.players[i].team == team else 2)
@@ -135,6 +163,8 @@ func _who_waits(sim: MatchSim, bp: Vector3, dt: float) -> void:
 		due[i] = calm[i] and anims[i].since_skip == 1; now_ += int(due[i])
 	for i in chars.size():
 		if calm[i] and not due[i] and not anims[i].skipped and anims[i].behind >= 0.75 and now_ <= last: due[i] = true; now_ += 1
+## Drawn once while the match stands (CR-095): everybody and the camera are where the match begins.
+func first_picture() -> void: _process(1.0 / 60.0); _camera(run.ball_at(1.0), 3.0)
 func _process(dt: float) -> void:
 	if run == null or run.before.is_empty(): return
 	var a := run.alpha(); var sim := run.sim
@@ -170,9 +200,11 @@ func _process(dt: float) -> void:
 	ball_shadow.position = Vector3(bp.x, 0.014, bp.z); ball_shadow.scale = Vector3.ONE * clampf(1.25 - bp.y * 0.22, 0.45, 1.2)
 	var near := [bp, v if sim.owner < 0 else Vector3.ZERO]; if racks: near = racks.step(a, dt, bp, near[1]); ball_shadow.visible = ball.visible
 	hoop.step(near[0], near[1], dt); hoop.show_time(sim.shot_clock, sim.use_shot_clock, sim.clock, dt)
-	_camera(bp, dt); for i in lods.size(): lods[i].step(cam.position.distance_to(chars[i].position + Vector3.UP))
-	aura_t += dt; close_t += dt
+	aura_t += dt; close_t += dt; _close_step(dt)
+	_camera(bp, dt); for i in lods.size(): lods[i].step(2.5 if i == close_who and close_man() else cam.position.distance_to(chars[i].position + Vector3.UP))
 	warming -= 1
+	if warming == 6 and close_who < 0: close_who = 0; close_k = "warm"; close_t = 0.0; _to_man(); _close_step(0.0)          # a man is drawn there once as well, unseen
+	elif warming == 1 and close_k == "warm": _leave(); _net_shot(); close_t = 9.0; close_k = ""
 	if close_t > CLOSE_LEN and warming <= 0 and close.render_target_update_mode != SubViewport.UPDATE_DISABLED: close.render_target_update_mode = SubViewport.UPDATE_DISABLED
 	if aura_t > 0.035:
 		aura_t = 0.0

@@ -2,9 +2,11 @@
 # Every automatic check, independent parts side by side. usage: tests/all.sh [--long]   --long adds planted defects, the AI ladder, line-up balance and a 1200-match soak (about 35 minutes more).
 # Exit 1 when any part fails. Logs: ../builds/test-logs/ . SK_BUILDS: another place for the logs and for the web build under test (the football test version has its own).
 cd "$(dirname "$0")/.." || exit 2
-G="${GODOT:-$PWD/../tools/godot/Godot.app/Contents/MacOS/Godot}"; B="${SK_BUILDS:-$PWD/../builds}"; export SITE="$B/site"; L="$B/test-logs"; T="$(command -v timeout)"; mkdir -p "$L"; rm -f "$L"/*.log "$L"/*.rc
+case "${1:-}" in ""|--long) ;; *) sed -n 2,4p tests/all.sh; exit 2 ;; esac          # anything else is a question, not an order
+G="${GODOT:-$PWD/../tools/godot/Godot.app/Contents/MacOS/Godot}"; B="${SK_BUILDS:-$PWD/../builds}"; export SITE="$B/site"; L="$B/test-logs"; T="$(command -v timeout)"; mkdir -p "$L"
 # AMENDMENT-005: at most 4 at a time, and not at all in the protected hours. tools/godot_gate.py keeps the count for the whole project; waiting for a place counts as time here, so the limits only catch what hangs
 python3 tools/godot_gate.py --quiet && { echo "protected hours (AMENDMENT-005): no large regression before 06:00. Run single tests instead."; exit 75; }
+rm -f "$L"/*.log "$L"/*.rc          # only now: a run that is refused leaves the logs of the last one
 # a test that stops on a script error would wait for ever: forty minutes, then it has failed. Godot ends with 0 when a test cannot even be read, so the log is looked at too
 part() { n=$1; shift; while [ "$(jobs -r | wc -l)" -ge 4 ]; do sleep 0.2; done; ( ${T:+$T 2400} "$@" >"$L/$n.log" 2>&1; r=$?; grep -qE "^SCRIPT ERROR|Parse Error" "$L/$n.log" && r=3; echo $r >"$L/$n.rc" ) & }
 tools/gate_install.sh --check || exit 1
@@ -23,6 +25,7 @@ part passes "$G" --headless --path game -s ../tests/passes.gd
 part ink "$G" --headless --path game -s ../tests/ink.gd
 part airborne "$G" --headless --path game -s ../tests/airborne.gd
 part fbmoments "$G" --headless --path game -s ../tests/fb_moments.gd
+part advice    "$G" --headless --path game -s ../tests/advice.gd
 part bbseen    "$G" --headless --path game -s ../tests/bb_seen.gd
 part fbweight  "$G" --headless --path game -s ../tests/fb_weight.gd
 part fbcall    "$G" --headless --path game -s ../tests/fb_call.gd
@@ -30,6 +33,11 @@ part fbjolt    "$G" --headless --path game -s ../tests/fb_jolt.gd
 part fbapart   "$G" --headless --path game -s ../tests/fb_apart.gd
 part fbseen    "$G" --headless --path game -s ../tests/fb_seen.gd
 part fbdrill   "$G" --headless --path game -s ../tests/fb_drill.gd
+part abilities "$G" --headless --path game -s ../tests/abilities.gd
+part streetpad "$G" --headless --path game -s ../tests/street_pad.gd
+part settings  "$G" --headless --path game -s ../tests/settings.gd
+part bbtips    "$G" --headless --path game -s ../tests/bb_tips.gd
+part fbtips    "$G" --headless --path game -s ../tests/fb_tips.gd
 part fbcalled  "$G" --headless --path game -s ../tests/fb_called.gd
 part fbladder  "$G" --headless --path game -s ../tests/fb_ladder.gd
 part fbflow    "$G" --headless --path game -s ../tests/fb_flow.gd
@@ -95,6 +103,8 @@ part plays python3 tests/plays.py
 part hype "$G" --headless --path game -s ../tests/hype.gd
 part arc "$G" --headless --path game -s ../tests/arc.gd
 part feel "$G" --headless --path game -s ../tests/feel.gd
+part versus "$G" --headless --path game -s ../tests/versus.gd
+part faces "$G" --headless --path game -s ../tests/faces.gd
 for n in 1 2 3 4 5; do part depth$n "$G" --headless --path game -s ../tests/play_depth.gd -- $n; done
 part accsim "$G" --headless --path game -s ../tests/accept_sim.gd -- only=core004,core008,phys005,phys008,phys009,phys010,input004,anim007,anim008,pad,pause,tov,lastfoul
 for n in 1 2 3 4; do part accpass$n "$G" --headless --path game -s ../tests/accept_sim.gd -- only=phys004 share=$n; done
@@ -116,5 +126,5 @@ if [ "$1" = "--long" ]; then
 fi
 bad=0; for f in "$L"/*.rc; do n=$(basename "$f" .rc); r=$(cat "$f"); s=PASS
   grep -qE 'SCRIPT ERROR|Parse Error' "$L/$n.log" && r=1            # a script error must never hide behind exit 0
-  [ "$r" = 0 ] || { s=FAIL; bad=1; }; printf '%-8s %s  %s\n' "$n" "$s" "$(grep -E '^((PASS|FAIL) open|unit|accept|accept_sim|feel|spectacle|gear:|plays|weight|hype|arc|combo|basics|play_depth|leak:|quality|l10n|app_defects|features|rules|balance|mutants|flow|anim|anatomy|assets|docs|web|matches|L4 beats L0)|failed|PASS' "$L/$n.log" | tail -1 | cut -c1-110)"; done
+  [ "$r" = 0 ] || { s=FAIL; bad=1; }; printf '%-8s %s  %s\n' "$n" "$s" "$(grep -E '^((PASS|FAIL) open|unit|accept|accept_sim|feel|spectacle|gear:|plays|weight|hype|arc|combo|basics|play_depth|versus|faces|leak:|quality|l10n|app_defects|features|rules|balance|mutants|flow|anim|anatomy|assets|docs|web|matches|L4 beats L0)|failed|PASS' "$L/$n.log" | tail -1 | cut -c1-110)"; done
 exit $bad

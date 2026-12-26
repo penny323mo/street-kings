@@ -15,6 +15,7 @@ func ok(c: bool, n: String, info := "") -> void:
 	if c: passed += 1
 	else: fails += 1; print("FAIL ", n, "  ", info)
 func _initialize() -> void:
+	Versus.off = true
 	OS.add_logger(log); SaveGame.path = "user://test_l10n.json"
 	for x: String in ["", ".bak", ".bak2", ".tmp"]: if FileAccess.file_exists(SaveGame.path + x): DirAccess.remove_absolute(ProjectSettings.globalize_path(SaveGame.path + x))
 	_go.call_deferred()
@@ -38,7 +39,7 @@ func made() -> Dictionary:
 	var btns := []; for m: String in TouchControls.LABEL: for b: String in TouchControls.LABEL[m]: if b != "" and not b in btns: btns.append(b)
 	var skills := []; for t in MyPlayer.TRAITS: for b: String in [t.up, t.dn]: if not b in skills: skills.append(b)
 	var moves := []; for c: Dictionary in Roster.LIST: for a: int in PlayerSim.SIGNATURE[c.id]: if not PlayerSim.Act.keys()[a] in moves: moves.append(PlayerSim.Act.keys()[a])
-	return {"move.": moves, "char.": ch, "tag.": ch, "court.": Career.COURT_NEED.keys(), "house.": Hype.HOUSE.map(Screens._house), "house_d.": Hype.HOUSE.map(Screens._house), "rule.": _rule_ids(), "rule_d.": _rule_ids(), "rules.": RuleSet.CHOICES.keys(), "agreed.": of(RuleSet.AGREED) + ["own"], "agreed_d.": of(RuleSet.AGREED), "level.": ids(Screens.LEVELS), "mode.": ["1", "2", "3"], "off.": ids(3), "def.": ids(3), "quality.": ids(3), "size.": ids(3), "alpha.": ids(3), "practice.tip.": ["keys", "pad", "touch"], "help.": ["keys", "pad", "touch"], "why.": ["TARGET", "TIME", "GOLDEN"],
+	return {"bt.": of(BbTips.ALL), "move.": moves, "char.": ch, "tag.": ch, "court.": Career.COURT_NEED.keys(), "house.": Hype.HOUSE.map(Screens._house), "house_d.": Hype.HOUSE.map(Screens._house), "rule.": _rule_ids(), "rule_d.": _rule_ids(), "rules.": RuleSet.CHOICES.keys(), "agreed.": of(RuleSet.AGREED) + ["own"], "agreed_d.": of(RuleSet.AGREED), "level.": ids(Screens.LEVELS), "mode.": ["1", "2", "3"], "off.": ids(3), "def.": ids(3), "quality.": ids(3), "size.": ids(3), "alpha.": ids(3), "practice.tip.": ["keys", "pad", "touch"], "help.": ["keys", "pad", "touch"], "why.": ["TARGET", "TIME", "GOLDEN"],
 		"stage.": ids(Career.STAGES.size()), "goal.": goals, "chal_t.": of(Career.CHALLENGES), "chal_d.": of(Career.CHALLENGES), "ball.": of(Career.BALLS), "wear.": Wear.SLOTS.keys() + Wear.SLOTS.head + Wear.SLOTS.arm.slice(1) + Wear.SLOTS.leg.slice(1), "dye.": Wear.COLOURS.map(func(c: Array) -> String: return c[0]), "card_t.": of(Career.CARDS), "card_d.": of(Career.CARDS), "scout.": kinds, "rate.": Career.GROW + ["strength"], "short.": skills,
 		"style_t.": of(MyPlayer.STYLES), "style_d.": of(MyPlayer.STYLES), "trait.": of(MyPlayer.TRAITS), "kit.": MyPlayer.KITS.map(func(k: Array) -> String: return k[0]), "name.": ids(MyPlayer.NAME_N), "key.": MoreScreens.ACTIONS, "step.": steps, "touch.": btns + ["layup", "dunk", "clutch", "euro", "roll", "pop", "step", "oop", "put"], "ult.": Ult.TICKS.keys(), "ult_d.": Ult.TICKS.keys(), "col.": ["pts", "fg", "tp", "reb", "ast", "stl", "blk", "tov"],
 		"no.": ["CLEAR", "NO_DRIBBLE", "TIRED", "NO_TARGET", "ENERGY", "other"], "mark.": ["oop", "dunk", "three", "assist", "basket", "block", "ankles", "and_one"], "tape_t.": ["late", "early", "contest", "lost", "against", "assist", "perfect"], "tape_d.": ["late", "early", "contest", "lost", "against", "assist", "perfect"],
@@ -217,7 +218,7 @@ func result(kind: String, n: int, win: bool) -> Dictionary:
 	var rec := Replay.new(); rec.marks = [{"tick": 5, "v": 1.0, "k": "dunk", "win": true, "who": 0}]
 	var lines := [[Tx.s("line.points", [2]), Tx.s("line.points_d", [Roster.title("me")])], [Tx.s("line.chem"), Tx.s("line.chem_d", [Roster.title("me"), Roster.title("rocco"), 3])], ["★★☆", Tx.s("line.stage", [Career.goal_text(6), Tx.s("line.unmet"), 4])], [Tx.s("line.challenge"), Tx.s("line.challenge_d", [Career.challenge_title(Career.CHALLENGES[11]), Career.challenge_text(Career.CHALLENGES[11])])]]
 	if kind == "world": cfg.merge({"sport": "basketball", "place": "kuniam"}); lines = Career.world_lines(cfg, {"crown": win, "gain": 30 if win else 0, "rep": 100, "opened": ["kuniam", "saivan", "hacsa"] if win else []}) + lines.slice(0, 1)
-	return {"cfg": cfg, "won": win, "score": [21, 19] if win else [19, 21], "stats": st, "ids": home + away, "teams": range(n * 2).map(func(i: int) -> int: return int(i >= n)), "mvp": 0, "why": ["TARGET", "TIME", "GOLDEN"][n - 1], "rec": rec, "lines": lines, "tape": findings().slice(0, 3)}
+	return {"cfg": cfg, "won": win, "score": [21, 19] if win else [19, 21], "stats": st, "ids": home + away, "teams": range(n * 2).map(func(i: int) -> int: return int(i >= n)), "mvp": 0, "why": ["TARGET", "TIME", "GOLDEN"][n - 1], "rec": rec, "lines": lines, "tape": findings().slice(0, 3), "goal": Goals.moved({"icon": "map", "title": Tx.s("aim.court", [Tx.s("court.macau")]), "text": Tx.s("aim.by_road", [Tx.s("stage.6")]), "have": 7, "need": 12, "go": "stage", "ctx": 6}, Goals.next()) if win else Goals.moved(Goals.next(), Goals.next())}
 ## The end of a shooting contest, with the widest numbers.
 func contest(rank: int, best: bool, mine: bool) -> Dictionary:
 	var f := ShootField.new("me" if mine else "lok", 4, 7); var got := [[1, 1, 1, 1, 2], [1, 0, 1, 1, 2], [1, 1, 1, 1, 2], [0, 1, 1, 1, 2], [1, 1, 1, 1, 0]]; for u: Shootout.Turn in f.turns: u.sim.contest.pts = 24; u.sim.contest.got = got
@@ -249,7 +250,7 @@ func _screens() -> void:
 				for kind: String in ["dunk", "and_one", "ankles", "assist"]: await open("clip", {"i": 2, "n": 3, "t": Replay.title({"k": kind, "win": true}), "name": Roster.title("mika")}, "clip " + kind + at)
 				for d: String in ["keys", "pad", "touch"]: main.input.device = d; main.cfg = Career.run_match({"streak": 88, "me": "lok", "mates": ["mika", "rocco"], "cards": [], "seed": 1}); await open("pause", null, "pause " + d + at)
 				main.input.device = "keys"; main.cfg = {}
-				for t: String in ["save.failed", "save.reset", "save.future", "save.backup", "code.unwritten", "code.asked", "wipe.kept", "chars.full"]: main.screens.go("none"); main.screens.toast(Tx.s(t)); await check("notice " + t + at, main.screens.top)
+				for t: String in ["save.failed", "save.reset", "save.future", "save.backup", "code.unwritten", "code.asked", "wipe.kept", "chars.none"]: main.screens.go("none"); main.screens.toast(Tx.s(t)); await check("notice " + t + at, main.screens.top)
 				main.screens.toast("")
 	main.screens.toast(""); Kit.side = -1.0
 

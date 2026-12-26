@@ -21,13 +21,15 @@ var pass_pulse := 0
 var court := false                         # the free practice court: PASS asks the partner for the ball, there are no screens
 var pick := false                          # a team-mate sets a screen for me: two buttons say what he does next
 var solo := false                          # nobody to pass to or to call: those buttons are not there
+var fetch := false                         # he walks to a ball that lies there: only running makes sense (CR-099)
 var bare := false                          # a shooting contest: only SHOOT and SPRINT (CR-066)
 ## The word on a button now, "" = the button is not there.
 func label(k: String) -> String:
 	if bare: return k if k in ["shoot", "sprint"] else ""
 	if k == "pop": return "pop" if pick and mode == "ball" else ""
 	if k == "call" and pick and mode == "ball": return "roll"
-	if solo and (k == "call" or k == "pass" and mode in ["ball", "mate"]): return ""
+	if fetch and k != "sprint": return ""
+	if solo and (k == "call" or k == "pass" and mode in ["ball", "mate"] or mode == "loose" and k in ["pass", "skill"]): return ""          # nor anybody to tip it away from or to hold off
 	if court and k == "call": return ""
 	if court and k == "pass" and mode == "loose": return "call"
 	return LABEL[mode if LABEL.has(mode) else "ball"][NAMES.find(k)]
@@ -114,7 +116,7 @@ func _notification(w: int) -> void:
 func let_go() -> void: held.clear(); fresh.clear(); stick_id = NONE; stick_v = Vector2.ZERO; pass_pulse = 0
 func _process(dt: float) -> void:
 	for k in flash: flash[k] = maxf(0.0, flash[k] - dt * 4.0)
-	queue_redraw()
+	look.step(dt, NAMES, mode); queue_redraw()
 
 var behind := {}                           # button -> 0..1: somebody stands behind it, so one looks through it (CR-042)
 func see(cam: Camera3D, chars: Array, dt: float) -> void:
@@ -133,6 +135,8 @@ var put := false                          # the jump would end in a tip-in: pres
 var euro := false                          # SKILL is a euro step right now
 var energy := 0.0                          # 0..1
 var ult_left := 0.0                        # 0..1 of the running signature move
+const LOW := Color("2b3550")                # the buttons that are neither shot nor pass
+var look := TouchLook.new()
 const FINISH := {"shot": "shoot", "layup": "layup", "dunk": "dunk", "clutch": "clutch", "step": "step"}
 const LABEL := {"ball": ["shoot", "pass", "skill", "sprint", "screen", "ult"], "mate": ["", "call", "set", "sprint", "", "ult"], "def": ["block", "steal", "guard", "sprint", "", "ult"], "loose": ["board", "tip", "box", "sprint", "", "ult"]}      # touch.* in text.gd
 func _draw() -> void:
@@ -150,19 +154,8 @@ func _draw() -> void:
 		elif t == "skill" and euro: t = "euro"
 		elif t == "pass" and oop: t = "oop"
 		elif t == "board" and put: t = "put"
-		if k == "ult": _ult(s[k][0], s[k][1]); continue
-		var c: Vector2 = s[k][0]; var r: float = s[k][1]; var p := on(k) or owner_input != null and owner_input.waits(k); var col := (Kit.RED if t in ["dunk", "clutch"] else Kit.ORANGE) if k == "shoot" else (Kit.GOLD if t == "oop" else Kit.TEAL if k == "pass" else Kit.INK)
-		if p: r *= 0.93
-		Ink.disc(self, c, r, Color(col, minf(1.0, alpha * (1.5 if t in ["dunk", "clutch", "layup", "euro", "oop", "put"] else (1.25 if p else 0.85))) * _veil(k))); Ink.ring(self, c, r, 0.35 * u, Color(Kit.GOLD if p else Kit.MIST, minf(1.0, alpha * 1.3)))
+		if k == "ult": TouchLook.ult(self, u, s[k][0], s[k][1], Tx.s("touch.ult"), energy, ult_left, on("ult"), mode == "ball", alpha, _veil("ult")); continue
+		var c: Vector2 = s[k][0]; var r: float = s[k][1]; var p := on(k) or owner_input != null and owner_input.waits(k); var col := (Kit.RED if t in ["dunk", "clutch"] else Kit.ORANGE) if k == "shoot" else (Kit.GOLD.darkened(0.2) if t == "oop" else Kit.TEAL if k == "pass" else LOW)
+		TouchLook.button(self, u, c, r, t, Tx.s("touch." + t), col, look.lit(k), p, alpha, _veil(k))
 		if flash.get(k, 0.0) > 0.0: Ink.ring(self, c, r + (1.0 - flash[k]) * 4.0 * u, 0.5 * u, Color(Kit.GOLD, flash[k]))
-		Kit.text(self, Tx.s("touch." + t), c, int(r * 0.52), Color(Kit.MIST, 0.95), null, 1, 0, Kit.INK, r * 1.7)
 	Kit.flush(self)
-## The signature move: a ring that fills with energy, bright when it is ready, and runs down while the move lasts.
-func _ult(c: Vector2, r: float) -> void:
-	var u := unit(); var full := energy >= 1.0; var now := ult_left > 0.0; var beat := 0.5 + 0.5 * sin(Time.get_ticks_msec() * 0.009)
-	if on("ult"): r *= 0.93
-	Ink.disc(self, c, r, Color(Kit.RED if full or now else Kit.INK, alpha * (1.5 if full or now else 0.7) * _veil("ult")))
-	Ink.ring(self, c, r, 1.1 * u, Color(Kit.INK, alpha))
-	Ink.ring(self, c, r, 1.1 * u, Color(Kit.GOLD, 0.95), -PI / 2, -PI / 2 + TAU * (ult_left if now else energy))
-	if full and mode == "ball": Ink.ring(self, c, r + (1.0 + 1.6 * beat) * u, 0.6 * u, Color(Kit.GOLD, 0.9 - 0.6 * beat))
-	Kit.text(self, Tx.s("touch.ult"), c, int(r * 0.52), Color(Kit.MIST, 0.95 if full or now else 0.55), null, 1, 0, Kit.INK, r * 1.7)

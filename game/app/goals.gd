@@ -8,6 +8,11 @@ static func next() -> Dictionary:
 	var n: int = SaveGame.data.challenges.size()
 	if n < Career.CHALLENGES.size(): return {"icon": "medal", "title": to.title if not to.is_empty() else Tx.s("menu.challenges"), "text": Tx.s("aim.by_chal"), "have": n, "need": Career.CHALLENGES.size(), "go": "challenges"}
 	return {"icon": "crown", "title": Tx.s("menu.hold"), "text": Tx.s("menu.hold_sub", [SaveGame.data.htc.best]), "have": int(SaveGame.data.htc.best), "need": int(SaveGame.data.htc.best) + 1, "go": "htc"}
+## What a match did to the goal: the card as it is shown when the match is over. was: next() before the match. from: how much of the bar was full; done: it was reached, now_ is the one after it.
+static func moved(was: Dictionary, now_: Dictionary) -> Dictionary:
+	var r := now_.duplicate(); r["from"] = clampf(float(was.have) / maxf(was.need, 1.0), 0.0, 1.0)
+	if was.title == now_.title and was.need == now_.need: return r
+	r = was.duplicate(); r.have = r.need; r["from"] = clampf(float(was.have) / maxf(was.need, 1.0), 0.0, 1.0); r["done"] = true; r["then"] = now_; return r
 ## The nearest thing that stars open: a court or a ball.
 static func unlock(st: int) -> Dictionary:
 	var best := {}

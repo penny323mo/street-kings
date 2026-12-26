@@ -25,7 +25,7 @@ func _s_shoot() -> void:
 	if field == null or field.me != L.me or field.level != int(B.level) or not field.mine.is_empty(): _new_field(L.me)
 	lab(Tx.s("shoot.rules", [int(Shootout.SECONDS), 30]), Vector2(x, y), 20, Kit.MIST, null, 642); var bx := x + 642 - 120 - Kit.width(Tx.s("shoot.best"), 22, Kit.body)
 	var ppl := people(); y += 104
-	for k in ppl.size(): var c: Dictionary = ppl[k]; var b := btn(Roster.title(c.id), Vector2(x + (k % 3) * 214, y + (k / 3) * 66), func() -> void: L.me = c.id; SaveGame.store(); go("shoot"), Vector2(206, 58), "%s %d" % [Tx.s("rate.three"), c.three]); b.on = c.id == L.me; b.fsize = 22; if b.on: first = b
+	for k in ppl.size(): var c: Dictionary = ppl[k]; var b := btn(Roster.title(c.id), Vector2(x + (k % 3) * 214, y + (k / 3) * 66), func() -> void: L.me = c.id; SaveGame.store(); go("shoot"), Vector2(206, 58), "%s %d" % [Tx.s("rate.three"), c.three]); b.face = c.id; b.on = c.id == L.me; b.fsize = 22; if b.on: first = b
 	y += ceili(ppl.size() / 3.0) * 66 + 14
 	pick(Tx.s("level"), x, y, Tx.row("level.", range(LEVELS)), int(B.level), func(i: int) -> void: B.level = i; SaveGame.store(); _new_field(L.me), 320); lab(Tx.s("shoot.best"), Vector2(bx, y + 10), 22); lab(str(int(B.best)), Vector2(x + 642 - 100, y - 10), 52, Kit.GOLD, Kit.num)
 	y += 72; lab(Tx.s("shoot.rivals"), Vector2(x, y), 21, Kit.GOLD, Kit.bold); board = Control.new(); board.mouse_filter = MOUSE_FILTER_IGNORE; add(board, Vector2(x, y + 34)); board.draw.connect(_rows.bind(board, 0.0))

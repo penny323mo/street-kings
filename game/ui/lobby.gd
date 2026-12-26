@@ -8,6 +8,14 @@ const SPORT := {"basketball": Kit.ORANGE, "football": Kit.TEAL}
 func fb_on() -> bool: return false
 func sport() -> String: return "football" if fb_on() and SaveGame.data.last.sport == "football" else "basketball"
 func _s_menu() -> void: super(); _lobby()
+## The match behind the page follows the sport, a moment after the press has been answered (CR-087).
+var other := 0.0
+func _process(dt: float) -> void:
+	super(dt); other = other + dt if _shows() and main.demo and (main.fb != null) != (main.demo_sport() == "football") else 0.0
+	if other > 0.3: other = 0.0; main._demo()
+	if main.demo and main.world and not main.show_rec: main.world.visible = not (_shows() and drawn())          # nobody sees it behind the drawing
+func _shows() -> bool: return not current in ["none", "title", "clip"]          # pages with the sport of the player behind them
+func drawn() -> bool: return sport() == "football" and main.fb == null
 func _icon(k: String, t: String, at: Vector2, cb: Callable, sz: Vector2, sub := "", note := "", tint := Kit.INK) -> ModeButton:
 	var b := ModeButton.of(k, t, func() -> void: main.sound.play("ui_ok", 0.6); cb.call(), sz, sub, note, tint); add(b, at); b.size = sz; b.focus_entered.connect(func() -> void: main.sound.play("ui", 0.25)); return b
 
@@ -51,9 +59,23 @@ func _small() -> Array: return [["man", Tx.s("menu.chars"), go.bind("chars")], [
 ## [button, what is set, its page, how a match starts, what the big button says below]
 func _setup() -> Array: var L: Dictionary = SaveGame.data.last; return [Tx.s("menu.quick"), Tx.s("versus", [L.mode]) + Tx.s("gap") + Tx.s("court." + (L.court if Career.court_open(L.court) else "macau")) + Tx.s("gap") + Tx.s("level." + str(SaveGame.data.settings.level)), go.bind("setup"), quick, Tx.s("lobby.now")]
 
+## Until a football match has been played there is a drawing of a cage behind the page, never the basketball court.
+func _cage() -> void:
+	var w := size.x; var h := size.y; var y := h * 0.30; var line := Color(1, 1, 1, 0.75); draw_rect(Rect2(0, 0, w, h), Color("2b3550")); draw_rect(Rect2(0, y, w, h - y), Color("2f7d55"))
+	for i in 5: var a := h * (0.36 + i * i * 0.05); draw_rect(Rect2(0, a, w, h * (0.018 + i * 0.012)), Color("2a724d"))
+	for i in int(w / 26.0) + 24: var x := i * 26.0 - 300.0; draw_line(Vector2(x, 0), Vector2(x + y, y), Color(0.75, 0.82, 0.9, 0.16), 2.0, true); draw_line(Vector2(x + y, 0), Vector2(x, y), Color(0.75, 0.82, 0.9, 0.16), 2.0, true)
+	for i in int(w / 260.0) + 1: draw_rect(Rect2(i * 260.0 + 60.0, 0, 9, y), Color("1f5a46"))
+	draw_rect(Rect2(0, y - 58, w, 58), Color("24508f")); draw_rect(Rect2(0, y - 62, w, 7), Color("e7a53a")); draw_rect(Rect2(0, y - 3, w, 6), Color("16233d"))
+	var c := Vector2(w * 0.5, h * 0.72); var ring := PackedVector2Array(); for i in 65: ring.append(c + Vector2(cos(TAU * i / 64.0) * w * 0.27, sin(TAU * i / 64.0) * h * 0.19))
+	draw_colored_polygon(ring.slice(0, 64), Color("2d5fae")); draw_polyline(ring, line, 6.0, true); draw_line(Vector2(w * 0.5 + (c.y - y) * 0.16, y + 3), Vector2(w * 0.5 - (h - c.y) * 0.16, h), line, 6.0, true)
+	for s: float in [-1.0, 1.0]: var box := PackedVector2Array([Vector2(w * 0.5 + s * w * 0.62, h * 0.42), Vector2(w * 0.5 + s * w * 0.40, h * 0.42), Vector2(w * 0.5 + s * w * 0.46, h * 1.02)]); draw_polyline(box, line, 6.0, true)
+
 func _draw() -> void:
-	if not current in ["menu", "fb_hub"]: super(); return
+	if not current in ["menu", "fb_hub"]:
+		if main.demo and main.show_rec == null and _shows() and drawn(): _cage()
+		super(); return
 	var h := size.y; var c: Color = SPORT[sport()]; var d := h * 0.2
+	if drawn(): _cage()
 	draw_rect(Rect2(Vector2.ZERO, size), Color(Kit.INK, 0.30))
 	Ink.plate(self, PackedVector2Array([Vector2(centre - 150 + d, 0), Vector2(centre + 190 + d, 0), Vector2(centre + 150 - d, h), Vector2(centre - 190 - d, h)]), Color(c, 0.92))          # the band behind the character, in the colour of the sport
 	for i in 3: var x := centre - 250.0 - i * 26.0; var w := 14.0 - i * 4.0; Ink.plate(self, PackedVector2Array([Vector2(x + 60 + d, 0), Vector2(x + 60 + w + d, 0), Vector2(x + w + 20 - d, h), Vector2(x + 20 - d, h)]), Color(c, 0.75 - i * 0.2))

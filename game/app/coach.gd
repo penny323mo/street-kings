@@ -32,5 +32,7 @@ func _process(dt: float) -> void:
 		done_t -= dt
 		if done_t < 0.0:
 			done_t = -1.0; count = 0; moved = 0.0; i += 1
-			if i >= STEPS.size(): main.run.happened.disconnect(_on); SaveGame.data.flags.tutorial = true; SaveGame.store(); main.hud.hint = ""; set_process(false); main.screens.go("tutorial_done"); return
+			if i >= STEPS.size():
+				for k: String in ["shoot", "fake", "skill", "dunk", "pass", "ult"]: SaveGame.data.told[k] = Tips.TIMES          # no need to say it again in a match
+				main.run.happened.disconnect(_on); SaveGame.data.flags.tutorial = true; SaveGame.store(); main.hud.hint = ""; set_process(false); main.screens.go("tutorial_done"); return
 	_show()
