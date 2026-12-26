@@ -81,7 +81,7 @@ def kite(V, x, z, y=.615, to=(-1.0, 5.9, -10.4), big=1.35, cols=('#e2503f', '#f4
     """A paper kite on a string from the hand of a child at x, z: it sways as a cloth does, the string more the higher it is. Low enough to be in the picture of somebody ten metres behind the child."""
     A = np.array([x, y, z]); B = A + np.array(to); d = np.array(to) / np.linalg.norm(to); s = np.cross([0, 1, 0], d); s /= np.linalg.norm(s); u = np.cross(d, s); data = (1.6, .7, .5); k = len(V.v); C = [h(c) for c in cols]
     P = [A + (B - A) * t - np.array([0, 1.1 * 4 * t * (1 - t) * .35, 0]) for t in np.linspace(0, 1, 13)]; share = lambda v: np.clip((v - A) @ d / np.linalg.norm(to), 0, 1)
-    for i, (p, q) in enumerate(zip(P, P[1:])): V.cyl(p, q, .003 + i * .0004, .0034 + i * .0004, np.array([.93, .92, .88]), 3)
+    for i, (p, q) in enumerate(zip(P, P[1:])): V.cyl(p, q, .0045 + i * .0003, .0048 + i * .0003, np.array([.93, .92, .88]), 3)
     V.cyl(A - [.10, 0, 0], A + [.10, 0, 0], .012, .012, h('#8a5a34'), 6); V.cyl(A - [.045, 0, 0], A + [.045, 0, 0], .032, .032, np.array([.93, .92, .88]), 10)          # the reel in both hands
     top, bot, l, r, c = B + u * .62 * big, B - u * .78 * big, B - s * .52 * big + u * .12 * big, B + s * .52 * big + u * .12 * big, B - d * .10 * big + u * .12 * big
     for n, (a, b, e) in enumerate(((top, r, c), (top, c, l), (bot, c, r), (bot, l, c))): V.tri([a, b, e], [-d] * 3, [[0, 1, 2]], C[n % 3 if n < 3 else 1])

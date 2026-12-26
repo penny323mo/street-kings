@@ -136,11 +136,14 @@ var tiles := PackedInt32Array()            # number of the tile there, or -1
 var bits := PackedInt32Array()             # the cells of all tiles one after the other
 static var dir := "res://assets/world/"
 static func path(place: String) -> String: return dir + "cover_%s.bin" % place
+## A table packed in one piece: how long it is, then deflate (tools/pipeline/world_tight.py). Empty when it is not there or not whole.
+static func whole(p: String) -> PackedByteArray:
+	var b := FileAccess.get_file_as_bytes(p) if FileAccess.file_exists(p) else PackedByteArray(); return b.slice(4).decompress(b.decode_u32(0), FileAccess.COMPRESSION_DEFLATE) if b.size() > 8 else PackedByteArray()
 ## It comes with the files of its place. false: it is not there, or not whole; then he walks there without the hole.
 func read(place: String) -> bool:
-	var f := FileAccess.open_compressed(path(place), FileAccess.READ, FileAccess.COMPRESSION_DEFLATE) if FileAccess.file_exists(path(place)) else null; if f == null: return false
-	x0 = f.get_32(); z0 = f.get_32(); wide = f.get_32(); deep = f.get_32(); x0 = x0 - (1 << 32) if x0 >= 1 << 31 else x0; z0 = z0 - (1 << 32) if z0 >= 1 << 31 else z0; tiles = f.get_buffer(wide * deep * 4).to_int32_array(); var n := 0; for i in tiles: n = maxi(n, i + 1)
-	bits = f.get_buffer(n * TILE * TILE * 4).to_int32_array(); if n > 0 and tiles.size() == wide * deep and bits.size() == n * TILE * TILE: return true
+	var b := whole(path(place)); if b.size() < 16: return false
+	x0 = b.decode_s32(0); z0 = b.decode_s32(4); wide = b.decode_s32(8); deep = b.decode_s32(12); var to := 16 + wide * deep * 4; tiles = b.slice(16, to).to_int32_array(); var n := 0; for i in tiles: n = maxi(n, i + 1)
+	bits = b.slice(to, to + n * TILE * TILE * 4).to_int32_array(); if n > 0 and tiles.size() == wide * deep and bits.size() == n * TILE * TILE: return true
 	tiles = PackedInt32Array(); bits = PackedInt32Array(); return false
 ## Is there something in the air between the two points? From cell to cell, over a tile without anything in one step.
 func solid(a: Vector3, b: Vector3) -> bool:
