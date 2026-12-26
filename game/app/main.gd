@@ -39,7 +39,7 @@ func _ready() -> void:
 	add_child(sound); add_child(input); add_child(layer)
 	hud = Hud.new(); hud.process_mode = PROCESS_MODE_PAUSABLE; layer.add_child(hud); hud.pause_pressed.connect(pause)
 	touch = TouchControls.new(); touch.process_mode = PROCESS_MODE_PAUSABLE; layer.add_child(touch); touch.owner_input = input; input.touch = touch; hud.touch = touch
-	screens = FbScreens.new() if SportFlags.football() else ClutchScreens.new(); screens.main = self; layer.add_child(screens)
+	screens = FbScreens.new() if SportFlags.football() else LobbyScreens.new(); screens.main = self; layer.add_child(screens)
 	if OS.is_debug_build(): var ov := AIOverlay.new(); ov.main = self; layer.add_child(ov)
 	get_tree().root.size_changed.connect(apply_settings); apply_settings(); _demo(); screens.go("title")
 	if OS.has_feature("web"):

@@ -4,7 +4,7 @@ extends ShootScreens
 var clu := "last"
 var clu_step := -1                        # -1: the highest one that may be played
 
-func _s_menu() -> void: clu_step = -1; super()
+func _s_menu() -> void: clu_step = -1
 func _s_clutch() -> void:
 	var L: Dictionary = SaveGame.data.last; var a := area(); head(Tx.s("menu.clutch")); var x := a.position.x + 390; var y := a.position.y + 78; var w := minf(a.end.x - x - 10.0, 820.0)
 	char_view = CharView.new(Vector2(360, 560)); add(char_view, Vector2(a.position.x + 6, size.y - 580)); char_view.size = Vector2(360, 560); char_view.show_char(L.me)
