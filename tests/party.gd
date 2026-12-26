@@ -44,7 +44,7 @@ func _match(men: int, winner: int, size: Vector2i, k: int, clock := false) -> vo
 				if f * DT > cut + 0.5:
 					for b: int in [0, 4, 8, 12, 15, 18]:          # hips, head, hands, feet
 						var q := a.gp[b]; var s := view.cam.unproject_position(q); if view.cam.is_position_behind(q) or not Rect2(Vector2.ZERO, size).grow(-2.0).has_point(s): out += 1; if why: print("   out ", what, " man ", j, " bone ", b, " ", s, " at ", f)
-			for c in view.chars.size(): if view.chars[c].visible and not c in P.men and view.chars[c].position.z > Party.BACK: before += 1
+			for c in view.chars.size(): if view.chars[c].visible and not c in P.men and not P.behind(view.chars[c].position): before += 1
 		if on:
 			ok(cut >= (0.0 if clock else 0.35) and cut < 0.6, "R1 the basket first, then they " + what, "%.2f s" % cut); ok(view.party != null and view.party.men.size() == men and view.party.men.all(func(c: int) -> bool: return m.players[c].team == winner), "R2 all who have won " + what)
 			if view.party == null: continue

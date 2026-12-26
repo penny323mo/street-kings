@@ -42,6 +42,7 @@ part clipplate "$G" --headless --path game -s ../tests/clip_plate.gd
 part whodidit "$G" --headless --path game -s ../tests/who_did_it.gd
 part fbreel    "$G" --headless --path game -s ../tests/fb_reel.gd
 part party     "$G" --headless --path game -s ../tests/party.gd
+part fbparty   "$G" --headless --path game -s ../tests/fb_party.gd
 part partyanim "$G" --headless --path game -s ../tests/fb_anim.gd -- scenes=res://../tests/party_scenes.gd
 part fbowncheer "$G" --headless --path game -s ../tests/fb_own_cheer.gd
 part fbcheers36 "$G" --headless --path game -s ../tests/fb_anim.gd -- scenes=res://../tests/fb_anim_cheers.gd

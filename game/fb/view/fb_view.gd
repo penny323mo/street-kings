@@ -22,6 +22,9 @@ var shake_scale := 1.0
 var thumb := 1.0                             # where the buttons are: 1 right, -1 left, 0 none on the screen
 var orbit_in := -1.0                         # s until the camera goes to the winners
 var orbit := -1.0
+var parties := false                     # the winners come together before the camera when the match is over (CR-133); the match on the screen says so
+var party: Party
+var no_ball := false                      # it lies where they stand: not drawn while they are in the picture
 var target := -1                             # the man a pass would go to now; written by whoever reads the input
 var hint := true                             # ring, arrow and target of the player's man
 var ball_at := Vector3.ZERO                  # as drawn
@@ -66,7 +69,7 @@ func _event(e: Dictionary) -> void:
 			for i in anims.size(): anims[i].cheer = 1 if i == scorer else 2 if sim.players[i].team == int(e.team) else 0
 			for i in chars.size(): chars[i].expression(1 if sim.players[i].team == int(e.team) else 2)
 		"KICKOFF": scorer = -1; cam.follow = -1; for c in chars: c.expression(0)
-		"GAME_OVER": orbit_in = maxf(orbit_in, 1.2); for i in chars.size(): chars[i].expression(1 if sim.players[i].team == int(e.get("winner", 0)) else 2)
+		"GAME_OVER": orbit_in = maxf(orbit_in, 1.2 if not parties else 0.5 if scorer >= 0 else 0.9); for i in chars.size(): chars[i].expression(1 if sim.players[i].team == int(e.get("winner", 0)) else 2)
 var won_by := -1                             # who has just taken the ball, and from whom; shown for as long as won_for is short (CR-086, 6)
 var won_for := 9.0
 var lost_by := -1
@@ -103,14 +106,29 @@ func draw(dt: float) -> void:
 	var sim: FbSim = run.sim; if run.hold > 0: held = sim.tick
 	var still := sim.tick == held; var a: float = 1.0 if still else run.alpha(); var bp: Vector3 = run.ball_at(a); clock += dt; goal_t += dt          # the picture stands for a few frames on a hard contact: men, joints and ball all at the end of that tick, until the next one
 	var at_t := FbMoments.time(sim, a); var bt := maxf(minf(at_t - shown, FbPitch.TICK), dt * 0.04) if still else dt; shown = at_t
-	_who_waits(sim, bp, dt, still)
+	_who_waits(sim, bp, dt, still); if parties and party == null and orbit_in >= 0.0 and orbit_in < dt and sim.phase == FbSim.Phase.OVER: _gather(sim)
 	for i in chars.size():
+		if party and i in party.men: continue
 		var p := sim.players[i]; var at: Vector3 = run.pos_of(i, a); var f: float = run.face_of(i, a); chars[i].position = at; chars[i].rotation.y = f; anims[i].picture(sim, p, at, f, bp, a, bt, calm[i], due[i])
-	Animator.make_room(anims, puppets, bt); if moments.s != FbMoments.S.REEL: moments.tape.take(FbMoments.time(sim, a), bp, sim, chars, anims)
+	if party: ball.visible = not (gathered() and no_ball); ball.through.visible = not gathered()
+	if gathered():
+		party.step(self, dt); for i in chars.size(): chars[i].visible = party.seen(self, i)
+	if party == null: Animator.make_room(anims, puppets, bt); if moments.s != FbMoments.S.REEL: moments.tape.take(FbMoments.time(sim, a), bp, sim, chars, anims)
 	ball.step(bp, sim.ball.spin, sim.ball.vel, 0.0 if still else dt); ball_at = bp
-	mark_dt = dt; _mark(sim, bp); fx.runners(sim, chars, dt); fx.step(bp, cam, dt); ults.step(sim, chars, anims, bp, 0.0 if still else dt, dt); _camera(sim, bp, dt)
+	mark_dt = dt; _mark(sim, bp); fx.step(bp, cam, dt); if party == null: fx.runners(sim, chars, dt); ults.step(sim, chars, anims, bp, 0.0 if still else dt, dt)
+	else: ults.ghosts.step(dt)
+	_camera(sim, bp, dt)
 	if moments.step(self, sim, dt / maxf(Engine.time_scale, 0.05)): _finish(); draw(0.001); return
 	for i in lods.size(): lods[i].step(cam.position.distance_to(chars[i].position + Vector3.UP))
+
+## Those who have won run together in the middle of the pitch. In front of them stands who has just scored, or whoever scored most, or did most.
+func _gather(sim: FbSim) -> void:
+	var first := scorer if scorer >= 0 and sim.players[scorer].team == sim.winner else -1
+	if first < 0: for p in sim.players: if p.team == sim.winner and (first < 0 or p.stats.goals * 100 + int(p.id == sim.mvp) > sim.players[first].stats.goals * 100 + int(first == sim.mvp)): first = p.id
+	party = Party.new(); party.mid = Party.PITCH; party.words = false; add_child(party); party.begin(self, first); for j in party.men.size(): anims[party.men[j]] = party.figures[j]
+	for c in chars: c.rim(FbStage.rim(), 0.75)          # nobody glows any more
+	no_ball = not party.behind(ball_at)
+func gathered() -> bool: return party != null and moments.s != FbMoments.S.REEL          # and are in the picture: not while a goal is shown once more
 
 ## A tap while the goal is celebrated: on with the match. False: there is nothing to skip, or the tap came too early to be meant for it.
 func skip() -> bool:
@@ -135,7 +153,7 @@ var mark_dt := 0.0
 func _mark(sim: FbSim, bp: Vector3) -> void:
 	marks.begin(); var hips: Array[Vector3] = []; for an in anims: hips.append(an.seen(0))
 	shadows(hips, bp); if moments.away(): marks.end(); return
-	var me: int = run.human; var quiet := sim.phase == FbSim.Phase.OVER or orbit >= 0.0
+	var me: int = run.human; var quiet := sim.phase == FbSim.Phase.OVER or orbit >= 0.0; if party: marks.end(); return
 	if not quiet:
 		var to := receiver() if hint else -1; won_for += mark_dt; var news := 1.0 - smoothstep(0.32, 0.65, won_for)          # his ring opens and closes again: he has it now; the one he has it from goes pale
 		for i in chars.size():
@@ -158,12 +176,15 @@ const BALL_SHADE := 0.45                     # m wider for a ball drawn twice it
 static func shade_of(d: float) -> float: return 0.19 + BALL_SHADE * (FbBallView.size_at(d) / FbPitch.R - 1.0)
 func shadows(hips: Array[Vector3], bp: Vector3) -> void:
 	var dark := Color(0.05, 0.04, 0.10)
-	for i in chars.size(): var q := hips[i]; var up := chars[i].position.y; marks.put(FbMarks.K.SHADOW, Vector3(lerpf(chars[i].position.x, q.x, 0.6), 0, lerpf(chars[i].position.z, q.z, 0.6)), 0.46 * clampf(1.0 - up * 0.30, 0.5, 1.0), Color(dark, 0.50 * clampf(1.0 - up * 0.45, 0.35, 1.0)))
-	marks.put(FbMarks.K.SHADOW, bp, shade_of(cam.global_position.distance_to(bp) if cam.is_inside_tree() else 0.0) + clampf(bp.y - 0.11, 0.0, 3.0) * 0.05, Color(dark, 0.78 / (1.0 + maxf(bp.y - 0.11, 0.0) * 0.55)))
+	for i in chars.size():
+		if gathered() and not chars[i].visible: continue
+		var q := hips[i]; var up := chars[i].position.y; marks.put(FbMarks.K.SHADOW, Vector3(lerpf(chars[i].position.x, q.x, 0.6), 0, lerpf(chars[i].position.z, q.z, 0.6)), 0.46 * clampf(1.0 - up * 0.30, 0.5, 1.0), Color(dark, 0.50 * clampf(1.0 - up * 0.45, 0.35, 1.0)))
+	if not gathered() or ball.visible: marks.put(FbMarks.K.SHADOW, bp, shade_of(cam.global_position.distance_to(bp) if cam.is_inside_tree() else 0.0) + clampf(bp.y - 0.11, 0.0, 3.0) * 0.05, Color(dark, 0.78 / (1.0 + maxf(bp.y - 0.11, 0.0) * 0.55)))
 
 func _camera(sim: FbSim, bp: Vector3, dt: float) -> void:
 	var s := size_ if size_ != Vector2.ZERO else get_viewport().get_visible_rect().size if is_inside_tree() else Vector2(1280, 720); var asp := s.x / maxf(s.y, 1.0); cam.shake_scale = shake_scale; cam.buttons = thumb if thumb != 0.0 else 1.0; cam.thumbs = 1.0 if thumb != 0.0 else 0.0
 	if orbit_in >= 0.0: orbit_in -= dt; if orbit_in < 0.0: orbit = 0.0
+	if gathered(): var e := party.eye(asp); cam.fov = MatchView.FOV; cam.look_at_from_position(e[0], e[1]); return
 	var me: int = run.human; var who := me; var man := bp; var mv := Vector3.ZERO; cam.follow = -1
 	if orbit >= 0.0:
 		orbit += dt; var win := 0 if sim.score[0] >= sim.score[1] else 1

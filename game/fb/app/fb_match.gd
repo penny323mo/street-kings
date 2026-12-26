@@ -25,7 +25,7 @@ func setup(c: Dictionary, snd: Sound) -> void:
 	for i: String in c.away: lv.append(int(c.level))
 	var o := {"human": int(c.get("human", 0)), "time": float(c.get("time", 180.0)), "target": int(c.get("target", 5)), "free": c.get("kind", "") == "drill"}; o.merge(c.get("start", {}))          # a match taken over half way (CR-083)
 	add_child(run); run.start(c.home.map(FbCareer.rated), c.away.map(Roster.by_id), lv, int(c.get("seed", randi())), o)
-	stage.build(c.get("pitch", "areia")); add_child(stage); stage.party = S.fx; add_child(view); view.setup(run); _cheers(); view.shake_scale = S.shake; view.fx.on = S.fx; view.moments.heard = _hear
+	stage.build(c.get("pitch", "areia")); add_child(stage); stage.party = S.fx; add_child(view); view.parties = not c.get("kind", "") in ["demo", "drill"]; view.setup(run); _cheers(); view.shake_scale = S.shake; view.fx.on = S.fx; view.moments.heard = _hear
 	var layer := CanvasLayer.new(); layer.layer = 0; add_child(layer); layer.add_child(hud); layer.add_child(touch); add_child(input)
 	hud.bind(run, view); hud.names = [FbText.s("us"), FbText.s("them")]; hud.target = int(c.get("target", 5)); hud.pause_pressed.connect(func() -> void: pause_pressed.emit())
 	for p in run.sim.players: Faces.of(p.data.id, p.team == 1)          # taken before the kick-off, not when somebody scores (CR-130)
@@ -62,7 +62,9 @@ func _process(dt: float) -> void:
 	if demo: pass
 	elif input.device == "touch" and not touch.visible: touch.visible = true
 	elif input.device != "touch" and touch.visible and not DisplayServer.is_touchscreen_available(): touch.visible = false
-	if bare != view.moments.away(): bare = not bare; hud.bare = bare; touch.modulate.a = 0.0 if bare else 1.0; input.q.clear()          # a thumb that rests on the stick stays there
+	if bare != (view.moments.away() or view.party != null):
+		bare = not bare; hud.bare = bare; if view.party: hud.pops.clear()          # with the cut "time" has been said
+		touch.modulate.a = 0.0 if bare else 1.0; input.q.clear()          # a thumb that rests on the stick stays there
 	view.thumb = 0.0 if not touch.visible else (-1.0 if touch.flip else 1.0)
 	view.cam.strip = Vector2(hud.lesson.position.x, hud.lesson.end.x) / maxf(hud.size.x, 1.0) * 2.0 - Vector2.ONE if tips != null and not tips.now.is_empty() and hud.lesson.size.x > 0.0 else Vector2.ZERO
 	if run.human >= 0:

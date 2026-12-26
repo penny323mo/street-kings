@@ -276,12 +276,12 @@ func _camera(bp: Vector3, dt: float) -> void:
 	for i in chars.size(): chars[i].visible = (focus < 0 or i == focus or not cine.is_empty()) and (party == null or party.seen(self, i))          # nobody stands in front of the face
 	var lean := punch * smoothstep(-0.02, 0.10, punch_t) * (1.0 - smoothstep(0.62, 1.05, punch_t)) * clampf(shake_scale, 0.0, 1.0) if cine.is_empty() and orbit < 0.0 else 0.0
 	cam.fov = lerpf(cam.fov, FOV - 18.0 * lean, 1.0 - exp(-dt * 30.0))
-	if orbit_in >= 0.0: orbit_in -= dt; if orbit_in < 0.0: orbit = 0.0; if parties and not sim.contest and sim.phase == MatchSim.Phase.OVER: party = Party.new(); add_child(party); party.begin(self, Party.hero(sim, last_by))
+	if orbit_in >= 0.0: orbit_in -= dt; if orbit_in < 0.0: orbit = 0.0; if parties and not sim.contest and sim.phase == MatchSim.Phase.OVER: party = Party.new(); add_child(party); party.begin(self, Party.hero(sim, last_by)); ball_through.visible = false          # nobody looks for the ball now: it would lie over the men
 	if not cine.is_empty():                                  # low replay camera that swings around the play
 		cine_t += dt; var line := Replay.camera(chars[cine.who].position, bp, cine.get("side", [0.95 if int(cine.tick) % 2 else -0.95, 0.0])[0], cine_t, cine.get("side", [0.0, 0.0])[1]); var at: Vector3 = line[0]; var lk: Vector3 = line[1]
 		if cine_t <= dt * 1.5: cam_pos = at; cam_look = lk
 		cam_pos = cam_pos.lerp(at, 1.0 - exp(-dt * 4.0)); cam_look = cam_look.lerp(lk, 1.0 - exp(-dt * 7.0))
-	elif party: orbit += dt; var z := cam.get_viewport().get_visible_rect().size if cam.is_inside_tree() else Vector2(1280, 720); party.camera(self, z.x / maxf(z.y, 1.0))
+	elif party: orbit += dt; var z := cam.get_viewport().get_visible_rect().size if cam.is_inside_tree() else Vector2(1280, 720); var e := party.eye(z.x / maxf(z.y, 1.0)); cam_pos = e[0]; cam_look = e[1]; cam.fov = FOV
 	elif orbit >= 0.0:
 		orbit += dt
 		var c := Vector3.ZERO; var k := 0
