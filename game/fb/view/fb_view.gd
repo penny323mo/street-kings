@@ -139,10 +139,13 @@ func _mark(sim: FbSim, bp: Vector3) -> void:
 	for i in chars.size(): var k := FbUlts.kind(sim.players[i]); if FbUlts.COL.has(k): marks.put(FbMarks.K.TARGET, chars[i].position, 0.84 + 0.04 * sin(clock * 6.0), Color(FbUlts.COL[k], 0.95), 0.0, clock * 2.2)
 	marks.end()
 
+const BALL_SHADE := 0.45                     # m wider for a ball drawn twice its size
+## Radius of the shadow under the ball: from the match camera the ball is drawn bigger and would hide its own shadow, which sets it off from worn white paint (CR-086).
+static func shade_of(d: float) -> float: return 0.19 + BALL_SHADE * (FbBallView.size_at(d) / FbPitch.R - 1.0)
 func shadows(hips: Array[Vector3], bp: Vector3) -> void:
 	var dark := Color(0.05, 0.04, 0.10)
 	for i in chars.size(): var q := hips[i]; var up := chars[i].position.y; marks.put(FbMarks.K.SHADOW, Vector3(lerpf(chars[i].position.x, q.x, 0.6), 0, lerpf(chars[i].position.z, q.z, 0.6)), 0.46 * clampf(1.0 - up * 0.30, 0.5, 1.0), Color(dark, 0.50 * clampf(1.0 - up * 0.45, 0.35, 1.0)))
-	marks.put(FbMarks.K.SHADOW, bp, 0.19 + clampf(bp.y - 0.11, 0.0, 3.0) * 0.05, Color(dark, 0.78 / (1.0 + maxf(bp.y - 0.11, 0.0) * 0.55)))
+	marks.put(FbMarks.K.SHADOW, bp, shade_of(cam.global_position.distance_to(bp) if cam.is_inside_tree() else 0.0) + clampf(bp.y - 0.11, 0.0, 3.0) * 0.05, Color(dark, 0.78 / (1.0 + maxf(bp.y - 0.11, 0.0) * 0.55)))
 
 func _camera(sim: FbSim, bp: Vector3, dt: float) -> void:
 	var s := size_ if size_ != Vector2.ZERO else get_viewport().get_visible_rect().size if is_inside_tree() else Vector2(1280, 720); var asp := s.x / maxf(s.y, 1.0); cam.shake_scale = shake_scale; cam.buttons = thumb if thumb != 0.0 else 1.0; cam.thumbs = 1.0 if thumb != 0.0 else 0.0
@@ -157,6 +160,8 @@ func _camera(sim: FbSim, bp: Vector3, dt: float) -> void:
 	if who >= 0: man = Vector3(chars[who].position.x, 0, chars[who].position.z); mv = Vector3(sim.players[who].vel.x, 0, sim.players[who].vel.y)
 	var seen: Array[Vector3] = []
 	for i in chars.size(): if i != who and Vector2(chars[i].position.x - bp.x, chars[i].position.z - bp.z).length() < 8.5: seen.append(Vector3(chars[i].position.x, 0, chars[i].position.z))
+	cam.men.clear()
+	for i in chars.size(): var q := Vector3(chars[i].position.x, 0, chars[i].position.z); if i == me or Vector2(q.x - bp.x, q.z - bp.z).length() < 9.5: cam.men.append(q); cam.men.append(q + Vector3(sim.players[i].vel.x, 0, sim.players[i].vel.y) * FbCamera.AHEAD)
 	cam.keep.clear(); cam.keep.append(bp)
 	if cam.own: cam.keep.append(man); cam.keep.append(man + Vector3.UP * FbCamera.TALL)
 	if fresh: fresh = false; cam.cut(bp)
@@ -164,10 +169,16 @@ func _camera(sim: FbSim, bp: Vector3, dt: float) -> void:
 	cam.step(bp, sim.ball.vel, man, mv, seen, asp, dt if run.hold <= 0 else dt * 0.25)
 ## The goal he plays at has to be seen (CR-086): the ball is near it, whoever has it (who wins it there shoots at once, and the picture cannot be there in no time), or his team has shot from further away, or the ball has just gone in.
 var near_goal := 0                           # tick until which it counts: a ball that goes out of the circle and in again does not move the picture
+static func _aims(p: FbPlayer) -> bool:          # he fills the bar, has let go of the button or swings his leg for a shot, with whatever part of him
+	return p.charge > 0.0 or p.kick.get("k", "") == "shot" or FbKick.FOLLOW.has(p.act) and not p.info.get("pass", true) and p.t <= int(p.info.get("hit", 0))
 func _shoots(sim: FbSim, team: int, bp: Vector3) -> bool:
 	if sim.phase == FbSim.Phase.GOAL: return goal_team == team and goal_t < 1.0
 	if sim.phase != FbSim.Phase.LIVE: near_goal = 0; return false
 	var by: int = sim.owner if sim.owner >= 0 else sim.last_touch; var ours := by >= 0 and sim.players[by].team == team
+	var goal := FbPitch.goal_x(team)
 	var shot: bool = not sim.shot.is_empty() and sim.players[sim.shot.by].team == team and sim.last_touch == sim.shot.by and sim.owner < 0 and sim.tick - int(sim.shot.tick) < 60
-	if shot or Vector2(bp.x - FbPitch.goal_x(team), bp.z).length() < (FbCamera.SHOOTS if ours else FbCamera.THEIRS): near_goal = sim.tick + 25
+	if not shot and ours: for p in sim.players: shot = shot or p.team == team and _aims(p) and p.pos.distance_to(FbPitch.flat(bp)) < 2.5          # the ball will be quicker than the picture, so it does not wait for the kick
+	var v := sim.ball.vel; var soon := bp + Vector3(v.x, 0, v.z).limit_length(20.0) * 0.5; var far_ := minf(Vector2(bp.x - goal, bp.z).length(), Vector2(soon.x - goal, soon.z).length())          # where the ball will be when the picture can be there: a pass or a quick run is faster than any circle round the goal
+	if shot or far_ < (FbCamera.SHOOTS if ours else FbCamera.THEIRS): near_goal = sim.tick + 25
+	cam.shot = shot; cam.counts = shot or ours and far_ < FbCamera.COUNTS
 	return sim.tick < near_goal

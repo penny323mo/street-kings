@@ -11,10 +11,13 @@ var won := {}                              # the results the card screen was ope
 func _s_world() -> void:
 	var W: Dictionary = SaveGame.data.world; var a := area(); head(Tx.s("menu.world")); var me: String = ctx if ctx is String else (W.me if W.me != "" else SaveGame.data.last.me)
 	char_view = CharView.new(Vector2(360, 560)); add(char_view, Vector2(a.position.x + 6, size.y - 580)); char_view.size = Vector2(360, 560); char_view.show_char(me)
-	var x := a.position.x + 390; var y := a.position.y + 84; var ppl := people(); var w := minf(a.end.x - x - 10.0, 860.0); var cw := w / 2.0; lab(Tx.s("world.who"), Vector2(x, y), 26, Kit.GOLD, Kit.bold); y += 46
+	var x := a.position.x + 390; var y := a.position.y + 84; var ppl := people(); var w := minf(a.end.x - x - 10.0, 860.0); var cw := w / 3.0; lab(Tx.s("world.who"), Vector2(x, y), 26, Kit.GOLD, Kit.bold); y += 46
 	for i in ppl.size():
-		var id: String = ppl[i].id; var began: bool = W.by.has(id); var b := btn(Roster.title(id), Vector2(x + (i % 2) * cw, y + (i / 2) * 76), func() -> void: go("world", id), Vector2(cw - 8, 68), Wx.s("city.%d" % Journey.city_rank(W.by[id])) + Tx.s("gap") + Tx.s("world.crowns", [Journey.crowns(W.by[id])]) if began else Tx.s("world.new")); b.fsize = 24; b.face = id; b.on = id == me; if b.on: first = b
-	y += ceili(ppl.size() / 2.0) * 76 + 14; lab(Tx.s("world.about"), Vector2(x + 6, y), 20, Kit.MIST, null, w - 20.0)
+		var id: String = ppl[i].id; var began: bool = W.by.has(id); var b := btn(Roster.title(id), Vector2(x + (i % 3) * cw, y + (i / 3) * 76), func() -> void: go("world", id), Vector2(cw - 8, 68), Wx.s("city.%d" % Journey.city_rank(W.by[id])) + Tx.s("gap") + Tx.s("world.crowns", [Journey.crowns(W.by[id])]) if began else Tx.s("world.new")); b.fsize = 24; b.face = id; b.on = id == me; if b.on: first = b
+	y += ceili(ppl.size() / 3.0) * 76 + 10; var d: Dictionary = W.by[me] if W.by.has(me) else Journey.fresh(me); var ids := PlaceStrip.places(); var foot := a.end.y - 94.0
+	lab(Tx.s("world.places", [ids.filter(func(i: String) -> bool: return Journey.is_open(d, i)).size(), ids.size()]), Vector2(x, y), 22, Kit.GOLD, Kit.bold); y += 38
+	var strip := PlaceStrip.new(); strip.d = d; strip.mouse_filter = MOUSE_FILTER_IGNORE; add(strip, Vector2(x, y)); strip.size = Vector2(w, minf(foot - y, 330.0))
+	var under := y + strip.size.y + 16.0; var tall := foot - under > 110.0; lab(Tx.s("world.about"), Vector2(x, under if tall else foot + 8.0), 20 if tall else 17, Kit.MIST, null, w if tall else a.end.x - 324.0 - x)
 	btn(Tx.s("world.go_on") if W.by.has(me) else Tx.s("world.start"), Vector2(a.end.x - 300, a.end.y - 78), main.open_map.bind(me), Vector2(300, 76), "", Kit.TEAL).fsize = 32
 
 func star_text(n: int) -> String: return "★".repeat(n) + "☆".repeat(3 - n)
@@ -132,7 +135,7 @@ func _s_pause() -> void:
 	if now != null:
 		now.size = Vector2(minf(size.x / 2 - 210.0 - area().position.x, 400.0), now.high()); add(now, Vector2(size.x / 2 - 200.0 - now.size.x, clampf(size.y / 2 - now.size.y * 0.5 - 20.0, area().position.y + 62.0, 400.0)))
 	if main.cfg.get("home", []).size() > 1 and main.fb == null:          # football has no such orders
-		lab(Tx.s("tactic"), Vector2(x, y - 40), 24, Kit.GOLD, Kit.bold); pick(Tx.s("tactic.off"), x, y, Tx.row("off.", range(3)), int(L.off), func(k: int) -> void: L.off = k; main.set_tactic(), 270); pick(Tx.s("tactic.def"), x, y + 60, Tx.row("def.", range(3)), int(L.def), func(k: int) -> void: L.def = k; main.set_tactic(), 270)
+		var pw := minf(area().end.x - x, 440.0); lab(Tx.s("tactic"), Vector2(x, y - 40), 24, Kit.GOLD, Kit.bold); choose(Tx.s("tactic.off"), x, y, Tx.row("off.", range(3)), int(L.off), func(k: int) -> void: L.off = k; main.set_tactic(), pw); choose(Tx.s("tactic.def"), x, y + 60, Tx.row("def.", range(3)), int(L.def), func(k: int) -> void: L.def = k; main.set_tactic(), pw)
 func back() -> void:
 	match current:
 		"stage": main.sound.play("ui_back", 0.6); go("career")

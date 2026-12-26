@@ -141,10 +141,13 @@ CR-056：[每個已建好的地點都可以走](change-requests/CR-056-FREE-ROAM
 - **走動的人和路過的車。** 塔石以外每個地點有兩三個人走固定的一圈，有的停下來看風景或等車；玩家擋路時他們繞過去，走近時望他一眼（`passers.gd`，路線是 `grounds.json` 的 `pass`）。有馬路的四個地點每 41 至 52 秒有一班車到站（`line`），對面線有電單車駛過（[CR-090](change-requests/CR-090-LIVING-PLACES.md)）。
 - **黑沙環的廣場。** 球場南邊有黑白波浪石仔路、風向玫瑰圖案、樹下長櫈、有人下棋的石枱、雪糕三輪車、太陽傘下的枱椅和一群白鴿。形狀寫在 `grounds.json` 的 `make`（`world_square.py`），坐着的人是 `sit`，白鴿的落腳點是 `birds`（[CR-090](change-requests/CR-090-LIVING-PLACES.md)）。
 - **西灣湖的牛雜檔。** 落車後左前方的樹下有木頭車、摺枱、燈泡和泊着的電單車（`world_corner.py`）。坐在那裏的人是球賽觀眾搬過去的（`grounds.json` 的 `guests`），地上的暖光是 `soft`（[CR-090](change-requests/CR-090-LIVING-PLACES.md)）。
+- **氹仔草地。** 孩子和爺爺放風箏，旁邊有野餐布和兩張長櫈。站在路旁的人用街坊的身體換衣服（`grounds.json` 的 `stand`），不用觀眾的，因為玩家會在兩米之內經過（[CR-090](change-requests/CR-090-LIVING-PLACES.md)）。
+- **氹仔的成都街。** 馬路對面有騎樓、店舖、山形牆、停車場外牆、斑馬線和泊着的車，圖書館有玻璃頂和升降機。形狀和店舖的圖由 `world_arcade.py` 生成，圖是氹仔自己的 `ground_taipa_shops.jpg`，照片來源見 [CR-090](change-requests/CR-090-LIVING-PLACES.md) LIVE-08。
 - **路旁的小樹。** 南岸、氹仔和觀音像海濱的小樹在自由模式換成圓的一種（`world_ground.py` 的 `young`，位置在 `grounds.json`）；球賽版的在載入時取走（[CR-090](change-requests/CR-090-LIVING-PLACES.md)）。
 - **氹仔的滑梯。** 遊樂場的欄杆有門，走到梯腳按「上滑梯」：爬上去、坐下、滑下來、站好，約七秒，沒有分數（`chute.gd`、`world_slide.py`，數字在 `grounds.json` 的 `slide`，[CR-090](change-requests/CR-090-LIVING-PLACES.md)）。
 - **搭車。** 在站前按一下，地圖以「去哪一站？」打開；選一個已開放的站，小巴士在地圖上駛過去，他在那邊落車，真巴士駛走。不超過 3 秒，任何按鍵或輕觸可跳過；「返回」便站回原來的站。巴士開走後他回頭望，鏡頭慢慢轉到看得見這個地點的方向（`spawn.bus` 的第四個數，[CR-090](change-requests/CR-090-LIVING-PLACES.md)），一碰畫面或一起步便停。松山沒有站：由樓梯間的綠色門出入，按鈕是「落樓搭巴士」。
-- **每個地點一張資料表**：`game/assets/world/grounds.json`。內容是範圍、到達的位置、站、三個人、場主、球、籠門，以及擋路的方和圓；`game/world/street.gd` 讀它來擋人和擋鏡頭，`tools/pipeline/world_ground.py` 讀同一張表來造形狀。加一個新地點：寫一張表，跑一次 `world_ground.py <地點>` 和 `world_cover.gd -- <地點>`，再跑下面的測試。
+- **每個地點一張資料表**：`game/assets/world/grounds.json`。內容是範圍、到達的位置、站、三個人、場主、球、籠門，以及擋路的方和圓；`game/world/street.gd` 讀它來擋人和擋鏡頭，`tools/pipeline/world_ground.py` 讀同一張表來造形狀。加一個新地點：寫一張表，跑一次 `world_ground.py <地點>` 和 `world_cover.gd -- <地點>`，再用 `world_tight.py` 壓縮寫出的檔案，然後跑下面的測試。
+- **壓縮是最後一步。** `world_tight.py <檔案>` 把 `.stg`、`.png` 和 `.bin` 重新壓縮，內容逐個數字比較，不變才寫入（[CR-090](change-requests/CR-090-LIVING-PLACES.md)）。
 - **重複的東西只造一次。** 樹、花槽、欄杆、柱和站在 `kit.stg`，以 MultiMesh 畫；巴士 `bus.stg` 和招牌 `ground_signs.jpg` 各地點共用。新檔案合計 0.35 MB；塔石途人除去球員鞋和衫腳的剩餘三角形後，省回 0.09 MB，淨增 0.26 MB。
 - **沒有東西斷在天空裏。** 地面、遠山、樓房和天台下面的街由遊戲開場時按資料表造出（`far_side.gd`，這部 Mac 每個地點 1–3 毫秒），不用下載，只多一次繪圖。湖和海的對岸也有山和樓。比賽鏡頭從來看不到的路緣和堤岸側面由 `world_ground.py` 補上（`step`、`quay`）。
 - **途人的背面。** 籃球場的途人，比賽鏡頭看不到的三角形早已刪去，由後面看衫腳、膊頭和頭髮有缺口。走動時缺口露出衣服的內面，不會看穿到天空（`Thin.INSIDE`）；真正補回背面要多下載幾百 KB，未做。

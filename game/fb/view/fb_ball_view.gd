@@ -4,7 +4,7 @@ extends MeshInstance3D
 const LOOKS := {                             # base, tint, mark, line; the ids are those of the unlockable balls of Career.BALLS, other ids are made from their two colours
 	"classic": ["fbf7ed", "f7cd57", "0f6b80", "12121f"]}
 ## The match camera is 10 to 19 m away, a ball of its true size is 11 of 390 pixels there. It is drawn bigger from far away, standing on the same spot; in close pictures (a foot at the ball, a goal shown again) it has its true size.
-const GROW := 1.40
+const GROW := 1.54
 const FROM_TO := Vector2(7.0, 12.0)          # m from the camera: true size up to here, all of GROW from there
 static func size_at(d: float) -> float: return FbPitch.R * lerpf(1.0, GROW, smoothstep(FROM_TO.x, FROM_TO.y, d))
 var through := MeshInstance3D.new()          # shows where it is while a body hides it

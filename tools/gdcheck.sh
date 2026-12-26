@@ -13,5 +13,6 @@ find "$PWD/game" "$PWD/tests" -name '*.gd' -not -path '*/.godot/*' | sed "s|^$PW
 [ "$(grep -c "^gdcheck: cannot be used: $tmp/planted/" "$log")" = 3 ] && grep -q "^gdcheck: $(grep -c . "$list") scripts read, " "$log" || { tail -5 "$log"; echo "gdcheck FAIL: it does not find planted mistakes, or did not read every script"; exit 1; }
 out=$(awk -v t="$tmp/planted/" '/Parse Error|Compile Error|SCRIPT ERROR/ {e = $0; if ((getline n) > 0 && index(n, t) == 0) print e "\n" n; next} /^gdcheck: cannot/ && index($0, t) == 0' "$log" | sort -u)
 d=$(python3 tools/dangling.py --self-test && find game tests -name '*.gd' -not -path '*/.godot/*' -print0 | xargs -0 python3 tools/dangling.py) || { echo "$d"; echo "gdcheck FAIL"; exit 1; }          # an else that hangs on the wrong if compiles without a word
+g=$(python3 tools/glyphs.py --self-test && python3 tools/glyphs.py) || { echo "$g"; echo "gdcheck FAIL"; exit 1; }          # alpha.26 and 27 went online with a character no font has
 [ -z "$out" ] && { echo "gdcheck PASS"; exit 0; }
 echo "$out"; echo "gdcheck FAIL"; exit 1

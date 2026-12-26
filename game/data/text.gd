@@ -49,6 +49,8 @@ const TABLE := {
 	"world.new": ["未開始", "Not started"],
 	"world.crowns": ["皇冠 {0}", "{0} crown|{0} crowns"],
 	"world.about": ["在地圖上走遍澳門的街場。贏了比賽，名聲上升，開放新地點；名聲夠高，場主就會應戰。\n每名角色的進度分開保存。", "Walk from court to court across Macau. Wins raise your name and open new places; with enough of it the king of the court accepts.\nEvery character keeps a journey of their own."],
+	"tip.stops": ["，：", ",:"],          # where a long lesson may be broken into two lines
+	"world.places": ["已開放的街場　{0}/{1}", "Courts open   {0}/{1}"],
 	"world.start": ["出發", "Set out"],
 	"world.go_on": ["繼續", "Continue"],
 	"world.rep": ["名聲", "Reputation"],
@@ -240,7 +242,7 @@ const TABLE := {
 	"bt.skill": ["對手貼身，按「{0}」過人", "A man on you: press {0} to beat him"],
 	"bt.ult": ["能量已滿，按「{0}」", "Energy is full: press {0}"],
 	"bt.dunk": ["按住「{0}」衝向籃框，近框按「{1}」", "Hold {0} to the rim, then press {1}"],
-	"bt.screen": ["按「{0}」，隊友會來替你擋人", "Press {0}: a mate blocks your man"],
+	"bt.screen": ["按「{0}」，隊友會來幫你擋人", "Press {0}: a mate blocks your man"],
 	"bt.fake": ["輕點一下「{0}」：假動作", "Tap {0} quickly: a fake"],
 	"bt.guard": ["按住「{0}」、放開方向：自動貼住對手", "Hold {0} with no stick: you shadow him"],
 	"bt.block": ["他起手投籃時，按「{0}」", "When he goes up to shoot, press {0}"],
