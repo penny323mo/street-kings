@@ -250,7 +250,7 @@ func _screens() -> void:
 				for kind: String in ["dunk", "and_one", "ankles", "assist"]: await open("clip", {"i": 2, "n": 3, "t": Replay.title({"k": kind, "win": true}), "name": Roster.title("mika")}, "clip " + kind + at)
 				for d: String in ["keys", "pad", "touch"]: main.input.device = d; main.cfg = Career.run_match({"streak": 88, "me": "lok", "mates": ["mika", "rocco"], "cards": [], "seed": 1}); await open("pause", null, "pause " + d + at)
 				main.input.device = "keys"; main.cfg = {}
-				for t: String in ["save.failed", "save.reset", "save.future", "save.backup", "code.unwritten", "code.asked", "wipe.kept", "chars.full"]: main.screens.go("none"); main.screens.toast(Tx.s(t)); await check("notice " + t + at, main.screens.top)
+				for t: String in ["save.failed", "save.reset", "save.future", "save.backup", "code.unwritten", "code.asked", "wipe.kept", "chars.none"]: main.screens.go("none"); main.screens.toast(Tx.s(t)); await check("notice " + t + at, main.screens.top)
 				main.screens.toast("")
 	main.screens.toast(""); Kit.side = -1.0
 

@@ -33,6 +33,7 @@ part fbjolt    "$G" --headless --path game -s ../tests/fb_jolt.gd
 part fbapart   "$G" --headless --path game -s ../tests/fb_apart.gd
 part fbseen    "$G" --headless --path game -s ../tests/fb_seen.gd
 part fbdrill   "$G" --headless --path game -s ../tests/fb_drill.gd
+part abilities "$G" --headless --path game -s ../tests/abilities.gd
 part streetpad "$G" --headless --path game -s ../tests/street_pad.gd
 part settings  "$G" --headless --path game -s ../tests/settings.gd
 part fbtips    "$G" --headless --path game -s ../tests/fb_tips.gd

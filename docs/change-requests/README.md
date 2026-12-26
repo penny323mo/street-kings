@@ -109,3 +109,4 @@ R1 原文保存在 commit `736e7ed`。以下同樣全部 **PROPOSED**。
 | CR-097 | [足球操作逐樣教](CR-097-ONE-THING-AT-A-TIME.md)（狀態：已實作，1.1.0-alpha.25，待 Owner 確認） | 足球比賽中的提示 | 強制的足球教學關卡：已有技巧訓練 | 足球存檔多一項 | `tests/fb_tips.gd` |
 | CR-098 | [看得見的設定](CR-098-SETTINGS-ONE-CAN-SEE.md)（狀態：已實作，1.1.0-alpha.25，待 Owner 確認） | 設定頁 | 可拖動的滑桿：手機易誤觸 | 1280 寬的畫面沒有位置放預覽 | `tests/settings.gd`、`tests/l10n.gd` |
 | CR-099 | [行街和比賽用同一套按鍵](CR-099-THE-SAME-THUMBS-IN-THE-STREET.md)（狀態：實作中，1.1.0-alpha.26） | 自由探索的觸控、練習的按鍵 | 保留兩種畫法：看似兩個遊戲 | 無 | `tests/street_pad.gd` |
+| CR-100 | [看得見的成長](CR-100-SEE-HOW-FAR-YOU-HAVE-COME.md)（狀態：實作中，1.1.0-alpha.26） | 兩種運動的能力頁、提示條 | 雷達圖：手機上太密 | 無 | `tests/abilities.gd` |

@@ -18,11 +18,15 @@ func _ready() -> void:
 	get_viewport().size_changed.connect(func() -> void: if current != "none": go(current, ctx))
 func toast(s: String, len := 3.2, col := Kit.INK) -> void: toast_l = {"t": 0.0, "s": s, "len": len, "col": col}
 func _draw_top() -> void:
-	if toast_l.t < toast_l.len and toast_l.s != "": var w := clampf(Kit.width(toast_l.s, 20) + 60.0, 560.0, size.x - 40.0); var r := Rect2(size.x / 2 - w / 2, size.y - 96, w, 48); Kit.panel(top, r, Color(toast_l.col, 0.94)); Kit.text(top, toast_l.s, r.get_center(), 20, Kit.MIST, null, 1, 0, Kit.INK, w - 40.0)
+	if toast_l.t >= toast_l.len or toast_l.s == "": return
+	var w := clampf(Kit.width(toast_l.s, 20) + 60.0, 320.0, size.x - 40.0); var in_: float = smoothstep(0.0, 0.14, toast_l.t) * (1.0 - smoothstep(toast_l.len - 0.2, toast_l.len, toast_l.t))
+	var r := Rect2(size.x / 2 - w / 2, size.y - 96 if current == "none" else lerpf(-60.0, Kit.safe(self).position.y + 8.0, in_), w, 48)          # over a page it comes in at the top, where nothing is chosen
+	Kit.panel(top, r, Color(toast_l.col, 0.96)); Kit.text(top, toast_l.s, r.get_center(), 20, Kit.MIST, null, 1, 0, Kit.INK, w - 40.0); if current != "none": Kit.frame(top, r, Kit.GOLD, 2.0)
 func _process(dt: float) -> void: toast_l.t += dt; title_t += dt; top.queue_redraw(); if current != "none": queue_redraw()
 
 func go(n: String, c: Variant = null) -> void:
 	if box: box.queue_free(); box = null
+	if n != current and toast_l.t > 0.1 and toast_l.len <= 3.2: toast_l.t = toast_l.len          # said about the page before
 	current = n; ctx = c; first = null; char_view = null; visible = true; queue_redraw()
 	if n == "none": return
 	size = get_viewport_rect().size; box = Control.new(); box.mouse_filter = MOUSE_FILTER_IGNORE; add_child(box); box.size = size

@@ -85,15 +85,12 @@ func _s_chars() -> void:
 	char_view = CharView.new(Vector2(330, 540)); add(char_view, Vector2(a.position.x + 6, size.y - 556)); char_view.size = Vector2(330, 540); char_view.show_char(who)
 	var ppl := people(); var cw := minf(136.0, (a.end.x - x) / ppl.size())
 	for i in ppl.size(): var c: Dictionary = ppl[i]; var b := btn(Roster.title(c.id), Vector2(x + i * cw, y), func() -> void: who = c.id; go("chars"), Vector2(cw - 6, 50)); b.face = c.id; b.fsize = 19; b.on = c.id == who; if b.on and sel < 0: first = b
-	lab(Tx.s("gap").join([Roster.title(who), "#%d" % d.num, Roster.tag(who)]), Vector2(x, y + 58), 24, Kit.GOLD, Kit.bold); lab(Tx.s("chars.points", [s.points, s.earned, Career.GROW_TOTAL]), Vector2(x, y + 92), 20); lab(Tx.s("ult.line", [Tx.s("ult." + d.ult), Tx.s("ult_d." + d.ult)]), Vector2(x, y + 123), 17, Kit.TEAL)
+	lab(Tx.s("gap").join([Roster.title(who), "#%d" % d.num, Roster.tag(who)]), Vector2(x, y + 58), 24, Kit.GOLD, Kit.bold); var gw := minf(a.end.x - x, 816.0); _signature(Tx.s("ult.line", [Tx.s("ult." + d.ult), Tx.s("ult_d." + d.ult)]), Vector2(x, y + 90), gw); add(GrowthLine.of(s.points, s.earned, Career.GROW_TOTAL, gw), Vector2(x, y + 130)); y += 14
 	for i in Career.GROW.size():
 		var g: String = Career.GROW[i]; var up := int(s.up.get(g, 0)); var p := Vector2(x + (i % 3) * 272, y + 156 + (i / 3) * 60)
-		var b := btn("%s %d" % [Tx.s("rate." + g), d[g]], p, _train.bind(i, g), Vector2(264, 54), Tx.s("plus", [up]) if up > 0 else "", Kit.TEAL if up > 0 else Kit.INK); b.fsize = 21
-		if i == sel: first = b
+		var b := _ability(AbilityButton.of(Tx.s("rate." + g), d[g], up, s.points, _train.bind(i, g)), p, Vector2(264, 54)); if i == sel: first = b; b.fresh = float(trained); trained = false
 	btn(Tx.s("chars.reset"), Vector2(x, y + 400), func() -> void: Career.reset(who); go("chars"), Vector2(180, 48)).fsize = 19
-	var ch := PackedStringArray()
-	for c in Roster.LIST: if c.id != who: ch.append("%s %d" % [Roster.title(c.id), Career.chem(who, c.id)])
-	lab(Tx.s("chars.chem"), Vector2(x + 196, y + 396), 17, Kit.GREY); lab(Tx.s("gap").join(ch), Vector2(x + 196, y + 420), 19)
+	var ids_ := Roster.LIST.map(func(c: Dictionary) -> String: return c.id).filter(func(c: String) -> bool: return c != who); add(BondRow.with(ids_, ids_.map(func(c: String) -> int: return Career.chem(who, c))), Vector2(x + 190, y + 399)); lab(Tx.s("chars.chem"), Vector2(x + 524, y + 402), 17, Kit.MIST, null, minf(a.end.x - x - 530.0, 300.0)); y += 14
 	var open := Career.BALLS.filter(func(b: Dictionary) -> bool: return Career.stars() >= b.need); var ids := open.map(func(b: Dictionary) -> String: return b.id)
 	pick(Tx.s("chars.ball"), x, y + 464, open.map(func(b: Dictionary) -> String: return Tx.s("ball." + b.id)), maxi(ids.find(SaveGame.data.settings.ball), 0), func(i: int) -> void: SaveGame.data.settings.ball = ids[i]; main.view.ball_skin(ids[i]); SaveGame.store(), 300)
 	btn(Tx.s("wear.title"), Vector2(x + 320, y + 464), func() -> void: go("wear"), Vector2(200, 50), "", Kit.TEAL).fsize = 21
@@ -142,9 +139,15 @@ func back() -> void:
 		"challenges", "career", "htc", "chars", "world": main.sound.play("ui_back", 0.6); go("menu")
 		_: super()
 func _train(i: int, key: String) -> void:
-	sel = i
-	if Career.train(who, key): go("chars")
-	else: toast(Tx.s("chars.full"))
+	sel = i; var s := Career.sheet(who)
+	if Career.train(who, key): trained = true; main.sound.play("perfect", 0.5); go("chars")
+	else: toast(Tx.s("chars.none") if s.points <= 0 else Tx.s("chars.top", [Tx.s("rate." + key)]))
+var trained := false                       # the page is made again because something has just been trained
+func _ability(b: AbilityButton, at: Vector2, sz: Vector2) -> AbilityButton: b.custom_minimum_size = sz; add(b, at); b.size = sz; b.focus_entered.connect(func() -> void: main.sound.play("ui", 0.25)); return b
+## The signature move with its star, on a plate of its own.
+func _signature(t: String, at: Vector2, w: float) -> void:
+	var c := Control.new(); c.mouse_filter = MOUSE_FILTER_IGNORE; add(c, at); var tw := minf(Kit.width(t, 17, Kit.body) + 58.0, w)
+	c.draw.connect(func() -> void: Kit.panel(c, Rect2(0, 0, tw, 32), Color(Kit.INK, 0.9)); Kit.panel(c, Rect2(0, 0, 34, 32), Kit.RED); Glyph.star(c, Vector2(17, 16), 10.0, Kit.GOLD); Kit.text(c, t, Vector2(46, 16), 17, Kit.MIST, Kit.body, 0, 0, Kit.INK, tw - 58.0))
 
 # ---------------------------------------------------------------- keyboard
 const ACTIONS := ["up", "down", "left", "right", "shoot", "pass", "lob", "bounce", "sprint", "guard", "call", "pop", "skill", "ult", "k_up", "k_down", "k_left", "k_right"]
