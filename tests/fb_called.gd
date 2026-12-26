@@ -67,8 +67,8 @@ func _saves() -> void:
 	ok(FbCareer.mend({"totals": {"games": 4}}, ["lok"]).called == {}, "A5 a file from before this opens"); var m := FbCareer.mend({"totals": {"games": 4}, "drill": {"keep": 2}, "called": {"quick": 3, "nobody": 2, "chase": 9, "tie": "x", "gate": 1}}, ["lok"])
 	ok(m.called == {"quick": 3, "gate": 1} and m.totals.games == 4 and m.drill == {"keep": 2}, "A5 only what is broken goes", str(m.called)); ok(FbCareer.mend({"totals": {}, "called": [1]}, ["lok"]).called == {}, "A5 and nothing of the wrong kind stays")
 
-## What these numbers have to be was taken from the version before (rel. alpha.20), five matches of three against three: every place and the ball at every tick.
-const BEFORE := [1879394210, 3262958077, 4183141868, 4115169027, 3953109198]
+## What these numbers have to be was computed on code without CR-083, five matches of three against three: every place and the ball at every tick. Taken from alpha.20 first (1879394210, 3262958077, 4183141868, 4115169027, 3953109198; passed); since levels 2 and 3 are weaker on purpose (CR-072 part 4), from 4e7977e, which has those levels and nothing of CR-083.
+const BEFORE := [3989401344, 1411843570, 773941296, 2335277276, 2056149548]
 func _as_before() -> void:
 	var L := Roster.LIST; var got := []
 	for k in 5:
