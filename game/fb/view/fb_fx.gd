@@ -2,7 +2,7 @@ class_name FbFx
 extends Fx
 ## What football looks like at the moment it happens (FB-CAM-01). The same pieces as in basketball (Pop, ribbon, focus lines), other events.
 const FLOOR_DUST := Color(0.92, 0.88, 0.80, 0.62)
-const HARD := 0.55                           # power from which a shot leaves a ribbon
+const HARD := 0.30                           # power from which a shot leaves a ribbon; most shots of a match have half of the bar (CR-086)
 var slide_t := 0.0
 func dust(at: Vector3, n: int, speed: float, size: float, dir := Vector3.ZERO) -> void:          # the football grounds are none of the three courts Fx knows
 	if not on: return
@@ -17,7 +17,8 @@ func play(e: Dictionary, sim: FbSim, b: Vector3, chars: Array) -> void:
 		"PASS": dust(b, 2, 0.8, 0.10, to * 0.5); if sp > 9.0: _kick(b, to, 0.25)
 		"SHOT":
 			var p := clampf(sp / 26.0, 0.0, 1.0) if not e.has("power") else float(e.power); _kick(b, to, p); dust(Vector3(b.x, 0, b.z), 3 + int(p * 5.0), 1.0 + p * 1.6, 0.13 + p * 0.10, to * 0.6); var bent := absf(sim.ball.spin.y) > 18.0
-			if p > HARD or bent: ribbon(Color(1.0, 0.93, 0.66, 0.62) if not bent else Color(0.55, 0.95, 1.0, 0.62), 0.075, 14, 1.2)
+			if p > HARD or bent: ribbon(Color(1.0, 0.93, 0.66, 0.62) if not bent else Color(0.55, 0.95, 1.0, 0.62), lerpf(0.075, 0.17, p), 14 + int(p * 7.0), 1.2)
+			if p > 0.5: bang(b - to * 0.08, 0.26 + 0.36 * p, Color(1.0, 0.94, 0.66), 0.16); ring(Vector3(b.x, 0.03, b.z), Color(1, 1, 1, 0.75), 0.45 + 0.85 * p)          # the crack of it, big enough for the match camera
 			if p > 0.8: lines_to(b, 0.35, 0.22)
 		"TRAP": ring(Vector3(b.x, 0.03, b.z), Color(1, 1, 1, 0.55), 0.5); tr_left = 0.0
 		"TACKLE", "SLIDE", "STEAL": if e.get("ok", e.type == "STEAL"): burst(b, Color.WHITE, 8, 2.6, 0.06, 0.5, 0.35); dust(b, 5, 1.6, 0.17)

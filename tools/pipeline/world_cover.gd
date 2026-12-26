@@ -4,7 +4,7 @@ extends SceneTree
 const REACH := 5.4                         # m from where he can stand: further off the camera never is
 const STILL := [0, 1, 2, 3, 9]             # what live.gdshader leaves about where its points say: trees, cloth, lanterns, flags. Cars, birds and leaves are somewhere else
 ## Drawn, but no cover: the sky, what lies flat on the floor, wire, nets and glass, little lights, puffs and rings, the ball.
-const OPEN := ["sky", "fb_sky", "ground", "fb_floor", "net", "fb_net", "fence", "fb_wire", "glass", "digits", "glowing", "pop", "fb_mark", "ball", "crowd", "fb_crowd", "drip", "water", "fb_water", "sea", "fb_halo", "ghost"]
+const OPEN := ["sky", "fb_sky", "ground", "fb_floor", "net", "fb_net", "fence", "fb_wire", "glass", "digits", "glowing", "pop", "fb_mark", "ball", "fb_ball_through", "crowd", "fb_crowd", "drip", "water", "fb_water", "sea", "fb_halo", "ghost"]
 func _init() -> void: _go.call_deferred()
 func _go() -> void:
 	SaveGame.path = "user://world_cover.json"; SaveGame.load_all(); var only := OS.get_cmdline_user_args()
@@ -23,7 +23,7 @@ static func faces(e: Explore, odd := []) -> PackedVector3Array:
 	var signs := e.peep.signs.map(func(q: Array) -> Node: return q[0])
 	for n: Node in e.find_children("*", "GeometryInstance3D", true, false):
 		var g := n as GeometryInstance3D; var up := n; var body := false; while up != null and up != e: body = body or up is CharModel or up is Pigeons or up is CageBall or up is StreetBus; up = up.get_parent()
-		if body or not g.visible or n in far or n.get_parent() != null and n.get_parent() is Node3D and not (n.get_parent() as Node3D).is_visible_in_tree(): continue
+		if body or not g.visible or n.has_meta("moves") or n in far or n.get_parent() != null and n.get_parent() is Node3D and not (n.get_parent() as Node3D).is_visible_in_tree(): continue
 		var mesh: Mesh = null; var L: Array[Transform3D] = []
 		if g is MeshInstance3D: mesh = (g as MeshInstance3D).mesh; L = [g.global_transform]
 		elif g is MultiMeshInstance3D: var mm := (g as MultiMeshInstance3D).multimesh; mesh = mm.mesh if mm != null else null; for t: Transform3D in g.get_meta("at", []): L.append(g.global_transform * t)

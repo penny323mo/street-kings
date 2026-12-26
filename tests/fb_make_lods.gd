@@ -19,8 +19,8 @@ static func _near(l: Array[PackedInt32Array], aim: float) -> PackedInt32Array:
 	return best
 func _initialize() -> void:
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path("res://fb/view/lod")); var bad := 0
-	for d: Dictionary in Roster.LIST:
-		var c := CharModel.new().build(d.id); var m: ArrayMesh = c.mesh.mesh; var out := {"id": c.head.id, "key": FbLod.key(m), "main": [], "shade": [], "main_v": [], "shade_v": []}; var n := [0, 0, 0]; var nv := [0, 0, 0]
+	for d: Dictionary in Roster.LIST + Roster.LIST.map(func(x: Dictionary) -> Dictionary: return {"id": x.id, "fb": true}):          # in the clothes of both sports (CR-088)
+		var c := CharModel.new().build(d.id, true, d.has("fb")); var m: ArrayMesh = c.mesh.mesh; var out := {"id": c.body, "key": FbLod.key(m), "main": [], "shade": [], "main_v": [], "shade_v": []}; var n := [0, 0, 0]; var nv := [0, 0, 0]
 		for s in m.get_surface_count():
 			var a := m.surface_get_arrays(s); var full: PackedInt32Array = a[Mesh.ARRAY_INDEX]; 
 			var whole := _lods(a, full); var top := PackedInt32Array(); var rest := PackedInt32Array()          # hair lies a few millimetres over the scalp: fewer triangles there and the skin shows through it, so the head keeps all of them
@@ -36,7 +36,7 @@ func _initialize() -> void:
 					idx.append(new_i[i])
 				var k: String = ["main", "shade"][w]; out[k].append(idx); out[k + "_v"].append(keep); n[w + 1] += best.size() / 3; nv[w + 1] += keep.size()
 			n[0] += full.size() / 3; nv[0] += (a[Mesh.ARRAY_VERTEX] as PackedVector3Array).size()
-		var f := FileAccess.open_compressed("res://fb/view/lod/%s.bin" % c.head.id, FileAccess.WRITE, FileAccess.COMPRESSION_ZSTD); f.store_var(out); f.close(); print("%s  %d triangles -> %d in a match, %d for the shadow, %d kB" % [c.head.id, n[0], n[1], n[2], FileAccess.get_file_as_bytes("res://fb/view/lod/%s.bin" % c.head.id).size() / 1024]); print("   vertices %s" % [nv])
+		var f := FileAccess.open_compressed("res://fb/view/lod/%s.bin" % c.body, FileAccess.WRITE, FileAccess.COMPRESSION_ZSTD); f.store_var(out); f.close(); print("%s  %d triangles -> %d in a match, %d for the shadow, %d kB" % [c.body, n[0], n[1], n[2], FileAccess.get_file_as_bytes("res://fb/view/lod/%s.bin" % c.body).size() / 1024]); print("   vertices %s" % [nv])
 		if n[1] > n[0] * 0.7: bad += 1
 		c.free()
 	quit(1 if bad else 0)

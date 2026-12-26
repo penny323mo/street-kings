@@ -10,6 +10,7 @@ var tuck := Vector3.ZERO                   # how far the ball is moved out of th
 var marks := FbMarks.new()                # the ring in the colour of the team under each team-mate, as in football (CR-076)
 var ball := MeshInstance3D.new()
 var ball_shadow: MeshInstance3D
+var ball_through := MeshInstance3D.new()   # shows where it is while a body hides it
 var hoop := Hoop.new()
 var fx := Fx.new()
 var cam := Camera3D.new()
@@ -23,23 +24,51 @@ func lean_in(k: float) -> void:
 	if run.sim.free: return                  # play goes on there: the camera stays with the player
 	if punch_t > 0.5 or k > punch: punch = k; punch_t = 0.0
 const CLOSE := 2                         # render layer of ring, net, ball and sparks: all the close-up shows
-var close := SubViewport.new()           # the net close-up, drawn by the HUD for a second after a basket
+const CLOSE_MAN := 8                      # render layer the scorer is put on while the close-up shows him, so that nobody stands before him (CR-087 FS-06)
+var close := SubViewport.new()           # the close-up, drawn by the HUD for a second after a basket: the ball in the net, then the one who made it
+var close_cam := Camera3D.new()
 var close_t := 9.0
-const CLOSE_LEN := 1.2
+const CLOSE_LEN := 1.45
+const CLOSE_NET := 0.34                   # s of it that show the net; a dunk begins with the man, the ring is in his picture
 var close_k := ""
+var close_who := -1
+var close_at := Vector3.ZERO              # his head as the close-up follows it
+var close_yaw := 0.0
 func _close_up() -> void:
 	close.size = Vector2i(560, 500); close.transparent_bg = true; close.msaa_3d = Viewport.MSAA_4X; close.render_target_update_mode = SubViewport.UPDATE_DISABLED; add_child(close)
-	var c := Camera3D.new(); c.cull_mask = CLOSE; c.fov = 21.0; c.near = 0.1; c.far = 12.0; var en := Environment.new(); en.background_mode = Environment.BG_CLEAR_COLOR; en.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR; en.ambient_light_color = Color.WHITE; en.ambient_light_energy = 0.75; c.environment = en
-	close.add_child(c); c.current = true; c.look_at_from_position(Vector3(0.75, 2.62, 2.75), Vector3(0, 2.86, 0))
+	var c := close_cam; c.cull_mask = CLOSE; c.fov = 21.0; c.near = 0.1; c.far = 12.0; var en := Environment.new(); en.background_mode = Environment.BG_CLEAR_COLOR; en.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR; en.ambient_light_color = Color.WHITE; en.ambient_light_energy = 0.75; c.environment = en
+	close.add_child(c); c.current = true; _net_shot()
 	ball.layers |= CLOSE; fx.trail.layers |= CLOSE; for q: Node in hoop.rim_node.get_children() + [hoop.net]: if q is MeshInstance3D: q.layers |= CLOSE
 var warming := 12                          # frames in which everything a basket needs is drawn once, unseen, so that the first one does not stutter
 func _warm() -> void:
 	var at := Vector3(0, Court.HOOP_Y - 0.2, 0); close.render_target_update_mode = SubViewport.UPDATE_ALWAYS; fx.warm(at)
 	var speck := MeshInstance3D.new(); speck.mesh = ball.mesh; speck.material_override = ball.material_override; speck.layers = CLOSE; speck.scale = Vector3.ONE * 0.01; add_child(speck); speck.position = at   # the ball as the close-up draws it, one millimetre wide
 	get_tree().create_timer(0.5, false).timeout.connect(speck.queue_free)
-func show_close(k: String) -> void:
+func _net_shot() -> void: close_cam.cull_mask = CLOSE; close_cam.fov = 21.0; close_cam.look_at_from_position(Vector3(0.75, 2.62, 2.75), Vector3(0, 2.86, 0))
+func show_close(k: String, who := -1) -> void:
 	if not fx.on or not cine.is_empty(): return
-	close_k = k; close_t = 0.0; close.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	_leave(); close_k = k; close_t = 0.0; close_who = who; close.render_target_update_mode = SubViewport.UPDATE_ALWAYS; _net_shot()
+	if k == "dunk": _to_man()
+## True while the close-up shows him.
+func close_man() -> bool: return close_who >= 0 and close_cam.cull_mask & CLOSE_MAN != 0
+func _on_layer(c: CharModel, on: bool) -> void:
+	for q: Node in c.skel.get_children(): if q is MeshInstance3D and (q as MeshInstance3D).cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY: q.layers = q.layers | CLOSE_MAN if on else q.layers & ~CLOSE_MAN
+func _to_man() -> void:
+	if close_who < 0: return
+	var w := chars[close_who]; _on_layer(w, true); close_at = _head(w); close_yaw = w.rotation.y; close_cam.cull_mask = CLOSE_MAN | (CLOSE if close_k == "dunk" else 0); close_cam.fov = 30.0
+func _leave() -> void:
+	if close_who >= 0: _on_layer(chars[close_who], false)
+	close_who = -1
+func _head(w: CharModel) -> Vector3: return w.skel.global_transform * w.skel.get_bone_global_pose(w.skel.find_bone("head")).origin
+## From the waist up, a little from below and from the side; it follows him softly, so that he moves in the picture and does not stand still in it.
+func _close_step(dt: float) -> void:
+	if close_who < 0: return
+	if close_t >= CLOSE_LEN: _leave(); return
+	if not close_man():
+		if close_t < CLOSE_NET: return
+		_to_man()
+	var w := chars[close_who]; var to := _head(w); close_at = Vector3(lerpf(close_at.x, to.x, 1.0 - exp(-dt * 9.0)), lerpf(close_at.y, to.y, 1.0 - exp(-dt * 20.0)), lerpf(close_at.z, to.z, 1.0 - exp(-dt * 9.0))); close_yaw = lerp_angle(close_yaw, w.rotation.y, 1.0 - exp(-dt * 3.0)); var f := close_yaw + FACE_SIDE; var d := lerpf(2.55, 1.95, smoothstep(0.0, CLOSE_LEN, close_t)) + (0.5 if close_k == "dunk" else 0.0)
+	close_cam.look_at_from_position(close_at + Vector3(sin(f) * d, -0.36, cos(f) * d), close_at + Vector3(0, -0.04, 0))
 var ghosts := Ghosts.new()
 var show_ult := UltShow.new()
 var path := BallPath.new()                 # shows a free ball going round bodies
@@ -76,15 +105,23 @@ func setup(r: MatchRunner) -> void:
 		var b := blob(0.42); add_child(b); rings.append(b)
 	CharModel.dress_teams(chars, r.sim.players, r.human)
 	var s := SphereMesh.new(); s.radius = Court.R; s.height = Court.R * 2; s.radial_segments = 24; s.rings = 12; ball.mesh = s
-	var m := ShaderMaterial.new(); m.shader = preload("res://shaders/ball.gdshader"); ball.material_override = m; add_child(ball)
+	_ball_look(); add_child(ball)
 	ball_shadow = blob(0.20, 0.55); add_child(ball_shadow)
 	if r.sim.contest: racks = RackView.new(); add_child(racks); racks.setup(r, ball)
 	cam.fov = FOV; cam.near = 0.1; cam.far = 160; add_child(cam); cam.current = true
 	_close_up(); _warm(); auto.chars = chars; add_child(auto); auto.extras.call_deferred()
 	run.happened.connect(_event)
 
+## The ball is found at a glance (CR-087 FS-04): a dark line and a pale one round it, on any floor; a little bigger from far away; and a disc in its colour where a body hides it.
+const BALL_GROW := 1.22; const BALL_FROM_TO := Vector2(5.5, 10.0)
+func _ball_look() -> void:
+	var m := ShaderMaterial.new(); m.shader = preload("res://shaders/ball.gdshader"); var dark := ShaderMaterial.new(); dark.shader = preload("res://fb/view/fb_ball_line.gdshader"); var pale := dark.duplicate() as ShaderMaterial
+	m.next_pass = dark; dark.next_pass = pale; pale.set_shader_parameter("col", Color("fff3d6")); pale.set_shader_parameter("wide", 2.3); ball.material_override = m
+	var t := ShaderMaterial.new(); t.shader = preload("res://fb/view/fb_ball_through.gdshader"); t.render_priority = 2; t.set_shader_parameter("gap", 0.22); var q := QuadMesh.new(); q.size = Vector2(0.5, 0.5); ball_through.mesh = q; ball_through.material_override = t; ball_through.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; ball.add_child(ball_through)
+	for x: ShaderMaterial in [m, dark, pale, t]: x.set_shader_parameter("grow", BALL_GROW); x.set_shader_parameter("from_to", BALL_FROM_TO); x.set_shader_parameter("radius", Court.R)
+	t.set_shader_parameter("edge", Color("fff3d6")); t.set_shader_parameter("inside", 0.80); t.set_shader_parameter("fill", Color("db4d12").lightened(0.12))
 func ball_skin(id: String) -> void:
-	for b: Dictionary in Career.BALLS: if b.id == id: var m: ShaderMaterial = ball.material_override; m.set_shader_parameter("base", Color(b.a)); m.set_shader_parameter("line", Color(b.b)); if racks: racks.wear(Color(b.a), Color(b.b))
+	for b: Dictionary in Career.BALLS: if b.id == id: var m: ShaderMaterial = ball.material_override; m.set_shader_parameter("base", Color(b.a)); m.set_shader_parameter("line", Color(b.b)); ball_through.material_override.set_shader_parameter("fill", Color(b.a).lightened(0.12)); if racks: racks.wear(Color(b.a), Color(b.b))
 
 func _event(e: Dictionary) -> void:
 	if e.type == "ULT": fx.lens = chars[e.who].rotation.y + FACE_SIDE
@@ -105,7 +142,7 @@ func _event(e: Dictionary) -> void:
 			var team: int = e.team; hoop.light(Kit.TEAL if team == 0 else Kit.RED)
 			if not e.has("loose"):
 				var v := run.sim.ball.vel; var lay: bool = e.kind == PlayerSim.Act.LAYUP; hoop.splash("layup" if lay else (("three" if Hype.is_three(e) else "swish") if e.swish else "rim"), Vector3(v.x, 0, v.z) * 0.35)
-				lean_in(0.4 if lay else 0.6); show_close("layup" if lay else (("three" if Hype.is_three(e) else "swish") if e.swish else "rim"))
+				lean_in(0.4 if lay else 0.6); show_close("dunk" if e.kind == PlayerSim.Act.DUNK else "layup" if lay else (("three" if Hype.is_three(e) else "swish") if e.swish else "rim"), e.who); anims[e.who].rejoice()
 			else: hoop.splash("rim")
 			for i in chars.size():
 				chars[i].expression(1 if run.sim.players[i].team == team else 2)
@@ -161,9 +198,11 @@ func _process(dt: float) -> void:
 	ball_shadow.position = Vector3(bp.x, 0.014, bp.z); ball_shadow.scale = Vector3.ONE * clampf(1.25 - bp.y * 0.22, 0.45, 1.2)
 	var near := [bp, v if sim.owner < 0 else Vector3.ZERO]; if racks: near = racks.step(a, dt, bp, near[1]); ball_shadow.visible = ball.visible
 	hoop.step(near[0], near[1], dt); hoop.show_time(sim.shot_clock, sim.use_shot_clock, sim.clock, dt)
-	_camera(bp, dt); for i in lods.size(): lods[i].step(cam.position.distance_to(chars[i].position + Vector3.UP))
-	aura_t += dt; close_t += dt
+	aura_t += dt; close_t += dt; _close_step(dt)
+	_camera(bp, dt); for i in lods.size(): lods[i].step(2.5 if i == close_who and close_man() else cam.position.distance_to(chars[i].position + Vector3.UP))
 	warming -= 1
+	if warming == 6 and close_who < 0: close_who = 0; close_k = "warm"; close_t = 0.0; _to_man(); _close_step(0.0)          # a man is drawn there once as well, unseen
+	elif warming == 1 and close_k == "warm": _leave(); _net_shot(); close_t = 9.0; close_k = ""
 	if close_t > CLOSE_LEN and warming <= 0 and close.render_target_update_mode != SubViewport.UPDATE_DISABLED: close.render_target_update_mode = SubViewport.UPDATE_DISABLED
 	if aura_t > 0.035:
 		aura_t = 0.0
@@ -178,6 +217,40 @@ static func feet_back(z: float, want: Vector3, lk: Vector3) -> float:
 	var d := 0.0
 	for _i in 4: d = maxf(d, z + want.y / tan(minf(atan((want.y - lk.y) / maxf(want.z - lk.z + d * 0.45, 1.0)) + deg_to_rad(FOV * 0.5), 1.4)) - want.z)
 	return d
+## The picture of a player (CR-087 FS-03): as near as it can be with everything he needs in it. Below: the shoes of whoever counts. Above: the top of the board, just under the score, and the ball in the air. What is left over goes to the floor, not to the houses.
+## Gives {where the camera stands in x and z, how far down it looks}. must: they never leave it. mates: they stay in it as long as that costs less than CAM_ROOM metres. The camera steps aside before it steps back.
+const CAM_EYE := 3.6; const CAM_NEAR := 6.6; const CAM_ROOM := 3.2; const CAM_TOP := 0.135; const CAM_LOW := 0.965; const CAM_SIDE := 0.76; const CAM_PACE := 4.4
+static func frame(x: float, me: Vector3, must: Array[Vector3], mates: Array[Vector3], ball_: Vector3, asp: float, side := 0.0) -> Vector3:
+	var t := tan(deg_to_rad(FOV * 0.5)); var k := t * asp; var z := me.z + CAM_NEAR * clampf(1.9 / asp, 0.95, 1.2); var hard := Vector2(-INF, INF); var soft := hard
+	for q in must: hard = Vector2(maxf(hard.x, q.x + k * CAM_SIDE * q.z), minf(hard.y, q.x - k * CAM_SIDE * q.z))
+	soft = Vector2(hard.x, hard.y); for q in mates: soft = Vector2(maxf(soft.x, q.x + k * CAM_SIDE * (q.z + 0.5)), minf(soft.y, q.x - k * CAM_SIDE * (q.z + 0.5)))
+	z = maxf(z, (hard.x - hard.y) / (2.0 * k * CAM_SIDE)); var fit := Vector2.ZERO
+	fit = _tilt(z, must, ball_, t)
+	if fit.x > fit.y:          # both cannot be seen from here: back, just as far as it takes
+		var a := z; var b := z + 8.0
+		for i in 8:
+			z = (a + b) * 0.5; fit = _tilt(z, must, ball_, t)
+			if fit.x > fit.y: a = z
+			else: b = z
+		z = b; fit = _tilt(z, must, ball_, t)
+	var far := maxf(z, (soft.x - soft.y) / (2.0 * k * CAM_SIDE)); var under := atan(0.93 * t)
+	for q in mates: far = maxf(far, q.z + (CAM_EYE - 1.0) / tan(maxf(fit.y + under, 0.3)))
+	if far > z: z = minf(far, z + CAM_ROOM); fit = _tilt(z, must, ball_, t)
+	var w := k * CAM_SIDE * z; x = clampf(x, minf(soft.x - w, soft.y + w), maxf(soft.x - w, soft.y + w)); x = clampf(x, hard.x - w, maxf(hard.x - w, hard.y + w))
+	if side != 0.0:          # the ball beside the buttons: over to that side, so that no thumb covers it (CR-029 C1), and back a little if the own player would leave the picture on the other
+		for i in 4:
+			var low := smoothstep(-0.12, -0.03, atan2(CAM_EYE - ball_.y, maxf(z - ball_.z, 0.5)) - lerpf(fit.x, maxf(fit.x, fit.y), 0.85)); var past := (ball_.x - x) * side - lerpf(0.92, 0.50, low) * k * (z - ball_.z)
+			if past > 0.0: x += past * side
+			var edge := (me.x - x) * -side - 0.86 * k * (z - me.z); if edge <= 0.0: break
+			z += edge / k * 0.72; fit = _tilt(z, must, ball_, t)
+	var down := lerpf(fit.x, fit.y, 0.85); for q in mates: if z - q.z > 1.0: down = maxf(down, atan2(CAM_EYE - 1.0, z - q.z) - under)          # at least from the chest up
+	return Vector3(x, z, clampf(down, fit.x, maxf(fit.x, fit.y)))
+## The least and the most the camera may look down from there.
+static func _tilt(z: float, must: Array[Vector3], ball_: Vector3, t: float) -> Vector2:
+	var low := 0.0
+	for q in must: low = maxf(low, atan2(CAM_EYE, maxf(z - q.z - 0.35, 0.5)))
+	var most := atan2(CAM_EYE - Court.BOARD_Y1, z - Court.BOARD_Z) + atan((1.0 - 2.0 * CAM_TOP) * t); most = minf(most, atan2(CAM_EYE - ball_.y - 0.2, maxf(z - ball_.z, 1.0)) + atan(0.94 * t))
+	return Vector2(low - atan((2.0 * CAM_LOW - 1.0) * t), most)
 func _camera(bp: Vector3, dt: float) -> void:
 	var sim := run.sim
 	shake *= exp(-dt * 6.0); if run.hold <= 0: punch_t += dt
@@ -204,18 +277,21 @@ func _camera(bp: Vector3, dt: float) -> void:
 		var ps := cam.get_viewport().get_visible_rect().size if cam.is_inside_tree() else Vector2(1280, 720); var asp := ps.x / maxf(ps.y, 1.0)
 		var back := 8.6 * clampf(1.9 / asp, 0.92, 1.9)
 		var want := Vector3(fx_ * 0.70, 4.6, fz * 0.80 + back + 0.95); var lk := Vector3(fx_ * 0.84, 1.40, fz * 0.62 - 0.4)
+		if run.human >= 0 and not racks:
+			want = Vector3(me.x * 0.52 + bp.x * 0.20, CAM_EYE, me.z + CAM_NEAR); lk = Vector3(me.x * 0.58 + bp.x * 0.24, 0, 0)
 		if run.human >= 0:                                     # neither my shoes nor the man with the ball leave the picture
 			var wide_ := tan(deg_to_rad(FOV * 0.5)) * asp; var past := (bp.x - want.x) * thumb / maxf((want.z - bp.z) * wide_, 0.1) - 0.34          # the ball low on the side of the buttons: the camera steps over so that no thumb covers it (CR-029 C1)
-			if past > 0.0 and bp.z > lk.z - 1.0: var by := minf(past * (want.z - bp.z) * wide_, 3.4) * thumb; want.x += by; lk.x += by
+			if racks and past > 0.0 and bp.z > lk.z - 1.0: var by := minf(past * (want.z - bp.z) * wide_, 3.4) * thumb; want.x += by; lk.x += by
 			var seen: Array[Vector3] = [me]; seen.append(Vector3(clampf(bp.x, -8.0, 8.0), 0, minf(bp.z, 11.0))); if sim.owner >= 0: seen.append(chars[sim.owner].position)          # he stands behind the ball he bounces
-			for q in seen: want.z = maxf(want.z, q.z + absf(q.x - want.x) / (tan(deg_to_rad(FOV * 0.5)) * asp * 0.74))
-			var more := feet_back(maxf(me.z, maxf(seen[1].z, seen[-1].z)) + 0.75, want, lk); lk.z += more * 0.55; want.z += more
-			var wide := want.z                                 # the men I can pass to stay in it as well, as long as that does not make everybody small (CR-024)
-			for i in chars.size():
-				if sim.free or i == run.human or sim.players[i].team != sim.players[run.human].team: continue
-				var q := chars[i].position; wide = maxf(wide, maxf(q.z + absf(q.x - want.x) / (tan(deg_to_rad(FOV * 0.5)) * asp * 0.88), want.z + feet_back(q.z + 0.35, want, lk)))
-			more = minf(wide - want.z, 2.6); lk.z += more * 0.55; want.z += more
-		var was := cam_pos.z; cam_pos = cam_pos.lerp(want, 1.0 - exp(-dt * 3.4)); cam_look = cam_look.lerp(lk, 1.0 - exp(-dt * 4.2)); if want.z > was: cam_pos.z = lerpf(was, want.z, 1.0 - exp(-dt * 6.5))          # quicker back than forward: feet first
+			var next := sim.receiver() if sim.owner < 0 else -1; if next >= 0: seen.append(chars[next].position)          # a pass on its way: the picture is ready for him before he has it (CR-087)
+			if not racks:
+				var mates: Array[Vector3] = []
+				for i in chars.size(): if not sim.free and i != run.human and sim.players[i].team == sim.players[run.human].team: mates.append(chars[i].position)
+				var f := frame(want.x, me, seen, mates, bp, asp, thumb); lk = Vector3(f.x + (lk.x - want.x) * 0.5, CAM_EYE - sin(f.z) * 10.0, f.y - cos(f.z) * 10.0); want = Vector3(f.x, CAM_EYE, f.y)
+			else:                                          # a shooting contest: he and his five balls, as before
+				for q in seen: want.z = maxf(want.z, q.z + absf(q.x - want.x) / (tan(deg_to_rad(FOV * 0.5)) * asp * 0.74))
+				var more := feet_back(maxf(me.z, maxf(seen[1].z, seen[-1].z)) + 0.75, want, lk); lk.z += more * 0.55; want.z += more
+		var was := cam_pos.z; cam_pos = cam_pos.lerp(want, 1.0 - exp(-dt * CAM_PACE)); cam_look = cam_look.lerp(lk, 1.0 - exp(-dt * (CAM_PACE + 0.8))); if want.z > was: cam_pos.z = lerpf(was, want.z, 1.0 - exp(-dt * 6.5))          # quicker back than forward: feet first
 	if focus >= 0 and cine.is_empty():                       # cut to the face, low and close; the match camera has not moved
 		var w := chars[focus]; var f := w.rotation.y + FACE_SIDE; var c := w.skel.global_transform * w.skel.get_bone_global_pose(w.skel.find_bone("head")).origin; cam.fov = 30.0
 		cam.transform = Transform3D(Basis.IDENTITY, c + Vector3(sin(f) * 1.95, -0.16, cos(f) * 1.95)).looking_at(c + Vector3(0, -0.10, 0)); return          # the face above the banner with the name of the move, the ball behind it

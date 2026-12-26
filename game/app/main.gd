@@ -39,7 +39,7 @@ func _ready() -> void:
 	add_child(sound); add_child(input); add_child(layer)
 	hud = Hud.new(); hud.process_mode = PROCESS_MODE_PAUSABLE; layer.add_child(hud); hud.pause_pressed.connect(pause)
 	touch = TouchControls.new(); touch.process_mode = PROCESS_MODE_PAUSABLE; layer.add_child(touch); touch.owner_input = input; input.touch = touch; hud.touch = touch
-	screens = FbScreens.new() if SportFlags.football() else ShootScreens.new(); screens.main = self; layer.add_child(screens)
+	screens = FbScreens.new() if SportFlags.football() else LobbyScreens.new(); screens.main = self; layer.add_child(screens)
 	if OS.is_debug_build(): var ov := AIOverlay.new(); ov.main = self; layer.add_child(ov)
 	get_tree().root.size_changed.connect(apply_settings); apply_settings(); _demo(); screens.go("title")
 	if OS.has_feature("web"):
@@ -111,6 +111,7 @@ func start_match(c: Dictionary) -> void:
 	for i in c.away.size(): levels.append(c.level)
 	var opts := RuleSet.opts(RuleSet.of(c)); opts.human = 0
 	if c.has("first"): opts.first = c.first
+	opts.merge(c.get("start", {}), true)          # the score, and who has the ball, of a match that is taken over near its end (CR-084)
 	var L: Dictionary = SaveGame.data.last; opts.tactic = [int(L.off), int(L.def)]; opts.chem = Career.team_chem(c.home)
 	var cards: Array = c.get("run", {}).get("cards", []); var add: int = c.get("boost", 0)
 	var home: Array = c.home.map(func(i: String) -> Dictionary: return Roster.by_id(i) if c.kind == "quick" and L.std else Career.rated(i, cards)); var away: Array = c.away.map(Roster.by_id)
@@ -122,7 +123,7 @@ func start_match(c: Dictionary) -> void:
 	hud.bind(run, view); hud.visible = true; hud.training = c.kind in ["practice", "tutorial", "shootout"]; hud.names = team_names(c)
 	touch.visible = DisplayServer.is_touchscreen_available() or OS.has_feature("mobile"); touch.solo = run.sim.n < 2; touch.court = run.sim.free; touch.bare = run.sim.contest != null
 	if run.sim.contest: run.sim.contest.hold = not c.field.done(); hud.field = c.field
-	hud.tip = Tx.s("practice.tip." + input.device) if run.sim.free else ""; hud.tip_t = 0.0
+	hud.tip = Tx.s("practice.tip." + input.device) if run.sim.free else Tx.s("clu_g." + c.clutch) if c.kind == "clutch" else ""; hud.tip_t = 0.0
 	if c.kind == "tutorial": coach = Coach.new(); coach.setup(self); world.add_child(coach)
 	screens.go("none")
 
@@ -157,7 +158,7 @@ func _physics_process(_d: float) -> void:
 	var up := Moves.oop_man(s, me) if s.owner == 0 and s.cleared and not me.busy() else -1; var aim := me.intent.move; touch.oop = up >= 0 and (aim.length() < 0.3 or Moves.pick_receiver(s, me, aim) == up)
 	touch.put = me.act == PlayerSim.Act.REBOUND and me.air and s.owner < 0 and s.offense == me.team and s.cleared and me.pos.length() < 1.6
 	input.pick = run.picking(); touch.pick = input.pick
-	touch.mode = role(s)
+	touch.mode = role(s); touch.look.best = Advice.best(s, me, touch)
 	input.man = s.players[run.ai.minds[0].man] if touch.mode == "def" and s.phase == MatchSim.Phase.LIVE and not run.ai.minds.is_empty() else null; input.on_ball = input.man != null and s.owner == input.man.id
 	if input.man != null and not SaveGame.data.flags.guard and not demo:          # told once, and only until it has been used
 		if input.sliding: SaveGame.data.flags.guard = true

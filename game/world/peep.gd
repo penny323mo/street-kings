@@ -59,6 +59,7 @@ var beside: Array = []                     # those of them that are near him
 var cars: Array[ShaderMaterial] = []       # those of its materials that have cars in them
 var bus: Node3D = null                     # the one that has brought him, as long as it is there: its box is in the way like everything in the table
 var box := AABB()
+var inside := false                        # the camera is in it: it is not drawn then
 var skins: Array[ShaderMaterial] = []      # what they are painted with: Thin has put the hole into it already
 var told := false                          # they know that it is open
 var from_ := Vector2.INF                   # where he stood when they were picked
@@ -104,7 +105,7 @@ func _meets(a: Vector3, b: Vector3, q: Vector2) -> float:
 ## Does anything lie between the lens and that point of him?
 func between(a: Vector3, b: Vector3) -> bool:
 	for q: Vector2 in beside: if _meets(a, b, q) > 0.0: return true
-	if is_instance_valid(bus): var t := bus.global_transform.affine_inverse(); if box.intersects_segment(t * a, t * b) != null: return true
+	if is_instance_valid(bus) and not inside: var t := bus.global_transform.affine_inverse(); if box.intersects_segment(t * a, t * b) != null: return true
 	return solid(a, b)
 ## The same as in the shader: 0..1 of what is drawn at w is gone.
 func gone(w: Vector3) -> float:
@@ -112,6 +113,7 @@ func gone(w: Vector3) -> float:
 	var q := a / maxf(t, 0.02) - to; var side := Vector3(-n.z, 0.0001, n.x).normalized(); return open * (1.0 - smoothstep(EDGE, 1.0, Vector2(q.dot(side) / HALF.x, q.dot(side.cross(n)) / HALF.y).length() / lerpf(CLOSE, 1.0, smoothstep(SPAN.x, SPAN.y, t))))
 ## cam: what is nearer than its near plane is not drawn and covers nothing.
 func step(dt: float, cam: Camera3D, at: Vector3, talks := false) -> void:
+	if is_instance_valid(bus): inside = box.grow(0.3).has_point(bus.global_transform.affine_inverse() * cam.position); for i: Node in bus.get_children(): if i is Node3D: (i as Node3D).visible = not inside          # he stands at the kerb and looks along the road, and the bus drives through the camera: from in there one sees a floor and two mirrors in the air
 	if bits.is_empty(): return
 	var from := cam.position; var p := Vector2(at.x, at.z); lens = from; him = at + Vector3(0, MIDDLE, 0)
 	if p.distance_to(from_) > 1.5: from_ = p; beside = folk.filter(func(q: Vector2) -> bool: return q.distance_to(p) < NEAR)

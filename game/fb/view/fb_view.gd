@@ -31,9 +31,9 @@ var fresh := true
 func setup(r: Node) -> void:
 	run = r; var sim: FbSim = r.sim; add_child(marks); add_child(fx); ults.fx = fx; ults.rim_ = FbStage.rim(); add_child(ults.ghosts)
 	for p in sim.players:
-		var c := CharModel.new().build(p.data.id); add_child(c); chars.append(c); var an := FbAnimator.new(c); anims.append(an); lods.append(FbLod.new(c)); puppets.append(an.pup); an.pup.setup(p.id, p.team, p.data); c.rim(FbStage.rim(), 0.75)
+		var c := CharModel.new().build(p.data.id, true, true); add_child(c); chars.append(c); var an := FbAnimator.new(c); anims.append(an); lods.append(FbLod.new(c)); puppets.append(an.pup); an.pup.setup(p.id, p.team, p.data); c.rim(FbStage.rim(), 0.75)
 	CharModel.dress_teams(chars, sim.players, r.human)
-	add_child(ball); ball.skin("classic"); add_child(cam); cam.current = true; auto.chars = chars; add_child(auto); auto.extras.call_deferred(); fx.warm.call_deferred(Vector3(0, 0.5, 0)); run.happened.connect(_event)
+	add_child(ball); ball.for_match(); ball.skin("classic"); add_child(cam); cam.current = true; auto.chars = chars; add_child(auto); auto.extras.call_deferred(); fx.warm.call_deferred(Vector3(0, 0.5, 0)); run.happened.connect(_event)
 func ball_skin(id: String) -> void: ball.skin(id)
 ## Where a man or the ball (-1) is on the screen, for the HUD: x, y in pixels; inside says whether it is in the picture.
 func screen_of(i: int, up := 0.0) -> Dictionary:
@@ -41,6 +41,7 @@ func screen_of(i: int, up := 0.0) -> Dictionary:
 	if cam.is_position_behind(q): return {"at": s * 0.5, "inside": false}
 	var p := cam.unproject_position(q); return {"at": p, "inside": Rect2(Vector2.ZERO, s).has_point(p)}
 
+var hits := true                             # tests: false shows nobody the blow he gets
 var block_t := -999
 func _event(e: Dictionary) -> void:
 	var sim: FbSim = run.sim
@@ -48,13 +49,14 @@ func _event(e: Dictionary) -> void:
 	var b: Vector3 = sim.ball.pos if e.type in ["SHOT", "PASS", "POST", "BAR", "WALL", "NET", "BOUNCE", "GOAL"] else ball_at; fx.play(e, sim, b, chars); ults.event(e, sim, b, chars); moments.event(e, sim); var id: int = e.get("id", -1)
 	match e.type as String:
 		"SHOT":
-			shot_t = sim.tick; shot_by = id; if id >= 0 and float(e.get("power", 0.0)) > 0.75: cam.shake = maxf(cam.shake, 0.05); run.hold = maxi(run.hold, 2)
+			shot_t = sim.tick; shot_by = id; var pw := float(e.get("power", 0.0)); if id >= 0 and pw > 0.5: cam.shake = maxf(cam.shake, 0.02 + 0.10 * pw); run.hold = maxi(run.hold, 4 if pw > 0.75 else 2)          # the harder, the longer the picture stands on the contact
 		"POST", "BAR":
 			cam.shake = maxf(cam.shake, 0.16); run.hold = maxi(run.hold, 5); cam.push_in(Vector3(b.x, 0.9, b.z), 0.45, 1.7); wants_slow.emit(0.32); if id >= 0: anims[id].feels("oh")
 		"BLOCK":
 			var shot_: bool = sim.tick - shot_t < 60 and shot_by >= 0 and id >= 0 and sim.players[shot_by].team != sim.players[id].team; cam.shake = maxf(cam.shake, 0.12 if shot_ else 0.08); run.hold = maxi(run.hold, 4 if shot_ else 2)
 			if shot_: shot_t = -999; cam.push_in(Vector3(b.x, 0.9, b.z), 0.32, 1.9); wants_slow.emit(0.20); anims[id].feels("yes"); anims[shot_by].feels("oh"); fx.kept_out(b, sim.players[id].team)
-		"TACKLE", "SLIDE": if e.get("ok", false): cam.shake = maxf(cam.shake, 0.05); run.hold = maxi(run.hold, 3); if int(e.get("on", -1)) >= 0: fx.won(b, chars[int(e.on)].position, chars[id].position, sim.players[id].team)
+			if hits and id >= 0: anims[id].hit(sim.shot.get("dir", Vector3.ZERO), deg_to_rad(remap(clampf(float(e.get("v", 0.0)), 5.0, 22.0), 5.0, 22.0, 14.0, 34.0)))
+		"TACKLE", "SLIDE": if e.get("ok", false): cam.shake = maxf(cam.shake, 0.05); run.hold = maxi(run.hold, 3); if int(e.get("on", -1)) >= 0: fx.won(b, chars[int(e.on)].position, chars[id].position, sim.players[id].team); if hits: anims[int(e.on)].hit(chars[int(e.on)].position - chars[id].position, 0.42)
 		"ULT": cam.shake = maxf(cam.shake, 0.08); if id >= 0: chars[id].expression(1)
 		"GOAL":
 			cam.shake = 0.26; cam.push_in(Vector3(b.x, 0.9, b.z * 0.6), 1.0); run.hold = maxi(run.hold, 5); goal_t = 0.0; goal_team = int(e.team); scorer = id if not e.get("own", false) else -1
@@ -157,4 +159,14 @@ func _camera(sim: FbSim, bp: Vector3, dt: float) -> void:
 	cam.keep.clear(); cam.keep.append(bp)
 	if cam.own: cam.keep.append(man); cam.keep.append(man + Vector3.UP * FbCamera.TALL)
 	if fresh: fresh = false; cam.cut(bp)
+	cam.mouth.clear(); if me >= 0 and _shoots(sim, sim.players[me].team, bp): cam.mouth = FbCamera.corners(FbPitch.goal_x(sim.players[me].team))
 	cam.step(bp, sim.ball.vel, man, mv, seen, asp, dt if run.hold <= 0 else dt * 0.25)
+## The goal he plays at has to be seen (CR-086): the ball is near it, whoever has it (who wins it there shoots at once, and the picture cannot be there in no time), or his team has shot from further away, or the ball has just gone in.
+var near_goal := 0                           # tick until which it counts: a ball that goes out of the circle and in again does not move the picture
+func _shoots(sim: FbSim, team: int, bp: Vector3) -> bool:
+	if sim.phase == FbSim.Phase.GOAL: return goal_team == team and goal_t < 1.0
+	if sim.phase != FbSim.Phase.LIVE: near_goal = 0; return false
+	var by: int = sim.owner if sim.owner >= 0 else sim.last_touch; var ours := by >= 0 and sim.players[by].team == team
+	var shot: bool = not sim.shot.is_empty() and sim.players[sim.shot.by].team == team and sim.last_touch == sim.shot.by and sim.owner < 0 and sim.tick - int(sim.shot.tick) < 60
+	if shot or Vector2(bp.x - FbPitch.goal_x(team), bp.z).length() < (FbCamera.SHOOTS if ours else FbCamera.THEIRS): near_goal = sim.tick + 25
+	return sim.tick < near_goal

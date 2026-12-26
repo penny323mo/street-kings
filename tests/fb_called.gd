@@ -69,12 +69,12 @@ func _saves() -> void:
 	ok(FbCareer.mend({"totals": {"games": 4}}, ["lok"]).called == {}, "A5 a file from before this opens"); var m := FbCareer.mend({"totals": {"games": 4}, "drill": {"keep": 2}, "called": {"quick": 3, "nobody": 2, "chase": 9, "tie": "x", "gate": 1}}, ["lok"])
 	ok(m.called == {"quick": 3, "gate": 1} and m.totals.games == 4 and m.drill == {"keep": 2}, "A5 only what is broken goes", str(m.called)); ok(FbCareer.mend({"totals": {}, "called": [1]}, ["lok"]).called == {}, "A5 and nothing of the wrong kind stays")
 
-## What these numbers have to be was computed on code without CR-083, five matches of three against three: every place and the ball at every tick. Taken from alpha.20 first (1879394210, 3262958077, 4183141868, 4115169027, 3953109198; passed); since levels 2 and 3 are weaker on purpose (CR-072 part 4), from 4e7977e, which has those levels and nothing of CR-083.
+## What these numbers have to be was computed on code without CR-083, five matches of three against three: every place and the ball at every tick. Taken from alpha.20 first (1879394210, 3262958077, 4183141868, 4115169027, 3953109198; passed); since levels 2 and 3 are weaker on purpose (CR-072 part 4), from 4e7977e, which has those levels and nothing of CR-083. Played with FbAI.apart off: that team-mates make room for each other is a change on purpose (CR-086, 7).
 const BEFORE := [3989401344, 1411843570, 773941296, 2335277276, 2056149548]
 func _as_before() -> void:
 	var L := Roster.LIST; var got := []
 	for k in 5:
-		var r := FbRunner.new(); r.start([L[k], L[(k + 1) % 6], L[(k + 2) % 6]], [L[(k + 3) % 6], L[(k + 4) % 6], L[(k + 5) % 6]], [k, 2, 2, k, 2, 2], 4400 + k, {"time": 60.0, "target": 3}); var h := 17; var t := 0
+		var r := FbRunner.new(); r.start([L[k], L[(k + 1) % 6], L[(k + 2) % 6]], [L[(k + 3) % 6], L[(k + 4) % 6], L[(k + 5) % 6]], [k, 2, 2, k, 2, 2], 4400 + k, {"time": 60.0, "target": 3}); r.ai.apart = false; var h := 17; var t := 0
 		while r.sim.phase != FbSim.Phase.OVER and t < 60 * 200: r.tick(); t += 1; h = hash([h, r.sim.ball.pos, r.sim.players.map(func(p: FbPlayer) -> Vector2: return p.pos)])
 		got.append(h); r.free()
 	ok(got == BEFORE, "A8 an ordinary match is the same at every tick", str(got))

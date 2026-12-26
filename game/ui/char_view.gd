@@ -11,6 +11,7 @@ var id := ""
 var yaw := 0.35
 var t := 0.0
 var cheer := false
+var football := false                         # in the clothes of the pitch (CR-088)
 func _init(sz := Vector2(420, 640)) -> void:
 	custom_minimum_size = sz; stretch = true; mouse_filter = MOUSE_FILTER_IGNORE
 	vp.own_world_3d = true; vp.transparent_bg = true; vp.msaa_3d = Viewport.MSAA_4X; vp.size = Vector2i(sz); add_child(vp); vp.add_child(holder)
@@ -20,7 +21,7 @@ func show_char(i: String, celebrate := false) -> void:
 	if id == i and cheer == celebrate: return
 	id = i; cheer = celebrate; t = 0.0
 	if model: model.queue_free()
-	model = CharModel.new().build(i); holder.add_child(model); anim = Animator.new(model); model.expression(1 if celebrate else 0)
+	model = CharModel.new().build(i, true, football); holder.add_child(model); anim = Animator.new(model); model.expression(1 if celebrate else 0)
 	sim = MatchSim.new(); sim.setup([Roster.by_id(i)], [], 1, {"practice": true}); sim.owner = -1; sim.bstate = MatchSim.B.DEAD
 	var p := sim.players[0]; p.pos = Vector2.ZERO; p.vel = Vector2.ZERO; p.face = yaw
 	if celebrate: p.start(PlayerSim.Act.CELEBRATE, {"len": 100000, "v": 0})

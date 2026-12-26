@@ -58,6 +58,7 @@ func think(m: FbSim, intents: Array, skip := []) -> void:
 		side = -1; return
 	_read(m)
 	var opening := m.tick - m.began < OPENING; if m.tick == m.began + 1: for q in minds: q.sees = m.starts          # whose kick-off it is needs no noticing
+	var saves := []
 	for q in minds:
 		var p := m.players[q.id]
 		if q.id in skip: continue
@@ -68,12 +69,29 @@ func think(m: FbSim, intents: Array, skip := []) -> void:
 		if p.act in [A.FALL, A.GETUP, A.STUMBLE, A.SLIDE]: continue
 		if FbUlt.ready(p) and rng.randf() < 0.01 + 0.10 * q.L.trick and _moment(m, p): it.ult = true
 		if m.owner == p.id: FbAttack.ball(self, m, q, p, it)
-		elif m.owner < 0 and not m.shot.is_empty() and m.players[m.shot.by].team != p.team and m.last_touch == m.shot.by and m.tick - m.shot.tick >= 6 + int(q.L.react * 0.55) and FbDefence.save(self, m, p, it): pass
+		elif m.owner < 0 and not m.shot.is_empty() and m.players[m.shot.by].team != p.team and m.last_touch == m.shot.by and m.tick - m.shot.tick >= 6 + int(q.L.react * 0.55) and FbDefence.save(self, m, p, it): saves.append(p.id)
 		elif m.owner < 0 and _mine(m, p): FbAttack.meet(self, m, q, p, it)
 		elif opening and _keeper(m, p): FbDefence.play(self, m, q, p, it, true)
 		elif q.sees == p.team: FbAttack.support(self, m, q, p, it)
 		else: FbDefence.play(self, m, q, p, it)
 		if p.charge > 0.0 and not it.shoot and q.plan.k != "shoot" and it.skill == FbIntent.Skill.NONE: it.skill = FbIntent.Skill.FAKE_SHOT          # he has thought better of it: letting go of the button would be a shot
+	if apart: _apart(m, intents, skip, saves)
+
+## Two of the same side without the ball do not run to the same spot (CR-086): the one further from the ball gives way with a step to the side. Never the man with the ball, never one the ball is coming to, never the person's player: for him the other one makes room. And never one who is stopping a shot.
+var apart := false                           # off for now: the men stand further apart, so the camera goes back and buttons cover the goal more often (CR-086, 7); fb_apart.gd turns it on
+const ROOM := 1.2                            # m between two bodies at which it begins
+func _apart(m: FbSim, intents: Array, skip: Array, saves: Array) -> void:
+	var b := m.ball.flat()
+	for i in m.players.size():
+		for j in range(i + 1, m.players.size()):
+			var p := m.players[i]; var o := m.players[j]; if p.team != o.team or m.owner in [i, j] or p.out > 0 or o.out > 0: continue
+			var d := p.pos - o.pos; var gap := minf(d.length(), (d + (p.vel - o.vel) * 0.3).length()) - p.radius - o.radius; if gap >= ROOM: continue          # now, or in a moment
+			if p.pos.distance_squared_to(b) < o.pos.distance_squared_to(b): var x := p; p = o; o = x; d = -d
+			var first := false; if p.id in skip: p = o; d = -d; first = true          # the nearer one has to: not while he is at the ball
+			if p.id in skip or p.id in saves or p.act != A.NONE or m.coming(p) or m.passing.get("to", -1) == p.id or first and p.pos.distance_to(b) < 1.5: continue
+			var it: FbIntent = intents[p.id]; var away := d.normalized() if d.length() > 0.01 else Vector2.RIGHT; var side_ := away
+			if it.move.length() > 0.2: var n := it.move.normalized().orthogonal(); side_ = n * (1.0 if n.dot(away) > 0.0 or absf(n.dot(away)) < 0.02 and p.id % 2 == 0 else -1.0)
+			it.move = (it.move + (side_ * 0.6 + away * 0.6) * 1.3 * (1.0 - smoothstep(0.25, ROOM, gap))).limit_length(1.0)
 
 ## Is this a moment in which his signature move is worth something?
 func _moment(m: FbSim, p: FbPlayer) -> bool:

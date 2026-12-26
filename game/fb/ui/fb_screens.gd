@@ -1,31 +1,34 @@
 class_name FbScreens
-extends ShootScreens
-## The menus with the football half in them. Used in place of ShootScreens while SportFlags.football() is on (ADR-017).
+extends EndScreens
+## The menus with the football half in them. Used in place of LobbyScreens while SportFlags.football() is on (ADR-017).
 const TIMES := [120, 180, 300]
 const GOALS := [3, 5, 7, 0]
 var fb_sel := 0
 var district := -1
 var from_fb := false                       # the page of accessories was opened from here and goes back here
 var sure := false                          # giving up a season asks twice
-func _s_menu() -> void:
-	super(); var a := area(); var b := btn(FbText.s("menu"), Vector2(a.end.x - 380, a.position.y + 8), func() -> void: go("fb_hub"), Vector2(370, 66), FbText.s("menu_sub"), Kit.TEAL); b.left = true
-	if SaveGame.data.last.sport == "football": first = b
-func _who_view(id: String, w := 360.0) -> void: var a := area(); char_view = CharView.new(Vector2(w, 560)); add(char_view, Vector2(a.position.x + 6, size.y - 580)); char_view.size = Vector2(w, 560); char_view.show_char(id)
+func fb_on() -> bool: return true
+func _sports() -> Array: return super() + [["foot", FbText.s("menu"), func() -> void: go("fb_hub"), "football"]]
+func _s_fb_hub() -> void: SaveGame.data.last.sport = "football"; _lobby()
+func _good_at(id: String) -> String: return FbText.s("role." + str(FbCareer.rated(id).fb.role)) if sport() == "football" else super(id)
+func _on_pitch() -> bool: return from_fb
+func _hero(sz: Vector2) -> CharView: return FbHero.new(sz) if sport() == "football" else super(sz)
+func _stars() -> int: return FbCareer.stars() if sport() == "football" else super()
+func _aim() -> Dictionary: return FbGoals.next() if sport() == "football" else super()
+func _modes() -> Array:
+	if sport() != "football": return super()
+	var D := FbCareer.d(); var won_ := 0
+	for i in FbCareer.DISTRICTS.size(): won_ += int(D.league.get(str(i), 0))
+	return [["cup", FbText.s("hub.league"), FbText.s("aim.league"), "%d/%d" % [won_, FbCareer.DISTRICTS.size() * 3], go.bind("fb_league")], ["map", Tx.s("menu.world"), Tx.s("menu.world_sub"), "", go.bind("world")], ["bolt", FbText.s("hub.called"), FbText.s("aim.called"), "%d/%d" % [FbCalled.total(), (FbCalled.CREWS.size() + FbCalled.sits().size()) * 3], go.bind("fb_called")],
+		["versus", FbText.s("hub.duel"), FbText.s("aim.duel"), "", go.bind("fb_duel")], ["cone", FbText.s("hub.train"), FbText.s("aim.train"), "", go.bind("fb_train")]]
+func _small() -> Array: return super() if sport() != "football" else [["man", FbText.s("hub.s_chars"), go.bind("fb_chars")], ["medal", FbText.s("hub.s_feats"), go.bind("fb_feats")], ["bars", FbText.s("hub.s_records"), go.bind("fb_records")], ["gear", Tx.s("menu.settings"), go.bind("settings")]]
+func _setup() -> Array: return super() if sport() != "football" else [FbText.s("hub.quick"), Tx.s("versus", [3]) + Tx.s("gap") + FbStage.title(_pitch(), "en" if Tx.en() else "zh") + Tx.s("gap") + Tx.s("level." + str(SaveGame.data.settings.level)), go.bind("fb_setup"), kick_off, FbText.s("alpha")]
+func _who_view(id: String, w := 360.0) -> void: var a := area(); char_view = CharView.new(Vector2(w, 560)); char_view.football = true; add(char_view, Vector2(a.position.x + 6, size.y - 580)); char_view.size = Vector2(w, 560); char_view.show_char(id)
 ## Everybody one can play as, side by side. Returns the height used.
 func _choose(me: String, at: Vector2, w: float, per: int, cb: Callable) -> float:
 	var ppl := people(); var cw := w / per
 	for i in ppl.size(): var id: String = ppl[i].id; var b := btn(Roster.title(id), at + Vector2((i % per) * cw, (i / per) * 60), cb.bind(id), Vector2(cw - 6, 52)); b.fsize = 20; b.on = id == me; if b.on: first = b
 	return ceili(float(ppl.size()) / per) * 60.0
-func _s_fb_hub() -> void:
-	var D := FbCareer.d(); var L: Dictionary = SaveGame.data.last; L.sport = "football"; var a := area(); head(FbText.s("menu")); _who_view(L.me); var x := a.position.x + 390; var y := a.position.y + 84; var se: Dictionary = D.season
-	lab(FbText.s("alpha"), Vector2(x, y), 20, Kit.GOLD); lab("★ %d" % FbCareer.stars(), Vector2(x + 300, y - 6), 26, Kit.GOLD, Kit.bold); y += 40
-	var items := [[FbText.s("hub.league"), FbText.s("hub.league_on", [FbCareer.district(se.d), FbText.s("lg.final") if int(se.round) == FbCareer.FINAL else FbText.s("lg.next", [int(se.round) + 1])]) if not se.is_empty() else FbText.s("hub.league_new"), "fb_league"], [FbText.s("hub.quick"), FbText.s("hub.quick_sub"), "fb_setup"], [FbText.s("hub.chars"), FbText.s("hub.chars_sub"), "fb_chars"]]
-	for it: Array in items: var b := btn(it[0], Vector2(x, y), func() -> void: go(it[2]), Vector2(430, 74), it[1], Kit.TEAL if it[2] == "fb_league" else Kit.INK); b.left = true; y += 84; if it[2] == "fb_league": first = b
-	var i := 0
-	for k: String in ["called", "duel", "train"]: btn(FbText.s("hub." + k), Vector2(x + i * 145.0, y), go.bind("fb_" + k), Vector2(140, 62), "", Kit.TEAL).fsize = 21; i += 1
-	y += 72
-	btn("%s %d/%d" % [FbText.s("hub.feats"), D.feats.size(), FbCareer.FEATS.size()], Vector2(x, y), func() -> void: go("fb_feats"), Vector2(212, 56)).fsize = 21; btn(FbText.s("hub.records"), Vector2(x + 218, y), func() -> void: go("fb_records"), Vector2(212, 56)).fsize = 21
-
 # ---- the district league ----
 func _s_fb_league() -> void:
 	sure = false; var se: Dictionary = FbCareer.d().season
@@ -100,7 +103,7 @@ func _call(id: String, step: int) -> void:
 	var c := FbCalled.cfg(id, SaveGame.data.last.me, step); if not c.has("pitch"): c["pitch"] = _pitch()
 	main.start_match(c)
 func _drill_done(r: Dictionary) -> void:
-	var a := area(); var q: Dictionary = r.drill; var id: String = r.cfg.drill; var x := a.position.x + 390; var y := a.position.y + 90; head(FbText.s("dr." + id)); char_view = CharView.new(Vector2(360, 560)); add(char_view, Vector2(a.position.x + 6, size.y - 580)); char_view.size = Vector2(360, 560); char_view.show_char(r.cfg.home[0], q.stars > 0)
+	var a := area(); var q: Dictionary = r.drill; var id: String = r.cfg.drill; var x := a.position.x + 390; var y := a.position.y + 90; head(FbText.s("dr." + id)); char_view = CharView.new(Vector2(360, 560)); char_view.football = true; add(char_view, Vector2(a.position.x + 6, size.y - 580)); char_view.size = Vector2(360, 560); char_view.show_char(r.cfg.home[0], q.stars > 0)
 	lab(str(r.n), Vector2(x, y), 110, Color.WHITE, Kit.num); lab(star_text(q.stars), Vector2(x + 180, y + 20), 60, Kit.GOLD); y += 150; lab(FbText.s("tr.need", FbDrill.by_id(id).stars), Vector2(x, y), 22, Kit.MIST); y += 40; lab(FbText.s("tr.record") if q.record else FbText.s("tr.best", [q.best]), Vector2(x, y), 28, Kit.GOLD, Kit.bold); y += 52
 	if q.points > 0: lab(FbText.s("line.points", [q.points]) + Tx.s("gap") + FbText.s("line.points_d", [Roster.title(r.cfg.home[0])]), Vector2(x, y), 22, Kit.TEAL, Kit.bold)
 	first = btn(FbText.s("tr.again"), Vector2(x, a.end.y - 74), func() -> void: main.start_match(FbDrill.cfg(id, r.cfg.home[0], r.cfg.pitch)), Vector2(300, 68), "", Kit.TEAL); btn(FbText.s("tr.back"), Vector2(x + 316, a.end.y - 74), func() -> void: main.to_menu(); go("fb_train"), Vector2(240, 68))
@@ -150,17 +153,14 @@ func kick_off() -> void:
 	main.start_match({"sport": "football", "kind": "football", "home": [L.me] + rest.slice(0, 2), "away": rest.slice(2, 5), "level": lv, "mate_level": lv, "pitch": keys[mini(P.pitch, keys.size() - 1)], "time": TIMES[mini(P.time, TIMES.size() - 1)], "target": GOALS[mini(P.goal, GOALS.size() - 1)]})
 func _s_fb_results() -> void:
 	if ctx.cfg.get("kind", "") == "drill": _drill_done(ctx); return
-	var r: Dictionary = ctx; var a := area(); var won: bool = r.won; var t := FbText.s("win" if won else "loss"); lab(t, a.position + Vector2(24, 0), 62, Kit.GOLD if won else Kit.GREY, Kit.bold); lab("%d – %d" % [r.score[0], r.score[1]], a.position + Vector2(maxf(190.0, 48.0 + Kit.width(t, 62, Kit.bold)), 2), 62, Color.WHITE, Kit.num)
-	var c := Control.new(); c.mouse_filter = MOUSE_FILTER_IGNORE; add(c, a.position + Vector2(16, 96)); c.draw.connect(_fb_table.bind(c, r)); var m := int(r.mvp)
-	if m >= 0: char_view = CharView.new(Vector2(330, 500)); add(char_view, Vector2(a.end.x - 330, a.position.y + 40)); char_view.size = Vector2(330, 500); char_view.show_char(r.ids[m], true); lab(FbText.s("mvp", [Roster.title(r.ids[m])]), Vector2(a.end.x - 300, a.position.y + 8), 22, Kit.GOLD, Kit.bold)
-	for i in mini(r.lines.size(), 4): lab(r.lines[i][0], Vector2(a.position.x + 24, a.position.y + 440 + i * 32), 20, Kit.GOLD, Kit.bold); lab(r.lines[i][1], Vector2(a.position.x + 176, a.position.y + 440 + i * 32), 19)
-	if r.cfg.get("kind", "") == "league": btn(FbText.s("lg.back"), Vector2(a.position.x + 20, a.end.y - 74), func() -> void: main.to_menu(); go("fb_league"), Vector2(300, 68), "", Kit.TEAL); btn(FbText.s("menu.back"), Vector2(a.position.x + 336, a.end.y - 74), main.to_menu, Vector2(240, 68)); return
-	if r.cfg.get("kind", "") == "world": btn(Tx.s("res.map"), Vector2(a.position.x + 20, a.end.y - 74), main.open_map.bind(r.cfg.home[0]), Vector2(300, 68), "", Kit.TEAL); btn(FbText.s("menu.back"), Vector2(a.position.x + 336, a.end.y - 74), main.to_menu, Vector2(240, 68)); return
-	if r.cfg.has("called"):
-		btn(FbText.s("ca.back"), Vector2(a.position.x + 336, a.end.y - 74), func() -> void: main.to_menu(); go("fb_called"), Vector2(240, 68)); var up: bool = r.cfg.kind == "sit" and won and int(r.cfg.step) < 2
-		first = btn(FbText.s("ca.next" if up else "again"), Vector2(a.position.x + 20, a.end.y - 74), func() -> void: _call(r.cfg.called, int(r.cfg.get("step", 0)) + int(up)), Vector2(300, 68), "", Kit.TEAL); return
-	if r.cfg.get("kind", "") == "duel": btn(FbText.s("duel.back"), Vector2(a.position.x + 592, a.end.y - 74), func() -> void: main.to_menu(); go("fb_duel"), Vector2(240, 68))
-	btn(FbText.s("again"), Vector2(a.position.x + 20, a.end.y - 74), func() -> void: var k: Dictionary = r.cfg.duplicate(); k.erase("seed"); main.start_match(k), Vector2(300, 68), "", Kit.TEAL); btn(FbText.s("menu.back"), Vector2(a.position.x + 336, a.end.y - 74), main.to_menu, Vector2(240, 68))
+	var r: Dictionary = ctx; var c: Dictionary = r.cfg; var up: bool = c.get("kind", "") == "sit" and r.won and int(c.get("step", 0)) < 2; var small := [["home", FbText.s("menu.back"), main.to_menu]]
+	var play := ["foot", FbText.s("again"), func() -> void: var k: Dictionary = c.duplicate(); k.erase("seed"); main.start_match(k)]
+	match str(c.get("kind", "")):
+		"league": play = ["cup", FbText.s("lg.back"), func() -> void: main.to_menu(); go("fb_league")]
+		"world": play = ["map", Tx.s("res.map"), main.open_map.bind(c.home[0])]
+		"duel": small.append(["versus", FbText.s("duel.back"), func() -> void: main.to_menu(); go("fb_duel"), 150.0])
+		_: if c.has("called"): play = ["bolt", FbText.s("ca.next" if up else "again"), func() -> void: _call(c.called, int(c.get("step", 0)) + int(up))]; small.append(["bolt", FbText.s("ca.back"), func() -> void: main.to_menu(); go("fb_called"), 150.0])
+	_ending(r, FbText.s("win" if r.won else "loss"), "", _fb_table, FbText.s("mvp", [Roster.title(r.ids[int(r.mvp)])]) if int(r.mvp) >= 0 else "", play, small)
 func _fb_table(c: Control, r: Dictionary) -> void:
 	var ks := ["goals", "assists", "shots", "on_target", "passes", "tackles", "dribbles"]; var y := 12.0; var w := 82.0; var x0 := 200.0
 	for i in ks.size(): Kit.text(c, FbText.s("c." + ks[i]), Vector2(x0 + i * w, y), 18, Kit.GREY, null, 1, 0, Kit.INK, w - 6.0)
@@ -176,6 +176,6 @@ func back() -> void:
 	match current:
 		"fb_results": main.sound.play("ui_back", 0.6); main.to_menu()
 		"fb_league", "fb_setup", "fb_chars", "fb_feats", "fb_records", "fb_train", "fb_duel", "fb_called": main.sound.play("ui_back", 0.6); SaveGame.store(); go("fb_hub")
-		"fb_hub": main.sound.play("ui_back", 0.6); go("menu")
+		"fb_hub": main.sound.play("ui_back", 0.6); go("title")
 		"wear" when from_fb: from_fb = false; main.sound.play("ui_back", 0.6); go("fb_chars")
 		_: super()

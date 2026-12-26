@@ -11,6 +11,7 @@ var line_mat: Material
 var hip := 0.95
 var ankle := 0.1
 var height := 1.8
+var body := ""                             # the file of what he wears: his name, on a football pitch with _fb behind it (CR-088)
 
 static func _load(id: String) -> Dictionary:
 	if cache.has(id): return cache[id]
@@ -19,18 +20,20 @@ static func _load(id: String) -> Dictionary:
 	if b.slice(0, 4).get_string_from_ascii() != "SKM1": push_error("assets/chars/%s.skm is neither SKM1 nor SKM2, or it is damaged" % id); return {}
 	var n := b.decode_u32(4)
 	var hd: Dictionary = JSON.parse_string(b.slice(8, 8 + n).get_string_from_utf8())
-	var am := ArrayMesh.new()
+	var am := ArrayMesh.new(); var own: ArrayMesh = _load(hd.base).mesh if hd.has("base") else null
 	for s: Dictionary in hd.surfaces:
 		var nv := int(s.nv); var ni := int(s.ni); var o := 8 + n
 		var a := []; a.resize(Mesh.ARRAY_MAX)
 		a[Mesh.ARRAY_VERTEX] = b.slice(o + int(s.v), o + int(s.v) + nv * 12).to_vector3_array()
 		a[Mesh.ARRAY_NORMAL] = b.slice(o + int(s.n), o + int(s.n) + nv * 12).to_vector3_array()
 		a[Mesh.ARRAY_TEX_UV] = b.slice(o + int(s.uv), o + int(s.uv) + nv * 8).to_vector2_array()
-		if am.get_surface_count() == 0: a[Mesh.ARRAY_TEX_UV2] = Wear.zone(id)          # painted sleeves (CR-059)
+		if am.get_surface_count() == 0: a[Mesh.ARRAY_TEX_UV2] = b.slice(o + int(hd.z), o + int(hd.z) + nv * 8).to_vector2_array() if own else Wear.zone(id)          # painted sleeves (CR-059)
 		a[Mesh.ARRAY_BONES] = b.slice(o + int(s.b), o + int(s.b) + nv * 16).to_int32_array()
 		a[Mesh.ARRAY_WEIGHTS] = b.slice(o + int(s.w), o + int(s.w) + nv * 16).to_float32_array()
 		a[Mesh.ARRAY_INDEX] = b.slice(o + int(s.i), o + int(s.i) + ni * 4).to_int32_array()
+		if own: _head_on(a, own.surface_get_arrays(0), int(hd.from[0]), int(hd.from[1]))
 		am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
+	if own: am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, own.surface_get_arrays(1))
 	var sk := Skin.new()
 	for i in hd.bones.size():
 		var q: Array = hd.bind[i]
@@ -39,10 +42,21 @@ static func _load(id: String) -> Dictionary:
 	cache[id] = {"hd": hd, "mesh": am, "skin": sk}
 	return cache[id]
 
-func build(id: String, outline := true) -> CharModel:
+## A second outfit has no neck, head and hair of its own: they are the last part of the first one, from vertex v0 and index i0 on.
+static func _head_on(a: Array, b: Array, v0: int, i0: int) -> void:
+	var at: int = a[Mesh.ARRAY_VERTEX].size() - v0
+	for k: int in [Mesh.ARRAY_VERTEX, Mesh.ARRAY_NORMAL, Mesh.ARRAY_TEX_UV, Mesh.ARRAY_TEX_UV2]: a[k].append_array(b[k].slice(v0))
+	for k: int in [Mesh.ARRAY_BONES, Mesh.ARRAY_WEIGHTS]: a[k].append_array(b[k].slice(v0 * 4))
+	var ix: PackedInt32Array = b[Mesh.ARRAY_INDEX].slice(i0)
+	for i in ix.size(): ix[i] += at
+	a[Mesh.ARRAY_INDEX].append_array(ix)
+## Are the football clothes here? On the web they come after the start (CR-064); until then he plays in what he has on.
+static func has_kit(id: String) -> bool: return Packs.has("fb_kit") and FileAccess.file_exists("res://assets/chars/%s_fb.skm" % id)
+
+func build(id: String, outline := true, football := false) -> CharModel:
 	var kit := Vector3(0, 1, 1); var w := Wear.of(id)
 	if id == MyPlayer.ID: kit = MyPlayer.kit(); id = MyPlayer.look()
-	var c := _load(id); head = c.hd
+	body = id + ("_fb" if football and has_kit(id) else ""); var c := _load(body); head = c.hd
 	hip = head.hip; ankle = head.ankle; height = head.height
 	for i in head.bones.size():
 		skel.add_bone(head.bones[i])
@@ -53,13 +67,13 @@ func build(id: String, outline := true) -> CharModel:
 	add_child(skel)
 	mesh.mesh = c.mesh; mesh.skin = c.skin; skel.add_child(mesh); mesh.skeleton = NodePath("..")
 	mesh.custom_aabb = AABB(Vector3(-1.4, -0.4, -1.4), Vector3(2.8, 3.6, 2.8))
-	body_mat = _mat("res://assets/chars/%s.png" % id, outline); face_mat = _mat("res://assets/chars/%s_face.png" % id, false)
+	body_mat = _mat("res://assets/chars/%s.png" % body, outline); face_mat = _mat("res://assets/chars/%s_face.png" % id, false)
 	body_mat.set_shader_parameter("kit", kit); mesh.set_surface_override_material(0, body_mat); mesh.set_surface_override_material(1, face_mat); face_mat.set_shader_parameter("cast", 0.0)
 	Wear.put(self, w); return self
 
 ## Team kit (CR-052): 0 light, 1 dark. Cut, print and number stay his own; so do hair, face and shoes.
 const TEAM_KIT := ["home", "away"]
-func dress(team: int) -> void: body_mat.set_shader_parameter("atlas", load("res://assets/chars/%s_%s.png" % [head.id, TEAM_KIT[team]])); body_mat.set_shader_parameter("kit", Vector3(0, 1, 1))
+func dress(team: int) -> void: body_mat.set_shader_parameter("atlas", load("res://assets/chars/%s_%s.png" % [body, TEAM_KIT[team]])); body_mat.set_shader_parameter("kit", Vector3(0, 1, 1))
 ## The other side has no colour at all, from the hair to the shoes (CR-076): who plays with you is told from who plays against you by the whole figure, also where only an arm shows behind somebody.
 func grey(on: bool) -> void:
 	for m: ShaderMaterial in [body_mat, face_mat]: m.set_shader_parameter("grey", float(on))

@@ -85,6 +85,8 @@ func setup(home: Array, away: Array, seed_: int, opts := {}) -> void:
 	keep = opts.get("keep", false); margin = opts.get("margin", 0); over_kind = opts.get("overtime", "golden"); take_out = opts.get("clear", true); foul_limit = opts.get("fouls", 5)
 	offense = opts.get("first", rng.randi() % 2 if away.size() > 0 else 0)
 	next_offense = offense
+	score = (opts.get("score", [0, 0]) as Array).duplicate()          # a match that is taken over near its end (CR-084)
+	if opts.get("golden", false): overtime = true; clock = 0.0; over_from = score.duplicate()
 	for p in players:
 		p.pos = check_spot(p) + Vector2(0, 0.6); p.face = Court.yaw(-p.pos)
 	contest = Shootout.new() if opts.get("contest", false) else null

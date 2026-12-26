@@ -20,7 +20,7 @@ static var shapes := {}
 
 ## The points of both shoes of a character, thinned out to one in a centimetre and a half: [left, right].
 static func shape(m: CharModel) -> Array:
-	var id: String = m.head.id
+	var id: String = m.body
 	if shapes.has(id): return shapes[id]
 	var out: Array = [PackedVector3Array(), PackedVector3Array()]; var seen := [{}, {}]
 	for s in m.mesh.mesh.get_surface_count():
@@ -40,7 +40,7 @@ static func shape(m: CharModel) -> Array:
 ## Of those only the ones that are the lowest when the foot is turned in any of a hundred ways: corners of the convex hull, about one in seven. The answer is the same to a hundredth of a millimetre, at worst to a millimetre and a half (FB-PERF-01).
 static var hulls := {}
 static func hull(m: CharModel) -> Array:
-	var id: String = m.head.id
+	var id: String = m.body
 	if hulls.has(id): return hulls[id]
 	var out: Array = []
 	for all: PackedVector3Array in shape(m):
@@ -63,7 +63,7 @@ static var table := {}
 static func lowest(m: CharModel, k: int, q: Quaternion) -> float:
 	var up := q.inverse() * Vector3.UP
 	if up.y < -0.05: return _exact(hull(m)[k], up)          # sole up: no table for that
-	var id: String = m.head.id; var s := GRID / (1.0 + up.y); var n := int(up.x * s + WIDE * 0.5) * WIDE + int(up.z * s + WIDE * 0.5)
+	var id: String = m.body; var s := GRID / (1.0 + up.y); var n := int(up.x * s + WIDE * 0.5) * WIDE + int(up.z * s + WIDE * 0.5)
 	if not table.has(id): var e := []; e.resize(WIDE * WIDE); table[id] = [e, e.duplicate()]
 	var t: Array = table[id][k]
 	if t[n] == null: t[n] = _few(hull(m)[k], n / WIDE, n % WIDE)
@@ -83,7 +83,7 @@ static func _few(h: PackedVector3Array, i: int, j: int) -> PackedVector3Array:  
 ## Nothing of the shoe is further from the ankle than this, m.
 static var reaches := {}
 static func reach(m: CharModel) -> float:
-	var id: String = m.head.id
+	var id: String = m.body
 	if reaches.has(id): return reaches[id]
 	var far := 0.0
 	for h: PackedVector3Array in hull(m): for v in h: far = maxf(far, v.length())

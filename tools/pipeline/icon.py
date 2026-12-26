@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Draws the app icon: a sticker of Lok dunking, on a sprayed wall with a crown behind a chain-link fence.
 Own artwork: the figure is the game's own character (tools/pipeline/icon_figure.gd), the rest plain shapes.
-Output: game/assets/icon.png (512, engine and web), ../source-assets/derived/icon_1024.png (stores)."""
+Output: game/assets/icon.png (512, engine), game/assets/icon_web.png (128, the one that goes into the first download of the web version), ../source-assets/derived/icon_1024.png (stores)."""
 import math, os, random, subprocess, tempfile
 from PIL import Image, ImageDraw, ImageFilter, ImageChops
 N = 1024; S = 2; M = N * S; INK = (20, 26, 42)
@@ -42,3 +42,4 @@ if __name__ == '__main__':
         subprocess.run([G, '--path', R + '/game', '-s', R + '/tools/pipeline/icon_figure.gd', '--', t + '/figure.png'], check=True, timeout=60, stdout=subprocess.DEVNULL)
         im = make(t + '/figure.png', (232, 74, 48), (255, 210, 66), (246, 140, 40), (190, 48, 40))
     im.save(R + '/../source-assets/derived/icon_1024.png'); im.resize((512, 512), Image.LANCZOS).save(R + '/game/assets/icon.png', optimize=True)
+    im.resize((128, 128), Image.LANCZOS).convert('RGB').quantize(128, method=Image.MEDIANCUT, dither=Image.FLOYDSTEINBERG).save(R + '/game/assets/icon_web.png', optimize=True)

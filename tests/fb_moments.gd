@@ -9,6 +9,7 @@ extends SceneTree
 ##   G6 a goal that ends the match, watched or tapped away: the match camera is back as it was, with its own angle of view, and the effects are seen
 ##   G7 the replay shows the touch itself: in 90 % of the goals the ball is in the picture then and nobody else is before it
 ##   G8 in training (CR-062) the next try comes 66 ticks after a goal: no replay is begun there that would be cut off, and with moments.on = false or without effects a goal of a match passes as well
+##   G10 (CR-086) he is the biggest thing in it: from feet to head or raised hand 60 % of the height of the picture in the middle of all cheers, somebody nearer to the camera in the picture 15 % of the time at most; his cheer lasts 1.1 s
 ##   P1 in open play nothing is cut and nothing jumps: camera 24 m/s at most, ball and own man in the picture 99 %, clear of the thumbs 97 %
 ##   P2 slow motion 0.35 s at most, a stop of 5 pictures at most, 4 for a tackle
 ##   P3 with the shaking switched off the camera does not come nearer
@@ -173,6 +174,7 @@ func _last(sd: int) -> void:
 		all = all and good; said.append("%s: over after %.2f s, angle %.0f, camera %.1f m up, effects %s" % ["watched" if tap < 0.0 else "tap at %.1f s" % tap, t, v.cam.fov, v.cam.position.y, v.fx.visible]); show.done()
 	ok(all, "G6 the goal that ends the match", "; ".join(said))
 
+var tall := PackedFloat32Array(); var bigger := 0          # G10: his share of the height in every picture of a cheer, and in how many somebody nearer is in it
 var seen := {}                               # goal -> [pictures, he is whole in it, somebody is before him]
 func _training(sd: int) -> void:
 	var L := Roster.LIST; var r: Node = load("res://fb/app/fb_runner.gd").new(); r.start([L[0]], [], [5], sd, {"free": true}); var show := Show.new(self, r); var n := [0]; r.happened.connect(func(e: Dictionary) -> void: n[0] += int(e.type == "GOAL"))
@@ -189,6 +191,10 @@ func _training(sd: int) -> void:
 	ok(all, "G8 where no replay belongs", said)
 func _see(show: Show, name_: String) -> void:
 	var v := show.view; var i := v.moments.man; var q := v.anims[i]; var r: Array = seen.get_or_add(name_, [0, 0, 0]); var pts := [show.on_screen(q.gp[4] + Vector3.UP * 0.24), show.on_screen(foot(v.chars[i], 0)), show.on_screen(foot(v.chars[i], 1)), show.on_screen(q.gp[8] + Vector3.UP * 0.15), show.on_screen(q.gp[12] + Vector3.UP * 0.15)]
+	var y0 := INF; var y1 := -INF; for p: Vector2 in pts: y0 = minf(y0, p.y); y1 = maxf(y1, p.y)
+	tall.append((y1 - y0) * 0.5); var his := -(v.cam.transform.affine_inverse() * (v.chars[i].position + Vector3.UP)).z; var big := false
+	for o in v.chars.size(): if o != i: var q2 := v.cam.transform.affine_inverse() * (v.chars[o].position + Vector3.UP); var at := show.on_screen(v.chars[o].position + Vector3.UP); big = big or -q2.z > 0.3 and -q2.z < his * 0.87 and absf(at.x) < 0.95
+	bigger += int(big)
 	r[0] += 1; r[1] += int(pts.all(func(p: Vector2) -> bool: return absf(p.x) < 0.98 and absf(p.y) < 0.98)); r[2] += int(_covered(v, i) > 0.5)
 func _seen(what: String, n: int) -> void:
 	var least := 1.0; var worst := 0.0; var a := "-"; var b := "-"; var enough := true
@@ -197,6 +203,8 @@ func _seen(what: String, n: int) -> void:
 		if w < least: least = w; a = k
 		if h > worst: worst = h; b = k
 	ok(seen.size() == n and enough and least >= 0.95 and worst <= 0.15, "G4 the man who did it", "%s, %d of %d: whole in the picture %.0f %% at least (%s), somebody before him %.0f %% at most (%s)" % [what, seen.size(), n, least * 100.0, a, worst * 100.0, b]); seen.clear()
+	var last := INF; for g: Array in goals: for k: Array in g[1]: if k[0] == FbMoments.S.CHEER: last = minf(last, k[1])
+	tall.sort(); var mid := tall[tall.size() / 2] if tall.size() else 0.0; var share := float(bigger) / maxi(tall.size(), 1); ok(mid >= 0.60 and share <= 0.15 and (what == "staged goals" or last >= 1.1), "G10 he is the biggest", "%s: %.0f %% of the height, worst twentieth %.0f %%, somebody nearer %.0f %% of the time%s" % [what, mid * 100.0, (tall[tall.size() / 20] if tall.size() else 0.0) * 100.0, share * 100.0, "" if what == "staged goals" else ", shortest cheer %.2f s" % last]); tall.clear(); bigger = 0
 func _cheers() -> void:
 	var S := load("res://../tests/fb_anim_goals.gd")
 	for pitch: String in FbStage.PITCHES:
@@ -233,6 +241,7 @@ func _screen() -> void:
 			_so(not m.view.moments.away(), "one tap and the match goes on"); var u := t.duplicate(); u.pressed = false; root.push_input(u); await process_frame
 			_so(m.input.q.is_empty() and m.run.sim.players[0].charge <= 0.0, "and it is no kick: %s" % m.input.q)
 		else:
-			n = Time.get_ticks_msec(); while m.view.moments.away() and Time.get_ticks_msec() - n < 8000: await process_frame
+			n = Time.get_ticks_msec(); var over := Rect2(); while m.view.moments.away() and Time.get_ticks_msec() - n < 8000: over = m.hud.banner if m.hud.banner.size.x > 0.0 else over; await process_frame
+			_so(over.size.x > 0.0 and over.position.x >= 0.0 and over.end.x < m.hud.size.x * 0.36, "whose goal it was stands beside him: up to %.0f %% of the width" % (100.0 * over.end.x / m.hud.size.x))
 			_so(not m.view.moments.away(), "it ends by itself (%d ms)" % (Time.get_ticks_msec() - n)); await process_frame; await process_frame
-		await process_frame; _so(not m.hud.bare and m.touch.modulate.a == 1.0 and m.touch.steering(), how + ": the buttons are back, the thumb still steers"); _so(m.run.sim.score == [1, 0], "%s: the goal counts once: %s" % [how, m.run.sim.score]); m.free(); Engine.time_scale = 1.0
+		await process_frame; _so(not m.hud.bare and m.touch.modulate.a == 1.0 and m.touch.steering(), how + ": the buttons are back, the thumb still steers"); _so(m.hud.pops.filter(func(p: Dictionary) -> bool: return p.big).is_empty(), how + ": no banner over the kick-off"); _so(m.run.sim.score == [1, 0], "%s: the goal counts once: %s" % [how, m.run.sim.score]); m.free(); Engine.time_scale = 1.0

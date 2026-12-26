@@ -67,7 +67,6 @@ func _draw() -> void:
 			var a := area(); var x := a.position.x + 36; var y := size.y * 0.26
 			Kit.text(self, "STREET", Vector2(x + 26, y), 118, Kit.MIST, Kit.num, 0); Kit.text(self, "KINGS", Vector2(x, y + 104), 132, Kit.ORANGE, Kit.num, 0); Kit.text(self, Tx.s("title.sub"), Vector2(x, y + 196), 25, Kit.GOLD, null, 0)
 			Kit.text(self, Tx.s("title.start"), Vector2(x, size.y * 0.80), 24, Color(Kit.MIST, 0.55 + 0.45 * sin(title_t * 3.0)), null, 0); Kit.text(self, version(), Vector2(x, a.end.y - 14), 17, Color(Kit.MIST, 0.6), null, 0)
-		"menu": draw_rect(full, Color(Kit.INK, 0.35)); draw_colored_polygon(PackedVector2Array([Vector2(0, 0), Vector2(size.x * 0.46, 0), Vector2(size.x * 0.34, size.y), Vector2(0, size.y)]), Color(Kit.INK, 0.90))
 		"clip": draw_rect(Rect2(0, 0, size.x, 54), Kit.INK); var bar := size.y - Kit.safe(self).end.y + 46.0; draw_rect(Rect2(0, size.y - bar, size.x, bar), Kit.INK)
 		_: draw_rect(full, Color(Kit.INK, 0.80))
 
@@ -153,16 +152,6 @@ func _s_tutorial_done() -> void:
 	var c := size / 2; mid(Tx.s("tut.done"), c.y - 150, 700, 48, Kit.GOLD, Kit.bold); mid(Tx.s("tut.defend"), c.y - 74, 700, 21)
 	btn(Tx.s("tut.play"), c + Vector2(-170, 38), func() -> void: main.to_menu(); go("setup"), Vector2(340, 64), "", Kit.TEAL); btn(Tx.s("main_menu"), c + Vector2(-170, 114), main.to_menu, Vector2(340, 60))
 
-func _s_results() -> void:
-	var r: Dictionary = ctx; var a := area(); var won: bool = r.won
-	var sx := maxf(190.0, 48.0 + Kit.width(Tx.s("res.win") if won else Tx.s("res.loss"), 62, Kit.bold))          # the score stands clear of the word in every language
-	lab(Tx.s("res.win") if won else Tx.s("res.loss"), a.position + Vector2(24, 0), 62, Kit.GOLD if won else Kit.GREY, Kit.bold); lab("%d – %d" % [r.score[0], r.score[1]], a.position + Vector2(sx, 2), 62, Color.WHITE, Kit.num)
-	lab(Tx.s("why." + r.why), a.position + Vector2(sx + 210.0, 34), 20)
-	var t := Control.new(); t.mouse_filter = MOUSE_FILTER_IGNORE; add(t, a.position + Vector2(16, 96)); t.draw.connect(_table.bind(t, r))
-	char_view = CharView.new(Vector2(330, 500)); add(char_view, Vector2(a.end.x - 330, a.position.y + 40)); char_view.size = Vector2(330, 500); char_view.show_char(r.ids[r.mvp], true)
-	lab(Tx.s("res.mvp", [Roster.title(r.ids[r.mvp])]), Vector2(a.end.x - 300, a.position.y + 8), 22, Kit.GOLD, Kit.bold)
-	_result_buttons(r, a)
-func _result_buttons(_r: Dictionary, _a: Rect2) -> void: pass
 func _table(c: Control, r: Dictionary) -> void:
 	var cols := Tx.row("col.", ["pts", "fg", "tp", "reb", "ast", "stl", "blk", "tov"]); var y := 12.0; var w := 74.0; var x0 := 190.0
 	for i in cols.size(): Kit.text(c, cols[i], Vector2(x0 + i * w, y), 18, Kit.GREY)

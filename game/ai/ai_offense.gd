@@ -8,9 +8,26 @@ static func run(ai: AIDirector, m: MatchSim, q: AIDirector.Mind, p: PlayerSim, i
 	if m.owner == p.id: _handler(ai, m, q, p, it)
 	else: _off_ball(ai, m, q, p, it)
 
+## The last seconds (CR-084). Until then the computer looked at the shot clock only: behind with five seconds to go it built an attack as at any other time.
+const NOTICE := [4.0, 6.0, 8.0, 10.0, 12.0]          # s before the end from which on a player of this level thinks of it
+const ONE_SHOT := 8.0                                # s: no more than one shot will come out of this
+static var no_clock := []                            # tests only: the teams that play as before
+## The match is over before the shot clock is, and he has noticed.
+static func ends(m: MatchSim, q: AIDirector.Mind) -> bool:
+	return not m.players[q.id].team in no_clock and not m.practice and not m.overtime and not m.last_play and not m.clock_pending and m.clock < NOTICE[q.level] and (not m.use_shot_clock or m.clock < m.shot_clock)
+static func lead(m: MatchSim, q: AIDirector.Mind) -> int: var t: int = m.players[q.id].team; return m.score[t] - m.score[1 - t]
+## Seconds his team has to get a shot off. Who is behind by more than one basket has to hurry.
+static func left(m: MatchSim, q: AIDirector.Mind) -> float: return m.shot_clock if not ends(m, q) else m.clock if lead(m, q) >= -3 else m.clock * 0.5
+## One shot left and three behind: only a three helps. And the same seen from the other side.
+static func need_three(m: MatchSim, q: AIDirector.Mind) -> bool: return m.clock <= ONE_SHOT and ends(m, q) and lead(m, q) == -3
+static func guard_line(m: MatchSim, q: AIDirector.Mind) -> bool: return m.clock <= ONE_SHOT and ends(m, q) and lead(m, q) == 3
+const LAST_GASP := 1.2                               # s: now or never, from wherever he stands; half a second of it goes into the shot itself
+static func now_or_never(m: MatchSim, q: AIDirector.Mind) -> bool: return m.clock < LAST_GASP and ends(m, q) and lead(m, q) <= 0
+const TWO := 0.3                                     # what a basket of two is still worth then: a miss of theirs may follow
+
 static func clock_value(m: MatchSim, q: AIDirector.Mind) -> float:               # what continuing the possession is worth
 	if m.practice: return 0.95
-	return lerpf(0.42, q.L.worth, pow(clampf((m.shot_clock - 1.0) / 9.0, 0.0, 1.0), 0.6))
+	return lerpf(0.42 if not ends(m, q) else 0.05, q.L.worth, pow(clampf((left(m, q) - 1.0) / 9.0, 0.0, 1.0), 0.6))          # after the horn there is nothing more to come
 
 static func _on_ball(m: MatchSim, p: PlayerSim) -> PlayerSim:
 	var best: PlayerSim = null
@@ -32,6 +49,9 @@ static func _handler(ai: AIDirector, m: MatchSim, q: AIDirector.Mind, p: PlayerS
 			for t in m.mates(p):
 				if Court.beyond_arc(t.pos) > 0.0 and ai.pass_safety(m, p, t) > 0.85: q.plan = {"k": "pass", "to": t.id, "kind": 0, "t0": m.tick}; return
 		return
+	if not p.busy() and now_or_never(m, q): _shoot_plan(ai, m, q); return
+	if ends(m, q) and lead(m, q) > 0: _keep(ai, m, q, p, it); return
+	if q.plan.k == "drive" and need_three(m, q): q.plan = {"k": "hold"}
 	if p.energy >= Ult.FULL and _ult(ai, m, p): it.ult = true; q.next = m.tick + 1; return
 	if m.n > 1 and m.tick % 5 == p.id % 5 and not p.busy() and q.plan.k in ["hold", "drive"]:          # head up: somebody is cutting to the ring with nobody on him (CR-028 F1)
 		var up := Moves.oop_man(m, p)
@@ -56,6 +76,25 @@ static func _handler(ai: AIDirector, m: MatchSim, q: AIDirector.Mind, p: PlayerS
 			elif m.tick - q.plan.t0 > 80: q.plan = {"k": "hold"}
 		_:
 			ai.steer(p, it, q.goal, false, 0.3); ai.avoid(m, p, it)
+
+## Ahead, and the match is over before the shot clock is: nobody can make him shoot. He stays outside, goes where there is room, and gives the ball on when somebody comes too near (CR-084).
+static func _keep(ai: AIDirector, m: MatchSim, q: AIDirector.Mind, p: PlayerSim, it: Intent) -> void:
+	var room := ai.open_dist(m, p)
+	if p.pos.length() < 2.2 and room > 1.8 and not p.busy(): _shoot_plan(ai, m, q); return          # nobody there at all: two more points
+	if m.tick >= q.next or q.plan.k != "keep":
+		q.next = m.tick + int(q.L.think); q.plan = {"k": "keep"}; var best := -1e9
+		if m.human_id >= 0 and m.human_id != p.id and not p.busy():          # the player calls for the ball: he gets it, if it can get there
+			var me := m.players[m.human_id]; if me.team == p.team and me.calling > 0 and ai.pass_safety(m, p, me) > 0.6: q.plan = {"k": "pass", "to": me.id, "kind": 0, "t0": m.tick}; return
+		if room < (1.7 if m.bstate == B.DRIBBLE else 2.4) and not p.busy():
+			var to := -1; var good := 0.85
+			for t in m.mates(p): var safe := ai.pass_safety(m, p, t); if safe > good and ai.open_dist(m, t) > room + 0.6: good = safe; to = t.id
+			if to >= 0: q.plan = {"k": "pass", "to": to, "kind": 0, "t0": m.tick}; return
+		for k in 12:
+			var at := Court.clamp_in(p.pos + Vector2.from_angle(TAU * k / 12.0) * 2.4, 0.9); var near := 9.0
+			for o in m.opp_team(p.team): near = minf(near, (o.pos + o.vel * 0.3).distance_to(at))
+			var u := minf(near, 4.0) - 0.8 * maxf(0.0, 6.4 - at.length()) + 0.25 * at.distance_to(p.pos)
+			if u > best: best = u; q.goal = at
+	ai.steer(p, it, q.goal, room < 2.2, 0.2); ai.avoid(m, p, it)
 
 static func _start_shot(ai: AIDirector, m: MatchSim, q: AIDirector.Mind, _p: PlayerSim, it: Intent) -> void:
 	var e := clampf(ai.rng.randfn(), -2.6, 2.6) * float(q.L.time_ms) * AIDirector.far_nerves(_p.pos.length())
@@ -87,7 +126,7 @@ static func _finish_plan(ai: AIDirector, m: MatchSim, q: AIDirector.Mind, p: Pla
 			it.skill = q.plan.skill if p.act == Act.NONE and m.tick == q.plan.t0 else 0
 			it.move = q.plan.dir; it.sprint = true
 			if m.tick - q.plan.t0 > 4 and (not p.busy() or q.plan.left > 0 and Moves.move_done(p, 1.0)):
-				if q.plan.left > 0 and p.stamina > 30.0 and m.shot_clock > 4.0 and (ai.deep < 0 or m.tick - ai.deep < 42): var n: int = q.plan.left - 1; _dribble_move(ai, m, q, p); q.plan.t0 = m.tick; q.plan.left = n; it.skill = q.plan.skill; it.move = q.plan.dir; return true
+				if q.plan.left > 0 and p.stamina > 30.0 and left(m, q) > 4.0 and (ai.deep < 0 or m.tick - ai.deep < 42): var n: int = q.plan.left - 1; _dribble_move(ai, m, q, p); q.plan.t0 = m.tick; q.plan.left = n; it.skill = q.plan.skill; it.move = q.plan.dir; return true
 				q.plan = {"k": "hold"}; q.next = m.tick; return false
 			return true
 		"pump":
@@ -177,12 +216,12 @@ static func _decide(ai: AIDirector, m: MatchSim, q: AIDirector.Mind, p: PlayerSi
 	if Ult.on(p, "rain") or p.mark > 0: sv = maxf(sv, Hype.likely(m, Court.is_three(p.pos), false) * lerpf(0.9, 0.6, c))
 	# a foot inside the arc with room: a step back makes the same shot worth three (CR-026)
 	var line := false
-	if d > 5.7 and d < 7.2 and not Court.is_three(p.pos) and m.bstate == B.DRIBBLE and p.stamina > 25.0 and c < 0.45 and m.shot_clock > 1.5:
+	if d > 5.7 and d < 7.2 and not Court.is_three(p.pos) and m.bstate == B.DRIBBLE and p.stamina > 25.0 and c < 0.45 and left(m, q) > 1.5:
 		var far := ai.shot_value(m, q, p, p.pos.normalized() * (d + 1.2), c * 0.6) - 0.08
 		if far > sv: sv = far; line = true
-	if d < 8.4 or m.shot_clock < 2.5: opts.append({"k": "shoot", "u": sv + 0.10 * pers.shoot - (0.0 if d < 7.6 else 0.12) + (0.12 * clampf((p.data.mid - 50) / 30.0, 0.0, 1.0) if d > AIDirector.FINISH and d < 6.4 else 0.0)})
-	var can_drive: bool = not (m.bstate == B.HELD and m.dribble_used)
-	if can_drive and d > 2.1:                                 # closer in a drive and a shot are the same lay-up
+	if d < 8.4 or left(m, q) < 2.5: opts.append({"k": "shoot", "u": sv + 0.10 * pers.shoot - (0.0 if d < 7.6 else 0.12) + (0.12 * clampf((p.data.mid - 50) / 30.0, 0.0, 1.0) if d > AIDirector.FINISH and d < 6.4 else 0.0)})
+	var can_drive: bool = not (m.bstate == B.HELD and m.dribble_used); var three := need_three(m, q)          # then nobody goes to the ring: whoever gets there finishes
+	if can_drive and d > 2.1 and not three:                                 # closer in a drive and a shot are the same lay-up
 		for side: float in [-1.0, 1.0]: opts.append({"k": "drive", "side": side, "u": _drive_value(ai, m, q, p, side, cv) + 0.05 * pers.risk})
 	for t in m.mates(p):
 		var safe := ai.pass_safety(m, p, t); var kind := 0
@@ -193,12 +232,12 @@ static func _decide(ai: AIDirector, m: MatchSim, q: AIDirector.Mind, p: PlayerSi
 		var wait := AIDirector.WINDUP + AIDirector.flight(p.pos.distance_to(at), kind)
 		var tv := ai.shot_value(m, ai.minds[t.id], t, at, AIDirector.guarded_in(m, t, at, wait), true, wait)
 		if at.length() < 3.0 and open < 1.2: tv -= 0.15
-		if at.length() > 2.6: for side: float in [-1.0, 1.0]: tv = maxf(tv, _drive_value(ai, m, ai.minds[t.id], t, side, cv, false) * 0.85)      # he may attack the man who runs at him
+		if at.length() > 2.6 and not three: for side: float in [-1.0, 1.0]: tv = maxf(tv, _drive_value(ai, m, ai.minds[t.id], t, side, cv, false) * 0.85)      # he may attack the man who runs at him
 		tv = maxf(tv, cv * float(q.L.move))
 		if t.calling > 0: tv += 0.10
 		if t.id == m.human_id: tv += 0.07
 		var up := Passing.chance(m, p, t)                  # high to the ring, for him to finish in the air (CR-028 F1)
-		if up > 0.30 and ai.rng.randf() < 0.25 + 0.75 * float(q.L.craft): opts.append({"k": "pass", "to": t.id, "kind": 3, "u": up * (Hype.base(m, false, true) + float(m.house == "flash")) - (1.0 - up) * 0.75 + 0.10 * pers.pass})
+		if up > 0.30 and not three and ai.rng.randf() < 0.25 + 0.75 * float(q.L.craft): opts.append({"k": "pass", "to": t.id, "kind": 3, "u": up * (Hype.base(m, false, true) + float(m.house == "flash")) - (1.0 - up) * 0.75 + 0.10 * pers.pass})
 		opts.append({"k": "pass", "to": t.id, "kind": kind, "u": safe * tv - (1.0 - safe) * 1.0 + 0.07 * pers.pass})
 	opts.append({"k": "hold", "u": cv * ((0.97 if can_drive else 0.70) - 0.07 * clampf(held - 1.2, 0.0, 3.0) - 0.60 * clampf(deep - 0.4, 0.0, 1.2))})      # a ball that does not move lets the defence set itself
 	var tac: int = ai.tactic[p.team][0]
@@ -206,12 +245,12 @@ static func _decide(ai: AIDirector, m: MatchSim, q: AIDirector.Mind, p: PlayerSi
 		for o in opts: if o.k == "drive": o.u += 0.14 if tac == 2 else -0.10
 		if tac == 1 and Court.is_three(p.pos): opts[0].u += 0.09
 	q.why = opts; var ch := ai.pick(opts, q.L.temp)
-	if ch.k in ["drive", "pass"] and q.plan.k != "drive" and m.shot_clock > 4.0 and ai.rng.randf() < q.L.dawdle: ch = {"k": "hold"}   # beginners miss the moment
+	if ch.k in ["drive", "pass"] and q.plan.k != "drive" and left(m, q) > 4.0 and ai.rng.randf() < q.L.dawdle: ch = {"k": "hold"}   # beginners miss the moment
 	var old: String = q.plan.k
 	if old == "drive" and ch.k == "hold": return
 	match ch.k:
 		"shoot":
-			if c > 0.55 and d > 2.0 and p.stamina > 20 and ai.rng.randf() < 0.30 and m.shot_clock > 3.0: q.plan = {"k": "pump", "t0": m.tick}
+			if c > 0.55 and d > 2.0 and p.stamina > 20 and ai.rng.randf() < 0.30 and left(m, q) > 3.0: q.plan = {"k": "pump", "t0": m.tick}
 			else:
 				_shoot_plan(ai, m, q); if line: q.plan["back"] = true
 				elif c > 0.25 and d > 4.6 and d < 7.6 and m.bstate == B.DRIBBLE and p.stamina > 30.0 and (p.data.three if d > 5.4 else p.data.mid) > 72 and ai.rng.randf() < 0.55: q.plan["back"] = true          # makes his own room first
@@ -273,7 +312,8 @@ static func _space(ai: AIDirector, m: MatchSim, q: AIDirector.Mind, p: PlayerSim
 	# back cut when the defender has lost the man or overplays the pass
 	var g := m.players[q.man]
 	var guard := _on_ball(m, p)
-	if m.cleared and guard != null and p.pos.length() > 3.5 and ai.rng.randf() < 0.22 + 0.10 * p.data.ai.hustle:
+	var three := need_three(m, q)
+	if not three and m.cleared and guard != null and p.pos.length() > 3.5 and ai.rng.randf() < 0.22 + 0.10 * p.data.ai.hustle:
 		var between := guard.pos.length() < p.pos.length() - 0.5
 		var blind := absf(wrapf(Court.yaw(p.pos - guard.pos) - guard.face, -PI, PI)) > 1.75
 		var crowded := h.pos.length() < 3.6
@@ -285,6 +325,7 @@ static func _space(ai: AIDirector, m: MatchSim, q: AIDirector.Mind, p: PlayerSim
 		var r: float = p.data.three if Court.is_three(s) else p.data.mid * 0.72
 		var big: bool = p.data.three < 62
 		if s.length() < 3.2: r = 78.0 if big and not driving else 38.0
+		if three and not Court.is_three(s): r *= TWO
 		r *= 1.0 + 0.15 * Hype.lean(m) * (1.0 if Court.is_three(s) else -1.0)          # the rule of the day pays outside or at the ring
 		var u := r * 0.012 - p.pos.distance_to(s) * 0.075
 		var dh := h.pos.distance_to(s)
