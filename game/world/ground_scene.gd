@@ -37,6 +37,7 @@ func _pieces(make: Array, walls: Material, night: bool) -> void:
 	for k: String in at:
 		var L: Array = at[k]; if L.is_empty(): continue
 		var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_colors = true; mm.mesh = _kit.live if k == "tree" else _kit["solid_" + k]; mm.instance_count = L.size(); var i := MultiMeshInstance3D.new(); i.multimesh = mm; i.material_override = stage.live_mat if k == "tree" else walls; i.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(i); i.name = k.capitalize()
+		i.set_meta("at", L)          # without a window the engine forgets where they stand, and world_cover.gd has to know
 		for j in L.size(): mm.set_instance_transform(j, L[j]); mm.set_instance_color(j, DIM if night else Color.WHITE)
 ## What moves in the place of the match, without the trees that stand anew: UV.y of a tree is 1 to 2 (live.gdshader).
 static func _bare(m: ArrayMesh, trees: Array) -> ArrayMesh:

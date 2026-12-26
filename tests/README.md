@@ -74,6 +74,7 @@
 | `world_grounds.gd` | 七個可以走的地點（塔石只查鏡頭前的人）：鏡頭前沒有人擋住、找人開賽、拿球、閘門、比賽後回到原位；參數是地點，`-- saivan` |
 | `world_street.gd` | 塔石街道：碰撞、鏡頭、拿球、找人開賽、街坊、手指和手掣操作 |
 | `world_weight.gd`、`world_horizon.gd` | 街道的畫面負擔（每個視角最多 220,000 個三角形、80 次繪製）和街尾有沒有露出天空。要開視窗，所以不在 `all.sh`；足球版本發佈前由人手執行：`godot --path game --rendering-method gl_compatibility --resolution 844x390 -s ../tests/world_weight.gd -- 0/2`（再執行 `1/2`） |
+| `world_seen.gd` | 主角看不看得見，由畫面本身判斷：把他塗成一種顏色，數他剩下多少點；一次過少於一成不可超過 18 格。要開視窗，所以不在 `all.sh`，人手執行：`godot --path game --rendering-method gl_compatibility --resolution 320x180 -s ../tests/world_seen.gd [-- 地點]`；`SEEDS`、`MODES`、`EVERY` 選路線和每隔幾格數一次 |
 | `world_journey.gd` | 名聲、皇冠、開放地點、小故事和造型的規則 |
 | `away_tags.gd` | 出了畫面的隊友（CR-055）：名牌在畫面內、不遮按鈕、進攻時才有、箭嘴方向正確、大招特寫時沒有標記 |
 | `loader.mjs` | 網絡差時的載入（CR-054）：慢速、中途停頓、斷線、離開再回來、換新版本、損壞或缺少的部分、舊瀏覽器和不能儲存的瀏覽器；其他球場在背景下載、插隊、損壞、斷線後繼續（CR-064） |
