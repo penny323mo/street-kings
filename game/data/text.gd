@@ -61,7 +61,7 @@ const TABLE := {
 	"clu.last": ["最後一攻", "Last shot"],
 	"clu.two": ["追兩分", "Two behind"],
 	"clu.stop": ["守一球", "One stop"],
-	"clu.three": ["一分鐘追三分", "Three in a minute"],
+	"clu.three": ["追三分", "Three behind"],
 	"clu.point": ["對手賽點", "Their match point"],
 	"clu.golden": ["黃金入球", "Golden basket"],
 	"clu_t.last": ["入一球就贏。響鐘時仍然打和，就打加時。", "One basket wins it. Still level at the horn means overtime."],

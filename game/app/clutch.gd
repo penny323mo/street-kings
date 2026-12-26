@@ -6,7 +6,7 @@ const SITS := [
 	{"id": "last", "secs": 10.0, "start": {"score": [18, 18], "first": 0}},
 	{"id": "two", "secs": 20.0, "start": {"score": [15, 17], "first": 0}},
 	{"id": "stop", "secs": 14.0, "start": {"score": [17, 16], "first": 1}},
-	{"id": "three", "secs": 60.0, "start": {"score": [13, 16], "first": 0}},
+	{"id": "three", "secs": 75.0, "start": {"score": [13, 16], "first": 0}},
 	{"id": "point", "secs": 60.0, "start": {"score": [19, 20], "first": 0}},
 	{"id": "golden", "secs": 60.0, "start": {"score": [19, 19], "first": 1, "golden": true}}]
 const STEPS := [1, 2, 4]                     # the level of the first, second and third star
