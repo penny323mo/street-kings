@@ -127,11 +127,11 @@ R1 原文保存在 commit `736e7ed`。以下同樣全部 **PROPOSED**。
 | CR-115 | [出場之前看見兩邊的人](CR-115-BOTH-SIDES-BEFORE-A-STAGE.md)（狀態：已上線，1.1.0-alpha.29） | 街頭之路的關卡頁 | 只在比賽開始時介紹：那時已不能換人 | 無 | `tests/pages.gd`、`tests/faces.gd` |
 | CR-116 | [足球：練習的結果和聯賽下一場](CR-116-FOOTBALL-RESULT-AND-ROUND.md)（狀態：已上線，1.1.0-alpha.29） | 足球練習的結果頁、聯賽頁 | 只放大數字：仍然看不到離下一粒星有多遠 | 無 | `tests/pages.gd`、`tests/fb_words.gd` |
 | CR-117 | [等候球場下載的畫面](CR-117-WAITING-FOR-A-COURT.md)（狀態：已上線，1.1.0-alpha.29） | 等候頁、網頁的下載程式多報一個大小 | 只加 MB：仍然看不到要去的地方 | 無 | `tests/wait_court.gd` |
-| CR-118 | [守擂、絕殺時刻和鬥射：一眼看懂](CR-118-HOLD-AND-LAST-SECONDS.md)（狀態：已實作，1.1.0-alpha.30） | 守擂頁、絕殺時刻頁 | 只縮短文字：仍然要自己計分 | 無，圖由程式畫 | `tests/pages.gd`、`tests/last_seconds.gd` |
-| CR-119 | [籃球：自己的角色不會被按鈕遮住](CR-119-OWN-MAN-CLEAR-OF-THE-BUTTONS.md)（狀態：已實作，1.1.0-alpha.30） | 比賽鏡頭 | 逐個按鈕變透明：仍然看不清自己 | 無 | `tests/bb_seen.gd` |
-| CR-120 | [射球的力度條和評語看得見](CR-120-SHOT-WORDS-BESIDE-HIM.md)（狀態：已實作，1.1.0-alpha.30） | 比賽畫面 | 固定放在畫面中央：離開角色，眼睛要跳來跳去 | 無 | `tests/shot_words.gd` |
-| CR-121 | [「落雨時間」開了要看得見](CR-121-ONE-SEES-THE-RAIN.md)（狀態：已實作，1.1.0-alpha.30） | 比賽畫面 | 開了大招之後角色和球跟平時一樣；特效池在最忙的一刻裝不下（KI-97） | 無 | `tests/spectacle.gd` |
-| CR-122 | [地圖上的地名不會被遮住](CR-122-NAMES-ON-THE-MAP.md)（狀態：已實作，1.1.0-alpha.30） | 自由模式的地圖 | 只縮小名字：仍然會被資料卡蓋住 | 無 | `tests/world_map.gd` |
-| CR-125 | [開了大招，就說現在做甚麼](CR-125-WHAT-THE-MOVE-IS-GOOD-FOR.md)（狀態：已實作，1.1.0-alpha.30） | 比賽畫面、按鈕發亮 | 只在角色頁說明：比賽中沒有人記得 | 無 | `tests/ult_now.gd` |
-| CR-126 | [同一件事只彈一塊牌](CR-126-ONE-PLATE-THAT-COUNTS.md)（狀態：已實作，1.1.0-alpha.30） | 比賽畫面 | 縮短顯示時間：仍然會同時有兩塊 | 無 | `tests/bb_tips.gd` |
-| CR-128 | [聽得出是哪一招](CR-128-HEAR-WHICH-MOVE.md)（狀態：已實作，1.1.0-alpha.30） | 聲音，兩種運動 | 每招錄一個新聲音：增加下載量 | 無 | `tests/ult_sound.gd` |
+| CR-118 | [守擂、絕殺時刻和鬥射：一眼看懂](CR-118-HOLD-AND-LAST-SECONDS.md)（狀態：已上線，1.1.0-alpha.30） | 守擂頁、絕殺時刻頁 | 只縮短文字：仍然要自己計分 | 無，圖由程式畫 | `tests/pages.gd`、`tests/last_seconds.gd` |
+| CR-119 | [籃球：自己的角色不會被按鈕遮住](CR-119-OWN-MAN-CLEAR-OF-THE-BUTTONS.md)（狀態：已上線，1.1.0-alpha.30） | 比賽鏡頭 | 逐個按鈕變透明：仍然看不清自己 | 無 | `tests/bb_seen.gd` |
+| CR-120 | [射球的力度條和評語看得見](CR-120-SHOT-WORDS-BESIDE-HIM.md)（狀態：已上線，1.1.0-alpha.30） | 比賽畫面 | 固定放在畫面中央：離開角色，眼睛要跳來跳去 | 無 | `tests/shot_words.gd` |
+| CR-121 | [「落雨時間」開了要看得見](CR-121-ONE-SEES-THE-RAIN.md)（狀態：已上線，1.1.0-alpha.30） | 比賽畫面 | 開了大招之後角色和球跟平時一樣；特效池在最忙的一刻裝不下（KI-97） | 無 | `tests/spectacle.gd` |
+| CR-122 | [地圖上的地名不會被遮住](CR-122-NAMES-ON-THE-MAP.md)（狀態：已上線，1.1.0-alpha.30） | 自由模式的地圖 | 只縮小名字：仍然會被資料卡蓋住 | 無 | `tests/world_map.gd` |
+| CR-125 | [開了大招，就說現在做甚麼](CR-125-WHAT-THE-MOVE-IS-GOOD-FOR.md)（狀態：已上線，1.1.0-alpha.30） | 比賽畫面、按鈕發亮 | 只在角色頁說明：比賽中沒有人記得 | 無 | `tests/ult_now.gd` |
+| CR-126 | [同一件事只彈一塊牌](CR-126-ONE-PLATE-THAT-COUNTS.md)（狀態：已上線，1.1.0-alpha.30） | 比賽畫面 | 縮短顯示時間：仍然會同時有兩塊 | 無 | `tests/bb_tips.gd` |
+| CR-128 | [聽得出是哪一招](CR-128-HEAR-WHICH-MOVE.md)（狀態：已上線，1.1.0-alpha.30） | 聲音，兩種運動 | 每招錄一個新聲音：增加下載量 | 無 | `tests/ult_sound.gd` |
