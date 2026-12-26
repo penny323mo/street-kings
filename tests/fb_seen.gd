@@ -3,6 +3,7 @@ extends SceneTree
 ## godot --headless --path game -s ../tests/fb_seen.gd [-- seed=11 time=90 why]
 ##   S1 the goal he plays at (both posts and the bar) is in the part of the picture that is free of thumbs while his team has the ball less than 9 m from it or has shot at it
 ##   S2 no button as FbTouch draws it lies on any part of the mouth of the goal then
+##   S3 the ball is drawn at least 3.6 % of the height wide in the middle of the match (14 of 390 pixels; a ball of its true size: 11)
 const SIZES := [Vector2(844, 390), Vector2(1024, 768)]
 const NEAR := 9.0
 var bad := 0
@@ -18,6 +19,7 @@ func _go() -> void:
 	for z: Vector2 in SIZES: for side: float in [1.0, -1.0]: _match(sd, secs, side, z)
 	print("fb_seen: %d failed" % bad); quit(1 if bad else 0)
 
+static func from_eye(o: Transform3D, p: Vector3) -> float: return (o * p).length()
 static func mouth() -> Array[Vector3]:
 	var l: Array[Vector3] = []; for z: float in [-FbPitch.POST_Z, FbPitch.POST_Z]: for y: float in [0.0, FbPitch.BAR_Y]: l.append(Vector3(FbPitch.HALF_L, y, z))
 	return l
@@ -39,7 +41,7 @@ func _match(sd: int, secs: float, side: float, SIZE: Vector2) -> void:
 		for i in 6: view.chars[i].position = run.pos_of(i, 1.0)
 		run.human = 0; view._camera(s, bp, 1.0 / 60.0); run.human = -1; if s.phase != FbSim.Phase.LIVE: continue
 		var o := view.cam.transform.affine_inverse(); var at := func(q: Vector3) -> Vector2: var l := o * q; return Vector2(l.x / (-l.z * th * asp), l.y / (-l.z * th)) if l.z < -0.1 else Vector2(9, 9)
-		live += 1; px.append(FbPitch.R / (-(o * bp).z * th) * SIZE.y); var man := view.chars[0].position; tall.append(((at.call(man + Vector3.UP * FbCamera.TALL) as Vector2).y - (at.call(man) as Vector2).y) * 50.0)
+		live += 1; px.append(FbBallView.size_at(from_eye(o, bp)) / (-(o * bp).z * th) * SIZE.y); var man := view.chars[0].position; tall.append(((at.call(man + Vector3.UP * FbCamera.TALL) as Vector2).y - (at.call(man) as Vector2).y) * 50.0)
 		var from := view.cam.position; var hidden := false
 		for i in 6: var q := view.chars[i].position; var d := bp - from; var k := clampf((q - from).dot(Vector3(d.x, 0, d.z)) / Vector3(d.x, 0, d.z).length_squared(), 0.0, 0.985); var w := from + d * k; hidden = hidden or Vector2(w.x - q.x, w.z - q.z).length() < 0.17 and w.y < q.y + 1.75
 		hid += int(hidden)
@@ -56,7 +58,8 @@ func _match(sd: int, secs: float, side: float, SIZE: Vector2) -> void:
 	px.sort(); tall.sort(); var t := "%dx%d buttons %s" % [SIZE.x, SIZE.y, "right" if side > 0.0 else "left"]
 	ok(seen >= n * 0.85, "S1 the goal is in the free part", "%s: %.1f %% of %d ticks near it or after a shot (in the picture at all: %.1f %%)" % [t, 100.0 * seen / maxi(n, 1), n, 100.0 * in_ / maxi(n, 1)])
 	ok(free_ >= n * 0.95, "S2 no button lies on the goal", "%s: %.1f %%" % [t, 100.0 * free_ / maxi(n, 1)])
-	print("     %s: %d live ticks; ball %.1f pixels wide in the middle, of %d; own man %.1f %% of the height; a body stands before the ball in %.1f %%" % [t, live, px[px.size() / 2], SIZE.y, tall[tall.size() / 2], 100.0 * hid / maxi(live, 1)])
+	ok(px[px.size() / 2] >= SIZE.y * 0.036, "S3 the ball is easy to find", "%s: %.1f of %d pixels wide" % [t, px[px.size() / 2], SIZE.y])
+	print("     %s: %d live ticks; own man %.1f %% of the height; a body stands before the ball in %.1f %%" % [t, live, tall[tall.size() / 2], 100.0 * hid / maxi(live, 1)])
 	if why: print("     why not: ", causes)
 	for c in view.chars: c.free()
 	view.chars.clear(); view.free(); run.free()

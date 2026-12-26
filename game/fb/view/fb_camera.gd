@@ -51,6 +51,7 @@ var fits := true                             # ball and own man are both in the 
 var last := [Vector2i.ZERO, Vector2i.ZERO]   # the parts they were in, without and with the goal: it does not change its mind for nothing
 ## The goal he plays at (CR-086). It is at the end where the buttons are: who shoots has to see it, so near it both posts and the bar are kept clear of the thumbs as well, as long as ball and own man are.
 const SHOOTS := 11.0                         # m from the goal: from here on the picture gets ready for it
+const THEIRS := 8.0                          # and from here while the others have the ball: who wins it this near shoots at once, further out he would only be drawn smaller
 const GOAL_FAR := 17.5                       # it goes back no further than this for the goal; as far as it can on a squarer picture, which is a bigger one as well
 var mouth: Array[Vector3] = []               # its corners while his team can shoot or has shot, else empty
 var aimed := 0.0                             # 0..1: how far the picture is the one with the goal in it

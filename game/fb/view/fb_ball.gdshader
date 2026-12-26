@@ -7,8 +7,14 @@ uniform vec3 mark : source_color = vec3(0.05, 0.42, 0.50);
 uniform vec3 line : source_color = vec3(0.07, 0.07, 0.13);
 uniform vec3 lit : source_color = vec3(1.12, 1.09, 1.02);
 uniform vec3 shade : source_color = vec3(0.74, 0.72, 0.84);
+uniform float grow = 1.0;                                  // from far away it is drawn this much bigger, on the same spot of the floor (FbBallView.GROW)
+uniform vec2 from_to = vec2(7.0, 12.0);
+uniform float radius = 0.11;
 varying vec3 p;
-void vertex() { p = VERTEX; }
+void vertex() {
+	p = VERTEX; float k = mix(1.0, grow, smoothstep(from_to.x, from_to.y, length(MODELVIEW_MATRIX[3].xyz)));
+	VERTEX = VERTEX * k + transpose(mat3(MODEL_MATRIX)) * vec3(0.0, radius * (k - 1.0), 0.0);
+}
 const float A = 0.525731, B = 0.850651;                    // corners of an icosahedron: the twelve pentagons
 const float C = 0.577350, D = 0.356822, G = 0.934172;      // its faces: the twenty hexagons
 void fragment() {
