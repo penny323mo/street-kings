@@ -2,6 +2,7 @@ extends SceneTree
 ## godot --headless --path game -s ../tests/world_street.gd   Free roam: nobody gets stuck or walks through a wall, the camera stays in the street with him in sight, the ball can be taken, shot and put down with keys, pad and thumbs,
 ## the three who wait start the match the map would start, and he comes back to where he stood.
 const DT := 1.0 / 60.0
+const Cover := preload("../tools/pipeline/world_cover.gd")
 var good := 0; var bad := 0; var e: Explore; var got := []; var rng := RandomNumberGenerator.new(); var spy: Array = []
 func ok(c: bool, what: String) -> void:
 	if c: good += 1
@@ -110,24 +111,27 @@ func _call() -> void:
 	await make(Journey.fresh("lok"), "lok", "bus"); go(2.6); ok(not e.caller.is_empty() and e.caller.sport == "football", "nearest to the bus stop is the cage: %s" % [e.caller.get("sport", "nobody")])
 func _all() -> void:
 	SaveGame.path = "user://test_world_street.json"; SaveGame.load_all(); root.size = Vector2i(1280, 720); Tx.set_lang("zh"); rng.seed = 11; seed(11)
-	await make(Journey.fresh("lok")); var p := e.me(); var st := e.street; e.device = ""; go(0.2); ok(e.hint_now() == "" and e.pad.key == "", "a hint before anything was touched")
+	await make(Journey.fresh("lok")); var odd := []; var F: PackedVector3Array = Cover.faces(e, odd); var p := e.me(); var st := e.street; e.device = ""; go(0.2); ok(e.hint_now() == "" and e.pad.key == "", "a hint before anything was touched")
 	for s: String in st.plan.spawn: var a: Array = st.plan.spawn[s]; ok(st.free_at(Vector2(a[0], a[1]), Explore.BODY), "the spot '%s' lies in a wall" % s)
 	for sp: String in st.plan.crew: for a: Array in st.plan.crew[sp]: ok(Street.new("tapseac").free_at(Vector2(a[0], a[1]), 0.34), "one of the three stands in something: %s" % [a])
 	# speeds
 	e._stand(Vector2(-7.0, 13.0), PI / 2, PI / 2); go(1.0, Vector2(0, -0.5)); var walk := p.vel.length(); go(1.0, Vector2(0, -1.0)); var jog := p.vel.length(); go(0.8, Vector2(0, -1.5)); var run := p.vel.length(); ok(walk > 1.0 and walk < 2.2 and jog > 3.4 and jog < 5.6 and run > jog + 0.8, "walk %.1f, run %.1f, sprint %.1f m/s" % [walk, jog, run]); go(0.8); ok(p.vel.length() < 0.05, "he does not stop")
 	# a long walk without aim: never in a wall, never a jump, never stuck, the camera in the street and nothing but air between it and him
-	var stuck := 0; var in_wall := 0; var leap := 0.0; var out := 0; var blind := 0; var cam_out := 0; var cam_leap := 0.0; var close := 0; var n := 0; var worst := ""; var jump := ""; var R: Array = st.plan.air; var inside := 0
+	var eye := Cover.Sight.new(F); ok(odd.is_empty(), "neither a hole nor on the list of what covers nothing: %s" % [odd]); var tab: Dictionary = Cover.bake(F, Cover.stands(e)); ok(tab.head == [e.peep.x0, e.peep.z0, e.peep.wide, e.peep.deep] and tab.tiles == e.peep.tiles and tab.bits == e.peep.bits, "cover_tapseac.bin is not of this street any more: run tools/pipeline/world_cover.gd")
+	var row := 0; var longest := 0; var there := ""; var stuck := 0; var in_wall := 0; var leap := 0.0; var out := 0; var blind := 0; var cam_out := 0; var cam_leap := 0.0; var close := 0; var n := 0; var worst := ""; var jump := ""; var R: Array = st.plan.air; var inside := 0
 	for part in 40:
 		var v := Vector2.from_angle(rng.randf() * TAU) * float([0.5, 1.0, 1.5][part % 3]); var from := p.pos; e.view.turn(Vector2(rng.randf_range(-1.5, 1.5), rng.randf_range(-0.2, 0.2))); var cp := Vector3.INF
 		for i in 150:
 			var was := p.pos; steer(v); beat(); n += 1; leap = maxf(leap, was.distance_to(p.pos)); in_wall += int(not st.push(p.pos, Explore.BODY - 0.012).is_equal_approx(p.pos)); out += int(not e._inside(p.pos))
 			var c := e.view.cam.position; var o := e.view.chars[0].position + Vector3(0, 1.42, 0); if st.sight(o, c, 0.05) < 0.999: blind += 1; worst = "%s from %s" % [c, o]
 			cam_out += int(c.x < R[0] or c.x > R[2] or c.z < R[1] or c.z > R[3] or c.y < 0.2); close += int(c.distance_to(o) < 1.6); if cp != Vector3.INF and i > 30 and cp.distance_to(c) > cam_leap: cam_leap = cp.distance_to(c); jump = "from %s to %s, he %s, yaw %.2f, part %d tick %d" % [cp, c, p.pos, e.view.yaw, part, i]
+			row = row + 1 if i > 0 and eye.hides(e, true) else 0; if row > longest: longest = row; there = "%s from %s" % [p.pos, c]
 			cp = c; for q: Array in st.thick: inside += int(Vector2(c.x - q[0], c.z - q[1]).length() < q[2] * 0.8)
 		var stood := p.pos; var best := 0.0
 		for a in 8: e._stand(stood, 0.0, 0.0); go(0.7, Vector2.from_angle(TAU * a / 8.0), false); best = maxf(best, p.pos.distance_to(stood))
 		stuck += int(best < 0.9); e._stand(stood, 0.0, e.view.yaw)
 	ok(in_wall == 0 and out == 0, "in %d ticks he was %d times in a wall and %d times out of the street" % [n, in_wall, out]); ok(leap < 0.16, "he jumped %.2f m in a tick" % leap); ok(stuck == 0, "%d of 40 places hold him fast" % stuck)
+	ok(longest <= 18, "he is hidden for %d pictures at a stretch, at %s" % [longest, there])          # 0.3 s (EASE-07)
 	ok(blind == 0 and cam_out == 0, "the camera: %d times behind a wall, %d times outside, of %d; %s" % [blind, cam_out, n, worst]); ok(inside < n / 200, "%d of %d frames from inside a trunk or a pier" % [inside, n]); ok(close == 0, "%d frames with the camera nearer than 1.6 m to his head" % close); ok(cam_leap < 0.9, "the camera jumps %.2f m in a frame %s" % [cam_leap, jump])
 	# with his back to a wall or in a corner it comes round and shows him from beside, not from above
 	var A: Array = st.plan.area
