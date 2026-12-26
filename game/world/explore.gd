@@ -356,7 +356,7 @@ func _best_yaw(men: Array, turn := 9) -> float:
 		if v > top: top = v; best = y
 	return wrapf(best, -PI, PI)
 func close_sheet() -> void: if sheet != null: Wx.ping("ui_back", 0.4); sheet.queue_free(); sheet = null; view.talk_yaw = INF; talking = ""; asked = {}; gained = 0
-func _sheet_box(n: int) -> Rect2: var a := Kit.safe(over); var w := minf(420.0 * n if talking == "" else 860.0, a.size.x - 40.0); var h := 206.0 if talking == "" else 196.0; return Rect2(a.get_center().x - w / 2, a.end.y - h - 8.0, w, h)
+func _sheet_box(n: int) -> Rect2: var a := Kit.safe(over); var w := minf(420.0 * n if talking == "" else 860.0, a.size.x - 40.0); var h := 226.0 if talking == "" else 196.0; return Rect2(a.get_center().x - w / 2, a.end.y - h - 8.0, w, h)
 func _draw_sheet() -> void:
 	if sheet == null: return
 	var n := sheet.get_children().filter(func(c: Node) -> bool: return c is SlantButton).size(); var r := _sheet_box(n); Kit.hold(); Kit.panel(sheet, Rect2(r.position + Vector2(5, 6), r.size), Color(0, 0, 0, 0.28), 0.06); Kit.panel(sheet, r, Color(Kit.INK, 0.94), 0.06)
@@ -364,7 +364,10 @@ func _draw_sheet() -> void:
 		Kit.text(sheet, Wx.s("by." + talking) if talking != "king" else Wx.s("by.king", [Roster.title(kings[0].offer.away[0])]), Vector2(r.position.x + 44, r.position.y + 34), 24, Kit.GOLD, null, 0, 0, Kit.INK, r.size.x - 88)
 		if gained > 0: var g := Wx.s("story.rep", [gained]); Kit.text(sheet, g, Vector2(r.end.x - 40 - Kit.width(g, 20), r.position.y + 34), 20, Kit.MIST, null, 0)
 		Kit.flush(sheet); return
-	Kit.text(sheet, Wx.s("king.ask" if asked.men.size() == 1 else "street.ask" if asked.sport == "basketball" else "street.ask_f"), Vector2(r.position.x + 38, r.position.y + 36), 26, Kit.MIST, null, 0, 0, Kit.INK, r.size.x - 76); Kit.text(sheet, Tx.s("gap").join(asked.offer.away.map(Roster.title)), Vector2(r.position.x + 36, r.position.y + 76), 20, Kit.GOLD, Kit.body, 0, 0, Kit.INK, r.size.x - 72); Kit.flush(sheet)
+	Kit.text(sheet, Wx.s("king.ask" if asked.men.size() == 1 else "street.ask" if asked.sport == "basketball" else "street.ask_f"), Vector2(r.position.x + 38, r.position.y + 36), 26, Kit.MIST, null, 0, 0, Kit.INK, r.size.x - 76);
+	var men: Array = asked.offer.away; var cw := minf((r.size.x - 72.0) / men.size(), 250.0)          # by their faces, as everywhere else one meets a side (CR-113)
+	for i in men.size(): var f := Vector2(r.position.x + 34.0 + i * cw, r.position.y + 60.0); SlantButton.portrait(sheet, Rect2(f, Vector2(54, 56)), men[i], true); Kit.text(sheet, Roster.title(men[i]), f + Vector2(80, 28), 22, Kit.GOLD, null, 0, 0, Kit.INK, cw - 92.0)
+	Kit.flush(sheet)
 
 # ---------------------------------------------------------------- overlay and input
 func _overlay() -> void:
