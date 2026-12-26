@@ -163,10 +163,16 @@ func _camera(sim: FbSim, bp: Vector3, dt: float) -> void:
 	cam.step(bp, sim.ball.vel, man, mv, seen, asp, dt if run.hold <= 0 else dt * 0.25)
 ## The goal he plays at has to be seen (CR-086): the ball is near it, whoever has it (who wins it there shoots at once, and the picture cannot be there in no time), or his team has shot from further away, or the ball has just gone in.
 var near_goal := 0                           # tick until which it counts: a ball that goes out of the circle and in again does not move the picture
+static func _aims(p: FbPlayer) -> bool:          # he fills the bar, has let go of the button or swings his leg for a shot, with whatever part of him
+	return p.charge > 0.0 or p.kick.get("k", "") == "shot" or FbKick.FOLLOW.has(p.act) and not p.info.get("pass", true) and p.t <= int(p.info.get("hit", 0))
 func _shoots(sim: FbSim, team: int, bp: Vector3) -> bool:
 	if sim.phase == FbSim.Phase.GOAL: return goal_team == team and goal_t < 1.0
 	if sim.phase != FbSim.Phase.LIVE: near_goal = 0; return false
 	var by: int = sim.owner if sim.owner >= 0 else sim.last_touch; var ours := by >= 0 and sim.players[by].team == team
+	var goal := FbPitch.goal_x(team)
 	var shot: bool = not sim.shot.is_empty() and sim.players[sim.shot.by].team == team and sim.last_touch == sim.shot.by and sim.owner < 0 and sim.tick - int(sim.shot.tick) < 60
-	if shot or Vector2(bp.x - FbPitch.goal_x(team), bp.z).length() < (FbCamera.SHOOTS if ours else FbCamera.THEIRS): near_goal = sim.tick + 25
+	if not shot and ours: for p in sim.players: shot = shot or p.team == team and _aims(p) and p.pos.distance_to(FbPitch.flat(bp)) < 2.5          # the ball will be quicker than the picture, so it does not wait for the kick
+	var v := sim.ball.vel; var soon := bp + Vector3(v.x, 0, v.z).limit_length(20.0) * 0.5; var far_ := minf(Vector2(bp.x - goal, bp.z).length(), Vector2(soon.x - goal, soon.z).length())          # where the ball will be when the picture can be there: a pass or a quick run is faster than any circle round the goal
+	if shot or far_ < (FbCamera.SHOOTS if ours else FbCamera.THEIRS): near_goal = sim.tick + 25
+	cam.shot = shot; cam.counts = shot or ours and far_ < FbCamera.COUNTS
 	return sim.tick < near_goal
