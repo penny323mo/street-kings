@@ -31,6 +31,19 @@ func _go() -> void:
 	main.screens.go("fb_feats"); await frames(2); m = badges.call(); ok(m.size() == FbCareer.FEATS.size() and range(m.size()).all(func(i: int) -> bool: return m[i].done == (i in [1, 5])) and inside.call(m), "football has its own medals")
 	SaveGame.data.totals.merge({"games": 4, "wins": 3}, true); FbCareer.d().totals.merge({"games": 2, "shots": 8, "on_target": 2}, true)
 	main.screens.go("records"); await frames(2); m = badges.call(); ok(m.size() == 15 and inside.call(m) and m[0].number == "4" and is_equal_approx(m[2].share, 0.75) and main.screens.char_view != null, "basketball records with oneself beside them"); main.screens.go("fb_records"); await frames(2); m = badges.call(); ok(m.size() == 16 and inside.call(m) and m[0].number == "2" and is_equal_approx(m[8].share, 0.25) and main.screens.char_view.football, "football records are football's own")
+	# the match so far, beside the pause (CR-095)
+	Versus.off = true
+	for c: Dictionary in [{"kind": "quick", "home": ["lok", "mika", "bao"], "away": ["imani", "rocco", "chiu"], "level": 2, "mate_level": 2, "court": "macau", "seed": 4}, {"sport": "football", "kind": "football", "home": ["mika", "lok", "bao"], "away": ["imani", "rocco", "chiu"], "level": 2, "mate_level": 2, "pitch": "areia", "seed": 4}]:
+		main.start_match(c.duplicate(true)); await frames(3); var foot := main.fb != null
+		if foot: main.fb.run.sim.score = [2, 1]; main.fb.run.sim.players[1].stats.goals = 2
+		else: main.run.sim.score = [7, 5]; main.run.sim.stats[1].pts = 7
+		main.pause(); await frames(2); var sf: Array = main.screens.box.get_children().filter(func(q: Node) -> bool: return q is SoFar); ok(sf.size() == 1, "the pause shows the match so far"); if sf.is_empty(): continue
+		var says := func(q: Node) -> String: return q.text if q is Label else ""
+		var words := "|".join(main.screens.box.get_children().map(says)); ok(words.contains(FbText.s("tip." + main.input.device) if foot else Tx.s("help." + main.input.device)) and words.contains(Tx.s("tactic")) == not foot, "the controls of this sport and no orders that do nothing")
+		var o: SoFar = sf[0]; var ids := func(tm: int) -> Array: return o.sides[tm].map(func(q: Array) -> String: return q[0])
+		ok(ids.call(0) == c.home and ids.call(1) == c.away and o.score == ([2, 1] if foot else [7, 5]) and o.sides[0][1][1] == (2 if foot else 7) and o.sides[0][0][3] and not o.sides[0][1][3], "who has done what, and which one is oneself")
+		var rs := Rect2(o.position, o.size); ok(main.screens.area().grow(1.0).encloses(rs) and main.screens.box.get_children().all(func(q: Node) -> bool: return not q is SlantButton or not rs.intersects(Rect2(q.position, q.size))), "beside the buttons", str(rs)); main.leave(); await frames(3)
+	Versus.off = false
 	# football pages
 	SaveGame.data.last.sport = "football"; Keep.shaders = {}
 	for p: String in ["fb_league", "fb_called", "fb_duel", "fb_train", "fb_setup", "fb_feats", "fb_records", "world", "settings"]: main.screens.go(p); await frames(3); ok(main.fb != null or main.screens.drawn() and not main.world.visible, "%s: no basketball court behind it" % p)
