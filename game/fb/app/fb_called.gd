@@ -9,7 +9,7 @@ const CREWS := [
 	{"id": "weave", "pitch": "taipa", "lv": 3, "who": ["chiu", "mika", "lok"], "time": 180, "target": 3, "third": "kept"},
 	{"id": "crown", "pitch": "tapseac", "lv": 4, "who": ["imani", "chiu", "rocco"], "time": 180, "target": 5, "third": "part"}]
 const SITS := [
-	{"id": "chase", "home": 3, "time": 100, "target": 3, "start": {"score": [0, 2], "first": 0}},
+	{"id": "chase", "home": 3, "time": 120, "target": 4, "start": {"score": [0, 2], "first": 0}},
 	{"id": "hold", "home": 2, "time": 60, "target": 3, "start": {"score": [1, 0], "first": 1}},
 	{"id": "golden", "home": 3, "time": 60, "target": 1, "start": {"golden": true, "first": 1}},
 	{"id": "thirty", "home": 3, "time": 30, "target": 1, "start": {"draw": 1, "first": 0}},
