@@ -160,6 +160,11 @@ func _ball() -> void:
 			var to := Vector2(t.p.x, t.p.z) - e.me().pos; if to.length() > 6.0 or not t.field.has_point(e.me().pos): e._stand(e.street.push(Vector2(t.p.x, t.p.z).lerp(t.field.get_center(), 0.2), Explore.BODY), 0.0, 0.0)
 			e.view.yaw = Court.yaw(to) + rng.randf_range(-0.25, 0.25); go(DT, Vector2(0, -1), false); n += int(t.cool == 9); away += int(t.in_goal == 0 and not t.field.has_point(Vector2(t.p.x, t.p.z)))
 		ok(n > 6 and away == 0, "the ball in the cage: %d touches, %d ticks outside" % [n, away])
+## Nothing is left out of the first picture for standing behind him, or its paint is made when he turns round and the picture stops. Without a window no picture is ever drawn, so the test says when it is.
+func _once() -> void:
+	await make(Journey.fresh("lok"))
+	var L := e.find_children("*", "GeometryInstance3D", true, false); var wide := L.filter(func(n: GeometryInstance3D) -> bool: return n.extra_cull_margin > 1000.0).size(); ok(wide == L.size(), "%d of %d things are drawn in the first picture" % [wide, L.size()])
+	RenderingServer.frame_post_draw.emit(); await frames(1); var left := L.filter(func(n: Variant) -> bool: return is_instance_valid(n)); wide = left.filter(func(n: Variant) -> bool: return n.extra_cull_margin > 0.0).size(); ok(left.size() > 40 and wide == 0, "%d things are still drawn wherever he looks, after the first picture" % wide)
 ## Is it in the picture, above the card, and does nothing lie before it? Walls, trunks, posts and other people count, wire does not.
 func seen(at: Vector3, whose: Array) -> String:
 	var c := e.view.cam; if c.is_position_behind(at): return "behind the camera"
@@ -209,7 +214,7 @@ func _all() -> void:
 	for id: String in Street.grounds():
 		if not only.is_empty() and not id in only: continue
 		where = id; ok(Places.has(id) and Places.has_street(id), "the map does not know that one can walk there"); if OS.has_environment("PART"): await call("_" + OS.get_environment("PART")); continue          # one part alone, and SEED for other ways through it, while one works at it
-		await _table(); await _plan(); await _walk(); await _again(); await _ask(); await _talk(); await _lens(); await _ball(); print("%s: %d checks, %d failed so far" % [id, good + bad, bad])
+		await _table(); await _plan(); await _walk(); await _again(); await _ask(); await _talk(); await _once(); await _lens(); await _ball(); print("%s: %d checks, %d failed so far" % [id, good + bad, bad])
 	if only.is_empty() or "tapseac" in only: where = "tapseac"; await _lens(); await _talk()          # the rest of Tap Seac has world_street and world_walk
 	where = ""; if only.is_empty() and not OS.has_environment("PART"): ok(covered > 100, "only %d pictures in which anything would have covered him: these ways say nothing about it" % covered)
 	ok(Wx.missing.is_empty(), "no text for %s" % [Wx.missing.keys()]); print("world_grounds: %d checks, %d failed" % [good + bad, bad]); quit(1 if bad else 0)
