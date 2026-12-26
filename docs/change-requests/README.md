@@ -127,3 +127,4 @@ R1 原文保存在 commit `736e7ed`。以下同樣全部 **PROPOSED**。
 | CR-115 | [出場之前看見兩邊的人](CR-115-BOTH-SIDES-BEFORE-A-STAGE.md)（狀態：已上線，1.1.0-alpha.29） | 街頭之路的關卡頁 | 只在比賽開始時介紹：那時已不能換人 | 無 | `tests/pages.gd`、`tests/faces.gd` |
 | CR-116 | [足球：練習的結果和聯賽下一場](CR-116-FOOTBALL-RESULT-AND-ROUND.md)（狀態：已上線，1.1.0-alpha.29） | 足球練習的結果頁、聯賽頁 | 只放大數字：仍然看不到離下一粒星有多遠 | 無 | `tests/pages.gd`、`tests/fb_words.gd` |
 | CR-117 | [等候球場下載的畫面](CR-117-WAITING-FOR-A-COURT.md)（狀態：已上線，1.1.0-alpha.29） | 等候頁、網頁的下載程式多報一個大小 | 只加 MB：仍然看不到要去的地方 | 無 | `tests/wait_court.gd` |
+| CR-124 | [路環：落車之後可以行入村](CR-124-COLOANE-ON-FOOT.md)（狀態：規格完成，場地進行中） | 自由模式多一個地點 | 只留比賽：地圖上的村永遠只是背景 | 新素材不多於 300 KB | `world_grounds.gd coloane` |
