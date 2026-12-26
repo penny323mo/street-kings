@@ -89,11 +89,14 @@ func _s_fb_called() -> void:
 	for k in 2: var t := btn(FbText.s(["ca.crews", "ca.sits"][k]), Vector2(x + k * w / 2.0, y), func() -> void: call_id = [FbCalled.CREWS, FbCalled.sits()][k][0].id; call_step = -1; go("fb_called"), Vector2(w / 2.0 - 8, 48)); t.on = crews == (k == 0); t.fsize = 23
 	y += 58; var i := 0
 	for d: Dictionary in FbCalled.CREWS if crews else FbCalled.sits():
-		var ok := FbCalled.open(d.id); var b := btn(FbText.s("ca." + d.id) + "  " + star_text(FbCalled.stars(d.id)), Vector2(x + (i % 2) * w / 2.0, y + (i / 2) * 76), func() -> void: call_id = d.id; call_step = -1; go("fb_called"), Vector2(w / 2.0 - 8, 70), (Places.title(d.pitch) + Tx.s("gap") + Tx.s("level." + str(d.lv)) if ok else FbText.s("ca.locked")) if crews else ""); b.fsize = 22; b.left = true
+		var ok := FbCalled.open(d.id); var b := MomentTile.of(FbText.s("ca." + d.id), (Tx.s("level." + str(d.lv)) if ok else FbText.s("ca.locked")) if crews else "", FbCalled.stars(d.id), func() -> void: main.sound.play("ui_ok", 0.6); call_id = d.id; call_step = -1; go("fb_called"))
+		if crews: b.who = FbCalled.crew(d.id, L.me)
+		else: var g: Array = d.start.get("score", [0, 0]); b.home = g[0]; b.away = g[1]; b.time = MomentTile.clock(d.time); b.first = int(d.start.get("first", -1))
+		_tile(b, Vector2(x + (i % 2) * w / 2.0, y + (i / 2) * 76), Vector2(w / 2.0 - 8, 70))
 		b.disabled = not ok; b.focus_mode = FOCUS_ALL if ok else FOCUS_NONE; b.on = d.id == call_id; i += 1
 	y += 236
 	var step := call_step if call_step >= 0 and FbCalled.open(call_id, call_step) else mini(FbCalled.stars(call_id), 2)
-	if crews: var c := FbCalled.crew(call_id, L.me); lab(FbText.s("lg.versus", [Career.names(c)]), Vector2(x, y), 21, Kit.GOLD, Kit.bold); add(FaceRow.of(c, true, 62.0), Vector2(x + w - 230.0, y - 2)); y += 34
+	if crews: var c := FbCalled.crew(call_id, L.me); lab(FbText.s("lg.versus", [Career.names(c)]), Vector2(x, y), 21, Kit.GOLD, Kit.bold); add(MomentTile.where("fb_" + FbCalled.by_id(call_id).pitch, Places.title(FbCalled.by_id(call_id).pitch)), Vector2(x + w - 236.0, y + 2)); y += 34
 	else:
 		for k in 3: var ok := FbCalled.open(call_id, k); var b := btn(FbText.s("ca.step", [k + 1, Tx.s("level." + str(FbCalled.STEPS[k]))]), Vector2(x + k * 172.0, y), func() -> void: call_step = k; go("fb_called"), Vector2(166, 46)); b.fsize = 19; b.on = k == step; b.disabled = not ok; b.focus_mode = FOCUS_ALL if ok else FOCUS_NONE
 		y += 56

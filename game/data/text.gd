@@ -61,6 +61,7 @@ const TABLE := {
 	"world.king_d": ["可以挑戰{0}了", "You can challenge {0} now"],
 	"menu.clutch": ["絕殺時刻", "Clutch"],
 	"clutch.at": ["{0}–{1}　剩 {2} 秒", "{0}–{1}, {2} seconds left"],
+	"clutch.extra": ["加時", "OT"],
 	"clutch.over": ["{0}–{1}　加時", "{0}–{1}, overtime"],
 	"clutch.ball0": ["{0}　我方開球", "{0}, our ball"],
 	"clutch.ball1": ["{0}　對手開球", "{0}, their ball"],

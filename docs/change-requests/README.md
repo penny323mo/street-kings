@@ -114,3 +114,4 @@ R1 原文保存在 commit `736e7ed`。以下同樣全部 **PROPOSED**。
 | CR-102 | [籃球比賽逐個按鍵教](CR-102-BASKETBALL-ONE-BUTTON-AT-A-TIME.md)（狀態：已實作，1.1.0-alpha.26） | 籃球比賽畫面、存檔（新增 `told`）、教學 | 強制先玩教學：未玩已經要上課 | 無 | `tests/bb_tips.gd`、`tests/fb_tips.gd` |
 | CR-103 | [開一場比賽，一眼選好](CR-103-CHOOSE-A-MATCH-AT-A-GLANCE.md)（狀態：實作中，1.1.0-alpha.27） | 兩種運動的快速比賽、一對一、鬥射、我的球員 | 每項一個彈出選單：多按一次 | 無 | `tests/settings.gd`、`tests/l10n.gd`、`tests/fb_words.gd` |
 | CR-104 | [球員頭上的字看得清](CR-104-WORDS-OVER-HEADS.md)（狀態：實作中，1.1.0-alpha.27） | 籃球比賽畫面、足球首頁 | 只加粗描邊：在觀眾前仍然看不清 | 無 | `tests/bb_tips.gd`、`tests/l10n.gd` |
+| CR-105 | [殘局和對手一眼看到](CR-105-THE-MOMENT-ON-A-BOARD.md)（狀態：實作中，1.1.0-alpha.27） | 絕殺時刻、約戰兩頁 | 選中後才放大記分牌：同一資料出現三次 | 無 | `tests/last_seconds.gd`、`tests/fb_called.gd` |

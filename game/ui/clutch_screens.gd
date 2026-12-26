@@ -13,11 +13,14 @@ func _s_clutch() -> void:
 	for i in ppl.size(): var id: String = ppl[i].id; var b := btn(Roster.title(id), Vector2(x + i * cw, y), func() -> void: L.me = id; go("clutch"), Vector2(cw - 6, 52)); b.face = id; b.fsize = 20; b.on = id == L.me
 	y += 68
 	for i in Clutch.SITS.size():
-		var d: Dictionary = Clutch.SITS[i]; var b := btn(Tx.s("clu." + d.id), Vector2(x + (i % 2) * w / 2.0, y + (i / 2) * 76), func() -> void: clu = d.id; clu_step = -1; go("clutch"), Vector2(w / 2.0 - 8, 70), Clutch.star(Clutch.stars(d.id)) + Tx.s("gap") + state(d)); b.fsize = 23; b.left = true; b.on = d.id == clu
+		var d: Dictionary = Clutch.SITS[i]; var b := MomentTile.of(Tx.s("clu." + d.id), "", Clutch.stars(d.id), func() -> void: main.sound.play("ui_ok", 0.6); clu = d.id; clu_step = -1; go("clutch")); b.home = d.start.score[0]; b.away = d.start.score[1]; b.time = _time(d); b.first = int(d.start.first); b.on = d.id == clu; _tile(b, Vector2(x + (i % 2) * w / 2.0, y + (i / 2) * 76), Vector2(w / 2.0 - 8, 70))
 	y += 236; var step := clu_step if clu_step >= 0 and Clutch.open(clu, clu_step) else mini(Clutch.stars(clu), 2)
 	for k in 3: var ok := Clutch.open(clu, k); var b := btn(Tx.s("clutch.step", [k + 1, Tx.s("level." + str(Clutch.STEPS[k]))]), Vector2(x + k * 172.0, y), func() -> void: clu_step = k; go("clutch"), Vector2(166, 46)); b.fsize = 19; b.on = k == step; b.disabled = not ok; b.focus_mode = FOCUS_ALL if ok else FOCUS_NONE
 	y += 58; var d := Clutch.by_id(clu); lab(whole(d), Vector2(x, y), 22, Kit.GOLD, Kit.bold); lab(Tx.s("clu_t." + clu), Vector2(x, y + 32), 20, Color.WHITE, null, w - 310.0)
 	first = btn(Tx.s("clutch.start"), Vector2(a.end.x - 300, a.end.y - 78), _clutch.bind(clu, step), Vector2(300, 76), "", Kit.TEAL); first.fsize = 32
+## The clock of the board.
+static func _time(d: Dictionary) -> String: return Tx.s("clutch.extra") if d.start.get("golden", false) else MomentTile.clock(d.secs)
+func _tile(b: MomentTile, at: Vector2, sz: Vector2) -> void: b.custom_minimum_size = sz; b.size = sz; add(b, at); b.focus_entered.connect(func() -> void: main.sound.play("ui", 0.25))
 ## The score and the time it begins with, in words: always what the match is given.
 static func state(d: Dictionary) -> String:
 	var s: Array = d.start.score; var v := [s[0], s[1], int(d.secs)]; return Tx.s("clutch.over", v) if d.start.get("golden", false) else Tx.s("clutch.at", v)
