@@ -103,6 +103,7 @@ func _open(l: Array[Vector3], asp: float, th: float) -> bool:
 ## The scoreboard as FbHud draws it, on a screen stretched from 1280 x 720: half its width and its lower edge, in -1..1 from the middle.
 static func board(asp: float) -> Vector2: var h := maxf(720.0, 1280.0 / asp); return Vector2(268.0 / (h * asp * 0.5), 1.0 - 68.0 / (h * 0.5))
 const BOARD_ROOM := 0.05
+var strip := Vector2.ZERO                    # while a lesson is shown to the left of the board: from where to where, -1..1; as high as the board
 var men: Array[Vector3] = []                 # who must not be cut by it: where they stand and where they will be in AHEAD
 const FLOOR := 0.95                          # feet stay above this
 const BOARD_BACK := 3.0                      # m it goes back for it on a wide screen
@@ -126,7 +127,8 @@ func _level(want: Vector3, d0: float, asp: float, who: Array[Vector3], held: Arr
 		var d := minf(d0 + back_, maxf(FARTHEST, d0)); var least := -INF; var most := INF          # how far up it has to move for the heads, how far it may for the feet
 		for m: Vector3 in who:
 			var q := m - want; var h := maxf(d - q.dot(b.z), 2.0) * th; var x := absf(q.dot(b.x)) / (h * asp); if x > 1.0: continue
-			var h2 := maxf(d - (q + Vector3.UP * TALL).dot(b.z), 2.0) * th; least = maxf(least, (q + Vector3.UP * TALL).dot(b.y) - lerpf(edge.y - BOARD_ROOM, 1.4, smoothstep(edge.x + 0.03, edge.x + 0.12, x)) * h2); most = minf(most, q.dot(b.y) + FLOOR * h)
+			var sx := q.dot(b.x) / (h * asp); var off := smoothstep(edge.x + 0.03, edge.x + 0.12, x); if strip.y > strip.x: off = minf(off, smoothstep(0.03, 0.12, maxf(strip.x - sx, sx - strip.y)))          # 0 under it, 1 beside it
+			var h2 := maxf(d - (q + Vector3.UP * TALL).dot(b.z), 2.0) * th; least = maxf(least, (q + Vector3.UP * TALL).dot(b.y) - lerpf(edge.y - BOARD_ROOM, 1.4, off) * h2); most = minf(most, q.dot(b.y) + FLOOR * h)
 		var fit := least <= most; var s := clampf(0.0, least, most) if fit else (least + most) * 0.5
 		out = [want, d, false]
 		for k: float in parts:
