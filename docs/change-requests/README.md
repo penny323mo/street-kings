@@ -127,3 +127,4 @@ R1 原文保存在 commit `736e7ed`。以下同樣全部 **PROPOSED**。
 | CR-115 | [出場之前看見兩邊的人](CR-115-BOTH-SIDES-BEFORE-A-STAGE.md)（狀態：已上線，1.1.0-alpha.29） | 街頭之路的關卡頁 | 只在比賽開始時介紹：那時已不能換人 | 無 | `tests/pages.gd`、`tests/faces.gd` |
 | CR-116 | [足球：練習的結果和聯賽下一場](CR-116-FOOTBALL-RESULT-AND-ROUND.md)（狀態：已上線，1.1.0-alpha.29） | 足球練習的結果頁、聯賽頁 | 只放大數字：仍然看不到離下一粒星有多遠 | 無 | `tests/pages.gd`、`tests/fb_words.gd` |
 | CR-117 | [等候球場下載的畫面](CR-117-WAITING-FOR-A-COURT.md)（狀態：已上線，1.1.0-alpha.29） | 等候頁、網頁的下載程式多報一個大小 | 只加 MB：仍然看不到要去的地方 | 無 | `tests/wait_court.gd` |
+| CR-123 | [足球：球在遠邊線時，看得清自己的人](CR-123-CAMERA-AT-THE-FAR-LINE.md)（狀態：實作中，1.1.0-alpha.31） | 足球鏡頭 | 只行近：站在後面的人會沒有了腳，球在按鈕後面 | 遠邊線時少看到一些離球遠的人 | `tests/fb_cam.gd` |
