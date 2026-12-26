@@ -48,7 +48,7 @@ func _event(e: Dictionary) -> void:
 	var b: Vector3 = sim.ball.pos if e.type in ["SHOT", "PASS", "POST", "BAR", "WALL", "NET", "BOUNCE", "GOAL"] else ball_at; fx.play(e, sim, b, chars); ults.event(e, sim, b, chars); moments.event(e, sim); var id: int = e.get("id", -1)
 	match e.type as String:
 		"SHOT":
-			shot_t = sim.tick; shot_by = id; if id >= 0 and float(e.get("power", 0.0)) > 0.75: cam.shake = maxf(cam.shake, 0.05); run.hold = maxi(run.hold, 2)
+			shot_t = sim.tick; shot_by = id; var pw := float(e.get("power", 0.0)); if id >= 0 and pw > 0.5: cam.shake = maxf(cam.shake, 0.02 + 0.10 * pw); run.hold = maxi(run.hold, 4 if pw > 0.75 else 2)          # the harder, the longer the picture stands on the contact
 		"POST", "BAR":
 			cam.shake = maxf(cam.shake, 0.16); run.hold = maxi(run.hold, 5); cam.push_in(Vector3(b.x, 0.9, b.z), 0.45, 1.7); wants_slow.emit(0.32); if id >= 0: anims[id].feels("oh")
 		"BLOCK":
