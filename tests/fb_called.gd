@@ -81,12 +81,24 @@ func _find(q: Node, l: String) -> SlantButton:
 	if q is SlantButton and q.label.begins_with(l) and not q.is_queued_for_deletion() and q.is_visible_in_tree(): return q
 	for c in q.get_children(): var r := _find(c, l); if r: return r
 	return null
+func _label(t: String, q: Node = null) -> Label:
+	if q == null: q = main.screens
+	if q is Label and q.text == t and not q.is_queued_for_deletion() and q.is_visible_in_tree(): return q
+	for c in q.get_children(): var r := _label(t, c); if r: return r
+	return null
 func press(l: String) -> void:
 	var b := _find(main.screens, l); ok(b != null and not b.disabled, "A9 button " + l, main.screens.current)
 	if b: b.pressed.emit(); await frames()
 func _pages() -> void:
 	SaveGame.data = SaveGame.DEFAULTS.duplicate(true); SaveGame.data.flags.tutorial = true; main = Main.new(); root.add_child(main); await frames(); main.screens.go("fb_hub"); await frames(); await press(FbText.s("hub.called")); ok(main.screens.current == "fb_called", "A9 the page")
 	var shut := _find(main.screens, FbText.s("ca.crown")); ok(shut != null and shut.disabled, "A9 the last crew cannot be pressed yet")
+	main.screens.call_id = "crown"; main.screens.go("fb_called"); await frames(); shut = _find(main.screens, FbText.s("ca.crown")); var on := _find(main.screens, FbText.s("ca.quick")); ok(not shut.on and on.on and _label(FbText.s("ca_t.quick")) != null, "A9 one that is shut is neither marked nor described")
+	for l: String in Tx.LANGS:                                  # what is to be done and what the stars ask for do not run into each other, nor into the button
+		SaveGame.data.settings.lang = l; main.apply_settings(); FbCareer.d().called = {"quick": 1, "gate": 1, "guns": 1, "weave": 1}
+		for d: Dictionary in FbCalled.CREWS + FbCalled.SITS:
+			main.screens.call_id = d.id; main.screens.go("fb_called"); await frames(); var t := _label(FbText.s("ca_t." + d.id)); var st := _label(FbText.s("ca_s." + str(d.get("third", "sit")))); var go := _find(main.screens, FbText.s("setup.start"))
+			ok(t != null and st != null and t.get_global_rect().end.y <= st.global_position.y and not st.get_global_rect().intersects(go.get_global_rect()), "A9 the lines of %s stand apart (%s)" % [d.id, l], "" if t == null or st == null else "%s %s" % [t.get_global_rect(), st.get_global_rect()])
+	SaveGame.data.settings.lang = "zh"; main.apply_settings(); FbCareer.d().called = {}; main.screens.call_id = "quick"
 	for d: Dictionary in [FbCalled.CREWS[1], FbCalled.SITS[1]]:
 		var crew := FbCalled.is_crew(d.id); main.screens.go("fb_called"); await frames(); await press(FbText.s("ca.crews" if crew else "ca.sits")); await press(FbText.s("ca." + d.id)); await press(FbText.s("setup.start"))
 		ok(main.fb != null and main.fb.run.sim.players.size() == (6 if crew else 5) and main.fb.run.human == 0 and main.fb.run.sim.score == d.get("start", {}).get("score", [0, 0]) and main.fb.hud.tip == FbText.s("ca_t." + d.id), "A9 it starts and says what is to be done " + d.id)
