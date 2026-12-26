@@ -112,20 +112,30 @@ func _s_setup() -> void:
 	ry -= 6; var tm := RuleSet.TIMES; pick(Tx.s("setup.time"), rx, ry, tm.map(func(t: int) -> String: return Tx.s("minutes", [t / 60])), maxi(tm.find(int(L.time)), 0), func(i: int) -> void: L.time = tm[i]); ry += 60
 	var tg := RuleSet.TARGETS; pick(Tx.s("setup.target"), rx, ry, tg.map(func(t: int) -> String: return Tx.s("setup.target_n", [t])), maxi(tg.find(int(L.target)), 0), func(i: int) -> void: L.target = tg[i]); ry += 60
 	pick(Tx.s("setup.ratings"), rx, ry, [Tx.s("setup.trained"), Tx.s("setup.standard")], int(L.std), func(i: int) -> void: L.std = i == 1); ry += 60
-	var odd := RuleSet.odd(RuleSet.agreed(L)); var nm := RuleSet.name_of(L); lab(Tx.s("house_d.std") if odd.is_empty() else (Tx.s("house_d." + L.house) if odd == ["house." + L.house] else RuleSet.words(odd)), Vector2(x, a.position.y + 590), 18, Kit.GOLD)
+	var odd := RuleSet.odd(RuleSet.agreed(L)); var nm := RuleSet.name_of(L); lab(Tx.s("house_d.std") if odd.is_empty() else (Tx.s("house_d." + L.house) if odd == ["house." + L.house] else RuleSet.words(odd)), Vector2(x, a.position.y + 638), 18, Kit.GOLD)
 	var lw := 108.0 if Tx.en() else 86.0; lab(Tx.s("setup.house"), Vector2(rx + 4, ry + 10), 20); var rb := btn((Tx.s("agreed." + nm) if nm != "" else (RuleSet.words(odd) if odd.size() == 1 else Tx.s("agreed.own"))) + Tx.s("gap") + "▶", Vector2(rx + lw, ry), func() -> void: go("rules"), Vector2(290 - lw, 50)); rb.fsize = 20
-	var fy := a.position.y + 474; var open: Array = Stage.COURTS.keys().filter(Career.court_open); var cn := open.map(func(c: String) -> String: return Tx.s("court." + c))
-	pick(Tx.s("setup.court"), x, fy, cn, maxi(open.find(L.court), 0), func(k: int) -> void: L.court = open[k], 260); pick(Tx.s("tactic.off"), x + 270, fy, Tx.row("off.", range(3)), int(L.off), func(k: int) -> void: L.off = k, 250)
+	var fy := a.position.y + 474; var shut := Stage.COURTS.keys().filter(func(c: String) -> bool: return not Career.court_open(c))
+	place_card(Stage.COURTS.keys(), L.court, Vector2(x, fy), Vector2(262, 158), func(c: String) -> void: L.court = c, func(c: String) -> String: return Tx.s("court." + c), "" if shut.is_empty() else Tx.s("court.next", [Career.COURT_NEED[shut[0]], Tx.s("court." + shut[0])]), shut)
+	var nw := 88.0 if Tx.en() else 62.0; pick(Tx.s("tactic.off"), x + 270, fy, Tx.row("off.", range(3)), int(L.off), func(k: int) -> void: L.off = k, 250, nw)
 	if L.mode > 1:
 		var rest: Array = Roster.LIST.map(func(c: Dictionary) -> String: return c.id).filter(func(c: String) -> bool: return c != L.me); var combo: Array = [[]]
 		for p in rest.size():
 			if L.mode == 2: combo.append([rest[p]])
 			else: for q in range(p + 1, rest.size()): combo.append([rest[p], rest[q]])
 		var show := combo.map(func(c: Array) -> String: return Tx.s("setup.auto") if c.is_empty() else Tx.s("team_plus").join(c.map(Roster.title)))
-		pick(Tx.s("setup.mates"), x, fy + 58, show, maxi(combo.find(L.mates), 0), func(k: int) -> void: L.mates = combo[k], 260)
-	pick(Tx.s("tactic.def"), x + 270, fy + 58, Tx.row("def.", range(3)), int(L.def), func(k: int) -> void: L.def = k, 250)
+		pick(Tx.s("setup.mates"), x + 270, fy + 108, show, maxi(combo.find(L.mates), 0), func(k: int) -> void: L.mates = combo[k], 250, nw)
+	pick(Tx.s("tactic.def"), x + 270, fy + 54, Tx.row("def.", range(3)), int(L.def), func(k: int) -> void: L.def = k, 250, nw)
 	btn(Tx.s("setup.start"), Vector2(a.end.x - 300, a.end.y - 78), quick, Vector2(300, 76), "", Kit.TEAL).fsize = 32
 
+## The place to play at, as a picture (CR-096). ids: all of them; shut: those that are not open yet; note: what opens the next one.
+func place_card(ids: Array, now: String, at: Vector2, sz: Vector2, cb: Callable, name_: Callable, note := "", shut: Array = [], pre := "") -> PlaceCard:
+	var open := ids.filter(func(c: String) -> bool: return not c in shut); var c := PlaceCard.new(); c.n = open.size(); c.all = ids.size(); c.note = note; c.fsize = 24; c.i = maxi(open.find(now), 0)
+	var show := func() -> void: c.id = pre + open[c.i]; c.label = name_.call(open[c.i]); c.accessibility_name = c.label; c.queue_redraw()
+	c.pressed.connect(func() -> void:
+		main.sound.play("ui_ok", 0.6)
+		if open.size() < 2: toast(note); return
+		c.i = (c.i + 1) % open.size(); show.call(); cb.call(open[c.i]))
+	show.call(); add(c, at); c.size = sz; return c
 ## A one-line chooser: name, then a button that cycles through the options.
 func pick(name_: String, x: float, y: float, opts: Array, i: int, cb: Callable, w := 290.0, lw := 0.0) -> SlantButton:
 	if lw <= 0.0: lw = 108.0 if Tx.en() else 86.0      # room for the name
@@ -177,23 +187,34 @@ func _s_records() -> void:
 	for i in v.size():
 		var b := Badge.stat(ICON[i], str(v[i][1]), v[i][0], -1.0 if not part.has(i) else float(part[i][0]) / maxf(part[i][1], 1.0)); b.main_one = i < 5; add(b, Vector2(x + (i % 5) * w, a.position.y + 84.0 + (i / 5) * step)); b.size = Vector2(w - 10.0, step - 14.0)
 
+## In groups, every setting with what it can be on it (CR-098).
 func _s_settings() -> void:
-	head(Tx.s("menu.settings")); var S: Dictionary = SaveGame.data.settings; var a := area(); var x := a.position.x + 20; var x2 := maxf(size.x / 2 + 20, x + 560); var y := a.position.y + 82; var vol := [Tx.s("off"), "20%", "40%", "60%", "80%", "100%"]; var yn := [Tx.s("off"), Tx.s("on")]; const LW := 160.0
-	var put := func(k: String, v: Variant) -> void: S[k] = v; main.apply_settings(); SaveGame.store()
-	first = pick(Tx.s("set.music"), x, y, vol, roundi(S.music * 5), func(i: int) -> void: put.call("music", i / 5.0), 480, LW); pick(Tx.s("set.sfx"), x, y + 62, vol, roundi(S.sfx * 5), func(i: int) -> void: put.call("sfx", i / 5.0), 480, LW)
-	var ql := func(q: int) -> String: return Tx.s("set.quality_n", [Tx.s("quality." + str(q)), roundi(DisplayServer.window_get_size().y * AutoQuality.scale_for(q + 2, DisplayServer.window_get_size().y))])
-	var qb := pick(Tx.s("set.quality"), x, y + 124, range(3).map(ql), S.quality, func(i: int) -> void: S.auto_quality = false; put.call("quality", i); go("settings", "quality"), 480, LW); pick(Tx.s("set.shake"), x, y + 186, [Tx.s("off"), Tx.s("shake.1"), Tx.s("shake.2")], roundi(S.shake * 2), func(i: int) -> void: put.call("shake", i / 2.0), 480, LW)
-	pick(Tx.s("set.text"), x, y + 248, Tx.row("size.", range(3)), roundi((S.text - 1.0) / 0.2), func(i: int) -> void: put.call("text", 1.0 + i * 0.2), 480, LW); pick(Tx.s("set.fps"), x, y + 310, yn, int(S.fps), func(i: int) -> void: put.call("fps", i == 1), 480, LW)
-	pick(Tx.s("set.timing"), x2, y, yn, int(S.timing), func(i: int) -> void: put.call("timing", i == 1), 480, LW); var of := [-50, -25, 0, 25, 50, 75, 100]; pick(Tx.s("set.offset"), x2, y + 62, of.map(func(v: int) -> String: return Tx.s("set.ms", [v])), maxi(of.find(int(S.offset_ms)), 0), func(i: int) -> void: put.call("offset_ms", float(of[i])), 480, LW)
-	var sz := [0.8, 0.9, 1.0, 1.15, 1.3]; pick(Tx.s("set.touch_size"), x2, y + 124, sz.map(func(v: float) -> String: return "%d%%" % roundi(v * 100)), maxi(sz.find(S.touch_size), 0), func(i: int) -> void: put.call("touch_size", sz[i]), 480, LW)
-	var al := [0.3, 0.55, 0.8]; pick(Tx.s("set.touch_alpha"), x2, y + 186, Tx.row("alpha.", range(3)), maxi(al.find(S.touch_alpha), 0), func(i: int) -> void: put.call("touch_alpha", al[i]), 480, LW); pick(Tx.s("set.flip"), x2, y + 248, yn, int(S.flip), func(i: int) -> void: put.call("flip", i == 1), 480, LW)
-	pick(Tx.s("set.fx"), x2, y + 310, yn, int(S.fx), func(i: int) -> void: put.call("fx", i == 1), 480, LW); pick(Tx.s("set.assist"), x, y + 372, [Tx.s("off"), Tx.s("set.assist_on")], int(S.assist), func(i: int) -> void: put.call("assist", i == 1), 480, LW)
-	var lg := pick(Tx.s("set.lang"), x2, y + 372, Tx.LANGS.map(func(l: String) -> String: return Tx.TABLE["lang.name"][Tx.LANGS.find(l)]), Tx.col, func(i: int) -> void: put.call("lang", Tx.LANGS[i]); go("settings", "lang"), 480, LW)      # each language under its own name
+	head(Tx.s("menu.settings")); var S: Dictionary = SaveGame.data.settings; var a := area(); const LW := 160.0; const ROW := 53.0
+	var x := a.position.x + 20.0; var wide := size.x > 1400.0; var x2 := x + 510.0 if wide else maxf(size.x / 2 + 20, x + 560); var xs := [x, x2]; var ys := [a.position.y + 70.0, a.position.y + 70.0]; var view := TouchView.new()
+	var put := func(k: String, v: Variant) -> void: S[k] = v; main.apply_settings(); SaveGame.store(); view.queue_redraw()
+	var group := func(c: int, t: String) -> void: lab(t, Vector2(xs[c], ys[c] + 4.0), 20, Kit.GOLD, Kit.bold); ys[c] += 35.0
+	var row := func(c: int, name_: String, kind: SetRow.Kind, opts: Array, i: int, cb: Callable) -> SetRow:
+		lab(name_, Vector2(xs[c] + 4, ys[c] + 8.5), 20); var r := SetRow.of(kind, opts, i, func(k: int) -> void: main.sound.play("ui_ok", 0.6); cb.call(k)); add(r, Vector2(xs[c] + LW, ys[c])); r.size = Vector2(480.0 - LW, 46.0); ys[c] += ROW; return r
+	var pick_ := SetRow.Kind.PICK; var steps := SetRow.Kind.STEPS; var switch := SetRow.Kind.SWITCH; var yn := [Tx.s("off"), Tx.s("on")]; var vol := [Tx.s("off"), "20%", "40%", "60%", "80%", "100%"]
+	group.call(0, Tx.s("set.g_sound")); var b: SetRow = row.call(0, Tx.s("set.music"), steps, vol, roundi(S.music * 5), func(i: int) -> void: put.call("music", i / 5.0)); b.from = 1; first = b
+	b = row.call(0, Tx.s("set.sfx"), steps, vol, roundi(S.sfx * 5), func(i: int) -> void: put.call("sfx", i / 5.0)); b.from = 1
+	group.call(0, Tx.s("set.g_picture")); var px := DisplayServer.window_get_size().y
+	var qb: SetRow = row.call(0, Tx.s("set.quality"), pick_, Tx.row("quality.", range(3)), S.quality, func(i: int) -> void: S.auto_quality = false; put.call("quality", i); go("settings", "quality")); qb.subs = range(3).map(func(q: int) -> String: return Tx.s("set.lines", [roundi(px * AutoQuality.scale_for(q + 2, px))]))
+	row.call(0, Tx.s("set.auto_quality"), switch, yn, int(S.auto_quality), func(i: int) -> void: put.call("auto_quality", i == 1)); row.call(0, Tx.s("set.shake"), pick_, [Tx.s("off"), Tx.s("shake.1"), Tx.s("shake.2")], roundi(S.shake * 2), func(i: int) -> void: put.call("shake", i / 2.0))
+	row.call(0, Tx.s("set.fx"), switch, yn, int(S.fx), func(i: int) -> void: put.call("fx", i == 1)); row.call(0, Tx.s("set.text"), pick_, Tx.row("size.", range(3)), roundi((S.text - 1.0) / 0.2), func(i: int) -> void: put.call("text", 1.0 + i * 0.2)); row.call(0, Tx.s("set.fps"), switch, yn, int(S.fps), func(i: int) -> void: put.call("fps", i == 1))
+	group.call(1, Tx.s("set.g_touch")); var top_: float = ys[1]; var sz := [0.8, 0.9, 1.0, 1.15, 1.3]; row.call(1, Tx.s("set.touch_size"), steps, sz.map(func(v: float) -> String: return "%d%%" % roundi(v * 100)), maxi(sz.find(S.touch_size), 0), func(i: int) -> void: put.call("touch_size", sz[i]))
+	var al := [0.3, 0.55, 0.8]; row.call(1, Tx.s("set.touch_alpha"), pick_, Tx.row("alpha.", range(3)), maxi(al.find(S.touch_alpha), 0), func(i: int) -> void: put.call("touch_alpha", al[i])); row.call(1, Tx.s("set.flip"), switch, yn, int(S.flip), func(i: int) -> void: put.call("flip", i == 1))
+	group.call(1, Tx.s("set.g_shot")); row.call(1, Tx.s("set.timing"), switch, yn, int(S.timing), func(i: int) -> void: put.call("timing", i == 1)); row.call(1, Tx.s("set.assist"), pick_, [Tx.s("off"), Tx.s("set.assist_on")], int(S.assist), func(i: int) -> void: put.call("assist", i == 1))
+	var of := [-50, -25, 0, 25, 50, 75, 100]; b = row.call(1, Tx.s("set.offset"), steps, of.map(func(v: int) -> String: return Tx.s("set.ms", [v])), maxi(of.find(int(S.offset_ms)), 0), func(i: int) -> void: put.call("offset_ms", float(of[i]))); b.single = true
+	group.call(1, Tx.s("set.g_more")); var lg: SetRow = row.call(1, Tx.s("set.lang"), pick_, Tx.LANGS.map(func(l: String) -> String: return Tx.TABLE["lang.name"][Tx.LANGS.find(l)]), Tx.col, func(i: int) -> void: put.call("lang", Tx.LANGS[i]); go("settings", "lang"))      # each language under its own name
+	var room := a.end.x - x2 - 510.0; var low: float = maxf(ys[0], ys[1] + 60.0) + 14.0
+	if room > 220.0: var w := minf(room, 480.0); add(view, Vector2(x2 + 510.0, top_)); view.size = Vector2(w, w * TouchView.BIG.y / TouchView.BIG.x)
+	elif a.end.y - 40.0 - low > 150.0: var h := minf(a.end.y - 40.0 - low, 222.0); add(view, Vector2(x2, low)); view.size = Vector2(h * TouchView.BIG.x / TouchView.BIG.y, h)
+	else: view.visible = false; add(view, Vector2.ZERO)
+	lab(build_text(), Vector2(x, a.end.y - 30), 16, Kit.GREY); btn(Tx.s("set.wipe"), Vector2(x2, ys[1] + 4.0), func() -> void: go("wipe"), Vector2(300, 46), "", Kit.RED).fsize = 20
 	if str(ctx) == "lang": first = lg
-	pick(Tx.s("set.auto_quality"), x, y + 434, yn, int(S.auto_quality), func(i: int) -> void: put.call("auto_quality", i == 1), 480, LW)
-	lab(build_text(), Vector2(x, a.end.y - 30), 16, Kit.GREY); btn(Tx.s("set.wipe"), Vector2(x2, y + 434), func() -> void: go("wipe"), Vector2(300, 50), "", Kit.RED).fsize = 20
 	if str(ctx) == "quality": first = qb
-	if main.input.device != "touch": btn(Tx.s("set.keys"), Vector2(x2 + 320, y + 434), func() -> void: go("keys"), Vector2(160, 50)).fsize = 20
+	if main.input.device != "touch": btn(Tx.s("set.keys"), Vector2(x2 + 320, ys[1] + 4.0), func() -> void: go("keys"), Vector2(160, 46)).fsize = 20
 ## On the title and in the main menu, so that every picture somebody sends says which version it is (CR-054).
 static func version() -> String: return Tx.s("set.version", [ProjectSettings.get_setting("application/config/version")])
 func build_text() -> String:

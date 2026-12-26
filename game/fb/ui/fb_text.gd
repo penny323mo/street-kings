@@ -3,7 +3,7 @@ class_name FbText
 const TABLE := {
 	"menu": ["街頭足球", "Street Football"], "menu_sub": ["測試版　三對三籠式足球", "Test version: 3 v 3 cage football"],
 	"alpha": ["測試版本", "Test version"],
-	"setup.start": ["開波", "Kick off"], "setup.pitch": ["球場", "Pitch"], "setup.time": ["時間", "Time"], "setup.goal": ["入球", "Goals"], "setup.goals": ["先入 {0} 球", "First to {0}"], "setup.free": ["只計時間", "Time only"],
+	"setup.start": ["開波", "Kick off"], "setup.time": ["時間", "Time"], "setup.goal": ["入球", "Goals"], "setup.goals": ["先入 {0} 球", "First to {0}"], "setup.free": ["只計時間", "Time only"],
 	"b.shoot": ["射門", "SHOOT"], "b.pass": ["傳球", "PASS"], "b.skill": ["花式", "SKILL"], "b.sprint": ["衝刺", "SPRINT"], "b.shield": ["護球", "SHIELD"], "b.ult": ["大招", "ULT"],
 	"b.call": ["叫波", "CALL"], "b.first": ["即射", "FIRST"], "b.tackle": ["搶波", "TACKLE"], "b.slide": ["鏟波", "SLIDE"], "b.jockey": ["盯人", "JOCKEY"], "b.touch": ["即傳", "ONE-TWO"],
 	"hub.train": ["技巧訓練", "Training"], "hub.duel": ["一對一", "One on one"], "tr.about": ["每個練習一分鐘左右。每多一顆星，練習的角色得 1 成長點。成績不計入足球紀錄。", "About a minute each. Every new star is a growth point for whoever did it. Results stay out of the records."], "tr.best": ["最好：{0}", "Best: {0}"], "tr.need": ["{0}／{1}／{2} 次得星", "Stars at {0} / {1} / {2}"], "tr.back": ["返訓練", "To training"], "tr.record": ["新紀錄！", "New best!"], "tr.again": ["再練一次", "Once more"],
@@ -34,6 +34,10 @@ const TABLE := {
 	"role.dribbler": ["盤球手", "Dribbler"], "role.finisher": ["射手", "Finisher"], "role.stopper": ["防守中堅", "Stopper"], "role.runner": ["翼鋒", "Runner"], "role.playmaker": ["組織者", "Playmaker"], "role.cannon": ["重炮手", "Cannon"],
 	"rec.games": ["場數", "Matches"], "rec.wins": ["勝場", "Wins"], "rec.goals": ["入球", "Goals"], "rec.best_goals": ["單場最多", "Best match"], "rec.assists": ["助攻", "Assists"], "rec.shots": ["射門", "Shots"], "rec.on": ["中目標率", "On target"], "rec.pass": ["傳球成功率", "Pass accuracy"], "rec.dribbles": ["過人", "Dribbles"], "rec.nutmegs": ["穿襠", "Nutmegs"], "rec.tackles": ["搶截", "Tackles"], "rec.interceptions": ["截波", "Interceptions"], "rec.blocks": ["封波", "Blocks"], "rec.kept": ["控球率", "Possession"], "rec.mvp": ["最佳球員", "MVP"], "rec.row": ["最長連勝", "Longest streak"], "rec.seasons": ["賽季紀錄", "Seasons"], "rec.none": ["未有完成的賽季", "No season finished yet"], "rec.season": ["{0}　{1}　{2}　{3} 勝 {4} 負　入 {5} 失 {6}", "{0}, {1}, {2}, {3} W {4} L, goals {5}:{6}"],
 	"tip.keys": ["WASD 走動　空白鍵射門（按住蓄力）　J 傳　U 高傳　M 直線　I 花式　K 護球　Shift 衝刺　L 鏟波", "WASD move, Space shoot (hold for power), J pass, U loft, M through, I skill, K shield, Shift sprint, L slide"],
+	"tc.shoot": ["按住「{0}」蓄力，放開就起腳", "Hold {0} for power, let go to shoot"], "tc.pass": ["推向隊友，按「{0}」", "Point at a mate and press {0}"], "tc.skill": ["對手貼身，按「{0}」過人", "A man on you: press {0} to beat him"],
+	"tc.tackle": ["貼近了，按「{0}」", "Close enough: press {0}"], "tc.jockey": ["按住「{0}」，擋在他前面", "Hold {0} to stay in front of him"], "tc.call": ["隊友有球，按「{0}」", "A mate has the ball: press {0}"],
+	"tch.fake": ["按住「{0}」時向下掃：假射", "Swipe down while you hold {0}: a fake"], "tcb.fake": ["蓄力時按「{0}」：假射", "Press {0} while you hold the shot: a fake"],
+	"tch.loft": ["按「{0}」時向上掃：高球", "Swipe up on {0}: a high ball"], "tcb.loft": ["按「{0}」：高球", "Press {0}: a high ball"], "tch.through": ["按「{0}」時向下掃：直線球", "Swipe down on {0}: a through ball"], "tcb.through": ["按「{0}」：直線球", "Press {0}: a through ball"],
 	"tip.touch": ["按住射門蓄力，放手起腳；蓄力時向下掃是假射。傳球向上掃是高球，向下掃是直線", "Hold SHOOT for power, let go to kick, swipe down to fake it. Swipe PASS up to loft, down for a through ball"],
 	"tip.pad": ["X 射門　A 傳球　LB＋A 高傳　RB＋A 直線　B 花式　LT 護球　RT 衝刺　Y 鏟波", "X shoot, A pass, LB+A loft, RB+A through, B skill, LT shield, RT sprint, Y slide"],
 }

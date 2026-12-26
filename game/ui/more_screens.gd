@@ -47,7 +47,7 @@ func _s_stage() -> void:
 	if who == "" or who in s.away: who = L.me if not L.me in s.away else _free(s.away)[0]
 	lab(Tx.s("gap").join([Tx.s("court." + s.court), Tx.s("versus", [s.n]), Tx.s("first_to", [s.target]) if s.target > 0 else Tx.s("road.timed", [s.time]), Tx.s("road.level", [Tx.s("level." + str(s.lv))])]), Vector2(x, y), 23)
 	lab(Tx.s("road.stars", [Career.goal_text(i), Career.CLEAR_WIN]), Vector2(x, y + 38), 22, Kit.GOLD)
-	lab(Tx.s("road.foes", [Career.names(s.away)]), Vector2(x, y + 76), 22); add(FaceRow.of(s.away, true, 92.0), Vector2(x + 4, y + 114)); y += 112; lab(Tx.s("road.pick"), Vector2(x, y + 132), 20)
+	lab(Tx.s("road.foes", [Career.names(s.away)]), Vector2(x, y + 76), 22); add(FaceRow.of(s.away, true, 92.0), Vector2(x + 4, y + 114)); var pw := clampf(a.end.x - x - 970.0, 280.0, 420.0); add(PlaceView.of(s.court, Vector2(pw, pw * 0.5625)), Vector2(a.end.x - 410.0 - pw, y + 236.0 - pw * 0.5625)); y += 112; lab(Tx.s("road.pick"), Vector2(x, y + 132), 20)
 	var fr := _free(s.away)
 	for k in fr.size(): var c := Roster.by_id(fr[k]); var b := btn(Roster.title(c.id), Vector2(x + (k % 3) * 274, y + 168 + (k / 3) * 82), func() -> void: who = c.id; go("stage", i), Vector2(266, 72), Roster.tag(c.id)); b.face = c.id; b.on = c.id == who; b.fsize = 22; if b.on: first = b
 	char_view = CharView.new(Vector2(360, 520)); add(char_view, Vector2(a.end.x - 380, a.position.y + 60)); char_view.size = Vector2(360, 520); char_view.show_char(who)
