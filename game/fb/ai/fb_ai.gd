@@ -78,7 +78,7 @@ func think(m: FbSim, intents: Array, skip := []) -> void:
 	if apart: _apart(m, intents, skip, saves)
 
 ## Two of the same side without the ball do not run to the same spot (CR-086): the one further from the ball gives way with a step to the side. Never the man with the ball, never one the ball is coming to, never the person's player: for him the other one makes room. And never one who is stopping a shot.
-var apart := true                            # tests: false plays as before
+var apart := false                           # off for now: the men stand further apart, so the camera goes back and buttons cover the goal more often (CR-086, 7); fb_apart.gd turns it on
 const ROOM := 1.2                            # m between two bodies at which it begins
 func _apart(m: FbSim, intents: Array, skip: Array, saves: Array) -> void:
 	var b := m.ball.flat()

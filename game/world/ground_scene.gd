@@ -2,9 +2,12 @@ class_name GroundScene
 extends StreetScene
 ## Every ground besides Tap Seac when somebody walks there: the place of the match as it is, plus the few things world_ground.py has built (assets/world/ground_<place>.stg), an open gate in the cage and the ball in it (CR-056).
 const CELL := 10.0                         # m: people in groups, so that who stands behind the camera costs nothing
+const STANDS := 6.0                        # s the bus of the line stands at the stop
 const NIGHT := 0.80                        # lit signs of a night ground are not brighter than its lamps
 var bus: StreetBus                         # the one that has brought him, until it is out of sight
 var wait := 0.0
+var line := 0.0                            # s from one bus of the line to the next, 0: only the one that has brought him
+var passers: Passers                       # who walks about
 var tales: TaleProps                       # what is told of here and can be seen
 func build(s: Stage, place: String) -> StreetScene:
 	stage = s; var P := Street.plan_of(place); var walls: Material = s.back.material_override; var night: bool = _look().stars > 0.0
@@ -14,7 +17,11 @@ func build(s: Stage, place: String) -> StreetScene:
 	for c in s.get_children(): if c is MeshInstance3D and c.material_override is StandardMaterial3D and (c.material_override as StandardMaterial3D).transparency == BaseMaterial3D.TRANSPARENCY_ALPHA: c.material_override = fe          # a net right before the lens is only a grey bar
 	var sg := StandardMaterial3D.new(); sg.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; sg.albedo_texture = load(DIR + "ground_signs.jpg"); if night: sg.albedo_color = Color(NIGHT, NIGHT, NIGHT)
 	var f := DIR + "ground_%s.stg" % place
-	if FileAccess.file_exists(f): var m := Stage._mesh(f); for k: String in ["solid", "live", "signs", "fence"]: if m.has(k): _add(m[k], {"solid": walls, "live": s.live_mat, "signs": sg, "fence": fe}[k])
+	if FileAccess.file_exists(f):
+		var m := Stage._mesh(f); for k: String in ["solid", "live", "signs", "fence"]: if m.has(k): _add(m[k], {"solid": walls, "live": s.live_mat, "signs": sg, "fence": fe}[k])
+		if P.has("pass"): passers = Passers.put(self, P["pass"], m); if P.has("line"): line = P.line; passers.drive(self, m, P.lane)
+		Passers.seats(self, m)
+	if P.has("birds"): var L := _look(); birds = Pigeons.new().build(P.birds, Street.new(place), L.lit, L.shade); birds.custom_aabb = AABB(Vector3(P.area[0], 0, P.area[1]), Vector3(P.area[2] - P.area[0], 9, P.area[3] - P.area[1])); add_child(birds)
 	var beyond := FarSide.build(P.get("make", [])); if beyond != null: _add(beyond, walls).name = "Beyond"
 	_pieces(P.get("make", []), walls, night); for c in s.get_children(): if c is MeshInstance3D and c.material_override == s.live_mat: c.mesh = _bare(c.mesh, P.make.filter(func(q: Array) -> bool: return q[0] == "tree"))
 	var T: Dictionary = P.get("tell", {})
@@ -74,11 +81,26 @@ func _folk(m: ArrayMesh) -> void:
 ## Who stands at the side is in the way: x, z of everybody whose feet are on the ground and who is not on a bench the table already has.
 static func feet(s: Stage) -> Array: return s.spots.filter(func(p: Variant) -> bool: return _v(p).y < 2.1).map(func(p: Variant) -> Vector2: return Vector2(_v(p).x, _v(p).z))
 static func _v(p: Variant) -> Vector3: return p if p is Vector3 else Vector3(p[0], p[1], p[2])
-## He has just got off: the bus stands behind him, closes its doors and goes.
-func bring(place: String) -> void:
-	var P := Street.plan_of(place); if not P.has("lane"): return
-	bus = StreetBus.make((get_node("Fourth") as MeshInstance3D).material_override, NIGHT if _look().stars > 0.0 else 1.0); add_child(bus); bus.position = Vector3(P.lane[0], 0.0, P.lane[1]); bus.face(P.lane[2]); wait = 0.7
-func step(dt: float, who: Vector2, _v2: float, _street: Street) -> void:
-	_neighbours(dt, who); if tales != null: tales.step(dt)
+## off: he has just got off, the bus stands behind him, closes its doors and goes. Where there is nothing else on the road (line: seconds) the next one comes after a while, stops and goes on.
+var due := INF                             # s until the next one comes
+var stop := Vector3.ZERO
+func bring(place: String, off := true) -> void:
+	var P := Street.plan_of(place); if not P.has("lane") or not off and not P.has("line"): return
+	bus = StreetBus.make((get_node("Fourth") as MeshInstance3D).material_override, NIGHT if _look().stars > 0.0 else 1.0); add_child(bus); stop = Vector3(P.lane[0], 0.0, P.lane[1]); bus.position = stop; bus.face(P.lane[2]); wait = 0.7; if not off: _away(P.line * 0.35)
+## It is not there for so long.
+func _away(s: float) -> void: due = s; bus.visible = false; bus.position = stop + Vector3(0, -50, 0)
+func make_way(p: Vector2, r: float) -> Vector2: return p if passers == null else passers.make_way(p, r)
+func step(dt: float, who: Vector2, v: float, street: Street) -> void:
+	if birds != null and birds.step(dt, who, v, street): Wx.ping("whoosh", 0.35)
+	if sitting != null: sitting.set_shader_parameter("idle", stage.clock)
+	_neighbours(dt, who); if passers != null: passers.step(dt, who, street, stage.clock)
+	if tales != null: tales.step(dt)
 	if toy != null: toy.visible = who.distance_to(Vector2(toy.p.x, toy.p.z)) < 40.0; toy.show_(dt)
-	if bus != null: wait -= dt; if wait < 0.0 and not bus.leave(dt): bus.queue_free(); bus = null
+	if bus != null: _line(dt)
+func _line(dt: float) -> void:
+	if due != INF:
+		due -= dt; if due < 0.0: due = INF; wait = STANDS; bus.start(stop)
+	elif bus.left > 0.0: bus.come(dt)
+	else:
+		wait -= dt; if wait < 0.0 and not bus.leave(dt): _away(line) if line > 0.0 else _gone()
+func _gone() -> void: bus.queue_free(); bus = null

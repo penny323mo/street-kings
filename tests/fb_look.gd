@@ -18,8 +18,11 @@ static func cfg(sd: int, pitch: String) -> Dictionary:
 func _initialize() -> void: SaveGame.path = "user://test_fb_look.json"; _go.call_deferred()
 func _go() -> void:
 	var a := OS.get_cmdline_user_args()
-	if a[0] == "find": for s in a[1].split(","): _find(int(s))
-	else: for l in FileAccess.get_file_as_string(a[2]).split("\n", false): if not l.begins_with("#"): await _film(a[1], l.split(" ", false))
+	if a[0] == "find":
+		for s in a[1].split(","): _find(int(s))
+	else:
+		for l in FileAccess.get_file_as_string(a[2]).split("\n", false):
+			if not l.begins_with("#"): await _film(a[1], l.split(" ", false))
 	quit()
 
 func _find(sd: int) -> void:

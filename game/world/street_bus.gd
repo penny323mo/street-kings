@@ -5,6 +5,8 @@ const DIR := "res://assets/world/"
 static var _kit := {}
 var v := 0.0
 var gone := 0.0                            # m since it left the stop
+var left := 0.0                            # m to the stop, on its way there
+const AWAY := 78.0                         # m from the stop it comes into the picture
 ## mat: what the walls of this place are drawn with, so that it stands in the same light.
 static func make(mat: Material, dim := 1.0) -> StreetBus:
 	if _kit.is_empty(): _kit = Stage._mesh(DIR + "bus.stg")
@@ -13,5 +15,10 @@ static func make(mat: Material, dim := 1.0) -> StreetBus:
 	return b
 ## yaw as everywhere: the way it looks is (sin, cos).
 func face(yaw: float) -> void: rotation.y = yaw - PI / 2
+## Comes to the stop at (x, z) from as far away as one sees it; false when it stands there.
+func start(stop: Vector3) -> void: left = AWAY; v = 11.0; position = stop - basis.x * left; visible = true
+func come(dt: float) -> bool:
+	v = minf(11.0, sqrt(2.0 * 1.9 * left) + 0.05); var d := minf(v * dt, left); left -= d; position += basis.x * d; if left <= 0.0: v = 0.0; gone = 0.0
+	return left > 0.0
 ## Pulls away from the stop; false when it is so far away that it can go.
 func leave(dt: float) -> bool: v = minf(v + 3.4 * dt, 11.0); gone += v * dt; position += basis.x * v * dt; return gone < 62.0

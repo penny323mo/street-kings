@@ -2,7 +2,7 @@
 Reads the tables of game/assets/world/grounds.json, writes ground_<place>.stg, bus.stg and one picture ground_signs.jpg. Usage: world_ground.py [place ...]"""
 import json, os, sys, numpy as np
 from PIL import Image
-import env as E, world_art as A, world_street as W
+import env as E, world_art as A, world_square as Q, world_street as W
 from world_lib import Mesh, write, OUT
 from world_bus import bus, display, number
 from tapseac import PLASTER
@@ -129,9 +129,11 @@ def build(only=()):
             elif q[0] == 'land': land(m, *q[1:])
             elif q[0] == 'houses': houses(m, q[1], th)
             elif q[0] in ('quay', 'step'): globals()[q[0]](m, *q[1:])
+            elif q[0] in Q.MAKE: Q.MAKE[q[0]](m, *q[1:])
             else: raise ValueError(q[0])
         P = {k: q.pack() for k, q in (('solid', m), ('signs', S), ('fence', F)) if q.v}
         P['solid'] = join(P.get('solid'), unseen(p, T[p])); write('ground_' + p, P)
     m, S = Mesh(W.TH), Mesh(W.TH); bus(m, S, G); m.finish(); S.finish(); write('bus', {'solid': m.pack(), 'signs': S.pack()})
     V = Mesh(W.TH); tree(V); V.finish(); R, P = Mesh(W.TH), Mesh(W.TH); W.rail(R, (-RAIL / 2, 0), (RAIL / 2, 0)); trough(P, -PLANT / 2, -.45, PLANT / 2, .45, 9); R.finish(); P.finish(); write('kit', {'live': small(V.pack()), 'solid_rail': R.pack(), 'solid_plant': P.pack()})
+    import subprocess; subprocess.run([sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)), 'world_walk.py'), *only], check=True)          # who walks there lies in the same file; a run of its own, because the generators of the matches have another cast by now
 if __name__ == '__main__': build(sys.argv[1:])

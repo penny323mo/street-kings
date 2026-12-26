@@ -27,6 +27,7 @@ part bbseen    "$G" --headless --path game -s ../tests/bb_seen.gd
 part fbweight  "$G" --headless --path game -s ../tests/fb_weight.gd
 part fbcall    "$G" --headless --path game -s ../tests/fb_call.gd
 part fbjolt    "$G" --headless --path game -s ../tests/fb_jolt.gd
+part fbapart   "$G" --headless --path game -s ../tests/fb_apart.gd
 part fbseen    "$G" --headless --path game -s ../tests/fb_seen.gd
 part fbdrill   "$G" --headless --path game -s ../tests/fb_drill.gd
 part fbcalled  "$G" --headless --path game -s ../tests/fb_called.gd

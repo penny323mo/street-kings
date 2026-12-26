@@ -9,18 +9,30 @@ class Walker extends Animator:             # a man in the street does not follow
 	const LEG := [-0.05, 0.12, -0.07]      # thigh, shin, foot about x
 	const TRUNK := [0.0, 0.05, -0.02]      # hips, belly, chest about x: over the middle of both feet, not over one of them as in the clip
 	const BREATH := 3.8                    # s from one breath to the next
+	# And each of them stands in his own way: leg, that carries him, 1 left, -1 right, 0 both by turns; ahead and out, where the other foot stands (m to the front, rad turned out); hands, what the left and the right one do: 0 hang, 1 on the hip.
+	# How far his hips go over that leg and how often he changes legs comes from what the matches know of him (Style): who sways when he walks leans further, who breathes slowly takes his time.
+	const HABIT := {"lok": {"leg": -1, "ahead": 0.13, "out": 0.42, "hands": [0, 0]}, "mika": {"leg": 1, "ahead": 0.07, "out": 0.34, "hands": [1, 0]}, "rocco": {"leg": 0, "ahead": 0.0, "out": 0.30, "hands": [1, 1]},
+		"imani": {"leg": -1, "ahead": 0.03, "out": 0.50, "hands": [0, 1]}, "chiu": {"leg": 1, "ahead": -0.07, "out": 0.60, "hands": [0, 0]}, "bao": {"leg": 0, "ahead": 0.0, "out": 0.46, "hands": [0, 0]}}
+	const HIP := Vector3(0.205, 0.085, 0.0)          # m from the middle of the pelvis, for a man of 1.85 m: where the wrist lies
+	const ELBOW := Vector3(0.95, 0.0, -0.45)          # the way that elbow points: out and a little behind him
+	var rests := 0.0                       # s he has been standing
+	var hip_w := 0.0                       # 0..1: his hand is on his hip
+	var over_ := 0.0                       # -1..1: the leg his weight is on
+	var free_ := [0.0, 0.0]                # 0..1 for each foot: it carries nothing and stands where he likes it
+	var arm_was := [[], []]                # those elbows, as last shown: the clip of the hanging arm must not pull them back
 	var plays := false
 	var calm := 1.0                        # 0 as in a match, 1 at ease
 	var calm_t := 0.0
+	var p_look := ""
 	var own := {}                          # his style as the matches know it, and
 	var eased := {}                        # the same man at ease
 	func _loco(p: PlayerSim, v2: Vector2, dt: float, has: bool) -> String:
-		if not is_same(own, sty): own = sty; eased = sty.duplicate()
+		if not is_same(own, sty): own = sty; eased = sty.duplicate(); p_look = p.data.get("look", p.data.id)
 		var was := calm; calm = move_toward(calm, float(not plays), dt * 4.0); calm_t += dt
 		if was == 1.0 and plays or was == 0.0 and not plays: key = "cut" if key != "" else ""          # the pose of a moment ago is carried over
 		eased.idle = own.idle if plays else "idle"; eased.lean = own.lean * (1.0 - 0.7 * calm); eased.low = own.low * (1.0 - calm); eased.arms = own.arms * (1.0 - 0.6 * calm); eased.beat = lerpf(own.beat, minf(own.beat, 0.75), calm); sty = eased
 		var k := super(p, v2, dt, has); var w := calm * (1.0 - smoothstep(0.15, 0.9, vel_s.length())) * (1.0 - crouch)
-		if w <= 0.0 or plays: return k
+		if w <= 0.0 or plays: rests = 0.0; over_ = 0.0; free_ = [move_toward(free_[0], 0.0, dt * 5.0), move_toward(free_[1], 0.0, dt * 5.0)]; return k
 		var b := sin(calm_t * TAU / BREATH)
 		for i in 2:
 			var s := 1.0 if i == 0 else -1.0; var a := L_ARM if i == 0 else R_ARM
@@ -29,7 +41,38 @@ class Walker extends Animator:             # a man in the street does not follow
 			var l := L_LEG if i == 0 else R_LEG; for j in 3: pose[l + j] = pose[l + j].slerp(Quaternion(Vector3.RIGHT, LEG[j]) * Quaternion(Vector3.BACK, 0.05 * s * float(j == 0)), w * 0.8)
 		for i in 3: pose[i] = pose[i].slerp(Quaternion(Vector3.RIGHT, TRUNK[i]), w * 0.75)
 		hips.x *= 1.0 - 0.75 * w; pose[2] = pose[2] * Quaternion(Vector3.RIGHT, -0.028 * b * w)
-		return k
+		_stand(dt, w); return k
+	func _habit() -> Dictionary: return HABIT.get(p_look, HABIT.lok)
+	func _stand(dt: float, w: float) -> void:
+		var h := _habit(); var leg: float = h.leg; rests = rests + dt if w > 0.95 else 0.0; var turn: float = 8.0 / own.beat; var to := leg
+		if leg == 0.0: to = 0.75 * sin(rests * TAU / (turn * 1.6)) * smoothstep(0.5, 2.0, rests)          # on both: he only rocks
+		elif not 1 in h.hands and fmod(rests, turn * 1.7) > turn: to = -leg          # with a hand on the hip he stays on that leg
+		over_ = move_toward(over_, to if rests > 0.4 else 0.0, dt * (0.9 if w > 0.95 else 4.0)); var o := smoothstep(0.0, 1.0, absf(over_)) * signf(over_) * w
+		var lean: float = 0.050 + 0.35 * own.sway; var roll_ := 0.075 * o; hips.x += lean * o * model.height / 1.85
+		pose[0] = pose[0] * Quaternion(Vector3.BACK, roll_); pose[1] = Quaternion(Vector3.BACK, -roll_ * 1.1) * pose[1]; pose[2] = Quaternion(Vector3.BACK, -roll_ * 0.35) * pose[2]; pose[4] = pose[4] * Quaternion(Vector3.BACK, roll_ * 0.5)          # that hip is higher, the shoulder above it lower, the head back over the feet
+		for i in 2: var l := L_LEG if i == 0 else R_LEG; pose[l] = Quaternion(Vector3.BACK, -roll_) * Quaternion(Vector3.BACK, (1.0 if i == 0 else -1.0) * (0.07 if leg == 0.0 else 0.0) * w) * pose[l]
+		for i in 2: free_[i] = move_toward(free_[i], 0.0 if rests <= 0.4 else 1.0 if leg == 0.0 else float((1.0 if i == 0 else -1.0) * over_ < -0.4), dt * (1.2 if w > 0.95 else 5.0))
+	## The foot that carries nothing stands a little to the front (or behind him) and turned out; it is put there with a small step.
+	func _apart(p: PlayerSim, dt: float) -> void:
+		super(p, dt); if p.air or plays: free_ = [0.0, 0.0]; return
+		var h := _habit(); var fw := Vector3(sin(face_now), 0, cos(face_now)); var left := Vector3(fw.z, 0, -fw.x); var hs := model.height / 1.85
+		for i in 2:
+			var e: float = smoothstep(0.0, 1.0, free_[i]); if e <= 0.0: continue
+			var a := L_LEG if i == 0 else R_LEG; var s := 1.0 if i == 0 else -1.0; var lift: float = 0.005 * sin(PI * e) if free_[i] < 1.0 else 0.0
+			_ik(a, gp[a + 2] + (fw * float(h.ahead) + left * s * 0.03) * e * hs + Vector3.UP * lift, 1.0, Vector3.DOWN); g[a + 2] = Quaternion(Vector3.UP, s * float(h.out) * e) * g[a + 2]
+	## A hand on the hip: the wrist lies over the bone, the fingers to the front, the elbow out and a little behind him.
+	func _arms(m: MatchSim, p: PlayerSim, pos: Vector3, face: float, ball: Vector3, dt: float, has: bool) -> void:
+		super(m, p, pos, face, ball, dt, has); var h := _habit()
+		hip_w = move_toward(hip_w, float(1 in h.hands and rests > 1.0 and not plays), dt * (1.5 if rests > 1.0 else 3.5)); if hip_w <= 0.0: arm_was = [[], []]; return
+		var hs := model.height / 1.85; var e := smoothstep(0.0, 1.0, hip_w)
+		for k in 2:
+			if h.hands[k] == 0: continue
+			var side := 1.0 if k == 0 else -1.0; var a := (L_ARM if k == 0 else R_ARM) + 1; var was: Array = arm_was[k]
+			if not was.is_empty(): elbow[k] = was[0]; elbow_u[k] = was[1]; elbow_v[k] = was[2]
+			pole[k] = ELBOW; _ik(a, gp[0] + g[0] * (HIP * Vector3(side * wide(), 1.0, 1.0) * hs), e, Vector3.UP); arm_was[k] = [elbow[k], elbow_u[k], elbow_v[k]]
+			var f := (g[0] * Vector3(-side * 0.35, -0.45, 0.80)).normalized(); var n := g[0] * Vector3(-side, -0.15, 0.0); n = (n - f * n.dot(f)).normalized(); var x := f * side; var y := -n
+			g[a + 2] = g[a + 2].slerp(Basis(x, y, x.cross(y)).orthonormalized().get_rotation_quaternion(), e); curl[k] = lerpf(curl[k], 0.75, e)
+	func wide() -> float: return 1.18 if p_look == "rocco" else 1.0          # he is that much broader there
 const WALK := {"far": 4.5, "up": 0.20, "fov": 50.0, "head": 1.42, "side": 0.34}
 const RUN := 6.0                          # degrees the picture opens when he runs; it takes its time, both ways
 const BALL := {"far": 7.4, "up": 0.36, "fov": 46.0, "head": 1.30, "side": 0.0}
@@ -59,6 +102,9 @@ var faced := INF                           # the way it looked a frame ago
 var sweep := 0.0                           # radians a second it comes round
 var talk := 0.0                            # 1 while a question stands at the bottom of the screen: the people move up, out from behind it
 var talk_yaw := INF                        # and the camera comes round to where they and he are both seen; INF = nobody talks
+var show_ := INF                           # who has just got off the bus stands with his back to the place: once the bus is out of the way the camera comes round to where one sees what there is here
+var show_in := 0.0                         # s until then
+var show_v := 0.0                          # rad/s
 func setup(r: MatchRunner) -> void:
 	super(r); cam.far = 210.0; anims[0] = Walker.new(chars[0]); close.render_target_update_mode = SubViewport.UPDATE_DISABLED
 ## What the Animator is told to be the ball when he looks at somebody: the same way, also downwards to a child, but out of reach, or he would stretch his hands out for it.
@@ -72,6 +118,10 @@ func walker() -> Walker: return anims[0] as Walker
 func turn(v: Vector2) -> void: yaw = wrapf(yaw - v.x, -PI, PI); pitch = clampf(pitch + v.y, LOW, HIGH); still = 0.0
 ## Sets it down behind him without a flight through the scene.
 func jump() -> void: pivot = Vector3.INF; play = play_to; far = 99.0; round = 0.0; aside = 9.0; before = 99.0; lean = 9.0
+## It starts and stops softly. Whoever takes the view or walks off before that has it at once.
+func _show(p: PlayerSim, dt: float) -> void:
+	show_in -= dt; var d := wrapf(show_ - yaw, -PI, PI); if still < 0.3 or p.vel.length() > 0.5 or play_to > 0.5: show_ = INF; show_v = 0.0; return
+	if show_in < 0.0: show_v = move_toward(show_v, clampf(d * 2.0, -0.95, 0.95), dt * 1.6); yaw = wrapf(yaw + show_v * dt, -PI, PI); if absf(d) < 0.01: show_ = INF; show_v = 0.0
 ## Which way round has the shorter turn to a place with room.
 func _way(o: Vector3) -> float:
 	for a: float in [0.3, 0.6, 0.9, 1.2, 1.5, 1.8, 2.1, 2.4]:
@@ -107,7 +157,8 @@ func _camera(bp: Vector3, dt: float) -> void:
 	shake *= exp(-dt * 6.0); still += dt; play = move_toward(play, play_to, dt * 1.6); var k := smoothstep(0.0, 1.0, play); var p := run.sim.players[0]; var at := chars[0].position; at.y *= 0.35
 	var to := smoothstep(2.6, p.top_speed(false) * 1.05, p.vel.length()) * float(play_to < 0.5) if talk_yaw == INF else 0.0; wide = lerpf(wide, to, 1.0 - exp(-dt * (1.5 if to > wide else 1.1)))
 	talk = move_toward(talk, float(talk_yaw != INF), dt * 2.5); var tk := smoothstep(0.0, 1.0, talk)
-	if talk_yaw != INF: yaw = lerp_angle(yaw, talk_yaw, 1.0 - exp(-dt * 4.0)); pitch = lerpf(pitch, 0.16, 1.0 - exp(-dt * 4.0))
+	if talk_yaw != INF: show_ = INF; yaw = lerp_angle(yaw, talk_yaw, 1.0 - exp(-dt * 4.0)); pitch = lerpf(pitch, 0.16, 1.0 - exp(-dt * 4.0))
+	elif show_ != INF: _show(p, dt)
 	elif play_to > 0.5:                      # with the ball up is towards the hoop, as in every match
 		if still > 0.7: yaw = lerp_angle(yaw, PI, 1.0 - exp(-dt * 2.6)); pitch = lerpf(pitch, BALL.up, 1.0 - exp(-dt * 2.6))
 	elif still > 1.1 and p.vel.length() > 0.8:          # strolling it swings round behind him, never when he walks towards it
