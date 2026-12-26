@@ -239,19 +239,25 @@ static func frame(x: float, me: Vector3, must: Array[Vector3], mates: Array[Vect
 	for q in mates: far = maxf(far, q.z + (CAM_EYE - 1.0) / tan(maxf(fit.y + under, 0.3)))
 	if far > z: z = minf(far, z + CAM_ROOM); fit = _tilt(z, must, ball_, t)
 	var w := k * CAM_SIDE * z; x = clampf(x, minf(soft.x - w, soft.y + w), maxf(soft.x - w, soft.y + w)); x = clampf(x, hard.x - w, maxf(hard.x - w, hard.y + w))
-	if side != 0.0:          # the ball beside the buttons: over to that side, so that no thumb covers it (CR-029 C1), and back a little if the own player would leave the picture on the other
-		for i in 4:
-			var low := smoothstep(-0.12, -0.03, atan2(CAM_EYE - ball_.y, maxf(z - ball_.z, 0.5)) - lerpf(fit.x, maxf(fit.x, fit.y), 0.85)); var past := (ball_.x - x) * side - lerpf(0.92, 0.50, low) * k * (z - ball_.z)
-			if past > 0.0: x += past * side
-			var edge := (me.x - x) * -side - 0.86 * k * (z - me.z); if edge <= 0.0: break
-			z += edge / k * 0.72; fit = _tilt(z, must, ball_, t)
-		for i in 4:          # and the same at the other side, where the stick is (CR-107): there it may be lower and further out, the stick is smaller than the buttons
-			var low := smoothstep(-0.12, -0.03, atan2(CAM_EYE - ball_.y, maxf(z - ball_.z, 0.5)) - lerpf(fit.x, maxf(fit.x, fit.y), 0.85)); var past := (x - ball_.x) * side - lerpf(0.92, 0.60, low) * k * (z - ball_.z)
-			if past > 0.0: x -= past * side
-			var edge := (me.x - x) * side - 0.86 * k * (z - me.z); if edge <= 0.0: break
-			z += edge / k * 0.72; fit = _tilt(z, must, ball_, t)
+	if side != 0.0:          # the ball and the own man, as far as he is above the knees, beside the thumbs: aside so that none of them is covered (CR-029 C1, CR-107, CR-119), and back when they are at both sides
+		var from := z
+		for i in 8:
+			var room := _clear_of_thumbs(z, lerpf(fit.x, maxf(fit.x, fit.y), 0.85), me, ball_, side, k, t)
+			if room.x <= room.y or z >= from + CAM_BACK: x = clampf(x, minf(room.x, room.y), maxf(room.x, room.y)) if room.x <= room.y else (room.x + room.y) * 0.5; break
+			z = minf(z + (room.x - room.y) / (k * 1.3) + 0.02, from + CAM_BACK); fit = _tilt(z, must, ball_, t)
 	var down := lerpf(fit.x, fit.y, 0.85); for q in mates: if z - q.z > 1.0: down = maxf(down, atan2(CAM_EYE - 1.0, z - q.z) - under)          # at least from the chest up
 	return Vector3(x, z, clampf(down, fit.x, maxf(fit.x, fit.y)))
+## From where to where the camera may stand in x, so that no thumb covers the ball or the own man (CR-119). The buttons take more of the picture the lower it is; the stick is smaller, and only low.
+const CAM_BACK := 4.0
+static func _clear_of_thumbs(z: float, down: float, me: Vector3, ball_: Vector3, side: float, k: float, t: float) -> Vector2:
+	var out := Vector2(-INF, INF)
+	for q: Vector3 in [ball_, me + Vector3.UP * 1.1, me + Vector3.UP * 1.65, me]:
+		var d := maxf(z - q.z, 0.5); var v := tan(clampf(down - atan2(CAM_EYE - q.y, d), -1.2, 1.2)) / t; var b := 0.92; var l := 0.92          # v: -1 the lower edge of the picture, 1 the upper one
+		if q == me: b = 0.86; l = 0.86          # his shoes: only in the picture
+		elif q == ball_: var low := 1.0 - smoothstep(0.08, 0.31, v); b = lerpf(0.92, 0.50, low); l = lerpf(0.92, 0.60, low)
+		else: b = lerpf(lerpf(0.86, 0.70, 1.0 - smoothstep(0.22, 0.34, v)), 0.52, 1.0 - smoothstep(-0.20, -0.08, v)); l = lerpf(0.86, 0.68, 1.0 - smoothstep(-0.28, -0.16, v))
+		out = Vector2(maxf(out.x, q.x - (b if side > 0.0 else l) * k * d), minf(out.y, q.x + (l if side > 0.0 else b) * k * d))
+	return out
 ## The least and the most the camera may look down from there.
 static func _tilt(z: float, must: Array[Vector3], ball_: Vector3, t: float) -> Vector2:
 	var low := 0.0
