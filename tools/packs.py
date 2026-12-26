@@ -5,9 +5,10 @@ import hashlib, os, re, struct, sys
 LATER = ('fb_kit', 'fb_tapseac', 'fb_areia', 'street_tapseac', 'harbor', 'kuniam', 'rooftop', 'coloane', 'fb_southshore', 'fb_taipa')          # game/app/packs.gd has the same list; Tap Seac's basketball court ("macau") always comes with the game
 GROUND = {'deck': 'harbor', 'pavers': 'kuniam', 'tiles': 'rooftop', 'bricks': 'coloane'}          # the paving round a court, "ground" in stage.gd
 WALK = {'areia': 'fb_areia', 'southshore': 'fb_southshore', 'taipa': 'fb_taipa', 'kuniam': 'kuniam', 'saivan': 'harbor', 'guia': 'rooftop'}          # what one sees there on foot comes with the place, Packs.of_street
+SHOPS = ('fb_taipa',)          # places whose street has a picture of its shops (tools/pipeline/world_arcade.py): two files more
 def on_foot(path):
     """the place one walks in whose file this is: what stands there, and what gives way in front of him"""
-    w = re.fullmatch(r'assets/world/(?:ground_([a-z]+)\.stg|cover_([a-z]+)\.bin)', path); w = w and (w[1] or w[2]); return w if w in WALK else None
+    w = re.fullmatch(r'assets/world/(?:ground_([a-z]+)\.stg|cover_([a-z]+)\.bin)|(?:assets/world/|\.godot/imported/)ground_([a-z]+)_shops\.(?:jpg\.import|jpg-[0-9a-f]{32}\.ctex)', path); w = w and (w[1] or w[2] or w[3]); return w if w in WALK else None
 def owner(path):
     """the court whose files these are, or index. A picture is two files: what it was made into, and the note that leads there."""
     m = re.fullmatch(r'(?:assets/env/|\.godot/imported/)(?:court_|pano_)?([a-z]+)(?:_signs)?\.(?:stg|jpg\.import|png\.import|(?:jpg|png)-[0-9a-f]{32}\.ctex)', path)
@@ -38,7 +39,7 @@ def split(b):
     whole = read(b); out = {n: {} for n in ('index',) + LATER}
     for p, d in whole.items(): out[owner(p)][p] = d
     for n in LATER:
-        if len(out[n]) != (48 if n == 'fb_kit' else 11 if n.startswith('fb_') else 5 if n.startswith('street_') else 9) + 2 * list(WALK.values()).count(n): raise SystemExit(f'{n}: {sorted(out[n])}')          # the model, and floor, paving, signs and reflection with their notes
+        if len(out[n]) != (48 if n == 'fb_kit' else 11 if n.startswith('fb_') else 5 if n.startswith('street_') else 9) + 2 * list(WALK.values()).count(n) + 2 * (n in SHOPS): raise SystemExit(f'{n}: {sorted(out[n])}')          # the model, and floor, paving, signs and reflection with their notes
     packed = {n: write(f, b) for n, f in out.items()}; again = {}
     for x in packed.values(): again.update(read(x))
     if again != whole or sum(map(len, out.values())) != len(whole): raise SystemExit('the packs are not the whole')

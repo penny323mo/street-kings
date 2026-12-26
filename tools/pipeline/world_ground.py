@@ -2,7 +2,7 @@
 Reads the tables of game/assets/world/grounds.json, writes ground_<place>.stg, bus.stg and one picture ground_signs.jpg. Usage: world_ground.py [place ...]"""
 import json, os, sys, numpy as np
 from PIL import Image
-import env as E, world_art as A, world_corner as Corner, world_slide as SL, world_square as Q, world_street as W
+import env as E, world_arcade as Arcade, world_art as A, world_corner as Corner, world_slide as SL, world_square as Q, world_street as W
 from world_lib import Mesh, write, OUT
 from world_bus import bus, display, number
 from tapseac import PLASTER
@@ -30,12 +30,15 @@ def times():                                                              # a sm
     q = 3; im = Image.new('RGB', (90 * q, 112 * q), '#f4efdf'); d = ImageDraw.Draw(im); d.rectangle([0, 0, 90 * q, 22 * q], fill='#1f5140'); d.text((45 * q, 11 * q), '街場線 33', font=A.font(13 * q, 800), fill='#f4efdf', anchor='mm')
     for i in range(7): d.text((10 * q, (33 + i * 11) * q), '%02d' % (6 + i * 3 % 24), font=A.font(9 * q, 800), fill='#d8503c', anchor='lm'); d.text((30 * q, (33 + i * 11) * q), '00  15  30  45', font=A.font(8 * q, 600), fill='#2b3244', anchor='lm')
     return im.resize((90, 112), Image.LANCZOS)
-def asphalt(m, x0, z0, x1, z1):                                            # a road along x with a kerb at both sides and a broken line; laid out in fields so that the air can run over it
+def asphalt(m, x0, z0, x1, z1, park=0.):                                  # a road along x with a kerb at both sides and a broken line; laid out in fields so that the air can run over it. park: m for cars that stand, beyond a thin line on the far side
     c, k = h('#5a5c62'), h('#c8c0ae'); X = np.linspace(x0, x1, int((x1 - x0) / 6) + 1)
-    for a, b in zip(X, X[1:]): m.quad((a, .004, z1), (b, .004, z1), (b, .004, z0), (a, .004, z0), c); m.quad((a + 1., .010, (z0 + z1) / 2 + .06), (a + 3.4, .010, (z0 + z1) / 2 + .06), (a + 3.4, .010, (z0 + z1) / 2 - .06), (a + 1., .010, (z0 + z1) / 2 - .06), h('#e9e4d6')); m.box((a, -.02, z0 - .28), (b, .09, z0), k, 'YZz'); m.box((a, -.02, z1), (b, .09, z1 + .28), k, 'Yz'); m.quad((a, .0, z1 + 9), (b, .0, z1 + 9), (b, .0, z1 + .28), (a, .0, z1 + .28), h('#5d6b52'))
-def pave(m, x0, z0, x1, z1):                                                # flagstones, one a little lighter than the next, with a joint between them
-    r = np.random.default_rng(3); X, Z = np.linspace(x0, x1, round((x1 - x0) / 1.55) + 1), np.linspace(z0, z1, max(1, round((z1 - z0) / 1.55)) + 1); m.quad((x0, .002, z1), (x1, .002, z1), (x1, .002, z0), (x0, .002, z0), h('#8f897c'))
-    for a, b in zip(X, X[1:]): [m.quad((a + .02, .012, d - .02), (b - .02, .012, d - .02), (b - .02, .012, c + .02), (a + .02, .012, c + .02), h('#b9b2a3') * r.uniform(.94, 1.06)) for c, d in zip(Z, Z[1:])]
+    mid = (z0 + z1) / 2; line = z1; z1 += park
+    for a, b in zip(X, X[1:]):
+        if park: m.quad((a, .010, line + .05), (b, .010, line + .05), (b, .010, line - .05), (a, .010, line - .05), h('#dcd9cc'))
+        m.quad((a, .004, z1), (b, .004, z1), (b, .004, z0), (a, .004, z0), c); m.quad((a + 1., .010, mid + .06), (a + 3.4, .010, mid + .06), (a + 3.4, .010, mid - .06), (a + 1., .010, mid - .06), h('#e9e4d6')); m.box((a, -.02, z0 - .28), (b, .09, z0), k, 'YZz'); m.box((a, -.02, z1), (b, .09, z1 + .28), k, 'Yz'); m.quad((a, .0, z1 + 9), (b, .0, z1 + 9), (b, .0, z1 + .28), (a, .0, z1 + .28), h('#5d6b52'))
+def pave(m, x0, z0, x1, z1, y=0., col='#b9b2a3', joint='#8f897c', size=1.55):                                                # flagstones, one a little lighter than the next, with a joint between them
+    r = np.random.default_rng(3); X, Z = np.linspace(x0, x1, round((x1 - x0) / size) + 1), np.linspace(z0, z1, max(1, round((z1 - z0) / size)) + 1); m.quad((x0, y + .002, z1), (x1, y + .002, z1), (x1, y + .002, z0), (x0, y + .002, z0), h(joint))
+    for a, b in zip(X, X[1:]): [m.quad((a + .02, y + .012, d - .02), (b - .02, y + .012, d - .02), (b - .02, y + .012, c + .02), (a + .02, y + .012, c + .02), h(col) * r.uniform(.94, 1.06)) for c, d in zip(Z, Z[1:])]
 def trough(m, x0, z0, x1, z1, seed):                                       # concrete with a round rim, a hedge of round bushes in it, some of them in flower. One piece of it: the game puts them end to end
     r = np.random.default_rng(seed); c = h('#cfc8ba'); O = m.outline(x0, x1, z0, z1, .20, 4, True); along = x1 - x0 > z1 - z0; n = max(1, round(max(x1 - x0, z1 - z0) / .82)); G = [h(q) for q in ('#4f8a4a', '#5f9a52', '#457d48')]; F = [h(q) for q in ('#e0607a', '#f0b24a', '#f4efe2')]
     with m.of(PLASTER): m.band(O, 0, [(0, 0), (0, .10), (-.03, .13), (-.03, .40), (.02, .44), (.03, .50), (-.01, .54), (-.08, .55)], c)
@@ -133,7 +136,7 @@ def build(only=()):
     at.im.save(OUT + 'ground_signs.jpg', quality=74, optimize=True); print('ground_signs', os.path.getsize(OUT + 'ground_signs.jpg') // 1024, 'KB', at.y + at.h, 'rows')
     for p, th in TH.items():
         if only and p not in only: continue
-        m, S, F = (Mesh(th) for _ in range(3)); g = G
+        m, S, F, B, X = (Mesh(th) for _ in range(5)); g = G; own = any(q[0] in Arcade.MAKE for q in T[p]['make']); shops = Arcade.pictures(OUT + f'ground_{p}_shops.jpg') if own else {}
         for i, q in enumerate(T[p]['make']):
             if q[0] == 'road': asphalt(m, *q[1:])
             elif q[0] in ('rail', 'plant', 'tree', 'young', 'kerb', 'skirt', 'streets', 'ring', 'kite'): continue                 # one piece for all grounds, set down by the game (GroundScene), or made by it (FarSide)
@@ -147,10 +150,12 @@ def build(only=()):
             elif q[0] == 'houses': houses(m, q[1], th)
             elif q[0] in ('quay', 'step'): globals()[q[0]](m, *q[1:])
             elif q[0] in Q.MAKE: Q.MAKE[q[0]](m, *q[1:])
+            elif q[0] in Arcade.MAKE: Arcade.MAKE[q[0]](X if q[0] in Arcade.ACROSS else m, B, shops, *q[1:])
             elif q[0] in Corner.MAKE: Corner.MAKE[q[0]](m, *q[1:])
             else: raise ValueError(q[0])
         if 'slide' in T[p]: SL.build(m, T[p]['slide'])
-        P = {k: q.pack() for k, q in (('solid', m), ('signs', S), ('fence', F)) if q.v}
+        P = {k: q.pack() for k, q in (('solid', m), ('signs', S), ('signs_own', B), ('fence', F)) if q.v}
+        if X.v: P |= Arcade.stretches(X.pack())
         old = unseen(p, T[p]); P['solid'] = join(P.get('solid'), SL.clear(old, T[p]['slide']) if 'slide' in T[p] else old)
         if any(q[0] == 'young' for q in T[p]['make']): V = Mesh(th); young(V, ('#a5cd78', '#90bd68', '#7dad5b'), p != 'kuniam'); V.finish(); P['live_young'] = small(V.pack())
         if any(q[0] == 'kite' for q in T[p]['make']): V = Mesh(th); [Corner.kite(V, *q[1:]) for q in T[p]['make'] if q[0] == 'kite']; P['live'] = V.pack()

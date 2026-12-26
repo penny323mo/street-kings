@@ -12,8 +12,8 @@ func _go() -> void:
 		if not only.is_empty() and not id in only: continue
 		var e := Explore.new(); root.add_child(e); e.setup("lok", id, "", Journey.fresh("lok")); e.set_physics_process(false); e.set_process(false); if e.peep.mats.is_empty(): e._give_way()          # it has no table yet
 		var odd := []; var F := faces(e, odd); assert(odd.is_empty(), "not known whether this covers him: %s" % [odd])
-		var t := bake(F, stands(e)); var f := FileAccess.open_compressed(Peep.path(id), FileAccess.WRITE, FileAccess.COMPRESSION_DEFLATE); for i: int in t.head: f.store_32(i & 0xFFFFFFFF)
-		f.store_buffer((t.tiles as PackedInt32Array).to_byte_array()); f.store_buffer((t.bits as PackedInt32Array).to_byte_array()); f.close()
+		var t := bake(F, stands(e)); var raw := PackedInt32Array(t.head).to_byte_array(); raw.append_array((t.tiles as PackedInt32Array).to_byte_array()); raw.append_array((t.bits as PackedInt32Array).to_byte_array())
+		var f := FileAccess.open(Peep.path(id), FileAccess.WRITE); f.store_32(raw.size()); f.store_buffer(raw.compress(FileAccess.COMPRESSION_DEFLATE)); f.close()          # as Peep.whole() reads it; tools/pipeline/world_tight.py packs it closer
 		print("%s: %d triangles, %d x %d tiles, %d with something in them, %.0f KB, file %.0f KB" % [id, F.size() / 3, t.head[2], t.head[3], t.bits.size() / Peep.TILE / Peep.TILE, t.bits.size() / 256.0, FileAccess.get_file_as_bytes(Peep.path(id)).size() / 1024.0])
 		e.queue_free(); await process_frame; await process_frame
 	quit()

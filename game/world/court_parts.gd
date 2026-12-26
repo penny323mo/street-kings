@@ -1,7 +1,7 @@
 class_name CourtParts
 extends Node3D
 ## What moves at the court of the match, as it is drawn for somebody who walks about: in parts, so that what lies behind the camera costs nothing, and with fewer people on the benches, because no match is on. Its walls and houses are among the blocks of the street (street_blocks.gd).
-## Which triangles: assets/world/street_<place>_court.bin, made by world_street.py cull. A line of JSON {name: [[offset, count] of every part]}, then pairs (first triangle, how many) as 32 bit numbers, then the triangles of the traffic for the distance: "traffic" says from which number on and how many.
+## Which triangles: assets/world/street_<place>_court.bin, made by world_street.py cull, packed as Peep.whole() reads it. Inside a line of JSON {name: [[offset, count] of every part]}, then pairs (first triangle, how many) as 32 bit numbers, then the triangles of the traffic for the distance: "traffic" says from which number on and how many.
 const BENCH := [4.5, 10.0, 24.0]            # m from the camera to a bench: full, half (the list of the stage), a quarter, an eighth of the triangles
 const ROAD := [12.0]                        # m from the camera to the avenue: beyond that cars and riders have a third of the triangles
 var parts := 0
@@ -13,7 +13,8 @@ func build(s: Stage, place: String, lod: WorldLod, more: Dictionary) -> bool:
 	for c in s.get_children():
 		if not c is MeshInstance3D or c == s.back: continue
 		var k := "crowd" if c == s.people else "live" if c.material_override == s.live_mat else "solid" if c.material_override == s.back.material_override else ""; if k != "": big[k] = c
-	var f := FileAccess.open(p, FileAccess.READ); var head: Dictionary = JSON.parse_string(f.get_line()); var runs := f.get_buffer(f.get_length() - f.get_position()).to_int32_array()
+	var b := Peep.whole(p); var line := b.find(10); if line < 0: return false
+	var head: Dictionary = JSON.parse_string(b.slice(0, line).get_string_from_utf8()); var runs := b.slice(line + 1).to_int32_array()
 	if big.size() != 3 or head.key.map(func(n: float) -> int: return int(n)) != key(big): push_error("court_parts: the court has changed, run tools/pipeline/world_street.sh"); return false
 	(big.solid as MeshInstance3D).mesh = null
 	for k: String in ["live", "crowd"]:

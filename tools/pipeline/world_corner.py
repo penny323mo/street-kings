@@ -77,12 +77,13 @@ def cloth(m, x, z, turn=0., a=1.9, b=1.5):
     m.cyl((.10, .02, -.40), (.10, .26, -.40), .05, .05, h('#3f7fb0'), 10); m.cyl((.10, .26, -.40), (.10, .33, -.40), .042, .036, h('#e8ecee'), 10); m.cyl((.42, .02, -.02), (.42, .035, -.02), .17, .18, h('#f2f0ea'), 14)
     for i in range(4): e = i * 1.45 + .3; u, v = .42 + .07 * np.cos(e), -.02 + .07 * np.sin(e); d = np.array([np.cos(e), 0, np.sin(e)]); f = np.array([-np.sin(e), 0, np.cos(e)]); q = np.linspace(0, np.pi, 6); R = lambda r, o: [np.array([u, .04, v]) + f * r * np.cos(g) + np.array([0, 1, 0]) * r * np.sin(g) + d * o for g in q]; [m.tri(R(.075, o), [d * n] * 6, [[0, j + 1, j] if n > 0 else [0, j, j + 1] for j in range(1, 5)], h('#e2504a')) for o, n in ((.018, 1), (-.018, -1))]; m.sheet([R(.082, -.018), R(.082, .018)], [[p - np.array([u, .04, v]) for p in R(.08, 0)]] * 2, h('#4f9a52'))
     m.move(k, turn, (x, 0, z))
-def kite(V, x, z, y=1.12, to=(4.6, 8.2, -4.4), cols=('#e2503f', '#f4c545', '#3f8fc0')):
-    """A paper kite on a string from the hand of a child at x, z: it sways as a cloth does, the string more the higher it is."""
+def kite(V, x, z, y=.615, to=(-1.0, 5.9, -10.4), big=1.35, cols=('#e2503f', '#f4c545', '#3f8fc0')):
+    """A paper kite on a string from the hand of a child at x, z: it sways as a cloth does, the string more the higher it is. Low enough to be in the picture of somebody ten metres behind the child."""
     A = np.array([x, y, z]); B = A + np.array(to); d = np.array(to) / np.linalg.norm(to); s = np.cross([0, 1, 0], d); s /= np.linalg.norm(s); u = np.cross(d, s); data = (1.6, .7, .5); k = len(V.v); C = [h(c) for c in cols]
     P = [A + (B - A) * t - np.array([0, 1.1 * 4 * t * (1 - t) * .35, 0]) for t in np.linspace(0, 1, 13)]; share = lambda v: np.clip((v - A) @ d / np.linalg.norm(to), 0, 1)
-    for p, q in zip(P, P[1:]): V.cyl(p, q, .007, .007, np.array([.93, .92, .88]), 3)
-    top, bot, l, r, c = B + u * .62, B - u * .78, B - s * .52 + u * .12, B + s * .52 + u * .12, B - d * .10 + u * .12
+    for i, (p, q) in enumerate(zip(P, P[1:])): V.cyl(p, q, .0045 + i * .0003, .0048 + i * .0003, np.array([.93, .92, .88]), 3)
+    V.cyl(A - [.10, 0, 0], A + [.10, 0, 0], .012, .012, h('#8a5a34'), 6); V.cyl(A - [.045, 0, 0], A + [.045, 0, 0], .032, .032, np.array([.93, .92, .88]), 10)          # the reel in both hands
+    top, bot, l, r, c = B + u * .62 * big, B - u * .78 * big, B - s * .52 * big + u * .12 * big, B + s * .52 * big + u * .12 * big, B - d * .10 * big + u * .12 * big
     for n, (a, b, e) in enumerate(((top, r, c), (top, c, l), (bot, c, r), (bot, l, c))): V.tri([a, b, e], [-d] * 3, [[0, 1, 2]], C[n % 3 if n < 3 else 1])
     for i in range(9):                                                     # its tail: bows on a thread
         p = bot - np.array([0, .24 * i, 0]) + s * .10 * np.sin(i * .9); q = bot - np.array([0, .24 * (i + 1), 0]) + s * .10 * np.sin((i + 1) * .9); V.cyl(p, q, .006, .006, C[1], 3); [V.tri([q, q + s * .13 * e + u * .055, q + s * .13 * e - u * .055], [-d] * 3, [[0, 1, 2]], C[(i + 1) % 3]) for e in (-1, 1)]
