@@ -18,3 +18,6 @@
 | BT-A1 | 時機、次數、完成、一對一、存檔 | `tests/bb_tips.gd` |
 | BT-A2 | 三種畫面、中英文、三種操作都放得下，不過畫面中線 | `tests/bb_tips.gd` |
 | BT-A3 | 足球的說明不變 | `tests/fb_tips.gd` |
+
+## 更正（2026-12-26 22:45）
+「掩護」一句用了「替」字，出貨字型沒有這個字：alpha.26 和 alpha.27 的玩家會見到空格。`tests/unit.gd` 本來查得到，但發佈前的短測試沒有包括它。1.1.0-alpha.28 改用「幫」；`tools/glyphs.py` 已接入 `tools/gdcheck.sh`，每次發佈都會查。

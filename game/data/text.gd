@@ -240,7 +240,7 @@ const TABLE := {
 	"bt.skill": ["對手貼身，按「{0}」過人", "A man on you: press {0} to beat him"],
 	"bt.ult": ["能量已滿，按「{0}」", "Energy is full: press {0}"],
 	"bt.dunk": ["按住「{0}」衝向籃框，近框按「{1}」", "Hold {0} to the rim, then press {1}"],
-	"bt.screen": ["按「{0}」，隊友會來替你擋人", "Press {0}: a mate blocks your man"],
+	"bt.screen": ["按「{0}」，隊友會來幫你擋人", "Press {0}: a mate blocks your man"],
 	"bt.fake": ["輕點一下「{0}」：假動作", "Tap {0} quickly: a fake"],
 	"bt.guard": ["按住「{0}」、放開方向：自動貼住對手", "Hold {0} with no stick: you shadow him"],
 	"bt.block": ["他起手投籃時，按「{0}」", "When he goes up to shoot, press {0}"],
