@@ -41,6 +41,23 @@ func _all() -> void:
 		var p := button("開波：籃球"); await tap(p.get_global_rect().get_center()); ok(got.size() == 2 and got[1][0] == "play" and got[1][1].court == "macau", "%s: play by thumb" % wh); ok(map.at == "tapseac" and not map.walking, "a tap on the card moved him"); map.overview(); settle_(); await frames(2)
 		if float(wh.x) / wh.y > 1.7: for i: String in Places.ids(): var q := map._screen(map._node_at(i)); ok(q.x > 0 and q.x < map.over.size.x and q.y > 0 and q.y < map.over.size.y, "%s: %s is not on the overview" % [wh, i])
 	# the line at the bottom: keys for keys, pad for a pad, a short word for thumbs that goes away
+	# CR-122: from every place, near and far, on every screen and in both languages: a name is whole on the picture and under no button, title, help or card; whose ring one sees has a name
+	var shown := 0; var moved := 0; var none := 0
+	for l: String in Tx.LANGS:
+		Tx.set_lang(l)
+		for wh: Vector2i in [Vector2i(1558, 720), Vector2i(1280, 720), Vector2i(1280, 960)]:
+			root.size = wh; await make(rich()); settle_(); map.device = "touch"
+			for id: String in Places.ids() + ["all"]:
+				if id == "all": map.overview()
+				else: map.at = id; map.look = id; map.pos = map._node_at(id); map._card()
+				map.hint_t = 0.0; map.walked = false; settle_(); map.hint_t = 0.0; var busy := map.taken(); ok(busy.size() >= (4 if id == "all" else 5), "%s: only %d things lie over the map" % [id, busy.size()]); var f := 17 if id == "all" else 21; var full := Rect2(Vector2.ZERO, map.over.size)
+				for q: String in Places.ids():
+					var r := map.plate(q, f, busy); var c := map._screen(map._node_at(q))
+					if r.size.x <= 0.0:
+						none += int(full.grow(-60.0).has_point(c) and not busy.any(func(b: Rect2) -> bool: return b.grow(60.0).has_point(c))); continue
+					shown += 1; moved += int(r.position.distance_to(map.plate_home(q, f).position) > 1.0)
+					ok(full.encloses(r) and not busy.any(func(b: Rect2) -> bool: return b.intersects(r)), "%s %s, looking at %s: the name of %s is cut or covered: %s" % [l, wh, id, q, r]); ok(absf(r.get_center().x - c.x) < r.size.x * 0.5 + 21.0 and absf(r.get_center().y - c.y) <= absf(map.plate_home(q, f).get_center().y - c.y) + 1.0, "%s %s: the name of %s is far from its ring" % [l, wh, q])
+	Tx.set_lang("zh"); ok(none == 0, "%d rings in plain sight have no name" % none); ok(moved > 10 and shown > moved * 2, "of %d names %d step aside" % [shown, moved]); print("names: %d shown, %d step aside" % [shown, moved])
 	await make(rich()); map.device = ""; ok(map.hint_now() == "", "a hint before anything was touched"); await key(KEY_M); ok(map.hint_now() == Wx.s("map.keys"), "keys are not explained: " + map.hint_now()); await pad(JOY_BUTTON_Y); ok(map.hint_now() == Wx.s("map.pad"), "the pad is not explained"); await tap(Vector2(700, 60)); ok(map.hint_now() == Wx.s("map.touch"), "thumbs: " + map.hint_now()); map.hint_t = WorldMap.HINT; ok(map.hint_now() == "", "the hint for thumbs stays")
 	map.hint_t = 0.0; settle_(); map.go("guia"); ok(map.hint_now() == "", "he walks already and is still told how")
 	# what cannot be played yet says so, has no button and a paler marker; where he is king the next rival and the gain are told

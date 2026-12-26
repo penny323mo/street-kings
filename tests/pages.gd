@@ -55,10 +55,46 @@ func _go() -> void:
 			for i in FbCareer.DISTRICTS.size():          # a season: where, who with whom
 				FbCareer.d().season = FbCareer.new_season(i, "lok"); main.screens.go("fb_league"); await frames(); var rows := of(FaceRow); var pic: PlaceView = of(PlaceView)[0]; var m := FbCareer.cfg(FbCareer.d().season); var here := "%s: district %d" % [at, i + 1]; ok(rows.size() == 2 and rows[0].ids == m.home and not rows[0].them and rows[1].ids == m.away and rows[1].them and pic.id == "fb_" + str(m.pitch), "%s: where, and both sides" % here)
 				var r := Rect2(pic.position, pic.size); ok(main.screens.area().grow(2.0).encloses(r) and r.size.x >= 240.0 and rows.all(func(q: FaceRow) -> bool: return not Rect2(q.position, Vector2(q.ids.size() * q.step(), q.h + 14.0)).intersects(r)) and rows[0].position.x + rows[0].ids.size() * rows[0].step() < rows[1].position.x and rows[1].position.y + 100.0 < main.screens.first.position.y, "%s: clear of each other" % here, str(r))
-	Kit.side = -1.0; SaveGame.data.settings.lang = "zh"; main.apply_settings()
+			await _hold(at); await _moments(at)
+			main.screens.go("shoot"); await frames(); var line: PicLine = of(PicLine)[0]; var said_ := await words(line); ok(said_.size() == 5 and said(said_, Tx.s("shoot.time", [int(Shootout.SECONDS)])) and main.screens.first != null, "%s: the rules of the shooting contest" % at); ok(said_.all(func(d: Dictionary) -> bool: return d.max <= 0.0 or d.r.size.x <= d.max + 0.5), "%s: they fit" % at); apart("%s: the shooting contest" % at)
+	Kit.side = -1.0; SaveGame.data.settings.lang = "zh"; main.apply_settings(); await _true()
 	var run := run_of(1, 2); main.screens.go("card", run); await frames(); var one: StreetCard = of(StreetCard)[1]; var id := one.id; one.pressed.emit(); await frames(); ok(run.cards == ["legs", id] and main.run != null and not main.demo, "a card taken: it counts and the next match starts", str(run.cards)); main.to_menu(); await frames()
 	main.screens.go("tutorial_done"); await frames(); main.screens.first.pressed.emit(); await frames(); ok(main.run != null and not main.demo and main.cfg.kind == "quick", "after the training straight into a match", str(main.cfg.get("kind", ""))); main.to_menu(); await frames()
 	SaveGame.data.mine = SaveGame.DEFAULTS.mine.duplicate(true); main.screens.who = ""; main.screens.go("stage", 3); await frames(); var side: Array = of(FaceRow)[0].ids.duplicate(); of(ModeButton).filter(func(q: ModeButton) -> bool: return q.big)[0].pressed.emit(); await frames(); ok(main.cfg.kind == "career" and main.cfg.home == side and side.size() == 3, "those who were shown are those who play", str(side, main.cfg.home)); main.to_menu(); await frames()
 	FbCareer.d().season = FbCareer.new_season(0, "mika"); main.screens.go("fb_league"); await frames(); var both := of(FaceRow).map(func(q: FaceRow) -> Array: return q.ids.duplicate()); main.screens.first.pressed.emit(); await frames(); ok(main.fb != null and main.cfg.home == both[0] and main.cfg.away == both[1], "the league match has those who were shown", str(both)); main.to_menu(); await frames()
 	ok(Tx.TABLE["menu.tutorial_sub"][1].begins_with(str(Coach.STEPS.size())), "the first page says how many steps the training has", Tx.TABLE["menu.tutorial_sub"][1])
 	print("pages: %d checks, %d failed" % [done, fails]); quit(1 if fails else 0)
+## Everything on the page that has words or faces, with the room it takes.
+func rooms() -> Dictionary:
+	var o := {}; for n: Node in main.screens.box.get_children():
+		if n is Label and n.text != "": o["words " + n.text.left(14)] = Rect2(n.position, Vector2(minf(n.size.x, n.get_line_count() * 9999.0) if n.autowrap_mode != TextServer.AUTOWRAP_OFF else n.get_minimum_size().x, n.get_minimum_size().y))
+		elif n is FaceRow: o["faces %s" % n.them] = Rect2(n.position, Vector2(n.ids.size() * n.step(), n.h + 14.0))
+		elif n is SlantButton or n is PicLine or n is MomentBoard or n is MomentWays: o["%s %d" % [n.get_script().get_global_name(), n.get_index()]] = Rect2(n.position, n.size)
+	return o
+func apart(at: String) -> void:
+	var R := rooms(); var K := R.keys(); var hit := ""; var out := ""; var page := main.screens.area().grow(12.0)
+	for i in K.size():
+		if not page.encloses(R[K[i]]): out += " %s %s" % [K[i], R[K[i]]]
+		for j in i: if R[K[i]].grow(-2.0).intersects(R[K[j]].grow(-2.0)): hit += " %s on %s" % [K[i], K[j]]
+	ok(hit == "", "%s: nothing lies on anything" % at, hit); ok(out == "", "%s: all of it on the page" % at, out)
+## CR-118: the hold. The rules are those of the table, and who is shown is who plays.
+func _hold(at: String) -> void:
+	for own: bool in [false, true]:
+		SaveGame.data.mine = {"made": true} if own else SaveGame.DEFAULTS.mine.duplicate(true); main.screens.go("htc"); await frames(); var here := "%s: the hold, %d faces" % [at, main.screens.people().size()]; var rows := of(FaceRow); var m := Career.run_match(main.screens.next_run); var w := await words(of(PicLine)[0]); var r := RuleSet.make("hold")
+		ok(rows.size() == 2 and rows[0].ids == m.home and not rows[0].them and rows[1].ids == m.away and rows[1].them, "%s: both sides are those who play" % here); ok(w.size() == 4 and said(w, Tx.s("first_to", [r.target])) and said(w, Tx.s("hold.time", [int(r.time / 60.0)])), "%s: the rules in four pictures" % here, str(w.map(func(d: Dictionary) -> String: return d.s)))
+		ok(w.all(func(d: Dictionary) -> bool: return d.max <= 0.0 or d.r.size.x <= d.max + 0.5), "%s: they fit" % here); apart(here)
+	SaveGame.data.mine = SaveGame.DEFAULTS.mine.duplicate(true)
+## CR-118: the last seconds.
+func _moments(at: String) -> void:
+	for d: Dictionary in Clutch.SITS:
+		main.screens.clu = d.id; main.screens.go("clutch"); await frames(); var here := "%s: %s" % [at, d.id]; var way: MomentWays = of(MomentWays)[0]; var w := await words(way); ok(of(MomentBoard)[0].theirs == (int(d.start.first) == 1), "%s: the right side has the ball" % here); ok(way.rows.size() in [2, 3] and way.rows.all(func(q: Array) -> bool: return said(w, q[1]) and said(w, MomentWays.say(q[3])) and drawn(q[0])), "%s: what a basket means" % here, str(way.rows))
+		ok(w.all(func(q: Dictionary) -> bool: return q.size >= Kit.SMALL and (q.max <= 0.0 or q.r.size.x <= q.max + 0.5)), "%s: it fits" % here, str(w.filter(func(q: Dictionary) -> bool: return q.max > 0.0 and q.r.size.x > q.max).map(func(q: Dictionary) -> String: return q.s))); apart(here)
+## What the page promises is what the match does with such a basket.
+func _true() -> void:
+	for d: Dictionary in Clutch.SITS:
+		main.start_match(Clutch.cfg(d.id, "lok", 0)); await frames(); var m := main.run.sim; var rows := MomentWays.ways(d.start.score, int(d.start.first), d.start.get("golden", false)); ok(m.score == d.start.score, "%s begins with this score" % d.id)
+		for q: Array in rows:
+			if q[1] == Tx.s("mom.hold"): ok(q[2] == "%d–%d" % d.start.score and q[3] == ("win" if m.score[0] > m.score[1] else "tie"), "%s: held to the end" % d.id, str(q)); continue
+			var us: bool = q[1] == Tx.s("mom.any") or q[1] in [Tx.s("mom.two", [2]), Tx.s("mom.two", [3])]; var pts := 3 if q[1] == Tx.s("mom.two", [3]) else 2; var t := 0 if us else 1; var was: Array = m.score.duplicate(); m.score[t] += pts; var gap: int = m.score[0] - m.score[1]; var over := m.decided_by(t) != ""
+			var want := ("win" if us else "lost") if over else "lead" if gap > 0 else "tie" if gap == 0 else "behind" if us else "passed"; ok(q[3] == want and (q[2] == "" or q[2] == "%d–%d" % m.score), "%s: %s" % [d.id, q[1]], "%s, the match says %s %s" % [q, want, m.score]); m.score = was
+		main.to_menu(); await frames()

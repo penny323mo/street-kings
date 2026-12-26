@@ -65,7 +65,10 @@ func _s_wait() -> void:
 	t.timeout.connect(look); look.call_deferred()
 func _coming(need: Array, p: float) -> String:
 	var m := Packs.amount(need); var how := Tx.s("wait.on", [floori(clampf(p, 0.0, 1.0) * 100.0)]); return how if m[1] <= 0.0 else how + Tx.s("gap") + Tx.s("wait.mb", ["%.1f" % m[0], "%.1f" % m[1]])
-func _behind(m: ProcessMode) -> void: for n: Node in [main.map, main.street]: if n != null: n.process_mode = m
+## The map or the street behind a page: it stands still, and its own words and buttons are put away, for they lie above the pages.
+func _behind(m: ProcessMode) -> void:
+	for n: Node in [main.map, main.street]:
+		if n != null: n.process_mode = m; for c in n.get_children(): if c is CanvasLayer: c.visible = m != PROCESS_MODE_DISABLED
 func _s_credits() -> void:
 	head(Tx.s("set.credits")); var a := area(); var t := RichTextLabel.new(); add(t, a.position + Vector2(20, 74)); t.size = a.size - Vector2(40, 84); t.focus_mode = Control.FOCUS_ALL; t.scroll_active = true
 	t.add_theme_font_override("normal_font", Kit.body); t.add_theme_font_size_override("normal_font_size", 20); t.add_text(Tx.s("credits.intro") + "\n\n")
