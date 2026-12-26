@@ -5,7 +5,7 @@ const IDS := [0, 1, -1, -1590851200, -2147483648, 2147483647]          # Safari 
 const TEAMS := {"home": ["lok", "imani", "bao"], "away": ["mika", "rocco", "chiu"], "level": 0, "time": 300, "target": 21, "court": "macau", "seed": 4}
 var main: Main; var done := 0; var fails := 0
 func ok(c: bool, n: String, info := "") -> void: done += 1; fails += int(not c); print("PASS " if c else "FAIL ", n, "  ", info)
-func _initialize() -> void: _go.call_deferred()
+func _initialize() -> void: Versus.off = true; _go.call_deferred()          # the card before a match takes the fingers until it is shut (tests/versus.gd)
 func put(id: int, at: Vector2, down: bool) -> void: var e := InputEventScreenTouch.new(); e.index = id; e.position = at; e.pressed = down; root.push_input(e, true)
 func drag(id: int, at: Vector2) -> void: var e := InputEventScreenDrag.new(); e.index = id; e.position = at; root.push_input(e, true)
 func ticks(n: int) -> void: for i in n: main._physics_process(1.0 / 60.0); main.run.tick()
