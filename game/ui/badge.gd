@@ -1,7 +1,7 @@
 class_name Badge
 extends Control
 ## One thing somebody has done (CR-094): a medal, gold when it is won and dark until then, or a number of the records with its picture.
-const PLAIN := ["ball", "foot", "crown", "cup", "bolt", "rings", "bars", "star", "man", "hoop", "versus"]
+const PLAIN := ["ball", "foot", "crown", "cup", "bolt", "clock", "rings", "bars", "star", "man", "hoop", "versus"]
 var title := ""
 var text := ""
 var icon := "star"

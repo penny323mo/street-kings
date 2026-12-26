@@ -110,7 +110,7 @@ func _walk() -> void:
 	var was_ := e.peep; e.queue_free(); await frames(2); e = null; ok(was_.mats.size() > 1 and range(was_.mats.size()).all(func(i: int) -> bool: return was_.mats[i].shader == was_.plain[i] and was_.plain[i].resource_path != ""), "a match would get the shaders of the walk")
 	ok(Keep.shaders.size() + Keep.plain.size() < 80 and Keep.plain.values().all(func(v: BaseMaterial3D) -> bool: return v.albedo_texture == null), "%d shaders are kept for the next place, or one with its picture" % (Keep.shaders.size() + Keep.plain.size()))
 	ok(in_wall == 0 and out == 0, "in %d ticks %d times in a wall (%s), %d times outside" % [n, in_wall, wall, out]); ok(leap < 0.16, "he jumped %.2f m in a tick" % leap); ok(stuck == 0, "%d of 40 places hold him fast %s" % [stuck, worst]); ok(blind == 0 and inside == 0 and low == 0, "the camera: %d times behind a wall, %d in something, %d in the ground, of %d; %s" % [blind, inside, low, n, worst]); ok(close_ == 0, "%d frames with the camera nearer than 1.6 m" % close_); ok(cam_leap < 0.9, "the camera jumps %.2f m in a frame %s" % [cam_leap, jump])
-const AGAIN := {"areia": [6, 9], "saivan": [5]}          # ways on which the camera once jumped along the end of a wall and went through a pier (CR-073)
+const AGAIN := {"areia": [6, 9], "saivan": [5], "taipa": [1571]}          # ways on which the camera once jumped along the end of a wall and went through a pier (CR-073), and round the corner of a house (CR-090)
 func _again() -> void: for s: int in AGAIN.get(where, []): rng.seed = s; seed(s); await _walk()
 ## The three and the king: the same matches as on the map, and back on the spot after it.
 func _ask() -> void:

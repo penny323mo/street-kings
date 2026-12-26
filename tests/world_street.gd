@@ -192,5 +192,10 @@ func _all() -> void:
 				go(0.05); e.pad.pop = 0.0; spy = []; Kit.spy = spy; e.over.queue_redraw(); e.pad.queue_redraw(); if e.sheet: e.sheet.queue_redraw(); for c in e.sheet.get_children(): c.queue_redraw()
 				await frames(2); Kit.spy = null; ok(spy.size() >= 3, "%s %s: only %d texts" % [l, dev, spy.size()])
 				for t: Dictionary in spy: var r: Rect2 = (t.c as CanvasItem).get_global_transform() * (t.r as Rect2); ok(t.size >= Kit.SMALL and Rect2(Vector2.ZERO, e.over.size).encloses(r) and (t.max <= 0.0 or r.size.x <= t.max + 1.0), "%s %s: '%s' does not fit: %s" % [l, dev, t.s, r]); if t.c is SlantButton: ok((t.c as Control).get_global_rect().grow(1).encloses(r), "%s: '%s' sticks out of its button" % [l, t.s])
+				if with:          # each of them by his face, with his name beside it, on the board (CR-113)
+					var board := e._sheet_box(e.sheet.get_children().filter(func(c: Node) -> bool: return c is SlantButton).size())
+					for id: String in e.asked.offer.away:
+						var said := spy.filter(func(t: Dictionary) -> bool: return t.s == Roster.title(id) and t.c == e.sheet and board.encloses(t.r)); var k := Faces.key(id, true)
+						ok(said.size() == 1 and (Faces.pics.has(k) or Faces.asked.any(func(q: Array) -> bool: return q[0] == k)), "%s %s: %s has no face or no name on the board" % [l, dev, id])
 				for a in spy: for b in spy: if a.s != b.s and a.c == b.c: ok(not (a.r as Rect2).grow(-1.5).intersects((b.r as Rect2).grow(-1.5)), "%s %s: '%s' lies on '%s'" % [l, dev, a.s, b.s])
 	ok(Wx.missing.is_empty(), "no text for %s" % [Wx.missing.keys()]); print("world_street: %d checks, %d failed" % [good + bad, bad]); quit(1 if bad else 0)

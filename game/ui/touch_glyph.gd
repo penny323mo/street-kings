@@ -33,6 +33,7 @@ static func draw(c: CanvasItem, k: String, o: Vector2, r: float, col: Color, bac
 				for i in 3: Glyph.bar(c, _p(o, r, -1.0 + 0.10 * absf(i - 1), -0.42 + 0.42 * i), _p(o, r, -0.42 + 0.06 * absf(i - 1), -0.42 + 0.42 * i), 0.15 * r, col)
 				_ball(c, o, r, 0.36, 0.0, 0.64, col, back, true)
 			else: _hoop(c, o, r, 0.42, 0.10, 0.92, col); _ball(c, o, r, -0.62, 0.42, 0.40, col, back, false); _dots(c, o, r, [Vector2(-0.52, -0.28), Vector2(-0.20, -0.66), Vector2(0.24, -0.62)], col)
+		"fake": _ball(c, o, r, 0.0, 0.0, 0.46, col, back, foot); Glyph.arrow(c, o, r, Vector2(-0.78, 0.80), Vector2(-0.78, -0.80), col, 0.20); Glyph.arrow(c, o, r, Vector2(0.78, -0.80), Vector2(0.78, 0.80), col, 0.20)          # up, and down again
 		"layup": _hoop(c, o, r, 0.42, -0.28, 0.92, col); _ball(c, o, r, -0.50, 0.50, 0.42, col, back, false); Glyph.arrow(c, o, r, Vector2(-0.55, -0.02), Vector2(-0.42, -0.95), col, 0.17)
 		"dunk", "put": _hoop(c, o, r, 0.0, 0.18, 1.10, col); _ball(c, o, r, 0.0, -0.22, 0.46, col, back, false); for x: float in [-0.80, 0.80]: Glyph.bar(c, _p(o, r, x, -0.95), _p(o, r, x, -0.35), 0.16 * r, col)
 		"clutch": Glyph.arrow(c, o, r, Vector2(0.95, -0.62), Vector2(-0.95, -0.62), col, 0.20); _ball(c, o, r, 0.0, 0.32, 0.56, col, back, false)

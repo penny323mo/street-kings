@@ -1,5 +1,6 @@
 extends SceneTree
-## REQ-UI-005 words, REQ-CORE-012 scouting, REQ-CORE-003 rule sets.  godot --headless --path game -s ../tests/l10n.gd [-- shots=dir]   exit 1 on failure
+## REQ-UI-005 words, REQ-CORE-012 scouting, REQ-CORE-003 rule sets.  godot --headless --path game -s ../tests/l10n.gd [-- shots=dir] [-- lang=zh]   exit 1 on failure
+## lang=zh, lang=en: the screens in one language only, so that two runs side by side do what one does alone.
 ## Words: every key exists, is used and has the same places in each language; no Chinese or loose English in the code; every screen is opened in both languages, on three
 ## screen shapes and with enlarged text, and every text on it is measured: inside the screen, inside its button, on top of nothing else, never below Kit.SMALL.
 var main: Main
@@ -7,6 +8,7 @@ var passed := 0
 var fails := 0
 var log := Errors.new()
 var seen := 0
+var langs: Array = Tx.LANGS
 class Errors extends Logger:
 	var n := 0
 	var last := ""
@@ -16,7 +18,8 @@ func ok(c: bool, n: String, info := "") -> void:
 	else: fails += 1; print("FAIL ", n, "  ", info)
 func _initialize() -> void:
 	Versus.off = true
-	OS.add_logger(log); SaveGame.path = "user://test_l10n.json"
+	for a in OS.get_cmdline_user_args(): if a.begins_with("lang="): langs = [a.trim_prefix("lang=")]; if not langs[0] in Tx.LANGS: print("FAIL no such language"); quit(1); return
+	OS.add_logger(log); SaveGame.path = "user://test_l10n%s.json" % ("" if langs.size() > 1 else "_" + langs[0])
 	for x: String in ["", ".bak", ".bak2", ".tmp"]: if FileAccess.file_exists(SaveGame.path + x): DirAccess.remove_absolute(ProjectSettings.globalize_path(SaveGame.path + x))
 	_go.call_deferred()
 func frames(n := 2) -> void: for i in n: await process_frame
@@ -25,7 +28,7 @@ func _go() -> void:
 	main = Main.new(); root.add_child(main); await frames()
 	await _switch(); await _scout_screen(); await _screens(); await _hud()
 	ok(Tx.missing.is_empty(), "no unknown key was asked for", str(Tx.missing.keys())); ok(log.n == 0, "no script error", "%d, last %s" % [log.n, log.last]); OS.remove_logger(log)
-	print("l10n: %d keys in %d languages, %d texts measured, %d passed, %d failed" % [Tx.TABLE.size(), Tx.LANGS.size(), seen, passed, fails]); quit(1 if fails else 0)
+	print("l10n: %d keys in %d languages, %d texts measured, %d passed, %d failed" % [Tx.TABLE.size(), langs.size(), seen, passed, fails]); quit(1 if fails else 0)
 
 # ---------------------------------------------------------------- the table
 func ids(n: int) -> Array: return range(n).map(func(i: int) -> String: return str(i))
@@ -228,7 +231,7 @@ func contest(rank: int, best: bool, mine: bool) -> Dictionary:
 	f.mine = {"pts": 28 if rank == 1 else 1, "got": got}; return {"cfg": {"kind": "shootout", "home": [f.me], "field": f, "court": "macau"}, "pts": f.mine.pts, "rank": rank, "new": best, "table": f.table()}
 func findings() -> Array:
 	var o := []
-	for k: String in made()["tape_t."]: o.append({"t": Tx.s("tape_t." + k, [12]), "d": Tx.s("tape_d." + k, [128]), "tick": 1})
+	for k: String in made()["tape_t."]: o.append({"k": k, "t": Tx.s("tape_t." + k, [12]), "d": Tx.s("tape_d." + k, [128]), "tick": 1})
 	return o
 func open(n: String, c: Variant, title: String) -> void:
 	main.screens.go(n, c); await frames(2); await check(title, main.screens)
@@ -237,7 +240,7 @@ func _screens() -> void:
 	for full in [false, true]:
 		for shape: Array in SHAPES:
 			root.size = shape[0]; Kit.side = shape[1]
-			for lang: String in Tx.LANGS:
+			for lang: String in langs:
 				SaveGame.data = SaveGame.DEFAULTS.duplicate(true); if full: rich()
 				SaveGame.data.settings.lang = lang; SaveGame.data.settings.text = 1.4; main.apply_settings(); main.screens.next_run = {}; main.screens.who = "me" if full else "lok"; main.screens.sel = 0; var at := " %s %s" % [shape[0], "full" if full else "new"]
 				main.screens.title_t = 1.0
@@ -262,7 +265,7 @@ func _hud() -> void:
 	SaveGame.data = SaveGame.DEFAULTS.duplicate(true); main.set_process(false)
 	for shape: Array in SHAPES:
 		root.size = shape[0]; Kit.side = shape[1]
-		for lang: String in Tx.LANGS:
+		for lang: String in langs:
 			for big: float in [1.0, 1.4]:
 				SaveGame.data.settings.lang = lang; SaveGame.data.settings.text = big; main.apply_settings(); var at := " %s %.1f" % [shape[0], big]; var h := main.hud
 				for st in Career.STAGES.size(): main.screens.who = "lok" if not "lok" in Career.STAGES[st].away else "mika"; main.screens.play_stage(st); main.run.set_physics_process(false); await frames(1); await check("score of stage %d%s" % [st, at], h)

@@ -56,7 +56,10 @@ func _event(e: Dictionary) -> void:
 			var shot_: bool = sim.tick - shot_t < 60 and shot_by >= 0 and id >= 0 and sim.players[shot_by].team != sim.players[id].team; cam.shake = maxf(cam.shake, 0.12 if shot_ else 0.08); run.hold = maxi(run.hold, 4 if shot_ else 2)
 			if shot_: shot_t = -999; cam.push_in(Vector3(b.x, 0.9, b.z), 0.32, 1.9); wants_slow.emit(0.20); anims[id].feels("yes"); anims[shot_by].feels("oh"); fx.kept_out(b, sim.players[id].team)
 			if hits and id >= 0: anims[id].hit(sim.shot.get("dir", Vector3.ZERO), deg_to_rad(remap(clampf(float(e.get("v", 0.0)), 5.0, 22.0), 5.0, 22.0, 14.0, 34.0)))
-		"TACKLE", "SLIDE": if e.get("ok", false): cam.shake = maxf(cam.shake, 0.05); run.hold = maxi(run.hold, 3); if int(e.get("on", -1)) >= 0: fx.won(b, chars[int(e.on)].position, chars[id].position, sim.players[id].team); if hits: anims[int(e.on)].hit(chars[int(e.on)].position - chars[id].position, 0.42)
+		"TACKLE", "SLIDE":
+			if e.get("ok", false): cam.shake = maxf(cam.shake, 0.05); run.hold = maxi(run.hold, 3); _taken(int(e.get("on", -1)), id, b)
+		"STEAL": _taken(int(e.get("from", -1)), id, b)          # also a ball that is only picked off his foot
+		"INTERCEPT": won_by = id; won_for = 0.0; lost_by = -1
 		"ULT": cam.shake = maxf(cam.shake, 0.08); if id >= 0: chars[id].expression(1)
 		"GOAL":
 			cam.shake = 0.26; cam.push_in(Vector3(b.x, 0.9, b.z * 0.6), 1.0); run.hold = maxi(run.hold, 5); goal_t = 0.0; goal_team = int(e.team); scorer = id if not e.get("own", false) else -1
@@ -64,6 +67,16 @@ func _event(e: Dictionary) -> void:
 			for i in chars.size(): chars[i].expression(1 if sim.players[i].team == int(e.team) else 2)
 		"KICKOFF": scorer = -1; cam.follow = -1; for c in chars: c.expression(0)
 		"GAME_OVER": orbit_in = maxf(orbit_in, 1.2); for i in chars.size(): chars[i].expression(1 if sim.players[i].team == int(e.get("winner", 0)) else 2)
+var won_by := -1                             # who has just taken the ball, and from whom; shown for as long as won_for is short (CR-086, 6)
+var won_for := 9.0
+var lost_by := -1
+var lost_at := -999
+var rings := [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]          # how far the ring of each is open, m; for tests
+## One man has taken the ball off another, whichever way. A tackle and the loss come as two events of one tick.
+func _taken(from: int, by: int, b: Vector3) -> void:
+	if from < 0 or by < 0 or from == lost_by and run.sim.tick - lost_at < 3: return
+	lost_by = from; lost_at = run.sim.tick; won_by = by; won_for = 0.0; fx.won(b, chars[from].position, chars[by].position, run.sim.players[by].team)
+	if hits: anims[from].hit(chars[from].position - chars[by].position, 0.30); anims[from].shoved = true
 var goal_t := 9.0
 var scorer := -1
 
@@ -124,14 +137,15 @@ func _mark(sim: FbSim, bp: Vector3) -> void:
 	shadows(hips, bp); if moments.away(): marks.end(); return
 	var me: int = run.human; var quiet := sim.phase == FbSim.Phase.OVER or orbit >= 0.0
 	if not quiet:
-		var to := receiver() if hint else -1
+		var to := receiver() if hint else -1; won_for += mark_dt; var news := 1.0 - smoothstep(0.32, 0.65, won_for)          # his ring opens and closes again: he has it now; the one he has it from goes pale
 		for i in chars.size():
-			lit[i] = move_toward(lit[i], 1.0 if i == to else 0.0, mark_dt / 0.10); var w: float = lit[i]; var tm: int = sim.players[i].team
-			if i != me: marks.put(FbMarks.K.TEAM, chars[i].position, 0.46 + 0.17 * w + 0.02 * w * sin(clock * 7.0), Color(FbMarks.TEAM_COL[tm], lerpf(0.72, 1.0, w) * (0.28 if run.sim.players[i].out > 0 else 1.0)), 0.0, 0.0, FbMarks.EDGE[tm])
+			lit[i] = move_toward(lit[i], 1.0 if i == to else 0.0, mark_dt / 0.10); var w: float = lit[i]; var tm: int = sim.players[i].team; var has := news if i == won_by and sim.owner == i else 0.0
+			rings[i] = (0.46 if i != me else 0.66) + 0.24 * has
+			if i != me: marks.put(FbMarks.K.TEAM, chars[i].position, rings[i] + 0.17 * w + 0.02 * w * sin(clock * 7.0), Color(FbMarks.TEAM_COL[tm], lerpf(0.72, 1.0, maxf(w, has)) * (1.0 - 0.6 * news * float(i == lost_by)) * (0.28 if run.sim.players[i].out > 0 else 1.0)), 0.0, 0.0, FbMarks.EDGE[tm])
 			if w > 0.05 and me >= 0 and not _in_picture(chars[i].position + Vector3.UP): var o := chars[i].position - chars[me].position; o.y = 0.0; o = o.normalized(); marks.put(FbMarks.K.POINT, chars[me].position + o * 1.25, 0.42, Color(FbMarks.TEAM_COL[0], w), atan2(o.x, o.z))          # he cannot be seen: this way
 			if w > 0.05: var h2 := anims[i].seen(4); marks.put(FbMarks.K.ARROW, Vector3(h2.x, h2.y + 0.44 + 0.03 * sin(clock * 7.0), h2.z), 0.15 * w, Color(FbMarks.TEAM_COL[0], w))          # teal as the pass button, the same mark as in basketball
 		if me >= 0 and hint:
-			marks.put(FbMarks.K.MINE, chars[me].position, 0.66, Color(FbMarks.MINE, 0.95), chars[me].rotation.y)
+			marks.put(FbMarks.K.MINE, chars[me].position, rings[me], Color(FbMarks.MINE, 0.95 * (1.0 - 0.6 * news * float(me == lost_by))), chars[me].rotation.y)
 			if target >= 0 and target != me: marks.put(FbMarks.K.TARGET, chars[target].position, 0.60, Color(1, 1, 1, 0.90), 0.0, clock * 1.6)
 		var v := sim.ball.vel
 		if bp.y > 0.9 and v.length() > 1.0: var fall := (v.y + sqrt(maxf(v.y * v.y + 19.62 * (bp.y - FbPitch.R), 0.0))) / 9.81; var l := bp + v * fall; if absf(l.x) < FbPitch.HALF_L and absf(l.z) < FbPitch.HALF_W: marks.put(FbMarks.K.LAND, l, 0.42, Color(1, 1, 1, 0.75), 0.0, 0.0, clampf(fall / 1.2, 0.0, 1.0))

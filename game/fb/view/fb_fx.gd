@@ -43,10 +43,10 @@ func _kick(b: Vector3, to: Vector3, p: float) -> void:          # the crack of a
 func kept_out(b: Vector3, team: int) -> void:
 	if not on: return
 	var c: Color = FbMarks.TEAM_COL[clampi(team, 0, 1)]; ring(Vector3(b.x, 0.03, b.z), c, 1.5); glow(b, 0.9, Color(c, 0.75), 0.35); rays(b, 14, 0.25, 0.34, 4.5, 0.020, [c, Color.WHITE], 0.34)
-## The ball has gone from one man's feet to another's: a stroke that way, and a ring under the one who has it now.
+## The ball has gone from one man's feet to another's: a stroke that way. Who has it now is told by his own ring (FbView._mark), not by one on the spot where the other still stands.
 func won(b: Vector3, from: Vector3, to: Vector3, team: int) -> void:
 	if not on: return
-	var c: Color = FbMarks.TEAM_COL[clampi(team, 0, 1)]; var d := to - from; d.y = 0.0; d = d.normalized() if d.length() > 0.1 else Vector3.RIGHT; ring(Vector3(b.x, 0.03, b.z), c, 0.8)
+	var c: Color = FbMarks.TEAM_COL[clampi(team, 0, 1)]; var d := to - from; d.y = 0.0; d = d.normalized() if d.length() > 0.1 else Vector3.RIGHT
 	for i in 5: line(b + Vector3(0, randf_range(-0.05, 0.12), 0) + d.cross(Vector3.UP) * randf_range(-0.14, 0.14), d * 0.16, d * randf_range(2.4, 4.0), 0.013, Color(c, 0.95), 0.24, i % 2 * 0.02)
 func goal(b: Vector3, team: int) -> void:
 	var c: Color = FbMarks.TEAM_COL[clampi(team, 0, 1)]; var g := Vector3(signf(b.x) * FbPitch.HALF_L, 0.03, 0.0); var m := Vector3(signf(b.x) * (FbPitch.HALF_L + 0.3), FbPitch.GOAL_H * 0.6, b.z)

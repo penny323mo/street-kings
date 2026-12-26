@@ -297,7 +297,8 @@ func _free(name: String, sim: FbSim, p: FbPlayer, pos: Vector3, face: float) -> 
 		var by := wrapf(face - face_now, -PI, PI); if absf(by) > 0.5: var first := 0 if by > 0.0 else 1; k = first if s.leave[0] <= s.leave[1] else 1 - first; sg = 1.0 if k == 1 else -1.0
 	var wrong := Vector3.ZERO
 	if s.has("wrong"):          # the leg on the side he falls for, or he would step across himself; if he runs straight on, the one that is behind
-		wrong = Vector3(p.fool.x, 0, p.fool.y); var a_ := (_drawn(1) - _drawn(0)).dot(wrong); k = (1 if p.fool.dot(p.right()) > 0.0 else 0) if absf(p.fool.dot(p.right())) > 0.20 else 1 if a_ < 0.0 else 0; sg = 1.0 if k == 1 else -1.0
+		var to_ := Vector2(blow.x, blow.z).normalized() if name == "robbed" else p.fool
+		wrong = Vector3(to_.x, 0, to_.y); var a_ := (_drawn(1) - _drawn(0)).dot(wrong); k = (1 if to_.dot(p.right()) > 0.0 else 0) if absf(to_.dot(p.right())) > 0.20 else 1 if a_ < 0.0 else 0; sg = 1.0 if k == 1 else -1.0
 	if name in ["rise", "wake"]: k = plan.kick; sg = 1.0 if k == 1 else -1.0
 	if name == "block": var r := Vector3(-cos(face), 0, sin(face)); k = (1 if float(q.side) > 0.0 else 0) if q.has("side") else 1 if (ball - pos).dot(r) > 0.0 else 0; sg = 1.0 if k == 1 else -1.0          # the leg that stops the ball in the simulation
 	var d := _way(sim, p, pos, face); c_at = q.get("at", ball); c_d = d; c_off = Vector3.ZERO; spec = s; var end: float = s.end; var up := 0.0
@@ -338,6 +339,8 @@ func _body(m: MatchSim, p: PlayerSim, pos: Vector3, face: float, gaze: Vector3, 
 ## He is hit (CR-086): the ball on his body, or a man who takes the ball off him. The chest goes with the blow at once and comes back; the feet stay where they are.
 var blow := Vector3.ZERO                     # where it pushes him, on the floor, m/s of the world; its length is the angle, rad
 var blow_t := 9.0
+const WITH_BALL := [FbPlayer.Act.NONE, FbPlayer.Act.TRAP, FbPlayer.Act.SKILL, FbPlayer.Act.PASS, FbPlayer.Act.SHOT, FbPlayer.Act.CHIP, FbPlayer.Act.BACKHEEL]          # whatever he had in mind with it, it is over; who falls or slides shows it anyway
+var shoved := false                          # the ball has been taken off him: he stumbles a step away
 func hit(d: Vector3, angle: float) -> void: d.y = 0.0; if d.length() > 0.01: blow = d.normalized() * angle; blow_t = 0.0
 func _recoil(p: PlayerSim, face: float, dt: float) -> void:
 	blow_t += dt; if blow_t > 0.9 or p.act == Act.FALL: return
@@ -402,6 +405,8 @@ func _mood(sim: FbSim, p: FbPlayer, pos: Vector3, face: float, dt: float) -> voi
 	if p.fooled > fooled_l: bites = true; heavy = true
 	fooled_l = p.fooled
 	if p.fooled <= 5: bites = false
+	if shoved and (blow_t > 0.20 or p.air or sim.owner == p.id): shoved = false
+	if shoved and p.act in WITH_BALL and sim.phase == FbSim.Phase.LIVE and not Vector2(blow.x, blow.z).is_zero_approx(): shoved = false; bites = false; _free("robbed", sim, p, pos, face)
 	if p.slow <= 0 and p.fooled <= 0 or p.act != FbPlayer.Act.NONE: heavy = false
 	if bites and p.act == FbPlayer.Act.NONE and (not plan.on or now > plan.T + 0.06) and not p.air: bites = false; _free("bite" if absf(p.fool.dot(p.right())) > 0.62 else "lunge", sim, p, pos, face)
 	out_s = -1.0 if p.out <= 0 else maxf(out_s, 0.0) + dt; var rows: Array = []; var at := 0.0; var most := 1.0

@@ -20,6 +20,7 @@ func build(s: Stage, place: String) -> StreetScene:
 	if FileAccess.file_exists(f):
 		var m := Stage._mesh(f); for k: String in ["solid", "live", "signs", "fence"]: if m.has(k): _add(m[k], {"solid": walls, "live": s.live_mat, "signs": sg, "fence": fe}[k])
 		for k: String in m: if k.begins_with("solid_across"): _add(m[k], walls)          # what stands beyond the road, in stretches: with his back to it none of it is drawn
+		_make_way(s, b, m.head.get("cut", {})); for k: String in m.head.get("set", {}): _many(k, m["solid_one_" + k.get_slice("@", 0)], m.head.set[k], walls)
 		if m.has("signs_own"): var own := sg.duplicate() as StandardMaterial3D; own.albedo_texture = load(DIR + "ground_%s_shops.jpg" % place); _add(m.signs_own, own)          # the shops of this place (tools/pipeline/world_arcade.py)
 		if P.has("line"): line = P.line
 		if P.has("pass"): passers = Passers.put(self, P["pass"], m); if P.has("ride"): passers.drive(self, P.lane, P.ride)
@@ -34,6 +35,19 @@ func build(s: Stage, place: String) -> StreetScene:
 	if not T.is_empty(): tales = TaleProps.put(T, walls); add_child(tales)
 	if s is FbStage and P.has("cage"): GateCage.put_into(s, int(P.gate)); toy = CageBall.make(P.cage); if toy != null: add_child(toy)
 	return self
+## What the walk has anew is taken out of the place of the match (tools/pipeline/world_ground.py, clearing): it has looked up the runs of triangles, nobody goes through them here.
+func _make_way(s: Stage, fourth: MeshInstance3D, cut: Dictionary) -> void:
+	for k: String in cut:
+		var n := fourth; if k == "solid": for c in s.get_children(): if c is MeshInstance3D and c != s.back and c.material_override == fourth.material_override: n = c; break
+		var a := n.mesh.surface_get_arrays(0); var ix: PackedInt32Array = a[Mesh.ARRAY_INDEX]; if ix.size() != int(cut[k][0]): continue          # another file: tests/world_grounds.gd says so
+		var keep := PackedInt32Array(); var at := 0
+		for r: Array in cut[k].slice(1): keep.append_array(ix.slice(at, int(r[0]) * 3)); at = int(r[1]) * 3
+		keep.append_array(ix.slice(at)); a[Mesh.ARRAY_INDEX] = keep; var m := ArrayMesh.new(); m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a, [], {}, WorldLod._how(a)); n.mesh = m
+## One piece that stands there many times: [x, y, z, its long side x, y, z, how high, how deep, red, green, blue], in hundredths. The long side may climb: a balustrade beside a road does.
+func _many(k: String, piece: Mesh, rows: Array, mat: Material) -> void:
+	var L: Array[Transform3D] = []; var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_colors = true; mm.mesh = piece; mm.instance_count = rows.size()
+	for j in rows.size(): var q: Array = rows[j].map(func(v: float) -> float: return v * 0.01); var x := Vector3(q[3], q[4], q[5]); L.append(Transform3D(Basis(x, Vector3(0, q[6], 0), x.cross(Vector3.UP).normalized() * float(q[7])), Vector3(q[0], q[1], q[2]))); mm.set_instance_transform(j, L[j]); mm.set_instance_color(j, Color(q[8], q[9], q[10]))
+	var i := MultiMeshInstance3D.new(); i.multimesh = mm; i.material_override = mat; i.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(i); i.name = "Many" + k.replace("@", "_").to_pascal_case(); i.set_meta("at", L)
 ## The trees of the fourth side were made for a camera that never comes near them: those beside the way are taken out and a good one stands there instead, the same everywhere, turned and as tall as the table says.
 const TALL := 6.0
 const YOUNG := 5.5                         # m, as in world_ground.py

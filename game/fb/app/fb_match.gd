@@ -63,6 +63,7 @@ func _process(dt: float) -> void:
 	elif input.device != "touch" and touch.visible and not DisplayServer.is_touchscreen_available(): touch.visible = false
 	if bare != view.moments.away(): bare = not bare; hud.bare = bare; touch.modulate.a = 0.0 if bare else 1.0; input.q.clear()          # a thumb that rests on the stick stays there
 	view.thumb = 0.0 if not touch.visible else (-1.0 if touch.flip else 1.0)
+	view.cam.strip = Vector2(hud.lesson.position.x, hud.lesson.end.x) / maxf(hud.size.x, 1.0) * 2.0 - Vector2.ONE if tips != null and not tips.now.is_empty() and hud.lesson.size.x > 0.0 else Vector2.ZERO
 	if run.human >= 0:
 		var p := run.sim.players[run.human]; touch.energy = p.energy / 100.0; touch.ult_left = 1.0 if p.ult > 0 else 0.0; touch.charge = p.charge; touch.see(view.cam, view.chars, view.ball_at, dt)
 	if tips != null: _teach(dt)

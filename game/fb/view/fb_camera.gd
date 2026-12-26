@@ -103,28 +103,39 @@ func _open(l: Array[Vector3], asp: float, th: float) -> bool:
 ## The scoreboard as FbHud draws it, on a screen stretched from 1280 x 720: half its width and its lower edge, in -1..1 from the middle.
 static func board(asp: float) -> Vector2: var h := maxf(720.0, 1280.0 / asp); return Vector2(268.0 / (h * asp * 0.5), 1.0 - 68.0 / (h * 0.5))
 const BOARD_ROOM := 0.05
+var strip := Vector2.ZERO                    # while a lesson is shown to the left of the board: from where to where, -1..1; as high as the board
 var men: Array[Vector3] = []                 # who must not be cut by it: where they stand and where they will be in AHEAD
 const FLOOR := 0.95                          # feet stay above this
 const BOARD_BACK := 3.0                      # m it goes back for it on a wide screen
 ## The men at the far side stand under the scoreboard, those at the near side lose their feet at the lower edge (CR-086): the picture moves up or down until heads and feet are both clear, as far as what must be clear of the thumbs stays so.
-## If there is no such height it also goes back a little; on a squarer screen it does not, everybody is small already.
+## If there is no such height it also goes back a little; on a squarer screen it does not, everybody is small already. And if that is not enough, because the ball is in one corner and the own man beside the thumbs in the other, up to 2 m to the side.
 func _under(want: Vector3, d0: float, asp: float, who: Array[Vector3], must: Array) -> Array:
-	var b := basis_of(yaw); var th := tan(deg_to_rad(FOV * 0.5)); var edge := board(asp); var out: Array = [want, d0]
+	var b := basis_of(yaw); var th := tan(deg_to_rad(FOV * 0.5))
+	var held := must.filter(func(p: Vector3) -> bool: var q := p - want; var h := maxf(d0 - q.dot(b.z), 2.0) * th; return clear(Vector2(q.dot(b.x) / (h * asp), q.dot(b.y) / h) * 1.03, thumbs, buttons, asp))
+	var out := _level(want, d0, asp, who, held, [1.0, 0.85, 0.7, 0.55, 0.4, 0.25])
+	if out[2] or asp <= 1.7: return out
+	var inside := who.filter(func(p: Vector3) -> bool: var q := p - want; return absf(q.dot(b.x)) < 0.95 * maxf(d0 - q.dot(b.z), 2.0) * th * asp)
+	for x: float in [-1.0, 1.0, -2.0, 2.0]:
+		var to := want + b.x * x; var got := _level(to, d0, asp, who, held, [1.0]); if not got[2]: continue
+		if inside.all(func(p: Vector3) -> bool: var q := p - to; return absf(q.dot(b.x)) < 0.98 * maxf(got[1] - q.dot(b.z), 2.0) * th * asp): return got          # nobody is lost at the other edge for it
+	return out          # not all of it: as good as it gets from there
+## [where to look, how far back, is it all of it]
+func _level(want: Vector3, d0: float, asp: float, who: Array[Vector3], held: Array, parts: Array) -> Array:
+	var b := basis_of(yaw); var th := tan(deg_to_rad(FOV * 0.5)); var edge := board(asp); var out: Array = [want, d0, false]
 	var on := func(p: Vector3, up: float, d: float) -> Vector2: var q := p - want; var h := maxf(d - q.dot(b.z), 2.0) * th; return Vector2(q.dot(b.x) / (h * asp), (q.dot(b.y) - up) / h) * 1.03
-	var held := must.filter(func(p: Vector3) -> bool: return clear(on.call(p, 0.0, d0), thumbs, buttons, asp))
 	for back_ in (int(BOARD_BACK) + 1 if asp > 1.7 else 1):
 		var d := minf(d0 + back_, maxf(FARTHEST, d0)); var least := -INF; var most := INF          # how far up it has to move for the heads, how far it may for the feet
 		for m: Vector3 in who:
 			var q := m - want; var h := maxf(d - q.dot(b.z), 2.0) * th; var x := absf(q.dot(b.x)) / (h * asp); if x > 1.0: continue
-			var h2 := maxf(d - (q + Vector3.UP * TALL).dot(b.z), 2.0) * th; least = maxf(least, (q + Vector3.UP * TALL).dot(b.y) - lerpf(edge.y - BOARD_ROOM, 1.4, smoothstep(edge.x + 0.03, edge.x + 0.12, x)) * h2); most = minf(most, q.dot(b.y) + FLOOR * h)
+			var sx := q.dot(b.x) / (h * asp); var off := smoothstep(edge.x + 0.03, edge.x + 0.12, x); if strip.y > strip.x: off = minf(off, smoothstep(0.03, 0.12, maxf(strip.x - sx, sx - strip.y)))          # 0 under it, 1 beside it
+			var h2 := maxf(d - (q + Vector3.UP * TALL).dot(b.z), 2.0) * th; least = maxf(least, (q + Vector3.UP * TALL).dot(b.y) - lerpf(edge.y - BOARD_ROOM, 1.4, off) * h2); most = minf(most, q.dot(b.y) + FLOOR * h)
 		var fit := least <= most; var s := clampf(0.0, least, most) if fit else (least + most) * 0.5
-		if s == 0.0: return [want, d]
-		out = [want, d]
-		for k: float in [1.0, 0.85, 0.7, 0.55, 0.4, 0.25]:
+		out = [want, d, false]
+		for k: float in parts:
 			if held.all(func(p: Vector3) -> bool: return clear(on.call(p, s * k, d), thumbs, buttons, asp)):
-				out = [want + b.y * s * k, d]; if k == 1.0 and fit: return out
+				out = [want + b.y * s * k, d, k == 1.0 and fit]; if out[2]: return out
 				break
-	return out          # not all of it: as good as it gets from there
+	return out
 const BACK := 1.6                            # going back a metre is worth moving over so many
 ## ball, ball_v: as drawn, m and m/s; me: the player's man or the ball; ways: 1 when his team attacks +x; seen: the others who matter.
 func step(ball: Vector3, ball_v: Vector3, me: Vector3, me_v: Vector3, seen: Array[Vector3], asp: float, dt: float) -> void:
