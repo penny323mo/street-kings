@@ -130,3 +130,4 @@ R1 原文保存在 commit `736e7ed`。以下同樣全部 **PROPOSED**。
 | CR-118 | [守擂、絕殺時刻和鬥射：一眼看懂](CR-118-HOLD-AND-LAST-SECONDS.md)（狀態：實作中，1.1.0-alpha.30） | 守擂頁、絕殺時刻頁 | 只縮短文字：仍然要自己計分 | 無，圖由程式畫 | `tests/pages.gd`、`tests/last_seconds.gd` |
 | CR-119 | [籃球：自己的角色不會被按鈕遮住](CR-119-OWN-MAN-CLEAR-OF-THE-BUTTONS.md)（狀態：實作中，1.1.0-alpha.30） | 比賽鏡頭 | 逐個按鈕變透明：仍然看不清自己 | 無 | `tests/bb_seen.gd` |
 | CR-120 | [射球的力度條和評語看得見](CR-120-SHOT-WORDS-BESIDE-HIM.md)（狀態：實作中，1.1.0-alpha.30） | 比賽畫面 | 固定放在畫面中央：離開角色，眼睛要跳來跳去 | 無 | `tests/shot_words.gd` |
+| CR-121 | [「落雨時間」開了要看得見](CR-121-ONE-SEES-THE-RAIN.md)（狀態：實作中，1.1.0-alpha.30） | 比賽畫面 | 開了大招之後角色和球跟平時一樣；特效池在最忙的一刻裝不下（KI-97） | 無 | `tests/spectacle.gd` |
