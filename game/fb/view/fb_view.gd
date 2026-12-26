@@ -41,6 +41,7 @@ func screen_of(i: int, up := 0.0) -> Dictionary:
 	if cam.is_position_behind(q): return {"at": s * 0.5, "inside": false}
 	var p := cam.unproject_position(q); return {"at": p, "inside": Rect2(Vector2.ZERO, s).has_point(p)}
 
+var hits := true                             # tests: false shows nobody the blow he gets
 var block_t := -999
 func _event(e: Dictionary) -> void:
 	var sim: FbSim = run.sim
@@ -48,13 +49,14 @@ func _event(e: Dictionary) -> void:
 	var b: Vector3 = sim.ball.pos if e.type in ["SHOT", "PASS", "POST", "BAR", "WALL", "NET", "BOUNCE", "GOAL"] else ball_at; fx.play(e, sim, b, chars); ults.event(e, sim, b, chars); moments.event(e, sim); var id: int = e.get("id", -1)
 	match e.type as String:
 		"SHOT":
-			shot_t = sim.tick; shot_by = id; if id >= 0 and float(e.get("power", 0.0)) > 0.75: cam.shake = maxf(cam.shake, 0.05); run.hold = maxi(run.hold, 2)
+			shot_t = sim.tick; shot_by = id; var pw := float(e.get("power", 0.0)); if id >= 0 and pw > 0.5: cam.shake = maxf(cam.shake, 0.02 + 0.10 * pw); run.hold = maxi(run.hold, 4 if pw > 0.75 else 2)          # the harder, the longer the picture stands on the contact
 		"POST", "BAR":
 			cam.shake = maxf(cam.shake, 0.16); run.hold = maxi(run.hold, 5); cam.push_in(Vector3(b.x, 0.9, b.z), 0.45, 1.7); wants_slow.emit(0.32); if id >= 0: anims[id].feels("oh")
 		"BLOCK":
 			var shot_: bool = sim.tick - shot_t < 60 and shot_by >= 0 and id >= 0 and sim.players[shot_by].team != sim.players[id].team; cam.shake = maxf(cam.shake, 0.12 if shot_ else 0.08); run.hold = maxi(run.hold, 4 if shot_ else 2)
 			if shot_: shot_t = -999; cam.push_in(Vector3(b.x, 0.9, b.z), 0.32, 1.9); wants_slow.emit(0.20); anims[id].feels("yes"); anims[shot_by].feels("oh"); fx.kept_out(b, sim.players[id].team)
-		"TACKLE", "SLIDE": if e.get("ok", false): cam.shake = maxf(cam.shake, 0.05); run.hold = maxi(run.hold, 3); if int(e.get("on", -1)) >= 0: fx.won(b, chars[int(e.on)].position, chars[id].position, sim.players[id].team)
+			if hits and id >= 0: anims[id].hit(sim.shot.get("dir", Vector3.ZERO), deg_to_rad(remap(clampf(float(e.get("v", 0.0)), 5.0, 22.0), 5.0, 22.0, 14.0, 34.0)))
+		"TACKLE", "SLIDE": if e.get("ok", false): cam.shake = maxf(cam.shake, 0.05); run.hold = maxi(run.hold, 3); if int(e.get("on", -1)) >= 0: fx.won(b, chars[int(e.on)].position, chars[id].position, sim.players[id].team); if hits: anims[int(e.on)].hit(chars[int(e.on)].position - chars[id].position, 0.42)
 		"ULT": cam.shake = maxf(cam.shake, 0.08); if id >= 0: chars[id].expression(1)
 		"GOAL":
 			cam.shake = 0.26; cam.push_in(Vector3(b.x, 0.9, b.z * 0.6), 1.0); run.hold = maxi(run.hold, 5); goal_t = 0.0; goal_team = int(e.team); scorer = id if not e.get("own", false) else -1

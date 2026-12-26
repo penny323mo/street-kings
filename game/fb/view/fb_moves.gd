@@ -5,7 +5,7 @@ extends RefCounted
 ##   CHEST turn, pitch, roll, ARM of the kicking side: out from the body, forward, elbow, ARM of the other side: the same], rad. Chest and pelvis are given against the way he faces, not against each other.
 ## A foot place: [towards the kicking side, height over the floor, forward], shares of the length of a leg; its hold: [toes out, toes down, inner side up].
 const KICK := {
-	"shot": {"foot": "laces", "v": [11.0, 19.0], "lead": 0.10, "plant": [0.265, -0.07], "back": [0.06, 0.60, -0.66], "back_q": [0.15, 1.95, 0.0], "go": [-0.12, 0.66, 0.84], "go_q": [0.05, -0.45, 0.0], "tf": 0.13, "tl": 0.36, "land": [0.10, 0.24], "body": [
+	"shot": {"grows": true, "foot": "laces", "v": [11.0, 19.0], "lead": 0.10, "plant": [0.265, -0.07], "back": [0.06, 0.60, -0.66], "back_q": [0.15, 1.95, 0.0], "go": [-0.12, 0.66, 0.84], "go_q": [0.05, -0.45, 0.0], "tf": 0.13, "tl": 0.36, "land": [0.10, 0.24], "body": [
 		[-0.24, 0.10, 0.12, 0.04, 0.0, 0.04, 0.0, 0.0, 0.22, 0.02, 0.35, 0.30, 1.1, 0.60, -0.30, 0.9],
 		[-0.10, 0.55, 0.26, 0.12, 0.0, 0.07, 0.0, -0.28, 0.10, 0.14, 0.50, 0.75, 0.8, 1.40, -0.75, 0.35],
 		[0.00, 0.12, 0.10, 0.24, 0.0, 0.07, 0.0, -0.06, 0.20, 0.26, 0.65, 0.05, 0.6, 1.30, 0.05, 0.40],
@@ -17,13 +17,13 @@ const KICK := {
 		[0.00, 0.20, 0.08, 0.12, 0.0, 0.05, 0.0, 0.0, 0.24, 0.12, 0.60, -0.15, 0.8, 0.90, 0.10, 0.6],
 		[0.11, -0.02, 0.0, 0.08, 0.0, 0.02, 0.0, 0.10, 0.22, 0.06, 0.60, -0.35, 0.8, 0.75, 0.40, 0.8],
 		[0.27, 0.0, 0.05, 0.02, 0.0, 0.03, 0.0, 0.0, 0.20, 0.0, 0.40, 0.0, 1.0, 0.45, 0.10, 1.0]]},
-	"curl": {"foot": "curl", "v": [10.0, 17.0], "lead": 0.10, "plant": [0.29, -0.10], "back": [0.26, 0.52, -0.60], "back_q": [0.75, 1.55, 0.0], "go": [-0.52, 0.56, 0.62], "go_q": [0.70, -0.20, 0.25], "tf": 0.15, "tl": 0.38, "land": [-0.02, 0.30], "body": [
+	"curl": {"grows": true, "foot": "curl", "v": [10.0, 17.0], "lead": 0.10, "plant": [0.29, -0.10], "back": [0.26, 0.52, -0.60], "back_q": [0.75, 1.55, 0.0], "go": [-0.52, 0.56, 0.62], "go_q": [0.70, -0.20, 0.25], "tf": 0.15, "tl": 0.38, "land": [-0.02, 0.30], "body": [
 		[-0.24, 0.12, 0.12, 0.06, 0.0, 0.04, 0.0, 0.0, 0.22, 0.04, 0.35, 0.30, 1.1, 0.70, -0.30, 0.8],
 		[-0.10, 0.72, 0.22, 0.20, 0.0, 0.07, 0.0, -0.10, 0.08, 0.26, 0.60, 0.60, 0.7, 1.50, -0.60, 0.30],
 		[0.00, 0.30, 0.06, 0.32, 0.0, 0.07, 0.0, -0.02, 0.14, 0.38, 0.75, 0.00, 0.6, 1.45, 0.10, 0.35],
 		[0.15, -0.50, -0.06, 0.22, 0.0, 0.02, 0.0, 0.34, 0.16, 0.26, 1.05, -0.70, 0.5, 1.10, 0.95, 0.7],
 		[0.36, -0.20, 0.04, 0.05, 0.0, 0.04, 0.0, 0.10, 0.22, 0.05, 0.50, -0.20, 0.9, 0.60, 0.30, 0.9]]},
-	"outside": {"foot": "outside", "v": [10.0, 16.0], "lead": 0.10, "plant": [0.24, -0.14], "back": [-0.02, 0.52, -0.62], "back_q": [-0.30, 1.75, 0.0], "go": [0.34, 0.52, 0.66], "go_q": [-0.55, 0.25, 0.0], "tf": 0.13, "tl": 0.34, "land": [0.22, 0.24], "body": [
+	"outside": {"grows": true, "foot": "outside", "v": [10.0, 16.0], "lead": 0.10, "plant": [0.24, -0.14], "back": [-0.02, 0.52, -0.62], "back_q": [-0.30, 1.75, 0.0], "go": [0.34, 0.52, 0.66], "go_q": [-0.55, 0.25, 0.0], "tf": 0.13, "tl": 0.34, "land": [0.22, 0.24], "body": [
 		[-0.24, 0.0, 0.14, 0.04, 0.0, 0.04, 0.0, 0.0, 0.24, 0.02, 0.35, 0.30, 1.1, 0.60, -0.30, 0.9],
 		[-0.10, 0.20, 0.26, 0.06, 0.0, 0.07, 0.0, -0.20, 0.16, 0.08, 0.60, 0.70, 0.8, 1.20, -0.60, 0.4],
 		[0.00, -0.12, 0.12, 0.14, 0.0, 0.07, 0.0, 0.05, 0.26, 0.16, 0.80, 0.05, 0.6, 1.15, 0.10, 0.5],
@@ -136,5 +136,21 @@ const FREE := {
 		[0.42, 0.0, 0.10, 0.0, 0.0, 0.08, 0.0, 0.0, 0.28, 0.0, 0.40, 0.0, 1.0, 0.40, 0.0, 1.0]],
 		"foot": [[0.02, 0.62, -1.0, 0.16, 0.75, 0.0, 0.0, 1], [0.40, 0.16, -1.0, 0.08, 0.15, 0.0, 0.0, 1]], "other": [[-0.02, -0.34, -1.0, -0.04, 0.55, 0.0, 0.0, 1]]}}
 
+## A driven shot grows with its power (CR-086). As it is written above it is one of a little more than half of the bar; a soft one takes less of the shoulders and the arms and the foot stays low,
+## a full one leans back before it, throws the chest over the ball and sends the foot up to the hip.
+const HALF := 0.55
+const LEAN := [0.0, -0.24, 0.06, 0.34, 0.10]          # rad, for every row of a body: chest forward, at full power
+const HIPS := [0.0, 0.0, 0.08, 0.16, 0.05]          # and the hips, or they tip back under it and his head stays where it was
+static func with_power(s: Dictionary, p: float) -> Dictionary:
+	if not s.get("grows", false): return s
+	var less := clampf(1.0 - p / HALF, 0.0, 1.0); var more := clampf((p - HALF) / (1.0 - HALF), 0.0, 1.0); var o := s.duplicate()
+	o.go = [s.go[0], s.go[1] * (1.0 - 0.32 * less + 0.52 * more), s.go[2] * (1.0 - 0.22 * less + 0.04 * more)]; o.back = [s.back[0], s.back[1] * (1.0 - 0.20 * less + 0.12 * more), s.back[2] * (1.0 - 0.18 * less + 0.06 * more)]; o.tl = s.tl + 0.04 * more
+	var rows := []
+	for i in s.body.size():
+		var r: Array = (s.body[i] as Array).duplicate(); for c: int in [1, 7, 11, 14]: r[c] *= 1.0 - 0.42 * less
+		for c: int in [10, 13]: r[c] *= 1.0 - 0.25 * less + 0.12 * more
+		r[8] = r[8] * (1.0 - 0.30 * less) + LEAN[i] * more; r[2] += HIPS[i] * more; if i == s.body.size() - 1: r[0] += 0.04 * more
+		rows.append(r)
+	o.body = rows; return o
 static func turn(d: Vector3, s: float, e: Array) -> Quaternion:          # a foot held as [out, down, sup] against the way d
 	return Quaternion(Vector3.UP, atan2(d.x, d.z)) * Quaternion(Vector3.UP, -s * (e[0] as float)) * Quaternion(Vector3.RIGHT, e[1]) * Quaternion(Vector3.BACK, s * (e[2] as float))
