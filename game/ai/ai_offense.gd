@@ -144,7 +144,7 @@ static func _ult(ai: AIDirector, m: MatchSim, p: PlayerSim) -> bool:
 		"rain": return d > 5.0 and d < 7.8
 		"bull": return d < 7.0 and gap < 2.5
 		"sky": return d < 6.6
-		"gift": return m.mates(p).any(func(t: PlayerSim) -> bool: return ai.open_dist(m, t) > 1.0 and t.pos.length() < 8.0)
+		"gift": return d > 4.0 and d < 7.0 if m.n < 2 else m.mates(p).any(func(t: PlayerSim) -> bool: return ai.open_dist(m, t) > 1.0 and t.pos.length() < 8.0)
 		"quake": return d < 4.5 and gap < Ult.QUAKE_R
 	return false
 ## On the way up: round the man who stands in the way, down and up again past the one who jumps.

@@ -28,6 +28,7 @@ part fbmoments "$G" --headless --path game -s ../tests/fb_moments.gd
 part advice    "$G" --headless --path game -s ../tests/advice.gd
 part bbseen    "$G" --headless --path game -s ../tests/bb_seen.gd
 part shotwords "$G" --headless --path game -s ../tests/shot_words.gd
+part ultnow "$G" --headless --path game -s ../tests/ult_now.gd
 part fbweight  "$G" --headless --path game -s ../tests/fb_weight.gd
 part fbcall    "$G" --headless --path game -s ../tests/fb_call.gd
 part fbjolt    "$G" --headless --path game -s ../tests/fb_jolt.gd

@@ -132,3 +132,4 @@ R1 原文保存在 commit `736e7ed`。以下同樣全部 **PROPOSED**。
 | CR-120 | [射球的力度條和評語看得見](CR-120-SHOT-WORDS-BESIDE-HIM.md)（狀態：實作中，1.1.0-alpha.30） | 比賽畫面 | 固定放在畫面中央：離開角色，眼睛要跳來跳去 | 無 | `tests/shot_words.gd` |
 | CR-121 | [「落雨時間」開了要看得見](CR-121-ONE-SEES-THE-RAIN.md)（狀態：實作中，1.1.0-alpha.30） | 比賽畫面 | 開了大招之後角色和球跟平時一樣；特效池在最忙的一刻裝不下（KI-97） | 無 | `tests/spectacle.gd` |
 | CR-122 | [地圖上的地名不會被遮住](CR-122-NAMES-ON-THE-MAP.md)（狀態：實作中，1.1.0-alpha.30） | 自由模式的地圖 | 只縮小名字：仍然會被資料卡蓋住 | 無 | `tests/world_map.gd` |
+| CR-125 | [開了大招，就說現在做甚麼](CR-125-WHAT-THE-MOVE-IS-GOOD-FOR.md)（狀態：實作中，1.1.0-alpha.30） | 比賽畫面、按鈕發亮 | 只在角色頁說明：比賽中沒有人記得 | 無 | `tests/ult_now.gd` |
