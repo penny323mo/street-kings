@@ -29,8 +29,9 @@ def tower(m, q):
     for x in (-.40, .40): bar(m, [(x, 0, at(0)), (x, 1.7, at(1.7)), (x, DECK, at(DECK)), (x, DECK + .62, at(DECK) + .04), (x, DECK + .86, at(DECK) - .10), (x, DECK + .90, s + .02)], .040, h(YELLOW), 8)
     n = int((DECK - .1) / GAP); [m.cyl((-.40, GAP * (i + 1), at(GAP * (i + 1))), (.40, GAP * (i + 1), at(GAP * (i + 1))), .026, .026, c * 1.25, 7) for i in range(n)]
     a = np.linspace(0, np.pi, 9); bar(m, [(1.12, DECK, -.50)] + [(1.12, DECK + .72 + .36 * np.sin(t), -.50 * np.cos(t)) for t in a] + [(1.12, DECK, .50)], .034, c)          # the bar one holds on to before one lets go
-    for lo, hi in (((-1.06, 1.12), (-.46, 1.20)), ((.46, 1.12), (1.06, 1.20))): m.rbox((lo[0], DECK, lo[1]), (hi[0], 4.50, hi[1]), h(ORANGE), .035, 2, back=True, lip=.03)
-    for z in (-1.06, .56): m.rbox((1.12, DECK, z), (1.20, 4.50, z + .50), h(ORANGE), .035, 2, back=True, lip=.03)
+    m.rbox((-1.06, DECK, 1.12), (-.46, 4.50, 1.20), h(ORANGE), .035, 2, back=True, lip=.03); m.rbox((1.12, DECK, -1.06), (1.20, 4.50, -.56), h(ORANGE), .035, 2, back=True, lip=.03)
+    for a, b in (((.46, 1.16), (1.0, 1.16)), ((1.16, 1.0), (1.16, .56))):          # the corner where he sits down has bars, one sees him through them
+        a, b = np.array(a), np.array(b); at_ = lambda t, y: (*(a + (b - a) * t)[:1], y, *(a + (b - a) * t)[1:]); bar(m, [at_(0, DECK)] + [at_(.5 - .5 * np.cos(t), DECK + .92 + .12 * np.sin(t)) for t in np.linspace(0, np.pi, 7)] + [at_(1, DECK)], .028, h(ORANGE)); [m.cyl(at_(t, DECK), at_(t, DECK + .92 + .12 * np.sin(np.arccos(1 - 2 * t))), .013, .013, c * 1.2, 5) for t in (.25, .5, .75)]
     O = m.outline(5.55, 7.05, -.85, .85, .35, 5, True); m.band(O, 0, [(0, 0), (0, .030), (-.03, .045)], h('#3f7f9c')); m.cap(O, .045, h('#4f93b0'), 1, .03)          # a soft mat where one lands
     m.move(k, q['at'][2], (q['at'][0], 0, q['at'][1]))
 def leaf(m, x, z, w):                                                      # one half of the gate in the fence, folded back against it; w: its width, to the left or to the right

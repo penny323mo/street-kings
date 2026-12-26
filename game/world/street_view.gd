@@ -110,6 +110,9 @@ var show_in := 0.0                         # s until then
 var show_v := 0.0                          # rad/s
 var beside := INF                          # the way it looks at the slide while he is on it, from the side; INF = he is not. It goes up with him then, and what stands there is no wall (Explore takes the street away from it)
 var high := 0.0                            # 0..1: how much of that
+var sits := false                          # he sits in the chute: it looks at him lower down, or his feet would be out of the picture
+var off_ := 3.5                           # m: so far away it is there
+var sunk := 0.0                            # 0..1: how much of that
 func setup(r: MatchRunner) -> void:
 	super(r); cam.far = 210.0; anims[0] = Walker.new(chars[0]); close.render_target_update_mode = SubViewport.UPDATE_DISABLED
 ## What the Animator is told to be the ball when he looks at somebody: the same way, also downwards to a child, but out of reach, or he would stretch his hands out for it.
@@ -128,7 +131,7 @@ func _show(p: PlayerSim, dt: float) -> void:
 	show_in -= dt; var d := wrapf(show_ - yaw, -PI, PI); if still < 0.3 or p.vel.length() > 0.5 or play_to > 0.5: show_ = INF; show_v = 0.0; return
 	if show_in < 0.0: show_v = move_toward(show_v, clampf(d * 2.0, -0.95, 0.95), dt * 1.6); yaw = wrapf(yaw + show_v * dt, -PI, PI); if absf(d) < 0.01: show_ = INF; show_v = 0.0
 func _aside(dt: float) -> void:
-	if still > 0.8: yaw = lerp_angle(yaw, beside, 1.0 - exp(-dt * 2.2)); pitch = lerpf(pitch, 0.13, 1.0 - exp(-dt * 2.2))
+	if still > 0.8: yaw = lerp_angle(yaw, beside, 1.0 - exp(-dt * 3.4)); pitch = lerpf(pitch, 0.13, 1.0 - exp(-dt * 3.4))
 ## Which way round has the shorter turn to a place with room.
 func _way(o: Vector3) -> float:
 	for a: float in [0.3, 0.6, 0.9, 1.2, 1.5, 1.8, 2.1, 2.4]:
@@ -161,7 +164,7 @@ func _off(at: Vector3, o: Vector3, f: Vector3, most: float) -> float:
 		var to := (a - m).dot(g); return minf(free, to - sqrt(maxf(r * r - (a - m - g * to).length_squared(), 0.0)))          # a wall is behind the trunk: it stays in front of both
 	return far
 func _camera(bp: Vector3, dt: float) -> void:
-	shake *= exp(-dt * 6.0); still += dt; play = move_toward(play, play_to, dt * 1.6); var k := smoothstep(0.0, 1.0, play); var p := run.sim.players[0]; var at := chars[0].position; high = move_toward(high, float(beside != INF), dt * 1.6); at.y *= lerpf(0.35, 0.92, smoothstep(0.0, 1.0, high))
+	shake *= exp(-dt * 6.0); still += dt; play = move_toward(play, play_to, dt * 1.6); var k := smoothstep(0.0, 1.0, play); var p := run.sim.players[0]; var at := chars[0].position; high = move_toward(high, float(beside != INF), dt * 1.6); sunk = move_toward(sunk, float(sits and beside != INF), dt * 2.2); at.y *= lerpf(0.35, 0.92, smoothstep(0.0, 1.0, high))
 	var to := smoothstep(2.6, p.top_speed(false) * 1.05, p.vel.length()) * float(play_to < 0.5) if talk_yaw == INF else 0.0; wide = lerpf(wide, to, 1.0 - exp(-dt * (1.5 if to > wide else 1.1)))
 	talk = move_toward(talk, float(talk_yaw != INF), dt * 2.5); var tk := smoothstep(0.0, 1.0, talk)
 	if talk_yaw != INF: show_ = INF; yaw = lerp_angle(yaw, talk_yaw, 1.0 - exp(-dt * 4.0)); pitch = lerpf(pitch, 0.16, 1.0 - exp(-dt * 4.0))
@@ -171,10 +174,10 @@ func _camera(bp: Vector3, dt: float) -> void:
 		if still > 0.7: yaw = lerp_angle(yaw, PI, 1.0 - exp(-dt * 2.6)); pitch = lerpf(pitch, BALL.up, 1.0 - exp(-dt * 2.6))
 	elif still > 1.1 and p.vel.length() > 0.8:          # strolling it swings round behind him, never when he walks towards it
 		var off := wrapf(Court.yaw(p.vel) - yaw, -PI, PI); yaw += sin(off) * minf(p.vel.length(), 4.5) * 0.30 * dt * smoothstep(0.0, 0.8, still - 1.1); pitch = lerpf(pitch, WALK.up, 1.0 - exp(-dt * 0.8))
-	var want := at + Vector3(0, lerpf(WALK.head, BALL.head, k), 0)
+	var want := at + Vector3(0, lerpf(WALK.head - 0.80 * smoothstep(0.0, 1.0, sunk), BALL.head, k), 0)
 	if k > 0.0: want += Vector3(clampf(bp.x - at.x, -2.5, 2.5) * 0.25, 0, clampf(-at.z, -3.0, 0.0) * 0.45) * k
 	if pivot == Vector3.INF or pivot.distance_to(want) > 6.0: pivot = want; far = 99.0; aside = 9.0; before = 99.0; lean = 9.0
-	pivot = pivot.lerp(want, 1.0 - exp(-dt * 11.0)); var full := lerpf(lerpf(WALK.far, 5.6, smoothstep(0.0, 1.0, high)), BALL.far, k) * cos(pitch); var way := Vector2(0, full)
+	pivot = pivot.lerp(want, 1.0 - exp(-dt * lerpf(11.0, 26.0, sunk))); var full := lerpf(lerpf(WALK.far, off_, smoothstep(0.0, 1.0, high)), BALL.far, k) * cos(pitch); var way := Vector2(0, full)
 	if street != null and k < 0.5:
 		for t: float in AHEAD: var w := street.dodge(Vector2(pivot.x, pivot.z) + p.vel * t, -Vector2(sin(yaw), cos(yaw)), full, aside if aside < 8.0 else 0.0); way = Vector2(w.x if absf(w.x) > absf(way.x) else way.x, minf(way.y, w.y) if t < 0.3 else way.y)
 	aside = way.x if aside > 8.0 else aside + clampf((way.x - aside) * (1.0 - exp(-dt * 5.0)), -SWING * dt, SWING * dt); before = way.y if before > 90.0 else lerpf(before, way.y, 1.0 - exp(-dt * 7.0)); var f := Vector3(sin(yaw - aside), 0, cos(yaw - aside)); var rt := Vector3(-f.z, 0, f.x); var ps := cam.get_viewport().get_visible_rect().size if cam.is_inside_tree() else Vector2(1280, 720)
@@ -185,7 +188,7 @@ func _camera(bp: Vector3, dt: float) -> void:
 		if k < 0.5: for t: float in SOON: var y := yaw - aside + clampf(sweep * t, -0.9, 0.9); var a := _slide(me, me + p.vel * t, ceili(t * 12.0)); var q := _shoulder(a, a, Vector3(sin(y), 0, cos(y)), wide_, full, o.y); to_ = minf(to_, q.x); pull = maxf(pull, (minf(far, now.y * full) - q.y * full) / (t * 0.7))          # where he will be in a moment, and how fast it has to come closer to be near enough by then
 		lean = to_ if lean > 8.0 else move_toward(lean, to_, dt * (9.0 if to_ < lean else 3.0)); o = Vector3(c.x, o.y, c.y) + rt * wide_ * minf(lean, now.z)
 	var room := full * (_room(at, o, f, full) if street != null else 1.0)
-	if room < NEAR and play_to < 0.5 and talk_yaw == INF and still > 0.25:
+	if street != null and room < NEAR and play_to < 0.5 and talk_yaw == INF and still > 0.25:
 		if round == 0.0: round = _way(o)
 		var y := yaw - aside + round * 0.10; var r := full * _room(at, o, Vector3(sin(y), 0, cos(y)), full); if far > r: pull = maxf(pull, (far - r) / 0.12)          # past the end of a wall it comes closer first and turns then
 		if far < r + 0.15: yaw = wrapf(yaw + round * dt * lerpf(0.5, 2.6, clampf((NEAR - room) / 1.2, 0.0, 1.0)), -PI, PI)

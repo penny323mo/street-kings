@@ -240,7 +240,7 @@ func _glide() -> void:
 	var done := chute.tick(p); var now := chute.phase
 	if now == Chute.P.GO: var q := street.push(scene.make_way(p.pos, BODY), BODY); p.pos = q
 	elif was == Chute.P.GO: view.street = null; view.still = 9.0
-	if now > Chute.P.GO: view.beside = chute.side()
+	if now > Chute.P.GO: view.beside = chute.side(); view.off_ = lerpf(view.off_, chute.off(), 0.14); view.sits = now in [Chute.P.SIT, Chute.P.GLIDE] or now == Chute.P.RISE and chute.t < 0.3
 	if int(chute.u) != rung: Wx.ping("step", 0.35)
 	if now != was and now in [Chute.P.GLIDE, Chute.P.RISE]: Wx.ping("whoosh" if now == Chute.P.GLIDE else "step", 0.55)
 	if done: _down()
@@ -374,9 +374,10 @@ func _overlay() -> void:
 func _fit() -> void:
 	over.size = get_viewport().get_visible_rect().size; for c in over.get_children(): c.queue_free()
 	var a := Kit.safe(over); var b := SlantButton.make(Wx.s("street.map"), to_map, Vector2(136, 60)); b.fsize = 22; b.position = a.position; b.size = b.custom_minimum_size; b.focus_mode = Control.FOCUS_NONE; over.add_child(b); if sheet != null: var L: Array = sheet.get_meta("list"); sheet.free(); sheet = null; _sheet(L)
-func hint_now() -> String: return "" if device == "" or hint_t >= HINT or with_ball or sheet != null else Wx.s("street.hint_" + device)
+func hint_now() -> String: return "" if device == "" or hint_t >= HINT or with_ball or sheet != null or view.beside != INF else Wx.s("street.hint_" + device)
 func _draw_over() -> void:
 	var a := Kit.safe(over); Kit.hold(); var k := minf(clampf((clock - 0.35) / 0.8, 0.0, 1.0), clampf((ARRIVE - clock) / 0.7, 0.0, 1.0)); var top := a.position.y + 78.0
+	k = minf(k, 1.0 - view.high)          # it does not hang over the tower he climbs
 	if k > 0.0 and sheet == null: var P := Places.by_id(place); var h := 128.0; var w := TilePlate.width(P.name[0], P.pt, h); TilePlate.draw(over, Rect2(over.size.x / 2 - w / 2, a.position.y + 4.0, w, h), P.name[0], P.pt, k)          # where he has come: the plate of the place, in its own two languages whatever language he plays in
 	top += 66.0 * smoothstep(0.0, 1.0, clampf(ARRIVE + 0.4 - clock, 0.0, 1.0)); if sheet == null: _marks()
 	_draw_call(a)

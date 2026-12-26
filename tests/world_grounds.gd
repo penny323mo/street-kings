@@ -240,19 +240,26 @@ func _chute() -> void:
 			var l := to * q; for b: Array in p.slide.cut: rest_ += int(l.x > b[0] and l.y > b[1] and l.z > b[2] and l.x < b[3] and l.y < b[4] and l.z < b[5])
 	ok(rest_ == 0, "%d triangles of the match stand in the chute or in the gate" % rest_)
 	for who: String in ["lok", "mika", "rocco", "imani", "chiu", "bao"]:
+		root.size = Vector2i(1558 if who in ["mika", "bao"] else 1280, 720)          # a phone is wider than a television
 		if who != "lok": e.queue_free(); await frames(2); e = Explore.new(); root.add_child(e); e.setup(who, where, "", Journey.fresh(who)); e.set_physics_process(false); e.set_process(false); e.view.set_process(false); e.run.fixed_alpha = 1.0; c = e.chute
 		e._stand(c.foot() + Vector2(0.6, 1.0), PI, PI); go(0.3); ok(e.near().get("word", "") == Wx.s("street.slide"), "%s: no button at the ladder but '%s'" % [who, e.near().get("word", "")]); var d0 := JSON.stringify(e.d.seen) + str(e.d.won) + str(e.d.get("rep", 0)); e.act(); go(0.1); go(0.1, Vector2(0, 1)); ok(not c.busy(), "%s: the stick does not call him back from the way to the ladder" % who); go(0.2); e.act()
-		var n := 0; var last: Array = []; var jump := 0.0; var deep := -INF; var off := 0.0; var most := 0.0; var where_ := ""; var gap := -INF
+		var n := 0; var last: Array = []; var jump := 0.0; var deep := -INF; var off := 0.0; var most := 0.0; var where_ := ""; var gap := -INF; var small := INF; var out := 0.0; var hid := 0; var worst := 0; var hid_at := ""; var small_at := ""; var out_at := ""
 		while c.busy() and n < 900:
 			go(DT, Vector2(0.7, -0.7) if c.phase > Chute.P.GO else Vector2.ZERO); n += 1; var w := e.view.walker(); var L: Array = w.gp.duplicate(); most = maxf(most, e.me().y)
 			if c.phase > Chute.P.GO: ok(e.near().is_empty(), "%s: a button while he is up there" % who) if n % 60 == 0 else null
 			if last.size() == L.size() and c.phase > Chute.P.CLIMB: for i in Animator.NB: if (L[i] as Vector3).distance_to(last[i]) > jump: jump = (L[i] as Vector3).distance_to(last[i]); where_ = "bone %d, part %d, %.2f s" % [i, c.phase, c.t]
 			last = L
+			if c.phase > Chute.P.GO and (c.phase > Chute.P.CLIMB or c.t > 0.5):          # near enough, the whole of him in the picture, and nothing before him for more than a blink
+				var cam := e.view.cam; var H := cam.get_viewport().get_visible_rect().size.y; var m := H / (2.0 * tan(deg_to_rad(cam.fov / 2.0)) * cam.position.distance_to(L[2])); var y0 := INF; var y1 := -INF; for q: Vector3 in L: var y := cam.unproject_position(q).y; y0 = minf(y0, y); y1 = maxf(y1, y)
+				y0 -= 0.14 * m; y1 += 0.06 * m; if (y1 - y0) / H < small: small = (y1 - y0) / H; small_at = "part %d, %.2f s" % [c.phase, c.t]
+				if maxf(-y0, y1 - H) / H > out: out = maxf(-y0, y1 - H) / H; out_at = "part %d, %.2f s, %s" % [c.phase, c.t, "above" if -y0 > y1 - H else "below"]
+				hid = hid + 1 if behind_real(cam.position, L[4]) and behind_real(cam.position, L[2]) else 0; if hid > worst: worst = hid; hid_at = "part %d, %.2f s" % [c.phase, c.t]
 			if c.phase == Chute.P.CLIMB and c.t > 0.3: for k in 2: off = maxf(off, absf(w.gp[15 + 3 * k].distance_to(w.rides.shown.feet[k])))
 			if c.phase == Chute.P.GLIDE and c.t > 0.25: for b: int in [0, 14, 15, 17, 18]: var q: Vector3 = to * (w.gp[b] as Vector3); var at := c.chute(c._l_at(clampf(q.x, 1.1, 5.9))); deep = maxf(deep, at.y - q.y); gap = maxf(gap, absf(q.z) - 0.31)
 		ok(n < 540 and c.rode == 1, "%s: %.1f s for the slide, down %d times" % [who, n / 60.0, c.rode]); ok(jump < 0.17, "%s: a joint moves %.2f m from one picture to the next (%s)" % [who, jump, where_]); ok(off < 0.03, "%s: a foot misses the rung by %.2f m" % [who, off]); ok(deep < -0.02 and gap < 0.0, "%s: hip, knee or ankle %.2f m in the plastic, %.2f m beside it" % [who, deep, gap])
+		ok(small > 0.25 and out <= 0.0, "%s: he is %.2f of the picture high at the least (%s), %.2f of it outside (%s)" % [who, small, small_at, out, out_at]); ok(worst < 12, "%s: something stands before him for %d pictures (%s)" % [who, worst, hid_at])
 		var pos := e.me().pos; ok(most > c.deck - 0.05 and e.me().y == 0.0 and e.street.free_at(pos, Explore.BODY) and e.view.street == e.street and e.view.beside == INF, "%s: he does not stand on free ground again: %s, %.2f m up" % [who, pos, e.me().y]); go(0.6, Vector2(0, 1)); ok(e.me().pos.distance_to(pos) > 0.4, "%s: he cannot walk on" % who); ok(d0 == JSON.stringify(e.d.seen) + str(e.d.won) + str(e.d.get("rep", 0)), "%s: the slide has given him something" % who)
-	e._stand(c.foot(), c.face_in(), PI); go(0.2); e.act(); while c.phase != Chute.P.GLIDE: go(DT)
+	root.size = Vector2i(1280, 720); e._stand(c.foot(), c.face_in(), PI); go(0.2); e.act(); while c.phase != Chute.P.GLIDE: go(DT)
 	e.to_map(); var s: Dictionary = e.d.street[where]; ok(Vector2(s.x, s.z).distance_to(c.foot()) < 0.05 and e.restore(s), "who opens the map on the slide does not find himself before the ladder"); ok(e.me().y == 0.0 and not c.busy(), "he is still up there")
 ## On the road (CR-090, LIVE-A4): where a line is told of the bus comes back, stands at its stop and goes on, on its own side; somebody rides past on the other. From inside the bus nothing of it is drawn. Elsewhere only the bus that has brought him is there, and goes.
 func _road() -> void:

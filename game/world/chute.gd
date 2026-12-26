@@ -40,8 +40,15 @@ func foot() -> Vector2: return flat(0.0, _out(0.0) + 0.42)
 func _out(y: float) -> float: return lerpf(ladder[0][0], ladder[1][0], y / deck)          # how far the ladder stands out from the middle of the tower at that height
 func face_in() -> float: return yaw + PI
 func face_down() -> float: return yaw + PI / 2
-## Which way the camera looks: at the ladder from right behind him, at the chute from the side, and as he comes to its end from a little behind him, for he walks on from there.
-func side() -> float: return yaw + PI + 0.06 - 0.62 * smoothstep(0.25, 1.0, s / along[-1]) if phase in [P.GLIDE, P.RISE] else yaw + PI + 0.06
+## Which way the camera looks: at the ladder from behind him, a little from the right; where he sits down from in front of him, past the post and the panels; then he comes by, and at the end it is a little behind him, for he walks on from there.
+func side() -> float:
+	var a := 0.30
+	if phase == P.OVER: a = lerpf(0.30, 0.80, smoothstep(0.0, 0.7, t / OVER))
+	elif phase == P.SIT: a = 0.80
+	elif phase in [P.GLIDE, P.RISE]: a = lerpf(0.80, -0.56, smoothstep(0.08, 0.95, s / along[-1]))
+	return yaw + PI + a
+## How far away it is: he lies nearly flat at the end, there it comes closer.
+func off() -> float: return lerpf(3.4, 2.5, smoothstep(0.45, 0.92, s / along[-1])) if phase == P.GLIDE else 3.5
 ## The chute l metres from its beginning: place and slope (rad, down is more than 0). It goes on level behind its end.
 func chute(l: float) -> Vector3:
 	var i := 1; while i < along.size() - 1 and along[i] < l: i += 1
