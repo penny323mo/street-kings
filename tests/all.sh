@@ -31,6 +31,7 @@ part fbjolt    "$G" --headless --path game -s ../tests/fb_jolt.gd
 part fbapart   "$G" --headless --path game -s ../tests/fb_apart.gd
 part fbseen    "$G" --headless --path game -s ../tests/fb_seen.gd
 part fbdrill   "$G" --headless --path game -s ../tests/fb_drill.gd
+part fbtips    "$G" --headless --path game -s ../tests/fb_tips.gd
 part fbcalled  "$G" --headless --path game -s ../tests/fb_called.gd
 part fbladder  "$G" --headless --path game -s ../tests/fb_ladder.gd
 part fbflow    "$G" --headless --path game -s ../tests/fb_flow.gd

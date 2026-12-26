@@ -16,6 +16,7 @@ var slow := 0.0
 var bare := false                           # the replay of a goal and the cheer have the screen to themselves (CR-060)
 var demo := false                           # behind the menu: a match that plays itself, without overlay, buttons and sound
 var drill: FbDrill = null                   # skill training: an exercise instead of a match (CR-062)
+var tips: FbTips = null                     # what the buttons do, one at a time (CR-097)
 
 ## c: sport football, home and away [ids] with the player first, level, mate_level, pitch, time (s), target, seed
 func setup(c: Dictionary, snd: Sound) -> void:
@@ -34,13 +35,16 @@ func setup(c: Dictionary, snd: Sound) -> void:
 	var last := Skip.new(); last.m = self; add_child(last); view.wants_slow.connect(func(s: float) -> void: slow = maxf(slow, s))
 	if c.has("called"): hud.names = [FbText.s("us"), FbText.s("ca." + c.called)] if c.kind == "crew" else hud.names
 	if c.get("kind", "") == "duel": hud.names = [Roster.title(c.home[0]), Roster.title(c.away[0])]
-	hud.tip = FbText.s("tip." + ("touch" if touch.visible else input.device)); hud.tip_t = 0.0
 	if c.has("called"): hud.tip = FbText.s("ca_t." + c.called)          # what is to be done stands there when it begins
+	if not demo and run.human >= 0 and c.get("kind", "") != "drill":
+		tips = FbTips.new(FbCareer.d().get_or_add("told", {})); hud.tips = tips
+		run.human_input = func(it: FbIntent) -> void: input.fill(it); tips.held(it, FbInput.role(run.sim, run.human), run.sim.players[run.human].charge)
+		if c.has("called"): tips.rest = 8.0
 	if c.get("kind", "") == "drill":
 		drill = FbDrill.new(); drill.begin(run, c.drill, int(c.get("seed", randi()))); hud.follow(drill); hud.tip = FbText.s("dr_d." + c.drill)
 
 func _on(e: Dictionary) -> void:
-	stage.event(e); _hear(e)
+	stage.event(e); _hear(e); if tips != null: tips.heard(e, run.human)
 	if e.type == "GAME_OVER": over_t = 0.0
 	if e.type == "GOAL": slow = 0.55
 ## A tap, a key or a button ends the replay; it is not a kick as well. This node is the last one, so it hears of it before the buttons do. Pause works all the time.
@@ -61,10 +65,14 @@ func _process(dt: float) -> void:
 	view.thumb = 0.0 if not touch.visible else (-1.0 if touch.flip else 1.0)
 	if run.human >= 0:
 		var p := run.sim.players[run.human]; touch.energy = p.energy / 100.0; touch.ult_left = 1.0 if p.ult > 0 else 0.0; touch.charge = p.charge; touch.see(view.cam, view.chars, view.ball_at, dt)
+	if tips != null: _teach(dt)
 	if slow > 0.0: slow -= dt / maxf(Engine.time_scale, 0.05); Engine.time_scale = 0.35 if slow > 0.0 else 1.0
 	if drill != null and drill.over and over_t < 0.0 and hud.visible: over_t = 3.2
 	if over_t >= 0.0: over_t += dt; if over_t > 4.0: over_t = -1.0; hud.visible = false; touch.visible = false; over.emit({} if demo else result())
 func _exit_tree() -> void: Engine.time_scale = 1.0
+func _teach(dt: float) -> void:
+	var s := run.sim; var p := s.players[run.human]; var role := FbInput.role(s, p.id); hud.device = "touch" if touch.visible else input.device;
+	tips.step(dt / maxf(Engine.time_scale, 0.05), role, FbInput.best(s, p.id), s.live() and not bare)
 
 func result() -> Dictionary:
 	var aim := FbGoals.next(); var s := run.sim; var r := {"cfg": cfg, "lines": [], "score": s.score.duplicate(), "won": s.winner == 0, "mvp": s.mvp, "kept": s.kept.duplicate(), "gold": s.over_reason == "golden", "ids": [], "teams": [], "stats": []}
