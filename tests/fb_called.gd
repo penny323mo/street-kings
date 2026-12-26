@@ -1,5 +1,5 @@
 extends SceneTree
-## CR-083: five crews to beat and six matches that begin half way. godot --headless --path game -s ../tests/fb_called.gd [-- rate from=0 to=18 n=60 seed=8300] ; exit 1 on failure.
+## CR-083: five crews to beat and the matches that begin half way. godot --headless --path game -s ../tests/fb_called.gd [-- rate from=0 to=18 n=60 seed=8300] ; exit 1 on failure.
 ## Without rate: A1 who plays, A2 how it begins and that it ends, A3 stars and points, A4 what stays out of the records, A5 saves, A8 an ordinary match is the same, A9 the pages. With rate: A6 and A7, how often a computer of level 3 does it, and somebody who stands still.
 var bad := 0; var n := 0; var main: Main
 func ok(c: bool, t: String, s := "") -> void: n += 1; bad += int(not c); print("%s %s  %s" % ["PASS" if c else "FAIL", t, s])
@@ -47,12 +47,14 @@ func res(a: int, b: int, more := {}) -> Dictionary:
 	var s := {}; for k: String in FbCareer.FROM_STATS: s[k] = int(more.get(k, 0))
 	return {"score": [a, b], "won": a > b, "mvp": 1, "kept": [500, 600] if not more.has("kept") else more.kept, "gold": false, "stats": [s]}
 func _stars() -> void:
-	SaveGame.data = SaveGame.DEFAULTS.duplicate(true); FbCareer.d(); var before := SaveGame.data.duplicate(true)
-	ok(FbCalled.open("chase", 0) and not FbCalled.open("chase", 1) and not FbCalled.open("crown"), "A3 one begins with the first step, the last crew does not answer yet")
-	FbCareer.settle(FbCalled.cfg("chase", "lok", 1), res(3, 2)); ok(FbCalled.stars("chase") == 0, "A3 no step can be left out"); FbCareer.settle(FbCalled.cfg("chase", "lok", 0), res(2, 3)); ok(FbCalled.stars("chase") == 0 and FbCareer.sheet("lok").points == 0, "A3 a defeat brings nothing")
-	for k in 3: FbCareer.settle(FbCalled.cfg("chase", "lok", k), res(3, 2, {"goals": 3})); ok(FbCalled.stars("chase") == k + 1 and FbCareer.sheet("lok").points == k + 1, "A3 step %d: a star and a point" % (k + 1))
-	for k in 3: FbCareer.settle(FbCalled.cfg("chase", "mika", k), res(3, 2, {"goals": 3}))
-	ok(FbCalled.stars("chase") == 3 and FbCareer.sheet("mika").points == 0, "A3 the same star brings nothing again"); var now := SaveGame.data.duplicate(true)
+	SaveGame.data = SaveGame.DEFAULTS.duplicate(true); FbCareer.d(); var early := FbCalled.SITS.filter(func(d: Dictionary) -> bool: return d.get("waits", false))
+	for d: Dictionary in early: FbCareer.settle(FbCalled.cfg(d.id, "lok"), res(4, 3)); ok(not FbCalled.open(d.id) and not d in FbCalled.sits() and FbCalled.total() == 0 and FbCareer.sheet("lok").points == 0, "A6 what is not good enough yet is neither played nor paid: " + d.id)
+	ok(FbCalled.sits().size() + early.size() == FbCalled.SITS.size() and FbCalled.sits().size() >= 4, "A6 the others are there", str(FbCalled.sits().size())); var before := SaveGame.data.duplicate(true)
+	ok(FbCalled.open("hold", 0) and not FbCalled.open("hold", 1) and not FbCalled.open("crown"), "A3 one begins with the first step, the last crew does not answer yet")
+	FbCareer.settle(FbCalled.cfg("hold", "lok", 1), res(3, 2)); ok(FbCalled.stars("hold") == 0, "A3 no step can be left out"); FbCareer.settle(FbCalled.cfg("hold", "lok", 0), res(2, 3)); ok(FbCalled.stars("hold") == 0 and FbCareer.sheet("lok").points == 0, "A3 a defeat brings nothing")
+	for k in 3: FbCareer.settle(FbCalled.cfg("hold", "lok", k), res(3, 2, {"goals": 3})); ok(FbCalled.stars("hold") == k + 1 and FbCareer.sheet("lok").points == k + 1, "A3 step %d: a star and a point" % (k + 1))
+	for k in 3: FbCareer.settle(FbCalled.cfg("hold", "mika", k), res(3, 2, {"goals": 3}))
+	ok(FbCalled.stars("hold") == 3 and FbCareer.sheet("mika").points == 0, "A3 the same star brings nothing again"); var now := SaveGame.data.duplicate(true)
 	for k: String in ["totals", "feats", "league", "season", "past", "duel", "drill", "best"]: ok(same(now.fb[k], before.fb[k]), "A4 a situation is not in the records: " + k)
 	before.erase("fb"); now.erase("fb"); ok(same(before, now), "A4 basketball is as it was")
 	var c := FbCalled.cfg("quick", "chiu"); FbCareer.settle(c, res(3, 2)); ok(FbCalled.stars("quick") == 1 and FbCareer.d().totals.games == 1 and FbCareer.d().totals.wins == 1, "A4 a crew is a match like any other"); FbCareer.settle(c, res(3, 1)); ok(FbCalled.stars("quick") == 2, "A3 by two goals, two stars")
@@ -95,10 +97,11 @@ func _pages() -> void:
 	main.screens.call_id = "crown"; main.screens.go("fb_called"); await frames(); shut = _find(main.screens, FbText.s("ca.crown")); var on := _find(main.screens, FbText.s("ca.quick")); ok(not shut.on and on.on and _label(FbText.s("ca_t.quick")) != null, "A9 one that is shut is neither marked nor described")
 	for l: String in Tx.LANGS:                                  # what is to be done and what the stars ask for do not run into each other, nor into the button
 		SaveGame.data.settings.lang = l; main.apply_settings(); FbCareer.d().called = {"quick": 1, "gate": 1, "guns": 1, "weave": 1}
-		for d: Dictionary in FbCalled.CREWS + FbCalled.SITS:
+		for d: Dictionary in FbCalled.CREWS + FbCalled.sits():
 			main.screens.call_id = d.id; main.screens.go("fb_called"); await frames(); var t := _label(FbText.s("ca_t." + d.id)); var st := _label(FbText.s("ca_s." + str(d.get("third", "sit")))); var go := _find(main.screens, FbText.s("setup.start"))
 			ok(t != null and st != null and t.get_global_rect().end.y <= st.global_position.y and not st.get_global_rect().intersects(go.get_global_rect()), "A9 the lines of %s stand apart (%s)" % [d.id, l], "" if t == null or st == null else "%s %s" % [t.get_global_rect(), st.get_global_rect()])
 	SaveGame.data.settings.lang = "zh"; main.apply_settings(); FbCareer.d().called = {}; main.screens.call_id = "quick"
+	main.screens.go("fb_called"); await frames(); await press(FbText.s("ca.sits")); ok(FbCalled.SITS.all(func(d: Dictionary) -> bool: return (_find(main.screens, FbText.s("ca." + d.id)) != null) == (d in FbCalled.sits())), "A9 the page shows what can be played and nothing else"); main.screens.call_id = "quick"
 	for d: Dictionary in [FbCalled.CREWS[1], FbCalled.SITS[1]]:
 		var crew := FbCalled.is_crew(d.id); main.screens.go("fb_called"); await frames(); await press(FbText.s("ca.crews" if crew else "ca.sits")); await press(FbText.s("ca." + d.id)); await press(FbText.s("setup.start"))
 		ok(main.fb != null and main.fb.run.sim.players.size() == (6 if crew else 5) and main.fb.run.human == 0 and main.fb.run.sim.score == d.get("start", {}).get("score", [0, 0]) and main.fb.hud.tip == FbText.s("ca_t." + d.id), "A9 it starts and says what is to be done " + d.id)
