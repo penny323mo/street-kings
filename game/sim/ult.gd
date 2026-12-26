@@ -20,6 +20,7 @@ static func fire(m: MatchSim, p: PlayerSim) -> void:
 	if not ready(m, p): Moves.reject(m, p, "NO_BALL"); return
 	var k := kind(p); p.energy = 0.0; p.ult = TICKS[k]; p.stamina = maxf(p.stamina, 60.0)
 	m.emit("ULT", p.id, {"kind": k})
+	if k == "gift" and m.n < 2: p.mark = TICKS[k]; m.emit("MARKED", p.id, {"by": p.id})          # nobody to give it to: he keeps it for his own next shot (KI-98)
 	if k == "quake":
 		for o in m.opp_team(p.team): if not o.air and o.pos.distance_to(p.pos) < QUAKE_R: stagger(o)
 static func stagger(o: PlayerSim) -> void:

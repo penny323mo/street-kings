@@ -43,6 +43,7 @@ var pan := Vector3.ZERO
 var zoom := 1.0                            # 0 the whole map, 1 close
 var zoom_to := 1.0
 var ui := CanvasLayer.new()
+var aside := {}                            # place -> how far its name stands from where it belongs
 var over := Control.new()                  # names of the places
 var card := Control.new()
 var tools_ := Control.new()
@@ -310,11 +311,36 @@ func leave() -> void:
 	if stop != "": get_off(stop)
 	else: closed.emit()
 func _screen(p: Vector3) -> Vector2: return cam.unproject_position(p)
+## What lies over the map: the two buttons, the title, the line of help, the card. No name of a place goes under them (CR-122).
+func taken() -> Array[Rect2]:
+	var a := Kit.safe(over); var o: Array[Rect2] = [Rect2(a.position.x + 156.0, a.position.y, 392, 60)]
+	for c: Control in tools_.get_children(): if not c.is_queued_for_deletion(): o.append(Rect2(c.position, c.size))
+	if hint_now() != "": o.append(_hint_box())
+	if card.visible: o.append(_box())
+	return o
+func _hint_box() -> Rect2: var a := Kit.safe(over); return Rect2(a.position.x + 152, a.end.y - 42, Kit.width(hint_now(), 18, Kit.body) + 40, 36)
+## The name of a place belongs under its ring.
+func plate_home(id: String, f: int) -> Rect2:
+	var p := _screen(_node_at(id) + Vector3(0, 0, 1.55)); var bw: float = Kit.width(Places.title(id), f) + 26.0 + Places.by_id(id).sports.size() * (f + 7.0); return Rect2(p.x - bw / 2, p.y + 4.0, bw, f + 15.0)
+## Where it goes when something lies there or the picture ends: a little to the side, above the ring, or nowhere if the ring itself is covered.
+func plate(id: String, f: int, busy: Array[Rect2]) -> Rect2:
+	var c := _screen(_node_at(id)); var full := Rect2(Vector2.ZERO, over.size).grow(-6.0); if not full.has_point(c): return Rect2()
+	for b in busy: if b.has_point(c): return Rect2()
+	var r := plate_home(id, f); var ways: Array[Rect2] = [r, Rect2(r.position.x, 2.0 * c.y - r.end.y, r.size.x, r.size.y)]
+	for q: Rect2 in ways.duplicate():
+		for b in busy:
+			if b.grow(6.0).intersects(q): ways.append(Rect2(b.position.x - 8.0 - q.size.x, q.position.y, q.size.x, q.size.y)); ways.append(Rect2(b.end.x + 8.0, q.position.y, q.size.x, q.size.y))
+	for q in ways:
+		q.position.x = clampf(q.position.x, full.position.x, full.end.x - q.size.x)
+		if absf(q.get_center().x - c.x) < q.size.x * 0.5 + 20.0 and full.encloses(q) and not busy.any(func(b: Rect2) -> bool: return b.grow(4.0).intersects(q)): return q
+	return Rect2()
 func _draw_over() -> void:
 	var a := Kit.safe(over); var right := a.end.x - CARD_W - 16.0 if card.visible else a.end.x; Kit.hold(); var small := zoom < 0.5
+	var busy := taken()
 	for id: String in Places.ids():
-		var p := _screen(_node_at(id) + Vector3(0, 0, 1.55)); if p.x < -80 or p.x > right + 20.0 or p.y < 40 or p.y > over.size.y + 20: continue
-		var open := shown_open(id); var s := Places.title(id); var f := 17 if small else 21; var w := Kit.width(s, f); var P := Places.by_id(id); var n: int = P.sports.size(); var bw := w + 26.0 + n * (f + 7.0); var hh := f + 15.0; var r := Rect2(p.x - bw / 2, p.y + 4.0, bw, hh); var hot := id == look; var live := open and not Places.ready(id).is_empty() if stop == "" else can_ride(id) or id == stop
+		var f := 17 if small else 21; var r := plate(id, f, busy); if r.size.x <= 0.0: aside.erase(id); continue
+		var home := plate_home(id, f); var go_ := r.position - home.position; aside[id] = go_ if not aside.has(id) else (aside[id] as Vector2).lerp(go_, 1.0 - exp(-get_process_delta_time() * 14.0)); r.position = home.position + aside[id]          # it slides out of the way, it does not jump
+		var open := shown_open(id); var s := Places.title(id); var w := Kit.width(s, f); var P := Places.by_id(id); var n: int = P.sports.size(); var bw := r.size.x; var hot := id == look; var live := open and not Places.ready(id).is_empty() if stop == "" else can_ride(id) or id == stop
 		if hot and not open: r.position.x += sin(bump * 25.0) * bump * 7.0
 		Kit.panel(over, Rect2(r.position + Vector2(3, 4), r.size), Color(0, 0, 0, 0.25)); Kit.panel(over, r, Color(Kit.ORANGE if hot and live else Color("6d7284") if hot else Kit.INK, 0.94 if live or hot else 0.62)); var x := r.position.x + 10.0 + f * 0.5
 		if open:
@@ -325,7 +351,7 @@ func _draw_over() -> void:
 	Kit.text(over, Roster.title(who) + Tx.s("gap") + Wx.s("city.%d" % Journey.city_rank(d)), Vector2(x0 + 22, a.position.y + 45), 17, Kit.GOLD, Kit.body, 0, 0, Kit.INK, 230.0); Wx.icon(over, "crown", Vector2(x0 + 296, a.position.y + 30), 17.0); Kit.text(over, "%d / %d" % [Journey.crowns(d), _all_crowns()], Vector2(x0 + 320, a.position.y + 31), 22, Kit.MIST, Kit.num, 0)
 	if said.t < 2.6: var w2 := Kit.width(said.s, 26) + 70.0; var r2 := Rect2((right + a.position.x) / 2 - w2 / 2, a.position.y + 96, w2, 58); Kit.panel(over, r2, Color(Kit.TEAL, 0.96 * clampf((2.6 - said.t) * 3.0, 0.0, 1.0))); Kit.text(over, said.s, r2.get_center(), 26, Kit.MIST)
 	var hint := hint_now()
-	if hint != "": var k := 1.0 if device != "touch" else clampf(HINT - hint_t, 0.0, 1.0); var hw := Kit.width(hint, 18, Kit.body); Kit.panel(over, Rect2(a.position.x + 152, a.end.y - 42, hw + 40, 36), Color(Kit.INK, 0.66 * k)); Kit.text(over, hint, Vector2(a.position.x + 172, a.end.y - 24), 18, Color(Kit.MIST, 0.95 * k), Kit.body, 0)
+	if hint != "": var k := 1.0 if device != "touch" else clampf(HINT - hint_t, 0.0, 1.0); Kit.panel(over, _hint_box(), Color(Kit.INK, 0.66 * k)); Kit.text(over, hint, Vector2(a.position.x + 172, a.end.y - 24), 18, Color(Kit.MIST, 0.95 * k), Kit.body, 0)
 	Kit.flush(over)
 	if ride_t >= 0.0: var k := clampf((ride_t - ride_time() + 0.22) / 0.2, 0.0, 1.0); if k > 0.0: Ink.box(over, Rect2(Vector2.ZERO, over.size), Color(Kit.INK, k))          # after the words, or they would shine through
 ## The line at the bottom belongs to what he holds in his hands: keys, a pad, or nothing at all.

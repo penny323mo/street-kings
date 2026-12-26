@@ -36,7 +36,7 @@ func _go() -> void:
 		Packs.gone.coloane = 2.0; await rest(); ok(main.demo and main.screens.current == "setup", "nothing starts after cancel")
 		Packs.gone.coloane = 0.9; main.start_match(c); await rest(0.3); Packs.gone.coloane = 2.0; await rest(); ok(not main.demo and main.screens.current == "none" and Stage.now == "coloane" and main.run.sim.players.size() == 6, "it starts by itself", Stage.now)
 		main.to_menu(); await process_frame; SaveGame.data.world.me = "lok"; main.open_map("lok"); await rest(0.2); var m := main.map; c.court = "kuniam"; m.play.emit(c); await rest(0.3)
-		ok(main.screens.current == "wait" and not m.can_process(), "from the map: it waits and the map behind takes no taps"); main.screens.back(); await rest(0.1); ok(main.map == m and m.can_process() and main.screens.current == "none", "cancel goes back to the map")
+		ok(main.screens.current == "wait" and not m.can_process(), "from the map: it waits and the map behind takes no taps"); ok(not m.ui.visible, "CR-117 the names and the card of the map do not lie over the page"); main.screens.back(); await rest(0.1); ok(m.ui.visible, "and they come back"); ok(main.map == m and m.can_process() and main.screens.current == "none", "cancel goes back to the map")
 		m.play.emit(c); await rest(0.2); Packs.gone.kuniam = 2.0; await rest(); ok(Stage.now == "kuniam" and main.map == null and not main.demo, "and from the map it starts by itself", Stage.now)
 		# a football pitch, and a street that needs two packs
 		main.to_menu(); await process_frame; var f := {"sport": "football", "kind": "football", "home": ["lok", "mika", "rocco"], "away": ["imani", "chiu", "bao"], "level": 2, "mate_level": 2, "pitch": "taipa", "time": 120, "target": 3}

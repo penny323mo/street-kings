@@ -2,7 +2,7 @@ class_name Pop
 extends MultiMeshInstance3D
 ## Every spark, puff, ring and impact on the court: one mesh, one shader, one draw call. The processor writes an effect once, when it is born.
 enum K { STREAK, PUFF, GLINT, RING, BANG, SLASH, PAPER, GLOW, SHOCK }
-const N := 512
+const N := 1024                                           # a signature move, a dunk and a team on fire within 1.6 seconds need 660, gold rain some 280 more (CR-121)
 const H := 64                                             # places apart for pieces that are drawn anew every frame: in the ring they pushed out what was still burning (KI-44)
 var h := 0
 const SHADER := preload("res://shaders/pop.gdshader")      # stays loaded as long as the program runs

@@ -32,6 +32,16 @@ func _hoop() -> void:
 		h.show_time(5.0, false, 95.0, 0.016); ok(h.clock.get_shader_parameter("shot") == -1, "%s: a game without a shot clock shows one" % id); h.free()
 	Stage.now = "macau"; ok(seen.size() == Stage.COURTS.size(), "two courts have the same hoop")
 
+## An Fx that only adds up how large the light round one man is.
+class Paint extends Fx:
+	var area := 0.0; var at := Vector3.ZERO; var balls := 0
+	func near(p: Vector3) -> bool: return Vector2(p.x - at.x, p.z - at.z).length() < 1.6
+	func line(p: Vector3, d: Vector3, _v: Vector3, w: float, _c: Color, _life: float, _wait := 0.0) -> void: area += 4.0 * d.length() * w if near(p) else 0.0
+	func still(p: Vector3, d: Vector3, w: float, _c: Color, _life: float) -> void: area += 4.0 * d.length() * w if near(p) else 0.0
+	func ring(p: Vector3, _c: Color, r := 1.4) -> void: area += TAU * r * 0.12 if near(p) else 0.0
+	func glow(_p: Vector3, _r: float, _c: Color, _life := 0.3) -> void: balls += 1
+	func burst(_at: Vector3, _c: Color, _n: int, _s: float, _z := 0.07, _u := 0.4, _l := 0.5) -> void: pass
+
 ## D1: every action has a look of its own; D2: big moments hold the picture for at most four ticks; the switch in the settings turns all of it off.
 func _fx() -> void:
 	var run := MatchRunner.new(); root.add_child(run); run.set_physics_process(false); run.start([Roster.LIST[0], Roster.LIST[3], Roster.LIST[5]], [Roster.LIST[1], Roster.LIST[2], Roster.LIST[4]], [3, 3, 3, 3, 3, 3], 5); run.fixed_alpha = 1.0
@@ -42,10 +52,17 @@ func _fx() -> void:
 		"lay-up in": {"type": "BASKET", "who": 0, "team": 0, "pts": 2, "swish": true, "kind": L}, "bump": {"type": "BUMP", "who": 0, "with": 3, "v": 4.0}, "ankles": {"type": "ANKLES", "who": 0, "on": 3}, "fooled": {"type": "FOOLED", "who": 0, "on": 3}, "clutch": {"type": "CLUTCH", "who": 0}, "euro": {"type": "EURO", "who": 0}, "on fire": {"type": "FIRE", "who": 0, "team": 0}, "stop": {"type": "STOP_POINT", "who": 3, "team": 1}, "ultimate": {"type": "ULT", "who": 0, "kind": "phantom"}}
 	var looks := {}; var most := 0
 	for k: String in acts:
-		p.last.clear(); f.tr = {"c": Color(1, 1, 1, 0), "w": 0.0, "n": 0}; var n0 := p.born; f.event(acts[k], run.sim); var n := p.born - n0; most = maxi(most, n); var sig := str(p.last) + str(f.tr); ok(n >= 1 and n < Pop.N / 3, "%s draws %d pieces" % [k, n]); ok(not looks.has(sig), "%s looks like %s" % [k, looks.get(sig)]); looks[sig] = k
+		p.last.clear(); f.tr = {"c": Color(1, 1, 1, 0), "w": 0.0, "n": 0}; var n0 := p.born; f.event(acts[k], run.sim); var n := p.born - n0; most = maxi(most, n); var sig := str(p.last) + str(f.tr); ok(n >= 1 and n < 170, "%s draws %d pieces" % [k, n]); ok(not looks.has(sig), "%s looks like %s" % [k, looks.get(sig)]); looks[sig] = k
 	var n1 := p.born; f.on = false; for k: String in acts: f.event(acts[k], run.sim)
 	f.bodies(run.sim, v.chars, 0.016); ok(p.born == n1, "the switch leaves %d effects on" % (p.born - n1)); f.on = true
 	for k: String in ["BLOCK", "STEAL", "DUNK"]: run.hold = 0; v._event({"type": k, "who": 3, "on": 0}); ok(run.hold >= 2 and run.hold <= 4, "%s holds the picture %d ticks" % [k, run.hold])
+	# CR-121: while a signature move runs one sees it on him: light of some size near the man, every second of it, on the ball too when the ball is what it changes
+	var c := Paint.new(); root.add_child(c); var show := UltShow.new(); show.fx = c; var man := run.sim.players[0]; var was: Dictionary = man.data; var had := run.sim.owner; var vel := man.vel
+	for id: String in ["mika", "rocco", "imani", "chiu", "bao"]:
+		man.data = Roster.by_id(id); man.ult = 300; man.vel = Vector2(3.0, 0.0); run.sim.owner = 0; c.area = 0.0; c.at = v.chars[0].global_position; c.balls = 0; for i in 60: show.step(run.sim, v.chars, c.at + Vector3(0.3, 0.8, 0.2), 1.0 / 60.0)
+		print("  %s: %.2f square metres of light a second" % [Ult.kind(man), c.area]); ok(c.area > 2.0, "%s: only %.2f square metres of light a second round him" % [Ult.kind(man), c.area])
+		if id == "mika": ok(c.balls >= 15, "rain: the ball shines %d times a second" % c.balls)
+	man.data = was; man.ult = 0; man.vel = vel; run.sim.owner = had; c.free()
 	# D2: the setting for camera shake reaches every hit: off means the picture neither trembles nor leans in
 	var reach := {}
 	for sc: float in [1.0, 0.0]:
