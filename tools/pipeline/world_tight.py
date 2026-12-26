@@ -1,17 +1,17 @@
-"""Packs files again so that they take less room, without changing one number in them: .stg (STG3), .png, and the tables of the free mode (.bin: length of what is inside as 32 bits, then deflate). The packer is world_tight.c, compiled into a temporary folder; every file is unpacked and compared before it is written, and only written if it got smaller. The generators pack with zlib as before: run this last.
+"""Packs files again so that they take less room, without changing one number in them: .stg (STG3), .png, .jpg, and the tables of the free mode (.bin: length of what is inside as 32 bits, then deflate). The packer is world_tight.c, compiled into a temporary folder; every file is unpacked and compared before it is written, and only written if it got smaller. The generators pack with zlib as before: run this last.
 usage: world_tight.py file ..."""
 import ctypes, json, os, struct, subprocess, sys, tempfile, zlib
 from concurrent import futures
-_lib = None
-def lib():
-    global _lib
-    if _lib is None:
-        d = tempfile.mkdtemp(); so = d + '/tight.dylib'; subprocess.run(['cc', '-O2', '-shared', '-fPIC', '-o', so, os.path.join(os.path.dirname(os.path.abspath(__file__)), 'world_tight.c'), '-lm'], check=True); _lib = ctypes.CDLL(so); _lib.tight.restype = ctypes.c_size_t; _lib.tight.argtypes = [ctypes.c_char_p, ctypes.c_size_t, ctypes.c_char_p, ctypes.c_size_t, ctypes.c_int, ctypes.c_int]
-    return _lib
+_lib = {}
+def lib(name, f, *args):
+    """One function out of a file in C beside this one."""
+    if name not in _lib:
+        so = tempfile.mkdtemp() + '/' + name + '.dylib'; subprocess.run(['cc', '-O2', '-shared', '-fPIC', '-o', so, os.path.join(os.path.dirname(os.path.abspath(__file__)), name + '.c'), '-lm'], check=True); q = getattr(ctypes.CDLL(so), f); q.restype = ctypes.c_size_t; q.argtypes = args; _lib[name] = q
+    return _lib[name]
 def _zlib(raw): return min((c.compress(raw) + c.flush() for c in (zlib.compressobj(9, zlib.DEFLATED, 15, 9, how) for how in (zlib.Z_DEFAULT_STRATEGY, zlib.Z_FILTERED))), key=len)
 def pack(raw, rounds=30, depth=4096):
     """zlib data, the smaller of the two packers."""
-    room = len(raw) + len(raw) // 100 + 1000; o = ctypes.create_string_buffer(room); n = lib().tight(raw, len(raw), o, room, rounds, depth); t = b'\x78\xda' + o.raw[:n] + struct.pack('>I', zlib.adler32(raw)); assert n and zlib.decompress(t) == raw, 'the packer is wrong'
+    room = len(raw) + len(raw) // 100 + 1000; o = ctypes.create_string_buffer(room); n = lib('world_tight', 'tight', ctypes.c_char_p, ctypes.c_size_t, ctypes.c_char_p, ctypes.c_size_t, ctypes.c_int, ctypes.c_int)(raw, len(raw), o, room, rounds, depth); t = b'\x78\xda' + o.raw[:n] + struct.pack('>I', zlib.adler32(raw)); assert n and zlib.decompress(t) == raw, 'the packer is wrong'
     return min(_zlib(raw), t, key=len)
 def _parts(b):
     i = 8; P = []
@@ -27,6 +27,12 @@ def png(b, rows=False):
         for j in range(h): q = how[:j] + [1 - how[j]] + how[j + 1:]; n = len(_zlib(join(q))); how, least = (q, n) if n < least else (how, least)
         raw = join(how)
     first = next(i for i, (k, d) in enumerate(P) if k == b'IDAT'); out = _whole(P[:first] + [(b'IDAT', pack(raw))] + [q for q in P[first:] if q[0] != b'IDAT']); return out if len(out) < len(b) else b
+def jpg(b):
+    """The same coefficients in several passes instead of one (world_jpeg.c). Compared are the pixels, as the picture is opened by somebody else's reader."""
+    import io; from PIL import Image
+    o = ctypes.create_string_buffer(2 * len(b)); n = lib('world_jpeg', 'rejpeg', ctypes.c_char_p, ctypes.c_size_t, ctypes.c_char_p, ctypes.c_size_t)(b, len(b), o, 2 * len(b))
+    if not n: return b          # not one of ours, or done already
+    c = o.raw[:n]; x, y = (Image.open(io.BytesIO(q)) for q in (b, c)); assert (x.size, x.mode) == (y.size, y.mode) and x.tobytes() == y.tobytes(), 'the picture is another one'; return c
 def _spots(q):
     """Every list of numbers in the head of a .stg says where its picture begins and how long it is."""
     if isinstance(q, dict):
@@ -45,7 +51,7 @@ def stg(b):
     d = json.dumps(H, separators=(',', ':')).encode(); z = pack(d); return b'STG3' + struct.pack('<II', len(d), len(z)) + z + out
 def table(b): n = struct.unpack('<I', b[:4])[0]; raw = zlib.decompress(b[4:]); assert len(raw) == n; return b[:4] + pack(raw)
 def tighten(p):
-    b = open(p, 'rb').read(); new = stg(b) if b[:4] == b'STG3' else png(b) if b[:4] == b'\x89PNG' else table(b) if p.endswith('.bin') else sys.exit(p + ': none of the kinds I know')
+    b = open(p, 'rb').read(); new = stg(b) if b[:4] == b'STG3' else png(b) if b[:4] == b'\x89PNG' else jpg(b) if b[:3] == b'\xff\xd8\xff' else table(b) if p.endswith('.bin') else sys.exit(p + ': none of the kinds I know')
     if len(new) >= len(b): return len(b), len(b)
     t = p + '.new'; open(t, 'wb').write(new)
     if b[:4] == b'STG3':
