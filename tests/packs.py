@@ -11,6 +11,7 @@ stage = open(R + '/game/presentation/stage.gd').read(); COURTS = [n for n in pac
 for n in packs.LATER:
     k = n.split('_')[-1]; model = {'fb': f'assets/fb/{k}.stg', 'street': f'assets/world/{n}.stg'}.get(n.split('_')[0], f'assets/env/{n}.stg'); ok(model in got[n] and all(k in p or f'/{G.get(n)}.jpg' in p or packs.WALK.get(packs.on_foot(p)) == n for p in got[n]), f'{n}: {sorted(got[n])}'); ok(model not in got['index'], f'{n} is still in the first pack')
 ok('assets/env/macau.stg' in got['index'], 'Tap Seac must come with the game')
+ok('assets/icon.png' not in whole and 'assets/icon_web.png' in got['index'], 'the web version carries the big icon')          # 0.2 MB that no player ever sees
 ok(sorted(re.findall(r'"(\w+)"', re.search(r'const LATER := \[(.*?)\]', open(R + '/game/app/packs.gd').read())[1])) == sorted(packs.LATER), 'packs.gd names other courts than packs.py')
 idx = json.load(open(d + 'parts.json')); ok({n for n, x in idx.items() if x.get('later')} == {n + '.pck' for n in packs.LATER}, 'parts.json: which come later')
 for n, x in idx.items(): ok(x['sha256'] == hashlib.sha256(open(d + n, 'rb').read()).hexdigest(), n + ': digest')

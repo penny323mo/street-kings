@@ -743,6 +743,12 @@
   "source": "tools/pipeline/icon.py: own character, drawn wall and fence",
   "licence": "own work"
  },
+ "icon_web.png": {
+  "size": 10568,
+  "sha256": "603af8a6e7e13b0b6947c634a001aa4a7b483b7c4ccbcc5bf1aff625f0ca00c6",
+  "source": "tools/pipeline/icon.py: icon.png, smaller",
+  "licence": "own work"
+ },
  "licences.txt": {
   "size": 5280,
   "sha256": "85af5abc0fe587128ddf0f0e2271711db0deded95a4c255f4d2b03ddc670447b",
