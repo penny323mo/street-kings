@@ -33,20 +33,23 @@ with tempfile.TemporaryDirectory() as T:
     while not g.held(T + '/p') and time.time() - t < 20: time.sleep(0.1)
     ok(len(g.held(T + '/p')) == 1, 'a place is taken'); time.sleep(0.5); subprocess.run(['pkill', '-KILL', '-P', str(p.pid)]); p.kill(); p.wait(); time.sleep(0.3); ok(not g.held(T + '/p'), 'and comes back when the program is killed', g.held(T + '/p'))
 
-with tempfile.TemporaryDirectory() as T:          # who came first goes in first, and one who gave up does not hold up the others
-    fake = T + '/fake'; open(fake, 'w').write('#!/bin/sh\necho $$ >> "%s/log"\nexec sleep "$1"\n' % T); os.chmod(fake, 0o755); go = lambda s: subprocess.Popen([sys.executable, '-I', R + '/tools/godot_gate.py', fake, T + '/p', str(s)]); ps = []
-    for k in range(4): ps.append(go(120))          # they hold their places until all eight stand in line, however busy the computer is
-    t = time.time()
-    while len(g.held(T + '/p')) < 4 and time.time() - t < 20: time.sleep(0.1)
-    late = []; line = lambda: len([f for f in os.listdir(T + '/p') if f.startswith('wait')])
-    for k in range(8):
-        late.append(go(0.4)); t = time.time()
-        while line() <= k and time.time() - t < 20: time.sleep(0.05)
-    ok(line() == 8, 'eight wait', line()); late[2].kill(); late[2].wait(); want = [p.pid for k, p in enumerate(late) if k != 2]
-    for p in ps: p.kill()
-    for p in ps + late: p.wait(120)
-    got = [int(x) for x in open(T + '/log').read().split()][4:]; ok(sorted(got) == sorted(want) and all(abs(got.index(x) - want.index(x)) < g.SLOTS for x in want), 'who came first goes in first', (got, want))
-    ok(not [f for f in os.listdir(T + '/p') if f.startswith('wait')], 'no ticket is left')
+# who came first goes in first, and one who gave up does not hold up the others: with four places and with two. How many the gate allows follows the load of the Mac, so it is told here, in this test alone; the gate itself has no such switch
+TOLD = "import importlib.util, sys; sp = importlib.util.spec_from_file_location('g', sys.argv[1]); g = importlib.util.module_from_spec(sp); sp.loader.exec_module(g); g.allowed = lambda *a, n=int(sys.argv[2]): n; sys.exit(g.main(sys.argv[3:]))"
+for room in (4, 2):
+    with tempfile.TemporaryDirectory() as T:
+        fake = T + '/fake'; open(T + '/log', 'w').close(); open(fake, 'w').write('#!/bin/sh\necho $$ >> "%s/log"\nexec sleep "$1"\n' % T); os.chmod(fake, 0o755); go = lambda s: subprocess.Popen([sys.executable, '-I', '-c', TOLD, R + '/tools/godot_gate.py', str(room), fake, T + '/p', str(s)])
+        log = lambda: [int(x) for x in open(T + '/log').read().split()]; line = lambda: len([f for f in os.listdir(T + '/p') if f.startswith('wait')])
+        ps = [go(120) for _ in range(room)]; t = time.time()          # they hold every place until all eight stand in line, however busy the computer is
+        while len(log()) < room and time.time() - t < 60: time.sleep(0.1)
+        ok(sorted(log()) == sorted(p.pid for p in ps), 'every place is taken', (room, log())); late = []
+        for k in range(8):
+            late.append(go(0.4)); t = time.time()
+            while line() <= k and time.time() - t < 60: time.sleep(0.05)
+        ok(line() == 8 and len(log()) == room, 'eight wait', (room, line())); late[2].kill(); late[2].wait(); want = [p.pid for k, p in enumerate(late) if k != 2]
+        for p in ps: p.kill()
+        for p in ps + late: p.wait(120)
+        got = log()[room:]; ok(sorted(got) == sorted(want) and all(abs(got.index(x) - want.index(x)) < room for x in want), 'who came first goes in first', (room, got, want))
+        ok(not [f for f in os.listdir(T + '/p') if f.startswith('wait')], 'no ticket is left')
 
 for d in ('tools', 'tools/pipeline', 'tests'):
     for f in sorted(os.listdir(os.path.join(R, d))):
