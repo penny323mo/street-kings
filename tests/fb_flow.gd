@@ -7,7 +7,7 @@ var done := 0
 func ok(c: bool, n: String, info := "") -> void:
 	done += 1
 	if not c: fails += 1; print("FAIL ", n, "  ", info)
-func _initialize() -> void: SaveGame.path = "user://test_fb_flow.json"; _wipe(); _go.call_deferred()
+func _initialize() -> void: Versus.off = true; SaveGame.path = "user://test_fb_flow.json"; _wipe(); _go.call_deferred()
 func _wipe() -> void: for x: String in ["", ".bak", ".bak2", ".tmp", ".damaged"]: if FileAccess.file_exists(SaveGame.path + x): DirAccess.remove_absolute(ProjectSettings.globalize_path(SaveGame.path + x))
 func frames(n := 3) -> void: for i in n: await process_frame
 func _find(n: Node, l: String) -> SlantButton:

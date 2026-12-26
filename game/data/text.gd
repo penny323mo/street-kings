@@ -11,6 +11,7 @@ const TABLE := {
 	"gap": ["　", "   "],
 	"list": ["、", ", "],
 	"plus": ["＋{0}", "+{0}"],
+	"vs": ["VS", "VS"],
 	"team_plus": ["＋", " + "],
 	"back": ["返回", "Back"],
 	"main_menu": ["主選單", "Main menu"],

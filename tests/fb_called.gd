@@ -5,7 +5,7 @@ var bad := 0; var n := 0; var main: Main
 func ok(c: bool, t: String, s := "") -> void: n += 1; bad += int(not c); print("%s %s  %s" % ["PASS" if c else "FAIL", t, s])
 func same(a: Variant, b: Variant) -> bool: return JSON.stringify(a, "", true) == JSON.stringify(b, "", true)
 func frames(k := 3) -> void: for i in k: await process_frame
-func _initialize() -> void: _go.call_deferred()
+func _initialize() -> void: Versus.off = true; _go.call_deferred()
 func arg(k: String, d: int) -> int:
 	for a in OS.get_cmdline_user_args(): if a.begins_with(k + "="): return int(a.get_slice("=", 1))
 	return d

@@ -5,6 +5,7 @@ const LONG := 2.35
 const SHORT := 1.3
 const IN := 0.24
 const OUT := 0.28
+static var off := false                    # for tests that play a match by hand, tick by tick; tests/versus.gd, tests/flow.gd and tests/web.mjs have the card
 static var last := ""                      # the sides that were shown last: the same ones again are shown for a shorter time
 var t := 0.0
 var length := LONG
@@ -18,7 +19,7 @@ var main: Main
 var thump := 0
 var front := Control.new()                 # the words, before the men
 ## The matches that begin with it: whole ones, against somebody.
-static func wanted(c: Dictionary) -> bool: return not c.away.is_empty() and c.get("kind", "") in ["quick", "career", "world", "htc", "football", "league", "crew", "duel"]
+static func wanted(c: Dictionary) -> bool: return not off and not c.away.is_empty() and c.get("kind", "") in ["quick", "career", "world", "htc", "football", "league", "crew", "duel"]
 static func open(m: Main, c: Dictionary, heads_: Array, place_: String, rule_: String) -> Versus:
 	var v := Versus.new(); v.main = m; var key := str([c.home, c.away, c.get("sport", "")]); v.length = SHORT if key == last else LONG; last = key; v.heads = heads_; v.place = place_; v.rule = rule_; var foot: bool = c.get("sport", "") == "football"
 	v.tint = Kit.TEAL if foot else Kit.ORANGE; v.set_anchors_preset(PRESET_FULL_RECT); v.process_mode = PROCESS_MODE_ALWAYS; v.mouse_filter = MOUSE_FILTER_STOP
@@ -61,4 +62,4 @@ func _over() -> void:
 		Kit.panel(front, Rect2(hx, y, hw, 38), Color.WHITE); Kit.text(front, heads[i], Vector2(hx + hw / 2.0, y + 19), hs, tint.darkened(0.35) if i == 0 else Color("a3302c"), null, 1, 0, Kit.INK, hw - 30.0)
 	var tw := maxf(Kit.width(place, 32), Kit.width(rule, 19)) + 76.0; var ty := a.end.y - 88.0 + (1.0 - clampf(t / 0.2, 0.0, 1.0) + 1.0 - shut()) * 120.0
 	Kit.panel(front, Rect2(w / 2.0 - tw / 2.0 - d, ty, tw, 78), Color(Kit.INK, 0.92)); Kit.text(front, place, Vector2(w / 2.0 - d + 3.0, ty + 27), 32, Color.WHITE); Kit.text(front, rule, Vector2(w / 2.0 - d - 3.0, ty + 59), 19, Kit.GOLD, Kit.body)
-	if up > 0.0 and shut() > 0.0: var k := (1.0 + 1.6 * (1.0 - up)) * minf(1.0, shut() * 1.4); front.draw_set_transform(Vector2(w / 2.0, h * 0.47), -0.06, Vector2(k, k)); Kit.text(front, "VS", Vector2.ZERO, 170, Color.WHITE, Kit.num, 1, 26, Kit.INK); front.draw_set_transform(Vector2.ZERO)
+	if up > 0.0 and shut() > 0.0: var k := (1.0 + 1.6 * (1.0 - up)) * minf(1.0, shut() * 1.4); front.draw_set_transform(Vector2(w / 2.0, h * 0.47), -0.06, Vector2(k, k)); Kit.text(front, Tx.s("vs"), Vector2.ZERO, 170, Color.WHITE, Kit.num, 1, 26, Kit.INK); front.draw_set_transform(Vector2.ZERO)

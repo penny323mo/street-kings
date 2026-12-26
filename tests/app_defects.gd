@@ -13,7 +13,7 @@ func ok(c: bool, n: String, info := "") -> void:
 	if c: passed += 1
 	else: fails += 1; print("FAIL ", n, "  ", info)
 func clean(n: String) -> void: ok(log.n == 0, n + ": no script error", "%d, last %s" % [log.n, log.last]); log.n = 0
-func _initialize() -> void: OS.add_logger(log); SaveGame.path = "user://test_defects.json"; _wipe(); _go.call_deferred()
+func _initialize() -> void: Versus.off = true; OS.add_logger(log); SaveGame.path = "user://test_defects.json"; _wipe(); _go.call_deferred()
 func _wipe() -> void:
 	for x: String in ["", ".bak", ".bak2", ".tmp", ".damaged", ".newer"]: if FileAccess.file_exists(SaveGame.path + x): DirAccess.remove_absolute(ProjectSettings.globalize_path(SaveGame.path + x))
 func frames(n := 2) -> void: for i in n: await process_frame

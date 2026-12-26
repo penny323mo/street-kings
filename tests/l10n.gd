@@ -15,6 +15,7 @@ func ok(c: bool, n: String, info := "") -> void:
 	if c: passed += 1
 	else: fails += 1; print("FAIL ", n, "  ", info)
 func _initialize() -> void:
+	Versus.off = true
 	OS.add_logger(log); SaveGame.path = "user://test_l10n.json"
 	for x: String in ["", ".bak", ".bak2", ".tmp"]: if FileAccess.file_exists(SaveGame.path + x): DirAccess.remove_absolute(ProjectSettings.globalize_path(SaveGame.path + x))
 	_go.call_deferred()
