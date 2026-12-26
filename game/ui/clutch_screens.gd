@@ -9,9 +9,9 @@ func _s_clutch() -> void:
 	var L: Dictionary = SaveGame.data.last; var a := area(); head(Tx.s("menu.clutch")); var x := a.position.x + 390; var y := a.position.y + 78; var w := minf(a.end.x - x - 10.0, 820.0)
 	char_view = CharView.new(Vector2(360, 560)); add(char_view, Vector2(a.position.x + 6, size.y - 580)); char_view.size = Vector2(360, 560); char_view.show_char(L.me)
 	lab("★ %d/%d" % [Clutch.total(), Clutch.SITS.size() * 3], a.position + Vector2(60.0 + Kit.width(Tx.s("menu.clutch"), 40, Kit.bold), 12), 26, Kit.GOLD, Kit.bold)
-	var ppl := people(); var cw := w / 7.0
-	for i in ppl.size(): var id: String = ppl[i].id; var b := btn(Roster.title(id), Vector2(x + (i % 7) * cw, y + (i / 7) * 60), func() -> void: L.me = id; go("clutch"), Vector2(cw - 6, 52)); b.fsize = 20; b.on = id == L.me
-	y += ceili(ppl.size() / 7.0) * 60 + 8
+	var ppl := people(); var per := maxi(ppl.size(), 6); var cw := w / per
+	for i in ppl.size(): var id: String = ppl[i].id; var b := btn(Roster.title(id), Vector2(x + i * cw, y), func() -> void: L.me = id; go("clutch"), Vector2(cw - 6, 52)); b.face = id; b.fsize = 20; b.on = id == L.me
+	y += 68
 	for i in Clutch.SITS.size():
 		var d: Dictionary = Clutch.SITS[i]; var b := btn(Tx.s("clu." + d.id), Vector2(x + (i % 2) * w / 2.0, y + (i / 2) * 76), func() -> void: clu = d.id; clu_step = -1; go("clutch"), Vector2(w / 2.0 - 8, 70), Clutch.star(Clutch.stars(d.id)) + Tx.s("gap") + state(d)); b.fsize = 23; b.left = true; b.on = d.id == clu
 	y += 236; var step := clu_step if clu_step >= 0 and Clutch.open(clu, clu_step) else mini(Clutch.stars(clu), 2)

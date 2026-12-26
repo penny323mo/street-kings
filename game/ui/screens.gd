@@ -14,7 +14,7 @@ const LEVELS := 5
 
 func _ready() -> void:
 	mouse_filter = MOUSE_FILTER_IGNORE; process_mode = PROCESS_MODE_ALWAYS
-	top.mouse_filter = MOUSE_FILTER_IGNORE; top.z_index = 50; add_child(top); top.draw.connect(_draw_top)
+	top.mouse_filter = MOUSE_FILTER_IGNORE; top.z_index = 50; add_child(top); top.draw.connect(_draw_top); add_child(Faces.new())
 	get_viewport().size_changed.connect(func() -> void: if current != "none": go(current, ctx))
 func toast(s: String, len := 3.2, col := Kit.INK) -> void: toast_l = {"t": 0.0, "s": s, "len": len, "col": col}
 func _draw_top() -> void:
@@ -96,7 +96,7 @@ func _s_setup() -> void:
 	var x := a.position.x + 370
 	var ppl := people(); var cols := 3 if ppl.size() < 7 else 4; var cw := 516.0 / cols
 	for i in ppl.size():
-		var c: Dictionary = ppl[i]; var b := btn(Roster.title(c.id), Vector2(x + (i % cols) * cw, a.position.y + 74 + (i / cols) * 66), func() -> void: L.me = c.id; go("setup"), Vector2(cw - 6, 58), c.pos + Tx.s("gap") + Tx.s("meters", ["%.2f" % c.height])); b.fsize = 21; b.on = c.id == L.me; if b.on: first = b
+		var c: Dictionary = ppl[i]; var b := btn(Roster.title(c.id), Vector2(x + (i % cols) * cw, a.position.y + 74 + (i / cols) * 66), func() -> void: L.me = c.id; go("setup"), Vector2(cw - 6, 58), c.pos + " " + Tx.s("meters", ["%.2f" % c.height])); b.fsize = 21; b.face = c.id; b.on = c.id == L.me; if b.on: first = b
 	var y := a.position.y + 220; lab(Roster.title(d.id) + Tx.s("gap") + "#%d" % d.num, Vector2(x, y), 30, Kit.GOLD, Kit.bold); lab(Roster.tag(d.id), Vector2(x, y + 42), 19)
 	var rt := ["speed", "handle", "passing", "mid", "three", "layup", "dunk", "defense", "block", "rebound"].map(func(k: String) -> Array: return [Tx.s("rate." + k), d[k]]); var bx := 48.0
 	for r: Array in rt: bx = maxf(bx, Kit.width(r[0], 18, Kit.body) + 8.0)

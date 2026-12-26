@@ -11,9 +11,10 @@ func _s_menu() -> void: super(); _lobby()
 ## The match behind the page follows the sport, a moment after the press has been answered (CR-087).
 var other := 0.0
 func _process(dt: float) -> void:
-	super(dt); other = other + dt if current in ["menu", "fb_hub"] and main.demo and (main.fb != null) != (main.demo_sport() == "football") else 0.0
+	super(dt); other = other + dt if _shows() and main.demo and (main.fb != null) != (main.demo_sport() == "football") else 0.0
 	if other > 0.3: other = 0.0; main._demo()
-	if main.demo and main.world and not main.show_rec: main.world.visible = not (current in ["menu", "fb_hub"] and drawn())          # nobody sees it behind the drawing
+	if main.demo and main.world and not main.show_rec: main.world.visible = not (_shows() and drawn())          # nobody sees it behind the drawing
+func _shows() -> bool: return not current in ["none", "title", "clip"]          # pages with the sport of the player behind them
 func drawn() -> bool: return sport() == "football" and main.fb == null
 func _icon(k: String, t: String, at: Vector2, cb: Callable, sz: Vector2, sub := "", note := "", tint := Kit.INK) -> ModeButton:
 	var b := ModeButton.of(k, t, func() -> void: main.sound.play("ui_ok", 0.6); cb.call(), sz, sub, note, tint); add(b, at); b.size = sz; b.focus_entered.connect(func() -> void: main.sound.play("ui", 0.25)); return b
@@ -70,7 +71,9 @@ func _cage() -> void:
 	for s: float in [-1.0, 1.0]: var box := PackedVector2Array([Vector2(w * 0.5 + s * w * 0.62, h * 0.42), Vector2(w * 0.5 + s * w * 0.40, h * 0.42), Vector2(w * 0.5 + s * w * 0.46, h * 1.02)]); draw_polyline(box, line, 6.0, true)
 
 func _draw() -> void:
-	if not current in ["menu", "fb_hub"]: super(); return
+	if not current in ["menu", "fb_hub"]:
+		if main.demo and main.show_rec == null and _shows() and drawn(): _cage()
+		super(); return
 	var h := size.y; var c: Color = SPORT[sport()]; var d := h * 0.2
 	if drawn(): _cage()
 	draw_rect(Rect2(Vector2.ZERO, size), Color(Kit.INK, 0.30))

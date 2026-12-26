@@ -13,7 +13,7 @@ func _s_world() -> void:
 	char_view = CharView.new(Vector2(360, 560)); add(char_view, Vector2(a.position.x + 6, size.y - 580)); char_view.size = Vector2(360, 560); char_view.show_char(me)
 	var x := a.position.x + 390; var y := a.position.y + 84; var ppl := people(); var w := minf(a.end.x - x - 10.0, 860.0); var cw := w / 2.0; lab(Tx.s("world.who"), Vector2(x, y), 26, Kit.GOLD, Kit.bold); y += 46
 	for i in ppl.size():
-		var id: String = ppl[i].id; var began: bool = W.by.has(id); var b := btn(Roster.title(id), Vector2(x + (i % 2) * cw, y + (i / 2) * 76), func() -> void: go("world", id), Vector2(cw - 8, 68), Wx.s("city.%d" % Journey.city_rank(W.by[id])) + Tx.s("gap") + Tx.s("world.crowns", [Journey.crowns(W.by[id])]) if began else Tx.s("world.new")); b.fsize = 24; b.on = id == me; if b.on: first = b
+		var id: String = ppl[i].id; var began: bool = W.by.has(id); var b := btn(Roster.title(id), Vector2(x + (i % 2) * cw, y + (i / 2) * 76), func() -> void: go("world", id), Vector2(cw - 8, 68), Wx.s("city.%d" % Journey.city_rank(W.by[id])) + Tx.s("gap") + Tx.s("world.crowns", [Journey.crowns(W.by[id])]) if began else Tx.s("world.new")); b.fsize = 24; b.face = id; b.on = id == me; if b.on: first = b
 	y += ceili(ppl.size() / 2.0) * 76 + 14; lab(Tx.s("world.about"), Vector2(x + 6, y), 20, Kit.MIST, null, w - 20.0)
 	btn(Tx.s("world.go_on") if W.by.has(me) else Tx.s("world.start"), Vector2(a.end.x - 300, a.end.y - 78), main.open_map.bind(me), Vector2(300, 76), "", Kit.TEAL).fsize = 32
 
@@ -23,7 +23,7 @@ func _s_career() -> void:
 	for i in Career.STAGES.size():
 		var s: Dictionary = Career.STAGES[i]; var n := int(SaveGame.data.career.get(str(i), 0)); var p := a.position + Vector2(14 + (i % 4) * w, 116 + (i / 4) * 128)
 		if i % 4 == 0: lab(Tx.s("court." + s.court), p + Vector2(4, -32), 20, Kit.GOLD, Kit.bold)
-		var ok := Career.open_stage(i); var b := btn(Tx.s("stage." + str(i)) if ok else Tx.s("road.locked"), p, func() -> void: go("stage", i), Vector2(w - 14, 82), star_text(n) if ok else Tx.s("road.before"), Kit.RED if s.has("boss") and ok else Kit.INK); b.disabled = not ok; b.focus_mode = FOCUS_ALL if ok else FOCUS_NONE; b.fsize = 24
+		var ok := Career.open_stage(i); var b := btn(Tx.s("stage." + str(i)) if ok else Tx.s("road.locked"), p, func() -> void: go("stage", i), Vector2(w - 14, 82), star_text(n) if ok else Tx.s("road.before"), Kit.RED if s.has("boss") and ok else Kit.INK); b.disabled = not ok; b.focus_mode = FOCUS_ALL if ok else FOCUS_NONE; b.fsize = 24; b.face = s.away[0] if ok else ""; b.them = true
 		if ok: keep = b
 	first = keep
 func _s_stage() -> void:
@@ -31,9 +31,9 @@ func _s_stage() -> void:
 	if who == "" or who in s.away: who = L.me if not L.me in s.away else _free(s.away)[0]
 	lab(Tx.s("gap").join([Tx.s("court." + s.court), Tx.s("versus", [s.n]), Tx.s("first_to", [s.target]) if s.target > 0 else Tx.s("road.timed", [s.time]), Tx.s("road.level", [Tx.s("level." + str(s.lv))])]), Vector2(x, y), 23)
 	lab(Tx.s("road.stars", [Career.goal_text(i), Career.CLEAR_WIN]), Vector2(x, y + 38), 22, Kit.GOLD)
-	lab(Tx.s("road.foes", [Career.names(s.away)]), Vector2(x, y + 76), 22); lab(Tx.s("road.pick"), Vector2(x, y + 132), 20)
+	lab(Tx.s("road.foes", [Career.names(s.away)]), Vector2(x, y + 76), 22); add(FaceRow.of(s.away, true, 92.0), Vector2(x + 4, y + 114)); y += 112; lab(Tx.s("road.pick"), Vector2(x, y + 132), 20)
 	var fr := _free(s.away)
-	for k in fr.size(): var c := Roster.by_id(fr[k]); var b := btn(Roster.title(c.id), Vector2(x + (k % 3) * 214, y + 168 + (k / 3) * 82), func() -> void: who = c.id; go("stage", i), Vector2(206, 72), Roster.tag(c.id)); b.on = c.id == who; b.fsize = 24; if b.on: first = b
+	for k in fr.size(): var c := Roster.by_id(fr[k]); var b := btn(Roster.title(c.id), Vector2(x + (k % 3) * 266, y + 168 + (k / 3) * 82), func() -> void: who = c.id; go("stage", i), Vector2(258, 72), Roster.tag(c.id)); b.face = c.id; b.on = c.id == who; b.fsize = 22; if b.on: first = b
 	char_view = CharView.new(Vector2(360, 520)); add(char_view, Vector2(a.end.x - 380, a.position.y + 60)); char_view.size = Vector2(360, 520); char_view.show_char(who)
 	var go_ := btn(Tx.s("road.go"), Vector2(a.end.x - 320, a.end.y - 76), func() -> void: play_stage(i), Vector2(310, 74), "", Kit.TEAL); go_.fsize = 32
 func _free(away: Array) -> Array: return people().map(func(c: Dictionary) -> String: return c.id).filter(func(c: String) -> bool: return not c in away)
@@ -48,14 +48,14 @@ func _s_htc() -> void:
 	var rules := RuleSet.make("hold"); lab(Tx.s("hold.rules", [rules.target, int(rules.time / 60.0)]), Vector2(x, y - 6), 20, Kit.MIST, null, 640); lab(Tx.s("hold.best"), Vector2(x, y + 134), 22); lab(str(int(SaveGame.data.htc.best)), Vector2(x + 16 + Kit.width(Tx.s("hold.best"), 22, Kit.body), y + 112), 52, Kit.GOLD, Kit.num)
 	if next_run.is_empty() or next_run.me != L.me or next_look != MyPlayer.look(): next_look = MyPlayer.look(); next_run = Career.new_run(L.me, mates_for(L.me, 3).home.slice(1))
 	var ppl := people()
-	for k in ppl.size(): var c: Dictionary = ppl[k]; var b := btn(Roster.title(c.id), Vector2(x + (k % 3) * 214, y + 188 + (k / 3) * 66), func() -> void: L.me = c.id; go("htc"), Vector2(206, 58), c.pos); b.on = c.id == L.me; b.fsize = 22; if b.on: first = b
+	for k in ppl.size(): var c: Dictionary = ppl[k]; var b := btn(Roster.title(c.id), Vector2(x + (k % 3) * 214, y + 188 + (k / 3) * 66), func() -> void: L.me = c.id; go("htc"), Vector2(206, 58), c.pos); b.face = c.id; b.on = c.id == L.me; b.fsize = 22; if b.on: first = b
 	char_view = CharView.new(Vector2(360, 520)); add(char_view, Vector2(a.end.x - 380, a.position.y + 60)); char_view.size = Vector2(360, 520); char_view.show_char(L.me)
 	scouting(next_run, Vector2(x, y + 394), minf(a.end.x - 340 - x, 860.0))
 	btn(Tx.s("hold.start"), Vector2(a.end.x - 320, a.end.y - 76), func() -> void: var r := next_run; next_run = {}; SaveGame.store(); main.start_match(Career.run_match(r)), Vector2(310, 74), "", Kit.TEAL).fsize = 32
 ## Who comes next, what stands out and what to do about it (REQ-CORE-012).
 func scouting(r: Dictionary, at: Vector2, w: float) -> void:
 	var s := Career.scout(r); lab(Tx.s("scout.title", [Career.names(s.away), Tx.s("level." + str(s.level))]), at, 21, Kit.GOLD, Kit.bold, w)
-	lab(Tx.s("scout.good", [Roster.title(s.id), Tx.s("rate." + s.key), s.value, roundi(s.average)]), at + Vector2(0, 34), 20, Kit.MIST, null, w); lab(Tx.s("scout." + s.kind), at + Vector2(0, 64), 20, Kit.MIST, null, w)
+	var row := FaceRow.of(s.away, true, 84.0); add(row, at + Vector2(0, 36)); var x: float = s.away.size() * row.step() + 14.0; lab(Tx.s("scout.good", [Roster.title(s.id), Tx.s("rate." + s.key), s.value, roundi(s.average)]), at + Vector2(x, 34), 20, Kit.MIST, null, w - x); lab(Tx.s("scout." + s.kind), at + Vector2(x, 64), 20, Kit.MIST, null, w - x)
 func _s_card() -> void:
 	var r: Dictionary = ctx; var a := area(); var c := size.x / 2; mid(Tx.s("hold.held", [r.streak]), a.position.y + 30, 900, 44, Kit.GOLD, Kit.bold); mid(Tx.s("hold.pick"), a.position.y + 100, 600, 24); var o := Career.offer(r)
 	if o.is_empty(): btn(Tx.s("hold.next"), Vector2(c - 160, 320), func() -> void: main.start_match(Career.run_match(r)), Vector2(320, 80), "", Kit.TEAL)
@@ -68,7 +68,7 @@ func _s_chars() -> void:
 	var d := Career.rated(who); var s := Career.sheet(who); var x := a.position.x + 350; var y := a.position.y + 78
 	char_view = CharView.new(Vector2(330, 540)); add(char_view, Vector2(a.position.x + 6, size.y - 556)); char_view.size = Vector2(330, 540); char_view.show_char(who)
 	var ppl := people(); var cw := minf(136.0, (a.end.x - x) / ppl.size())
-	for i in ppl.size(): var c: Dictionary = ppl[i]; var b := btn(Roster.title(c.id), Vector2(x + i * cw, y), func() -> void: who = c.id; go("chars"), Vector2(cw - 6, 50)); b.fsize = 19; b.on = c.id == who; if b.on and sel < 0: first = b
+	for i in ppl.size(): var c: Dictionary = ppl[i]; var b := btn(Roster.title(c.id), Vector2(x + i * cw, y), func() -> void: who = c.id; go("chars"), Vector2(cw - 6, 50)); b.face = c.id; b.fsize = 19; b.on = c.id == who; if b.on and sel < 0: first = b
 	lab(Tx.s("gap").join([Roster.title(who), "#%d" % d.num, Roster.tag(who)]), Vector2(x, y + 58), 24, Kit.GOLD, Kit.bold); lab(Tx.s("chars.points", [s.points, s.earned, Career.GROW_TOTAL]), Vector2(x, y + 92), 20); lab(Tx.s("ult.line", [Tx.s("ult." + d.ult), Tx.s("ult_d." + d.ult)]), Vector2(x, y + 123), 17, Kit.TEAL)
 	for i in Career.GROW.size():
 		var g: String = Career.GROW[i]; var up := int(s.up.get(g, 0)); var p := Vector2(x + (i % 3) * 272, y + 156 + (i / 3) * 60)
@@ -88,7 +88,7 @@ func _s_wear() -> void:
 	head(Tx.s("wear.title")); var a := area(); if who == "": who = SaveGame.data.last.me
 	var x := a.position.x + 390; var y := a.position.y + 78; var w := Wear.of(who); if not Wear.open(w.col): w.col = 0
 	char_view = CharView.new(Vector2(370, 600)); char_view.football = _on_pitch(); add(char_view, Vector2(a.position.x + 6, size.y - 612)); char_view.size = Vector2(370, 600); char_view.show_char(who); var ppl := people(); var cw := minf(136.0, (a.end.x - x) / ppl.size())
-	for i in ppl.size(): var c: Dictionary = ppl[i]; var b := btn(Roster.title(c.id), Vector2(x + i * cw, y), func() -> void: who = c.id; go("wear"), Vector2(cw - 6, 50)); b.fsize = 19; b.on = c.id == who; if b.on: first = b
+	for i in ppl.size(): var c: Dictionary = ppl[i]; var b := btn(Roster.title(c.id), Vector2(x + i * cw, y), func() -> void: who = c.id; go("wear"), Vector2(cw - 6, 50)); b.face = c.id; b.fsize = 19; b.on = c.id == who; if b.on: first = b
 	lab(Tx.s("wear.about"), Vector2(x, y + 62), 20); y += 108
 	for k: String in Wear.SLOTS: pick(Tx.s("wear." + k), x, y, Wear.SLOTS[k].map(func(o: String) -> String: return Tx.s("wear." + o)), w[k], func(i: int) -> void: _dress(w, k, i), 470); y += 62
 	lab(Tx.s("wear.col"), Vector2(x + 4, y + 10), 20); var name_ := lab(Tx.s("dye." + Wear.COLOURS[w.col][0]), Vector2(x + 108 + 8 * 68, y + 10), 20); var row: Array[Swatch] = []
