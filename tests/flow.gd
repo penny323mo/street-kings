@@ -73,7 +73,7 @@ func _go() -> void:
 	# my player: make one, play as it, look at the breakdown and a clip
 	main.screens.go("chars"); await process_frame; await press("自創球員"); await press("長程炮"); ok(MyPlayer.saved().traits == ["deep"], "a trait is chosen"); await press("用這名球員"); SaveGame.data.last.mode = 2; await press("開始比賽")
 	ok(main.run.sim.players[0].data.id == "me" and main.run.sim.n == 2, "the match is played with my player"); await play()
-	var res: Dictionary = main.screens.ctx; if res.tape.is_empty(): res.tape = [{"t": "測試", "d": "測試", "tick": 600}]; main.screens.go("results", res); await process_frame
+	var res: Dictionary = main.screens.ctx; if res.tape.is_empty(): res.tape = [{"k": "lost", "t": "測試", "d": "測試", "tick": 600}]; main.screens.go("results", res); await process_frame
 	await press("賽後拆解"); await press("看片段"); ok(main.screens.current == "clip", "the breakdown shows a clip"); h = 0
 	while main.show_rec and h < 3000:
 		h += 1

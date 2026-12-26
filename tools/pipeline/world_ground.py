@@ -2,7 +2,7 @@
 Reads the tables of game/assets/world/grounds.json, writes ground_<place>.stg, bus.stg and one picture ground_signs.jpg. Usage: world_ground.py [place ...]"""
 import json, os, sys, numpy as np
 from PIL import Image
-import env as E, world_arcade as Arcade, world_art as A, world_corner as Corner, world_slide as SL, world_square as Q, world_street as W
+import env as E, world_arcade as Arcade, world_art as A, world_corner as Corner, world_hill as Hill, world_slide as SL, world_square as Q, world_street as W
 from world_lib import Mesh, write, OUT
 from world_bus import bus, display, number
 from tapseac import PLASTER
@@ -127,6 +127,12 @@ def quay(m, x0, x1, z, y, col):                                             # th
 def step(m, x0, z0, x1, z1, y0, y1, col):                                   # the upright side of a kerb or a quay: the match never sees it from behind and shows the sky there
     n = max(1, round(np.hypot(x1 - x0, z1 - z0) / 15)); P = [(x0 + (x1 - x0) * i / n, z0 + (z1 - z0) * i / n) for i in range(n + 1)]
     for (a, c), (b, d) in zip(P, P[1:]): m.quad((a, y0, c), (b, y0, d), (b, y1, d), (a, y1, c), h(col)); m.quad((b, y0, d), (a, y0, c), (a, y1, c), (b, y1, d), h(col))
+def clearing(place, T):
+    """What the match has there and the walk has anew (row clear of grounds.json: surface -> boxes [x, y, z, x, y, z]): runs of triangles in its file, so that the game need not look for them. First the number of indices, so that it can tell whether the file is still the same."""
+    H, b = E.load(E.G + MATCH[place][1] + '.stg'); out = {}
+    for s, B in T.get('clear', {}).items():
+        q = H['surfaces'][s]; c = np.frombuffer(b, '<f4', q['nv'] * 3, q['v']).reshape(-1, 3)[np.frombuffer(b, '<i4', q['ni'], q['i']).reshape(-1, 3)].mean(1); on = np.any([((c > a[:3]) & (c < a[3:])).all(1) for a in np.array(B, float)], 0); R = np.flatnonzero(np.diff(np.r_[0, on.astype(int), 0])).reshape(-1, 2); out[s] = [int(q['ni'])] + R.tolist(); print('  ', s, 'cleared', on.sum(), 'in', len(R), 'runs')
+    return out
 def houses(m, L_, th):                                                     # towers like those of the pitches: x, z, which way they look, width, height
     import fb_street as F
     for i, (x, z, yaw, w, hh) in enumerate(L_): K = F.Kit(th, 60 + i); K.put(F.tower, x, z, yaw, far=True, w=w, hh=hh, col=['#e6dccb', '#d9cbb8', '#cfc6c0'][i % 3], stripe=['#d98f78', '#c9826c', '#9fb3a8'][i % 3], r=K.r); s = K.m['solid'].pack(); m.tri(s['v'], s['n'], s['i'].reshape(-1, 3), s['c'], s['uv'], lit=False)
@@ -136,7 +142,7 @@ def build(only=()):
     at.im.save(OUT + 'ground_signs.jpg', quality=74, optimize=True); print('ground_signs', os.path.getsize(OUT + 'ground_signs.jpg') // 1024, 'KB', at.y + at.h, 'rows')
     for p, th in TH.items():
         if only and p not in only: continue
-        m, S, F, B, X = (Mesh(th) for _ in range(5)); g = G; own = any(q[0] in Arcade.MAKE for q in T[p]['make']); shops = Arcade.pictures(OUT + f'ground_{p}_shops.jpg') if own else {}
+        m, S, F, B, X = (Mesh(th) for _ in range(5)); g = G; own = any(q[0] in Arcade.MAKE for q in T[p]['make']); shops = Arcade.pictures(OUT + f'ground_{p}_shops.jpg') if own else {}; more, far = {}, {}
         for i, q in enumerate(T[p]['make']):
             if q[0] == 'road': asphalt(m, *q[1:])
             elif q[0] in ('rail', 'plant', 'tree', 'young', 'kerb', 'skirt', 'streets', 'ring', 'kite'): continue                 # one piece for all grounds, set down by the game (GroundScene), or made by it (FarSide)
@@ -152,14 +158,17 @@ def build(only=()):
             elif q[0] in Q.MAKE: Q.MAKE[q[0]](m, *q[1:])
             elif q[0] in Arcade.MAKE: Arcade.MAKE[q[0]](X if q[0] in Arcade.ACROSS else m, B, shops, *q[1:])
             elif q[0] in Corner.MAKE: Corner.MAKE[q[0]](m, *q[1:])
+            elif q[0] == 'hill': Y = Mesh(th); more['set'] = Hill.rows(Hill.hill(Y)); far = {'solid_across0': Y.pack(), **Hill.pieces(th, Mesh)}
             else: raise ValueError(q[0])
         if 'slide' in T[p]: SL.build(m, T[p]['slide'])
         P = {k: q.pack() for k, q in (('solid', m), ('signs', S), ('signs_own', B), ('fence', F)) if q.v}
         if X.v: P |= Arcade.stretches(X.pack())
+        P |= far
+        if 'clear' in T[p]: more['cut'] = clearing(p, T[p])
         old = unseen(p, T[p]); P['solid'] = join(P.get('solid'), SL.clear(old, T[p]['slide']) if 'slide' in T[p] else old)
         if any(q[0] == 'young' for q in T[p]['make']): V = Mesh(th); young(V, ('#a5cd78', '#90bd68', '#7dad5b'), p != 'kuniam'); V.finish(); P['live_young'] = small(V.pack())
         if any(q[0] == 'kite' for q in T[p]['make']): V = Mesh(th); [Corner.kite(V, *q[1:]) for q in T[p]['make'] if q[0] == 'kite']; P['live'] = V.pack()
-        write('ground_' + p, P, grain=dict(uv=1024))          # the picture on the ground repeats every few metres: a thousandth of it is less than a dot
+        write('ground_' + p, P, grain=dict(uv=1024), more=more)          # the picture on the ground repeats every few metres: a thousandth of it is less than a dot
     m, S = Mesh(W.TH), Mesh(W.TH); bus(m, S, G); m.finish(); S.finish(); write('bus', {'solid': m.pack(), 'signs': S.pack()})
     V = Mesh(W.TH); tree(V); V.finish(); R, P = Mesh(W.TH), Mesh(W.TH); W.rail(R, (-RAIL / 2, 0), (RAIL / 2, 0)); trough(P, -PLANT / 2, -.45, PLANT / 2, .45, 9); R.finish(); P.finish(); write('kit', {'live': small(V.pack()), 'solid_rail': R.pack(), 'solid_plant': P.pack()})
     import subprocess; subprocess.run([sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)), 'world_walk.py'), *only], check=True)          # who walks there lies in the same file; a run of its own, because the generators of the matches have another cast by now

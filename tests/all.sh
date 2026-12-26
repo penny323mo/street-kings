@@ -103,6 +103,7 @@ part plays python3 tests/plays.py
 part hype "$G" --headless --path game -s ../tests/hype.gd
 part arc "$G" --headless --path game -s ../tests/arc.gd
 part feel "$G" --headless --path game -s ../tests/feel.gd
+part pages "$G" --headless --path game -s ../tests/pages.gd
 part versus "$G" --headless --path game -s ../tests/versus.gd
 part faces "$G" --headless --path game -s ../tests/faces.gd
 for n in 1 2 3 4 5; do part depth$n "$G" --headless --path game -s ../tests/play_depth.gd -- $n; done
@@ -126,5 +127,5 @@ if [ "$1" = "--long" ]; then
 fi
 bad=0; for f in "$L"/*.rc; do n=$(basename "$f" .rc); r=$(cat "$f"); s=PASS
   grep -qE 'SCRIPT ERROR|Parse Error' "$L/$n.log" && r=1            # a script error must never hide behind exit 0
-  [ "$r" = 0 ] || { s=FAIL; bad=1; }; printf '%-8s %s  %s\n' "$n" "$s" "$(grep -E '^((PASS|FAIL) open|unit|accept|accept_sim|feel|spectacle|gear:|plays|weight|hype|arc|combo|basics|play_depth|versus|faces|leak:|quality|l10n|app_defects|features|rules|balance|mutants|flow|anim|anatomy|assets|docs|web|matches|L4 beats L0)|failed|PASS' "$L/$n.log" | tail -1 | cut -c1-110)"; done
+  [ "$r" = 0 ] || { s=FAIL; bad=1; }; printf '%-8s %s  %s\n' "$n" "$s" "$(grep -E '^((PASS|FAIL) open|unit|accept|accept_sim|feel|spectacle|gear:|plays|weight|hype|arc|combo|basics|play_depth|pages|versus|faces|leak:|quality|l10n|app_defects|features|rules|balance|mutants|flow|anim|anatomy|assets|docs|web|matches|L4 beats L0)|failed|PASS' "$L/$n.log" | tail -1 | cut -c1-110)"; done
 exit $bad

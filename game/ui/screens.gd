@@ -52,6 +52,8 @@ func btn(t: String, at: Vector2, cb: Callable, sz := Vector2(320, 60), sub := ""
 	b.focus_entered.connect(func() -> void: main.sound.play("ui", 0.25))
 	if first == null: first = b
 	return b
+func _icon(k: String, t: String, at: Vector2, cb: Callable, sz: Vector2, sub := "", note := "", tint := Kit.INK) -> ModeButton:
+	var b := ModeButton.of(k, t, func() -> void: main.sound.play("ui_ok", 0.6); cb.call(), sz, sub, note, tint); add(b, at); b.size = sz; b.focus_entered.connect(func() -> void: main.sound.play("ui", 0.25)); return b
 func lab(t: String, at: Vector2, sz := 22, col := Kit.MIST, f: Font = null, w := 0.0) -> Label:
 	var l := Label.new(); l.text = t; l.add_theme_font_override("font", f if f else Kit.body); l.add_theme_font_size_override("font_size", sz); l.add_theme_color_override("font_color", col)
 	if w > 0: l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART if Tx.en() else TextServer.AUTOWRAP_ARBITRARY; l.custom_minimum_size.x = w
@@ -178,10 +180,6 @@ func _s_pause() -> void:
 	btn(Tx.s("pause.resume"), Vector2(c.x, y), main.resume, Vector2(340, 62), "", Kit.TEAL)
 	btn(Tx.s("pause.restart"), Vector2(c.x, y + 74), main.restart, Vector2(340, 62), lose); btn(Tx.s("menu.settings"), Vector2(c.x, y + 148), func() -> void: go("settings"), Vector2(340, 62)); btn(Tx.s("pause.leave"), Vector2(c.x, y + 222), main.leave, Vector2(340, 62), lose, Kit.RED)
 	lab(FbText.s("tip." + main.input.device) if main.fb else Tx.s("help." + main.input.device), Vector2(size.x / 2 - 580, size.y - 86), 19, Kit.MIST, null, 1160).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-
-func _s_tutorial_done() -> void:
-	var c := size / 2; mid(Tx.s("tut.done"), c.y - 150, 700, 48, Kit.GOLD, Kit.bold); mid(Tx.s("tut.defend"), c.y - 74, 700, 21)
-	btn(Tx.s("tut.play"), c + Vector2(-170, 38), func() -> void: main.to_menu(); go("setup"), Vector2(340, 64), "", Kit.TEAL); btn(Tx.s("main_menu"), c + Vector2(-170, 114), main.to_menu, Vector2(340, 60))
 
 func _table(c: Control, r: Dictionary) -> void:
 	var cols := Tx.row("col.", ["pts", "fg", "tp", "reb", "ast", "stl", "blk", "tov"]); var y := 12.0; var w := 74.0; var x0 := 190.0

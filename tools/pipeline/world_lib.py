@@ -22,9 +22,9 @@ class Mesh(E.Mesh):
         for j in s.d:
             if j >= k: s.d[j] = s.d[j] * f
         s.move(k, yaw, off)
-def write(name, surf, spots=(), nolight=('solid', 'live', 'town', 'trees', 'floor', 'land'), grain={}):
+def write(name, surf, spots=(), nolight=('solid', 'live', 'town', 'trees', 'floor', 'land'), grain={}, more={}):
     """surf: name -> packed mesh. Surfaces whose light is baked keep no normals: their names begin with one of nolight."""
-    b = bytearray(); H = {'surfaces': {}, 'spots': list(spots)}; G = {**E.GRAIN, **grain}
+    b = bytearray(); H = {'surfaces': {}, 'spots': list(spots), **more}; G = {**E.GRAIN, **grain}
     for k, p in surf.items():
         q = dict(nv=len(p['v']), ni=len(p['i'])); flat = k.startswith(tuple(nolight))
         for a, t in (('v', '<f4'), ('n', '<f4'), ('uv', '<f4'), ('uv2', '<f4'), ('x', '<f4')):

@@ -356,7 +356,7 @@ func _best_yaw(men: Array, turn := 9) -> float:
 		if v > top: top = v; best = y
 	return wrapf(best, -PI, PI)
 func close_sheet() -> void: if sheet != null: Wx.ping("ui_back", 0.4); sheet.queue_free(); sheet = null; view.talk_yaw = INF; talking = ""; asked = {}; gained = 0
-func _sheet_box(n: int) -> Rect2: var a := Kit.safe(over); var w := minf(420.0 * n if talking == "" else 860.0, a.size.x - 40.0); var h := 206.0 if talking == "" else 196.0; return Rect2(a.get_center().x - w / 2, a.end.y - h - 8.0, w, h)
+func _sheet_box(n: int) -> Rect2: var a := Kit.safe(over); var w := minf(420.0 * n if talking == "" else 860.0, a.size.x - 40.0); var h := 226.0 if talking == "" else 196.0; return Rect2(a.get_center().x - w / 2, a.end.y - h - 8.0, w, h)
 func _draw_sheet() -> void:
 	if sheet == null: return
 	var n := sheet.get_children().filter(func(c: Node) -> bool: return c is SlantButton).size(); var r := _sheet_box(n); Kit.hold(); Kit.panel(sheet, Rect2(r.position + Vector2(5, 6), r.size), Color(0, 0, 0, 0.28), 0.06); Kit.panel(sheet, r, Color(Kit.INK, 0.94), 0.06)
@@ -364,7 +364,10 @@ func _draw_sheet() -> void:
 		Kit.text(sheet, Wx.s("by." + talking) if talking != "king" else Wx.s("by.king", [Roster.title(kings[0].offer.away[0])]), Vector2(r.position.x + 44, r.position.y + 34), 24, Kit.GOLD, null, 0, 0, Kit.INK, r.size.x - 88)
 		if gained > 0: var g := Wx.s("story.rep", [gained]); Kit.text(sheet, g, Vector2(r.end.x - 40 - Kit.width(g, 20), r.position.y + 34), 20, Kit.MIST, null, 0)
 		Kit.flush(sheet); return
-	Kit.text(sheet, Wx.s("king.ask" if asked.men.size() == 1 else "street.ask" if asked.sport == "basketball" else "street.ask_f"), Vector2(r.position.x + 38, r.position.y + 36), 26, Kit.MIST, null, 0, 0, Kit.INK, r.size.x - 76); Kit.text(sheet, Tx.s("gap").join(asked.offer.away.map(Roster.title)), Vector2(r.position.x + 36, r.position.y + 76), 20, Kit.GOLD, Kit.body, 0, 0, Kit.INK, r.size.x - 72); Kit.flush(sheet)
+	Kit.text(sheet, Wx.s("king.ask" if asked.men.size() == 1 else "street.ask" if asked.sport == "basketball" else "street.ask_f"), Vector2(r.position.x + 38, r.position.y + 36), 26, Kit.MIST, null, 0, 0, Kit.INK, r.size.x - 76);
+	var men: Array = asked.offer.away; var cw := minf((r.size.x - 72.0) / men.size(), 250.0)          # by their faces, as everywhere else one meets a side (CR-113)
+	for i in men.size(): var f := Vector2(r.position.x + 34.0 + i * cw, r.position.y + 60.0); SlantButton.portrait(sheet, Rect2(f, Vector2(54, 56)), men[i], true); Kit.text(sheet, Roster.title(men[i]), f + Vector2(80, 28), 22, Kit.GOLD, null, 0, 0, Kit.INK, cw - 92.0)
+	Kit.flush(sheet)
 
 # ---------------------------------------------------------------- overlay and input
 func _overlay() -> void:
@@ -405,7 +408,8 @@ func _marks() -> void:
 		var s := view.cam.unproject_position(w); var r := clampf(150.0 / far, 11.0, 21.0); _over_icons(Rect2(s - Vector2(r, r), Vector2(r, r) * 2.0)); Ink.disc(over, s + Vector2(1.5, 2.5), r, Color(0, 0, 0, 0.25 * al)); Ink.disc(over, s, r, Color(Kit.INK, 0.82 * al)); icons.append([q[2], s, r * 0.66, al])
 func _process(dt: float) -> void:
 	if view == null: return
-	dt = minf(dt, 0.1); clock += dt; hint_t += dt; fade = maxf(fade - dt * 3.0, 0.0); pad.modulate.a = 1.0 - fade; _call_step(dt); _crew_step(dt); scene.step(dt, me().pos, me().vel.length(), street); for l: Array in lods: _light(l[0], l[1], l[2]); var p := view.chars[0].position; var ball := run.sim.ball.pos; view.walker().plays = with_ball; view.walker().eye = Vector3.INF if with_ball else _other_eyes() if talking != "" else ball if ball.distance_to(p) < 5.0 else _other_eyes() if _crew_far() < 5.0 else p + Vector3(sin(me().face), 0, cos(me().face)) * 6.0 + Vector3(0, 1.6, 0)
+	dt = minf(dt, 0.1); clock += dt; hint_t += dt; if talking != "": view.told_of = spot(eyed).to if talking == "look" else Vector3.INF
+	fade = maxf(fade - dt * 3.0, 0.0); pad.modulate.a = 1.0 - fade; _call_step(dt); _crew_step(dt); scene.step(dt, me().pos, me().vel.length(), street); for l: Array in lods: _light(l[0], l[1], l[2]); var p := view.chars[0].position; var ball := run.sim.ball.pos; view.walker().plays = with_ball; view.walker().eye = Vector3.INF if with_ball else _other_eyes() if talking != "" else ball if ball.distance_to(p) < 5.0 else _other_eyes() if _crew_far() < 5.0 else p + Vector3(sin(me().face), 0, cos(me().face)) * 6.0 + Vector3(0, 1.6, 0)
 	var n := near(); pad.word = n.get("word", ""); pad.icon = n.get("icon", ""); pad.thumbs = device == "touch"; pad.key = ({"keys": "F" if with_ball else "Space", "pad": "↓" if with_ball else "A"} as Dictionary).get(device, ""); touch.visible = with_ball and device == "touch"; touch.fetch = going and run.sim.owner < 0
 	var j := Vector2(Input.get_joy_axis(0, JOY_AXIS_RIGHT_X), Input.get_joy_axis(0, JOY_AXIS_RIGHT_Y)); var t := Vector2(float(_key(KEY_E)) - float(_key(KEY_Q)), 0.0); if j.length() > 0.2 and not with_ball: t += j * Vector2(1.0, 0.6)
 	if t != Vector2.ZERO: view.turn(t * dt * 2.6)

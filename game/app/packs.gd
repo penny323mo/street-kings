@@ -5,6 +5,8 @@ const LATER := ["fb_kit", "fb_tapseac", "fb_areia", "street_tapseac", "harbor", 
 const HOME := "macau"
 static var gone := {}                    # for tests: a pack that is not here -> how far it has come, as the page tells it
 
+static var big := {}                     # for tests: how many bytes a pack has
+
 static func _model(p: String) -> String: return "res://assets/chars/lok_fb.skm" if p == "fb_kit" else "res://assets/fb/%s.stg" % p.substr(3) if p.begins_with("fb_") else ("res://assets/world/%s.stg" % p if p.begins_with("street_") else "res://assets/env/%s.stg" % p)
 static func _s(p: String) -> float: return float(gone[p]) if gone.has(p) else (_page("s['%s']" % p) if OS.has_feature("web") else -1.0)
 static func _page(what: String) -> float: var v: Variant = JavaScriptBridge.eval("Number((window.__packs || {s: {}}).%s || 0)" % what); return float(v) if v is float or v is int else 0.0
@@ -20,6 +22,11 @@ static func share(need: Array) -> float:
 		var s := 1.0 if has(p) else _s(p); sum += minf(s, 1.0)
 		if s < 0.0: return -1.0
 	return sum / maxf(need.size(), 1.0)
+## Millions of bytes that have come of these, and that there are; [0, 0] when nobody knows.
+static func amount(need: Array) -> Array:
+	var got := 0.0; var all := 0.0
+	for p: String in need: var b := float(big[p]) if big.has(p) else (_page("b['%s']" % p) if OS.has_feature("web") else 0.0); all += b; got += b * (1.0 if has(p) else clampf(_s(p), 0.0, 1.0))
+	return [got / 1e6, all / 1e6]
 ## The first of these that is missing goes to the front, and is tried once more if it failed before.
 static func want(need: Array) -> void:
 	var left := need.filter(func(p: String) -> bool: return not has(p))

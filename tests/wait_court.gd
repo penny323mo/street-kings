@@ -23,6 +23,12 @@ func _go() -> void:
 		var c := {"kind": "quick", "home": ["lok", "mika", "rocco"], "away": ["imani", "chiu", "bao"], "level": 2, "mate_level": 2, "rules": RuleSet.make("street"), "court": "coloane"}
 		main.screens.go("setup"); main.start_match(c); await rest(0.3); ok(main.screens.current == "wait" and main.demo, "a missing court is waited for", main.screens.current)
 		Packs.gone.coloane = 0.42; await rest(); ok("42" in said() and Tx.s("court.coloane") in said(), "which one and how far", said())
+		# CR-117: what it looks like, how many MB of how many, something to learn, and nothing over anything else
+		ok(not "MB" in said(), "no size is made up when the page does not know it", said()); Packs.big = {"coloane": 7.6e6}; await rest(); ok(Tx.s("wait.mb", ["3.2", "7.6"]) in said(), "how much has come and how much there is", said())
+		var kids: Array = main.screens.box.get_children(); var tip: Array = kids.filter(func(n: Node) -> bool: return n is TipLine); var view: Array = kids.filter(func(n: Node) -> bool: return n is PlaceView)
+		ok(view.size() == 1 and tip.size() == 1 and BbTips.words(tip[0].tip.id, main.input.device) == tip[0].say, "a picture of the place and one lesson of this sport")
+		if view and tip: var go: Array = kids.filter(func(n: Node) -> bool: return n is SlantButton); ok(view[0].position.y >= 0.0 and view[0].position.y + view[0].size.y <= tip[0].position.y and tip[0].position.y + tip[0].size.y <= go[0].position.y and go[0].position.y + go[0].size.y <= main.screens.size.y, "picture, lesson and button stand under each other")
+		Packs.big = {}
 		main.screens.go("wait", main.screens.ctx); await rest(0.1); ok(main.screens.current == "wait" and main.screens.ctx.from == "setup", "turning the phone keeps it")
 		Packs.gone["offline"] = 1.0; await rest(); ok(Tx.s("wait.off") in said(), "no net is said", said()); Packs.gone.erase("offline")
 		Packs.gone.coloane = -1.0; await rest(); ok(Tx.s("wait.bad") in said(), "a failure is said", said())

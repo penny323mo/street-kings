@@ -45,21 +45,24 @@ func _road(c: Control, mids: PackedVector2Array, here: int) -> void:
 	for i in pts.size() - 1:
 		var l := pts[i].distance_to(pts[i + 1]); var u := (pts[i + 1] - pts[i]) / maxf(l, 0.01); var at := 6.0
 		while at < l - 6.0: c.draw_line(pts[i] + u * at, pts[i] + u * minf(at + 16.0, l), Color(1, 1, 1, 0.75), 4.0, true); at += 32.0
+## One stage: where, how many, what the three stars are for, who stands with you and who against you (CR-115).
 func _s_stage() -> void:
-	var i: int = ctx; var s: Dictionary = Career.STAGES[i]; var L: Dictionary = SaveGame.data.last; head(Tx.s("road.stage", [i + 1, Tx.s("stage." + str(i))])); var a := area(); var x := a.position.x + 24; var y := a.position.y + 84
+	var i: int = ctx; var s: Dictionary = Career.STAGES[i]; var L: Dictionary = SaveGame.data.last; head(Tx.s("road.stage", [i + 1, Tx.s("stage." + str(i))])); var a := area(); var rw := clampf(a.size.x * 0.278, 330.0, 400.0); var rx := a.end.x - rw; var ph := 112.0; var x := a.position.x + 20.0; var w := rx - x - 34.0; var y := a.position.y + 70.0
 	if who == "" or who in s.away: who = L.me if not L.me in s.away else _free(s.away)[0]
-	lab(Tx.s("gap").join([Tx.s("court." + s.court), Tx.s("versus", [s.n]), Tx.s("first_to", [s.target]) if s.target > 0 else Tx.s("road.timed", [s.time]), Tx.s("road.level", [Tx.s("level." + str(s.lv))])]), Vector2(x, y), 23)
-	lab(Tx.s("road.stars", [Career.goal_text(i), Career.CLEAR_WIN]), Vector2(x, y + 38), 22, Kit.GOLD)
-	lab(Tx.s("road.foes", [Career.names(s.away)]), Vector2(x, y + 76), 22); add(FaceRow.of(s.away, true, 92.0), Vector2(x + 4, y + 114)); var pw := clampf(a.end.x - x - 970.0, 280.0, 420.0); add(PlaceView.of(s.court, Vector2(pw, pw * 0.5625)), Vector2(a.end.x - 410.0 - pw, y + 236.0 - pw * 0.5625)); y += 112; lab(Tx.s("road.pick"), Vector2(x, y + 132), 20)
-	var fr := _free(s.away)
-	for k in fr.size(): var c := Roster.by_id(fr[k]); var b := btn(Roster.title(c.id), Vector2(x + (k % 3) * 274, y + 168 + (k / 3) * 82), func() -> void: who = c.id; go("stage", i), Vector2(266, 72), Roster.tag(c.id)); b.face = c.id; b.on = c.id == who; b.fsize = 22; if b.on: first = b
-	char_view = CharView.new(Vector2(360, 520)); add(char_view, Vector2(a.end.x - 380, a.position.y + 60)); char_view.size = Vector2(360, 520); char_view.show_char(who)
-	var go_ := btn(Tx.s("road.go"), Vector2(a.end.x - 320, a.end.y - 76), func() -> void: play_stage(i), Vector2(310, 74), "", Kit.TEAL); go_.fsize = 32
+	var pw := clampf(w * 0.40, 330.0, 420.0); var h := pw * 0.5; add(PlaceView.of(s.court, Vector2(pw, h)), Vector2(x, y)); var sheet := StageSheet.new(); sheet.stage = i; sheet.won = int(Career.d().career.get(str(i), 0)); add(sheet, Vector2(x + pw + 6.0, y)); sheet.size = Vector2(w - pw - 6.0, h); y += h + 14.0
+	var f := 84.0; var mine := FaceRow.of(_side(i), false, f); mine.named = true; add(mine, Vector2(x + 4.0, y)); var foes := FaceRow.of(s.away, true, f); foes.named = true; var mw: float = s.n * mine.step(); add(foes, Vector2(x + 4.0 + mw + 84.0, y)); lab(Tx.s("vs"), Vector2(x + mw + 18.0, y + 20.0), 38, Kit.GOLD, Kit.num); y += f + 26.0
+	lab(Tx.s("road.pick") if s.n > 1 else Tx.s("road.pick1"), Vector2(x + 4.0, y), 20); y += 32.0; var fr := _free(s.away); var bw := w / 3.0
+	for k in fr.size(): var c := Roster.by_id(fr[k]); var b := btn(Roster.title(c.id), Vector2(x + (k % 3) * bw, y + (k / 3) * 74), func() -> void: who = c.id; go("stage", i), Vector2(bw - 8.0, 66), Roster.tag(c.id)); b.face = c.id; b.on = c.id == who; b.fsize = 22; if b.on: first = b
+	var ch := a.size.y - ph - 84.0; char_view = CharView.new(Vector2(rw, ch)); add(char_view, Vector2(rx, a.position.y + 64.0)); char_view.size = Vector2(rw, ch); char_view.show_char(who)
+	var p := _icon("ball", Tx.s("road.go"), Vector2(rx, a.end.y - ph - 4.0), func() -> void: play_stage(i), Vector2(rw, ph), "", "", Kit.ORANGE); p.big = true; p.fsize = 44
 func _free(away: Array) -> Array: return people().map(func(c: Dictionary) -> String: return c.id).filter(func(c: String) -> bool: return not c in away)
-func play_stage(i: int) -> void:
-	var s: Dictionary = Career.STAGES[i]; var home: Array = [who]
-	var left := _free(s.away).filter(func(c: String) -> bool: return c != who and c != MyPlayer.ID); left.reverse()
+## You and those who fill in.
+func _side(i: int) -> Array:
+	var s: Dictionary = Career.STAGES[i]; var home: Array = [who]; var left := _free(s.away).filter(func(c: String) -> bool: return c != who and c != MyPlayer.ID); left.reverse()
 	while home.size() < s.n: home.append(left.pop_front())
+	return home
+func play_stage(i: int) -> void:
+	var s: Dictionary = Career.STAGES[i]; var home := _side(i)
 	SaveGame.data.last.me = who; main.start_match({"kind": "career", "stage": i, "home": home, "away": s.away.duplicate(), "level": s.lv, "mate_level": AIDirector.mate(s.lv), "rules": RuleSet.make("road", s), "court": s.court})
 
 func _s_htc() -> void:
@@ -76,11 +79,12 @@ func scouting(r: Dictionary, at: Vector2, w: float) -> void:
 	var s := Career.scout(r); lab(Tx.s("scout.title", [Career.names(s.away), Tx.s("level." + str(s.level))]), at, 21, Kit.GOLD, Kit.bold, w)
 	var row := FaceRow.of(s.away, true, 84.0); add(row, at + Vector2(0, 36)); var x: float = s.away.size() * row.step() + 36.0; lab(Tx.s("scout.good", [Roster.title(s.id), Tx.s("rate." + s.key), s.value, roundi(s.average)]), at + Vector2(x, 34), 20, Kit.MIST, null, w - x); lab(Tx.s("scout." + s.kind), at + Vector2(x, 64), 20, Kit.MIST, null, w - x)
 func _s_card() -> void:
-	var r: Dictionary = ctx; var a := area(); var c := size.x / 2; mid(Tx.s("hold.held", [r.streak]), a.position.y + 30, 900, 44, Kit.GOLD, Kit.bold); mid(Tx.s("hold.pick"), a.position.y + 100, 600, 24); var o := Career.offer(r)
+	var r: Dictionary = ctx; var a := area(); var c := size.x / 2; mid(Tx.s("hold.held", [r.streak]), a.position.y + 4, 900, 42, Kit.GOLD, Kit.bold); mid(Tx.s("hold.pick"), a.position.y + 62, 600, 22); var o := Career.offer(r); var y := a.position.y + 108.0
 	if o.is_empty(): btn(Tx.s("hold.next"), Vector2(c - 160, 320), func() -> void: main.start_match(Career.run_match(r)), Vector2(320, 80), "", Kit.TEAL)
-	for i in o.size(): var k: Dictionary = o[i]; var b := btn(k.t, Vector2(c - o.size() * 165 + i * 330 + 5, 230), func() -> void: r.cards.append(k.id); main.start_match(Career.run_match(r)), Vector2(320, 190), k.d, [Kit.TEAL, Kit.INK, Kit.RED][i]); b.fsize = 34
-	if not r.cards.is_empty(): mid(Tx.s("hold.have", [Tx.s("list").join(r.cards.map(Career.card_title))]), 436, 980, 20)
-	scouting(r, Vector2(c - 430, 510), 860)
+	for i in o.size():
+		var k: Dictionary = o[i]; var b := StreetCard.of(k, func() -> void: main.sound.play("ui_ok", 0.6); r.cards.append(k.id); main.start_match(Career.run_match(r)), i); b.focus_entered.connect(func() -> void: main.sound.play("ui", 0.25)); add(b, Vector2(c - o.size() * 143.0 + i * 286.0 + 10.0, y)); b.size = Vector2(266, 324); if i == 0: first = b
+	if not r.cards.is_empty(): var w := minf(a.size.x - 20.0, 1240.0); add(StreetCard.hand(r.cards, w), Vector2(c - w / 2.0, y + 340.0))
+	scouting(r, Vector2(c - 430, y + 394.0), 860)
 
 func _s_chars() -> void:
 	head(Tx.s("menu.chars")); var L: Dictionary = SaveGame.data.last; var a := area(); if who == "": who = L.me

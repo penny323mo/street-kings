@@ -44,8 +44,9 @@ func _new_season() -> void:
 	btn(FbText.s("lg.start"), Vector2(a.end.x - 300, a.end.y - 78), func() -> void: D.season = FbCareer.new_season(district, L.me); SaveGame.store(); go("fb_league"), Vector2(300, 76), "", Kit.TEAL).fsize = 30
 func _season(se: Dictionary) -> void:
 	var a := area(); var final_ := int(se.round) == FbCareer.FINAL; head(FbCareer.district(se.d) + Tx.s("gap") + (FbText.s("lg.final") if final_ else FbText.s("lg.next", [int(se.round) + 1]))); _who_view(se.me, 330.0); var x := a.position.x + 350; var y := a.position.y + 90
-	var c := Control.new(); c.mouse_filter = MOUSE_FILTER_IGNORE; add(c, Vector2(x, y)); c.draw.connect(_fb_league.bind(c, se)); y += 254; lab(FbText.s("lg.drawn"), Vector2(x, y), 16, Kit.GREY); y += 40; var m := FbCareer.cfg(se)
-	lab(FbText.s("lg.versus", [Career.names(m.away)]), Vector2(x, y), 24, Kit.GOLD, Kit.bold); add(FaceRow.of(m.away, true, 92.0), Vector2(x + 420, y + 6)); lab(FbText.s("lg.with", [Career.names(m.home.slice(1))]), Vector2(x, y + 38), 22); lab(FbText.s("lg.level", [Tx.s("level." + str(m.level))]), Vector2(x, y + 72), 22)
+	var c := Control.new(); c.mouse_filter = MOUSE_FILTER_IGNORE; add(c, Vector2(x, y)); c.draw.connect(_fb_league.bind(c, se)); y += 254; lab(FbText.s("lg.drawn"), Vector2(x, y), 16, Kit.GREY); y += 44; var m := FbCareer.cfg(se)
+	var h := 84.0; var mine := FaceRow.of(m.home, false, h); mine.named = true; add(mine, Vector2(x, y)); var mw: float = m.home.size() * mine.step(); lab(Tx.s("vs"), Vector2(x + mw + 14.0, y + 20.0), 38, Kit.GOLD, Kit.num); var foes := FaceRow.of(m.away, true, h); foes.named = true; add(foes, Vector2(x + mw + 80.0, y))
+	var px := x + 644.0; var pw := minf(a.end.x - px, 440.0); add(PlaceView.of("fb_" + str(m.pitch), Vector2(pw, pw * 0.5625)), Vector2(px, a.position.y + 78.0)); lab(FbText.s("lg.level", [Tx.s("level." + str(m.level))]), Vector2(px, a.position.y + 88.0 + pw * 0.5625), 22, Kit.GOLD, Kit.bold)          # where, who with whom, and how strong they are (CR-116)
 	var q := btn(FbText.s("lg.quit"), Vector2(x, a.end.y - 66), func() -> void: pass, Vector2(220, 56)); q.fsize = 20; q.pressed.connect(func() -> void:
 		if sure: FbCareer.d().season = {}; SaveGame.store(); go("fb_league"); return
 		sure = true; q.label = FbText.s("lg.sure"); q.queue_redraw())
@@ -106,11 +107,11 @@ func _s_fb_called() -> void:
 func _call(id: String, step: int) -> void:
 	var c := FbCalled.cfg(id, SaveGame.data.last.me, step); if not c.has("pitch"): c["pitch"] = _pitch()
 	main.start_match(c)
+## An exercise is over (CR-116): how many, how far it is to each star, and what it brought.
 func _drill_done(r: Dictionary) -> void:
-	var a := area(); var q: Dictionary = r.drill; var id: String = r.cfg.drill; var x := a.position.x + 390; var y := a.position.y + 90; head(FbText.s("dr." + id)); char_view = CharView.new(Vector2(360, 560)); char_view.football = true; add(char_view, Vector2(a.position.x + 6, size.y - 580)); char_view.size = Vector2(360, 560); char_view.show_char(r.cfg.home[0], q.stars > 0)
-	lab(str(r.n), Vector2(x, y), 110, Color.WHITE, Kit.num); lab(star_text(q.stars), Vector2(x + 180, y + 20), 60, Kit.GOLD); y += 150; lab(FbText.s("tr.need", FbDrill.by_id(id).stars), Vector2(x, y), 22, Kit.MIST); y += 40; lab(FbText.s("tr.record") if q.record else FbText.s("tr.best", [q.best]), Vector2(x, y), 28, Kit.GOLD, Kit.bold); y += 52
-	if q.points > 0: lab(FbText.s("line.points", [q.points]) + Tx.s("gap") + FbText.s("line.points_d", [Roster.title(r.cfg.home[0])]), Vector2(x, y), 22, Kit.TEAL, Kit.bold)
-	first = btn(FbText.s("tr.again"), Vector2(x, a.end.y - 74), func() -> void: main.start_match(FbDrill.cfg(id, r.cfg.home[0], r.cfg.pitch)), Vector2(300, 68), "", Kit.TEAL); btn(FbText.s("tr.back"), Vector2(x + 316, a.end.y - 74), func() -> void: main.to_menu(); go("fb_train"), Vector2(240, 68))
+	var d: Dictionary = r.drill; var id: String = r.cfg.drill; var me: String = r.cfg.home[0]; var k := FbDrill.by_id(id); var word := FbText.s("dr." + id)
+	var q := _done(word, d.stars > 0, me, d.stars > 0, ["cone", FbText.s("tr.again"), func() -> void: main.start_match(FbDrill.cfg(id, me, r.cfg.pitch))], [["home", FbText.s("menu.back"), main.to_menu], ["cone", FbText.s("tr.back"), func() -> void: main.to_menu(); go("fb_train"), 150.0]], true)
+	_beside(word, FbText.s("tr.times", [r.n]), FbText.s("tr.record") if d.record else "", q); add(DrillSheet.after(id, r.n, k.stars, FbText.s("tr.best", [d.best]), "%s%s%s" % [FbText.s("line.points", [d.points]), Tx.s("gap"), FbText.s("line.points_d", [Roster.title(me)])] if d.points > 0 else "", Vector2(q.size.x, 330.0)), q.position + Vector2(0, 108.0))
 
 # ---- growth, feats, records ----
 func _s_fb_chars() -> void:
