@@ -11,8 +11,8 @@ func _process(dt: float) -> void:
 	super(dt)
 	if big: glow = fmod(glow + dt / 2.6, 1.0); queue_redraw()
 func _draw() -> void:
-	var r := Rect2(Vector2.ZERO, size); var hot := has_focus() or button_pressed; var c := tint.lerp(Kit.ORANGE, 0.0 if big else k); var cut := size.y * 0.22
-	Kit.panel(self, Rect2(Vector2(5, 6), r.size), Color(0, 0, 0, 0.32)); Kit.panel(self, r, Color(c, 0.96 if big or on else 0.86))
+	var r := Rect2(Vector2.ZERO, size); var hot := has_focus() or button_pressed; var c := tint.lerp(Kit.ORANGE, 0.0 if big or on else k); var cut := size.y * 0.22
+	Kit.panel(self, Rect2(Vector2(5, 6), r.size), Color(0, 0, 0, 0.32)); Kit.panel(self, r, Color(c, 0.96 if big or on else 0.88))
 	if big:                                  # the light runs across it from time to time: this is the one to press
 		var x := lerpf(-0.2, 2.2, glow) * size.x
 		if x < size.x - 40.0 and x > cut: Ink.plate(self, PackedVector2Array([Vector2(x, 0), Vector2(minf(x + 40.0, size.x), 0), Vector2(minf(x + 40.0, size.x) - cut, size.y), Vector2(x - cut, size.y)]), Color(1, 1, 1, 0.22))

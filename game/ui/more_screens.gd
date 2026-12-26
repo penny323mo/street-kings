@@ -83,10 +83,11 @@ func _s_chars() -> void:
 	btn(Tx.s("wear.title"), Vector2(x + 320, y + 464), func() -> void: go("wear"), Vector2(200, 50), "", Kit.TEAL).fsize = 21
 
 ## Accessories (CR-059): what the character wears in every match, on the map and in the street.
+func _on_pitch() -> bool: return false     # FbScreens knows
 func _s_wear() -> void:
 	head(Tx.s("wear.title")); var a := area(); if who == "": who = SaveGame.data.last.me
 	var x := a.position.x + 390; var y := a.position.y + 78; var w := Wear.of(who); if not Wear.open(w.col): w.col = 0
-	char_view = CharView.new(Vector2(370, 600)); add(char_view, Vector2(a.position.x + 6, size.y - 612)); char_view.size = Vector2(370, 600); char_view.show_char(who); var ppl := people(); var cw := minf(136.0, (a.end.x - x) / ppl.size())
+	char_view = CharView.new(Vector2(370, 600)); char_view.football = _on_pitch(); add(char_view, Vector2(a.position.x + 6, size.y - 612)); char_view.size = Vector2(370, 600); char_view.show_char(who); var ppl := people(); var cw := minf(136.0, (a.end.x - x) / ppl.size())
 	for i in ppl.size(): var c: Dictionary = ppl[i]; var b := btn(Roster.title(c.id), Vector2(x + i * cw, y), func() -> void: who = c.id; go("wear"), Vector2(cw - 6, 50)); b.fsize = 19; b.on = c.id == who; if b.on: first = b
 	lab(Tx.s("wear.about"), Vector2(x, y + 62), 20); y += 108
 	for k: String in Wear.SLOTS: pick(Tx.s("wear." + k), x, y, Wear.SLOTS[k].map(func(o: String) -> String: return Tx.s("wear." + o)), w[k], func(i: int) -> void: _dress(w, k, i), 470); y += 62

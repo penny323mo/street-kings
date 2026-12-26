@@ -73,7 +73,7 @@ func setup(who_: String, place_: String, spawn := "", progress := {}) -> Explore
 	if not hoops: for n: Node3D in [view.hoop, view.ball, view.ball_shadow]: n.visible = false
 	view.chars[0].rim(_rim(), 0.75); run.happened.connect(func(e: Dictionary) -> void: stage.event(e)); add_child(input); input.enabled = false; input.me = m.players[0]; input.assist = SaveGame.data.settings.assist; input.offset_ms = SaveGame.data.settings.offset_ms
 	for c in view.get_children(): if c is MeshInstance3D and c.scale.x < 0.02: c.visible = false          # the speck that keeps the close-up picture of the matches warm
-	for l: FbLod in view.lods: if l.shade != null: l.shade.mesh = _one(view.chars[0].head.id, l.shade.mesh)
+	for l: FbLod in view.lods: if l.shade != null: l.shade.mesh = _one(view.chars[0].body, l.shade.mesh)
 	_far_hoop()
 	hoop_casts = view.hoop.find_children("*", "MeshInstance3D", true, false).filter(func(m: MeshInstance3D) -> bool: return m.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_ON); if d.fit != "own": view.chars[0].body_mat.set_shader_parameter("kit", Journey.kit(d))          # the outfit he has earned; in a match he wears the kit of his team
 	Peep.keep(self); if peep.read(place): _give_way()
@@ -116,7 +116,7 @@ func _crew() -> void:
 func _gang(sport: String, offer: Dictionary, ids: Array, spots: Array) -> Dictionary:
 	var g := {"sport": sport, "offer": offer, "sim": MatchSim.new(), "men": [], "fine": false, "far": 99.0}; var m: MatchSim = g.sim; m.setup(ids.map(Roster.by_id), [], 5, {"practice": true}); m.owner = -1; m.bstate = MatchSim.B.DEAD
 	for i in m.players.size():
-		var s: Array = spots[i]; var c := CharModel.new().build(ids[i]); c.dress(1); add_child(c)          # the kit of the other side: who waits for a game is seen from afar
+		var s: Array = spots[i]; var c := CharModel.new().build(ids[i], true, sport == "football"); c.dress(1); add_child(c)          # the kit of the other side: who waits for a game is seen from afar
 		c.rim(_rim(), 0.75); var p := m.players[i]; p.pos = Vector2(s[0], s[1]); p.was = p.pos; p.vel = Vector2.ZERO; p.face = s[2]
 		g.men.append({"model": c, "anim": StreetView.Walker.new(c), "p": p, "home": float(s[2]), "late": 0.0, "ink": false}); street.add_round(s[0], s[1], 0.34); _lighten(c); thin.add(Thin.body(c))
 	g.blob = _patches(spots); return g
@@ -137,7 +137,7 @@ func gang(sport: String) -> Dictionary:
 ## Fewer triangles for whoever is far from the camera and a coarse figure for his shadow. Football brings them; without football he is drawn as in a match and the three get their lines and shadows only close by.
 func _lighten(m: CharModel) -> void:
 	if not ResourceLoader.exists(LOD): return
-	var l: RefCounted = (load(LOD) as GDScript).new(m); if l.light != null: lods.append([l, m, l.shade.mesh]); l.shade.mesh = _one(m.head.id, l.shade.mesh)
+	var l: RefCounted = (load(LOD) as GDScript).new(m); if l.light != null: lods.append([l, m, l.shade.mesh]); l.shade.mesh = _one(m.body, l.shade.mesh)
 ## Who waits always has the lighter body: its head has every triangle of the full one, and it is the head one looks at. At the far end of the street the figure of the shadow is enough and needs no shadow. He himself is served by MatchView.
 func _light(l: RefCounted, m: CharModel, small: Mesh) -> void:
 	var tiny := view.cam.position.distance_to(m.position + Vector3.UP) > TINY; l.step(99.0); (l.shade as MeshInstance3D).visible = not tiny

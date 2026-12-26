@@ -20,8 +20,8 @@ func _s_clutch() -> void:
 	first = btn(Tx.s("clutch.start"), Vector2(a.end.x - 300, a.end.y - 78), _clutch.bind(clu, step), Vector2(300, 76), "", Kit.TEAL); first.fsize = 32
 ## The score and the time it begins with, in words: always what the match is given.
 static func state(d: Dictionary) -> String:
-	var s: Array = d.start.score; return Tx.s("clutch.over" if d.start.get("golden", false) else "clutch.at", [s[0], s[1], int(d.secs)])
-static func whole(d: Dictionary) -> String: return Tx.s("clutch.ball1" if int(d.start.first) == 1 else "clutch.ball0", [state(d)])
+	var s: Array = d.start.score; var v := [s[0], s[1], int(d.secs)]; return Tx.s("clutch.over", v) if d.start.get("golden", false) else Tx.s("clutch.at", v)
+static func whole(d: Dictionary) -> String: return Tx.s("clutch.ball1", [state(d)]) if int(d.start.first) == 1 else Tx.s("clutch.ball0", [state(d)])
 func _clutch(id: String, step: int) -> void:
 	var court: String = SaveGame.data.last.court; if not Career.court_open(court): court = "macau"
 	clu = id; clu_step = step; SaveGame.store(); main.start_match(Clutch.cfg(id, SaveGame.data.last.me, step, court))

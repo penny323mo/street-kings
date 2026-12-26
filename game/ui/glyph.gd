@@ -28,7 +28,7 @@ static func draw(c: CanvasItem, k: String, o: Vector2, r: float, col: Color, bac
 			for x: float in [-0.9, 0.0, 0.9]: Ink.tri(c, o + Vector2(x, -0.62 if x != 0.0 else -0.85) * r, o + Vector2(clampf(x - 0.5, -0.75, 0.4), 0.45) * r, o + Vector2(clampf(x + 0.5, -0.4, 0.75), 0.45) * r, col)
 			Ink.box(c, Rect2(o + Vector2(-0.75, 0.4) * r, Vector2(1.5, 0.36) * r), col)
 		"clock": Ink.ring(c, o + Vector2(0, 0.08) * r, r * 0.78, 0.2 * r, col); Ink.box(c, Rect2(o + Vector2(-0.24, -1.0) * r, Vector2(0.48, 0.2) * r), col); bar(c, o + Vector2(0, 0.12) * r, o + Vector2(0, -0.4) * r, 0.18 * r, col); bar(c, o + Vector2(0, 0.08) * r, o + Vector2(0.36, 0.26) * r, 0.18 * r, col)
-		"target": Ink.ring(c, o, r * 0.84, 0.19 * r, col); Ink.ring(c, o, r * 0.46, 0.17 * r, col); Ink.disc(c, o, r * 0.2, col)
+		"rings": Ink.ring(c, o, r * 0.84, 0.19 * r, col); Ink.ring(c, o, r * 0.46, 0.17 * r, col); Ink.disc(c, o, r * 0.2, col)
 		"cup": Ink.plate(c, PackedVector2Array([o + Vector2(-0.6, -0.85) * r, o + Vector2(0.6, -0.85) * r, o + Vector2(0.28, 0.2) * r, o + Vector2(-0.28, 0.2) * r]), col); Ink.ring(c, o + Vector2(-0.6, -0.5) * r, r * 0.3, 0.14 * r, col); Ink.ring(c, o + Vector2(0.6, -0.5) * r, r * 0.3, 0.14 * r, col); bar(c, o + Vector2(0, 0.1) * r, o + Vector2(0, 0.7) * r, 0.2 * r, col); Ink.box(c, Rect2(o + Vector2(-0.5, 0.62) * r, Vector2(1.0, 0.26) * r), col)
 		"bolt": Ink.tri(c, o + Vector2(0.3, -1.0) * r, o + Vector2(-0.6, 0.18) * r, o + Vector2(0.12, 0.18) * r, col); Ink.tri(c, o + Vector2(-0.3, 1.0) * r, o + Vector2(0.6, -0.18) * r, o + Vector2(-0.12, -0.18) * r, col)
 		"versus": arrow(c, o, r, Vector2(-0.95, -0.36), Vector2(0.6, -0.36), col); arrow(c, o, r, Vector2(0.95, 0.4), Vector2(-0.6, 0.4), col)

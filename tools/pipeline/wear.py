@@ -82,10 +82,12 @@ def limb(bd, chain, a, b, rings, thick, top, keep, n):
 def zones(bd):
     """Close-fitting sleeves are not a mesh of their own: the shader paints them on the skin, so nothing can come through in any pose. For that every vertex of the body gets its place along the limb:
     x = arm (0 shoulder, 1 elbow, 2 wrist), y = leg (0 hip, 1 knee, 2 ankle); the left side is negative, everything else is 0."""
-    h, V, F, T = bd; bn = h['bones']; dom = F.argmax(1); o = np.zeros((h['surfaces'][0]['nv'], 2), np.float32)
+    h, V, F, T = bd; bn = h['bones']; n = h['surfaces'][0]['nv']; return along(bn, {b: bones(h, b)[0] for b in bn}, V[:n], F[:n])
+def along(bn, at, V, F):
+    dom = F.argmax(1); o = np.zeros((len(V), 2), np.float32)
     for c, chain in enumerate((('uarm', 'farm', 'hand'), ('thigh', 'shin', 'foot'))):
         for s, sg in (('L', -1), ('R', 1)):
-            J = bones(h, *[x + s for x in chain]); e0, e1 = J[1] - J[0], J[2] - J[1]; k = np.where(np.isin(dom[:len(o)], [bn.index(x) for x in bn if x.endswith(s) and x[:-1] in chain]))[0]
+            J = [np.asarray(at[x + s]) for x in chain]; e0, e1 = J[1] - J[0], J[2] - J[1]; k = np.where(np.isin(dom[:len(o)], [bn.index(x) for x in bn if x.endswith(s) and x[:-1] in chain]))[0]
             q0 = ((V[k] - J[0]) * e0).sum(1) / (e0 @ e0); q1 = 1 + ((V[k] - J[1]) * e1).sum(1) / (e1 @ e1); o[k, c] = sg * np.maximum(np.where(q0 < 1, q0, np.maximum(q1, 1)), 0)
     return o
 
