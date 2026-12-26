@@ -17,7 +17,11 @@ func _ready() -> void: mouse_filter = MOUSE_FILTER_IGNORE; _fit(); get_viewport(
 func _fit() -> void: size = get_viewport_rect().size
 func bind(r: FbRunner, v: FbView) -> void: run = r; view = v; r.happened.connect(_on)
 func follow(d: FbDrill) -> void: drill = d; d.judged.connect(func(good: bool, why: String) -> void: if why != "goal": pop(FbText.s("dr." + why), "", Kit.TEAL if good else Kit.RED, false, 1.0))
-var bare := false                          # a goal is shown again: only the score and whose goal it was (CR-060)
+var bare := false:                         # a goal is shown again: only the score and whose goal it was (CR-060), and that beside the man, not over his legs. With the kick-off it is gone (CR-086)
+	set(v):
+		if bare and not v: pops = pops.filter(func(p: Dictionary) -> bool: return not p.get("goal", false))
+		bare = v
+var banner := Rect2()                       # where it was drawn last, for tests
 func pop(text: String, sub := "", col := Kit.MIST, big := false, dur := 1.3) -> void:
 	pops.append({"t": 0.0, "d": dur, "text": text, "sub": sub, "col": col, "big": big}); if pops.size() > 3: pops.pop_front()
 func _who(i: int) -> String: return Roster.title(run.sim.players[i].data.id) if i >= 0 else ""
@@ -26,7 +30,7 @@ func _on(e: Dictionary) -> void:
 	match e.type as String:
 		"GOAL":
 			bump[e.team] = 1.0; var own: bool = e.get("own", false); var a: int = e.get("assist", -1)
-			pop(FbText.s("goal.own" if own else "goal"), FbText.s("assist", [_who(id), _who(a)]) if a >= 0 and not own else _who(id), Kit.TEAM[e.team], true, 2.4)
+			pop(FbText.s("goal.own" if own else "goal"), FbText.s("assist", [_who(id), _who(a)]) if a >= 0 and not own else _who(id), Kit.TEAM[e.team], true, 2.8); pops[-1]["goal"] = true
 		"KICKOFF": pop(FbText.s("kickoff"), "", Kit.GOLD, false, 0.9)
 		"NUTMEG": pop(FbText.s("nutmeg"), _who(id), Kit.GOLD)
 		"POST": pop(FbText.s("post"), "", Kit.ORANGE)
@@ -93,9 +97,10 @@ func _lost() -> void:
 	var k := minf(box.size.x * 0.5 / maxf(absf(d.x), 0.001), box.size.y * 0.5 / maxf(absf(d.y), 0.001)); var p := box.get_center() + d * k; var n := d.orthogonal()
 	Ink.disc(self, p - d * 6.0, 23.0, Color(Kit.INK, 0.8)); Ink.tri(self, p + d * 15.0, p - d * 12.0 + n * 14.0, p - d * 12.0 - n * 14.0, Kit.GOLD)
 func _pops() -> void:
-	var y := size.y * (0.25 if not bare else 0.80)          # below the man who cheers, not over his face
+	var y := size.y * (0.25 if not bare else 0.80); banner = Rect2()
 	for p: Dictionary in pops:
-		var a := clampf(p.t * 9.0, 0.0, 1.0) * clampf((p.d - p.t) * 5.0, 0.0, 1.0); var z := int((64 if p.big else 30) * (1.0 + 0.35 * maxf(0.0, 1.0 - p.t * 8.0))); var w := Kit.width(p.text, z) + z * 1.5; var h := z * 1.28; var c := Vector2(size.x * 0.5 + (1.0 - a) * 40, y)
+		var a := clampf(p.t * 9.0, 0.0, 1.0) * clampf((p.d - p.t) * 5.0, 0.0, 1.0); var z := int((64 if p.big else 30) * (1.0 + 0.35 * maxf(0.0, 1.0 - p.t * 8.0))); var w := Kit.width(p.text, z) + z * 1.5; var h := z * 1.28; var c := Vector2(size.x * 0.5 + (1.0 - a) * 40, y); if bare: c.x = Kit.safe(self).position.x + size.x * 0.03 + maxf(w, Kit.width(p.sub, 22) + 44) * 0.5
+		if p.get("goal", false): banner = Rect2(c.x - w / 2, c.y - h / 2, w, h)
 		Kit.panel(self, Rect2(c.x - w / 2, c.y - h / 2, w, h), Color(p.col if p.big else Kit.INK, 0.94 * a), 0.3); if not p.big: Kit.panel(self, Rect2(c.x - w / 2, c.y + h / 2 - 5, w * 0.96, 5), Color(p.col, a), 0.3)
 		Kit.text(self, p.text, c, z, Color(Color.WHITE, a), null, 1, 10 if p.big else 0, Color(Kit.INK, a))
 		if p.sub != "": var sw := Kit.width(p.sub, 22) + 44; var r := Rect2(c.x - sw / 2, c.y + h / 2 + 3, sw, 33); Kit.panel(self, r, Color(Kit.INK, 0.88 * a), 0.3); Kit.text(self, p.sub, r.get_center(), 22, Color(Kit.MIST, a))
