@@ -3,6 +3,7 @@ extends SceneTree
 ## godot --path game --rendering-method gl_compatibility --resolution 320x180 -s ../tests/fb_through.gd
 ##   H1 a wall between ball and camera: the ball is seen through it      H2 the wall behind the ball: the ball has its own colours, no pale disc
 ##   H3 near the camera (a goal shown again) the wall hides it           H4 in the free roam the wall hides it from any distance
+##   H5 in the sun it is as bright as the ball of the free roam, near and far: it does not stand in its own shadow
 var bad := 0
 func ok(c: bool, n: String, s: String) -> void: print("%s %s  %s" % ["PASS" if c else "FAIL", n, s]); bad += int(not c)
 func _initialize() -> void: _go.call_deferred()
@@ -20,4 +21,15 @@ func _go() -> void:
 		if row[0] == "H2": ok(seen and pale < want * 0.95, "H2 before the wall it is the ball itself", "%d pale pixels, its disc would be %d" % [pale, want])
 		else: ok(seen == row[4], "%s %s" % [row[0], "seen through the wall" if row[4] else "hidden by the wall"], "%.0f m away%s: %d pale pixels of %d, wall %d" % [d, "" if row[3] else ", free roam", pale, want, pink])
 		ball.free()
+	# the sun behind the camera, with shadows
+	wall.visible = false; sun.shadow_enabled = true; sun.directional_shadow_max_distance = 40.0; sun.rotation = Vector3(-0.5, 0.4, 0)
+	for d: float in [4.0, 14.0]:
+		var bright := []
+		for game: bool in [false, true]:
+			var ball := FbBallView.new(); if game: ball.for_match()
+			ball.skin("classic"); vp.add_child(ball); ball.position = Vector3(0, 0.11, 0); cam.position = Vector3(0, 0.11, d); for i in 6: await process_frame
+			await RenderingServer.frame_post_draw
+			var img := vp.get_texture().get_image(); var n := 0; for y in 240: for x in 240: var c := img.get_pixel(x, y); n += int(c.r > 0.93 and c.g > 0.90)
+			var r := FbBallView.size_at(d) if game else FbPitch.R; bright.append(100.0 * n / (PI * pow(r / (d * tan(deg_to_rad(3.0))) * 120.0, 2.0))); ball.free()
+		ok(bright[1] > bright[0] * 0.8 and bright[0] > 5.0, "H5 not in its own shadow", "%.0f m away: %.0f %% of it bright white, in the free roam %.0f %%" % [d, bright[1], bright[0]])
 	print("fb_through: %d failed" % bad); quit(1 if bad else 0)

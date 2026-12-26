@@ -12,7 +12,7 @@ uniform vec2 from_to = vec2(7.0, 12.0);
 uniform float radius = 0.11;
 varying vec3 p;
 void vertex() {
-	p = VERTEX; float k = mix(1.0, grow, smoothstep(from_to.x, from_to.y, length(MODELVIEW_MATRIX[3].xyz)));
+	p = VERTEX; float k = IN_SHADOW_PASS ? 1.0 : mix(1.0, grow, smoothstep(from_to.x, from_to.y, length(MODELVIEW_MATRIX[3].xyz)));          // for the sun it always has its true size: it would be far from it and stand in its own shadow
 	VERTEX = VERTEX * k + transpose(mat3(MODEL_MATRIX)) * vec3(0.0, radius * (k - 1.0), 0.0);
 }
 const float A = 0.525731, B = 0.850651;                    // corners of an icosahedron: the twelve pentagons
