@@ -78,6 +78,9 @@ var focus := -1                          # player in close-up while a signature 
 var aura_t := 0.0
 const FOV := 42.0
 var orbit := -1.0                        # >= 0 shows the winner
+var parties := false                     # the winners come together before the camera (CR-132); the application says so
+var party: Party
+var last_by := -1                        # who has decided the match with a basket
 var thumb := 0.0                         # where the buttons are: 1 right, -1 left, 0 none on the screen
 var orbit_in := -1.0                     # that long until it does: a winning basket is seen first
 var ball_rot := Basis.IDENTITY
@@ -139,7 +142,7 @@ func _event(e: Dictionary) -> void:
 		"CATCH": if e.get("st", "") == "oop": lean_in(0.7); run.hold = maxi(run.hold, 3)          # a breath before the slam
 		"STEAL": shake = maxf(shake, 0.04); run.hold = maxi(run.hold, 2)
 		"BASKET":
-			var team: int = e.team; hoop.light(Kit.TEAL if team == 0 else Kit.RED)
+			var team: int = e.team; last_by = e.who if Replay.decisive(e, run.sim) else -1; hoop.light(Kit.TEAL if team == 0 else Kit.RED)
 			if not e.has("loose"):
 				var v := run.sim.ball.vel; var lay: bool = e.kind == PlayerSim.Act.LAYUP; hoop.splash("layup" if lay else (("three" if Hype.is_three(e) else "swish") if e.swish else "rim"), Vector3(v.x, 0, v.z) * 0.35)
 				lean_in(0.4 if lay else 0.6); show_close("dunk" if e.kind == PlayerSim.Act.DUNK else "layup" if lay else (("three" if Hype.is_three(e) else "swish") if e.swish else "rim"), e.who); anims[e.who].rejoice()
@@ -178,7 +181,9 @@ func _process(dt: float) -> void:
 	if sim.owner >= 0 and sim.bstate != MatchSim.B.DRIBBLE: var gone := run.pos_of(sim.owner, a) - chars[sim.owner].position; need = (anims[sim.owner].joints.beside(bp - gone) + gone - bp).limit_length(0.14)
 	tuck = tuck.lerp(need, 1.0 - exp(-dt * (90.0 if need.length() > tuck.length() else 14.0))); bp += tuck          # out at once, back slowly: the arms go with the ball
 	_who_waits(sim, bp, dt)
+	if party: party.step(self, dt)
 	for i in chars.size():
+		if party and i in party.men: continue
 		var p := sim.players[i]; var at := run.pos_of(i, a); var f := run.face_of(i, a); var an := anims[i]
 		chars[i].position = at; chars[i].rotation.y = f
 		if calm[i] or an.behind > 0.0 or an.newer.size():
@@ -187,7 +192,7 @@ func _process(dt: float) -> void:
 			at = chars[i].position          # the ring is under him where he is drawn
 		else: an.update(sim, p, at, f, bp, a, dt)
 		rings[i].position = Vector3(at.x, 0.012, at.z); rings[i].scale = Vector3.ONE * clampf(1.0 - at.y * 0.45, 0.4, 1.0)
-	Animator.make_room(anims, sim.players, dt)
+	if party == null: Animator.make_room(anims, sim.players, dt)
 	marks.begin()
 	for i in ringed(): marks.put(FbMarks.K.TEAM, chars[i].position, 0.48, Color(FbMarks.TEAM_COL[0], 0.85 * rings[i].scale.x), 0.0, 0.0, FbMarks.EDGE[0])
 	marks.end()
@@ -268,14 +273,15 @@ func _camera(bp: Vector3, dt: float) -> void:
 	var sim := run.sim
 	shake *= exp(-dt * 6.0); if run.hold <= 0: punch_t += dt
 	if run.hold <= 0: focus = -1
-	for i in chars.size(): chars[i].visible = focus < 0 or i == focus or not cine.is_empty()          # nobody stands in front of the face
+	for i in chars.size(): chars[i].visible = (focus < 0 or i == focus or not cine.is_empty()) and (party == null or party.seen(self, i))          # nobody stands in front of the face
 	var lean := punch * smoothstep(-0.02, 0.10, punch_t) * (1.0 - smoothstep(0.62, 1.05, punch_t)) * clampf(shake_scale, 0.0, 1.0) if cine.is_empty() and orbit < 0.0 else 0.0
 	cam.fov = lerpf(cam.fov, FOV - 18.0 * lean, 1.0 - exp(-dt * 30.0))
-	if orbit_in >= 0.0: orbit_in -= dt; if orbit_in < 0.0: orbit = 0.0
+	if orbit_in >= 0.0: orbit_in -= dt; if orbit_in < 0.0: orbit = 0.0; if parties and not sim.contest and sim.phase == MatchSim.Phase.OVER: party = Party.new(); add_child(party); party.begin(self, Party.hero(sim, last_by))
 	if not cine.is_empty():                                  # low replay camera that swings around the play
 		cine_t += dt; var line := Replay.camera(chars[cine.who].position, bp, cine.get("side", [0.95 if int(cine.tick) % 2 else -0.95, 0.0])[0], cine_t, cine.get("side", [0.0, 0.0])[1]); var at: Vector3 = line[0]; var lk: Vector3 = line[1]
 		if cine_t <= dt * 1.5: cam_pos = at; cam_look = lk
 		cam_pos = cam_pos.lerp(at, 1.0 - exp(-dt * 4.0)); cam_look = cam_look.lerp(lk, 1.0 - exp(-dt * 7.0))
+	elif party: orbit += dt; var z := cam.get_viewport().get_visible_rect().size if cam.is_inside_tree() else Vector2(1280, 720); party.camera(self, z.x / maxf(z.y, 1.0))
 	elif orbit >= 0.0:
 		orbit += dt
 		var c := Vector3.ZERO; var k := 0

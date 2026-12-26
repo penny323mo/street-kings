@@ -25,7 +25,7 @@ func setup(c: Dictionary, snd: Sound) -> void:
 	for i: String in c.away: lv.append(int(c.level))
 	var o := {"human": int(c.get("human", 0)), "time": float(c.get("time", 180.0)), "target": int(c.get("target", 5)), "free": c.get("kind", "") == "drill"}; o.merge(c.get("start", {}))          # a match taken over half way (CR-083)
 	add_child(run); run.start(c.home.map(FbCareer.rated), c.away.map(Roster.by_id), lv, int(c.get("seed", randi())), o)
-	stage.build(c.get("pitch", "areia")); add_child(stage); stage.party = S.fx; add_child(view); view.setup(run); view.shake_scale = S.shake; view.fx.on = S.fx; view.moments.heard = _hear
+	stage.build(c.get("pitch", "areia")); add_child(stage); stage.party = S.fx; add_child(view); view.setup(run); _cheers(); view.shake_scale = S.shake; view.fx.on = S.fx; view.moments.heard = _hear
 	var layer := CanvasLayer.new(); layer.layer = 0; add_child(layer); layer.add_child(hud); layer.add_child(touch); add_child(input)
 	hud.bind(run, view); hud.names = [FbText.s("us"), FbText.s("them")]; hud.target = int(c.get("target", 5)); hud.pause_pressed.connect(func() -> void: pause_pressed.emit())
 	for p in run.sim.players: Faces.of(p.data.id, p.team == 1)          # taken before the kick-off, not when somebody scores (CR-130)
@@ -76,6 +76,10 @@ func _teach(dt: float) -> void:
 	var s := run.sim; var p := s.players[run.human]; var role := FbInput.role(s, p.id); hud.device = "touch" if touch.visible else input.device;
 	tips.step(dt / maxf(Engine.time_scale, 0.05), role, FbInput.best(s, p.id), s.live() and not bare)
 
+## My side cheers as I have chosen for them, the others as they always do (CR-131).
+func _cheers() -> void:
+	if run.human < 0: return
+	for p in run.sim.players: if p.team == 0: view.anims[p.id].style = Cheers.of(p.data.id)
 func result() -> Dictionary:
 	var aim := FbGoals.next(); var s := run.sim; var r := {"cfg": cfg, "lines": [], "score": s.score.duplicate(), "won": s.winner == 0, "mvp": s.mvp, "kept": s.kept.duplicate(), "gold": s.over_reason == "golden", "ids": [], "teams": [], "stats": []}
 	for p in s.players: r.ids.append(p.data.id); r.teams.append(p.team); r.stats.append(p.stats.duplicate())

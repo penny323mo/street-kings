@@ -4,6 +4,9 @@ extends RefCounted
 ## RUN, chest and arms over the run, again and again until he stops; STAND, the whole body, once, about 1.2 s.
 ## A row of RUN: [s, CHEST turn, pitch, roll on top of the run, ARM right: out, forward, elbow, turn of the upper arm (+ the forearm goes up when the arm is held out, - across the belly when it hangs), ARM left: the same], rad. The last row is the first one again.
 ## A row of STAND: as in FbMoves, and at the end the turn of the right and of the left upper arm; two more, if they are there, in both kinds: turn of the forearm, bend of the wrist. leave: s at which the right and the left foot go up; turns: may be shown in the mirror, so that he can turn either way.
+const ALL := ["lok", "mika", "rocco", "imani", "chiu", "bao"]          # every cheer goes by the name of the one who made it up
+## Whose cheer he does if nobody has chosen another one: the player's own character has that of the one he looks like (CR-131).
+static func own(id: String) -> String: return MyPlayer.look() if id == MyPlayer.ID else id
 const RUN := {
 	"lok": [          # arms out like wings, he leans from one side to the other
 		[0.00, 0.0, 0.06, 0.26, 1.62, 0.10, 0.10, 0.0, 1.30, 0.10, 0.10, 0.0],

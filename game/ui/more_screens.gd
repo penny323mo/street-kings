@@ -104,9 +104,23 @@ func _s_chars() -> void:
 	var open := Career.BALLS.filter(func(b: Dictionary) -> bool: return Career.stars() >= b.need); var ids := open.map(func(b: Dictionary) -> String: return b.id)
 	pick(Tx.s("chars.ball"), x, y + 464, open.map(func(b: Dictionary) -> String: return Tx.s("ball." + b.id)), maxi(ids.find(SaveGame.data.settings.ball), 0), func(i: int) -> void: SaveGame.data.settings.ball = ids[i]; main.view.ball_skin(ids[i]); SaveGame.store(), 300)
 	btn(Tx.s("wear.title"), Vector2(x + 320, y + 464), func() -> void: go("wear"), Vector2(200, 50), "", Kit.TEAL).fsize = 21
+	btn(Tx.s("cheer.title"), Vector2(x + 530, y + 464), go.bind("cheers"), Vector2(200, 50), "", Kit.TEAL).fsize = 21
 
 ## Accessories (CR-059): what the character wears in every match, on the map and in the street.
 func _on_pitch() -> bool: return false     # FbScreens knows
+## What each of them does after a goal and after a win (CR-131). One that is not learnt yet can be looked at, not chosen.
+func _s_cheers() -> void:
+	head(Tx.s("cheer.title")); var a := area(); if who == "": who = SaveGame.data.last.me
+	var x := a.position.x + 390; var y := a.position.y + 78; var w := minf(a.end.x - x, 820.0); var v := FbCheerView.new(Vector2(370, 600)); v.football = _on_pitch(); v.style = Cheers.of(who); char_view = v; add(v, Vector2(a.position.x + 6, size.y - 612)); v.size = Vector2(370, 600); v.show_char(who)
+	var ppl := people(); var cw := minf(136.0, w / ppl.size())
+	for i in ppl.size(): var c: Dictionary = ppl[i]; var b := btn(Roster.title(c.id), Vector2(x + i * cw, y), func() -> void: who = c.id; go("cheers"), Vector2(cw - 6, 50)); b.face = c.id; b.fsize = 19; b.on = c.id == who; if b.on: first = b
+	lab(Tx.s("cheer.about"), Vector2(x, y + 62), 19, Kit.MIST, null, w); y += 136; var row: Array[SlantButton] = []
+	for i in FbCheer.ALL.size():
+		var c: String = FbCheer.ALL[i]; var ok := Cheers.knows(who, c); var note := Tx.s("cheer.mine") if c == FbCheer.own(who) else (Tx.s("cheer.from", [Roster.title(c)]) if ok else Tx.s("cheer.beat", [Roster.title(c)]))
+		var b := btn(Tx.s("cheer." + c), Vector2(x + (i % 2) * w / 2.0, y + (i / 2) * 96), func() -> void: _cheer(v, row, i), Vector2(w / 2.0 - 8, 86), note); b.face = c; b.them = not ok; b.fsize = 25; b.on = c == v.style; row.append(b)
+func _cheer(v: FbCheerView, row: Array[SlantButton], i: int) -> void:
+	v.show_cheer(FbCheer.ALL[i]); if not Cheers.choose(who, FbCheer.ALL[i]): toast(row[i].sub); return
+	for o in row: o.on = o == row[i]; o.queue_redraw()
 func _s_wear() -> void:
 	head(Tx.s("wear.title")); var a := area(); if who == "": who = SaveGame.data.last.me
 	var x := a.position.x + 390; var y := a.position.y + 78; var w := Wear.of(who); if not Wear.open(w.col): w.col = 0

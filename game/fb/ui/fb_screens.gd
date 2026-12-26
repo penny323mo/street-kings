@@ -122,6 +122,7 @@ func _s_fb_chars() -> void:
 		var g: String = FbCareer.GROW[i]; var up := int(s.up.get(g, 0)); var b := _ability(AbilityButton.of(FbText.s("grow." + g), d.fb[g], up, s.points, _fb_train.bind(i, g)), Vector2(x + (i % 3) * 272, y + (i / 3) * 66), Vector2(264, 58)); if i == fb_sel: first = b; b.fresh = float(trained); trained = false
 	btn(Tx.s("chars.reset"), Vector2(x, y + 276), func() -> void: FbCareer.reset(who); go("fb_chars"), Vector2(200, 50)).fsize = 19
 	btn(Tx.s("wear.title"), Vector2(x + 272, y + 276), func() -> void: from_fb = true; go("wear"), Vector2(200, 50), "", Kit.TEAL).fsize = 21          # accessories, the same ones as in basketball (CR-059)
+	btn(Tx.s("cheer.title"), Vector2(x + 544, y + 276), func() -> void: from_fb = true; go("cheers"), Vector2(200, 50), "", Kit.TEAL).fsize = 21          # and the cheers (CR-131)
 func _fb_train(i: int, key: String) -> void:
 	fb_sel = i; var s := FbCareer.sheet(who)
 	if FbCareer.train(who, key): trained = true; main.sound.play("perfect", 0.5); go("fb_chars")
@@ -197,5 +198,5 @@ func back() -> void:
 		"fb_clip": main.sound.play("ui_back", 0.6); _reel(ctx.r, 99)
 		"fb_league", "fb_setup", "fb_chars", "fb_feats", "fb_records", "fb_train", "fb_duel", "fb_called": main.sound.play("ui_back", 0.6); SaveGame.store(); go("fb_hub")
 		"fb_hub": main.sound.play("ui_back", 0.6); go("title")
-		"wear" when from_fb: from_fb = false; main.sound.play("ui_back", 0.6); go("fb_chars")
+		"wear", "cheers" when from_fb: from_fb = false; main.sound.play("ui_back", 0.6); go("fb_chars")
 		_: super()

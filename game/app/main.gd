@@ -73,7 +73,7 @@ func _build(home: Array, away: Array, levels: Array, seed_: int, opts: Dictionar
 	run = MatchRunner.new(); world.add_child(run)
 	if show_rec: run.start_replay(show_rec, opts.from, opts.to)
 	else: run.start(home, away, levels, seed_, opts)
-	stage = Stage.new().build(court); world.add_child(stage); view = MatchView.new(); world.add_child(view); view.setup(run); view.ball_skin(SaveGame.data.settings.ball); view.shake_scale = SaveGame.data.settings.shake; view.fx.on = SaveGame.data.settings.fx; stage.party = SaveGame.data.settings.fx
+	stage = Stage.new().build(court); world.add_child(stage); view = MatchView.new(); view.parties = not demo; world.add_child(view); view.setup(run); view.ball_skin(SaveGame.data.settings.ball); view.shake_scale = SaveGame.data.settings.shake; view.fx.on = SaveGame.data.settings.fx; stage.party = SaveGame.data.settings.fx
 	run.human_input = input.fill; run.happened.connect(_on)
 
 ## The map of Macau: the character walks from court to court and starts his matches there.
