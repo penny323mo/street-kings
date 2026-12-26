@@ -121,3 +121,4 @@ R1 原文保存在 commit `736e7ed`。以下同樣全部 **PROPOSED**。
 | CR-109 | [足球的提示放在記分牌旁邊](CR-109-LESSON-BESIDE-THE-SCOREBOARD.md)（狀態：已實作，1.1.0-alpha.28） | 足球比賽畫面 | 放在畫面下方：會遮住搖桿和近邊球員 | 無 | `tests/fb_tips.gd` |
 | CR-110 | [傳球被截走，就不再跳起接](CR-110-NO-JUMP-FOR-A-LOST-PASS.md)（狀態：已實作，1.1.0-alpha.28） | 籃球規則（空中接力） | 只改動作不改規則：人仍然會離開防守位置 | 無 | `tests/plays.gd` |
 | CR-111 | [死波時，按鈕顯示下一步](CR-111-BUTTONS-SAY-WHAT-COMES-NEXT.md)（狀態：已實作，1.1.0-alpha.28） | 兩種運動的觸控按鈕 | 死波時隱藏按鈕：開球前不能先準備 | 無 | `tests/advice.gd` |
+| CR-112 | [出發之前就看見可以去哪裏](CR-112-WHERE-ONE-CAN-GO.md)（狀態：已實作，1.1.0-alpha.28） | 自由模式的入口 | 直接進入地圖：不能選角色 | 無，用現有照片 | `tests/world_flow.gd` |

@@ -47,7 +47,7 @@ static func lines(say: String, room: float) -> Array:
 	if Kit.width(say, 22) <= room: return [say]
 	var best := [say]; var least := INF
 	for i in range(1, say.length()):
-		var stop := say[i - 1] in "，：,:"; if not stop and say[i] != " ": continue
+		var stop := say[i - 1] in Tx.s("tip.stops"); if not stop and say[i] != " ": continue
 		var two := [say.left(i).strip_edges(), say.substr(i).strip_edges()]; var w := maxf(Kit.width(two[0], 17), Kit.width(two[1], 17)); if two[1] == "": continue
 		if w > room: w += 1000.0
 		elif stop: w -= 500.0

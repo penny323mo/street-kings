@@ -22,15 +22,22 @@ func win(yes := true) -> void:
 	ok(not main.demo and main.run != null and main.run.sim.human_id == 0, "a match is running"); var s := main.run.sim
 	s.score = [15, 6] if yes else [4, 11]; s.clock = 0.01; main.run.human = -1; var n := 0
 	while s.phase != MatchSim.Phase.OVER and n < 4000: main.run.tick(); n += 1
-	main.run.tick(); ok(s.phase == MatchSim.Phase.OVER and (s.winner == 0) == yes, "it ends as set up", "%s %d" % [s.score, s.winner]); main.over_t = 3.3; await frames()
+	main.run.tick(); ok(s.phase == MatchSim.Phase.OVER and (s.winner == 0) == yes, "it ends as set up", "%s %d" % [s.score, s.winner]); main.over_t = 3.3; Kit.spy = drawn; drawn.clear(); await frames()
 	if main.screens.current == "clip": main.end_highlights(); await frames()
-	ok(main.screens.current == "results", "results appear", main.screens.current)
+	ok(main.screens.current == "results", "results appear", main.screens.current); await frames(4); Kit.spy = null
+var drawn := []                              # what the page of the results has really drawn: its lines are no labels any more
 func texts() -> String:
-	var o := []; for c in main.screens.box.find_children("*", "Label", true, false): o.append(c.text)
+	var o := drawn.map(func(t: Dictionary) -> String: return t.s) if main.screens.current == "results" else []; for c in main.screens.box.find_children("*", "Label", true, false): o.append(c.text)
 	return "\n".join(o)
+## The pictures of the places on the first page (CR-112): as many as can be played, and what is open is that character's own.
+func wall(open: int, crowned: int, why: String) -> void:
+	var all := main.screens.find_children("*", "PlaceStrip", true, false).filter(func(n: Node) -> bool: return not n.is_queued_for_deletion()); ok(all.size() == 1, "W4 one wall of pictures: " + why, str(all.size())); if all.is_empty(): return
+	var s: PlaceStrip = all[0]; var ids := PlaceStrip.places(); var have := ids.filter(func(i: String) -> bool: return Journey.is_open(s.d, i)).size()
+	ok(ids.size() == Places.ids().filter(func(i: String) -> bool: return Places.built(i, "basketball") or Places.built(i, "football")).size() and ids.all(func(i: String) -> bool: return PlaceStrip.shot(i) in PlaceCard.ORDER), "W4 every place one can play at has its picture", str(ids.map(PlaceStrip.shot)))
+	ok(have == open and Journey.crowns(s.d) == crowned and "%d/%d" % [open, ids.size()] in texts(), "W4 " + why, "%d open, %d crowns" % [have, Journey.crowns(s.d)]); ok(s.mouse_filter == Control.MOUSE_FILTER_IGNORE and s.cell(ids.size() - 1).end.y <= s.size.y + 1.0, "W4 it is only to be looked at")
 func _go() -> void:
 	main = Main.new(); root.add_child(main); await frames(); SaveGame.data.flags.tutorial = true; main.screens.go("menu"); await frames()
-	await press("澳門街場"); ok(main.screens.current == "world", "W1 the choice of character"); await press("橘 美嘉"); await press("出發")
+	await press("澳門街場"); ok(main.screens.current == "world", "W1 the choice of character"); await press("橘 美嘉"); wall(1, 0, "a new player has one place"); await press("出發")
 	ok(main.map != null and main.map.who == "mika" and main.screens.current == "none" and not main.demo, "W1 the map is on the screen"); ok(main.run == null and not main.touch.visible and not main.hud.visible, "W1 and nothing of a match")
 	main._page_hidden([]); main.pause(); ok(not main.paused, "W1 the map does not pause")
 	ok(_find(main.map, "四處走走") != null, "W1 there is a street to walk in"); await press("開波：籃球", main.map)
@@ -39,7 +46,7 @@ func _go() -> void:
 	var j: Dictionary = SaveGame.data.world.by.mika; ok(Journey.rep(j, "tapseac") >= 20, "W1 a win brings reputation", str(j.rep)); ok("塔石球場" in texts() and "松山天台" in texts(), "W1 the result tells it and names the new place", texts()); await press("返回地圖"); ok(main.map != null, "W1 back to the map"); ok(Journey.is_open(j, "guia"), "W1 the roof is open")
 	await press("開波：籃球", main.map); await win(false); ok(Journey.rep(j, "tapseac") > 20, "W1 a defeat brings a little", str(j.rep)); await press("再打一場" if _find(main.screens, "返回地圖") == null else "返回地圖")
 	await press("開波：籃球", main.map); await win(); await press("返回地圖"); ok(Journey.king_ready(j, "tapseac", "basketball"), "W1 the king accepts", str(j.rep)); await press("挑戰籃球場主", main.map); ok(main.cfg.king and main.run.sim.target == 15, "W1 the match for the crown"); await win(); ok(Journey.is_king(j, "tapseac", "basketball") and "場主" in texts(), "W1 the crown", texts())
-	main.to_menu(); await frames(); main.screens.go("world"); await frames(); ok(_find(main.screens, "繼續") != null, "W2 the one who walked last is ready to go on"); await press("阿樂"); await press("出發"); ok(main.map.who == "lok" and Journey.crowns(SaveGame.data.world.by.lok) == 0 and Journey.crowns(SaveGame.data.world.by.mika) == 1, "W2 every character has a journey of their own")
+	main.to_menu(); await frames(); main.screens.go("world"); await frames(); ok(_find(main.screens, "繼續") != null, "W2 the one who walked last is ready to go on"); wall(Journey.open_places(j).filter(func(i: String) -> bool: return not Places.ready(i).is_empty()).size(), 1, "the one who has been out sees how far"); await press("阿樂"); wall(1, 0, "another character begins with one"); await press("出發"); ok(main.map.who == "lok" and Journey.crowns(SaveGame.data.world.by.lok) == 0 and Journey.crowns(SaveGame.data.world.by.mika) == 1, "W2 every character has a journey of their own")
 	main.map.closed.emit(); await frames(); ok(main.screens.current == "menu" and main.demo, "W1 back to the menu")
 	var was: Dictionary = SaveGame.data.world.duplicate(true); SaveGame.store(); SaveGame.data = SaveGame.DEFAULTS.duplicate(true); SaveGame.load_all(); ok(Journey.crowns(SaveGame.data.world.by.mika) == 1 and SaveGame.data.world.me == "lok" and SaveGame.data.world == was, "W3 it is in the save", "%s\n%s" % [SaveGame.data.world, was])
 	# a save from before the map, one with nonsense in it, one from a save code
