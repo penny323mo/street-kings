@@ -37,7 +37,7 @@ func show(sim: FbSim, p: FbPlayer, pos: Vector3, look_: float, bp: Vector3, alph
 	var put_ := place_l == Vector3.INF or place_l.distance_to(pos) > 1.0; if put_ and place_l != Vector3.INF: _fresh()
 	root_was = place_l if place_l != Vector3.INF else pos; place_l = pos; var face := look_ + _hips(p, look_, dt); model.rotation.y = face
 	pup.pos = p.pos; pup.y = p.y; pup.vy = p.vy; pup.air = p.air; pup.vel = p.vel; pup.face = face; pup.stance = p.stance; pup.act = PlayerSim.Act.NONE; pup.info = {}
-	ms.tick = sim.tick; ms.offense = p.team; pup.calling = p.calling if "calling" in p else 0; var al_ := _shared(p, alpha); now = (sim.tick - 1 + alpha) * FbPitch.TICK; ball = bp; ball_v = sim.ball.vel
+	ms.tick = sim.tick; ms.offense = p.team; pup.calling = 0; _calls(sim, p, face, dt); var al_ := _shared(p, alpha); now = (sim.tick - 1 + alpha) * FbPitch.TICK; ball = bp; ball_v = sim.ball.vel
 	for k in 2: var f := 15 if k == 0 else 18; if foot_was[k] != Vector3.INF and dt > 0.0: foot_v[k] = (gp[f] - (foot_was[k] as Vector3)) / dt
 	for k in 2: foot_was[k] = gp[15 if k == 0 else 18] if gp[15] != Vector3.ZERO else Vector3.INF; foot_q[k] = g[15 if k == 0 else 18]
 	_learn(sim, p, pos, face); _cheer(sim, p, pos, face, dt); _mood(sim, p, pos, face, dt)
@@ -335,11 +335,22 @@ func _fk(pos: Vector3, face: float) -> void:
 	var t := tip; tip *= 1.0 - 0.7 * pw; super(pos, face); tip = t
 func _body(m: MatchSim, p: PlayerSim, pos: Vector3, face: float, gaze: Vector3, dt: float, has: bool) -> void:
 	super(m, p, pos, face, gaze, dt, has)
-	_over_run(mb, mw); var h_ := both_hands; both_hands = false; _over_run(cb, cw); both_hands = h_; _plan_pose(dt); if pw <= 0.0: return
+	_over_run(mb, mw); var h_ := both_hands; both_hands = false; _over_run(cb, cw); both_hands = h_; _wave(); _plan_pose(dt); if pw <= 0.0: return
 	var s := plan.side; var pel := _tpr(-s * bv[0], bv[1], -s * bv[2]); var che := _tpr(-s * bv[6], bv[7], -s * bv[8])
 	pose[0] = pose[0].slerp(pel, pw); var sp := pose[1] * pose[2]; var to := sp.slerp(pose[0].inverse() * che, pw); var half := Quaternion.IDENTITY.slerp(to, 0.5); pose[1] = pose[1].slerp(half, pw); pose[2] = pose[1].inverse() * to
 	var aw := pw * (maxf(smoothstep(0.0, 0.16, now - plan.start), pw0) if plan.on else 1.0)
 	for k in 2: var r_ := (k == 1) == (s > 0.0); var j := 9 if r_ else 12; _arm(k, bv[j], bv[j + 1], bv[j + 2], bv[15 if r_ else 16] if bv.size() > 16 else 0.0, aw, bv.slice(17))
+## He calls for the ball (CR-086). In basketball the arm goes straight up; seen from the raised camera of the football pitch that is a hand on the head. Here it goes out to the side and up and waves, with the arm that is further from the camera, so that his own head is not behind it.
+var hail := 0.0                              # how far it is up, 0..1
+var hail_t := 0.0
+var hail_k := 0
+func _calls(sim: FbSim, p: FbPlayer, face: float, dt: float) -> void:
+	var shot: bool = not sim.shot.is_empty() and sim.owner < 0 and sim.tick - int(sim.shot.tick) < 60 and sim.players[sim.shot.by].team == p.team          # it is too late for a pass
+	var on: bool = p.calling > 6 and p.act == FbPlayer.Act.NONE and sim.phase == FbSim.Phase.LIVE and sim.owner != p.id and not shot
+	if on and hail <= 0.0: hail_t = 0.0; hail_k = 0 if sin(face) >= 0.0 else 1          # his left arm (0) is on the far side when he runs to +x
+	hail_t += dt; hail = move_toward(hail, 1.0 if on else 0.0, dt / (0.13 if on else 0.20))
+func _wave() -> void:
+	if hail > 0.0: var s := sin(hail_t * TAU * 2.4); _arm(hail_k, 2.36 + 0.40 * s, 0.12 + 0.34 * s, 0.26 - 0.24 * s, 0.0, smoothstep(0.0, 1.0, hail))
 ## hand: turn of the forearm (+ the palm goes to the head when it is up) and bend of the wrist towards the palm; the figures have no fingers to make a fist with.
 func _arm(k: int, out: float, fwd: float, elbow: float, turn: float, w: float, hand := []) -> void:
 	var a := L_ARM if k == 0 else R_ARM; var sg := 1.0 if k == 0 else -1.0

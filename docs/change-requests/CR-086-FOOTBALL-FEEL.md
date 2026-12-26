@@ -87,6 +87,17 @@
 
 球的速度、方向和入球機會沒有改。片段：`after4/shot_close.jpg`、`after4/shot_match.jpg`。
 
+### 5. 叫波看得出是叫波（FEEL-05）
+原因：足球借用了籃球的手勢，手臂直向上；足球的鏡頭在高處，所以手剛好落在頭上。現在手臂向側面和上方伸出並揮動，用離鏡頭較遠的那隻手；自己隊的射門在途中時不叫波。何時叫波由模擬決定，沒有改。
+
+| `fb_call`，跑向八個方向 | 改動前 | 改動後 |
+|---|---|---|
+| 手離開頭的距離（佔身高），最差的方向 | 0.15 | 0.27 |
+| 揮動的幅度（佔身高），最小的方向 | 0.02 | 0.13 |
+| 射門途中仍然舉手的畫面 | 12 格 | 0 格 |
+
+片段：`before5/call_match.jpg`（改動前，新球衣）、`after5/call_match.jpg`、`after5/call_close.jpg`。
+
 ## 不做
 - 不改模擬、電腦、體力、入球機會和規則。`fb_called` A8 的雜湊值不變。
 - 不改服裝和角色模型（另一項工作）。
@@ -99,7 +110,8 @@
 | FEEL-A4 | `fb_seen` S3：球闊的中位數不少於畫面高度的 3.6%；`fb_through` H1 至 H4 |
 | FEEL-A5 | `fb_moments` G10：入球者佔畫面高度的中位數不少於 60%，有人比他近的時間不多於 15%，慶祝不短於 1.1 秒；G9：橫額在左邊 36% 之內，開波時沒有橫額 |
 | FEEL-A6 | `fb_weight` W0 至 W4：大力射胸部不少於 35°，腳不低於身高 45%，三種力度看得出分別，連線不少於 0.10 米，停 3 至 5 格 |
+| FEEL-A7 | `fb_call`：手離頭不少於身高 0.22，揮動不少於 0.10，射門途中不舉手 |
 | FEEL-A2 | 每項改動有改動前後的同一段片段，由作者逐格比較 |
 | FEEL-A3 | `fb_cam`、`fb_moments`、`fb_anim`、`fb_load` 照原有標準合格 |
 
-測試：`tests/fb_seen.gd`、`tests/fb_weight.gd`、`tests/fb_through.gd`（要開視窗，人手執行）；`tests/fb_look.gd` 是看畫面的工具，不判斷合格與否。
+測試：`tests/fb_seen.gd`、`tests/fb_weight.gd`、`tests/fb_call.gd`、`tests/fb_through.gd`（要開視窗，人手執行）；`tests/fb_look.gd` 是看畫面的工具，不判斷合格與否。
