@@ -38,6 +38,8 @@ part fbdrill   "$G" --headless --path game -s ../tests/fb_drill.gd
 part abilities "$G" --headless --path game -s ../tests/abilities.gd
 part streetpad "$G" --headless --path game -s ../tests/street_pad.gd
 part settings  "$G" --headless --path game -s ../tests/settings.gd
+part clipplate "$G" --headless --path game -s ../tests/clip_plate.gd
+part fbreel    "$G" --headless --path game -s ../tests/fb_reel.gd
 part ultsound  "$G" --headless --path game -s ../tests/ult_sound.gd
 part bbtips    "$G" --headless --path game -s ../tests/bb_tips.gd
 part fbtips    "$G" --headless --path game -s ../tests/fb_tips.gd

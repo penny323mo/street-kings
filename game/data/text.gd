@@ -302,7 +302,7 @@ const TABLE := {
 	"tape.title": ["賽後拆解", "Breakdown"],
 	"clips.title": ["精彩重播", "Highlights"],
 	"clips.last": ["最後一球", "The last basket"],
-	"clip.of": ["{0}　{1}／{2}", "{0}  {1}/{2}"],
+	"clip.next": ["下一球", "Next"],
 	"clip.skip": ["略過", "Skip"],
 	# lines on the results screen
 	"line.points": ["訓練點 +{0}", "Training +{0}"],

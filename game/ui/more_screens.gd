@@ -135,7 +135,13 @@ func _s_challenges() -> void:
 	var t := StarTrack.new(); t.stars = Career.stars(); t.mouse_filter = MOUSE_FILTER_IGNORE; add(t, Vector2(a.position.x + 14, a.end.y - 122.0)); t.size = Vector2(a.size.x - 28.0, 116.0)
 
 func _s_clip() -> void:
-	var a := area(); lab(Tx.s("clip.of", [Tx.s("tape.title") if main.show_ret == "tape" else Tx.s("clips.title"), ctx.i + 1, ctx.n]) if ctx.n > 1 or main.show_ret == "tape" else Tx.s("clips.last"), Vector2(a.position.x + 10, a.position.y - 4), 26, Kit.GOLD, Kit.bold); lab(ctx.name + Tx.s("gap") + ctx.t, Vector2(a.position.x + 10, a.end.y - 40), 26, Kit.MIST, Kit.bold); var b := btn(Tx.s("clip.skip"), Vector2(a.end.x - 130, a.end.y - 43), main.end_highlights, Vector2(126, 42)); b.fsize = 20
+	_clip(ctx, Tx.s("tape.title") if main.show_ret == "tape" else Tx.s("clips.title") if ctx.n > 1 else Tx.s("clips.last"), main._next_clip, main.end_highlights)
+## One play once more, the same page for both sports (CR-129). c: i, n, id, name, t, team, score, win
+func _clip(c: Dictionary, title: String, next: Callable, stop: Callable) -> void:
+	var a := area(); lab(title + (Tx.s("gap") + "%d/%d" % [c.i + 1, c.n] if c.n > 1 else ""), Vector2(a.position.x + 10, a.position.y - 4), 26, Kit.GOLD, Kit.bold)
+	add(ClipPlate.of(c), Vector2(a.position.x + 10, a.end.y - ClipPlate.H - 6.0)); var more: bool = c.i + 1 < c.n
+	if more: btn(Tx.s("clip.next"), Vector2(a.end.x - 322, a.end.y - 64), next, Vector2(156, 58), "", Kit.TEAL).fsize = 22
+	btn(Tx.s("clip.skip") if c.n == 1 and main.show_ret != "tape" else Tx.s("back"), Vector2(a.end.x - 160, a.end.y - 64), stop, Vector2(156, 58)).fsize = 22
 
 func _s_pause() -> void:
 	super(); var L: Dictionary = SaveGame.data.last; var x := size.x / 2 + 200; var y := size.y / 2 - 134; var now := SoFar.of(main)

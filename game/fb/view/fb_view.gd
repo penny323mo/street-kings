@@ -106,7 +106,7 @@ func draw(dt: float) -> void:
 	_who_waits(sim, bp, dt, still)
 	for i in chars.size():
 		var p := sim.players[i]; var at: Vector3 = run.pos_of(i, a); var f: float = run.face_of(i, a); chars[i].position = at; chars[i].rotation.y = f; anims[i].picture(sim, p, at, f, bp, a, bt, calm[i], due[i])
-	Animator.make_room(anims, puppets, bt); moments.tape.take(FbMoments.time(sim, a), bp, sim, chars, anims)
+	Animator.make_room(anims, puppets, bt); if moments.s != FbMoments.S.REEL: moments.tape.take(FbMoments.time(sim, a), bp, sim, chars, anims)
 	ball.step(bp, sim.ball.spin, sim.ball.vel, 0.0 if still else dt); ball_at = bp
 	mark_dt = dt; _mark(sim, bp); fx.runners(sim, chars, dt); fx.step(bp, cam, dt); ults.step(sim, chars, anims, bp, 0.0 if still else dt, dt); _camera(sim, bp, dt)
 	if moments.step(self, sim, dt / maxf(Engine.time_scale, 0.05)): _finish(); draw(0.001); return

@@ -253,7 +253,7 @@ func _screens() -> void:
 				for i in 7: var fr := findings(); await open("tape", {"tape": [fr[i], fr[(i + 1) % 7], fr[(i + 2) % 7]], "cfg": {}, "rec": null}, "breakdown %d%s" % [i, at])
 				for k in 7: await open("card", {"streak": k + 1, "me": "me", "mates": ["mika", "rocco"], "cards": cards.slice(0, k), "seed": k}, "card %d%s" % [k, at])
 				await open("card", {"streak": 88, "me": "lok", "mates": ["mika", "rocco"], "cards": cards, "seed": 1}, "last card" + at)
-				for kind: String in ["dunk", "and_one", "ankles", "assist"]: await open("clip", {"i": 2, "n": 3, "t": Replay.title({"k": kind, "win": true}), "name": Roster.title("mika")}, "clip " + kind + at)
+				for kind: String in ["dunk", "and_one", "ankles", "assist"]: await open("clip", {"i": 1, "n": 3, "t": Replay.title({"k": kind, "win": true}), "id": "mika", "name": Roster.title("mika"), "team": 0, "score": [88, 88], "win": true}, "clip " + kind + at)
 				for d: String in ["keys", "pad", "touch"]: main.input.device = d; main.cfg = Career.run_match({"streak": 88, "me": "lok", "mates": ["mika", "rocco"], "cards": [], "seed": 1}); await open("pause", null, "pause " + d + at)
 				main.input.device = "keys"; main.cfg = {}
 				for t: String in ["save.failed", "save.reset", "save.future", "save.backup", "code.unwritten", "code.asked", "wipe.kept", "chars.none"]: main.screens.go("none"); main.screens.toast(Tx.s(t)); await check("notice " + t + at, main.screens.top)
