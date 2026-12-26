@@ -4,6 +4,7 @@ extends SceneTree
 ##   U1 six moves, two languages, touch, keys and pad, three screens: one line, whole, beside the scoreboard, with the time that is left
 ##   U2 it is there while the move runs and his side has the ball, and only then; no lesson speaks against it
 ##   U3 the button that is lit is the one the line speaks of
+##   U5 an opponent's move: how one defends against it, only while his side has the ball; the line fits like the other
 ##   U4 alone the gift is for himself: he is told to shoot, the next shot is the better one, and with that shot the move is over; the computer uses it too
 var done := 0; var fails := 0
 func ok(c: bool, what: String, more := "") -> void: done += 1; if not c: fails += 1; print("FAIL ", what, "  ", more)
@@ -24,6 +25,11 @@ func _go() -> void:
 					h.device = dev; h.lesson = Rect2(); Kit.spy = []; h.queue_redraw(); await process_frame; await process_frame; var say := UltNow.words(k, dev); var r: Rect2 = h.lesson; var seen: Array = (Kit.spy as Array).filter(func(q: Variant) -> bool: return Tips.lines(say, r.size.x - 92.0)[0] in str(q)); Kit.spy = null
 					ok(not seen.is_empty() and r.size.x > 0.0 and Kit.safe(h).grow(1.0).encloses(r) and not r.intersects(h.pause_rect()) and r.end.x < h.size.x / 2.0, "U1 %s %s %s %s is not whole" % [sz, lang, dev, k], str(r))
 					ok(Tips.lines(say, r.size.x - 92.0).all(func(l: String) -> bool: return Kit.width(l, 22) <= r.size.x - 92.0) and not say.contains("{") and not say.contains("now.") and not say.contains("touch."), "U1 %s %s %s: %s" % [lang, dev, k, say])
+			p.ult = 0; m.owner = 3; m.offense = 1; var q := m.players[4]; var qd: Dictionary = q.data
+			for c: Dictionary in Roster.LIST:          # U5
+				var k: String = c.ult; q.data = c; q.ult = int(Ult.TICKS[k] * 0.6); h.lesson = Rect2(); h.queue_redraw(); await process_frame; await process_frame; var say := Tx.s("foe." + k, [Roster.title(c.id)]); var r: Rect2 = h.lesson; var ls := Tips.lines(say, r.size.x - 92.0)
+				ok(r.size.x > 0.0 and Kit.safe(h).grow(1.0).encloses(r) and r.end.x < h.size.x / 2.0 and ls.size() <= 2 and ls.all(func(l: String) -> bool: return Kit.width(l, 22 if ls.size() == 1 else 17) <= r.size.x - 92.0) and not say.contains("foe."), "U5 %s %s %s is not whole" % [sz, lang, k], "%s %s" % [r, ls])
+			q.ult = 60; m.owner = 0; m.offense = 0; ok(UltNow.foe(m, p) == null, "U5 said while we have the ball"); m.owner = 3; m.offense = 1; ok(UltNow.foe(m, p) == q, "U5 not said while they have it"); q.ult = 0; ok(UltNow.foe(m, p) == null, "U5 said after it has ended"); q.data = qd; m.owner = 0; m.offense = 0
 	Tx.set_lang("zh"); root.size = Vector2i(1558, 720)
 	for c: Dictionary in Roster.LIST:          # U2, U3
 		var k: String = c.ult; p.data = c; p.ult = 100; m.phase = MatchSim.Phase.LIVE; m.owner = 0; m.offense = 0; ok(UltNow.on(m, p), "U2 %s runs and nothing is said" % k)

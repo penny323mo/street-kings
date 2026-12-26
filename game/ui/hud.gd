@@ -155,6 +155,8 @@ func _score() -> void:
 	var mine := m.players[0]
 	if UltNow.on(m, mine):          # his signature move runs: what to do with it, and how long it lasts
 		var k0 := UltNow.what(m, mine); var say := UltNow.words(k0, device); var from := Kit.safe(self).position.x + 8.0; lesson = Rect2(from, y + 60, minf(Tips.wide(say), c - 40.0 - from), 48); UltNow.plate(self, lesson, say, k0, mine.ult / float(Ult.TICKS[Ult.kind(mine)]))
+	elif UltNow.foe(m, mine) != null:          # an opponent's: how one defends against it
+		var o := UltNow.foe(m, mine); var k0 := UltNow.what(m, o); var say := Tx.s("foe." + k0, [Roster.title(o.data.id)]); var from := Kit.safe(self).position.x + 8.0; lesson = Rect2(from, y + 60, minf(Tips.wide(say), c - 40.0 - from), 48); UltNow.plate(self, lesson, say, k0, o.ult / float(Ult.TICKS[Ult.kind(o)]), false, true)
 	elif tips != null and not tips.now.is_empty():           # in the free corner, over nobody
 		var say := BbTips.words(tips.now.id, device); var from := Kit.safe(self).position.x + 8.0; lesson = Rect2(from, y + 60, minf(Tips.wide(say), c - 40.0 - from), 48); tips.plate(self, lesson, say, false)
 	elif tip != "" and tip_t < 5.0:                          # a word of advice in the free corner, over nobody
