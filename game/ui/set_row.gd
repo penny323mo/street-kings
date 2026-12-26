@@ -7,6 +7,7 @@ const WORD := 92.0                          # and of the value beside the +
 var kind := Kind.PICK
 var opts: Array = []
 var subs: Array = []                        # a second line for each part
+var dots: Array = []                        # a colour in front of each part
 var i := 0
 var from := 0                               # STEPS: 1 when the first of them is nothing at all
 var single := false                         # STEPS: a place on a line instead of an amount
@@ -46,7 +47,8 @@ func _draw() -> void:
 			for q in n:
 				var c := Rect2(q * w, 0.0, w + d, size.y); if q == i: Kit.panel(self, c.grow(-3.0), Kit.TEAL)
 				var col := Kit.MIST if q == i else Color(Kit.MIST, 0.62); var two: bool = q < subs.size()
-				Kit.text(self, opts[q], Vector2(c.get_center().x, mid - (8.0 if two else 0.0)), fsize, col, null, 1, 0, Kit.INK, w - 8.0)
+				var dx := 12.0 if q < dots.size() else 0.0; Kit.text(self, opts[q], Vector2(c.get_center().x + dx, mid - (8.0 if two else 0.0)), fsize, col, null, 1, 0, Kit.INK, w - 8.0 - dx * 2.0)
+				if dx > 0.0: var o := Vector2(c.get_center().x - minf(Kit.width(opts[q], fsize), w - 32.0) * 0.5 - 4.0, mid); Ink.disc(self, o, 9.0, Kit.MIST); Ink.disc(self, o, 7.5, dots[q])
 				if two: Kit.text(self, subs[q], Vector2(c.get_center().x, mid + 12.0), 15, col, Kit.body, 1, 0, Kit.INK, w - 8.0)
 		Kind.STEPS:
 			var b := bar(); var m := n - from; var w := b.size.x / m

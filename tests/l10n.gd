@@ -134,6 +134,9 @@ func _scout() -> void:
 					var u := {}
 					for k: String in kinds.slice(st - 4): u[k] = 1
 					fewest = mini(fewest, u.size())
+	var run := Career.new_run("lok", scr.mates_for("lok", 3).home.slice(1)); var wrong := []
+	for st in 14: run.streak = st; var m := Career.run_match(run); if HoldLadder.grade(st) != (5 if m.boost > 0 else m.level): wrong.append(st)
+	ok(wrong.is_empty(), "the ladder of Hold the Court shows the level each team really has (CR-106)", str(wrong))
 	scr.free(); ok(bad.is_empty(), "the scouting note is true: opponent, rating and level of the real match, above the average", str(bad.slice(0, 2))); ok(fewest >= 3, "at least three different answers in any five matches", str(fewest)); print("      topics: ", tops.keys())
 	SaveGame.data = SaveGame.DEFAULTS.duplicate(true)
 func words(n: Node = main.screens.box) -> Array:

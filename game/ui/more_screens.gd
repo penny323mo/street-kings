@@ -61,7 +61,7 @@ func play_stage(i: int) -> void:
 
 func _s_htc() -> void:
 	head(Tx.s("menu.hold")); var a := area(); var x := a.position.x + 24; var L: Dictionary = SaveGame.data.last; var y := a.position.y + 90
-	var rules := RuleSet.make("hold"); lab(Tx.s("hold.rules", [rules.target, int(rules.time / 60.0)]), Vector2(x, y - 6), 20, Kit.MIST, null, 640); lab(Tx.s("hold.best"), Vector2(x, y + 134), 22); lab(str(int(SaveGame.data.htc.best)), Vector2(x + 16 + Kit.width(Tx.s("hold.best"), 22, Kit.body), y + 112), 52, Kit.GOLD, Kit.num)
+	var rules := RuleSet.make("hold"); lab(Tx.s("hold.rules", [rules.target, int(rules.time / 60.0)]), Vector2(x, y - 10), 19, Kit.MIST, null, 640); add(HoldLadder.of(int(SaveGame.data.htc.best)), Vector2(x, y + 78))
 	if next_run.is_empty() or next_run.me != L.me or next_look != MyPlayer.look(): next_look = MyPlayer.look(); next_run = Career.new_run(L.me, mates_for(L.me, 3).home.slice(1))
 	var ppl := people()
 	for k in ppl.size(): var c: Dictionary = ppl[k]; var b := btn(Roster.title(c.id), Vector2(x + (k % 3) * 214, y + 188 + (k / 3) * 66), func() -> void: L.me = c.id; go("htc"), Vector2(206, 58), c.pos); b.face = c.id; b.on = c.id == L.me; b.fsize = 22; if b.on: first = b
@@ -71,7 +71,7 @@ func _s_htc() -> void:
 ## Who comes next, what stands out and what to do about it (REQ-CORE-012).
 func scouting(r: Dictionary, at: Vector2, w: float) -> void:
 	var s := Career.scout(r); lab(Tx.s("scout.title", [Career.names(s.away), Tx.s("level." + str(s.level))]), at, 21, Kit.GOLD, Kit.bold, w)
-	var row := FaceRow.of(s.away, true, 84.0); add(row, at + Vector2(0, 36)); var x: float = s.away.size() * row.step() + 14.0; lab(Tx.s("scout.good", [Roster.title(s.id), Tx.s("rate." + s.key), s.value, roundi(s.average)]), at + Vector2(x, 34), 20, Kit.MIST, null, w - x); lab(Tx.s("scout." + s.kind), at + Vector2(x, 64), 20, Kit.MIST, null, w - x)
+	var row := FaceRow.of(s.away, true, 84.0); add(row, at + Vector2(0, 36)); var x: float = s.away.size() * row.step() + 36.0; lab(Tx.s("scout.good", [Roster.title(s.id), Tx.s("rate." + s.key), s.value, roundi(s.average)]), at + Vector2(x, 34), 20, Kit.MIST, null, w - x); lab(Tx.s("scout." + s.kind), at + Vector2(x, 64), 20, Kit.MIST, null, w - x)
 func _s_card() -> void:
 	var r: Dictionary = ctx; var a := area(); var c := size.x / 2; mid(Tx.s("hold.held", [r.streak]), a.position.y + 30, 900, 44, Kit.GOLD, Kit.bold); mid(Tx.s("hold.pick"), a.position.y + 100, 600, 24); var o := Career.offer(r)
 	if o.is_empty(): btn(Tx.s("hold.next"), Vector2(c - 160, 320), func() -> void: main.start_match(Career.run_match(r)), Vector2(320, 80), "", Kit.TEAL)

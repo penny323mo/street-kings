@@ -27,7 +27,7 @@ func _s_shoot() -> void:
 	var ppl := people(); y += 104
 	for k in ppl.size(): var c: Dictionary = ppl[k]; var b := btn(Roster.title(c.id), Vector2(x + (k % 3) * 214, y + (k / 3) * 66), func() -> void: L.me = c.id; SaveGame.store(); go("shoot"), Vector2(206, 58), "%s %d" % [Tx.s("rate.three"), c.three]); b.face = c.id; b.on = c.id == L.me; b.fsize = 22; if b.on: first = b
 	y += ceili(ppl.size() / 3.0) * 66 + 14
-	pick(Tx.s("level"), x, y, Tx.row("level.", range(LEVELS)), int(B.level), func(i: int) -> void: B.level = i; SaveGame.store(); _new_field(L.me), 320); lab(Tx.s("shoot.best"), Vector2(bx, y + 10), 22); lab(str(int(B.best)), Vector2(x + 642 - 100, y - 10), 52, Kit.GOLD, Kit.num)
+	choose(Tx.s("level"), x, y, Tx.row("level.", range(LEVELS)), int(B.level), func(i: int) -> void: B.level = i; SaveGame.store(); _new_field(L.me), bx - x - 16.0); lab(Tx.s("shoot.best"), Vector2(bx, y + 10), 22); lab(str(int(B.best)), Vector2(x + 642 - 100, y - 10), 52, Kit.GOLD, Kit.num)
 	y += 72; lab(Tx.s("shoot.rivals"), Vector2(x, y), 21, Kit.GOLD, Kit.bold); board = Control.new(); board.mouse_filter = MOUSE_FILTER_IGNORE; add(board, Vector2(x, y + 34)); board.draw.connect(_rows.bind(board, 0.0))
 	char_view = CharView.new(Vector2(360, 520)); add(char_view, Vector2(a.end.x - 380, a.position.y + 60)); char_view.size = Vector2(360, 520); char_view.show_char(L.me)
 	btn(Tx.s("shoot.start"), Vector2(a.end.x - 320, a.end.y - 76), _begin, Vector2(310, 74), "", Kit.TEAL).fsize = 32

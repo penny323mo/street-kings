@@ -37,7 +37,10 @@ func pop(text: String, sub := "", col := Kit.MIST, big := false, dur := 1.5) -> 
 	while pops.size() > 2: pops.pop_front()
 
 func _name(i: int) -> String: return Roster.title(run.sim.players[i].data.id)
-func _tag(id: int, text: String, col: Color) -> void: tags = tags.filter(func(t: Dictionary) -> bool: return t.id != id); tags.append({"t": 0.0, "id": id, "text": text, "col": col})
+const HELP := 1.7                           # s: a word that says what to do now stays long enough to be read
+func _tag(id: int, text: String, col: Color, dur := 0.9) -> void:
+	var was := tags.filter(func(t: Dictionary) -> bool: return t.id == id and t.text == text); tags = tags.filter(func(t: Dictionary) -> bool: return t.id != id)
+	tags.append({"t": 0.1 if was else 0.0, "d": dur, "id": id, "text": text, "col": col})          # said again: it stays where it is and does not jump up once more
 
 func _on(e: Dictionary) -> void:
 	var s := run.sim; var me := run.human
@@ -85,9 +88,9 @@ func _on(e: Dictionary) -> void:
 		"OVERTIME": pop(Tx.s("pop.overtime"), Tx.s("pop.overtime_d") if s.over_kind == "golden" else Tx.s("rule_d.ot.four"), Kit.GOLD, true, 2.0)
 		"DEUCE": pop(Tx.s("pop.deuce"), Tx.s("rule_d.margin.2"), Kit.GOLD, true, 2.4)
 		"CLEARED": if e.who == me: _tag(me, Tx.s("tag_.cleared"), Kit.TEAL)
-		"GAIN": if e.change and s.players[e.who].team == 0 and not s.cleared: _tag(e.who, Tx.s("tag_.clear"), Kit.GOLD)
+		"GAIN": if e.change and s.players[e.who].team == 0 and not s.cleared: _tag(e.who, Tx.s("tag_.clear"), Kit.GOLD, HELP)
 		"REJECTED":
-			if e.who == me and not e.why in ["SAME_TICK", "NO_BALL", "HAS_BALL"]: _tag(me, Tx.s("no." + (e.why if e.why in ["CLEAR", "NO_DRIBBLE", "TIRED", "NO_TARGET", "ENERGY"] else "other")), Kit.GREY)
+			if e.who == me and not e.why in ["SAME_TICK", "NO_BALL", "HAS_BALL"]: _tag(me, Tx.s("no." + (e.why if e.why in ["CLEAR", "NO_DRIBBLE", "TIRED", "NO_TARGET", "ENERGY"] else "other")), Kit.RED, HELP)
 		"CALL": if e.who != me: _tag(e.who, Tx.s("tag_.call"), Kit.MIST)
 		"SCREEN_CALL": _tag(e.who, Tx.s("tag_.screen"), Kit.MIST)
 
@@ -96,7 +99,7 @@ func _process(dt: float) -> void:
 	for p in pops: p.t += dt
 	pops = pops.filter(func(p: Dictionary) -> bool: return p.t < p.d)
 	for t in tags: t.t += dt
-	tags = tags.filter(func(t: Dictionary) -> bool: return t.t < 0.9)
+	tags = tags.filter(func(t: Dictionary) -> bool: return t.t < t.d)
 	for i in 2: bump[i] = maxf(0.0, bump[i] - dt * 2.0)
 	if not cut.is_empty(): cut.t += dt; if cut.t >= cut.d: cut = {}
 	_stuck(dt)
@@ -109,7 +112,7 @@ func _stuck(dt: float) -> void:
 	var on := false
 	if run != null and run.human >= 0:
 		var m := run.sim; var p := m.players[run.human]; on = m.owner == p.id and m.bstate == MatchSim.B.HELD and m.dribble_used and p.act == PlayerSim.Act.NONE and p.intent.move.length() > 0.6
-		if on and stuck_t < 0.30 and stuck_t + dt >= 0.30: _tag(p.id, Tx.s("no.NO_DRIBBLE"), Kit.GREY)
+		if on and stuck_t < 0.30 and stuck_t + dt >= 0.30: _tag(p.id, Tx.s("no.NO_DRIBBLE"), Kit.RED, HELP)
 	stuck_t = stuck_t + dt if on else 0.0
 
 func _gui_or_touch(at: Vector2) -> bool: return pause_rect().grow(12).has_point(at)
@@ -241,7 +244,7 @@ func _markers() -> void:
 	if run.human >= 0:                                    # own player outside the picture
 		var f := cam.unproject_position(view.chars[run.human].position + Vector3(0, 1, 0)); var v := get_viewport_rect().grow(-30)
 		if not v.has_point(f): var q := f.clamp(v.position, v.end); Ink.disc(self, q, 15, Kit.INK); Ink.disc(self, q, 11, Kit.GOLD)
-	for t in tags: var at := _in(cam.unproject_position(view.chars[t.id].position + Vector3(0, view.chars[t.id].height + 0.42 + t.t * 0.3, 0)), Kit.width(t.text, int(20 * big_text)), 0.5); Kit.text(self, t.text, at, int(20 * big_text), Color(t.col, minf(1.0, (0.9 - t.t) * 4.0)), null, 1, 6)
+	said.clear(); for t in tags: _plate(t, cam)
 	if not timing.is_empty() and show_timing:
 		var at := cam.unproject_position(view.chars[run.human].position + Vector3(0, view.chars[run.human].height * 0.6, 0)) + Vector2(92, -30 - 26 * timing.t); var tc: int = timing.tc
 		var s: String = [Tx.s("shot.perfect"), Tx.s("shot.good"), Tx.s("shot.early") if timing.ms < 0 else Tx.s("shot.late")][tc]; at = _in(at, maxf(Kit.width(s, int(26 * big_text)), 90.0), 0.0); var c: Color = [Kit.GOLD, Kit.MIST, Color("ff8a78")][tc]; Kit.text(self, s, at, int((26 if tc == 0 else 21) * big_text), Color(c, minf(1.0, (1.1 - timing.t) * 4.0)), null, 0, 7)
@@ -249,6 +252,15 @@ func _markers() -> void:
 		if timing.c > 0.3 or timing.far or timing.weak: Kit.text(self, Tx.s("shot.contest") if timing.c > 0.3 else (Tx.s("shot.weak") if timing.weak else Tx.s("shot.far")), at + Vector2(0, 24 if tc != 1 else 44), 15, Color(Kit.MIST, minf(1.0, (1.1 - timing.t) * 4.0)), null, 0, 5)
 
 ## Keeps a text of width w inside the safe area. k: how much of it lies left of the point.
+## A word over somebody's head, on a plate of its own: the crowd behind is as light as the letters (CR-104).
+var said: Array[Rect2] = []                 # where these plates lie, so that none covers another
+func _plate(t: Dictionary, cam: Camera3D) -> void:
+	var ch: Node3D = view.chars[t.id]; var f := int(19 * big_text); var w := Kit.width(t.text, f) + 34.0; var h := 32.0 * big_text; var a := minf(1.0, (t.d - t.t) * 5.0); var k := minf(1.0, t.t * 10.0)
+	var at := _in(cam.unproject_position(ch.position + Vector3(0, ch.height + 0.36 + minf(t.t, 0.5) * 0.24, 0)), w, 0.5); var r := Rect2(at - Vector2(w, h) * 0.5, Vector2(w, h)); var c: Color = t.col
+	for i in said.size(): for q in said: if r.intersects(q): r.position.y = q.position.y - h - 4.0
+	said.append(r); r = Rect2(r.position.x, r.get_center().y - h * 0.5 * k, w, h * k)
+	Kit.panel(self, r, Color(Kit.INK, 0.86 * a), 0.25); Kit.panel(self, Rect2(r.position, Vector2(12, r.size.y)), Color(c, a), 0.25)
+	if k > 0.6: Kit.text(self, t.text, r.get_center() + Vector2(5, 0), f, Color(Kit.MIST.lerp(c, 0.25) if c != Kit.RED else Kit.MIST, a), null, 1, 0)
 func _in(at: Vector2, w: float, k: float) -> Vector2:
 	var s := Kit.safe(self); return Vector2(clampf(at.x, s.position.x + w * k, maxf(s.position.x + w * k, s.end.x - w * (1.0 - k))), at.y)
 
