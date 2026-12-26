@@ -76,7 +76,7 @@ func setup(who_: String, place_: String, spawn := "", progress := {}) -> Explore
 	for l: FbLod in view.lods: if l.shade != null: l.shade.mesh = _one(view.chars[0].body, l.shade.mesh)
 	_far_hoop()
 	hoop_casts = view.hoop.find_children("*", "MeshInstance3D", true, false).filter(func(m: MeshInstance3D) -> bool: return m.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_ON); if d.fit != "own": view.chars[0].body_mat.set_shader_parameter("kit", Journey.kit(d))          # the outfit he has earned; in a match he wears the kit of his team
-	Peep.keep(self); if peep.read(place): _give_way()
+	Keep.world(self); if peep.read(place): _give_way()
 	thin.add([scene.people] as Array[ShaderMaterial]); thin.add(scene.skins); _crew(); _overlay(); var by := came if street.plan.spawn.has(came) else ""; came = ""; if by != "": spawn = by; fade = 1.0; d.at = place
 	if scene is GroundScene: (scene as GroundScene).bring(place, by != "")
 	var s: Dictionary = d.street.get(place, {}); if spawn != "" or s.is_empty() or not restore(s): var a: Array = street.plan.spawn.get(spawn, street.plan.spawn[""]); _stand(Vector2(a[0], a[1]), a[2], a[2]); if by != "" and a.size() > 3: view.show_ = wrapf(a[3], -PI, PI); view.show_in = 2.3

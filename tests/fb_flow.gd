@@ -7,7 +7,7 @@ var done := 0
 func ok(c: bool, n: String, info := "") -> void:
 	done += 1
 	if not c: fails += 1; print("FAIL ", n, "  ", info)
-func _initialize() -> void: SaveGame.path = "user://test_fb_flow.json"; _wipe(); _go.call_deferred()
+func _initialize() -> void: Versus.off = true; SaveGame.path = "user://test_fb_flow.json"; _wipe(); _go.call_deferred()
 func _wipe() -> void: for x: String in ["", ".bak", ".bak2", ".tmp", ".damaged"]: if FileAccess.file_exists(SaveGame.path + x): DirAccess.remove_absolute(ProjectSettings.globalize_path(SaveGame.path + x))
 func frames(n := 3) -> void: for i in n: await process_frame
 func _find(n: Node, l: String) -> SlantButton:
@@ -64,7 +64,7 @@ func _go() -> void:
 	finger("skill", true); finger("skill", false); it.clear(); main.fb.input.fill(it); ok(it.skill == FbIntent.Skill.AUTO, "F3 SKILL")
 	s.owner = 4; finger("shoot", true); it.clear(); main.fb.input.fill(it); ok(T.mode == "def" and it.tackle and not it.shoot, "F3 the same button tackles without the ball"); it.clear(); main.fb.input.fill(it); ok(not it.tackle, "F3 one press, one tackle"); finger("shoot", false); finger("pass", true); it.clear(); main.fb.input.fill(it); ok(it.slide and not it.pass_ball, "F3 PASS slides"); finger("pass", false); finger("skill", true); it.clear(); main.fb.input.fill(it); it.clear(); main.fb.input.fill(it); ok(it.shield, "F3 SKILL held is jockeying"); finger("skill", false)
 	s.owner = 1; finger("pass", true); it.clear(); main.fb.input.fill(it); ok(T.mode == "mate" and it.pass_ball, "F3 off the ball it calls"); finger("pass", false); T.let_go()
-	_fake(it); T.let_go(); s.owner = -1; main.fb.run.set_physics_process(true); await play_out(); await press(FbText.s("again")); ok(main.fb != null and main.fb.run.sim.score == [0, 0], "F1 again from the start"); main.pause(); await frames(1); main.leave(); await frames(); ok(main.fb == null and main.demo and main.screens.current == "menu", "F1 out of the pause menu")
+	_fake(it); T.let_go(); s.owner = -1; main.fb.run.set_physics_process(true); await play_out(); await press(FbText.s("again")); ok(main.fb != null and main.fb.run.sim.score == [0, 0], "F1 again from the start"); main.pause(); await frames(1); var left: int = main.fb.get_instance_id(); main.leave(); await frames(); ok(not is_instance_id_valid(left) and (main.fb == null or main.fb.demo) and main.demo and main.screens.current == "menu", "F1 out of the pause menu: the match is gone, behind the page there is at most the one that plays itself (CR-091)")
 	main.screens.quick(); await frames(); ok(main.fb == null and main.run != null and main.hud.visible, "F2 a basketball match afterwards"); ok(Engine.time_scale == 1.0, "F2 at the ordinary speed"); main.to_menu(); await frames()
 	var c := Journey.cfg(Journey.of(SaveGame.data.world, "lok"), "areia", "football"); ok(c.pitch == "areia" and Places.built("areia", "football"), "F4 the ground is built"); main.start_match(c); await frames(); ok(main.fb != null, "F4 the map starts a football match"); await play_out(); ok(Journey.rep(SaveGame.data.world.by.lok, "areia") > 0, "F4 it brings reputation", str(SaveGame.data.world)); await press(Tx.s("res.map")); ok(main.map != null and main.map.who == "lok", "F4 back to the map")
 	await _league(); print("fb_flow: %d checks, %d failed" % [done, fails]); _wipe(); quit(int(fails > 0))
