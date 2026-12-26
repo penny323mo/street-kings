@@ -71,10 +71,17 @@ static func put(scene: StreetScene, list: Array, file: Dictionary) -> Passers:
 	var mm := MultiMesh.new(); var blob := MatchView.blob(0.40); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.mesh = blob.mesh; mm.instance_count = P.men.size(); P.shade = MultiMeshInstance3D.new(); P.shade.multimesh = mm; P.shade.material_override = blob.material_override; P.shade.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; P.add_child(P.shade); blob.free()
 	P.step(0.0, Vector2(1000, 1000), null, 0.0); return P
 ## Somebody rides past on the other side of the road, against the way of the bus.
-func drive(scene: StreetScene, file: Dictionary, lane: Array) -> void:
-	if not file.has("walk_ride"): return
-	scooter = MeshInstance3D.new(); scooter.mesh = file.walk_ride; var mat := skin(scene.people); scooter.material_override = mat; scooter.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; scooter.visible = false; scooter.rotation.y = float(lane[2]) + PI; add_child(scooter); scene.skins.append(mat); scene.lod.add(scooter, AABB(), WorldLod.people(file.walk_ride, [0.45, 0.2]), scene.FOLK, false, scene.FACE); hum = scene.lod.list[-1]
+## who: the colours of the scooter, the shirt and the trousers.
+func drive(scene: StreetScene, lane: Array, who: Array) -> void:
+	scooter = MeshInstance3D.new(); scooter.mesh = _painted(StreetBus.kit().ride, who); var mat := skin(scene.people); scooter.material_override = mat; scooter.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; scooter.visible = false; scooter.rotation.y = float(lane[2]) + PI; add_child(scooter); scene.skins.append(mat); scene.lod.add(scooter, AABB(), WorldLod.people(scooter.mesh, [0.45, 0.2]), scene.FOLK, false, scene.FACE); hum = scene.lod.list[-1]
 	var f := Vector3(sin(lane[2]), 0, cos(lane[2])); road = [Vector3(lane[0], 0, lane[1]) + Vector3(-f.z, 0, f.x) * OTHER, -f]
+## One body for all places: what is only red in it is the paint of the scooter, in its shades, what is only green the shirt, only blue the trousers (tools/pipeline/world_walk.py).
+static func _painted(m: ArrayMesh, who: Array) -> ArrayMesh:
+	var a := m.surface_get_arrays(0); var c: PackedColorArray = a[Mesh.ARRAY_COLOR]; var P := who.map(func(s: String) -> Color: return Color(s))
+	for i in c.size():
+		var q := c[i]; var k := 0 if q.g + q.b < 0.004 and q.r > 0.1 else 1 if q.r + q.b < 0.004 and q.g > 0.1 else 2 if q.r + q.g < 0.004 and q.b > 0.1 else -1
+		if k >= 0: var d: Color = P[k] * (q.r + q.g + q.b); d.a = q.a; c[i] = d.clamp()
+	a[Mesh.ARRAY_COLOR] = c; var out := ArrayMesh.new(); out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a, [], {}, WorldLod._how(a)); return out
 func _ride(dt: float) -> void:
 	rides += dt; if rides > EVERY: rides = 0.0
 	var s := rides * SPEED - FAR; scooter.visible = s < FAR; scooter.position = road[0] + road[1] * s; hum.box = AABB(scooter.position - Vector3(0.9, 0, 0.9), Vector3(1.8, 1.7, 1.8))

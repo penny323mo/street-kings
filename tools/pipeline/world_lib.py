@@ -29,7 +29,7 @@ def write(name, surf, spots=(), nolight=('solid', 'live', 'town', 'trees', 'floo
         q = dict(nv=len(p['v']), ni=len(p['i'])); flat = k.startswith(tuple(nolight))
         for a, t in (('v', '<f4'), ('n', '<f4'), ('uv', '<f4'), ('uv2', '<f4'), ('x', '<f4')):
             if a not in p or a == 'n' and flat: continue
-            raw = a == 'uv' and k.startswith(('signs', 'live', 'crowd', 'folk', 'land', 'floor', 'town', 'trees')); y = p[a].astype(t); y = y if raw else np.round(y * G[a]) / G[a]; q[a] = len(b); b += y.astype(t).tobytes(); q['xw'] = y.shape[1] if a == 'x' else q.get('xw', 3)
+            raw = a == 'uv' and k.startswith(('signs', 'live', 'crowd', 'folk', 'land', 'floor', 'town', 'trees')); y = p[a].astype(t); g = G.get(k, 0) if raw else G[a]; y = np.round(y * g) / g if g else y; q[a] = len(b); b += y.astype(t).tobytes(); q['xw'] = y.shape[1] if a == 'x' else q.get('xw', 3)
         q['c'] = len(b); b += np.c_[(p['c'] * 255).round().astype('u1'), (255 - 50 * p['m']).astype('u1')].tobytes(); q['i'] = len(b); b += p['i'].astype('<i4').tobytes(); H['surfaces'][k] = q
         if 'built' in p: H['built'] = p['built']
         if 'lo' in p: q['lo'] = len(b); q['nlo'] = len(p['lo']); b += p['lo'].astype('<i4').tobytes()

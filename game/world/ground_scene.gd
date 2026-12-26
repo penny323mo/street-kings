@@ -19,7 +19,8 @@ func build(s: Stage, place: String) -> StreetScene:
 	var f := DIR + "ground_%s.stg" % place
 	if FileAccess.file_exists(f):
 		var m := Stage._mesh(f); for k: String in ["solid", "live", "signs", "fence"]: if m.has(k): _add(m[k], {"solid": walls, "live": s.live_mat, "signs": sg, "fence": fe}[k])
-		if P.has("pass"): passers = Passers.put(self, P["pass"], m); if P.has("line"): line = P.line; passers.drive(self, m, P.lane)
+		if P.has("line"): line = P.line
+		if P.has("pass"): passers = Passers.put(self, P["pass"], m); if P.has("ride"): passers.drive(self, P.lane, P.ride)
 		Passers.seats(self, m); if m.has("live_young"): grown = m.live_young
 	if P.has("birds"): var L := _look(); birds = Pigeons.new().build(P.birds, Street.new(place), L.lit, L.shade); birds.custom_aabb = AABB(Vector3(P.area[0], 0, P.area[1]), Vector3(P.area[2] - P.area[0], 9, P.area[3] - P.area[1])); add_child(birds)
 	if P.has("slide"): _open(s, walls, P.slide)
