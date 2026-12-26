@@ -217,7 +217,13 @@ func _square() -> void:
 ## The young trees beside the way (CR-090, LIVE-04): where the table has one it stands, in one order for all of them, and nothing of the flat-sided one of the match is left in its crown.
 ## Who of the crowd of the match is somewhere else while nobody plays (CR-090, LIVE-06): he is drawn where the table says, with his feet on the floor, once, and nobody walks through him.
 func _guests() -> void:
-	await make(Journey.fresh("lok")); var L: Array = Street.plan_of(where).get("guests", []); if L.is_empty(): return
+	await make(Journey.fresh("lok")); var L: Array = Street.plan_of(where).get("guests", []); var N: Array = Street.plan_of(where).get("stand", [])
+	for i in N.size():          # who has a place where one passes: a whole body, not one made for the far side of the fence
+		var n: MeshInstance3D = e.scene.get_node_or_null("Nearby%d" % i); var at := Vector2(N[i].at[0], N[i].at[1]); ok(n != null and n.visible, "nobody stands at %s" % at); if n == null: continue
+		var b := n.mesh.get_aabb(); var c := b.get_center(); ok(Vector2(c.x, c.z).distance_to(at) < 0.4 and absf(b.position.y) < 0.03 and b.size.y > 1.1 and b.size.y < 1.95, "who stands at %s is drawn in %s" % [at, b]); ok(not e.street.free_at(at, 0.05), "one can walk through who stands at %s" % at)
+		var full := 0; for l: Dictionary in e.scene.lod.list: if l.node == n: full = l.m[0].surface_get_arrays(0)[Mesh.ARRAY_INDEX].size() / 3; ok(l.whole >= 5.0, "who stands at %s gets coarse before one's eyes" % at)
+		ok(full > 2000, "who stands at %s has only %d triangles" % [at, full])
+	if L.is_empty(): return
 	var all := WorldLod._span(e.stage.fine); var had := {}
 	for q: Array in L:
 		var w := Folk.number(int(q[0])); var at := Vector2(q[1], q[2]); ok(all.has(w) and not had.has(w), "nobody of the crowd is number %d, or he is told twice" % int(q[0])); if not all.has(w): continue
