@@ -32,7 +32,7 @@ static func _part(a: Array, keep: PackedInt32Array, idx: PackedInt32Array) -> Ar
 		o[k] = to
 	return o
 func _init(m: CharModel) -> void:
-	c = m; full = m.mesh.mesh; var l := lists(m.head.id, full)
+	c = m; full = m.mesh.mesh; var l := lists(m.body, full)
 	if l.is_empty(): return
 	light = l[0]; shade = MeshInstance3D.new(); shade.mesh = l[1]; shade.skin = m.mesh.skin; m.skel.add_child(shade); shade.skeleton = NodePath(".."); shade.custom_aabb = m.mesh.custom_aabb
 	shade.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY; shade.material_override = StandardMaterial3D.new(); m.mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

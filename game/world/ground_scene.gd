@@ -5,6 +5,7 @@ const CELL := 10.0                         # m: people in groups, so that who st
 const NIGHT := 0.80                        # lit signs of a night ground are not brighter than its lamps
 var bus: StreetBus                         # the one that has brought him, until it is out of sight
 var wait := 0.0
+var tales: TaleProps                       # what is told of here and can be seen
 func build(s: Stage, place: String) -> StreetScene:
 	stage = s; var P := Street.plan_of(place); var walls: Material = s.back.material_override; var night: bool = _look().stars > 0.0
 	var b := _add(_without(s.back.mesh, P.get("drop", [])), walls); s.back.mesh = null; b.name = "Fourth"          # the match takes this side away for its camera
@@ -16,6 +17,9 @@ func build(s: Stage, place: String) -> StreetScene:
 	if FileAccess.file_exists(f): var m := Stage._mesh(f); for k: String in ["solid", "live", "signs", "fence"]: if m.has(k): _add(m[k], {"solid": walls, "live": s.live_mat, "signs": sg, "fence": fe}[k])
 	var beyond := FarSide.build(P.get("make", [])); if beyond != null: _add(beyond, walls).name = "Beyond"
 	_pieces(P.get("make", []), walls, night); for c in s.get_children(): if c is MeshInstance3D and c.material_override == s.live_mat: c.mesh = _bare(c.mesh, P.make.filter(func(q: Array) -> bool: return q[0] == "tree"))
+	var T: Dictionary = P.get("tell", {})
+	if T.has("shirts"): for c in s.get_children(): if c is MeshInstance3D and c.material_override == s.live_mat: c.mesh = TaleProps.shirts(c.mesh, T.shirts)
+	if not T.is_empty(): tales = TaleProps.put(T, walls); add_child(tales)
 	if s is FbStage and P.has("cage"): GateCage.put_into(s, int(P.gate)); toy = CageBall.make(P.cage); if toy != null: add_child(toy)
 	return self
 ## The trees of the fourth side were made for a camera that never comes near them: those beside the way are taken out and a good one stands there instead, the same everywhere, turned and as tall as the table says.
@@ -75,5 +79,6 @@ func bring(place: String) -> void:
 	var P := Street.plan_of(place); if not P.has("lane"): return
 	bus = StreetBus.make((get_node("Fourth") as MeshInstance3D).material_override, NIGHT if _look().stars > 0.0 else 1.0); add_child(bus); bus.position = Vector3(P.lane[0], 0.0, P.lane[1]); bus.face(P.lane[2]); wait = 0.7
 func step(dt: float, who: Vector2, _v2: float, _street: Street) -> void:
-	_neighbours(dt, who); if toy != null: toy.visible = who.distance_to(Vector2(toy.p.x, toy.p.z)) < 40.0; toy.show_(dt)
+	_neighbours(dt, who); if tales != null: tales.step(dt)
+	if toy != null: toy.visible = who.distance_to(Vector2(toy.p.x, toy.p.z)) < 40.0; toy.show_(dt)
 	if bus != null: wait -= dt; if wait < 0.0 and not bus.leave(dt): bus.queue_free(); bus = null

@@ -3,6 +3,7 @@ extends SceneTree
 ## T1 both kits for everybody. T2 in a match a team wears one set, your own player too. T3 the shirts differ in light as well as in colour, also for red-green colour blindness. T4 numbers can be read.
 ## T5 skin, hair and shoes stay his own. T6 alone on the court everybody wears his own kit.
 ## T7 the other side has no colour at all, body, face and what he wears; one's own side keeps all of it; so does everybody when nobody plays (CR-076). T8 and in football. T9 seen in grey the dark parts are never as dark as the darkest floor.
+## T12 football has clothes of its own (CR-088): boots, long socks, sleeves; both team kits; worn in a match and on the football pages; the head is the same one; basketball stays as it was. T13 a football kit has the contrast of T3 and T4.
 ## T10 a ring in the colour of the team under each team-mate, under nobody else, and none when nobody plays, alone or in a close-up. T11 the ball over the head: over the man who has it, never over your own.
 var bad := 0
 func ok(c: bool, n: String, s := "") -> void: print("%s %s  %s" % ["PASS" if c else "FAIL", n, s]); bad += int(not c)
@@ -29,6 +30,37 @@ static func mean(i: Image, r: Rect2i, seen := false) -> Color:
 func worn(c: CharModel) -> String: return (c.body_mat.get_shader_parameter("atlas") as Texture2D).resource_path.get_file()
 func view(home: Array, away: Array, human := -1) -> MatchView:
 	var run := MatchRunner.new(); root.add_child(run); run.set_physics_process(false); var lv := []; lv.resize(home.size() + away.size()); lv.fill(3); run.start(home, away, lv, 7, {"human": human}); var v := MatchView.new(); root.add_child(v); v.setup(run); v.set_process(false); return v
+## How much is bare skin on a stretch of a limb. The figure is modelled with the arms hanging: the joints are those of the bind, not of the rest.
+static func bare(c: CharModel, from: String, to: String, t0: float, t1: float) -> float:
+	var at := func(n: String) -> Vector3: var q: Array = c.head.bind[c.head.bones.find(n)]; return Vector3(q[9], q[10], q[11])
+	var a: Vector3 = at.call(from); var b: Vector3 = at.call(to); var arr: Array = c.mesh.mesh.surface_get_arrays(0); var v: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]; var uv: PackedVector2Array = arr[Mesh.ARRAY_TEX_UV]; var skin := 0; var all := 0
+	for i in v.size():
+		var t := (v[i] - a).dot(b - a) / (b - a).length_squared()
+		if t > t0 and t < t1 and ((v[i] - a) - (b - a) * t).length() < 0.11: all += 1; skin += int(uv[i].y > 0.75 and Vector2i(uv[i] * 16.0) == Vector2i(0, 12))
+	return float(skin) / maxi(all, 1)
+func _football(fv: FbView, bb: MatchView) -> void:
+	var wrong := []; var light := []; var dark := []; var dim := []; var s := Rect2i(0, 0, 1024, 500)
+	for d: Dictionary in Roster.LIST:
+		var id: String = d.id; if not CharModel.has_kit(id): wrong.append(id + ": none"); continue
+		var h := img(id, "_fb_home"); var a := img(id, "_fb_away"); light.append(mean(h, s)); dark.append(mean(a, s, true))
+		for i in [h, a]:
+			var cloth := mean(i, Rect2i(530, 130, 60, 60)); var best := 0.0
+			for y in range(130, 330, 3):
+				for x in range(660, 900, 3): best = maxf(best, ratio(i.get_pixel(x, y), cloth))
+			if best < 4.5: dim.append([id, snappedf(best, 0.1)])
+		var b := CharModel.new().build(id); var f := CharModel.new().build(id, true, true); var arm := bare(f, "uarmL", "farmL", 0.1, 0.35); var shin := [bare(b, "shinL", "footL", 0.2, 0.7), bare(f, "shinL", "footL", 0.2, 0.7)]          # a jersey has sleeves, a sock reaches the knee
+		if f.body != id + "_fb" or b.body != id or worn(f) != id + "_fb.png" or worn(b) != id + ".png": wrong.append([id, f.body, b.body, worn(f), worn(b)])
+		if arm > 0.05 or shin[1] > 0.12 or shin[0] < 0.9: wrong.append([id, "arm", arm, "shin", shin])          # what is left of the shin lies inside the sock
+		if f.head.id != b.head.id: wrong.append([id, "another head"])
+		b.free(); f.free()
+	for i in 6:
+		if fv.chars[i].body != fv.chars[i].head.id + "_fb" or worn(fv.chars[i]) != "%s_%s.png" % [fv.chars[i].body, "home" if fv.run.sim.players[i].team == 0 else "away"]: wrong.append([fv.chars[i].body, worn(fv.chars[i])])
+		if bb.chars[i].body != bb.chars[i].head.id: wrong.append(bb.chars[i].body)
+	var hero := FbHero.new(Vector2(300, 500)); root.add_child(hero); hero.show_char("mika"); if hero.model.body != "mika_fb": wrong.append("first page"); hero.queue_free()
+	ok(wrong.is_empty(), "T12 football has clothes of its own", str(wrong)); var low := 99.0; var lowb := 99.0
+	for x: Color in light:
+		for y: Color in dark: low = minf(low, ratio(x, y)); var p := blind(x); var q := blind(y); lowb = minf(lowb, (p.get_luminance() + 0.05) / (q.get_luminance() + 0.05))
+	ok(light.size() == 6 and low > 2.5 and lowb > 2.5 and dim.is_empty(), "T13 light against dark, numbers can be read", "worst pair %.1f:1, red-green colour blind %.1f:1 %s" % [low, lowb, dim])
 func _initialize() -> void: _go.call_deferred()
 func _go() -> void:
 	SaveGame.path = "user://test_kits.json"; var none := []; var light := []; var dark := []; var weak := []; var dim := []; var changed := []
@@ -71,6 +103,7 @@ func _go() -> void:
 	ok(off.is_empty() and worn_ == 6, "T7 only the other side is grey, with all he wears", str(off)); off = []
 	var fr := FbRunner.new(); root.add_child(fr); fr.set_physics_process(false); var L := Roster.LIST; fr.start([L[0], L[3], L[5]], [L[1], L[2], L[4]], [3, 3, 3, 3, 3, 3], 3, {"human": 0}); var fv := FbView.new(); root.add_child(fv); fv.setup(fr); fv.set_process(false)
 	for i in 6: if greys(fv.chars[i]).any(func(x: float) -> bool: return x != (0.0 if fr.sim.players[i].team == 0 else 1.0)): off.append([i, greys(fv.chars[i])])
+	_football(fv, play)
 	ok(off.is_empty(), "T8 and in football", str(off)); var least := lum(drab(Color.BLACK)); ok(least > 0.08, "T9 black cloth, hair and dark skin come up", "darkest %.3f" % least)
 	var ringed := func(m: MatchView) -> Array:
 		var who := m.ringed(); m._process(1.0 / 60.0); return who if m.marks.n == who.size() else ["%d drawn" % m.marks.n]

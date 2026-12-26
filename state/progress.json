@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-26 10:35 UTC+8",
+ "updated": "2026-12-26 14:27 UTC+8",
  "phase": 7,
  "first_commit": "2026-12-22T07:13:01+08:00",
  "requirements": {
@@ -17,11 +17,11 @@
  "built_awaiting_people_or_device": 24,
  "partly_met": 22,
  "open": 1,
- "task": "alpha.20 已上線；alpha.21：足球約戰、足球難度、KI-85",
- "next": "足球約戰；足球驗收；alpha.21",
+ "task": "alpha.21 已上線；alpha.22：絕殺時刻、紙船和濕衫、足球電腦識時間",
+ "next": "alpha.22 的難度階梯和分隊量度（06:00–15:00）；足球驗收",
  "blockers": "iPhone 真機；Xcode；真人測試",
- "reported": "2026-12-26 10:35",
- "next_report": "2026-12-26 11:05",
- "build": "v1.1.0-alpha.20",
- "commit": "97c88ad"
+ "reported": "2026-12-26 14:27",
+ "next_report": "2026-12-26 14:57",
+ "build": "v1.1.0-alpha.21",
+ "commit": "4aa11c7"
 }

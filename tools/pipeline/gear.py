@@ -5,17 +5,20 @@ SOLE = .028; ss = lambda x: np.clip(x, 0, 1) ** 2 * (3 - 2 * np.clip(x, 0, 1))
 US = (0, .18, .36, .54, .70, .86, 1.0)                               # rows of the upper
 ROUND = 22                                                       # points round a shoe
 
-def shoe(N, sp, high, body=None):
-    """A basketball shoe round the left foot in world space: outsole, midsole, upper with toe box, padded collar, tongue, overlays and laces."""
+def collar(high, boot): return .108 if high else .070 if boot else .076          # height of the collar above the sole, for a foot of size 1
+def shoe(N, sp, high, body=None, boot=False):
+    """A basketball shoe round the left foot in world space: outsole, midsole, upper with toe box, padded collar, tongue, overlays and laces.
+    boot: the football shoe for hard ground (CR-088) instead: narrower, a thin sole on rubber studs, a low collar, one bright upper with a sash across the instep."""
     C = sp['C']; k = sp['prop']['foot'] * 1.03; a = N['foot']; L = .290 * k; back = -.090 * k; Z = lambda s: back + np.asarray(s) * L
     ph = np.arange(ROUND) / ROUND * 2 * np.pi; s = .5 - .5 * np.cos(ph); sg = np.where(np.sin(ph) >= 0, 1, -1)          # s = 0 heel, 1 toe; + is the outer side
     K = [0, .015, .05, .12, .30, .50, .68, .80, .90, .96, .985, 1]; wo = np.interp(s, K, [0, .015, .0255, .031, .034, .042, .048, .047, .039, .027, .017, 0]); wi = np.interp(s, K, [0, .015, .0245, .029, .029, .035, .043, .044, .038, .027, .017, 0])
-    mid = np.interp(s, [0, .3, .6, 1], [0, .002, .002, -.008]) * k; x = mid + sg * np.where(sg > 0, wo, wi) * k * 1.08; z = Z(s); out = np.stack([x, 0 * x, z], 1)
+    mid = np.interp(s, [0, .3, .6, 1], [0, .002, .002, -.008]) * k; x = mid + sg * np.where(sg > 0, wo, wi) * k * (.98 if boot else 1.08); z = Z(s); out = np.stack([x, 0 * x, z], 1)
     d = np.roll(out, -1, 0) - np.roll(out, 1, 0); nr = np.stack([d[:, 2], 0 * x, -d[:, 0]], 1); nr /= np.linalg.norm(nr, axis=1, keepdims=True); nr *= np.sign(((out - out.mean(0)) * nr).sum(1))[:, None]
-    yb = .013 * k * ss((s - .72) / .28) ** 1.3 + .007 * k * ss((.10 - s) / .10); ys = np.interp(s, [0, .15, .35, .55, .75, .9, 1], [.043, .042, .035, .031, .031, .037, .046]) * (.6 + .4 * k); at = lambda y, o: out + nr * o + np.stack([0 * x, y, 0 * x], 1)
+    yb = .013 * k * ss((s - .72) / .28) ** 1.3 + .007 * k * ss((.10 - s) / .10); ys = np.interp(s, [0, .15, .35, .55, .75, .9, 1], [.043, .042, .035, .031, .031, .037, .046]) * (.6 + .4 * k) * (.66 if boot else 1); at = lambda y, o: out + nr * o + np.stack([0 * x, y, 0 * x], 1)
     low = [at(yb, -.008), at(yb + .010, .0005)]; mids = [at(yb + .010, .0005), at(yb * .5 + ys * .5 + .004, .0050), at(ys, -.0010)]
+    if boot: low = [at(yb + .009, -.007), at(yb + .013, .0004)]; mids = [at(yb + .013, .0004), at((yb + .013) * .5 + ys * .5 + .001, .0022), at(ys, -.0010)]
     # the upper: every point of the outline climbs to the throat (front) or to the collar (back)
-    h = np.interp(s, [.38, .48, .56, .64, .72, .80, .88, 1], [.124, .113, .099, .086, .076, .073, .072, .070]) * k + .004; cz = a[2] - .002; ank = (.108 if high else .076) * k + SOLE
+    h = np.interp(s, [.38, .48, .56, .64, .72, .80, .88, 1], [.124, .113, .099, .086, .076, .073, .072, .070]) * k * (.90 if boot else 1) + .004; cz = a[2] - .002; ank = collar(high, boot) * k + SOLE
     ang = np.minimum(np.where(ph <= np.pi, ph, 2 * np.pi - ph) * 1.86, 2.62); Rx, Rz = .037 * k, .047 * k
     if body is not None:                                          # the collar goes round the ankle that is really there
         v = body.v[(abs(body.v[:, 1] - ank - .015) < .02) & (body.v[:, 0] > 0) & (np.hypot(body.v[:, 0] - a[0], body.v[:, 2] - cz) < .10)]; Rx = np.clip(np.abs(v[:, 0] - a[0]).max() + .008, Rx, .050 * k); Rz = np.clip(np.abs(v[:, 2] - cz).max() + .008, Rz, .060 * k)
@@ -29,7 +32,7 @@ def shoe(N, sp, high, body=None):
     turn = lambda P: np.asarray(P) + np.stack([a[0] + np.clip(np.asarray(P)[..., 2], 0, 1) * .12, 0 * np.asarray(P)[..., 0], 0 * np.asarray(P)[..., 0]], -1); ctr = turn(out.mean(0)[None])[0] + [0, .05, 0]
     def part(rows, col, cap=False): g = grid(turn(rows), True, cap, False); n = g.normals(); return (g.flip() if ((g.v - ctr) * n).sum() < 0 else g).colour(C(col))
     U = np.array(up); parts = [part(low, 'tread', True), part(mids, 'sole'), part(top, 'shoe')]; g = part(U, 'shoe2'); ro, co = g.t // ROUND, (g.t % ROUND).copy(); co = np.where((co.max(1) - co.min(1) > ROUND // 2)[:, None] & (co == 0), ROUND, co); an = co.mean(1) / ROUND * 2 * np.pi; ro = ro.max(1)
-    guard = (abs(an - np.pi) < 1.15) & (ro <= 2) | (np.minimum(an, 2 * np.pi - an) < .86) & (ro <= 3); parts += [g.keep(~guard), g.keep(guard).colour(C('shoe'))]          # toe guard and heel counter: cut along the rows of the upper, nothing lies on top of it
+    guard = (abs(an - np.pi) < 1.15) & (ro <= 2) | (np.minimum(an, 2 * np.pi - an) < .86) & (ro <= 3); heel = (np.minimum(an, 2 * np.pi - an) < .86) & (ro <= 3); parts += [g.keep(~heel), g.keep(heel).colour(C('shoe'))] if boot else [g.keep(~guard), g.keep(guard).colour(C('shoe'))]          # toe guard and heel counter: cut along the rows of the upper, nothing lies on top of it
     nU = grid(U, True).normals(); nU = nU * np.sign(((U.reshape(-1, 3) - [0, .05, U[..., 2].mean()]) * nU).sum()); nU = nU[:U.shape[0] * ROUND].reshape(U.shape); us = np.array(US)
     def S(p, u, off):                                            # a point of the upper: angle, height 0..1, metres above the surface
         j = (p / (2 * np.pi) * ROUND) % ROUND; j0 = int(j); tj = j - j0; j1 = (j0 + 1) % ROUND; i = min(int(np.searchsorted(us, u, 'right')) - 1, len(us) - 2); i = max(i, 0); ti = np.clip((u - us[i]) / (us[i + 1] - us[i]), 0, 1); f = lambda A: (A[i, j0] * (1 - tj) + A[i, j1] * tj) * (1 - ti) + (A[i + 1, j0] * (1 - tj) + A[i + 1, j1] * tj) * ti
@@ -39,8 +42,12 @@ def shoe(N, sp, high, body=None):
         parts.append((g.flip() if ((g.v - ctr) * n).sum() < 0 else g).colour(C(col)))
     A = lambda s_, side: np.arccos(1 - 2 * s_) if side > 0 else 2 * np.pi - np.arccos(1 - 2 * s_)
     for sd in (1, -1):
+        if boot: patch([[(A(q + o, sd), t) for q, t in ((.20, .20), (.30, .42), (.42, .66), (.54, .92))] for o in (-.030, .030)], 'mark', .0026); continue          # the sash
         patch([[(A(q, sd), t) for q in np.linspace(.47, .77, 4)] for t in (.76, 1.0)], 'shoe')          # eyestay
         way = [(.235, .24), (.315, .76), (.385, .34), (.455, .74), (.555, .18)]; W = np.array([np.interp(t, np.arange(5), [p[i] for p in way]) for t in np.linspace(0, 4, 9) for i in (0, 1)]).reshape(-1, 2); patch([[(A(p[0] + o, sd), p[1]) for p in W] for o in (-.016, .016)], 'mark', .0036)          # the crown line of the game on the side
+    if boot:          # studs: short rubber cones under the ball of the foot and under the heel
+        for q in (.08, .20, .58, .74, .90):
+            for sd in (1, -1): c = np.array([np.interp(q, s[:ROUND // 2 + 1], x[:ROUND // 2 + 1] if sd > 0 else x[::-1][:ROUND // 2 + 1]), 0, Z(q)]); c[0] = np.interp(q, [0, .3, .6, 1], [0, .002, .002, -.008]) * k + (c[0] - np.interp(q, [0, .3, .6, 1], [0, .002, .002, -.008]) * k) * .62; y0 = .013 * k * ss((q - .72) / .28) ** 1.3 + .007 * k * ss((.10 - q) / .10); parts.append(tube(turn([c + [0, y0, 0], c + [0, y0 + .011, 0]]), [.0062, .0085], [.0062, .0085], (0, 0, 1), 2, 4).colour(C('tread')))
     for q in np.linspace(.51, .73, 5):
         l, r = S(A(q, 1), .86, .003), S(A(q, -1), .86, .003); m = (l + r) / 2; m[1] = np.interp(q, s[:ROUND // 2 + 1], h[:ROUND // 2 + 1]) + .0065; parts.append(tube(turn([l, m, r]), [.0045 * k, .0055 * k, .0045 * k], [.0032, .0032], (0, 1, 0), 4, 3).colour(C('lace')))
     c0 = np.interp(.5, s[:ROUND // 2 + 1], h[:ROUND // 2 + 1]); parts.append(tube(turn([(0, c0 - .008, Z(.58)), (0, c0 + .008 * k, Z(.475)), (0, ank + .016 * k, cz + Rz * .98), (0, ank + .036 * k, cz + Rz * .90)]), [.012 * k, .018 * k, .021 * k, .019 * k], [.004, .005, .006, .004], (0, 1, .25), 6, 6).colour(C('shoe')))          # tongue

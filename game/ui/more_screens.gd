@@ -1,27 +1,11 @@
 class_name MoreScreens
 extends Screens
-## Progress screens: main menu, street road, hold the court, characters, challenges, highlight captions.
+## Progress screens: street road, hold the court, characters, challenges, highlight captions.
 var sel := 0
 var who := ""
 var next_run := {}                         # hold the court: the run that starts next, so its opponents can be shown first
 var next_look := ""                       # the body of my player when next_run was made: nobody plays beside a twin
 var won := {}                              # the results the card screen was opened from
-
-func _s_menu() -> void:
-	var a := area(); var x := a.position.x + 24; var y := maxf(a.position.y + 6, size.y * 0.5 - 300)
-	lab(Tx.s("main_menu"), Vector2(x, y), 40, Kit.MIST, Kit.bold); lab("★ %d" % Career.stars(), Vector2(x + 250, y + 8), 28, Kit.GOLD, Kit.bold); y += 66
-	var done := 0
-	for i in Career.STAGES.size(): done += int(int(SaveGame.data.career.get(str(i), 0)) > 0)
-	var items := [[Tx.s("menu.world"), Tx.s("menu.world_sub"), func() -> void: go("world")], [Tx.s("menu.road"), Tx.s("menu.road_sub", [done]), func() -> void: go("career")], [Tx.s("menu.hold"), Tx.s("menu.hold_sub", [SaveGame.data.htc.best]), func() -> void: go("htc"), [Tx.s("menu.shoot"), Tx.s("menu.shoot_sub", [SaveGame.data.shoot.best]), func() -> void: go("shoot")]], [Tx.s("menu.quick"), Tx.s("menu.quick_sub"), func() -> void: go("setup")], [Tx.s("menu.chars"), Tx.s("menu.chars_sub"), func() -> void: go("chars")]]
-	if not SaveGame.data.flags.tutorial: items.insert(0, [Tx.s("menu.tutorial"), Tx.s("menu.tutorial_sub"), tutorial])
-	for it: Array in items:
-		var two: bool = it.size() > 3; var b := btn(it[0], Vector2(x, y), it[2], Vector2(182 if two else 370, 66), it[1]); b.left = true
-		if two: b = btn(it[3][0], Vector2(x + 188, y), it[3][2], Vector2(182, 66), it[3][1]); b.left = true
-		y += 76
-	var small := [[Tx.s("menu.challenges"), func() -> void: go("challenges")], [Tx.s("menu.practice"), practice], [Tx.s("menu.records"), func() -> void: go("records")], [Tx.s("menu.settings"), func() -> void: go("settings")]]
-	if SaveGame.data.flags.tutorial: small.insert(1, [Tx.s("menu.tutorial"), tutorial])
-	for i in small.size(): var b := btn(small[i][0], Vector2(x + (i % 3) * 126, y + 4 + (i / 3) * 54), small[i][1], Vector2(120, 48)); b.fsize = 20
-	var v := version(); lab(v, Vector2(x + 258, y + 70), Kit.fit(v, 17, 112.0, Kit.body), Kit.GREY)          # the last place of the second row is always free; below it a phone has its home bar
 
 ## Who walks: every character has a journey of their own (CR-050).
 func _s_world() -> void:
@@ -99,10 +83,11 @@ func _s_chars() -> void:
 	btn(Tx.s("wear.title"), Vector2(x + 320, y + 464), func() -> void: go("wear"), Vector2(200, 50), "", Kit.TEAL).fsize = 21
 
 ## Accessories (CR-059): what the character wears in every match, on the map and in the street.
+func _on_pitch() -> bool: return false     # FbScreens knows
 func _s_wear() -> void:
 	head(Tx.s("wear.title")); var a := area(); if who == "": who = SaveGame.data.last.me
 	var x := a.position.x + 390; var y := a.position.y + 78; var w := Wear.of(who); if not Wear.open(w.col): w.col = 0
-	char_view = CharView.new(Vector2(370, 600)); add(char_view, Vector2(a.position.x + 6, size.y - 612)); char_view.size = Vector2(370, 600); char_view.show_char(who); var ppl := people(); var cw := minf(136.0, (a.end.x - x) / ppl.size())
+	char_view = CharView.new(Vector2(370, 600)); char_view.football = _on_pitch(); add(char_view, Vector2(a.position.x + 6, size.y - 612)); char_view.size = Vector2(370, 600); char_view.show_char(who); var ppl := people(); var cw := minf(136.0, (a.end.x - x) / ppl.size())
 	for i in ppl.size(): var c: Dictionary = ppl[i]; var b := btn(Roster.title(c.id), Vector2(x + i * cw, y), func() -> void: who = c.id; go("wear"), Vector2(cw - 6, 50)); b.fsize = 19; b.on = c.id == who; if b.on: first = b
 	lab(Tx.s("wear.about"), Vector2(x, y + 62), 20); y += 108
 	for k: String in Wear.SLOTS: pick(Tx.s("wear." + k), x, y, Wear.SLOTS[k].map(func(o: String) -> String: return Tx.s("wear." + o)), w[k], func(i: int) -> void: _dress(w, k, i), 470); y += 62

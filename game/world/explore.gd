@@ -73,7 +73,7 @@ func setup(who_: String, place_: String, spawn := "", progress := {}) -> Explore
 	if not hoops: for n: Node3D in [view.hoop, view.ball, view.ball_shadow]: n.visible = false
 	view.chars[0].rim(_rim(), 0.75); run.happened.connect(func(e: Dictionary) -> void: stage.event(e)); add_child(input); input.enabled = false; input.me = m.players[0]; input.assist = SaveGame.data.settings.assist; input.offset_ms = SaveGame.data.settings.offset_ms
 	for c in view.get_children(): if c is MeshInstance3D and c.scale.x < 0.02: c.visible = false          # the speck that keeps the close-up picture of the matches warm
-	for l: FbLod in view.lods: if l.shade != null: l.shade.mesh = _one(view.chars[0].head.id, l.shade.mesh)
+	for l: FbLod in view.lods: if l.shade != null: l.shade.mesh = _one(view.chars[0].body, l.shade.mesh)
 	_far_hoop()
 	hoop_casts = view.hoop.find_children("*", "MeshInstance3D", true, false).filter(func(m: MeshInstance3D) -> bool: return m.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_ON); if d.fit != "own": view.chars[0].body_mat.set_shader_parameter("kit", Journey.kit(d))          # the outfit he has earned; in a match he wears the kit of his team
 	Peep.keep(self); if peep.read(place): _give_way()
@@ -116,7 +116,7 @@ func _crew() -> void:
 func _gang(sport: String, offer: Dictionary, ids: Array, spots: Array) -> Dictionary:
 	var g := {"sport": sport, "offer": offer, "sim": MatchSim.new(), "men": [], "fine": false, "far": 99.0}; var m: MatchSim = g.sim; m.setup(ids.map(Roster.by_id), [], 5, {"practice": true}); m.owner = -1; m.bstate = MatchSim.B.DEAD
 	for i in m.players.size():
-		var s: Array = spots[i]; var c := CharModel.new().build(ids[i]); c.dress(1); add_child(c)          # the kit of the other side: who waits for a game is seen from afar
+		var s: Array = spots[i]; var c := CharModel.new().build(ids[i], true, sport == "football"); c.dress(1); add_child(c)          # the kit of the other side: who waits for a game is seen from afar
 		c.rim(_rim(), 0.75); var p := m.players[i]; p.pos = Vector2(s[0], s[1]); p.was = p.pos; p.vel = Vector2.ZERO; p.face = s[2]
 		g.men.append({"model": c, "anim": StreetView.Walker.new(c), "p": p, "home": float(s[2]), "late": 0.0, "ink": false}); street.add_round(s[0], s[1], 0.34); _lighten(c); thin.add(Thin.body(c))
 	g.blob = _patches(spots); return g
@@ -137,7 +137,7 @@ func gang(sport: String) -> Dictionary:
 ## Fewer triangles for whoever is far from the camera and a coarse figure for his shadow. Football brings them; without football he is drawn as in a match and the three get their lines and shadows only close by.
 func _lighten(m: CharModel) -> void:
 	if not ResourceLoader.exists(LOD): return
-	var l: RefCounted = (load(LOD) as GDScript).new(m); if l.light != null: lods.append([l, m, l.shade.mesh]); l.shade.mesh = _one(m.head.id, l.shade.mesh)
+	var l: RefCounted = (load(LOD) as GDScript).new(m); if l.light != null: lods.append([l, m, l.shade.mesh]); l.shade.mesh = _one(m.body, l.shade.mesh)
 ## Who waits always has the lighter body: its head has every triangle of the full one, and it is the head one looks at. At the far end of the street the figure of the shadow is enough and needs no shadow. He himself is served by MatchView.
 func _light(l: RefCounted, m: CharModel, small: Mesh) -> void:
 	var tiny := view.cam.position.distance_to(m.position + Vector3.UP) > TINY; l.step(99.0); (l.shade as MeshInstance3D).visible = not tiny
@@ -305,11 +305,12 @@ func talk(k: String) -> void:
 	view.talk_yaw = _best_yaw([scene.locals[k].p]); words = Wx.s(id); scene.says = k; scene.says_t = clampf(words.length() * Folk.MOUTH * (0.35 if Tx.en() else 1.0), 0.8, 3.6); Wx.ping("ui", 0.5); _sheet([[Wx.s("street.bye"), "", Kit.TEAL.darkened(0.18), close_sheet]])
 var gained := 0                            # reputation what was just said has brought
 ## Where the tale sends him to see for himself: at, where he stands, and to, what he looks at.
-func spot(id: String) -> Dictionary: var a: Array = street.plan.look[id]; return {"at": Vector2(a[0], a[1]), "to": Vector3(a[2], a[4], a[3])}
+func spot(id: String) -> Dictionary: var a: Array = street.plan.look[id]; var g := scene as GroundScene; var to := g.tales.now(id) if g != null and g.tales != null else Vector3.INF; return {"at": Vector2(a[0], a[1]), "to": to if to != Vector3.INF else Vector3(a[2], a[4], a[3])}
 var target := Vector3.ZERO
+var eyed := ""                             # the tale that sent him to look
 func look(s: Dictionary) -> void:
 	if sheet != null: return
-	target = spot(s.id).to; talking = "look"; gained = Journey.told(d, s.id); words = Wx.s("story." + s.id); view.talk_yaw = _best_yaw([Vector2(target.x, target.z)], 2); Wx.ping("ui", 0.5); _sheet([[Wx.s("street.bye"), "", Kit.TEAL.darkened(0.18), close_sheet]])
+	eyed = s.id; target = spot(eyed).to; talking = "look"; gained = Journey.told(d, s.id); words = Wx.s("story." + s.id); view.talk_yaw = _best_yaw([Vector2(target.x, target.z)], 2); Wx.ping("ui", 0.5); _sheet([[Wx.s("street.bye"), "", Kit.TEAL.darkened(0.18), close_sheet]])
 var words := ""                            # what he says
 func _sheet(L: Array) -> void:
 	pad.let_go(); touch.let_go(); sheet = Control.new(); sheet.mouse_filter = Control.MOUSE_FILTER_IGNORE; ui.add_child(sheet); sheet.size = over.size; sheet.draw.connect(_draw_sheet); var box := _sheet_box(L.size()); var w := (box.size.x - 40.0 - 12.0 * (L.size() - 1)) / L.size(); var i := 0; sheet.set_meta("list", L)
@@ -386,7 +387,9 @@ func _process(dt: float) -> void:
 	var j := Vector2(Input.get_joy_axis(0, JOY_AXIS_RIGHT_X), Input.get_joy_axis(0, JOY_AXIS_RIGHT_Y)); var t := Vector2(float(_key(KEY_E)) - float(_key(KEY_Q)), 0.0); if j.length() > 0.2 and not with_ball: t += j * Vector2(1.0, 0.6)
 	if t != Vector2.ZERO: view.turn(t * dt * 2.6)
 	pad.visible = sheet == null; over.queue_redraw(); if sheet != null: sheet.queue_redraw()
-func _other_eyes() -> Vector3: var q: Vector2 = _mate() if talking != "" else _nearest().men[0].p.pos; return Vector3(q.x, target.y if talking == "look" else float(scene.locals[talking].eye) if scene.locals.has(talking) else 1.5, q.y)
+func _other_eyes() -> Vector3:
+	if talking == "look": return spot(eyed).to          # what drifts by he follows with his eyes
+	var q: Vector2 = _mate() if talking != "" else _nearest().men[0].p.pos; return Vector3(q.x, target.y if talking == "look" else float(scene.locals[talking].eye) if scene.locals.has(talking) else 1.5, q.y)
 func _done() -> void: get_viewport().set_input_as_handled()
 func _input(e: InputEvent) -> void:
 	if e is InputEventKey:

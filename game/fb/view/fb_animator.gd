@@ -491,7 +491,7 @@ func _lowest(k: int, q: Quaternion) -> float:          # FbFoot.lowest, without 
 			var lo := 9.0
 			for v: Vector3 in t as PackedVector3Array: var y := v.dot(up); if y < lo: lo = y
 			return lo
-	var r := FbFoot.lowest(model, k, q); lows = FbFoot.table.get(model.head.id, []); return r
+	var r := FbFoot.lowest(model, k, q); lows = FbFoot.table.get(model.body, []); return r
 ## The part of the foot for a ball that goes this way.
 func _part(e: Dictionary, face: float) -> String:
 	var a := wrapf(atan2(e.dir.x, e.dir.z) - face, -PI, PI) * (-1.0 if e.k == 1 else 1.0); return "outside" if a > 0.55 else "inside" if a < -0.55 else "push" if pup.vel.length() > 2.2 else "tap"          # above zero: to the side of this foot
