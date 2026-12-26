@@ -110,3 +110,4 @@ R1 原文保存在 commit `736e7ed`。以下同樣全部 **PROPOSED**。
 | CR-098 | [看得見的設定](CR-098-SETTINGS-ONE-CAN-SEE.md)（狀態：已實作，1.1.0-alpha.25，待 Owner 確認） | 設定頁 | 可拖動的滑桿：手機易誤觸 | 1280 寬的畫面沒有位置放預覽 | `tests/settings.gd`、`tests/l10n.gd` |
 | CR-099 | [行街和比賽用同一套按鍵](CR-099-THE-SAME-THUMBS-IN-THE-STREET.md)（狀態：實作中，1.1.0-alpha.26） | 自由探索的觸控、練習的按鍵 | 保留兩種畫法：看似兩個遊戲 | 無 | `tests/street_pad.gd` |
 | CR-100 | [看得見的成長](CR-100-SEE-HOW-FAR-YOU-HAVE-COME.md)（狀態：實作中，1.1.0-alpha.26） | 兩種運動的能力頁、提示條 | 雷達圖：手機上太密 | 無 | `tests/abilities.gd` |
+| CR-101 | [造型和街場規則的選擇都看得見](CR-101-EVERY-CHOICE-IN-SIGHT.md)（狀態：實作中，1.1.0-alpha.26） | 造型頁、街場規則頁 | 每項一個彈出選單：多按一次 | 無 | `tests/settings.gd`、`tests/wear.gd`、`tests/court_rules.gd` |

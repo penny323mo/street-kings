@@ -30,6 +30,10 @@ func _go() -> void:
 	var views: Array = main.screens.box.get_children().filter(func(q: Node) -> bool: return q is TouchView and q.visible); ok(views.size() == 1 and views[0].size.x > 220.0, "on a telephone the buttons are shown as they are set")
 	var q := row(Tx.s("set.quality")); await tap(q, 0.9); await frames(4); ok(S.call("quality") == 2 and not S.call("auto_quality") and row(Tx.s("set.auto_quality")).label == Tx.s("off"), "a level of one's own turns the automatic one off, and the page shows it")
 	await tap(row(Tx.s("set.lang")), 0.8); await frames(4); ok(Tx.en() and row("Music") != null, "the language is there at once"); Tx.set_lang("zh"); SaveGame.data.settings.lang = "zh"
+	main.screens.go("rules"); await frames(4); var L: Dictionary = SaveGame.data.last; var rows: Array = main.screens.box.get_children().filter(func(n: Node) -> bool: return n is SetRow); ok(rows.size() == 5, "every street rule shows its choices (CR-101)", str(rows.size()))
+	await tap(rows[0], 0.95); ok(int(L.shot) == 0, "no shot clock, with one press", str(L.shot)); await tap(rows[1], 0.8); ok(L.keep == true, "make it, take it"); await tap(rows[4], 0.5); ok(L.house == "long", "the long day", str(L.house))
+	main.screens.who = "lok"; main.screens.go("wear"); await frames(4); rows = main.screens.box.get_children().filter(func(n: Node) -> bool: return n is SetRow); await tap(rows[1], 0.6); await frames(2); ok(rows.size() == 3 and Wear.SLOTS.arm[Wear.of("lok").arm] == "sleeve", "one arm sleeve, with one press", str(Wear.of("lok")))
+	await tap(rows[1], 0.05); await frames(2); ok(Wear.of("lok").arm == 0, "and off again")
 	var bad := ""
 	for sz: Vector2i in [Vector2i(844, 390), Vector2i(1280, 720), Vector2i(1024, 768)]:
 		root.size = sz; await frames(3); main.screens.go("settings"); await frames(4); var all: Array = main.screens.box.get_children().filter(func(c: Node) -> bool: return (c is SlantButton or c is TouchView) and c.visible); var here: Rect2 = main.screens.area().grow(1.0)
