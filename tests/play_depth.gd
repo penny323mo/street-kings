@@ -277,8 +277,15 @@ func _court() -> void:
 func _show() -> void:                                         # close-up, still picture and the clock of the match
 	var run := MatchRunner.new(); root.add_child(run); run.set_physics_process(false); run.start(Roster.LIST.slice(0, 3), Roster.LIST.slice(3, 6), [3, 3, 3, 3, 3, 3], 11, {"human": -1}); var v := MatchView.new(); root.add_child(v); v.setup(run); v.set_process(false); await process_frame
 	run.happened.emit({"type": "BASKET", "team": 0, "who": 0, "pts": 3, "kind": Act.SHOT, "swish": true, "tc": 0, "assist": -1}); ok(v.close_t == 0.0 and v.close_k == "three" and v.close.render_target_update_mode == SubViewport.UPDATE_ALWAYS, "a basket opens the net close-up")
-	for i in 90: v._process(1.0 / 60.0)
+	var put_on := func(c: CharModel) -> bool: return c.mesh.layers & MatchView.CLOSE_MAN != 0          # CR-087 FS-06: the net first, then the one who made it, and he alone
+	var net_first := not v.close_man(); for i in 40: v._process(1.0 / 60.0)
+	var alone := 0; for c in v.chars: alone += int(put_on.call(c))
+	var head := v._head(v.chars[0]); ok(net_first and v.close_man() and v.close_who == 0 and put_on.call(v.chars[0]) and alone == 1 and v.close_cam.is_position_in_frustum(head) and v.anims[0].joy > 0.0, "then it shows the man who scored, and nobody else", "%d on the layer" % alone)
+	for i in 50: v._process(1.0 / 60.0)
+	alone = 0; for c in v.chars: alone += int(put_on.call(c))
+	ok(alone == 0 and v.close_who < 0, "afterwards nobody is on the layer of the close-up")
 	ok(v.close.render_target_update_mode == SubViewport.UPDATE_DISABLED and absf(v.cam.fov - v.FOV) < 0.3, "it closes by itself and costs nothing afterwards")
+	run.happened.emit({"type": "BASKET", "team": 1, "who": 4, "pts": 2, "kind": Act.DUNK, "swish": false, "tc": 0, "assist": -1}); ok(v.close_man() and v.close_who == 4 and v.close_cam.cull_mask & MatchView.CLOSE != 0, "a dunk shows the man and the ring at once"); for i in 95: v._process(1.0 / 60.0)
 	run.happened.emit({"type": "ULT", "who": 0, "kind": "phantom"}); var t := run.sim.tick; var calls := [0]; run.held = func() -> void: calls[0] += 1
 	for i in 26: run._physics_process(0.0)
 	var still := run.sim.tick == t; run._physics_process(0.0); ok(still and run.sim.tick == t + 1 and calls[0] == 1, "the picture holds for a signature move, then goes on from the same tick"); run.free(); v.free()
