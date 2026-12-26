@@ -39,8 +39,8 @@ func _go() -> void:
 			for dev: String in ["touch", "keys", "pad"]:
 				for x: Dictionary in FbTips.ALL:
 					f.set_process(false); f.touch.visible = dev == "touch"; f.hud.device = dev; f.tips.now = x; f.tips.t = 1.0; f.hud.pops.clear(); Kit.spy = []; f.hud.queue_redraw(); await process_frame; await process_frame
-					var say := FbTips.words(x.id, dev); var r: Rect2 = f.hud.lesson; var s := Kit.safe(f.hud); var small: Array = (Kit.spy as Array).filter(func(q: Variant) -> bool: return say in str(q)); Kit.spy = null
-					if r.size.x <= 0.0 or not s.grow(1.0).encloses(r) or r.intersects(f.hud.pause_rect()) or say.contains("{0}") or say.contains("tc") and lang == "zh" or small.is_empty() or Kit.width(say, 22) > r.size.x - 92.0: over = "%s %s %s %s %s" % [sz, lang, dev, x.id, r]
-	ok(over == "", "every lesson fits on every screen, in both languages, for touch, keys and pad", over); Tx.set_lang("zh"); f.set_process(true); main.leave(); await frames(3)
+					var say := FbTips.words(x.id, dev); var r: Rect2 = f.hud.lesson; var s := Kit.safe(f.hud); var ls := Tips.lines(say, r.size.x - 92.0); var big := 22 if ls.size() == 1 else 18; var drawn := str(Kit.spy); Kit.spy = null; var board := Rect2(f.hud.size.x / 2 - 268.0, s.position.y, 536.0, 50.0)
+					if r.size.x <= 0.0 or not s.grow(1.0).encloses(r) or r.intersects(f.hud.pause_rect()) or say.contains("{0}") or say.contains("tc") and lang == "zh" or ls.size() > 2 or "".join(ls).replace(" ", "") != say.replace(" ", "") or ls.any(func(l: String) -> bool: return not l in drawn or Kit.width(l, big) > r.size.x - 92.0) or r.intersects(board) or r.end.y > board.end.y: over = "%s %s %s %s %s" % [sz, lang, dev, x.id, r]
+	ok(over == "", "every lesson fits beside the scoreboard and no lower (CR-109), on every screen, in both languages, for touch, keys and pad", over); Tx.set_lang("zh"); f.set_process(true); main.leave(); await frames(3)
 	main.start_match(FbDrill.cfg(FbDrill.LIST[0].id, "lok", "tapseac")); await frames(3); ok(main.fb != null and main.fb.drill != null and main.fb.tips == null and main.fb.hud.tip != "", "an exercise has its own words"); main.leave(); await frames(3)
 	main.queue_free(); await frames(3); print("fb_tips: %d checks, %d failed" % [done, fails]); quit(1 if fails else 0)
