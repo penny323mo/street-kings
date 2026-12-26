@@ -19,6 +19,8 @@ func build(s: Stage, place: String) -> StreetScene:
 	var f := DIR + "ground_%s.stg" % place
 	if FileAccess.file_exists(f):
 		var m := Stage._mesh(f); for k: String in ["solid", "live", "signs", "fence"]: if m.has(k): _add(m[k], {"solid": walls, "live": s.live_mat, "signs": sg, "fence": fe}[k])
+		for k: String in m: if k.begins_with("solid_across"): _add(m[k], walls)          # what stands beyond the road, in stretches: with his back to it none of it is drawn
+		if m.has("signs_own"): var own := sg.duplicate() as StandardMaterial3D; own.albedo_texture = load(DIR + "ground_%s_shops.jpg" % place); _add(m.signs_own, own)          # the shops of this place (tools/pipeline/world_arcade.py)
 		if P.has("line"): line = P.line
 		if P.has("pass"): passers = Passers.put(self, P["pass"], m); if P.has("ride"): passers.drive(self, P.lane, P.ride)
 		Passers.seats(self, m); if m.has("live_young"): grown = m.live_young
@@ -125,7 +127,7 @@ func _named(F: Dictionary) -> void:
 		var a := stage.fine.surface_get_arrays(0); var L := Folk.sort(a, a[Mesh.ARRAY_INDEX], want); a[Mesh.ARRAY_INDEX] = L[""]; var rest := ArrayMesh.new(); rest.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a, [], {}, WorldLod._how(a)); stage.fine = rest; if not stage.crowd_ix.is_empty(): stage.crowd_ix = Folk.sort(a, stage.crowd_ix, want)[""]
 		for k: String in want.values(): var i := int(F[k].crowd); var p := _v(stage.spots[i]); Folk.stand(self, k, Folk.alone(a, L[k], Vector3(p.x, 0, p.z)), F[k].at); stage.spots[i] = Vector3(F[k].at[0], 1.6, F[k].at[1])
 	for k: String in F: if F[k].has("body"): Folk.stand(self, k, Folk.dress(F[k].body, F[k], locals.size() + 1), F[k].at, F[k].body == "uncle"); stage.spots.append(Vector3(F[k].at[0], 1.6, F[k].at[1]))
-## Who of the crowd of the match stands or sits somewhere else while nobody plays (CR-090, LIVE-06): [number, x, z, where he looks]. The same body in the same order of the picture: it costs nothing.
+## Who of the crowd of the match stands or sits somewhere else while nobody plays (CR-090, LIVE-06): [number, x, z, where he looks, how high the floor lies there if not 0]. The same body in the same order of the picture: it costs nothing.
 func _guests(list: Array) -> void:
 	if list.is_empty(): return
 	var a := stage.fine.surface_get_arrays(0); var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]; var n: PackedVector3Array = a[Mesh.ARRAY_NORMAL]; var w: PackedVector2Array = a[Mesh.ARRAY_TEX_UV]; var u: PackedVector2Array = a[Mesh.ARRAY_TEX_UV2]; var c: PackedFloat32Array = a[Mesh.ARRAY_CUSTOM0]; var size := c.size() / v.size(); var who := {}
@@ -135,7 +137,7 @@ func _guests(list: Array) -> void:
 		g.at.append(i); g.low = minf(g.low, v[i].y); if u[i].y < 0.75 and (u[i].x < 0.96 or u[i].y > 0.02): g.face += n[i]
 	for g: Dictionary in who.values():
 		if g.at.is_empty(): continue          # nobody has this number: 25 lies on the edge of being rounded, for one
-		var q: Array = g.q; var p := _v(stage.spots[int(q[0])]); var turn := Basis(Vector3.UP, float(q[3]) - atan2(g.face.x, g.face.z)); var t := Transform3D(turn, Vector3(q[1], 0, q[2])) * Transform3D(Basis.IDENTITY, Vector3(-p.x, -g.low, -p.z)); stage.spots[int(q[0])] = Vector3(q[1], p.y - g.low, q[2])
+		var q: Array = g.q; var up := float(q[4]) if q.size() > 4 else 0.0; var p := _v(stage.spots[int(q[0])]); var turn := Basis(Vector3.UP, float(q[3]) - atan2(g.face.x, g.face.z)); var t := Transform3D(turn, Vector3(q[1], up, q[2])) * Transform3D(Basis.IDENTITY, Vector3(-p.x, -g.low, -p.z)); stage.spots[int(q[0])] = Vector3(q[1], p.y - g.low + up, q[2])
 		for i: int in g.at: v[i] = t * v[i]; n[i] = turn * n[i]; w[i].y = floorf(w[i].y) + minf(w[i].y - floorf(w[i].y), 0.5); for k in mini(size, 3): c[i * size + k] = 0.0
 	a[Mesh.ARRAY_VERTEX] = v; a[Mesh.ARRAY_NORMAL] = n; a[Mesh.ARRAY_TEX_UV] = w; a[Mesh.ARRAY_CUSTOM0] = c; var m := ArrayMesh.new(); m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a, [], {}, WorldLod._how(a)); stage.fine = m
 ## Who has a place beside the way, where one passes within arm's length: a spectator is made for the far side of the fence and looks poor there. One of the bodies of the neighbours in other clothes: {body, at: [x, z, where he looks], face, top …}. Nothing to load, one order each.
