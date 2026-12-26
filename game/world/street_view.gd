@@ -3,7 +3,10 @@ extends MatchView
 ## The picture of the street: everything a match shows (body, ball, ring, sparks) with a camera of its own that stays behind one man. Yaw as everywhere: the way it looks is (sin, cos).
 class Walker extends Animator:             # a man in the street does not follow a ball with his eyes that lies fifty steps away
 	var eye := Vector3.INF
-	func update(m: MatchSim, p: PlayerSim, pos: Vector3, face: float, ball: Vector3, alpha: float, dt: float) -> void: super(m, p, pos, face, StreetView.gaze(pos, eye) if eye != Vector3.INF else ball, alpha, dt)
+	var rides: Chute                       # he is on the slide: his body is worked out there
+	func update(m: MatchSim, p: PlayerSim, pos: Vector3, face: float, ball: Vector3, alpha: float, dt: float) -> void:
+		if rides != null and rides.phase > Chute.P.GO: rides.pose(self, pos, face, alpha, dt); return
+		super(m, p, pos, face, StreetView.gaze(pos, eye) if eye != Vector3.INF else ball, alpha, dt)
 	# Nor does he stand there ready to catch a pass: his arms hang, his legs are nearly straight, he breathes. As soon as he plays he is the one of the matches again. Everything of this is laid over the clips here; the Animator of the matches knows nothing of it.
 	const ARM := [Vector3(-0.06, 0.16, -1.40), Vector3(0.0, -0.30, 0.0), Vector3(0.0, -0.10, 0.0)]          # upper arm, forearm, hand of the left side: about x, y and z; the right side is its mirror, not to the last degree
 	const LEG := [-0.05, 0.12, -0.07]      # thigh, shin, foot about x
@@ -105,6 +108,8 @@ var talk_yaw := INF                        # and the camera comes round to where
 var show_ := INF                           # who has just got off the bus stands with his back to the place: once the bus is out of the way the camera comes round to where one sees what there is here
 var show_in := 0.0                         # s until then
 var show_v := 0.0                          # rad/s
+var beside := INF                          # the way it looks at the slide while he is on it, from the side; INF = he is not. It goes up with him then, and what stands there is no wall (Explore takes the street away from it)
+var high := 0.0                            # 0..1: how much of that
 func setup(r: MatchRunner) -> void:
 	super(r); cam.far = 210.0; anims[0] = Walker.new(chars[0]); close.render_target_update_mode = SubViewport.UPDATE_DISABLED
 ## What the Animator is told to be the ball when he looks at somebody: the same way, also downwards to a child, but out of reach, or he would stretch his hands out for it.
@@ -122,6 +127,8 @@ func jump() -> void: pivot = Vector3.INF; play = play_to; far = 99.0; round = 0.
 func _show(p: PlayerSim, dt: float) -> void:
 	show_in -= dt; var d := wrapf(show_ - yaw, -PI, PI); if still < 0.3 or p.vel.length() > 0.5 or play_to > 0.5: show_ = INF; show_v = 0.0; return
 	if show_in < 0.0: show_v = move_toward(show_v, clampf(d * 2.0, -0.95, 0.95), dt * 1.6); yaw = wrapf(yaw + show_v * dt, -PI, PI); if absf(d) < 0.01: show_ = INF; show_v = 0.0
+func _aside(dt: float) -> void:
+	if still > 0.8: yaw = lerp_angle(yaw, beside, 1.0 - exp(-dt * 2.2)); pitch = lerpf(pitch, 0.13, 1.0 - exp(-dt * 2.2))
 ## Which way round has the shorter turn to a place with room.
 func _way(o: Vector3) -> float:
 	for a: float in [0.3, 0.6, 0.9, 1.2, 1.5, 1.8, 2.1, 2.4]:
@@ -154,10 +161,11 @@ func _off(at: Vector3, o: Vector3, f: Vector3, most: float) -> float:
 		var to := (a - m).dot(g); return minf(free, to - sqrt(maxf(r * r - (a - m - g * to).length_squared(), 0.0)))          # a wall is behind the trunk: it stays in front of both
 	return far
 func _camera(bp: Vector3, dt: float) -> void:
-	shake *= exp(-dt * 6.0); still += dt; play = move_toward(play, play_to, dt * 1.6); var k := smoothstep(0.0, 1.0, play); var p := run.sim.players[0]; var at := chars[0].position; at.y *= 0.35
+	shake *= exp(-dt * 6.0); still += dt; play = move_toward(play, play_to, dt * 1.6); var k := smoothstep(0.0, 1.0, play); var p := run.sim.players[0]; var at := chars[0].position; high = move_toward(high, float(beside != INF), dt * 1.6); at.y *= lerpf(0.35, 0.92, smoothstep(0.0, 1.0, high))
 	var to := smoothstep(2.6, p.top_speed(false) * 1.05, p.vel.length()) * float(play_to < 0.5) if talk_yaw == INF else 0.0; wide = lerpf(wide, to, 1.0 - exp(-dt * (1.5 if to > wide else 1.1)))
 	talk = move_toward(talk, float(talk_yaw != INF), dt * 2.5); var tk := smoothstep(0.0, 1.0, talk)
 	if talk_yaw != INF: show_ = INF; yaw = lerp_angle(yaw, talk_yaw, 1.0 - exp(-dt * 4.0)); pitch = lerpf(pitch, 0.16, 1.0 - exp(-dt * 4.0))
+	elif beside != INF: _aside(dt)
 	elif show_ != INF: _show(p, dt)
 	elif play_to > 0.5:                      # with the ball up is towards the hoop, as in every match
 		if still > 0.7: yaw = lerp_angle(yaw, PI, 1.0 - exp(-dt * 2.6)); pitch = lerpf(pitch, BALL.up, 1.0 - exp(-dt * 2.6))
@@ -166,7 +174,7 @@ func _camera(bp: Vector3, dt: float) -> void:
 	var want := at + Vector3(0, lerpf(WALK.head, BALL.head, k), 0)
 	if k > 0.0: want += Vector3(clampf(bp.x - at.x, -2.5, 2.5) * 0.25, 0, clampf(-at.z, -3.0, 0.0) * 0.45) * k
 	if pivot == Vector3.INF or pivot.distance_to(want) > 6.0: pivot = want; far = 99.0; aside = 9.0; before = 99.0; lean = 9.0
-	pivot = pivot.lerp(want, 1.0 - exp(-dt * 11.0)); var full := lerpf(WALK.far, BALL.far, k) * cos(pitch); var way := Vector2(0, full)
+	pivot = pivot.lerp(want, 1.0 - exp(-dt * 11.0)); var full := lerpf(lerpf(WALK.far, 5.6, smoothstep(0.0, 1.0, high)), BALL.far, k) * cos(pitch); var way := Vector2(0, full)
 	if street != null and k < 0.5:
 		for t: float in AHEAD: var w := street.dodge(Vector2(pivot.x, pivot.z) + p.vel * t, -Vector2(sin(yaw), cos(yaw)), full, aside if aside < 8.0 else 0.0); way = Vector2(w.x if absf(w.x) > absf(way.x) else way.x, minf(way.y, w.y) if t < 0.3 else way.y)
 	aside = way.x if aside > 8.0 else aside + clampf((way.x - aside) * (1.0 - exp(-dt * 5.0)), -SWING * dt, SWING * dt); before = way.y if before > 90.0 else lerpf(before, way.y, 1.0 - exp(-dt * 7.0)); var f := Vector3(sin(yaw - aside), 0, cos(yaw - aside)); var rt := Vector3(-f.z, 0, f.x); var ps := cam.get_viewport().get_visible_rect().size if cam.is_inside_tree() else Vector2(1280, 720)

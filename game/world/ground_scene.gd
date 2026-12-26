@@ -22,6 +22,7 @@ func build(s: Stage, place: String) -> StreetScene:
 		if P.has("pass"): passers = Passers.put(self, P["pass"], m); if P.has("line"): line = P.line; passers.drive(self, m, P.lane)
 		Passers.seats(self, m); if m.has("live_young"): grown = m.live_young
 	if P.has("birds"): var L := _look(); birds = Pigeons.new().build(P.birds, Street.new(place), L.lit, L.shade); birds.custom_aabb = AABB(Vector3(P.area[0], 0, P.area[1]), Vector3(P.area[2] - P.area[0], 9, P.area[3] - P.area[1])); add_child(birds)
+	if P.has("slide"): _open(s, walls, P.slide)
 	var beyond := FarSide.build(P.get("make", [])); if beyond != null: _add(beyond, walls).name = "Beyond"
 	_pieces(P.get("make", []), walls, night); for c in s.get_children(): if c is MeshInstance3D and c.material_override == s.live_mat: c.mesh = _felled(_bare(c.mesh, P.make.filter(func(q: Array) -> bool: return q[0] == "tree")), young, true)
 	var T: Dictionary = P.get("tell", {})
@@ -61,6 +62,36 @@ static func _bare(m: ArrayMesh, trees: Array) -> ArrayMesh:
 		if k > 0.99 and k < 1.995: for t: Array in trees: gone = gone or Vector2(p.x - t[1], p.z - t[2]).length() < 0.78 * float(t[3])
 		if not gone: keep.append_array(ix.slice(i, i + 3))
 	return m if keep.size() == ix.size() else WorldLod.cut(a, keep)
+## The playground (CR-090, LIVE-05): what is in the way of an open slide is taken out of its tower, and the fence gets a gate between two of its posts. A rail runs along the whole fence in one piece: it is cut there.
+func _open(s: Stage, walls: Material, q: Dictionary) -> void:
+	var at := Transform3D(Basis(Vector3.UP, q.at[2]), Vector3(q.at[0], 0, q.at[1])).affine_inverse(); var rooms: Array = q.cut.map(func(b: Array) -> AABB: return AABB(Vector3(b[0], b[1], b[2]), Vector3(b[3] - b[0], b[4] - b[1], b[5] - b[2])))
+	for c in s.get_children():
+		if not c is MeshInstance3D or c.mesh == null or c.mesh.get_surface_count() == 0: continue
+		if c.material_override == walls: c.mesh = _gap(c.mesh, at, rooms, q.gate)
+		elif c.material_override is ShaderMaterial and (c.material_override as ShaderMaterial).shader.resource_path.ends_with("fb_wire.gdshader"): c.mesh = _gap(c.mesh, at, [], q.gate)
+static func _gap(m: ArrayMesh, at: Transform3D, rooms: Array, gate: Array) -> ArrayMesh:
+	var a := m.surface_get_arrays(0); var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]; var ix: PackedInt32Array = a[Mesh.ARRAY_INDEX]; var keep := PackedInt32Array(); var z: float = gate[2]; var from := 0; a[Mesh.ARRAY_TANGENT] = null
+	for i in range(0, ix.size(), 3):          # what stays is copied in runs: nearly everything stays
+		var p := v[ix[i]]; var near := absf(p.z - z) < 0.12 and p.y < 1.4 and p.y > 0.08
+		if not near and (rooms.is_empty() or absf(p.x - at.affine_inverse().origin.x) > 7.0): continue
+		var q := v[ix[i + 1]]; var r := v[ix[i + 2]]; var gone := false
+		if near and absf(q.z - z) < 0.12 and absf(r.z - z) < 0.12 and minf(p.x, minf(q.x, r.x)) < gate[1] - 0.07 and maxf(p.x, maxf(q.x, r.x)) > gate[0] + 0.07: gone = true
+		else: var c := at * ((p + q + r) / 3.0); gone = rooms.any(func(b: AABB) -> bool: return b.has_point(c))
+		if not gone: continue
+		keep.append_array(ix.slice(from, i)); from = i + 3
+		if near: for side in 2: keep.append_array(_beside(a, ix.slice(i, i + 3), gate[side], 1.0 if side == 1 else -1.0))
+	keep.append_array(ix.slice(from)); a[Mesh.ARRAY_INDEX] = keep; var out := ArrayMesh.new(); out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a, [], {}, WorldLod._how(a)); return out
+## What of a triangle lies beyond x on that side, with new points where it is cut.
+static func _beside(a: Array, t: PackedInt32Array, x: float, side: float) -> PackedInt32Array:
+	var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]; var P := PackedInt32Array(); var out := PackedInt32Array()
+	for i in 3:
+		var p := t[i]; var q := t[(i + 1) % 3]; var d := (v[p].x - x) * side; var e := (v[q].x - x) * side
+		if d >= 0.0: P.append(p)
+		if d * e < 0.0:
+			var n: int = a[Mesh.ARRAY_VERTEX].size(); P.append(n); if a[Mesh.ARRAY_CUSTOM0] != null: var L: Variant = a[Mesh.ARRAY_CUSTOM0]; var w: int = L.size() / n; L.append_array(L.slice(p * w, p * w + w)); a[Mesh.ARRAY_CUSTOM0] = L
+			for k: int in [Mesh.ARRAY_VERTEX, Mesh.ARRAY_NORMAL, Mesh.ARRAY_COLOR, Mesh.ARRAY_TEX_UV, Mesh.ARRAY_TEX_UV2]: if a[k] != null: var L: Variant = a[k]; L.append(lerp(L[p], L[q], d / (d - e))); a[k] = L
+	for i in range(2, P.size()): out.append_array([P[0], P[i - 1], P[i]])
+	return out
 ## The young trees of the match, a few lumps with flat sides: taken away where a rounder one stands instead, crown and trunk, but not the stakes. kind: only what moves like a tree.
 static func _felled(m: ArrayMesh, young: Array, kind: bool) -> ArrayMesh:
 	if young.is_empty(): return m

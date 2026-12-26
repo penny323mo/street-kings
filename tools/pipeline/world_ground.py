@@ -2,7 +2,7 @@
 Reads the tables of game/assets/world/grounds.json, writes ground_<place>.stg, bus.stg and one picture ground_signs.jpg. Usage: world_ground.py [place ...]"""
 import json, os, sys, numpy as np
 from PIL import Image
-import env as E, world_art as A, world_square as Q, world_street as W
+import env as E, world_art as A, world_slide as SL, world_square as Q, world_street as W
 from world_lib import Mesh, write, OUT
 from world_bus import bus, display, number
 from tapseac import PLASTER
@@ -148,8 +148,9 @@ def build(only=()):
             elif q[0] in ('quay', 'step'): globals()[q[0]](m, *q[1:])
             elif q[0] in Q.MAKE: Q.MAKE[q[0]](m, *q[1:])
             else: raise ValueError(q[0])
+        if 'slide' in T[p]: SL.build(m, T[p]['slide'])
         P = {k: q.pack() for k, q in (('solid', m), ('signs', S), ('fence', F)) if q.v}
-        P['solid'] = join(P.get('solid'), unseen(p, T[p]))
+        old = unseen(p, T[p]); P['solid'] = join(P.get('solid'), SL.clear(old, T[p]['slide']) if 'slide' in T[p] else old)
         if any(q[0] == 'young' for q in T[p]['make']): V = Mesh(th); young(V, ('#a5cd78', '#90bd68', '#7dad5b'), p != 'kuniam'); V.finish(); P['live_young'] = small(V.pack())
         write('ground_' + p, P, grain=dict(uv=1024))          # the picture on the ground repeats every few metres: a thousandth of it is less than a dot
     m, S = Mesh(W.TH), Mesh(W.TH); bus(m, S, G); m.finish(); S.finish(); write('bus', {'solid': m.pack(), 'signs': S.pack()})

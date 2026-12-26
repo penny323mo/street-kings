@@ -99,4 +99,4 @@ R1 原文保存在 commit `736e7ed`。以下同樣全部 **PROPOSED**。
 | CR-086 | [足球好不好看、有沒有手感](CR-086-FOOTBALL-FEEL.md)（狀態：實作中） | 足球鏡頭、球、慶祝、射門的反應 | 只加特效：龍門仍然在按鈕下面，看不到射門的結果 | 鏡頭退後少少，角色會細一點；標準不變 | `tests/fb_seen.gd`、`tests/fb_look.gd` |
 | CR-087 | [第一眼、手感、想再玩](CR-087-FIRST-SIGHT.md)（狀態：實作中，1.1.0-alpha.22） | 主選單、載入、鏡頭、按鍵、入球一刻、完場 | 繼續量度平衡：Owner 認為暫時意義不大 | 鏡頭拉近後看不到遠處隊友；首次下載上限 | 截圖比較、`tests/l10n.gd`、`tests/packs.py` |
 | CR-088 | [足球有自己的衣着和裝備](CR-088-FOOTBALL-CLOTHES.md)（狀態：已實作，1.1.0-alpha.22） | 角色模型、隊衫、配件資料、足球畫面、分包 | 只換貼圖顏色：籃球背心、護肘、高筒籃球鞋仍在，一看就不是足球 | 模型和貼圖多約 1 MB：分開一包，去足球才下載 | `tests/team_kits.gd`（T12、T13）、`tests/assets.py`、`tests/packs.py` |
-| CR-090 | [每個地點都有生氣，有值得去的理由](CR-090-LIVING-PLACES.md)（狀態：實作中，1.1.0-alpha.22；到達時望到地點（LIVE-01）、走動的人和路過的車（LIVE-02）、黑沙環的廣場（LIVE-03）、圓的小樹（LIVE-04）已實作） | 自由模式的地點、鏡頭 | 只修正個別模型：玩家最先留意到的是空馬路和沒有人走動 | 每格 80 次繪圖的上限；塔石已有 78 次 | `tests/world_grounds.gd`、`tests/world_weight.gd` |
+| CR-090 | [每個地點都有生氣，有值得去的理由](CR-090-LIVING-PLACES.md)（狀態：實作中，1.1.0-alpha.22；到達時望到地點（LIVE-01）、走動的人和路過的車（LIVE-02）、黑沙環的廣場（LIVE-03）、圓的小樹（LIVE-04）、氹仔可以玩的滑梯（LIVE-05）已實作） | 自由模式的地點、鏡頭 | 只修正個別模型：玩家最先留意到的是空馬路和沒有人走動 | 每格 80 次繪圖的上限；塔石已有 78 次 | `tests/world_grounds.gd`、`tests/world_weight.gd` |
