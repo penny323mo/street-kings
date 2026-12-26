@@ -103,7 +103,7 @@ func _s_setup() -> void:
 	var rw := clampf(a.end.x - x - 540.0, 290.0, 620.0); var rx := a.end.x - rw          # the choices at the right; the faces have what is left
 	var ppl := people(); var cols := 3 if ppl.size() < 7 else 4; var cw := minf(rx - x - 8.0, 516.0 if cols == 3 else 688.0) / cols; var thin := cw < 162.0
 	for i in ppl.size():
-		var c: Dictionary = ppl[i]; var b := btn(Roster.title(c.id), Vector2(x + (i % cols) * cw, a.position.y + 74 + (i / cols) * 66), func() -> void: L.me = c.id; go("setup"), Vector2(cw - 6, 54 if thin else 58), "" if thin else c.pos + " " + Tx.s("meters", ["%.2f" % c.height])); b.fsize = 21; b.face = c.id; b.on = c.id == L.me; if b.on: first = b
+		var c: Dictionary = ppl[i]; var b := btn(Roster.title(c.id), Vector2(x + (i % cols) * cw, a.position.y + 74 + (i / cols) * 66), func() -> void: L.me = c.id; go("setup"), Vector2(cw - 8, 54) if thin else Vector2(cw - 6, 58), "" if thin else c.pos + " " + Tx.s("meters", ["%.2f" % c.height])); b.fsize = 21; b.face = c.id; b.on = c.id == L.me; if b.on: first = b
 	var y := a.position.y + 220; lab(Roster.title(d.id) + Tx.s("gap") + "#%d" % d.num, Vector2(x, y), 30, Kit.GOLD, Kit.bold); lab(Roster.tag(d.id), Vector2(x, y + 42), 19)
 	_bars(["speed", "handle", "passing", "mid", "three", "layup", "dunk", "defense", "block", "rebound"].map(func(k: String) -> Array: return [Tx.s("rate." + k), d[k]]), Vector2(x, y + 82))
 	var ry := a.position.y + 74; var three := rw > 460.0          # a telephone is wide enough to show every choice (CR-103)

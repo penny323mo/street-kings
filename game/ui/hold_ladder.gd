@@ -2,7 +2,7 @@ class_name HoldLadder
 extends Control
 ## How hard the teams become while one holds the court, and how far one has come (CR-106). The steps are those the matches are made with.
 const STEPS := 10
-const STEP_W := 50.0
+const STEP_W := 53.0
 const TOP := 62.0
 const COLS := [Color("3a8f86"), Color("23a89c"), Color("e0a52c"), Color("e8742a"), Color("d8473f"), Color("a3265e")]
 var best := 0
@@ -17,4 +17,4 @@ func _draw() -> void:
 		Ink.box(self, r, Color(COLS[g], 1.0 if won else 0.42)); if won: Ink.box(self, Rect2(r.position, Vector2(r.size.x, 4)), Kit.GOLD)
 		Kit.text(self, str(i + 1) + ("+" if i == STEPS - 1 else ""), Vector2(r.get_center().x, TOP - 8.0), 16, Color(Color.WHITE, 1.0 if won else 0.8), Kit.num)
 		if i == STEPS - 1 or grade(i + 1) != g: Kit.text(self, name_of(g), Vector2((from + (i + 1 - from) * 0.5) * STEP_W - 2.0, TOP + 14.0), 15, Kit.MIST, Kit.body, 1, 0, Kit.INK, (i + 1 - from) * STEP_W - 2.0); from = i + 1
-	Kit.text(self, Tx.s("hold.best"), Vector2(STEPS * STEP_W + 14.0, 12.0), 18, Kit.MIST, Kit.body, 0, 0, Kit.INK, 120.0); Kit.text(self, str(best), Vector2(STEPS * STEP_W + 14.0, 46.0), 46, Kit.GOLD, Kit.num, 0)
+	Kit.text(self, Tx.s("hold.best"), Vector2(STEPS * STEP_W + 14.0, 12.0), 18, Kit.MIST, Kit.body, 0, 0, Kit.INK, 110.0); Kit.text(self, str(best), Vector2(STEPS * STEP_W + 14.0, 46.0), 46, Kit.GOLD, Kit.num, 0)
