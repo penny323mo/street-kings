@@ -7,21 +7,22 @@ func _s_mine() -> void:
 	head(Tx.s("mine.title")); var a := area(); var s := MyPlayer.saved(); var x := a.position.x + 350; var y := a.position.y + 80
 	var put := func(k: String, v: Variant) -> void: s[k] = v; s.made = true; SaveGame.data.mine = s; SaveGame.store(); go("mine", k)
 	var d := MyPlayer.data(s); char_view = CharView.new(Vector2(330, 540)); add(char_view, Vector2(a.position.x + 6, size.y - 556)); char_view.size = Vector2(330, 540); char_view.show_char(MyPlayer.ID)
-	var rows := [["name", Tx.s("mine.name"), MyPlayer.NAMES, s.name], ["body", Tx.s("mine.body"), Roster.LIST.map(func(c: Dictionary) -> String: return Tx.s("mine.body_n", ["%.2f" % c.height, c.mass])), Roster.LIST.find_custom(func(c: Dictionary) -> bool: return c.id == s.body)], ["style", Tx.s("mine.style"), MyPlayer.STYLES.map(func(c: Dictionary) -> String: return Tx.s("style_t." + c.id)), s.style], ["kit", Tx.s("mine.kit"), MyPlayer.KITS.map(func(c: Array) -> String: return Tx.s("kit." + c[0])), s.kit]]
+	var rows := [["name", Tx.s("mine.name"), MyPlayer.NAMES, s.name], ["body", Tx.s("mine.body"), Roster.LIST.map(func(c: Dictionary) -> String: return Tx.s("meters", ["%.2f" % c.height])), Roster.LIST.find_custom(func(c: Dictionary) -> bool: return c.id == s.body)], ["style", Tx.s("mine.style"), MyPlayer.STYLES.map(func(c: Dictionary) -> String: return Tx.s("style_t." + c.id)), s.style], ["kit", Tx.s("mine.kit"), MyPlayer.KITS.map(func(c: Array) -> String: return Tx.s("kit." + c[0])), s.kit]]
+	var w := minf(a.end.x - x, 820.0)          # everything he can be made of, in sight (CR-103)
 	for i in rows.size():
-		var r: Array = rows[i]; var b := pick(r[1], x + (i % 2) * 410, y + (i / 2) * 64, r[2], r[3], func(k: int) -> void: put.call(r[0], Roster.LIST[k].id if r[0] == "body" else k), 396)
+		var r: Array = rows[i]; var b := choose(r[1], x, y + i * 56, r[2], r[3], func(k: int) -> void: put.call(r[0], Roster.LIST[k].id if r[0] == "body" else k), w, 0.0, MyPlayer.KITS.map(func(k: Array) -> Color: return Color.from_hsv(k[1] if k[1] >= 0.0 else MyPlayer.HUE[s.body], 0.72 * k[2], 0.86)) if r[0] == "kit" else [])
 		if r[0] == str(ctx): first = b
-	lab(Tx.s("mine.traits", [4, s.traits.size()]), Vector2(x, y + 140), 20, Kit.GOLD, Kit.bold); var tw := minf((a.end.x - x) / 5.0, 190.0)
+		if r[0] == "body" and b is SetRow: b.subs = Roster.LIST.map(func(c: Dictionary) -> String: return Tx.s("mine.kg", [c.mass]))
+	lab(Tx.s("mine.traits", [4, s.traits.size()]), Vector2(x, y + 230), 20, Kit.GOLD, Kit.bold); var tw := w / 5.0
 	for i in MyPlayer.TRAITS.size():
 		var t: Dictionary = MyPlayer.TRAITS[i]; var on: bool = t.id in s.traits
-		var b := btn(Tx.s("trait." + t.id), Vector2(x + (i % 5) * tw, y + 172 + (i / 5) * 72), func() -> void:
+		var b := btn(Tx.s("trait." + t.id), Vector2(x + (i % 5) * tw, y + 262 + (i / 5) * 62), func() -> void:
 			var l: Array = s.traits.duplicate(); if on: l.erase(t.id)
 			elif l.size() < 4: l.append(t.id)
 			else: toast(Tx.s("mine.full", [4])); return
-			put.call("traits", l), Vector2(tw - 6, 64), Tx.s("mine.trait_d", [Tx.s("short." + t.up), Tx.s("short." + t.dn), t.n])); b.on = on; b.fsize = 20
-	var txt := PackedStringArray()
-	for g: String in Career.GROW + ["strength"]: txt.append("%s %d" % [Tx.s("rate." + g), d[g]])
-	lab(Tx.s("gap").join(txt.slice(0, 7)) + "\n" + Tx.s("gap").join(txt.slice(7)), Vector2(x, y + 336), 20, Kit.MIST); lab(Tx.s("mine.total", [MyPlayer.total(d)]), Vector2(x, y + 408), 19, Kit.GREY)
+			put.call("traits", l), Vector2(tw - 6, 56), Tx.s("mine.trait_d", [Tx.s("short." + t.up), Tx.s("short." + t.dn), t.n])); b.on = on; b.fsize = 20
+	lab(Tx.s("mine.total", [MyPlayer.total(d)]), Vector2(x, y + 386), 18, Kit.GREY)
+	_bars((Career.GROW + ["strength"]).map(func(g: String) -> Array: return [Tx.s("rate." + g), d[g]]), Vector2(x, y + 422), 3, (w if a.end.y - 90.0 > y + 574.0 else minf(w, a.end.x - 310.0 - x)) / 3.0, 30.0)
 	btn(Tx.s("mine.use"), Vector2(a.end.x - 300, a.end.y - 76), func() -> void: s.made = true; SaveGame.data.mine = s; SaveGame.data.last.me = MyPlayer.ID; who = MyPlayer.ID; SaveGame.store(); go("setup"), Vector2(300, 74), "", Kit.TEAL)
 
 func _s_settings() -> void:

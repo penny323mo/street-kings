@@ -502,7 +502,7 @@ const TABLE := {
 	"mine.title": ["我的球員", "My player"],
 	"mine.name": ["名字", "Name"],
 	"mine.body": ["體型", "Body"],
-	"mine.body_n": ["{0} 米　{1} 公斤", "{0} m   {1} kg"],
+	"mine.kg": ["{0} 公斤", "{0} kg"],
 	"mine.style": ["球風", "Style"],
 	"mine.kit": ["球衣", "Jersey"],
 	"mine.traits": ["特質（最多 {0} 項，一加一減）　已選 {1}", "Traits (up to {0}, each with a cost)   Chosen: {1}"],

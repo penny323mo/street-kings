@@ -137,19 +137,19 @@ func place_card(ids: Array, now: String, at: Vector2, sz: Vector2, cb: Callable,
 		if open.size() < 2: toast(note); return
 		c.i = (c.i + 1) % open.size(); show.call(); cb.call(open[c.i]))
 	show.call(); add(c, at); c.size = sz; return c
-## The bars of what he can do: [name, 0..100], in two columns.
-func _bars(rt: Array, at: Vector2) -> void:
+## The bars of what he can do: [name, 0..100], in columns.
+func _bars(rt: Array, at: Vector2, cols := 2, step := 258.0, line := 32.0) -> void:
 	var bx := 48.0
 	for r: Array in rt: bx = maxf(bx, Kit.width(r[0], 18, Kit.body) + 8.0)
-	var bw := 198.0 - bx; var c := Control.new(); c.mouse_filter = MOUSE_FILTER_IGNORE; add(c, at)
+	var bw := step - 60.0 - bx; var c := Control.new(); c.mouse_filter = MOUSE_FILTER_IGNORE; add(c, at)
 	c.draw.connect(func() -> void:
 		for i in rt.size():
-			var p := Vector2((i % 2) * 258, (i / 2) * 32); Kit.text(c, rt[i][0], p + Vector2(0, 12), 18, Kit.MIST, Kit.body, 0); Kit.panel(c, Rect2(p + Vector2(bx, 5), Vector2(bw, 13)), Color(1, 1, 1, 0.14), 0.5); Kit.panel(c, Rect2(p + Vector2(bx, 5), Vector2(bw * rt[i][1] / 100.0, 13)), Kit.TEAL if rt[i][1] < 80 else Kit.ORANGE, 0.5); Kit.text(c, str(int(rt[i][1])), p + Vector2(206, 12), 21, Color.WHITE, Kit.num, 0))
+			var p := Vector2((i % cols) * step, (i / cols) * line); Kit.text(c, rt[i][0], p + Vector2(0, 12), 18, Kit.MIST, Kit.body, 0); Kit.panel(c, Rect2(p + Vector2(bx, 5), Vector2(bw, 13)), Color(1, 1, 1, 0.14), 0.5); Kit.panel(c, Rect2(p + Vector2(bx, 5), Vector2(bw * rt[i][1] / 100.0, 13)), Kit.TEAL if rt[i][1] < 80 else Kit.ORANGE, 0.5); Kit.text(c, str(int(rt[i][1])), p + Vector2(step - 52.0, 12), 21, Color.WHITE, Kit.num, 0))
 ## A name, then every choice side by side when all of them can be read there; else one after the other.
-func choose(name_: String, x: float, y: float, opts: Array, i: int, cb: Callable, w := 290.0, lw := 0.0) -> SlantButton:
+func choose(name_: String, x: float, y: float, opts: Array, i: int, cb: Callable, w := 290.0, lw := 0.0, dots: Array = []) -> SlantButton:
 	if lw <= 0.0: lw = 108.0 if Tx.en() else 86.0
-	if opts.any(func(o: String) -> bool: return Kit.width(o, 19) + 14.0 > (w - lw - 11.0) / opts.size()): return pick(name_, x, y, opts, i, cb, w, lw)
-	lab(name_, Vector2(x + 4, y + 11), 20); var r := SetRow.of(SetRow.Kind.PICK, opts, i, func(k: int) -> void: main.sound.play("ui_ok", 0.6); cb.call(k)); r.fsize = 19; add(r, Vector2(x + lw, y)); r.size = Vector2(w - lw, 50.0); r.focus_entered.connect(func() -> void: main.sound.play("ui", 0.25)); return r
+	if opts.any(func(o: String) -> bool: return Kit.width(o, 19) + (14.0 if dots.is_empty() else 38.0) > (w - lw - 11.0) / opts.size()): return pick(name_, x, y, opts, i, cb, w, lw)
+	lab(name_, Vector2(x + 4, y + 11), 20); var r := SetRow.of(SetRow.Kind.PICK, opts, i, func(k: int) -> void: main.sound.play("ui_ok", 0.6); cb.call(k)); r.fsize = 19; r.dots = dots; add(r, Vector2(x + lw, y)); r.size = Vector2(w - lw, 50.0); r.focus_entered.connect(func() -> void: main.sound.play("ui", 0.25)); return r
 ## A one-line chooser: name, then a button that cycles through the options.
 func pick(name_: String, x: float, y: float, opts: Array, i: int, cb: Callable, w := 290.0, lw := 0.0) -> SlantButton:
 	if lw <= 0.0: lw = 108.0 if Tx.en() else 86.0      # room for the name

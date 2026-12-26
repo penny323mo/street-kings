@@ -112,3 +112,4 @@ R1 原文保存在 commit `736e7ed`。以下同樣全部 **PROPOSED**。
 | CR-100 | [看得見的成長](CR-100-SEE-HOW-FAR-YOU-HAVE-COME.md)（狀態：已實作，1.1.0-alpha.26） | 兩種運動的能力頁、提示條 | 雷達圖：手機上太密 | 無 | `tests/abilities.gd` |
 | CR-101 | [造型和街場規則的選擇都看得見](CR-101-EVERY-CHOICE-IN-SIGHT.md)（狀態：已實作，1.1.0-alpha.26） | 造型頁、街場規則頁 | 每項一個彈出選單：多按一次 | 無 | `tests/settings.gd`、`tests/wear.gd`、`tests/court_rules.gd` |
 | CR-102 | [籃球比賽逐個按鍵教](CR-102-BASKETBALL-ONE-BUTTON-AT-A-TIME.md)（狀態：已實作，1.1.0-alpha.26） | 籃球比賽畫面、存檔（新增 `told`）、教學 | 強制先玩教學：未玩已經要上課 | 無 | `tests/bb_tips.gd`、`tests/fb_tips.gd` |
+| CR-103 | [開一場比賽，一眼選好](CR-103-CHOOSE-A-MATCH-AT-A-GLANCE.md)（狀態：實作中，1.1.0-alpha.27） | 兩種運動的快速比賽、一對一、鬥射、我的球員 | 每項一個彈出選單：多按一次 | 無 | `tests/settings.gd`、`tests/l10n.gd`、`tests/fb_words.gd` |
