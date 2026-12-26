@@ -29,6 +29,7 @@ var tape: Tape
 var show_rec: Replay
 var show_back: Variant
 static var inst: Main
+var versus: Versus                         # who against whom, before a match (CR-091)
 var cap_told := false                      # the tip about the device's frame limit is shown once
 var hide_cb: JavaScriptObject               # must stay referenced, or the page calls into nothing
 
@@ -62,6 +63,7 @@ func apply_settings() -> void:
 
 func _clear() -> void:
 	Engine.time_scale = 1.0; slow_t = 0.0
+	if versus: versus.queue_free(); versus = null; get_tree().paused = false
 	if world: world.queue_free(); world = null
 	run = null; view = null; coach = null; map = null; street = null; fb = null; sound.run = null; hud.run = null; hud.pops.clear(); hud.tags.clear(); hud.timing = {}; hud.hint = ""; over_t = -1.0
 
@@ -125,11 +127,19 @@ func start_match(c: Dictionary) -> void:
 	if run.sim.contest: run.sim.contest.hold = not c.field.done(); hud.field = c.field
 	hud.tip = Tx.s("practice.tip." + input.device) if run.sim.free else Tx.s("clu_g." + c.clutch) if c.kind == "clutch" else ""; hud.tip_t = 0.0
 	if c.kind == "tutorial": coach = Coach.new(); coach.setup(self); world.add_child(coach)
-	screens.go("none")
+	screens.go("none"); _face(c, hud.names, Tx.s("court." + c.get("court", "macau")), Tx.s("first_to", [run.sim.target]) if run.sim.target > 0 else Tx.s("hud.timed"))
 
 func _football(c: Dictionary) -> void:
 	_clear(); hud.visible = false; touch.visible = false; world = Node3D.new(); world.process_mode = PROCESS_MODE_PAUSABLE; add_child(world); move_child(world, 0)
 	fb = FbMatch.new(); world.add_child(fb); fb.setup(c, sound); fb.pause_pressed.connect(pause); fb.over.connect(func(res: Dictionary) -> void: screens.go("fb_results", res)); sound.play_music("game"); sound.ambience(true); screens.go("none")
+	_face(c, fb.hud.names, FbStage.title(c.get("pitch", "areia"), "en" if Tx.en() else "zh"), FbText.s("first", [fb.hud.target]))
+
+## Who against whom, for two seconds (CR-091). The match stands still behind it.
+func _face(c: Dictionary, heads: Array, place: String, rule: String) -> void:
+	if not Versus.wanted(c): return
+	versus = Versus.open(self, c, heads, place, rule + Tx.s("gap") + Tx.s("level." + str(int(c.get("level", 0))))); layer.add_child(versus); get_tree().paused = true
+## The card opens: the match begins with its first tick.
+func begin() -> void: versus = null; get_tree().paused = paused; input.drop(); input.reset_clock(); touch.let_go(); if fb: fb.let_go()
 
 static func team_names(c: Dictionary) -> Array:
 	match c.get("kind", ""):
@@ -201,6 +211,7 @@ func _page_hidden(_a: Array) -> void:
 
 func pause() -> void:
 	if demo or map or street or over_t >= 0.0 or paused: return
+	if versus: versus.queue_free(); versus = null
 	paused = true; get_tree().paused = true; screens.go("pause")
 func resume() -> void:
 	paused = false; get_tree().paused = false; input.drop(); input.reset_clock(); touch.let_go(); if fb: fb.let_go()

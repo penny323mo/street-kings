@@ -1,0 +1,42 @@
+extends SceneTree
+## The card before a match (CR-091): the match waits behind it without losing a tick, a touch opens it at once, its words fit, and a phone call does not break it.
+var fails := 0; var done := 0; var main: Main
+func ok(c: bool, m: String, d := "") -> void: done += 1; if not c: fails += 1; print("%s %s  %s" % ["PASS" if c else "FAIL", m, d]) if not c else null
+func _initialize() -> void: _go.call_deferred()
+func frames(n: int) -> void: for i in n: await process_frame
+const B := {"kind": "quick", "home": ["lok", "mika", "bao"], "away": ["imani", "rocco", "chiu"], "level": 2, "mate_level": 2, "court": "macau", "seed": 4}
+const F := {"sport": "football", "kind": "football", "home": ["mika", "lok", "bao"], "away": ["imani", "rocco", "chiu"], "level": 2, "mate_level": 2, "pitch": "areia", "seed": 4}
+func start(c: Dictionary) -> Versus: main.start_match(c.duplicate(true)); return main.versus
+func tick() -> int: return main.fb.run.sim.tick if main.fb else main.run.sim.tick
+## Until it is gone; how long it stood there by its own clock.
+func over(v: Versus) -> float:
+	var t := 0.0
+	while is_instance_valid(v): t = v.t; await process_frame
+	return t
+func _go() -> void:
+	SaveGame.path = "user://test_versus.json"; SaveGame.data = SaveGame.DEFAULTS.duplicate(true); SaveGame.data.flags.tutorial = true; main = Main.new(); root.add_child(main); await frames(4)
+	for c: Dictionary in [B, F]:
+		var n := "football" if c.has("sport") else "basketball"; Versus.last = ""; var v := start(c); ok(v != null and paused, "%s: the card is there and the match waits" % n); if v == null: continue
+		var t0 := tick(); while v.t < v.length - Versus.OUT - 0.06: await process_frame
+		ok(tick() == t0 and paused, "%s: not a tick was played behind it" % n, "%d, %d" % [t0, tick()]); var long := await over(v); ok(long <= 2.45 and not paused and main.versus == null, "%s: it opens by itself" % n, "%.2f s" % long); for i in 5: await physics_frame
+		ok(tick() > t0, "%s: and the match runs" % n); v = start(c); ok(v != null and v.length <= 1.4, "%s: the same sides again: shorter" % n)
+		var e := InputEventScreenTouch.new(); e.pressed = true; e.position = Vector2(300, 300); await frames(3); v._gui_input(e); await process_frame; ok(not paused and v.t >= v.length - Versus.OUT and Versus.OUT <= 0.35 and v.mouse_filter == Control.MOUSE_FILTER_IGNORE, "%s: a touch opens it, and the next touch belongs to the match" % n); await over(v)
+		Versus.last = ""; v = start(c); await frames(6); main.pause(); await process_frame; ok(main.screens.current == "pause" and paused and main.versus == null, "%s: a phone call shows the pause page" % n); main.resume(); await process_frame; ok(not paused and main.screens.current == "none", "%s: and one comes back into the match" % n)
+		v = start(c); await frames(4); main.to_menu(); await frames(2); ok(not paused and main.versus == null, "%s: leaving takes it away" % n)
+	for c: Dictionary in [B.merged({"kind": "clutch", "clutch": "point", "step": 0}, true), F.merged({"kind": "drill"}, true), {"kind": "practice", "away": []}, B.merged({"kind": "shootout"}, true)]: ok(not Versus.wanted(c), "none before %s" % c.kind)
+	# the words
+	for shape: Array in [[Vector2i(1558, 720), 54.0], [Vector2i(1280, 720), -1.0], [Vector2i(1280, 960), -1.0]]:
+		root.size = shape[0]; Kit.side = shape[1]
+		for lang: String in Tx.LANGS:
+			SaveGame.data.settings.lang = lang; main.apply_settings()
+			for c: Dictionary in [B, F, B.merged({"kind": "career", "stage": 6, "level": 4}, true), F.merged({"kind": "duel", "home": ["mika"], "away": ["bao"]}, true), B.merged({"court": "kuniam", "home": ["mika"], "away": ["imani"]}, true)]:
+				Versus.last = ""; var v := start(c); if v == null: ok(false, "no card"); continue
+				while v.t < 1.0: await process_frame
+				Kit.spy = []; v.front.queue_redraw(); await process_frame; await process_frame; var L: Array = Kit.spy.filter(func(d: Dictionary) -> bool: return d.c == v.front); Kit.spy = null; var seen := {}; var bad := []; var room := Rect2(Vector2.ZERO, v.size).grow(-4.0)
+				for d: Dictionary in L: seen[d.s] = d.r
+				for a: String in seen:
+					if a == "VS": continue
+					if not room.encloses(seen[a]) or "{" in a or a == "": bad.append(a)
+					for b: String in seen: if b != "VS" and a < b and (seen[a] as Rect2).grow(-2.0).intersects((seen[b] as Rect2).grow(-2.0)): bad.append(a + " on " + b)
+				ok(bad.is_empty() and seen.size() >= c.home.size() * 2 + 3, "the words fit: %s %s %s" % [shape[0], lang, c.kind], str(bad)); v.skip(); await process_frame
+	Kit.side = -1.0; print("versus: %d checks, %d failed" % [done, fails]); quit(1 if fails else 0)
