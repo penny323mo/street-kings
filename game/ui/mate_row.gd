@@ -33,9 +33,9 @@ func _draw() -> void:
 	seen = true; var h := size.y - top(); var w := step() - 6.0; var hot := has_focus()
 	if named: var tw := Kit.text(self, Tx.s("setup.mates"), Vector2(4, 12), 20, Kit.MIST, Kit.body, 0); Kit.text(self, label, Vector2(tw + 18.0, 12), 19, Kit.GOLD, null, 0, 0, Kit.INK, size.x - tw - 24.0)
 	for i in ids.size():
-		var on_: bool = ids[i] in taken; var r := Rect2(i * step(), top(), w, h); var pw := w - h * 0.22
+		var on_: bool = ids[i] in taken; var r := Rect2(i * step(), top(), w, h); var pw := w - h * 0.22; var names := named and step() >= 84.0          # a narrow face has no room for a name; the line above says who is taken
 		Kit.panel(self, Rect2(r.position + Vector2(4, 4), r.size), Color(0, 0, 0, 0.28)); Kit.panel(self, r, Kit.TEAL if on_ else Color(Kit.INK, 0.94))
 		if not portrait(self, Rect2(r.position, Vector2(pw, h)), ids[i], false, 1.0 if on_ or taken.is_empty() else 0.55): seen = false
-		if named: var foot := Rect2(r.position + Vector2(0, h - 24.0), Vector2(w - h * 0.22 + 5.3, 24)); Kit.panel(self, foot, Kit.TEAL if on_ else Color(Kit.INK, 0.92)); Kit.text(self, Roster.title(ids[i]), foot.get_center(), 17, Color(Kit.MIST, 1.0 if on_ else 0.8), null, 1, 0, Kit.INK, foot.size.x - 14.0)
+		if names: var foot := Rect2(r.position + Vector2(0, h - 24.0), Vector2(w - h * 0.22 + 5.3, 24)); Kit.panel(self, foot, Kit.TEAL if on_ else Color(Kit.INK, 0.92)); Kit.text(self, Roster.title(ids[i]), foot.get_center(), 17, Color(Kit.MIST, 1.0 if on_ else 0.8), null, 1, 0, Kit.INK, foot.size.x - 14.0)
 		if on_: Kit.frame(self, r.grow(-1.0), Kit.GOLD, 3.0)
 		if hot and i == cur: Kit.frame(self, r, Kit.ORANGE, 3.0)
