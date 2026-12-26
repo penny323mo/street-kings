@@ -9,6 +9,7 @@ const NEAR := 9.6; const FAR := 15.5         # least and greatest distance to th
 const FARTHEST := 21.0                       # and as far as it goes when ball and own man are at two ends of the pitch
 const TOP_V := 15.0; const TOP_A := 90.0     # of that place, m/s and m/s2
 const ZOOM_V := 5.0                          # m/s
+const V_LATE := 20.0; const A_LATE := 150.0  # the same while the ball or the goal is behind the thumbs; the camera itself stays under TOP
 const ZOOM_LATE := 19.0; const W_LATE := 12.0  # m/s, and the spring (1/s): while the ball is behind the thumbs
 const SIDE := 0.055                          # rad: it looks a little towards the goal at the end it is at
 const EDGE := 0.84                           # what matters stays inside this share of the picture, counted from the middle: 8 % away from the edges
@@ -50,12 +51,18 @@ var own := false                             # me is a man somebody plays, not t
 var fits := true                             # ball and own man are both in the free part
 var last := [Vector2i.ZERO, Vector2i.ZERO]   # the parts they were in, without and with the goal: it does not change its mind for nothing
 ## The goal he plays at (CR-086). It is at the end where the buttons are: who shoots has to see it, so near it both posts and the bar are kept clear of the thumbs as well, as long as ball and own man are.
-const SHOOTS := 11.0                         # m from the goal: from here on the picture gets ready for it
-const THEIRS := 8.0                          # and from here while the others have the ball: who wins it this near shoots at once, further out he would only be drawn smaller
+const SHOOTS := 14.0                         # m from the goal: from here on the picture gets ready for it
+const COUNTS := 9.5                          # and from here it matters more than his own man who is far behind
+const THEIRS := 9.0                          # and from here while the others have the ball: who wins it this near shoots at once, further out he would only be drawn smaller
+const ALONE := 12.0                          # m between ball and own man: about two seconds of running. Nearer than that he can still take part, and only a shot on a tablet leaves him out
 const GOAL_FAR := 17.5                       # it goes back no further than this for the goal; as far as it can on a squarer picture, which is a bigger one as well
 var mouth: Array[Vector3] = []               # its corners while his team can shoot or has shot, else empty
 var aimed := 0.0                             # 0..1: how far the picture is the one with the goal in it
 var over := Vector3.ZERO; var over_d := 0.0  # what is different in that one
+var counts := false                          # it is not only getting ready: his team has shot, or has the ball where one shoots
+var shot := false                            # and the ball is on its way
+var without := false                         # his own man is left out for the goal; it stays with that until it no longer counts
+var left := false                            # he was: when the ball is lost the picture hurries back to him, the player has to run at once
 var room_for := false                        # ball, own man and goal are all three in the free part from somewhere
 static func corners(x: float) -> Array[Vector3]: return [Vector3(x, 0, -FbPitch.POST_Z), Vector3(x, 0, FbPitch.POST_Z), Vector3(x, FbPitch.BAR_Y, -FbPitch.POST_Z), Vector3(x, FbPitch.BAR_Y, FbPitch.POST_Z)]
 ## The free part of the picture as rectangles [x from, x to, y from, y to], -1..1 from the middle, y up. What is inside one of them is clear of the thumbs.
@@ -88,6 +95,36 @@ func _frame(want: Vector3, d0: float, asp: float, groups: Array, most := FARTHES
 		d += 0.5
 	if out[2]: last[mem] = pick
 	return out
+## None of these places is under a thumb or out of the picture as it is now: the corners of the goal he plays at, his own man from head to foot.
+func _open(l: Array[Vector3], asp: float, th: float) -> bool:
+	var o := basis_of(yaw)
+	for c in l: var q := (c - at) * o; q.z -= dist; if q.z > -0.1 or not clear(Vector2(q.x / (-q.z * th * asp), q.y / (-q.z * th)), thumbs, buttons, asp): return false
+	return true
+## The scoreboard as FbHud draws it, on a screen stretched from 1280 x 720: half its width and its lower edge, in -1..1 from the middle.
+static func board(asp: float) -> Vector2: var h := maxf(720.0, 1280.0 / asp); return Vector2(268.0 / (h * asp * 0.5), 1.0 - 68.0 / (h * 0.5))
+const BOARD_ROOM := 0.05
+var men: Array[Vector3] = []                 # who must not be cut by it: where they stand and where they will be in AHEAD
+const FLOOR := 0.95                          # feet stay above this
+const BOARD_BACK := 3.0                      # m it goes back for it on a wide screen
+## The men at the far side stand under the scoreboard, those at the near side lose their feet at the lower edge (CR-086): the picture moves up or down until heads and feet are both clear, as far as what must be clear of the thumbs stays so.
+## If there is no such height it also goes back a little; on a squarer screen it does not, everybody is small already.
+func _under(want: Vector3, d0: float, asp: float, who: Array[Vector3], must: Array) -> Array:
+	var b := basis_of(yaw); var th := tan(deg_to_rad(FOV * 0.5)); var edge := board(asp); var out: Array = [want, d0]
+	var on := func(p: Vector3, up: float, d: float) -> Vector2: var q := p - want; var h := maxf(d - q.dot(b.z), 2.0) * th; return Vector2(q.dot(b.x) / (h * asp), (q.dot(b.y) - up) / h) * 1.03
+	var held := must.filter(func(p: Vector3) -> bool: return clear(on.call(p, 0.0, d0), thumbs, buttons, asp))
+	for back_ in (int(BOARD_BACK) + 1 if asp > 1.7 else 1):
+		var d := minf(d0 + back_, maxf(FARTHEST, d0)); var least := -INF; var most := INF          # how far up it has to move for the heads, how far it may for the feet
+		for m: Vector3 in who:
+			var q := m - want; var h := maxf(d - q.dot(b.z), 2.0) * th; var x := absf(q.dot(b.x)) / (h * asp); if x > 1.0: continue
+			var h2 := maxf(d - (q + Vector3.UP * TALL).dot(b.z), 2.0) * th; least = maxf(least, (q + Vector3.UP * TALL).dot(b.y) - lerpf(edge.y - BOARD_ROOM, 1.4, smoothstep(edge.x + 0.03, edge.x + 0.12, x)) * h2); most = minf(most, q.dot(b.y) + FLOOR * h)
+		var fit := least <= most; var s := clampf(0.0, least, most) if fit else (least + most) * 0.5
+		if s == 0.0: return [want, d]
+		out = [want, d]
+		for k: float in [1.0, 0.85, 0.7, 0.55, 0.4, 0.25]:
+			if held.all(func(p: Vector3) -> bool: return clear(on.call(p, s * k, d), thumbs, buttons, asp)):
+				out = [want + b.y * s * k, d]; if k == 1.0 and fit: return out
+				break
+	return out          # not all of it: as good as it gets from there
 const BACK := 1.6                            # going back a metre is worth moving over so many
 ## ball, ball_v: as drawn, m and m/s; me: the player's man or the ball; ways: 1 when his team attacks +x; seen: the others who matter.
 func step(ball: Vector3, ball_v: Vector3, me: Vector3, me_v: Vector3, seen: Array[Vector3], asp: float, dt: float) -> void:
@@ -111,17 +148,29 @@ func step(ball: Vector3, ball_v: Vector3, me: Vector3, me_v: Vector3, seen: Arra
 		var got := _frame(want, far_, asp, both)
 		if not got[2] and own: var mid := _keep((ball + me) * 0.5 + Vector3(0, 0.6, 0), FARTHEST, asp); var both_ends := absf((me - ball).dot(b.x)) < FARTHEST * th * asp * 1.90; got = _frame(mid if both_ends else want, FARTHEST if both_ends else far_, asp, [[ball, ball + bv]])          # the two do not fit: the ball stays. As long as both are in the picture from as far as it goes it remains there, or it would go in and out from tick to tick; further apart than that the overlay shows where his man is
 		fits = got[2]; var there := false; room_for = false
-		if mouth.size() and fits:
-			var all := both.duplicate(); all[0] = (both[0] as Array) + (mouth as Array); var g := _frame(want, far_, asp, all, GOAL_FAR if asp > 1.7 else FARTHEST, 1); there = g[2]; room_for = there; if there: over = (g[0] as Vector3) - (got[0] as Vector3); over_d = (g[1] as float) - (got[1] as float)
-		aimed = move_toward(aimed, 1.0 if there else 0.0, dt * (4.0 if there else 1.6)); var e := smoothstep(0.0, 1.0, aimed); want = got[0] + over * e; far_ = got[1] + over_d * e
-	else: aimed = 0.0
+		if mouth.is_empty(): without = false
+		else:
+			var all := both.duplicate(); all[0] = (both[0] as Array) + (mouth as Array); var wide := asp > 1.7; var far_off := own and Vector2(me.x - ball.x, me.z - ball.z).length() > ALONE
+			var g := _frame(want, far_, asp, all, GOAL_FAR if wide and not shot and not far_off else FARTHEST, 1) if fits else [want, far_, false]; room_for = g[2]
+			without = counts and own and (without or not g[2] and far_off or not wide and shot and (not g[2] or (g[1] as float) > dist + 2.0))          # he is far behind and all three do not fit from as far back as the camera goes. A tablet is narrower: there a shot is over before the picture has gone back
+			if without:          # his own man is far behind and a team-mate shoots: then the ball and the goal, the overlay shows where his man is
+				var there_ := ball * 0.7 + (mouth[0] + mouth[1]) * 0.15; there_.y = want.y; g = _frame(want if wide else there_, far_ if wide else NEAR + 1.5, asp, [all[0]], FARTHEST, 1)          # on a phone it moves only as far as the goal needs: he is just outside, and soon back
+				if shot and not g[2]:          # from too far away for both: the ball, and as much of the way to the goal as goes with it, or the picture would turn back in the middle of the shot
+					for k: float in [0.94, 0.88, 0.8, 0.7, 0.55, 0.4]:
+						var way: Array = (both[0] as Array).duplicate(); for c in mouth: way.append(Vector3(lerpf(ball.x, c.x, k), c.y, c.z))
+						g = _frame(there_, NEAR + 1.5, asp, [way], FARTHEST, 1); if g[2]: break
+			if without: left = true
+			there = g[2]; if there: over = (g[0] as Vector3) - (got[0] as Vector3); over_d = (g[1] as float) - (got[1] as float)
+		aimed = move_toward(aimed, 1.0 if there else 0.0, dt * ((15.0 if counts else 4.0) if there else 15.0 if left else 1.6)); left = left and aimed > 0.0; var e := smoothstep(0.0, 1.0, aimed); want = got[0] + over * e; far_ = got[1] + over_d * e
+		var must: Array = [ball, ball + bv]; must.append_array(both[1] if own and fits and not without else []); must.append_array(mouth if there else []); var low := _under(want, far_, asp, men, must); want = low[0]; far_ = low[1]
+	else: aimed = 0.0; without = false
 	var kick := push * smoothstep(0.0, 0.50, push_t) * (1.0 - smoothstep(0.75, 1.65, push_t)) * clampf(shake_scale, 0.0, 1.0)
 	look = {"at": want, "dist": far_}
 	# a spring without a swing, with limits
 	if follow < 0 and thumbs > 0.0:          # a hard shot is under the buttons before the picture has followed it: until it is out again the picture moves over and goes back with less delay
-		var q := (ball - at) * basis_of(yaw); q.z -= dist; late = move_toward(late, 0.0 if clear(Vector2(q.x / (-q.z * th * asp), q.y / (-q.z * th)), thumbs, buttons, asp) else 1.0, dt * 8.0)
+		var q := (ball - at) * basis_of(yaw); q.z -= dist; late = move_toward(late, 0.0 if clear(Vector2(q.x / (-q.z * th * asp), q.y / (-q.z * th)), thumbs, buttons, asp) and _open(mouth, asp, th) and (not own or without or not fits or _open([me, me + Vector3.UP * TALL], asp, th)) else 1.0, dt * 8.0)
 	else: late = 0.0
-	var w := lerpf(7.5, W_LATE, late); var a := ((want - at) * w * w - at_v * 2.0 * w).limit_length(TOP_A); at_v = (at_v + a * dt).limit_length(TOP_V); at += at_v * dt
+	var w := lerpf(7.5, W_LATE, late); var a := ((want - at) * w * w - at_v * 2.0 * w).limit_length(lerpf(TOP_A, A_LATE, late)); at_v = (at_v + a * dt).limit_length(lerpf(TOP_V, V_LATE, late)); at += at_v * dt
 	var back := far_ > dist
 	dist = move_toward(dist, lerpf(dist, far_, 1.0 - exp(-dt * (lerpf(6.0, 12.0, late) if back else 1.6))), (lerpf(ZOOM_V * 2.4, ZOOM_LATE, late) if back else ZOOM_V * 0.6) * dt); yaw = lerpf(yaw, clampf(-at.x / FbPitch.HALF_L, -1.0, 1.0) * SIDE, 1.0 - exp(-dt * 2.0))
 	var o := basis_of(yaw)
