@@ -19,13 +19,29 @@ func _s_world() -> void:
 
 func star_text(n: int) -> String: return "★".repeat(n) + "☆".repeat(3 - n)
 func _s_career() -> void:
-	head(Tx.s("menu.road")); var a := area(); var w := minf((a.size.x - 30) / 4.0, 330.0); var keep: SlantButton
+	head(Tx.s("menu.road")); var a := area(); var road := Control.new(); road.mouse_filter = MOUSE_FILTER_IGNORE; add(road, Vector2.ZERO); road.size = size; var mids := PackedVector2Array(); var here := -1; var keep: SlantButton
+	var w := minf((a.size.x - 40.0) / 4.0, 350.0); var step := minf((a.end.y - a.position.y - 88.0) / 3.0, 204.0); var x0 := a.position.x + (a.size.x - w * 4.0) / 2.0
+	lab("★ %d/%d" % [range(Career.STAGES.size()).reduce(func(n: int, i: int) -> int: return n + int(SaveGame.data.career.get(str(i), 0)), 0), Career.STAGES.size() * 3], a.position + Vector2(60.0 + Kit.width(Tx.s("menu.road"), 40, Kit.bold), 12), 26, Kit.GOLD, Kit.bold)
 	for i in Career.STAGES.size():
-		var s: Dictionary = Career.STAGES[i]; var n := int(SaveGame.data.career.get(str(i), 0)); var p := a.position + Vector2(14 + (i % 4) * w, 116 + (i / 4) * 128)
-		if i % 4 == 0: lab(Tx.s("court." + s.court), p + Vector2(4, -32), 20, Kit.GOLD, Kit.bold)
-		var ok := Career.open_stage(i); var b := btn(Tx.s("stage." + str(i)) if ok else Tx.s("road.locked"), p, func() -> void: go("stage", i), Vector2(w - 14, 82), star_text(n) if ok else Tx.s("road.before"), Kit.RED if s.has("boss") and ok else Kit.INK); b.disabled = not ok; b.focus_mode = FOCUS_ALL if ok else FOCUS_NONE; b.fsize = 24; b.face = s.away[0] if ok else ""; b.them = true
-		if ok: keep = b
-	first = keep
+		var s: Dictionary = Career.STAGES[i]; var row := i / 4; var col := i % 4 if row % 2 == 0 else 3 - i % 4; var ok := Career.open_stage(i); var stars := int(SaveGame.data.career.get(str(i), 0)); var p := Vector2(x0 + col * w + 12.0, a.position.y + 114.0 + row * step)
+		if i % 4 == 0: lab(Tx.s("court." + s.court), Vector2(x0 + 14.0, p.y - 34.0), 20, Kit.GOLD if ok else Kit.GREY, Kit.bold)
+		var b := RoadTile.new(); b.label = Tx.s("stage." + str(i)); b.sub = Tx.s("versus", [s.n]) if ok else (Tx.s("road.before") if Career.open_stage(i - 1) else Tx.s("road.locked")); b.n = i + 1; b.stars = stars; b.boss = s.has("boss"); b.face = s.away[0]; b.them = true
+		b.disabled = not ok; b.focus_mode = FOCUS_ALL if ok else FOCUS_NONE; b.next = ok and stars == 0; add(b, p); b.size = Vector2(w - 24.0, minf(step - 58.0, 122.0)); b.pressed.connect(func() -> void: main.sound.play("ui_ok", 0.6); go("stage", i)); b.focus_entered.connect(func() -> void: main.sound.play("ui", 0.25))
+		mids.append(p + b.size * 0.5); if ok: keep = b; here = i
+	road.draw.connect(_road.bind(road, mids, here)); first = keep
+## The street from stage to stage: as far as one has come it is lit.
+func _road(c: Control, mids: PackedVector2Array, here: int) -> void:
+	var pts := PackedVector2Array(); var done := 0; var turn := 46.0
+	for i in mids.size():
+		if i > 0 and absf(mids[i].y - mids[i - 1].y) > 1.0:          # round the corner into the next row
+			var side := 1.0 if i / 4 % 2 == 1 else -1.0; var m := (mids[i] + mids[i - 1]) * 0.5; var ry := (mids[i].y - mids[i - 1].y) * 0.5; var out := c.size.x - Kit.safe(self).position.x if side > 0.0 else Kit.safe(self).position.x; var rx := clampf(absf(out - m.x) - 6.0, turn, 250.0)
+			for q in 13: var an := -PI / 2.0 + PI * q / 12.0; pts.append(m + Vector2(cos(an) * rx * side, sin(an) * ry))
+		pts.append(mids[i]); if i == here: done = pts.size()
+	c.draw_polyline(pts, Color(0.05, 0.06, 0.11, 0.85), 40.0, true); c.draw_polyline(pts, Color("3a4258"), 32.0, true)
+	if done > 1: c.draw_polyline(pts.slice(0, done), Color(Kit.ORANGE, 0.85), 32.0, true)
+	for i in pts.size() - 1:
+		var l := pts[i].distance_to(pts[i + 1]); var u := (pts[i + 1] - pts[i]) / maxf(l, 0.01); var at := 6.0
+		while at < l - 6.0: c.draw_line(pts[i] + u * at, pts[i] + u * minf(at + 16.0, l), Color(1, 1, 1, 0.75), 4.0, true); at += 32.0
 func _s_stage() -> void:
 	var i: int = ctx; var s: Dictionary = Career.STAGES[i]; var L: Dictionary = SaveGame.data.last; head(Tx.s("road.stage", [i + 1, Tx.s("stage." + str(i))])); var a := area(); var x := a.position.x + 24; var y := a.position.y + 84
 	if who == "" or who in s.away: who = L.me if not L.me in s.away else _free(s.away)[0]

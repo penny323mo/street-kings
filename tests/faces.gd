@@ -15,7 +15,10 @@ func _go() -> void:
 	ok(Faces.made == n0, "the same pictures on all of them", "%d more" % (Faces.made - n0))
 	SaveGame.data.wear["lok"] = Wear.of("lok"); SaveGame.data.wear.lok[Wear.SLOTS.keys()[0]] = 1; ok(Faces.of("lok") == null, "other clothes: the old picture is not shown"); await frames(4); ok(Faces.of("lok") != null and Faces.made == n0 + 1, "but a new one, of him alone"); SaveGame.data.wear.erase("lok")
 	# whom one meets
-	SaveGame.data.career = {"0": 3, "1": 2, "2": 1}; main.screens.go("career"); await frames(3); var open := range(Career.STAGES.size()).filter(Career.open_stage); ok(buttons().size() == open.size() and buttons().all(func(b: SlantButton) -> bool: return b.them), "every open stage shows who leads the others", str(buttons().size()))
+	SaveGame.data.career = {"0": 3, "1": 2, "2": 1}; main.screens.go("career"); await frames(3); var road: Array = main.screens.box.get_children().filter(func(c: Node) -> bool: return c is RoadTile); ok(road.size() == Career.STAGES.size(), "the whole road is there (CR-093)", str(road.size()))
+	for i in road.size(): var b: RoadTile = road[i]; ok(b.face == Career.STAGES[i].away[0] and b.them and b.n == i + 1 and b.disabled != Career.open_stage(i) and b.stars == int(SaveGame.data.career.get(str(i), 0)) and b.boss == Career.STAGES[i].has("boss"), "stage %d shows who waits there, the stars and whether it is open" % (i + 1))
+	ok(road.filter(func(b: RoadTile) -> bool: return b.next).map(func(b: RoadTile) -> int: return b.n) == [4] and main.screens.first == road[3], "one arrow: where one goes on"); var all_in := main.screens.area(); ok(road.all(func(b: RoadTile) -> bool: return all_in.encloses(Rect2(b.position, b.size))), "all of it on the screen")
+	for i in road.size(): for k in i: ok(not Rect2(road[i].position, road[i].size).intersects(Rect2(road[k].position, road[k].size)), "%d and %d do not cover each other" % [i + 1, k + 1])
 	main.screens.go("stage", 3); await frames(2); var rows: Array = main.screens.box.get_children().filter(func(c: Node) -> bool: return c is FaceRow); ok(rows.size() == 1 and rows[0].ids == Career.STAGES[3].away and rows[0].them, "a stage shows all of them"); ok(buttons().all(func(b: SlantButton) -> bool: return not b.face in Career.STAGES[3].away), "and whoever is there cannot be chosen")
 	# football pages
 	SaveGame.data.last.sport = "football"; Keep.shaders = {}
