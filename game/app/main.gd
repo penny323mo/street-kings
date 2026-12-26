@@ -158,7 +158,7 @@ func _physics_process(_d: float) -> void:
 	var up := Moves.oop_man(s, me) if s.owner == 0 and s.cleared and not me.busy() else -1; var aim := me.intent.move; touch.oop = up >= 0 and (aim.length() < 0.3 or Moves.pick_receiver(s, me, aim) == up)
 	touch.put = me.act == PlayerSim.Act.REBOUND and me.air and s.owner < 0 and s.offense == me.team and s.cleared and me.pos.length() < 1.6
 	input.pick = run.picking(); touch.pick = input.pick
-	touch.mode = role(s)
+	touch.mode = role(s); touch.look.best = Advice.best(s, me, touch)
 	input.man = s.players[run.ai.minds[0].man] if touch.mode == "def" and s.phase == MatchSim.Phase.LIVE and not run.ai.minds.is_empty() else null; input.on_ball = input.man != null and s.owner == input.man.id
 	if input.man != null and not SaveGame.data.flags.guard and not demo:          # told once, and only until it has been used
 		if input.sliding: SaveGame.data.flags.guard = true
