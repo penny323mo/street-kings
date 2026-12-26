@@ -17,13 +17,18 @@ func _go() -> void:
 	SaveGame.path = "user://test_versus.json"; SaveGame.data = SaveGame.DEFAULTS.duplicate(true); SaveGame.data.flags.tutorial = true; main = Main.new(); root.add_child(main); await frames(4)
 	for c: Dictionary in [B, F]:
 		var n := "football" if c.has("sport") else "basketball"; Versus.last = ""; var v := start(c); ok(v != null and paused, "%s: the card is there and the match waits" % n); if v == null: continue
-		var t0 := tick(); while v.t < v.length - Versus.OUT - 0.06: await process_frame
-		ok(tick() == t0 and paused, "%s: not a tick was played behind it" % n, "%d, %d" % [t0, tick()]); var long := await over(v); ok(long <= 2.45 and not paused and main.versus == null, "%s: it opens by itself" % n, "%.2f s" % long); for i in 5: await physics_frame
+		ok(not main.world.visible, "%s: the court is not drawn before the card is shut" % n); var t0 := tick(); while v.t < v.length - Versus.OUT - 0.06: await process_frame
+		ok(main.world.visible, "%s: and then it is, behind it" % n); ok(tick() == t0 and paused, "%s: not a tick was played behind it" % n, "%d, %d" % [t0, tick()]); var long := await over(v); ok(long <= 2.45 and not paused and main.versus == null, "%s: it opens by itself" % n, "%.2f s" % long); for i in 5: await physics_frame
 		ok(tick() > t0, "%s: and the match runs" % n); v = start(c); ok(v != null and v.length <= 1.4, "%s: the same sides again: shorter" % n)
 		var e := InputEventScreenTouch.new(); e.pressed = true; e.position = Vector2(300, 300); await frames(3); v._gui_input(e); await process_frame; ok(not paused and v.t >= v.length - Versus.OUT and Versus.OUT <= 0.35 and v.mouse_filter == Control.MOUSE_FILTER_IGNORE, "%s: a touch opens it, and the next touch belongs to the match" % n); await over(v)
 		Versus.last = ""; v = start(c); await frames(6); main.pause(); await process_frame; ok(main.screens.current == "pause" and paused and main.versus == null, "%s: a phone call shows the pause page" % n); main.resume(); await process_frame; ok(not paused and main.screens.current == "none", "%s: and one comes back into the match" % n)
 		v = start(c); await frames(4); main.to_menu(); await frames(2); ok(not paused and main.versus == null, "%s: leaving takes it away" % n)
 	for c: Dictionary in [B.merged({"kind": "clutch", "clutch": "point", "step": 0}, true), F.merged({"kind": "drill"}, true), {"kind": "practice", "away": []}, B.merged({"kind": "shootout"}, true)]: ok(not Versus.wanted(c), "none before %s" % c.kind)
+	# what was drawn once is not made again (KI-95), and the first page has the match of its sport behind it
+	ok(Keep.pitch() and Keep.shaders.size() > 15 and Keep.shaders.size() + Keep.plain.size() < 80, "the shaders stay", "%d and %d" % [Keep.shaders.size(), Keep.plain.size()]); ok(Keep.plain.values().all(func(m: BaseMaterial3D) -> bool: return range(BaseMaterial3D.TEXTURE_MAX).all(func(i: int) -> bool: return m.get_texture(i) == null)), "without their pictures")
+	for s: String in ["football", "basketball", "football"]: SaveGame.data.last.sport = s; main.screens.go("menu"); await create_timer(0.8).timeout; ok(main.demo and (main.fb != null) == (s == "football") and main.world.visible and not paused, "behind the page: %s" % s)
+	var held := Keep.shaders; Keep.shaders = {}; SaveGame.data.last.sport = "basketball"; main.to_menu(); Keep.shaders = {}; SaveGame.data.last.sport = "football"; main.screens.go("menu"); await create_timer(0.6).timeout; ok(main.fb == null and not main.world.visible and main.screens.drawn(), "a drawing until the pitch has been on the screen once"); Keep.shaders = held; main.to_menu(); ok(main.fb != null, "and the match from then on")
+	SaveGame.data.last.sport = "basketball"
 	# the words
 	for shape: Array in [[Vector2i(1558, 720), 54.0], [Vector2i(1280, 720), -1.0], [Vector2i(1280, 960), -1.0]]:
 		root.size = shape[0]; Kit.side = shape[1]

@@ -28,6 +28,7 @@ func go(n: String, c: Variant = null) -> void:
 	size = get_viewport_rect().size; box = Control.new(); box.mouse_filter = MOUSE_FILTER_IGNORE; add_child(box); box.size = size
 	call("_s_" + n)
 	if first: first.call_deferred("grab_focus")
+func _pitch() -> String: return "areia"          # where football is played (FbScreens knows)
 func back() -> void:
 	main.sound.play("ui_back", 0.6)
 	match current:

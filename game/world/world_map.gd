@@ -80,7 +80,7 @@ static func ready_kit() -> Dictionary:
 	if kit.is_empty(): kit = {"m": Stage._mesh(DIR + "map.stg"), "plan": JSON.parse_string(FileAccess.get_file_as_string(DIR + "map.json"))}
 	return kit
 func setup(who_: String, progress: Dictionary) -> WorldMap:
-	if is_inside_tree(): Peep.keep(get_tree().root)          # the match he comes from is still there in this picture
+	if is_inside_tree(): Keep.world(get_tree().root)          # the match he comes from is still there in this picture
 	who = who_; d = progress; d.merge(Journey.mend(progress, who_)); d.who = who_; at = d.at; look = at; ready_kit(); _build(); news = d.news.duplicate()
 	stop = from if Places.has(from) else ""; from = ""; if stop != "": at = stop; look = stop; news = []
 	pos = _node_at(at); focus = pos; if stop != "": look = nearest()

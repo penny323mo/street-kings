@@ -36,7 +36,7 @@ func shut() -> float:
 	if t < IN: return 1.0 - pow(1.0 - t / IN, 3.0)
 	return 1.0 - pow(clampf((t - (length - OUT)) / OUT, 0.0, 1.0), 2.0)
 func _process(dt: float) -> void:
-	t += minf(dt, 0.05); if thump == 0 and t >= IN: thump = 1; main.sound.play("ui_ok", 1.0)
+	t += minf(dt, 0.05); if thump == 0 and t >= IN: thump = 1; main.sound.play("ui_ok", 1.0); main.world.visible = true
 	if t >= length - OUT or main.screens.current != "none": _leave()
 	if t >= length: queue_free(); return
 	var w := size.x; var h := size.y; var k := shut(); var vw := w * 0.5

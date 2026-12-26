@@ -75,14 +75,6 @@ func gather(place: Node) -> void:
 		var m := g.material_override as ShaderMaterial; if m == null or m in mats or not m.shader.resource_path.get_file() in KINDS: continue
 		var k := m.shader.resource_path; if not made.has(k): made[k] = _holed(m.shader.code.replace('#include "', '#include "' + k.get_base_dir() + "/"), k.ends_with("/live.gdshader"))
 		mats.append(m); plain.append(m.shader); m.shader = made[k]; if k.ends_with("/live.gdshader"): cars.append(m)
-## A shader nobody holds any more is thrown away, and the next place has to make it again: most of the time its first picture takes. So the ones that were drawn stay, of the match he comes from and of every place he walked through. Of a material of the engine a twin without its picture stays.
-static var kept := {}
-static func keep(place: Node) -> void:
-	for n: Node in place.find_children("*", "GeometryInstance3D", true, false):
-		var m := (n as GeometryInstance3D).material_override; if m is ShaderMaterial and (m as ShaderMaterial).shader != null: kept[(m as ShaderMaterial).shader] = true
-		var s := m as StandardMaterial3D; if s == null: continue
-		var k := str([s.transparency, s.shading_mode, s.blend_mode, s.cull_mode, s.depth_draw_mode, s.billboard_mode, s.texture_filter, s.no_depth_test, s.vertex_color_use_as_albedo, s.vertex_color_is_srgb, s.texture_repeat, s.disable_receive_shadows, s.disable_fog]); if kept.has(k): continue
-		var t := s.duplicate() as StandardMaterial3D; t.albedo_texture = null; t.next_pass = null; kept[k] = t
 ## b: the bus he came with. Looks along +x of its own, and its walls are painted like those of the place.
 func watch(b: Node3D) -> void:
 	bus = b; gather(b); box = AABB(); for i: Node in b.get_children(): if i is MeshInstance3D: box = (i as MeshInstance3D).mesh.get_aabb() if box.size == Vector3.ZERO else box.merge((i as MeshInstance3D).mesh.get_aabb())

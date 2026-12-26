@@ -64,7 +64,7 @@ func apply_settings() -> void:
 func _clear() -> void:
 	Engine.time_scale = 1.0; slow_t = 0.0
 	if versus: versus.queue_free(); versus = null; get_tree().paused = false
-	if world: world.queue_free(); world = null
+	if world: Keep.world(world); world.queue_free(); world = null
 	run = null; view = null; coach = null; map = null; street = null; fb = null; sound.run = null; hud.run = null; hud.pops.clear(); hud.tags.clear(); hud.timing = {}; hud.hint = ""; over_t = -1.0
 
 func _build(home: Array, away: Array, levels: Array, seed_: int, opts: Dictionary, court: String) -> void:
@@ -92,10 +92,16 @@ func open_street(place: String, who: String) -> void:
 	street.play.connect(func(c: Dictionary) -> void: SaveGame.store(); start_match(c)); street.map.connect(func() -> void: SaveGame.store(); on_foot = ""; open_map(who))
 	sound.play_music("menu"); sound.ambience(true); screens.go("none")
 
+## Behind the menu a match plays itself, in the sport that is chosen there. Football only when its pack has come and the pitch was on the screen before: the page may not stand still when somebody looks at the other sport.
+func demo_sport() -> String: return "football" if SportFlags.football() and SaveGame.data.last.sport == "football" and Keep.pitch() and Packs.here(Packs.of_match({"sport": "football", "pitch": screens._pitch()})) else "basketball"
+func _fb_demo(ids: Array) -> void:
+	_clear(); world = Node3D.new(); world.process_mode = PROCESS_MODE_PAUSABLE; add_child(world); move_child(world, 0); fb = FbMatch.new(); world.add_child(fb)
+	fb.setup({"sport": "football", "kind": "demo", "human": -1, "home": ids.slice(0, 3), "away": ids.slice(3, 6), "level": 3, "mate_level": 3, "pitch": screens._pitch()}, null); fb.over.connect(func(_r: Dictionary) -> void: _demo())
 func _demo() -> void:
 	demo = true; show_rec = null; cfg = {}
 	var ids: Array = Roster.LIST.map(func(d: Dictionary) -> String: return d.id); ids.shuffle()
-	ids = ids.map(Roster.by_id); _build(ids.slice(0, 3), ids.slice(3, 6), [3, 3, 3, 3, 3, 3], randi(), RuleSet.opts(RuleSet.make("demo")), Packs.or_home(SaveGame.data.last.court))
+	if demo_sport() == "football": _fb_demo(ids)
+	else: ids = ids.map(Roster.by_id); _build(ids.slice(0, 3), ids.slice(3, 6), [3, 3, 3, 3, 3, 3], randi(), RuleSet.opts(RuleSet.make("demo")), Packs.or_home(SaveGame.data.last.court))
 	hud.visible = false; touch.visible = false; sound.play_music("menu"); sound.ambience(false)
 
 ## What a match or a street needs may still be on its way (CR-064): then it begins by itself when it has come.
@@ -137,9 +143,9 @@ func _football(c: Dictionary) -> void:
 ## Who against whom, for two seconds (CR-091). The match stands still behind it.
 func _face(c: Dictionary, heads: Array, place: String, rule: String) -> void:
 	if not Versus.wanted(c): return
-	versus = Versus.open(self, c, heads, place, rule + Tx.s("gap") + Tx.s("level." + str(int(c.get("level", 0))))); layer.add_child(versus); get_tree().paused = true
+	versus = Versus.open(self, c, heads, place, rule + Tx.s("gap") + Tx.s("level." + str(int(c.get("level", 0))))); layer.add_child(versus); get_tree().paused = true; world.visible = false          # drawn for the first time when the card is shut: that may take a while, and then it is the card that stands still
 ## The card opens: the match begins with its first tick.
-func begin() -> void: versus = null; get_tree().paused = paused; input.drop(); input.reset_clock(); touch.let_go(); if fb: fb.let_go()
+func begin() -> void: versus = null; world.visible = true; get_tree().paused = paused; input.drop(); input.reset_clock(); touch.let_go(); if fb: fb.let_go()
 
 static func team_names(c: Dictionary) -> Array:
 	match c.get("kind", ""):
@@ -211,7 +217,7 @@ func _page_hidden(_a: Array) -> void:
 
 func pause() -> void:
 	if demo or map or street or over_t >= 0.0 or paused: return
-	if versus: versus.queue_free(); versus = null
+	if versus: versus.queue_free(); versus = null; world.visible = true
 	paused = true; get_tree().paused = true; screens.go("pause")
 func resume() -> void:
 	paused = false; get_tree().paused = false; input.drop(); input.reset_clock(); touch.let_go(); if fb: fb.let_go()
