@@ -40,7 +40,8 @@ func _s_rules() -> void:
 		var word := func(v: Variant) -> String: return Tx.s("house." + _house(v)) if k == "house" else Tx.s("rule." + ("%s.%s" % [k, v]))
 		var why := func(v: Variant) -> String: return Tx.s("house_d." + _house(v)) if k == "house" else Tx.s("rule_d." + ("%s.%s" % [k, v]))
 		var say := lab(why.call(vals[maxi(now, 0)]), Vector2(rx + 4, at + 56), 17, Color(Kit.MIST, 0.8), Kit.body, w - 8.0)
-		pick(Tx.s("rules.bonus") if k == "house" else Tx.s("rules." + k), rx, at, vals.map(word), maxi(now, 0), func(i: int) -> void: L[k] = vals[i]; say.text = why.call(vals[i]); SaveGame.store(); mark.call(), lw + 300.0, lw)
+		lab(Tx.s("rules.bonus") if k == "house" else Tx.s("rules." + k), Vector2(rx + 4, at + 10), 20); var r := SetRow.of(SetRow.Kind.PICK, vals.map(word), maxi(now, 0), func(i: int) -> void: main.sound.play("ui_ok", 0.6); L[k] = vals[i]; say.text = why.call(vals[i]); SaveGame.store(); mark.call())          # every choice in sight (CR-101)
+		add(r, Vector2(rx + lw, at)); r.size = Vector2(minf(w - lw, 172.0 * vals.size() + 12.0), 50.0); r.focus_entered.connect(func() -> void: main.sound.play("ui", 0.25))
 	btn(Tx.s("rules.done"), Vector2(x, y + 4 * 98 + 10), back, Vector2(330, 72), "", Kit.TEAL).fsize = 26
 
 ## What was chosen is still on its way (CR-064). It begins by itself when it has come.
@@ -76,9 +77,9 @@ func _s_tape() -> void:
 		y += 150
 
 func _s_records() -> void:
-	super(); var a := area(); var y := a.end.y - 64; lab(Tx.s("code.hint"), Vector2(a.position.x + 20, y - 34), 18, Kit.GREY)
-	first = btn(Tx.s("code.copy"), Vector2(a.position.x + 20, y), _copy_code, Vector2(260, 56), "", Kit.TEAL)
-	btn(Tx.s("code.paste"), Vector2(a.position.x + 296, y), _load_code, Vector2(260, 56))
+	super(); var a := area(); var x := a.position.x + minf(372.0, a.size.x * 0.25); var y := a.end.y - 64; lab(Tx.s("code.hint"), Vector2(x, y - 34), 18, Kit.GREY)
+	first = btn(Tx.s("code.copy"), Vector2(x, y), _copy_code, Vector2(260, 56), "", Kit.TEAL)
+	btn(Tx.s("code.paste"), Vector2(x + 276, y), _load_code, Vector2(260, 56))
 ## A browser may refuse the clipboard and never says so; only what can be read back is called copied.
 func _copy_code() -> void:
 	var c := SaveGame.to_code(); DisplayServer.clipboard_set(c)

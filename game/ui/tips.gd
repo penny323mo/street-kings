@@ -1,0 +1,43 @@
+class_name Tips
+extends RefCounted
+## What the buttons do, told one at a time (CR-097, CR-102): in the moment it is worth pressing, until it has been done once, and never more than three times. The lessons themselves are in FbTips and BbTips.
+const TIMES := 3                            # told this often, or done: that is enough
+const SHOW := 5.0                           # s
+const GAP := 7.0                            # s without a word after each
+const READ := 2.0                           # s: shorter than that and it does not count
+const CALM := 0.25                          # s: the button has been the right one for that long
+var list: Array = []                        # of {id, role, b: the button that is lit, icon, after: what one has to know before}
+var told: Dictionary                        # id -> how often, TIMES when done: part of the save
+var skip: Array = []                        # lessons about a button that is not there
+var now := {}                               # the one on the screen
+var t := 0.0
+var rest := 2.0
+var good := 0.0                             # s since it was done, while it is still there
+var steady := 0.0
+var off := 0.0                              # s since the ball went to somebody else
+var last := ""
+func knows(i: String) -> bool: return int(told.get(i, 0)) >= TIMES
+func did(i: String) -> void:
+	if not knows(i): told[i] = TIMES
+	if now.get("id", "") == i and good <= 0.0: good = 0.001
+func step(dt: float, role: String, best: String, live: bool) -> void:
+	steady = steady + dt if best == last else 0.0; last = best
+	if not now.is_empty():
+		t += dt; off = off + dt if role != now.role else 0.0
+		if good > 0.0: good += dt
+		if t < SHOW and good <= 0.9 and (good > 0.0 or live and off < 0.25): return          # the button it speaks of has to be there
+		rest = GAP
+		if t < READ and good <= 0.0: told[now.id] -= 1; rest = 1.5; if told[now.id] <= 0: told.erase(now.id)          # nobody can have read it: it was not told
+		now = {}; good = 0.0; off = 0.0; return
+	rest -= dt; if rest > 0.0 or not live or best == "" or steady < CALM: return
+	for x: Dictionary in list:
+		if x.role != role or x.b != best or x.id in skip or knows(x.id) or x.has("after") and not knows(x.after): continue
+		now = x; t = 0.0; good = 0.0; told[x.id] = int(told.get(x.id, 0)) + 1; return
+## The plate with the picture of the button. The part of the screen it takes, 48 high.
+func plate(c: CanvasItem, b: Rect2, say: String, foot: bool) -> void:
+	var ok := good > 0.0; var a := clampf(t * 5.0, 0.0, 1.0) * clampf((SHOW - t) * 3.0, 0.0, 1.0); var o := b.position + Vector2(32, 24)
+	Kit.panel(c, b, Color(Kit.TEAL if ok else Kit.INK, 0.90 * a), 0.18); Ink.disc(c, o, 27.0, Color(Kit.INK, a)); Ink.ring(c, o, 27.0, 3.0, Color(Kit.MIST if ok else Kit.GOLD, a))
+	if now.icon == "ult": Glyph.draw(c, "star", o, 17.0, Color(Kit.GOLD, a))
+	else: TouchGlyph.draw(c, now.icon, o, 14.0, Color(Kit.MIST, a), Color(Kit.INK, a), foot)
+	Kit.text(c, say, Vector2(b.position.x + 70.0, b.get_center().y), 22, Color(Kit.MIST, a), null, 0, 0, Kit.INK, b.size.x - 92.0)
+static func wide(say: String) -> float: return Kit.width(say, 22) + 104.0

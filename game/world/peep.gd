@@ -59,6 +59,7 @@ var beside: Array = []                     # those of them that are near him
 var cars: Array[ShaderMaterial] = []       # those of its materials that have cars in them
 var bus: Node3D = null                     # the one that has brought him, as long as it is there: its box is in the way like everything in the table
 var box := AABB()
+var inside := false                        # the camera is in it: it is not drawn then
 var skins: Array[ShaderMaterial] = []      # what they are painted with: Thin has put the hole into it already
 var told := false                          # they know that it is open
 var from_ := Vector2.INF                   # where he stood when they were picked
@@ -74,14 +75,6 @@ func gather(place: Node) -> void:
 		var m := g.material_override as ShaderMaterial; if m == null or m in mats or not m.shader.resource_path.get_file() in KINDS: continue
 		var k := m.shader.resource_path; if not made.has(k): made[k] = _holed(m.shader.code.replace('#include "', '#include "' + k.get_base_dir() + "/"), k.ends_with("/live.gdshader"))
 		mats.append(m); plain.append(m.shader); m.shader = made[k]; if k.ends_with("/live.gdshader"): cars.append(m)
-## A shader nobody holds any more is thrown away, and the next place has to make it again: most of the time its first picture takes. So the ones that were drawn stay, of the match he comes from and of every place he walked through. Of a material of the engine a twin without its picture stays.
-static var kept := {}
-static func keep(place: Node) -> void:
-	for n: Node in place.find_children("*", "GeometryInstance3D", true, false):
-		var m := (n as GeometryInstance3D).material_override; if m is ShaderMaterial and (m as ShaderMaterial).shader != null: kept[(m as ShaderMaterial).shader] = true
-		var s := m as StandardMaterial3D; if s == null: continue
-		var k := str([s.transparency, s.shading_mode, s.blend_mode, s.cull_mode, s.depth_draw_mode, s.billboard_mode, s.texture_filter, s.no_depth_test, s.vertex_color_use_as_albedo, s.vertex_color_is_srgb, s.texture_repeat, s.disable_receive_shadows, s.disable_fog]); if kept.has(k): continue
-		var t := s.duplicate() as StandardMaterial3D; t.albedo_texture = null; t.next_pass = null; kept[k] = t
 ## b: the bus he came with. Looks along +x of its own, and its walls are painted like those of the place.
 func watch(b: Node3D) -> void:
 	bus = b; gather(b); box = AABB(); for i: Node in b.get_children(): if i is MeshInstance3D: box = (i as MeshInstance3D).mesh.get_aabb() if box.size == Vector3.ZERO else box.merge((i as MeshInstance3D).mesh.get_aabb())
@@ -104,7 +97,7 @@ func _meets(a: Vector3, b: Vector3, q: Vector2) -> float:
 ## Does anything lie between the lens and that point of him?
 func between(a: Vector3, b: Vector3) -> bool:
 	for q: Vector2 in beside: if _meets(a, b, q) > 0.0: return true
-	if is_instance_valid(bus): var t := bus.global_transform.affine_inverse(); if box.intersects_segment(t * a, t * b) != null: return true
+	if is_instance_valid(bus) and not inside: var t := bus.global_transform.affine_inverse(); if box.intersects_segment(t * a, t * b) != null: return true
 	return solid(a, b)
 ## The same as in the shader: 0..1 of what is drawn at w is gone.
 func gone(w: Vector3) -> float:
@@ -112,6 +105,7 @@ func gone(w: Vector3) -> float:
 	var q := a / maxf(t, 0.02) - to; var side := Vector3(-n.z, 0.0001, n.x).normalized(); return open * (1.0 - smoothstep(EDGE, 1.0, Vector2(q.dot(side) / HALF.x, q.dot(side.cross(n)) / HALF.y).length() / lerpf(CLOSE, 1.0, smoothstep(SPAN.x, SPAN.y, t))))
 ## cam: what is nearer than its near plane is not drawn and covers nothing.
 func step(dt: float, cam: Camera3D, at: Vector3, talks := false) -> void:
+	if is_instance_valid(bus): inside = box.grow(0.3).has_point(bus.global_transform.affine_inverse() * cam.position); for i: Node in bus.get_children(): if i is Node3D: (i as Node3D).visible = not inside          # he stands at the kerb and looks along the road, and the bus drives through the camera: from in there one sees a floor and two mirrors in the air
 	if bits.is_empty(): return
 	var from := cam.position; var p := Vector2(at.x, at.z); lens = from; him = at + Vector3(0, MIDDLE, 0)
 	if p.distance_to(from_) > 1.5: from_ = p; beside = folk.filter(func(q: Vector2) -> bool: return q.distance_to(p) < NEAR)

@@ -42,5 +42,11 @@ static func draw(c: CanvasItem, k: String, o: Vector2, r: float, col: Color, bac
 			for i in 8: var d := Vector2.from_angle(TAU * i / 8 + 0.2); bar(c, o + d * r * 0.5, o + d * r * 0.98, 0.3 * r, col)
 			Ink.disc(c, o, r * 0.7, col); Ink.disc(c, o, r * 0.28, back)
 		"star": star(c, o, r, col)
+		"home": Ink.tri(c, o + Vector2(0, -0.95) * r, o + Vector2(1.0, 0.0) * r, o + Vector2(-1.0, 0.0) * r, col); Ink.box(c, Rect2(o + Vector2(-0.68, 0.0) * r, Vector2(1.36, 0.85) * r), col); Ink.box(c, Rect2(o + Vector2(-0.2, 0.3) * r, Vector2(0.4, 0.56) * r), back)
+		"film":
+			Ink.box(c, Rect2(o + Vector2(-0.98, -0.72) * r, Vector2(1.96, 1.44) * r), col); Ink.tri(c, o + Vector2(-0.24, -0.36) * r, o + Vector2(0.4, 0.0) * r, o + Vector2(-0.24, 0.36) * r, back)
+			for i in 8: Ink.box(c, Rect2(o + Vector2(-0.84 + 0.45 * (i % 4), -0.62 + 1.04 * (i / 4)) * r, Vector2(0.22, 0.18) * r), back)
+		"up": path(c, o, r, [Vector2(-0.8, 0.1), Vector2(0.0, -0.7), Vector2(0.8, 0.1)], 0.26, col); path(c, o, r, [Vector2(-0.8, 0.8), Vector2(0.0, 0.0), Vector2(0.8, 0.8)], 0.26, col)
+		"down": path(c, o, r, [Vector2(-0.8, -0.8), Vector2(0.0, 0.0), Vector2(0.8, -0.8)], 0.26, col); path(c, o, r, [Vector2(-0.8, -0.1), Vector2(0.0, 0.7), Vector2(0.8, -0.1)], 0.26, col)
 		"play": Ink.tri(c, o + Vector2(-0.6, -0.85) * r, o + Vector2(0.9, 0) * r, o + Vector2(-0.6, 0.85) * r, col)
 		_: Ink.disc(c, o, r * 0.3, col)

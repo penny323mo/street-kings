@@ -39,6 +39,7 @@ def web(info):
     whole = open(tmp + '/index.pck', 'rb').read(); open(B + '/whole.pck', 'wb').write(whole)          # CR-064: tests/packs.py compares with it
     for n, x in packs.split(whole).items(): open(f'{tmp}/{n}.pck', 'wb').write(x)
     told = f'"index.pck":{len(whole)}'; assert h.count(told) == 1; h = h.replace(told, f'"index.pck":{os.path.getsize(tmp + "/index.pck")}')
+    for n in ('cover_dunk.webp', 'cover_shot.webp'): shutil.copy(f'{R}/web/{n}', f'{tmp}/{n}')          # CR-087 FS-02: the figures of the loading page
     open(tmp + '/index.html', 'w', encoding='utf8').write(h.replace('__VERSION__', VERSION)); parts(tmp); files, dg = digest(tmp); site = B + '/site'; dst = f'{site}/b/{dg[:16]}'
     json.dump(dict(files=files, artifact_digest=dg), open(tmp + '/manifest.json', 'w')); 
     if not os.path.isdir(dst): shutil.copytree(tmp, dst)

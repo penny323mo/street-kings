@@ -97,6 +97,16 @@ func _go() -> void:
 	SaveGame.load_all(); ok(SaveGame.status == "RESET" and SaveGame.data.totals.games == 0 and FileAccess.file_exists(SaveGame.path + ".damaged"), "all three damaged: defaults, damaged file kept", SaveGame.status)
 	f = FileAccess.open(SaveGame.path, FileAccess.WRITE); f.store_string(JSON.stringify({"v": 99, "sum": "x", "body": "{}"})); f.close(); SaveGame.load_all(); ok(SaveGame.status == "FUTURE" and not SaveGame.store(), "a newer save is never overwritten", SaveGame.status)
 	var odd := SaveGame.merge(SaveGame.DEFAULTS, {"settings": {"music": "loud", "sfx": 1}, "extra": 5, "totals": 3}); ok(odd.settings.music == 0.7 and odd.settings.sfx == 1.0 and not odd.has("extra") and odd.totals is Dictionary, "wrong types are ignored")
+	await _ending()
 	print("flow: %d checks, %d failed" % [done, fails]); quit(1 if fails else 0)
 
 func norm(d: Variant) -> String: return JSON.stringify(JSON.parse_string(JSON.stringify(d)), "", true)
+## CR-087 FS-07: when a match is over the page says how much nearer the next goal is, and one press plays again.
+func _ending() -> void:
+	var was := {"icon": "map", "title": "a", "text": "", "have": 5, "need": 8, "go": "challenges"}; var on := was.duplicate(); on.have = 7; var m := Goals.moved(was, on); ok(is_equal_approx(m.from, 0.625) and m.have == 7 and not m.has("done"), "the bar begins where it was")
+	on = was.duplicate(); on.title = "b"; on.have = 8; on.need = 12; m = Goals.moved(was, on); ok(m.done and m.title == "a" and m.have == 8 and m.then.title == "b", "a goal that was reached is shown full, and leads to the one after it")
+	SaveGame.data = SaveGame.DEFAULTS.duplicate(true); SaveGame.data.flags.tutorial = true; main.screens.quick(); await play(); var res: Dictionary = main.screens.ctx; var cards := main.screens.find_children("*", "", true, false).filter(func(n: Node) -> bool: return n is GoalCard and not n.is_queued_for_deletion())
+	ok(res.has("goal") and cards.size() == 1 and main.screens.first is ModeButton and main.screens.first.big and main.screens.first.label == Tx.s("res.again"), "one goal, and the big button plays again"); var home: Array = res.cfg.home.duplicate()
+	main.screens.first.pressed.emit(); await process_frame; await process_frame; ok(main.screens.current == "none" and not main.demo and main.cfg.kind == "quick" and main.cfg.home == home, "one press and the next match runs"); main.to_menu()
+	SaveGame.data.career = {}; main.screens.play_stage(0); main.run.human = -1; main.run.sim.score = [11, 2]; main.run.sim.finish("TARGET"); main.over_t = 3.3; await process_frame; await process_frame; if main.screens.current == "clip": await press("略過")
+	ok(main.screens.current == "results" and main.screens.ctx.goal.have > 0 and main.screens.first.label == Tx.s("res.next"), "a stage that was won leads to the next one", str(main.screens.ctx.get("goal"))); main.screens.first.pressed.emit(); await process_frame; await process_frame; ok(main.screens.current == "stage", "and there it is", main.screens.current); main.to_menu()

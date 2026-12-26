@@ -20,10 +20,11 @@ var small := false                         # with the ball: the match buttons ar
 var pop := 0.0
 var flash := 0.0
 var alpha := 0.55
+var size_k := 1.0
 var flip := false
 func _ready() -> void: mouse_filter = MOUSE_FILTER_IGNORE; _fit(); get_viewport().size_changed.connect(_fit)
 func _fit() -> void: size = get_viewport_rect().size
-func unit() -> float: var v := get_viewport_rect().size; return minf(v.y, v.x * 0.46) / 100.0
+func unit() -> float: var v := get_viewport_rect().size; return minf(v.y, v.x * 0.46) / 100.0 * size_k          # as large as the buttons of a match, whatever has been chosen (CR-099)
 func _side(x: float) -> float: return get_viewport_rect().size.x - x if flip else x
 ## Middle and radius of the button.
 func spot() -> Array:
@@ -71,10 +72,11 @@ func _draw() -> void:
 		var o := stick_o if steering() else Vector2(_side(Kit.safe(self).position.x + 17 * u), size.y - 22 * u); var a := alpha * (1.0 if steering() else 0.6); var fast := stick_v.length() > 1.3
 		Ink.disc(self, o, 9.5 * u, Color(Kit.INK, a * 0.5)); Ink.ring(self, o, 9.5 * u, (0.8 if fast else 0.4) * u, Color(Kit.GOLD if fast else Kit.MIST, a)); Ink.disc(self, o + stick_v.limit_length(1.3) * 6.0 * u, 4.6 * u, Color(Kit.MIST, a * 1.1))
 	if word != "" and thumbs:
-		var s := spot(); var c: Vector2 = s[0]; var r: float = float(s[1]) * (1.0 + 0.18 * sin(pop * PI)) * (0.93 if hold_id != NONE else 1.0); Ink.disc(self, c, r, Color(Kit.TEAL if small else Kit.ORANGE, minf(alpha * 1.6, 1.0))); Ink.ring(self, c, r, 0.4 * u, Color(Kit.MIST, 0.9))
+		var s := spot(); var c: Vector2 = s[0]; var r: float = float(s[1]) * (1.0 + 0.18 * sin(pop * PI)); var ink := Color(Kit.MIST, 1.0)          # it is there only while there is something to do, so it is always lit
+		TouchLook.shell(self, u, c, r, Kit.TEAL if small else Kit.ORANGE, 0.0 if small else 1.0, hold_id != NONE, maxf(alpha, 0.55))
 		if flash > 0.0: Ink.ring(self, c, r + (1.0 - flash) * 4.0 * u, 0.5 * u, Color(Kit.GOLD, flash))
-		if icon != "" and not small: Wx.icon(self, icon, c - Vector2(0, r * 0.34), r * 0.36); Kit.text(self, word, c + Vector2(0, r * 0.32), int(r * 0.40), Kit.MIST, null, 1, 0, Kit.INK, r * 1.7)
-		else: Kit.text(self, word, c, int(r * 0.50), Kit.MIST, null, 1, 0, Kit.INK, r * 1.75)
+		if icon != "" and not small: Wx.icon(self, icon, c - Vector2(0, r * 0.22), r * 0.44); TouchLook.name_(self, word, c, r, ink)
+		else: Kit.text(self, word, c, int(r * 0.46), ink, null, 1, 5, Color(Kit.INK, 0.85), r * 1.7)
 	elif word != "":
 		var r := plate(); r = r.grow(3.0 * sin(pop * PI)); Kit.panel(self, Rect2(r.position + Vector2(4, 5), r.size), Color(0, 0, 0, 0.28)); Kit.panel(self, r, Color(Kit.ORANGE.darkened(0.12), 0.95)); var x := r.position.x + 40.0
 		if icon != "": Wx.icon(self, icon, Vector2(x, r.get_center().y), 17.0)

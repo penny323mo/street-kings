@@ -6,7 +6,7 @@ var done := 0
 func ok(c: bool, n: String, info := "") -> void:
 	done += 1
 	if not c: fails += 1; print("FAIL ", n, "  ", info)
-func _initialize() -> void: SaveGame.path = "user://test_world_walk.json"; _wipe(); _go.call_deferred()
+func _initialize() -> void: Versus.off = true; SaveGame.path = "user://test_world_walk.json"; _wipe(); _go.call_deferred()
 func _wipe() -> void: for x: String in ["", ".bak", ".bak2", ".tmp", ".damaged"]: if FileAccess.file_exists(SaveGame.path + x): DirAccess.remove_absolute(ProjectSettings.globalize_path(SaveGame.path + x))
 func frames(n := 3) -> void: for i in n: await process_frame
 func _find(n: Node, l: String) -> SlantButton:
@@ -23,16 +23,30 @@ func ask(sport: String) -> void:
 	e._stand(e.street.push(Explore.middle(g.men) - Vector2(1.6, -0.6), Explore.BODY), 1.5, 1.5); await frames(20); ok(e.near().get("icon") == sport, "beside the three of " + sport, str(e.near())); e.act(); await frames(20); ok(e.sheet != null, "they ask for " + sport)
 ## Out for a walk he stands at ease: hands beside the thighs, knees nearly straight, both feet down, and his shoulders rise when he breathes in. With the ball he is the man of the matches again.
 func at_ease() -> void:
-	for id: String in Roster.LIST.map(func(d: Dictionary) -> String: return d.id):
-		var m := MatchSim.new(); m.setup([Roster.by_id(id)], [], 5, {"practice": true}); m.owner = -1; m.bstate = MatchSim.B.DEAD; var p := m.players[0]; p.pos = Vector2.ZERO; p.was = p.pos; p.vel = Vector2.ZERO; p.face = 0.0
-		var c := CharModel.new().build(id); var c2 := CharModel.new().build(id); root.add_child(c); root.add_child(c2); var w := StreetView.Walker.new(c); var a := Animator.new(c2); var far := Vector3(0, 0.12, 60); var lo := 9.0; var hi := -9.0; var most := 0.0; var worst := [0.0, 0.0, 0.0, 9.0]
+	for x: int in Roster.LIST.size() * 2:          # each of them twice: for five seconds, then the ball; and for fifteen, long enough to see what he does with himself
+		var id: String = Roster.LIST[x / 2].id; var long := x % 2 == 1; var m := MatchSim.new(); m.setup([Roster.by_id(id)], [], 5, {"practice": true}); m.owner = -1; m.bstate = MatchSim.B.DEAD; var p := m.players[0]; p.pos = Vector2.ZERO; p.was = p.pos; p.vel = Vector2.ZERO; p.face = 0.0
+		var c := CharModel.new().build(id); var c2 := CharModel.new().build(id); root.add_child(c); root.add_child(c2); var w := StreetView.Walker.new(c); var a := Animator.new(c2); var far := Vector3(0, 0.12, 60); var lo := 9.0; var hi := -9.0; var most := 0.0; var worst := [0.0, 0.0, 0.0, 9.0]; var habit: Dictionary = StreetView.Walker.HABIT[id]; var held := [9.0, 0.0, 9.0, 0.0]; var there := 0; var carry := 0.0; var out := 0.0; var slid := 0.0
 		var tick := func() -> void: m.tick += 1; w.update(m, p, Vector3.ZERO, 0.0, far, 1.0, 1.0 / 60.0); a.update(m, p, Vector3.ZERO, 0.0, far, 1.0, 1.0 / 60.0)
 		w.eye = Vector3(3.0, 1.6, 3.0); for i in 60: tick.call()
-		for i in 300:
+		var feet := [w.gp[15], w.gp[18]]
+		for i in 900 if long else 300:
 			var was: Vector3 = w.gp[8]; tick.call(); most = maxf(most, was.distance_to(w.gp[8])); lo = minf(lo, w.gp[6].y); hi = maxf(hi, w.gp[6].y)
-			for k in 2: var h: Vector3 = w.gp[8 if k == 0 else 12]; worst[0] = maxf(worst[0], h.y / c.hip); worst[1] = maxf(worst[1], absf(h.z - w.gp[0].z)); var th: Vector3 = w.gp[14 if k == 0 else 17] - w.gp[13 if k == 0 else 16]; worst[2] = maxf(worst[2], th.angle_to(w.gp[15 if k == 0 else 18] - w.gp[14 if k == 0 else 17])); worst[3] = minf(worst[3], absf(h.x))
+			for k in 2:
+				var h: Vector3 = w.gp[8 if k == 0 else 12]; var s := 1.0 if k == 0 else -1.0
+				if habit.hands[k] == 1:          # that hand goes to his hip and stays there
+					if w.hip_w < 1.0: continue
+					var el: Vector3 = w.gp[7 if k == 0 else 11]; var d: Vector3 = w.g[0].inverse() * (h - w.gp[0]); there += 1; held[0] = minf(held[0], h.y / c.hip); held[1] = maxf(held[1], h.y / c.hip); held[2] = minf(held[2], (el.x - h.x) * s); held[3] = maxf(held[3], maxf(absf(d.x * s - StreetView.Walker.HIP.x * w.wide() * c.height / 1.85), absf(d.z)))
+				else: worst[0] = maxf(worst[0], h.y / c.hip); worst[1] = maxf(worst[1], absf(h.z - w.gp[0].z)); worst[3] = minf(worst[3], absf(h.x))
+			for k in 2:
+				var toe_: Vector3 = w.g[15 if k == 0 else 18] * Vector3.BACK; out = maxf(out, atan2(toe_.x * (1.0 if k == 0 else -1.0), toe_.z)); var at: Vector3 = w.gp[15 if k == 0 else 18]; if maxf(at.y, feet[k].y) - c.ankle < 0.002: slid = maxf(slid, at.distance_to(feet[k]))
+				feet[k] = at; var th: Vector3 = w.gp[14 if k == 0 else 17] - w.gp[13 if k == 0 else 16]; worst[2] = maxf(worst[2], th.angle_to(w.gp[15 if k == 0 else 18] - w.gp[14 if k == 0 else 17]))
+			carry = maxf(carry, absf(w.gp[0].x - (w.gp[15].x + w.gp[18].x) * 0.5))
 		var head: Vector3 = w.g[4] * Vector3.BACK; var toe := maxf(w.gp[15].y, w.gp[18].y) - c.ankle; if OS.has_environment("PART"): print("%s hand %.2f of hip, %.2f m before him, %.2f beside; knees %.2f; feet %.3f; breath %.4f; step %.4f; head %.2f" % [id, worst[0], worst[1], worst[3], worst[2], toe, hi - lo, most, atan2(head.x, head.z)])
 		ok(worst[0] < 1.0 and worst[1] < 0.12 and worst[3] > 0.16, id + ": his hands do not hang beside him", str(worst)); ok(worst[2] < 0.45 and toe < 0.01, id + ": he does not stand on both feet with straight knees", "%s %.3f" % [worst, toe]); ok(hi - lo > 0.008 and hi - lo < 0.04 and most < 0.02, id + ": his breath", "%.4f %.4f" % [hi - lo, most]); ok(absf(atan2(head.x, head.z) - PI / 4) < 0.25, id + ": he does not turn his head to who speaks", str(head))
+		if OS.has_environment("PART"): print("  hips %.3f m to one side, a foot turned out %.2f, feet slide %.4f, hand on the hip %d %s" % [carry, out, slid, there, held])
+		# each in his own way: the weight on one leg or rocking on both, a foot turned out, a hand on the hip
+		if long: ok(carry > 0.03 and carry < 0.12 and out > 0.25 and out < 0.80 and slid < 0.004, id + ": he stands like a doll, or his feet slide", "%.3f %.2f %.4f" % [carry, out, slid]); if 1 in habit.hands: ok(there > 100 and held[0] > 1.0 and held[1] < 1.2 and held[2] > 0.08 and held[3] < 0.06, id + ": the hand is not on his hip", "%d %s" % [there, held])
+		if long: c.queue_free(); c2.queue_free(); continue
 		w.plays = true; w.eye = Vector3.INF; most = 0.0
 		for i in 90: var was: Vector3 = w.gp[8]; tick.call(); most = maxf(most, was.distance_to(w.gp[8]))
 		var off := 0.0; for k: int in [0, 4, 8, 12]: off = maxf(off, absf(w.gp[k].y - a.gp[k].y))

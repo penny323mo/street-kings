@@ -22,15 +22,43 @@ static func coarser(m: ArrayMesh, shares: Array) -> Array:
 ## The same for people, whose heads the engine takes for small loose parts: at half the triangles they lost their hair. The head keeps HEAD of its own in the first step, the body pays for it, and the sum is the share asked for.
 const HEAD := 0.5
 const NECK := 0.30                         # m below the top of the hair
+## The second step, from 22 m, where somebody is still sixty dots tall. Made coarse in one piece heads were gone there and who sat on a bench was an empty shirt: head, trunk and shoes are made coarser each for itself, with these shares, and nobody may lose a piece.
+const FAR := [0.30, 0.20, 0.34]
+const SOLE := 9.0                          # 64ths of a metre over his own floor: his shoes
+const LESS := Vector3(0.16, 0.09, 0.16)    # m: if somebody has become so much smaller, a sleeve or a blouse is missing
 static func people(m: ArrayMesh, shares: Array) -> Array:
-	var a := m.surface_get_arrays(0); var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]; var uv: PackedVector2Array = a[Mesh.ARRAY_TEX_UV]; var ix: PackedInt32Array = a[Mesh.ARRAY_INDEX]; var who := PackedInt32Array(); who.resize(v.size()); var top := {}
-	for i in v.size(): var w := roundi(fposmod(uv[i].x, 1.0) * 10000.0); who[i] = w; top[w] = maxf(top.get(w, -INF), v[i].y)
-	var head := PackedInt32Array(); var body := PackedInt32Array()
+	var a := m.surface_get_arrays(0); var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]; var uv: PackedVector2Array = a[Mesh.ARRAY_TEX_UV]; var top := {}
+	for i in v.size(): var w := _who(uv[i]); top[w] = maxf(top.get(w, -INF), v[i].y)
+	var P := _parts(a, top); var head: PackedInt32Array = P[0]; var body: PackedInt32Array = P[1] + P[2]; if head.is_empty() or body.is_empty(): return coarser(m, shares)
+	var n: int = (a[Mesh.ARRAY_INDEX] as PackedInt32Array).size(); var rest := clampf((float(shares[0]) * n - HEAD * head.size()) / body.size(), 0.15, 1.0); var out := [m, join(coarser(cut(a, head), [HEAD])[1], _whole(cut(a, body), rest, a, body))]; if shares.size() < 2: return out
+	var b: Array = out[1].surface_get_arrays(0); var Q := _parts(b, top); var far: ArrayMesh = null
+	for k in 3:
+		if P[k].is_empty(): continue
+		var few := _whole(cut(a, P[k]), FAR[k], b, Q[k]); far = few if far == null else join(far, few)
+	out.append(far if (far.surface_get_arrays(0)[Mesh.ARRAY_INDEX] as PackedInt32Array).size() < 0.9 * (b[Mesh.ARRAY_INDEX] as PackedInt32Array).size() else out[1]); return out          # as heavy as the step before: then that one stays
+static func _who(uv: Vector2) -> int: return roundi(fposmod(uv.x, 1.0) * 10000.0)
+## The triangles of heads, trunks and shoes.
+static func _parts(a: Array, top: Dictionary) -> Array:
+	var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]; var uv: PackedVector2Array = a[Mesh.ARRAY_TEX_UV]; var ix: PackedInt32Array = a[Mesh.ARRAY_INDEX]; var out := [PackedInt32Array(), PackedInt32Array(), PackedInt32Array()]
 	for i in range(0, ix.size(), 3):
-		if (v[ix[i]].y + v[ix[i + 1]].y + v[ix[i + 2]].y) / 3.0 > float(top[who[ix[i]]]) - NECK: head.append_array(ix.slice(i, i + 3))
-		else: body.append_array(ix.slice(i, i + 3))
-	var out := coarser(m, shares); if head.is_empty() or body.is_empty(): return out
-	var rest := clampf((float(shares[0]) * ix.size() - HEAD * head.size()) / body.size(), 0.15, 1.0); out[1] = join(coarser(cut(a, head), [HEAD])[1], coarser(cut(a, body), [rest])[1]); return out
+		var k := 0 if (v[ix[i]].y + v[ix[i + 1]].y + v[ix[i + 2]].y) / 3.0 > float(top[_who(uv[ix[i]])]) - NECK else 2 if minf(uv[ix[i]].y, minf(uv[ix[i + 1]].y, uv[ix[i + 2]].y)) < SOLE else 1
+		out[k].append_array(ix.slice(i, i + 3))
+	return out
+## One part of everybody with this share of its triangles; who has become smaller by it keeps what he has in b, the step before (of: his part there). There is nothing between: the engine offers a half, a fifth, a fourteenth.
+static func _whole(part: ArrayMesh, share: float, b: Array, of: PackedInt32Array) -> ArrayMesh:
+	var few: ArrayMesh = coarser(part, [share])[1]; var was := _span(part); var now := _span(few); var fine := {}; var lost := {}
+	for w: int in was: var ok: bool = now.has(w) and (was[w].size - now[w].size - LESS).sign().is_equal_approx(-Vector3.ONE); (fine if ok else lost)[w] = true
+	if lost.is_empty(): return few
+	var back := _of(b, of, lost); if back.is_empty(): return few
+	if fine.is_empty(): return cut(b, back)
+	var f := few.surface_get_arrays(0); return join(cut(f, _of(f, f[Mesh.ARRAY_INDEX], fine)), cut(b, back))
+static func _of(a: Array, ix: PackedInt32Array, who: Dictionary) -> PackedInt32Array:
+	var uv: PackedVector2Array = a[Mesh.ARRAY_TEX_UV]; var out := PackedInt32Array(); for i in range(0, ix.size(), 3): if who.has(_who(uv[ix[i]])): out.append_array(ix.slice(i, i + 3))
+	return out
+static func _span(m: ArrayMesh) -> Dictionary:
+	var a := m.surface_get_arrays(0); var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]; var uv: PackedVector2Array = a[Mesh.ARRAY_TEX_UV]; var out := {}
+	for i in v.size(): var w := _who(uv[i]); out[w] = (out[w] as AABB).expand(v[i]) if out.has(w) else AABB(v[i], Vector3.ZERO)
+	return out
 static func _how(a: Array) -> int: return 0 if a[Mesh.ARRAY_CUSTOM0] == null else (Mesh.ARRAY_CUSTOM_RGBA_FLOAT if a[Mesh.ARRAY_CUSTOM0].size() == 4 * a[Mesh.ARRAY_VERTEX].size() else Mesh.ARRAY_CUSTOM_RGB_FLOAT) << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT
 ## These triangles as a mesh of their own, with the points they need and no others.
 static func cut(a: Array, of: PackedInt32Array) -> ArrayMesh:

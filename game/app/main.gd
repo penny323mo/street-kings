@@ -19,7 +19,7 @@ var coach: Coach
 var cfg := {}
 var demo := true
 var over_t := -1.0
-var guard_told := 0                       # how often this session has explained the GUARD button
+var tips: BbTips = null                    # what the buttons do, one at a time (CR-102)
 var slow_t := 0.0                         # real seconds of slow motion left after the winning basket (CR-029 B3)
 var paused := false
 var show_list: Array = []                 # highlights still to play
@@ -29,6 +29,7 @@ var tape: Tape
 var show_rec: Replay
 var show_back: Variant
 static var inst: Main
+var versus: Versus                         # who against whom, before a match (CR-091)
 var cap_told := false                      # the tip about the device's frame limit is shown once
 var hide_cb: JavaScriptObject               # must stay referenced, or the page calls into nothing
 
@@ -62,8 +63,9 @@ func apply_settings() -> void:
 
 func _clear() -> void:
 	Engine.time_scale = 1.0; slow_t = 0.0
-	if world: world.queue_free(); world = null
-	run = null; view = null; coach = null; map = null; street = null; fb = null; sound.run = null; hud.run = null; hud.pops.clear(); hud.tags.clear(); hud.timing = {}; hud.hint = ""; over_t = -1.0
+	if versus: versus.queue_free(); versus = null; get_tree().paused = false
+	if world: Keep.world(world); world.queue_free(); world = null
+	run = null; view = null; coach = null; map = null; street = null; fb = null; sound.run = null; tips = null; hud.tips = null; hud.run = null; hud.pops.clear(); hud.tags.clear(); hud.timing = {}; hud.hint = ""; over_t = -1.0
 
 func _build(home: Array, away: Array, levels: Array, seed_: int, opts: Dictionary, court: String) -> void:
 	_clear()
@@ -90,10 +92,16 @@ func open_street(place: String, who: String) -> void:
 	street.play.connect(func(c: Dictionary) -> void: SaveGame.store(); start_match(c)); street.map.connect(func() -> void: SaveGame.store(); on_foot = ""; open_map(who))
 	sound.play_music("menu"); sound.ambience(true); screens.go("none")
 
+## Behind the menu a match plays itself, in the sport that is chosen there. Football only when its pack has come and the pitch was on the screen before: the page may not stand still when somebody looks at the other sport.
+func demo_sport() -> String: return "football" if SportFlags.football() and SaveGame.data.last.sport == "football" and Keep.pitch() and Packs.here(Packs.of_match({"sport": "football", "pitch": screens._pitch()})) else "basketball"
+func _fb_demo(ids: Array) -> void:
+	_clear(); world = Node3D.new(); world.process_mode = PROCESS_MODE_PAUSABLE; add_child(world); move_child(world, 0); fb = FbMatch.new(); world.add_child(fb)
+	fb.setup({"sport": "football", "kind": "demo", "human": -1, "home": ids.slice(0, 3), "away": ids.slice(3, 6), "level": 3, "mate_level": 3, "pitch": screens._pitch()}, null); fb.over.connect(func(_r: Dictionary) -> void: _demo())
 func _demo() -> void:
 	demo = true; show_rec = null; cfg = {}
 	var ids: Array = Roster.LIST.map(func(d: Dictionary) -> String: return d.id); ids.shuffle()
-	ids = ids.map(Roster.by_id); _build(ids.slice(0, 3), ids.slice(3, 6), [3, 3, 3, 3, 3, 3], randi(), RuleSet.opts(RuleSet.make("demo")), Packs.or_home(SaveGame.data.last.court))
+	if demo_sport() == "football": _fb_demo(ids)
+	else: ids = ids.map(Roster.by_id); _build(ids.slice(0, 3), ids.slice(3, 6), [3, 3, 3, 3, 3, 3], randi(), RuleSet.opts(RuleSet.make("demo")), Packs.or_home(SaveGame.data.last.court))
 	hud.visible = false; touch.visible = false; sound.play_music("menu"); sound.ambience(false)
 
 ## What a match or a street needs may still be on its way (CR-064): then it begins by itself when it has come.
@@ -124,12 +132,24 @@ func start_match(c: Dictionary) -> void:
 	touch.visible = DisplayServer.is_touchscreen_available() or OS.has_feature("mobile"); touch.solo = run.sim.n < 2; touch.court = run.sim.free; touch.bare = run.sim.contest != null
 	if run.sim.contest: run.sim.contest.hold = not c.field.done(); hud.field = c.field
 	hud.tip = Tx.s("practice.tip." + input.device) if run.sim.free else Tx.s("clu_g." + c.clutch) if c.kind == "clutch" else ""; hud.tip_t = 0.0
+	if not hud.training and not run.sim.free:
+		tips = BbTips.new(SaveGame.data.told); hud.tips = tips; if run.sim.n < 2: tips.skip = BbTips.ALONE
+		if SaveGame.data.flags.guard: tips.did("guard")          # he found it before there was a book
+		if hud.tip != "": tips.rest = 8.0
 	if c.kind == "tutorial": coach = Coach.new(); coach.setup(self); world.add_child(coach)
-	screens.go("none")
+	screens.go("none"); _face(c, hud.names, Tx.s("court." + c.get("court", "macau")), Tx.s("first_to", [run.sim.target]) if run.sim.target > 0 else Tx.s("hud.timed"))
 
 func _football(c: Dictionary) -> void:
 	_clear(); hud.visible = false; touch.visible = false; world = Node3D.new(); world.process_mode = PROCESS_MODE_PAUSABLE; add_child(world); move_child(world, 0)
 	fb = FbMatch.new(); world.add_child(fb); fb.setup(c, sound); fb.pause_pressed.connect(pause); fb.over.connect(func(res: Dictionary) -> void: screens.go("fb_results", res)); sound.play_music("game"); sound.ambience(true); screens.go("none")
+	_face(c, fb.hud.names, FbStage.title(c.get("pitch", "areia"), "en" if Tx.en() else "zh"), FbText.s("first", [fb.hud.target]))
+
+## Who against whom, for two seconds (CR-091). The match stands still behind it.
+func _face(c: Dictionary, heads: Array, place: String, rule: String) -> void:
+	if not Versus.wanted(c): return
+	versus = Versus.open(self, c, heads, place, rule + Tx.s("gap") + Tx.s("level." + str(int(c.get("level", 0))))); layer.add_child(versus); get_tree().paused = true; world.visible = false          # drawn for the first time when the card is shut: that may take a while, and then it is the card that stands still
+## The card opens: the match begins with its first tick.
+func begin() -> void: versus = null; world.visible = true; get_tree().paused = paused; input.drop(); input.reset_clock(); touch.let_go(); if fb: fb.let_go()
 
 static func team_names(c: Dictionary) -> Array:
 	match c.get("kind", ""):
@@ -139,6 +159,7 @@ static func team_names(c: Dictionary) -> Array:
 	return [Tx.s("hud.us"), Tx.s("hud.them")]
 
 func _on(e: Dictionary) -> void:
+	if tips != null: tips.heard(e)
 	stage.event(e); if stage.beat > 0.75 and e.type in ["BASKET", "BLOCK", "ANKLES", "GAME_OVER"]: view.fx.flashes(stage.spots, 12)
 	if e.type == "GAME_OVER" and not demo: over_t = 0.0
 	elif e.type == "SHOOTOUT" and not demo: over_t = 1.0          # nothing to look at but the number
@@ -158,11 +179,15 @@ func _physics_process(_d: float) -> void:
 	var up := Moves.oop_man(s, me) if s.owner == 0 and s.cleared and not me.busy() else -1; var aim := me.intent.move; touch.oop = up >= 0 and (aim.length() < 0.3 or Moves.pick_receiver(s, me, aim) == up)
 	touch.put = me.act == PlayerSim.Act.REBOUND and me.air and s.owner < 0 and s.offense == me.team and s.cleared and me.pos.length() < 1.6
 	input.pick = run.picking(); touch.pick = input.pick
-	touch.mode = role(s)
+	touch.mode = role(s); touch.look.best = Advice.best(s, me, touch)
 	input.man = s.players[run.ai.minds[0].man] if touch.mode == "def" and s.phase == MatchSim.Phase.LIVE and not run.ai.minds.is_empty() else null; input.on_ball = input.man != null and s.owner == input.man.id
-	if input.man != null and not SaveGame.data.flags.guard and not demo:          # told once, and only until it has been used
-		if input.sliding: SaveGame.data.flags.guard = true
-		elif s.tick % 1500 == 0 or guard_told == 0: guard_told += 1; hud.tip = Tx.s("tip.guard"); hud.tip_t = 0.0
+	if tips != null: _teach(_d / maxf(Engine.time_scale, 0.05))
+func _teach(dt: float) -> void:
+	var s := run.sim; var me := s.players[0]; var b: String = touch.look.best; hud.device = "touch" if touch.visible else input.device; tips.held(me.intent, touch.mode, input.sliding)
+	if touch.mode == "ball" and s.cleared:
+		if me.energy >= Ult.FULL and me.ult == 0 and not tips.knows("ult"): b = "ult"
+		elif b == "": b = "free"
+	tips.step(dt, touch.mode, b, s.phase == MatchSim.Phase.LIVE and not touch.quiet)
 ## What the buttons are for. A ball in the air is a pass only while it is one: the memory of the last pass (MatchSim.passing) outlives the catch and took the JUMP button away after a catch and shoot (CR-025).
 static func role(s: MatchSim) -> String:
 	return "ball" if s.owner == 0 else ("loose" if s.owner < 0 and s.bstate != MatchSim.B.PASS else ("mate" if s.owner >= 0 and s.players[s.owner].team == 0 or s.owner < 0 and s.offense == 0 else "def"))
@@ -201,6 +226,10 @@ func _page_hidden(_a: Array) -> void:
 
 func pause() -> void:
 	if demo or map or street or over_t >= 0.0 or paused: return
+	if versus:
+		versus.queue_free(); versus = null; world.visible = true          # nothing of the match has been drawn yet: once now, or there is an empty floor behind the pause
+		if fb: fb.view.first_picture()
+		elif view: view.first_picture()
 	paused = true; get_tree().paused = true; screens.go("pause")
 func resume() -> void:
 	paused = false; get_tree().paused = false; input.drop(); input.reset_clock(); touch.let_go(); if fb: fb.let_go()

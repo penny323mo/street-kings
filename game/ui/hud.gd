@@ -15,6 +15,9 @@ var field: ShootField                       # who else shoots in a contest (CR-0
 var hint := ""
 var tip := ""                              # the free court: how to get the ball back, until it has been read
 var tip_t := 0.0
+var tips: BbTips = null                     # what the buttons do, one at a time (CR-102)
+var device := "keys"
+var lesson := Rect2()                       # where it was drawn last, for tests
 var hint_done := 0.0
 static var perf := ""                      # second line of the FPS display, renewed once a second
 static var perf_at := 0
@@ -46,6 +49,7 @@ func _on(e: Dictionary) -> void:
 				if e.gold: pop(Tx.s("shoot.gold"), "", Kit.GOLD, true, 1.1)
 				return
 			if e.has("loose"): pop(Tx.s("pop.basket"), "", Kit.TEAM[e.team]); return
+			close_pts = e.pts
 			if e.get("style", false): _tag(e.who, Tx.s("pop.style"), Kit.GOLD)
 			var sub := Tx.s("pop.scorer", [_name(e.who), e.pts]) if e.assist < 0 else Tx.s("pop.assist", [_name(e.who), e.pts, _name(e.assist)])
 			if Replay.decisive(e, s): pops.clear(); pop(Tx.s("pop.killer") if s.score[e.team] - e.pts <= s.score[1 - e.team] + 1 else Tx.s("pop.winner"), sub, Kit.GOLD, true, 3.0)
@@ -142,8 +146,10 @@ func _score() -> void:
 		if tip != "" and tip_t < 12.0:
 			var a := clampf(tip_t * 4.0, 0.0, 1.0) * clampf((12.0 - tip_t) * 2.0, 0.0, 1.0); var w := minf(Kit.width(tip, 20) + 60.0, Kit.safe(self).size.x); var q := Rect2(c - w / 2, y + 56, w, 42)
 			Kit.panel(self, q, Color(Kit.INK, 0.86 * a), 0.18); Kit.text(self, tip, q.get_center(), 20, Color(Kit.MIST, a), null, 1, 0, Kit.INK, w - 40.0)
-	if training: return
-	if tip != "" and tip_t < 5.0:                          # a word of advice in the free corner, over nobody
+	lesson = Rect2(); if training: return
+	if tips != null and not tips.now.is_empty():           # in the free corner, over nobody
+		var say := BbTips.words(tips.now.id, device); var from := Kit.safe(self).position.x + 8.0; lesson = Rect2(from, y + 60, minf(Tips.wide(say), c - 40.0 - from), 48); tips.plate(self, lesson, say, false)
+	elif tip != "" and tip_t < 5.0:                          # a word of advice in the free corner, over nobody
 		var ta := clampf(tip_t * 4.0, 0.0, 1.0) * clampf((5.0 - tip_t) * 2.0, 0.0, 1.0); var tw := minf(Kit.width(tip, 20) + 50.0, c - 40.0 - Kit.safe(self).position.x); var tr := Rect2(Kit.safe(self).position.x + 8, y + 62, tw, 40)
 		Kit.panel(self, tr, Color(Kit.INK, 0.90 * ta), 0.18); Kit.panel(self, Rect2(tr.position, Vector2(12, 40)), Color(Kit.GOLD, ta), 0.18); Kit.text(self, tip, tr.get_center() + Vector2(4, 0), 20, Color(Kit.MIST, ta), null, 1, 0, Kit.INK, tw - 36.0)
 	for t in 2:
@@ -254,13 +260,14 @@ func _meter(p: PlayerSim, ch: Vector3, k: float) -> void:
 	Ink.ring(self, c - Vector2(r, 0), r, 7.0, Color(Kit.MIST, 0.38), f.call(float(Moves.JUMP_T)), f.call(0.0))          # let go in here and it is a fake (CR-068)
 	var t := 0.0 if p.info.get("wait", false) else p.t + run.alpha(); var a: float = f.call(t); var u := Vector2(cos(a), sin(a)); draw_line(c - Vector2(r, 0) + u * (r - 10), c - Vector2(r, 0) + u * (r + 10), Color.WHITE, 4.0, true)
 
-## Net close-up: a slanted frame that shoots in from the left, colour by kind of basket.
+## Close-up of a basket: a slanted frame that shoots in from the left, colour by kind of basket; the net, then the one who scored.
+var close_pts := 2
 func _close() -> void:
-	var t := view.close_t; if t >= view.CLOSE_LEN or view.orbit >= 0.0: return
+	var t := view.close_t; if t >= view.CLOSE_LEN or view.orbit >= 0.0 or view.close_k == "warm": return
 	var k := clampf(t / 0.10, 0.0, 1.0) * clampf((view.CLOSE_LEN - t) / 0.14, 0.0, 1.0); k = 1.0 - pow(1.0 - k, 3.0); var s := Kit.safe(self); var h := size.y * 0.40; var w := h * 1.12; var sl := h * 0.16
-	var o := Vector2(s.position.x + 10 - (1.0 - k) * (w + 90.0), s.position.y + 62); var col: Color = {"swish": Kit.TEAL, "three": Kit.GOLD, "rim": Kit.ORANGE, "layup": Color("6c7bd9")}[view.close_k]
+	var o := Vector2(s.position.x + 10 - (1.0 - k) * (w + 90.0), s.position.y + 62); var col: Color = {"swish": Kit.TEAL, "three": Kit.GOLD, "rim": Kit.ORANGE, "layup": Color("6c7bd9"), "dunk": Kit.RED}[view.close_k]
 	var f := func(g: float) -> PackedVector2Array: return PackedVector2Array([o + Vector2(sl - g, -g), o + Vector2(w + g * 1.2, -g), o + Vector2(w - sl + g, h + g), o + Vector2(-g * 1.2, h + g)])
-	Ink.plate(self, f.call(9.0), Kit.INK); Ink.plate(self, f.call(5.0), Color.WHITE); Ink.plate(self, f.call(0.0), Color("1a2350").lerp(col, 0.10))
+	Ink.plate(self, f.call(9.0), Kit.INK); Ink.plate(self, f.call(5.0), Color.WHITE); Ink.plate(self, f.call(0.0), Color("1a2350").lerp(col, 0.10) if not view.close_man() else Color("1f4f78") if run.sim.players[view.close_who].team == 0 else Color("8a2f35"))          # a grey man has to stand out from it
 	var c := o + Vector2(w * 0.5, h * 0.40)
 	for i in 18:                                           # speed lines behind the net, cut off at the frame
 		var a := TAU * i / 18.0 + t * 0.25; var d := Vector2(cos(a), sin(a)); var far := minf((h * 0.60 if d.y > 0.0 else h * 0.40) / maxf(absf(d.y), 0.001), (w * 0.5 - sl) / maxf(absf(d.x), 0.001)) * 0.98; var n := d.orthogonal() * h * 0.028
@@ -268,7 +275,10 @@ func _close() -> void:
 	var tw := h * 0.98 * 560.0 / 500.0; var x0 := (w - tw) * 0.5; var pts: PackedVector2Array = f.call(0.0); var uv := PackedVector2Array()
 	for q in pts: uv.append((q - o - Vector2(x0, 0)) / Vector2(tw, h))
 	draw_polygon(pts, PackedColorArray([Color.WHITE]), uv, view.close.get_texture())
-	if t < 0.12: Ink.plate(self, f.call(0.0), Color(1, 1, 1, 0.55 * (1.0 - t / 0.12)))
+	var cut_ := t - (0.0 if view.close_k == "dunk" or view.close_who < 0 else view.CLOSE_NET); var since := cut_ if cut_ >= 0.0 else t
+	if since < 0.12: Ink.plate(self, f.call(0.0), Color(1, 1, 1, 0.55 * (1.0 - since / 0.12)))
+	if view.close_man():                                   # whose it is and what it was worth
+		var side: Color = Kit.TEAM[run.sim.players[view.close_who].team]; var b := Rect2(o + Vector2(w - sl - h * 0.34, h * 0.76), Vector2(h * 0.40, h * 0.20)); Kit.panel(self, b.grow(4.0), Kit.INK, 0.25); Kit.panel(self, b, side, 0.25); Kit.text(self, Tx.s("plus", [close_pts]), b.get_center(), int(h * 0.16), Color.WHITE, null, 1, 8, Kit.INK)
 
 ## Signature move: a band across the picture with the name, while the camera holds on the face.
 var cut := {}

@@ -267,7 +267,7 @@ def raw():
     at = np.array([0, 28.4]); json.dump({'box': box, 'round': rnd}, open(OUT + NAME + '.json', 'w'), separators=(',', ':'))
     pictures(pl)
 def pictures(pl):
-    S = Image.new('RGB', (ATLAS, ATLAS), '#8a8072'); f = P.fronts().resize((2048, 1024), Image.LANCZOS); S.paste(f, (0, 0)); t = pl.sg.im.crop((0, 0, 1024, 1024)).convert('RGBA'); S.paste(t, (0, 1024), t); S.paste(A.tile_wall(), (1024, 1024)); S.save(OUT + NAME + '_signs.jpg', quality=88)
+    S = Image.new('RGB', (ATLAS, ATLAS), '#8a8072'); f = P.fronts().resize((2048, 1024), Image.LANCZOS); S.paste(f, (0, 0)); t = pl.sg.im.crop((0, 0, 1024, 1024)).convert('RGBA'); S.paste(t, (0, 1024), t); S.paste(A.tile_wall(), (1024, 1024)); S.save(OUT + NAME + '_signs.jpg', quality=86)
     w = P.waves(); w.save(OUT + 'floor_waves.jpg', quality=84); P.tiles().save(OUT + 'floor_tiles.jpg', quality=84); P.pitch().save(OUT + 'floor_pitch.jpg', quality=86)
 def cull(pics, W=1024):                                                  # takes the triangles away that no picture shows; both halves of a wall stay or none. What stands still is put into blocks together with the court
     p = OUT + NAME + '.stg'; H, b = E.load(p); k = W * W * 3; shots = 0

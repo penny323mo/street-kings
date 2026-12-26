@@ -84,7 +84,7 @@ R1 原文保存在 commit `736e7ed`。以下同樣全部 **PROPOSED**。
 | CR-070 | [腳掌不可在一格畫面內反轉](CR-070-FEET-DO-NOT-FLIP.md)（狀態：已實作，1.1.0-alpha.17，待 Owner 確認） | 動畫 | 只限制最後的轉速：會留下錯的方向 | 慢跑片段重新烘焙；兩種運動的腳步都要重新檢查 | 自動測試、`tests/all.sh` |
 | CR-071 | [足球難度要在一對一中看得出](CR-071-FOOTBALL-DUELS.md)（狀態：已實作，1.1.0-alpha.17，待 Owner 確認） | 足球電腦 | 調高高級電腦的速度：違反 FB-AI-02 | 高級電腦會主動過人；三對三勝率要重新量度 | `fb_ladder`、`tests/all.sh` |
 | CR-072 | [足球四對相鄰難度都要分得開](CR-072-LEVEL-STEPS.md)（狀態：已實作，1.1.0-alpha.21，待 Owner 確認） | 足球電腦 | 令第 4 級更快：違反 FB-AI-02 | 第 3 級變易少少，第 0 級變難少少；第四部分把第 2、3 級減弱；勝率由低至高四對為 71.0%、61.0%、69.5%、63.5%（各 200 場，SIMULATED） | `tests/fb_accept.gd`、`fb_ladder`、`fb_match` |
-| CR-073 | [自由模式的人站得自然，鏡頭不入柱，故事講的東西看得見](CR-073-AT-EASE.md)（狀態：第一批已實作，1.1.0-alpha.19；EASE-07 已實作，等下一個版本；EASE-05（紙船、濕衫）、EASE-08（地面的倒影沒有硬邊）和 EASE-09（第一次轉身不停頓）已實作；其餘實作中） | 自由模式 | 改寫那一句文字來避開「。）」單獨一行：下一句又會出現 | 只改自由模式和地圖；比賽的動作和模擬不變。例外：EASE-08 改了比賽也用的地面倒影算式，比賽畫面每點相差最多 1 級 | `tests/world_walk.gd`、`tests/world_text.gd`、`tests/world_grounds.gd`、`tests/world_seen.gd` |
+| CR-073 | [自由模式的人站得自然，鏡頭不入柱，故事講的東西看得見](CR-073-AT-EASE.md)（狀態：第一批已實作，1.1.0-alpha.19；EASE-07 已實作，等下一個版本；EASE-05（紙船、濕衫）、EASE-06（逐步轉身）、EASE-08（地面的倒影沒有硬邊）、EASE-09（第一次轉身不停頓）和 EASE-10（各人的站姿習慣）已實作） | 自由模式 | 改寫那一句文字來避開「。）」單獨一行：下一句又會出現 | 只改自由模式和地圖；比賽的動作和模擬不變。例外：EASE-08 改了比賽也用的地面倒影算式，比賽畫面每點相差最多 1 級 | `tests/world_walk.gd`、`tests/world_text.gd`、`tests/world_grounds.gd`、`tests/world_seen.gd` |
 | CR-074 | [騙到對手要有回應](CR-074-FOOLED.md)（狀態：已實作，1.1.0-alpha.19，待 Owner 確認） | 模擬、介面、特效 | 只加字幕：騙到人仍然沒有得益 | 能量和氣勢多了一個來源，陣容平衡要重新量度 | `tests/fake_bite.gd`、`tests/balance.py` |
 | CR-075 | [足球假射，手機也要做得到](CR-075-FAKE-SHOT-BY-TOUCH.md)（狀態：已實作，1.1.0-alpha.19，待 Owner 確認） | 足球操作 | 加一個假射按鈕：右邊已有六個按鈕，位置不足 | 只多一個觸控手勢；其他操作不變 | `tests/fb_flow.gd`、觸控試玩 |
 | CR-076 | [對手成個人沒有顏色](CR-076-OTHER-SIDE-GREY.md)（狀態：已實作，1.1.0-alpha.18，待 Owner 確認） | ART、UI | 我方穿各自的球衣、我方青綠衫、對手淺灰：各在一種場地或對色弱的人分不到 | 只改畫面，不改模擬；示範賽和練習保持彩色 | `tests/team_kits.gd` T3、T7 至 T11 |
@@ -99,3 +99,16 @@ R1 原文保存在 commit `736e7ed`。以下同樣全部 **PROPOSED**。
 | CR-086 | [足球好不好看、有沒有手感](CR-086-FOOTBALL-FEEL.md)（狀態：實作中） | 足球鏡頭、球、慶祝、射門的反應 | 只加特效：龍門仍然在按鈕下面，看不到射門的結果 | 鏡頭退後少少，角色會細一點；標準不變 | `tests/fb_seen.gd`、`tests/fb_look.gd` |
 | CR-087 | [第一眼、手感、想再玩](CR-087-FIRST-SIGHT.md)（狀態：實作中，1.1.0-alpha.22） | 主選單、載入、鏡頭、按鍵、入球一刻、完場 | 繼續量度平衡：Owner 認為暫時意義不大 | 鏡頭拉近後看不到遠處隊友；首次下載上限 | 截圖比較、`tests/l10n.gd`、`tests/packs.py` |
 | CR-088 | [足球有自己的衣着和裝備](CR-088-FOOTBALL-CLOTHES.md)（狀態：已實作，1.1.0-alpha.22） | 角色模型、隊衫、配件資料、足球畫面、分包 | 只換貼圖顏色：籃球背心、護肘、高筒籃球鞋仍在，一看就不是足球 | 模型和貼圖多約 1 MB：分開一包，去足球才下載 | `tests/team_kits.gd`（T12、T13）、`tests/assets.py`、`tests/packs.py` |
+| CR-090 | [每個地點都有生氣，有值得去的理由](CR-090-LIVING-PLACES.md)（狀態：實作中，1.1.0-alpha.22；到達時望到地點（LIVE-01）、走動的人和路過的車（LIVE-02）、黑沙環的廣場（LIVE-03）、圓的小樹（LIVE-04）、氹仔可以玩的滑梯（LIVE-05）、西灣湖的牛雜檔（LIVE-06）、遠處的人有頭（LIVE-07）已實作） | 自由模式的地點、鏡頭 | 只修正個別模型：玩家最先留意到的是空馬路和沒有人走動 | 每格 80 次繪圖的上限；塔石已有 78 次 | `tests/world_grounds.gd`、`tests/world_weight.gd` |
+| CR-091 | [開場亮相](CR-091-THE-OPENING.md)（狀態：已上線，1.1.0-alpha.23） | 比賽開始前兩秒，兩種運動 | 鏡頭在真球場繞一圈：開場時六個人分散站，認不到誰是誰 | 多六個人物，只在比賽未開始時畫 | `tests/versus.gd` |
+| CR-092 | [選單每一頁都看到人和球場](CR-092-FACES-AND-PLACES.md)（狀態：已上線，1.1.0-alpha.23） | 主頁以外的選單，兩種運動 | 把頭像存成圖片：素材上限只餘很少，亦不會跟着配件改變 | 第一次進入頁面時每人要建一次模型 | `tests/faces.gd` |
+| CR-093 | [街頭之路要似一條路](CR-093-A-ROAD-ONE-CAN-SEE.md)（狀態：已上線，1.1.0-alpha.24） | 籃球主線的選單 | 做成可以走動的立體街道：澳門地圖和自由探索已經有 | 平板上每格較窄，文字要量度 | `tests/faces.gd`、`tests/l10n.gd` |
+| CR-094 | [挑戰和紀錄要似自己的成就](CR-094-MEDALS-AND-RECORDS.md)（狀態：已上線，1.1.0-alpha.24） | 兩種運動的挑戰頁和紀錄頁 | 顯示每項挑戰的最佳成績：要改存檔格式 | 平板上每格較窄，數字會縮小 | `tests/faces.gd`、`tests/l10n.gd`、`tests/fb_words.gd` |
+| CR-095 | [暫停時看到比賽打成怎樣](CR-095-THE-MATCH-SO-FAR.md)（狀態：已上線，1.1.0-alpha.24） | 兩種運動的暫停頁 | 放完整數據表：完場頁已經有 | 平板上左邊較窄 | `tests/faces.gd`、`tests/versus.gd`、`tests/l10n.gd` |
+| CR-096 | [選球場時看到球場](CR-096-SEE-WHERE-YOU-PLAY.md)（狀態：已實作，1.1.0-alpha.25，待 Owner 確認） | 兩種運動的快速比賽、關卡頁、足球聯賽 | 在選單裡建立真正的球場：要等載入 | 素材接近 25 MB 上限 | `tests/faces.gd`、`tests/l10n.gd`、`tests/fb_words.gd` |
+| CR-097 | [足球操作逐樣教](CR-097-ONE-THING-AT-A-TIME.md)（狀態：已實作，1.1.0-alpha.25，待 Owner 確認） | 足球比賽中的提示 | 強制的足球教學關卡：已有技巧訓練 | 足球存檔多一項 | `tests/fb_tips.gd` |
+| CR-098 | [看得見的設定](CR-098-SETTINGS-ONE-CAN-SEE.md)（狀態：已實作，1.1.0-alpha.25，待 Owner 確認） | 設定頁 | 可拖動的滑桿：手機易誤觸 | 1280 寬的畫面沒有位置放預覽 | `tests/settings.gd`、`tests/l10n.gd` |
+| CR-099 | [行街和比賽用同一套按鍵](CR-099-THE-SAME-THUMBS-IN-THE-STREET.md)（狀態：已實作，1.1.0-alpha.26） | 自由探索的觸控、練習的按鍵 | 保留兩種畫法：看似兩個遊戲 | 無 | `tests/street_pad.gd` |
+| CR-100 | [看得見的成長](CR-100-SEE-HOW-FAR-YOU-HAVE-COME.md)（狀態：已實作，1.1.0-alpha.26） | 兩種運動的能力頁、提示條 | 雷達圖：手機上太密 | 無 | `tests/abilities.gd` |
+| CR-101 | [造型和街場規則的選擇都看得見](CR-101-EVERY-CHOICE-IN-SIGHT.md)（狀態：已實作，1.1.0-alpha.26） | 造型頁、街場規則頁 | 每項一個彈出選單：多按一次 | 無 | `tests/settings.gd`、`tests/wear.gd`、`tests/court_rules.gd` |
+| CR-102 | [籃球比賽逐個按鍵教](CR-102-BASKETBALL-ONE-BUTTON-AT-A-TIME.md)（狀態：已實作，1.1.0-alpha.26） | 籃球比賽畫面、存檔（新增 `told`）、教學 | 強制先玩教學：未玩已經要上課 | 無 | `tests/bb_tips.gd`、`tests/fb_tips.gd` |

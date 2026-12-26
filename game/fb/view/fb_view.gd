@@ -68,6 +68,7 @@ var goal_t := 9.0
 var scorer := -1
 
 func _process(dt: float) -> void: if run != null and not run.before.is_empty(): draw(dt)
+func first_picture() -> void: _process(1.0 / 60.0)          # drawn once while the match stands (CR-095)
 var held := -1                               # the tick at which the picture stands or stood last
 var shown := 0.0                             # time of the match in the last picture, s
 ## Who is far from the ball and only runs or stands is worked out in every second picture (CR-078). Never the player's man, who has the ball or who gets it. Two of them take turns, so that every picture has as much to do as the next.

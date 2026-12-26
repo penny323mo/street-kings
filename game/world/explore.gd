@@ -43,6 +43,7 @@ var asked := {}                            # the gang that asks him now
 var talking := ""                          # the neighbour he talks to
 var chats := {}                            # who -> how many times he has been spoken to, so that nobody says the same twice running
 var with_ball := false
+var chute: Chute                           # the slide of this place, null where there is none
 var thin := Thin.new()                     # whoever stands right before the lens is not drawn
 var peep := Peep.new()                     # and what covers him has a hole
 var kings: Array = []                      # the king of the ground, one for each sport, like a gang of one; none where he is one of today's three
@@ -66,6 +67,7 @@ func setup(who_: String, place_: String, spawn := "", progress := {}) -> Explore
 	who = who_; place = place_ if Street.has(place_) else "tapseac"; d = progress; d.merge(Journey.mend(progress, who_)); d.who = who_; street = Street.new(place)
 	hoops = "basketball" in Places.ready(place); stage = Stage.new().build(Places.by_id(place).court) if hoops else FbStage.new().build(Places.by_id(place).pitch); add_child(stage); process_priority = 20
 	scene = (StreetScene.new() if Street.PLAN.has(place) else GroundScene.new()).build(stage, place); add_child(scene); if scene is GroundScene: for q: Vector2 in GroundScene.feet(stage): street.add_round(q.x, q.y, 0.26)
+	chute = Chute.of(street.plan)
 	run = MatchRunner.new(); add_child(run); run.set_physics_process(false)
 	var o := RuleSet.opts(RuleSet.make("court")); o.human = 0; run.start([Career.rated(who)], [], [1], randi(), o); var m := run.sim; var b: Array = street.plan.get("ball", [0.0, -400.0])
 	m.phase = MatchSim.Phase.LIVE; m.cleared = true; m.owner = -1; m.ball.pos = Vector3(b[0], Court.R, b[1]); BallPlay.set_free(m, MatchSim.B.LOOSE, Vector3.ZERO); m.events.clear(); run.human_input = _fill
@@ -76,9 +78,10 @@ func setup(who_: String, place_: String, spawn := "", progress := {}) -> Explore
 	for l: FbLod in view.lods: if l.shade != null: l.shade.mesh = _one(view.chars[0].body, l.shade.mesh)
 	_far_hoop()
 	hoop_casts = view.hoop.find_children("*", "MeshInstance3D", true, false).filter(func(m: MeshInstance3D) -> bool: return m.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_ON); if d.fit != "own": view.chars[0].body_mat.set_shader_parameter("kit", Journey.kit(d))          # the outfit he has earned; in a match he wears the kit of his team
-	Peep.keep(self); if peep.read(place): _give_way()
-	thin.add([scene.people] as Array[ShaderMaterial]); thin.add(scene.skins); _crew(); _overlay(); var by := came if street.plan.spawn.has(came) else ""; came = ""; if by != "": spawn = by; fade = 1.0; d.at = place; if scene is GroundScene: (scene as GroundScene).bring(place)
-	var s: Dictionary = d.street.get(place, {}); if spawn != "" or s.is_empty() or not restore(s): var a: Array = street.plan.spawn.get(spawn, street.plan.spawn[""]); _stand(Vector2(a[0], a[1]), a[2], a[2])
+	Keep.world(self); if peep.read(place): _give_way()
+	thin.add([scene.people] as Array[ShaderMaterial]); thin.add(scene.skins); _crew(); _overlay(); var by := came if street.plan.spawn.has(came) else ""; came = ""; if by != "": spawn = by; fade = 1.0; d.at = place
+	if scene is GroundScene: (scene as GroundScene).bring(place, by != "")
+	var s: Dictionary = d.street.get(place, {}); if spawn != "" or s.is_empty() or not restore(s): var a: Array = street.plan.spawn.get(spawn, street.plan.spawn[""]); _stand(Vector2(a[0], a[1]), a[2], a[2]); if by != "" and a.size() > 3: view.show_ = wrapf(a[3], -PI, PI); view.show_in = 2.3
 	if scene is GroundScene and (scene as GroundScene).bus != null and not peep.mats.is_empty(): peep.watch((scene as GroundScene).bus)
 	for g: Dictionary in gangs + kings: _gang_step(g, 0.0)
 	peep.skins = thin.mats; for q: Array in street.rnd: if q[3] >= 1.7 and q[3] <= 1.8: peep.folk.append(Vector2(q[0], q[1]))
@@ -104,7 +107,9 @@ func restore(s: Dictionary) -> bool:
 	_stand(q, float(s.face), float(s.yaw)); return true
 func _inside(q: Vector2) -> bool: var a: Array = street.plan.area; return q.x > a[0] and q.x < a[2] and q.y > a[1] and q.y < a[3]
 func _stand(q: Vector2, face: float, yaw: float) -> void: var p := me(); p.pos = q; p.was = q; p.vel = Vector2.ZERO; p.face = wrapf(face, -PI, PI); view.yaw = wrapf(yaw, -PI, PI); view.pitch = StreetView.WALK.up; view.jump(); view.fresh(); run._snap(); run._snap()
-func _remember() -> void: d.street[place] = state()
+func _remember() -> void:
+	if chute != null and chute.phase > Chute.P.GO: chute.phase = Chute.P.NO; view.street = street; view.beside = INF; me().y = 0.0; _stand(chute.foot(), chute.face_in(), view.yaw)          # who leaves in the middle of it stands before the ladder when he comes back
+	d.street[place] = state()
 
 # ---------------------------------------------------------------- the three who wait, at the court and in the cage
 func _crew() -> void:
@@ -154,7 +159,7 @@ static func _one(id: String, m: Mesh) -> Mesh:
 	for k in Mesh.ARRAY_MAX: if not k in [Mesh.ARRAY_VERTEX, Mesh.ARRAY_NORMAL, Mesh.ARRAY_BONES, Mesh.ARRAY_WEIGHTS, Mesh.ARRAY_INDEX]: out[k] = null
 	var one := ArrayMesh.new(); one.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, out, [], {}, how); _shades[id] = one; return one
 func _crew_step(dt: float) -> void:
-	thin.step(view.cam.position, view.chars[0].position); peep.step(dt, view.cam, view.chars[0].position, view.talk_yaw != INF)
+	thin.step(view.cam.position, view.chars[0].position); peep.step(dt, view.cam, view.chars[0].position, view.talk_yaw != INF or view.beside != INF)
 	for g: Dictionary in gangs + kings: _gang_step(g, dt)
 	var plain: bool = AutoQuality.rung < 3 or gangs.any(func(g: Dictionary) -> bool: return g.fine); stage.simple(plain or me().pos.y > 24.0); scene.lod.step(view.cam.position, plain); if scene.blocks != null: scene.blocks.step(view.cam.position)
 	var off := view.cam.position.distance_to(view.hoop.global_position); var casts := off < 13.0          # with somebody close by the crowd at the court is the plain one
@@ -175,7 +180,7 @@ func _gang_step(g: Dictionary, dt: float) -> void:
 		c.anim.update(g.sim, q, at, q.face, StreetView.gaze(at, eye if near < 7.0 else Vector3(other.pos.x, 1.5, other.pos.y) if other != q else at + Vector3(sin(q.face), 1.5, cos(q.face))), 1.0, minf(c.late, 0.1)); c.late = 0.0
 ## Who has just come does not know where to go: the nearest three call him over and one of them waves. Once each time he comes, again and again only for somebody who has never played a game of the street. Whoever is close, has the ball or talks needs no call.
 func _call_step(dt: float) -> void:
-	var busy := with_ball or sheet != null or _crew_far() < 6.0; call_t += dt
+	var busy := with_ball or sheet != null or chute != null and chute.busy() or _crew_far() < 6.0; call_t += dt
 	if not caller.is_empty():
 		if busy or call_t > CALL[1]: (caller.men[1].p as PlayerSim).finish(); caller = {}; call_t = 0.0
 		return
@@ -214,6 +219,7 @@ func tick() -> void:
 	for g: Dictionary in gangs + kings: g.sim.tick += 1
 	if not caller.is_empty(): caller.men[1].p.t += 1          # these three play no match, so nobody else counts the ticks of his waving
 	if with_ball: _court()
+	elif chute != null and chute.busy(): _glide()
 	else: _stroll()
 	if scene.toy != null:
 		var v0 := scene.toy.v; var s := scene.toy.tick(me(), street); if stage is FbStage: (stage as FbStage).ball_at(scene.toy.p, scene.toy.v); if s in ["board", "goal"]: stage.event({"type": "WALL" if s == "board" else "NET", "at": scene.toy.p, "v": v0.length()})
@@ -222,13 +228,27 @@ func tick() -> void:
 func _stroll() -> void:
 	run._snap(); var m := run.sim; var p := me(); m.tick += 1; p.was = p.pos; var v := wish(); var l := v.length(); var go := ground(v)
 	p.intent.clear(); p.intent.sprint = l > 1.3; p.stance = false; p.hands_up = false; var top := p.top_speed(false); var pace := 0.0 if l < 0.12 else lerpf(1.0, 1.9, l / 0.6) if l < 0.6 else lerpf(1.9, top, clampf((l - 0.6) / 0.36, 0.0, 1.0))
-	p.motor(go.normalized() * pace, Court.yaw(go) if l > 0.12 else _face_at_rest(p), 10.0); var q := street.push(p.pos, BODY)
+	p.motor(go.normalized() * pace, Court.yaw(go) if l > 0.12 else _face_at_rest(p), 10.0); var q := street.push(scene.make_way(p.pos, BODY), BODY)
 	if q != p.pos and not street.free_at(q, BODY - 0.01) and street.free_at(p.was, BODY - 0.01): q = p.was          # between two things that leave less room than he needs: no further
 	if q != p.pos: var n := (q - p.pos).normalized(); p.pos = q; p.vel -= n * minf(p.vel.dot(n), 0.0)          # along the wall he keeps his speed, into it he has none
 	if m.ball.vel.length() > 0.03 or m.ball.pos.y > Court.R + 0.02 or Court.flat(m.ball.pos).distance_to(p.pos) < 1.0: _roll()
+## The slide of the playground (Chute). Until he has the ladder in his hands he walks, and the stick calls him back.
+func slide() -> void: chute.begin(); view.walker().rides = chute; Wx.ping("ui_ok", 0.4)
+func _glide() -> void:
+	run._snap(); var p := me(); run.sim.tick += 1; p.was = p.pos; p.intent.clear(); p.stance = false; p.hands_up = false; var was := chute.phase; var rung := int(chute.u)
+	if was == Chute.P.GO and wish().length() > 0.3: chute.phase = Chute.P.NO; return
+	var done := chute.tick(p); var now := chute.phase
+	if now == Chute.P.GO: var q := street.push(scene.make_way(p.pos, BODY), BODY); p.pos = q
+	elif was == Chute.P.GO: view.street = null; view.still = 9.0
+	if now > Chute.P.GO: view.beside = chute.side(); view.off_ = lerpf(view.off_, chute.off(), 0.14); view.sits = now in [Chute.P.SIT, Chute.P.GLIDE] or now == Chute.P.RISE and chute.t < 0.3
+	if int(chute.u) != rung: Wx.ping("step", 0.35)
+	if now != was and now in [Chute.P.GLIDE, Chute.P.RISE]: Wx.ping("whoosh" if now == Chute.P.GLIDE else "step", 0.55)
+	if done: _down()
+func _down() -> void: var old := view.walker(); view.street = street; view.beside = INF; view.fresh(); Chute.hand_over(old, view.walker(), me().face)
 func _face_at_rest(p: PlayerSim) -> float:
 	if p.vel.length() > 0.5: return p.face
 	if talking != "": return Court.yaw(_mate() - p.pos)
+	if view.show_ != INF and view.show_in < 0.4: return view.show_          # he looks round first, the camera after him
 	return Court.yaw(middle(_nearest().men) - p.pos) if _crew_far() < 2.2 else p.face
 ## Where the one stands he talks to.
 func _mate() -> Vector2: return Vector2(target.x, target.z) if talking == "look" else scene.locals[talking].p if talking != "king" else kings[0].men[0].p.pos
@@ -268,6 +288,7 @@ func _court() -> void:
 ## {word, icon, do}: the one thing the button does now.
 func near() -> Dictionary:
 	if sheet != null: return {}
+	if chute != null and chute.busy(): return {}
 	if with_ball: return {"word": Wx.s("street.put"), "icon": "", "do": leave_ball} if run.sim.owner == 0 else {}
 	var p := me(); var b := run.sim.ball.pos; var L: Array = []          # [distance, what]
 	if hoops and b.y < 1.2 and EDGE.has_point(p.pos): L.append([Court.flat(b).distance_to(p.pos) + 0.7, {"word": Wx.s("street.take"), "icon": "basketball", "do": take}])
@@ -276,6 +297,7 @@ func near() -> Dictionary:
 	for k: String in scene.locals: if Folk.sees(scene.locals[k], p.pos) and not street.between(Vector3(p.pos.x, 1.2, p.pos.y), Vector3(scene.locals[k].p.x, 1.2, scene.locals[k].p.y)): L.append([(scene.locals[k].p as Vector2).distance_to(p.pos) + (0.2 if k != "cat" else 0.9), {"word": Wx.s("street.pet" if k == "cat" else "street.talk"), "icon": "talk", "do": talk.bind(k)}])
 	for s: Dictionary in Journey.looks(d, place): L.append([spot(s.id).at.distance_to(p.pos) + 0.7, {"word": Wx.s("street.look"), "icon": "eye", "do": look.bind(s)}])
 	var bus: Array = street.plan.get("bus", []); if not bus.is_empty(): L.append([Vector2(bus[0], bus[1]).distance_to(p.pos) + 0.5, {"word": Wx.s("street.bus" if not street.plan.get("stairs", false) else "street.down"), "icon": "bus", "do": ride}])
+	if chute != null: L.append([chute.foot().distance_to(p.pos) + 0.3, {"word": Wx.s("street.slide"), "icon": "", "do": slide}])
 	L = L.filter(func(q: Array) -> bool: return q[0] < 2.6); L.sort_custom(func(x: Array, y: Array) -> bool: return x[0] < y[0]); return L[0][1] if not L.is_empty() else {}
 func act() -> void: var n := near(); if not n.is_empty(): Wx.ping("ui_ok", 0.5); n.do.call()
 func to_map() -> void: Wx.ping("ui_back", 0.6); _remember(); map.emit()
@@ -347,14 +369,15 @@ func _draw_sheet() -> void:
 # ---------------------------------------------------------------- overlay and input
 func _overlay() -> void:
 	add_child(ui); ui.layer = 1; over.mouse_filter = Control.MOUSE_FILTER_IGNORE; ui.add_child(over); ui.add_child(touch); touch.owner_input = input; touch.solo = true; touch.visible = false; ui.add_child(pad)
-	var S: Dictionary = SaveGame.data.settings; touch.size_k = S.touch_size; touch.alpha = S.touch_alpha; touch.flip = S.flip; pad.alpha = S.touch_alpha; pad.flip = S.flip
+	var S: Dictionary = SaveGame.data.settings; touch.size_k = S.touch_size; touch.alpha = S.touch_alpha; touch.flip = S.flip; pad.size_k = S.touch_size; pad.alpha = S.touch_alpha; pad.flip = S.flip
 	pad.pressed.connect(act); pad.turned.connect(view.turn); over.draw.connect(_draw_over); get_viewport().size_changed.connect(_fit); _fit()
 func _fit() -> void:
 	over.size = get_viewport().get_visible_rect().size; for c in over.get_children(): c.queue_free()
 	var a := Kit.safe(over); var b := SlantButton.make(Wx.s("street.map"), to_map, Vector2(136, 60)); b.fsize = 22; b.position = a.position; b.size = b.custom_minimum_size; b.focus_mode = Control.FOCUS_NONE; over.add_child(b); if sheet != null: var L: Array = sheet.get_meta("list"); sheet.free(); sheet = null; _sheet(L)
-func hint_now() -> String: return "" if device == "" or hint_t >= HINT or with_ball or sheet != null else Wx.s("street.hint_" + device)
+func hint_now() -> String: return "" if device == "" or hint_t >= HINT or with_ball or sheet != null or view.beside != INF else Wx.s("street.hint_" + device)
 func _draw_over() -> void:
 	var a := Kit.safe(over); Kit.hold(); var k := minf(clampf((clock - 0.35) / 0.8, 0.0, 1.0), clampf((ARRIVE - clock) / 0.7, 0.0, 1.0)); var top := a.position.y + 78.0
+	k = minf(k, 1.0 - view.high)          # it does not hang over the tower he climbs
 	if k > 0.0 and sheet == null: var P := Places.by_id(place); var h := 128.0; var w := TilePlate.width(P.name[0], P.pt, h); TilePlate.draw(over, Rect2(over.size.x / 2 - w / 2, a.position.y + 4.0, w, h), P.name[0], P.pt, k)          # where he has come: the plate of the place, in its own two languages whatever language he plays in
 	top += 66.0 * smoothstep(0.0, 1.0, clampf(ARRIVE + 0.4 - clock, 0.0, 1.0)); if sheet == null: _marks()
 	_draw_call(a)
@@ -383,7 +406,7 @@ func _marks() -> void:
 func _process(dt: float) -> void:
 	if view == null: return
 	dt = minf(dt, 0.1); clock += dt; hint_t += dt; fade = maxf(fade - dt * 3.0, 0.0); pad.modulate.a = 1.0 - fade; _call_step(dt); _crew_step(dt); scene.step(dt, me().pos, me().vel.length(), street); for l: Array in lods: _light(l[0], l[1], l[2]); var p := view.chars[0].position; var ball := run.sim.ball.pos; view.walker().plays = with_ball; view.walker().eye = Vector3.INF if with_ball else _other_eyes() if talking != "" else ball if ball.distance_to(p) < 5.0 else _other_eyes() if _crew_far() < 5.0 else p + Vector3(sin(me().face), 0, cos(me().face)) * 6.0 + Vector3(0, 1.6, 0)
-	var n := near(); pad.word = n.get("word", ""); pad.icon = n.get("icon", ""); pad.thumbs = device == "touch"; pad.key = ({"keys": "F" if with_ball else "Space", "pad": "↓" if with_ball else "A"} as Dictionary).get(device, ""); touch.visible = with_ball and device == "touch"
+	var n := near(); pad.word = n.get("word", ""); pad.icon = n.get("icon", ""); pad.thumbs = device == "touch"; pad.key = ({"keys": "F" if with_ball else "Space", "pad": "↓" if with_ball else "A"} as Dictionary).get(device, ""); touch.visible = with_ball and device == "touch"; touch.fetch = going and run.sim.owner < 0
 	var j := Vector2(Input.get_joy_axis(0, JOY_AXIS_RIGHT_X), Input.get_joy_axis(0, JOY_AXIS_RIGHT_Y)); var t := Vector2(float(_key(KEY_E)) - float(_key(KEY_Q)), 0.0); if j.length() > 0.2 and not with_ball: t += j * Vector2(1.0, 0.6)
 	if t != Vector2.ZERO: view.turn(t * dt * 2.6)
 	pad.visible = sheet == null; over.queue_redraw(); if sheet != null: sheet.queue_redraw()

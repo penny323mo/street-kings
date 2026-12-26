@@ -60,7 +60,10 @@ func _input(e: InputEvent) -> void:
 				var s := spots()
 				for k: String in ["shoot", "pass", "skill"]: if label(k) != "" and e.position.distance_to(s[k][0]) < s[k][1] * 0.9: held[e.index] = {"b": k, "o": e.position, "d": Vector2.ZERO, "mode": mode}; fresh[k] = true; flash[k] = 1.0; break
 
-func _process(dt: float) -> void: for k: String in flash: flash[k] = maxf(0.0, flash[k] - dt * 4.0)
+var look := TouchLook.new()
+func _process(dt: float) -> void:
+	for k: String in flash: flash[k] = maxf(0.0, flash[k] - dt * 4.0)
+	look.step(dt, NAMES, mode)
 ## A button somebody stands behind is looked through.
 func see(cam: Camera3D, chars: Array, ball: Vector3, dt: float) -> void:
 	var s := spots(); var hit := {}; var at := [ball]
@@ -80,13 +83,9 @@ func _draw() -> void:
 		var t := label(k)
 		if t == "": continue
 		var c: Vector2 = s[k][0]; var r: float = s[k][1]; var p := on(k); var veil := 1.0 - 0.72 * smoothstep(0.0, 1.0, float(behind.get(k, 0.0)))
-		if p: r *= 0.93
-		if k == "ult":
-			var full := energy >= 1.0; Ink.disc(self, c, r, Color(Kit.RED if full or ult_left > 0.0 else Kit.INK, alpha * (1.5 if full else 0.7) * veil)); Ink.ring(self, c, r, 1.1 * u, Color(Kit.INK, alpha)); Ink.ring(self, c, r, 1.1 * u, Color(Kit.GOLD, 0.95), -PI / 2, -PI / 2 + TAU * clampf(ult_left if ult_left > 0.0 else energy, 0.001, 1.0))
-			Kit.text(self, FbText.s("b.ult"), c, int(r * 0.52), Color(Kit.MIST, 0.95 if full else 0.55), null, 1, 0, Kit.INK, r * 1.7); continue
-		var col := Kit.ORANGE if k == "shoot" else (Kit.TEAL if k == "pass" else Kit.INK)
-		Ink.disc(self, c, r, Color(col, minf(1.0, alpha * (1.25 if p else 0.85)) * veil)); Ink.ring(self, c, r, 0.35 * u, Color(Kit.GOLD if p else Kit.MIST, minf(1.0, alpha * 1.3)))
+		if k == "ult": TouchLook.ult(self, u, c, r, FbText.s("b.ult"), energy, ult_left, p, mode == "ball", alpha, veil); continue
+		var col := Kit.ORANGE if k == "shoot" else (Kit.TEAL if k == "pass" else TouchControls.LOW)
+		TouchLook.button(self, u, c, r, t, FbText.s("b." + t), col, look.lit(k), p, alpha, veil, true)
 		if k == "shoot" and charge > 0.0: Ink.ring(self, c, r + 1.6 * u, 1.3 * u, Kit.RED if charge > 1.0 else Kit.GOLD, -PI / 2, -PI / 2 + TAU * minf(charge, 1.0))
 		if flash.get(k, 0.0) > 0.0: Ink.ring(self, c, r + (1.0 - flash[k]) * 4.0 * u, 0.5 * u, Color(Kit.GOLD, flash[k]))
-		Kit.text(self, FbText.s("b." + t), c, int(r * 0.52), Color(Kit.MIST, 0.95), null, 1, 0, Kit.INK, r * 1.7)
 	Kit.flush(self)
