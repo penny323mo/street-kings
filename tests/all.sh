@@ -24,6 +24,7 @@ part ink "$G" --headless --path game -s ../tests/ink.gd
 part airborne "$G" --headless --path game -s ../tests/airborne.gd
 part fbmoments "$G" --headless --path game -s ../tests/fb_moments.gd
 part fbdrill   "$G" --headless --path game -s ../tests/fb_drill.gd
+part fbcalled  "$G" --headless --path game -s ../tests/fb_called.gd
 part fbladder  "$G" --headless --path game -s ../tests/fb_ladder.gd
 part fbflow    "$G" --headless --path game -s ../tests/fb_flow.gd
 part fbcareer  "$G" --headless --path game -s ../tests/fb_career.gd

@@ -15,4 +15,5 @@ for f in files:
         continue
     if re.search(r'\.(glb|fbx|blend\d?|psd|zip|pck|wasm|p12|mobileprovision|pem|key)$|^\.github/workflows/|(^|/)\.env', f): bad.append('not allowed in the repository: ' + f)
     if os.path.getsize(f) > 3e6: bad.append('over 3 MB: ' + f)
+    if f.endswith(('.md', '.gd', '.py', '.sh', '.json', '.cfg', '.godot', '.gdshader', '.html', '.yml')) and re.search(rb'^(<{7}|>{7}) ', open(f, 'rb').read(), re.M): bad.append('a merge was not finished: ' + f)
 print(*bad, sep='\n'); print(f'docs: {len(files)} files, {len(bad)} problems'); sys.exit(1 if bad else 0)

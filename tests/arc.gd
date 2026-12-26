@@ -61,8 +61,9 @@ func _finale() -> void:
 		for i in 400: main.run.tick()
 		var s := main.run.sim; s.score = [19, 18] if win else [18, 19]; var it := 0; score(s, 0 if win else 1); main.run.tick(); var t0 := Time.get_ticks_msec()
 		ok(s.phase == MatchSim.Phase.OVER and Engine.time_scale < 0.6, "B3 the winning basket is slowed down", str(Engine.time_scale)); ok(main.hud.pops.size() == 1 and main.hud.pops[0].big, "B3 and named", str(main.hud.pops.map(func(p: Dictionary) -> String: return p.text + " " + p.sub)))
-		while main.screens.current == "none" and Time.get_ticks_msec() - t0 < 9000: await process_frame; it += 1
-		var took := (Time.get_ticks_msec() - t0) / 1000.0; ok(main.screens.current == ("clip" if win else "results") and took < 5.5, "B3 %s" % ("then it is shown again" if win else "a lost match goes straight to the result"), "%s after %.1f s" % [main.screens.current, took]); ok(SaveGame.data.totals.games == games + 1, "B3 the result is already saved")
+		var took := 0.0          # by the clock of the game, without the slow motion: on a Mac that is busy with other things a picture takes 0.2 s, the game is given 0.13 of them, and the clock on the wall says nothing about the game (same limit as before)
+		while main.screens.current == "none" and Time.get_ticks_msec() - t0 < 40000: await process_frame; it += 1; took += root.get_process_delta_time() / Engine.time_scale
+		ok(main.screens.current == ("clip" if win else "results") and took < 5.5, "B3 %s" % ("then it is shown again" if win else "a lost match goes straight to the result"), "%s after %.1f s in %d pictures (%.1f s on the wall)" % [main.screens.current, took, it, (Time.get_ticks_msec() - t0) / 1000.0]); ok(SaveGame.data.totals.games == games + 1, "B3 the result is already saved")
 		if win: main.screens.back(); await process_frame; ok(main.screens.current == "results" and main.screens.ctx.won and main.screens.ctx.score == [21, 18], "B3 one press skips it")
 		ok(is_equal_approx(Engine.time_scale, 1.0), "B3 time runs normally again")
 	var keep := main.run.rec; keep.marks.append({"tick": 200, "v": 9.0, "k": "basket", "win": true, "who": 0}); main.play_highlights(keep, main.screens.ctx, "macau", [keep.marks[-1]]); await process_frame; ok(main.screens.current == "clip", "B3 a replay is on the screen")

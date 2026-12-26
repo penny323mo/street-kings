@@ -21,7 +21,8 @@ func setup(c: Dictionary, snd: Sound) -> void:
 	cfg = c; sound = snd; var lv := []; var S: Dictionary = SaveGame.data.settings
 	for i: String in c.home: lv.append(int(c.get("mate_level", c.level)))
 	for i: String in c.away: lv.append(int(c.level))
-	add_child(run); run.start(c.home.map(FbCareer.rated), c.away.map(Roster.by_id), lv, int(c.get("seed", randi())), {"human": int(c.get("human", 0)), "time": float(c.get("time", 180.0)), "target": int(c.get("target", 5)), "free": c.get("kind", "") == "drill"})
+	var o := {"human": int(c.get("human", 0)), "time": float(c.get("time", 180.0)), "target": int(c.get("target", 5)), "free": c.get("kind", "") == "drill"}; o.merge(c.get("start", {}))          # a match taken over half way (CR-083)
+	add_child(run); run.start(c.home.map(FbCareer.rated), c.away.map(Roster.by_id), lv, int(c.get("seed", randi())), o)
 	stage.build(c.get("pitch", "areia")); add_child(stage); stage.party = S.fx; add_child(view); view.setup(run); view.shake_scale = S.shake; view.fx.on = S.fx
 	var layer := CanvasLayer.new(); layer.layer = 0; add_child(layer); layer.add_child(hud); layer.add_child(touch); add_child(input)
 	hud.bind(run, view); hud.names = [FbText.s("us"), FbText.s("them")]; hud.target = int(c.get("target", 5)); hud.pause_pressed.connect(func() -> void: pause_pressed.emit())
@@ -29,8 +30,10 @@ func setup(c: Dictionary, snd: Sound) -> void:
 	input.touch = touch; input.sim = run.sim; input.me = maxi(run.human, 0); run.human_input = input.fill; run.happened.connect(_on)
 	run.held = func() -> void: input.q.clear()
 	var last := Skip.new(); last.m = self; add_child(last); view.wants_slow.connect(func(s: float) -> void: slow = maxf(slow, s))
+	if c.has("called"): hud.names = [FbText.s("us"), FbText.s("ca." + c.called)] if c.kind == "crew" else hud.names
 	if c.get("kind", "") == "duel": hud.names = [Roster.title(c.home[0]), Roster.title(c.away[0])]
 	hud.tip = FbText.s("tip." + ("touch" if touch.visible else input.device)); hud.tip_t = 0.0
+	if c.has("called"): hud.tip = FbText.s("ca_t." + c.called)          # what is to be done stands there when it begins
 	if c.get("kind", "") == "drill":
 		drill = FbDrill.new(); drill.begin(run, c.drill, int(c.get("seed", randi()))); hud.follow(drill); hud.tip = FbText.s("dr_d." + c.drill)
 

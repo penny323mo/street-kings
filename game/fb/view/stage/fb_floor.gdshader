@@ -24,8 +24,9 @@ float lines(vec2 p) {                                                 // the boa
 	vec2 g = vec2(field.x - q.x, max(q.y - field.z, 0.0)); o = max(o, inside * stripe(length(g) - marks.y, w)); o = max(o, step(q.y, field.z) * stripe(q.x - field.x, field.w));
 	float s = length(vec2(field.x - marks.z - q.x, p.y)); return max(o, 1.0 - smoothstep(0.08, 0.08 + max(fwidth(s), 0.004), s));
 }
+float ease_out(float x, float k) { return x > k ? x : k * exp(x / k - 1.0); }          // as in shaders/mirror.gdshaderinc: no upright edge on the ground where a line passes the ring of the houses by
 vec3 mirror(vec3 r, float lod) {                                      // what stands round the pitch, 19 m from its middle (picture baked by tests/fb_stage_pano.gd)
-	vec2 p = wp.xz; float k = max(dot(r.xz, r.xz), 1e-4), b = dot(p, r.xz), t = (-b + sqrt(max(b * b + k * (361.0 - dot(p, p)), 0.0))) / k; vec3 d = normalize(vec3(p.x + r.x * t, r.y * t - 1.0, p.y + r.z * t));
+	vec2 p = wp.xz; float k = max(dot(r.xz, r.xz), 1e-4), b = dot(p, r.xz), t = (-b + sqrt(k * ease_out(b * b / k + 361.0 - dot(p, p), 80.0))) / k; vec3 d = normalize(vec3(p.x + r.x * t, r.y * t - 1.0, p.y + r.z * t));
 	return textureLod(pano, vec2(atan(d.x, -d.z) / TAU + 0.5, 1.0 - pow(clamp(asin(clamp(d.y, 0.0, 1.0)) / 1.5708, 0.002, 1.0), 0.588)), lod).rgb;
 }
 void fragment() {
