@@ -653,7 +653,7 @@ const TABLE := {
 	"shoot.rivals": ["對手先射，你壓軸", "They shoot first, you go last"],
 	"shoot.start": ["開始", "Start"],
 	"shoot.beat": ["要贏 {0} 分", "{0} to beat"],
-	"shoot.tip": ["行到波架旁自動攞波。按住射波，去到金色位就放手", "Step up to a rack to take a ball. Hold SHOOT and let go on the gold mark"],
+	"shoot.tip": ["走到球架旁會自動拿球。按住投籃，去到金色位置就放手", "Step up to a rack to take a ball. Hold SHOOT and let go on the gold mark"],
 	"shoot.wait": ["對手仲未射完…", "They are still shooting…"],
 	"shoot.gold": ["金波　＋2", "Gold ball +2"],
 	"shoot.inside": ["踩線，不計分", "On the line: no points"],

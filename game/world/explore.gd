@@ -83,7 +83,12 @@ func setup(who_: String, place_: String, spawn := "", progress := {}) -> Explore
 	for g: Dictionary in gangs + kings: _gang_step(g, 0.0)
 	peep.skins = thin.mats; for q: Array in street.rnd: if q[3] >= 1.7 and q[3] <= 1.8: peep.folk.append(Vector2(q[0], q[1]))
 	device = "touch" if DisplayServer.is_touchscreen_available() or Main.inst != null and Main.inst.input.device == "touch" else ""; if Main.inst != null: Main.inst.sound.bind(run)
-	return self
+	_draw_all_once(); return self
+## What stands behind him in the first picture is not drawn, and its paint is not made before he turns round: the football in the cage of Tap Seac stopped the picture for a third of a second there. So in the first picture nothing is left out: everything is drawn once, where it stands, and the edge of the picture cuts it off.
+func _draw_all_once() -> void:
+	var was := {}; for n: Node in find_children("*", "GeometryInstance3D", true, false): was[n] = (n as GeometryInstance3D).extra_cull_margin; (n as GeometryInstance3D).extra_cull_margin = 16384.0
+	await RenderingServer.frame_post_draw
+	for n: Variant in was: if is_instance_valid(n): (n as GeometryInstance3D).extra_cull_margin = was[n]
 func _give_way() -> void: peep.gather(stage); peep.gather(scene); if hoops: peep.gather(view.hoop)
 func _exit_tree() -> void:
 	peep.leave(); if Main.inst != null and Main.inst.sound.run == run: Main.inst.sound.run = null
