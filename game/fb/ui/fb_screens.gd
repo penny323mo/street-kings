@@ -76,7 +76,7 @@ func _s_fb_duel() -> void:
 	for c: Dictionary in Roster.LIST:
 		if c.id == twin: continue
 		var lv := int(D.duel.get(c.id, 0)); var b := btn(Roster.title(c.id), Vector2(x + (i % 3) * w / 3.0, y + (i / 3) * 76), func() -> void: rival = c.id; go("fb_duel"), Vector2(w / 3.0 - 6, 68), FbText.s("duel.beaten", [Tx.s("level." + str(lv - 1))]) if lv > 0 else FbText.s("duel.new")); b.face = c.id; b.them = true; b.on = c.id == rival; b.fsize = 21; i += 1
-	y += 160; pick(Tx.s("level"), x, y, Tx.row("level.", range(LEVELS)), SaveGame.data.settings.level, func(v: int) -> void: SaveGame.data.settings.level = v, 440); lab(FbText.s("duel.rule"), Vector2(x, a.end.y - 58), 18, Kit.MIST, null, w - 320.0)
+	y += 160; choose(Tx.s("level"), x, y, Tx.row("level.", range(LEVELS)), SaveGame.data.settings.level, func(v: int) -> void: SaveGame.data.settings.level = v, minf(w, 560.0)); lab(FbText.s("duel.rule"), Vector2(x, a.end.y - 58), 18, Kit.MIST, null, w - 320.0)
 	first = btn(FbText.s("setup.start"), Vector2(a.end.x - 300, a.end.y - 78), func() -> void: SaveGame.store(); main.start_match({"sport": "football", "kind": "duel", "home": [L.me], "away": [rival], "level": int(SaveGame.data.settings.level), "pitch": _pitch(), "time": FbCareer.TIME, "target": FbCareer.TARGET}), Vector2(300, 76), "", Kit.TEAL); first.fsize = 32
 
 # ---- called out: five crews, and matches taken over half way (CR-083) ----
@@ -140,11 +140,12 @@ func _s_fb_setup() -> void:
 	var L: Dictionary = SaveGame.data.last; var a := area(); head(FbText.s("hub.quick")); var x := a.position.x + 370; var P: Dictionary = FbCareer.d().setup; _who_view(L.me)
 	_choose(L.me, Vector2(x, a.position.y + 78), 560.0, 4, func(id: String) -> void: L.me = id; go("fb_setup"))
 	var y := a.position.y + 226
-	var ks := FbStage.PITCHES.keys(); var cw := minf(a.end.x - x - 460.0, 460.0)
-	place_card(ks, ks[int(P.pitch) % ks.size()], Vector2(x + 456, y), Vector2(cw, cw * 0.5625), func(k: String) -> void: P.pitch = ks.find(k), func(k: String) -> String: return FbStage.title(k, "en" if Tx.en() else "zh"), "", [], "fb_").fsize = 28
-	pick(Tx.s("level"), x, y, Tx.row("level.", range(LEVELS)), SaveGame.data.settings.level, func(i: int) -> void: SaveGame.data.settings.level = i, 440); y += 64
-	pick(FbText.s("setup.time"), x, y, TIMES.map(func(t: int) -> String: return Tx.s("minutes", [t / 60])), P.time, func(i: int) -> void: P.time = i, 440); y += 64
-	pick(FbText.s("setup.goal"), x, y, GOALS.map(func(t: int) -> String: return FbText.s("setup.goals", [t]) if t > 0 else FbText.s("setup.free")), P.goal, func(i: int) -> void: P.goal = i, 440)
+	var ks := FbStage.PITCHES.keys(); var w := clampf(a.end.x - x - 480.0, 440.0, 620.0); var cw := minf(a.end.x - x - w - 20.0, 460.0)
+	place_card(ks, ks[int(P.pitch) % ks.size()], Vector2(x + w + 16.0, y), Vector2(cw, cw * 0.5625), func(k: String) -> void: P.pitch = ks.find(k), func(k: String) -> String: return FbStage.title(k, "en" if Tx.en() else "zh"), "", [], "fb_").fsize = 28
+	choose(Tx.s("level"), x, y, Tx.row("level.", range(LEVELS)), SaveGame.data.settings.level, func(i: int) -> void: SaveGame.data.settings.level = i, w); y += 60
+	choose(FbText.s("setup.time"), x, y, TIMES.map(func(t: int) -> String: return Tx.s("minutes", [t / 60])), P.time, func(i: int) -> void: P.time = i, w); y += 60
+	choose(FbText.s("setup.goal"), x, y, GOALS.map(func(t: int) -> String: return FbText.s("setup.goals", [t]) if t > 0 else FbText.s("setup.free")), P.goal, func(i: int) -> void: P.goal = i, w); y += 78
+	var d := FbCareer.rated(L.me); lab(Tx.s("gap").join([Roster.title(L.me), FbText.s("role." + d.fb.role)]), Vector2(x, y), 25, Kit.GOLD, Kit.bold); _bars(FbCareer.GROW.map(func(g: String) -> Array: return [FbText.s("grow." + g), d.fb[g]]), Vector2(x, y + 44))
 	btn(FbText.s("setup.start"), Vector2(a.end.x - 300, a.end.y - 78), kick_off, Vector2(300, 76), "", Kit.TEAL).fsize = 32
 func kick_off() -> void:
 	var L: Dictionary = SaveGame.data.last; if not people().any(func(c: Dictionary) -> bool: return c.id == L.me): L.me = "lok"
