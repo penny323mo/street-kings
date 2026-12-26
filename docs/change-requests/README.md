@@ -122,8 +122,8 @@ R1 原文保存在 commit `736e7ed`。以下同樣全部 **PROPOSED**。
 | CR-110 | [傳球被截走，就不再跳起接](CR-110-NO-JUMP-FOR-A-LOST-PASS.md)（狀態：已上線，1.1.0-alpha.28） | 籃球規則（空中接力） | 只改動作不改規則：人仍然會離開防守位置 | 無 | `tests/plays.gd` |
 | CR-111 | [死波時，按鈕顯示下一步](CR-111-BUTTONS-SAY-WHAT-COMES-NEXT.md)（狀態：已上線，1.1.0-alpha.28） | 兩種運動的觸控按鈕 | 死波時隱藏按鈕：開球前不能先準備 | 無 | `tests/advice.gd` |
 | CR-112 | [出發之前就看見可以去哪裏](CR-112-WHERE-ONE-CAN-GO.md)（狀態：已上線，1.1.0-alpha.28） | 自由模式的入口 | 直接進入地圖：不能選角色 | 無，用現有照片 | `tests/world_flow.gd` |
-| CR-113 | [街上邀戰時看見對手的面孔](CR-113-WHO-ASKS-FOR-A-MATCH.md)（狀態：已實作，1.1.0-alpha.29） | 自由模式的街上 | 只放大名字：仍然要自己配對 | 無 | `tests/world_street.gd` |
-| CR-114 | [打完之後的幾頁：街頭卡、教學完成、賽後拆解](CR-114-PAGES-AFTER-THE-PLAY.md)（狀態：已實作，1.1.0-alpha.29） | 籃球的守擂、教學、賽後頁面 | 只改顏色：仍然要讀字才知道是甚麼卡 | 無，圖案由程式畫 | `tests/pages.gd` |
-| CR-115 | [出場之前看見兩邊的人](CR-115-BOTH-SIDES-BEFORE-A-STAGE.md)（狀態：已實作，1.1.0-alpha.29） | 街頭之路的關卡頁 | 只在比賽開始時介紹：那時已不能換人 | 無 | `tests/pages.gd`、`tests/faces.gd` |
-| CR-116 | [足球：練習的結果和聯賽下一場](CR-116-FOOTBALL-RESULT-AND-ROUND.md)（狀態：已實作，1.1.0-alpha.29） | 足球練習的結果頁、聯賽頁 | 只放大數字：仍然看不到離下一粒星有多遠 | 無 | `tests/pages.gd`、`tests/fb_words.gd` |
-| CR-117 | [等候球場下載的畫面](CR-117-WAITING-FOR-A-COURT.md)（狀態：已實作，1.1.0-alpha.29） | 等候頁、網頁的下載程式多報一個大小 | 只加 MB：仍然看不到要去的地方 | 無 | `tests/wait_court.gd` |
+| CR-113 | [街上邀戰時看見對手的面孔](CR-113-WHO-ASKS-FOR-A-MATCH.md)（狀態：已上線，1.1.0-alpha.29） | 自由模式的街上 | 只放大名字：仍然要自己配對 | 無 | `tests/world_street.gd` |
+| CR-114 | [打完之後的幾頁：街頭卡、教學完成、賽後拆解](CR-114-PAGES-AFTER-THE-PLAY.md)（狀態：已上線，1.1.0-alpha.29） | 籃球的守擂、教學、賽後頁面 | 只改顏色：仍然要讀字才知道是甚麼卡 | 無，圖案由程式畫 | `tests/pages.gd` |
+| CR-115 | [出場之前看見兩邊的人](CR-115-BOTH-SIDES-BEFORE-A-STAGE.md)（狀態：已上線，1.1.0-alpha.29） | 街頭之路的關卡頁 | 只在比賽開始時介紹：那時已不能換人 | 無 | `tests/pages.gd`、`tests/faces.gd` |
+| CR-116 | [足球：練習的結果和聯賽下一場](CR-116-FOOTBALL-RESULT-AND-ROUND.md)（狀態：已上線，1.1.0-alpha.29） | 足球練習的結果頁、聯賽頁 | 只放大數字：仍然看不到離下一粒星有多遠 | 無 | `tests/pages.gd`、`tests/fb_words.gd` |
+| CR-117 | [等候球場下載的畫面](CR-117-WAITING-FOR-A-COURT.md)（狀態：已上線，1.1.0-alpha.29） | 等候頁、網頁的下載程式多報一個大小 | 只加 MB：仍然看不到要去的地方 | 無 | `tests/wait_court.gd` |
