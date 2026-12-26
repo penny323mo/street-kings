@@ -1,14 +1,14 @@
 extends SceneTree
 ## CR-086: what the player has to see on a telephone, in one match of the real simulation with the real camera (844 x 390 and a tablet of 1024 x 768, buttons on the right and on the left). Light: no batch, no rates of winning or scoring.
-## godot --headless --path game -s ../tests/fb_seen.gd [-- seed=11 time=90 why] [apart]
-##   Without a seed it plays SEEDS, and S1 to S3 hold for each of them: seed 11 alone said 100 % while others had 75 %. apart: with FbAI.apart on.
+## godot --headless --path game -s ../tests/fb_seen.gd [-- seed=11 time=90 why] [close]
+##   Without a seed it plays SEEDS, and S1 to S3 hold for each of them: seed 11 alone said 100 % while others had 75 %. close: with FbAI.apart off, as before CR-086, 7.
 ##   S1 the goal he plays at (both posts and the bar) is in the part of the picture that is free of thumbs while his team has the ball less than 9 m from it or has shot at it
 ##   S2 no button as FbTouch draws it lies on any part of the mouth of the goal then
 ##   S3 the ball is drawn at least 3.6 % of the height wide in the middle of the match (14 of 390 pixels; a ball of its true size: 11)
 const SIZES := [Vector2(844, 390), Vector2(1024, 768)]
 const NEAR := 9.0
 const SEEDS := [11, 5, 19, 31]
-var apart := false
+var apart := true
 var bad := 0
 var why := false                              # says what was the matter in the moments that do not count as seen
 func ok(c: bool, n: String, s: String) -> void: print("%s %s  %s" % ["PASS" if c else "FAIL", n, s]); bad += int(not c)
@@ -19,7 +19,7 @@ func _go() -> void:
 		if x.begins_with("seed="): seeds = [int(x.get_slice("=", 1))]
 		elif x.begins_with("time="): secs = float(x.get_slice("=", 1))
 		elif x == "why": why = true
-		elif x == "apart": apart = true
+		elif x == "close": apart = false
 	for sd: int in seeds: for z: Vector2 in SIZES: for side: float in [1.0, -1.0]: _match(sd, secs, side, z)
 	print("fb_seen: %d failed" % bad); quit(1 if bad else 0)
 
