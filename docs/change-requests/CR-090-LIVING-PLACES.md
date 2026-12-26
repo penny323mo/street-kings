@@ -250,9 +250,19 @@ LIVE-03 之後的黑沙環（走動的人在鏡頭前面；前 → 後）：
 - 北面以前是平房和一片天空。現在是整座山：一條斜路沿山而上，兩邊是麻石牆，牆上是白色欄河，每一格有黃色板和四角星；老樹伸出路面；山頂有燈塔、小教堂和紅白色的天線塔；坡上一間奶油色的兩層老屋。
 - 南面的舊區一排比一排低，向海那邊落去：平頂、瓦頂、水箱、天線和巷裏的樹。
 - 天台上加了一張茶枱（兩個人坐着飲茶，枱上有收音機）、兩個種菜的長箱和紅磚地面。兩位客人是觀眾原有的角色。
-- 參考過 Estrada do Engenheiro Trigo、Estrada de Cacilhas 和松山的公開照片，只看材料和顏色；照片的出處清單未寫入本文件，待補。這條路在天台旁邊的位置和高度是我們自己定的，不是實地複製。形狀由 `tools/pipeline/world_hill.py` 產生，樹、欄河和房屋每種只存一件。
+- 參考過地厘古工程師馬路（松山馬路）、海邊馬路和松山的公開照片，只看材料和顏色，出處見下表；相片沒有放入遊戲。這條路在天台旁邊的位置和高度是我們自己定的，不是實地複製。形狀由 `tools/pipeline/world_hill.py` 產生，樹、欄河和房屋每種只存一件。
 - 燈塔故事：燈塔現在高過鏡頭上緣，所以「看看」的時候鏡頭會抬高，直到燈塔在畫面之內（`street_view.gd` 的 `_lift`）。望低處的東西時和以前一樣。
 - 重量：最初一格最多 250,845 個三角形，超過上限 220,000。原因是舊區第一排屋在天台左右兩邊，令整片舊區在他背後也照畫。現在第一排、西邊、東邊各自一組，向北望時舊區不再畫；欄河背面看不見的面也拿走。十四個位置重新量度（路人在鏡頭前面，本機）：最多 210,457 個三角形、71 次繪圖；下車位置 250,184 → 185,879。同一位置前後對照圖看不出分別。`world_weight.gd` 和 `world_horizon.gd` 屬大型測試，06:00 之後才跑。
+
+| 遊戲中 | 照片上見到 | 我們自己定的 |
+|---|---|---|
+| 麻石牆，石塊之間的縫是黑的；牆上白色瓶形欄河，隔一段有一塊黃板，上面是四角星 | [地厘古工程師馬路 (1)](https://commons.wikimedia.org/wiki/File:Estrada_do_Engenheiro_Trigo_22-02-2024(1).jpg)、[(2)](https://commons.wikimedia.org/wiki/File:Estrada_do_Engenheiro_Trigo_22-02-2024(2).jpg)、[2024-02-23](https://commons.wikimedia.org/wiki/File:Estrada_do_Engenheiro_Trigo_23-02-2024.jpg)、[街名牌和石縫的近照](https://commons.wikimedia.org/wiki/File:Estrada_do_Engenheiro_Trigo.jpg) | 每格欄河 2.6 米、牆的高度、石塊的大小 |
+| 望海那邊的黃色矮牆，斜路沿山而上，老樹伸出路面 | [海邊馬路 (1)](https://commons.wikimedia.org/wiki/File:Estrada_de_Cacilhas_22-02-2024(1).jpg)、[(3)](https://commons.wikimedia.org/wiki/File:Estrada_de_Cacilhas_22-02-2024(3).jpg) | 矮牆的白色牆頂和短柱、街燈 |
+| 山頂的燈塔、小教堂和炮台矮牆 | [燈塔和教堂 2013](https://commons.wikimedia.org/wiki/File:Guia_Lighthouse_and_Chapel.jpg) | 比真實的近和大，要在天台上看得清楚 |
+| 山坡全是樹，燈塔高過樹頂，旁邊有紅白色天線塔 | [松山 2023-09-05](https://commons.wikimedia.org/wiki/File:Guia_Hill_05-09-2023.jpg)、[2023-09-13](https://commons.wikimedia.org/wiki/File:Guia_Hill_13-09-2023.jpg)、[炮台附近 2023-02-22](https://commons.wikimedia.org/wiki/File:Near_Fortaleza_da_Guia_22-02-2023.jpg) | 山的闊度、天線塔的位置 |
+| 欄河後面的奶油色樓房 | 地厘古工程師馬路 (1)、(2) 只看得見一角：黃牆、拱窗、白色線腳 | 整間屋：兩層拱窗和紅瓦四坡頂都是我們起的，不是哪一間真實的屋 |
+
+以上十張照片在 Wikimedia Commons，2026 年 12 月 27 日逐張重新打開核對過，頁面都在。南面一排低過一排的屋頂、天台的茶枱和菜箱沒有特定照片作根據，是我們自己畫的。
 
 ### 鏡頭：走過牆角時的一跳
 
