@@ -69,7 +69,7 @@ func _go() -> void:
 		m.leave(v); v.draw(DT); ok(state(run.sim) == before and m.tape == own and m.s == FbMoments.S.NONE and v.fx.visible, "R2 the match is as it was"); ok(is_equal_approx(v.cam.fov, FbCamera.FOV) and v.chars.all(func(c: CharModel) -> bool: return c.visible), "R2 the match camera has its angle back, and everybody is there", str(v.cam.fov))
 		# the page
 		v.set_process(true); fb.set_process(true); fb.over_t = 4.1; await frames(6); ok(main.screens.current == "fb_results", "R6 the result", main.screens.current); await press(Tx.s("clips.title")); ok(main.screens.current == "fb_clip" and int(main.screens.ctx.i) == 0, "R6 the reel opens", main.screens.current)
-		ok(plate() != null and plate().score == l[0].score and plate().team == int(l[0].team), "R4 the plate says who and how it stood")
+		ok(plate() != null and plate().c.score == l[0].score and plate().c.team == int(l[0].team), "R4 the plate says who and how it stood")
 		if l.size() > 1: await press(Tx.s("clip.next")); ok(main.screens.current == "fb_clip" and int(main.screens.ctx.i) == 1, "R6 the next one", str(main.screens.ctx.get("i")))
 		await press(Tx.s("back")); ok(main.screens.current == "fb_results" and m.s == FbMoments.S.NONE, "R6 back to the result", main.screens.current)
 		await press(Tx.s("clips.title")); main.screens.back(); await frames(); ok(main.screens.current == "fb_results" and m.s == FbMoments.S.NONE, "R6 back by key or pad", main.screens.current)

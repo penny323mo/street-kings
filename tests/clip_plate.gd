@@ -31,7 +31,7 @@ func _go() -> void:
 					var r := Rect2(p.position, p.size); ok(Rect2(Vector2.ZERO, main.screens.size).encloses(r), "R4 inside the picture " + at, str(r)); var b := buttons(); ok(b.size() == 2, "R6 two buttons " + at, str(b.size()))
 					for x: SlantButton in b: var q := Rect2(x.position, x.size); ok(not q.intersects(r) and q.size.y >= 56.0 and Rect2(Vector2.ZERO, main.screens.size).encloses(q), "R6 a button %s %s" % [x.label, at], "%s %s" % [q, r])
 					if b.size() == 2: ok(not Rect2(b[0].position, b[0].size).intersects(Rect2(b[1].position, b[1].size)), "R6 the buttons apart " + at)
-					ok(p.score == w[2] and p.win == w[3] and p.team == w[1] and p.id == w[0], "R4 what it says " + at)
+					ok(p.c.score == w[2] and p.c.win == w[3] and p.c.team == w[1] and p.c.id == w[0], "R4 what it says " + at)
 	SaveGame.data.settings.lang = "zh"; root.size = Vector2i(1280, 720)
 	# basketball: a real match, its best plays
 	var ids := Roster.LIST.map(func(c: Dictionary) -> String: return c.id); main.start_match({"kind": "quick", "home": ids.slice(0, 3), "away": ids.slice(3, 6), "level": 3, "court": "macau", "seed": 21, "first": 0, "rules": RuleSet.make("street")}); await frames()
@@ -41,8 +41,8 @@ func _go() -> void:
 	for i in main.show_list.size():
 		ok(main.show_i == i and main.screens.current == "clip", "R6 play %d" % i, "%d %s" % [main.show_i, main.screens.current]); var m: Dictionary = main.show_list[i]; var p := plate()
 		for q in 6: ok(is_equal_approx(grey_of(main.view.chars[q]), float(q >= 3)), "R5 play %d, man %d" % [i, q], str(grey_of(main.view.chars[q])))
-		ok(p != null and p.team == int(m.who >= 3) and p.score == m.score and p.score.size() == 2, "R4 play %d" % i, str(m)); var b := buttons(); ok(b.size() == (2 if i < main.show_list.size() - 1 else 1), "R6 the last one has no next", str(b.size()))
+		ok(p != null and p.c.team == int(m.who >= 3) and p.c.score == m.score and p.c.score.size() == 2, "R4 play %d" % i, str(m)); var b := buttons(); ok(b.size() == (2 if i < main.show_list.size() - 1 else 1), "R6 the last one has no next", str(b.size()))
 		b[0].pressed.emit(); await frames()
 	ok(main.show_rec == null and main.screens.current == "menu", "R6 after the last one it goes back", main.screens.current)
-	var old: Dictionary = rec.best()[0].duplicate(); old.erase("score"); main.play_highlights(rec, {}, "macau", [old], "menu"); await frames(); ok(plate() != null and plate().score.is_empty(), "R4 an older recording has no score"); main.end_highlights(); await frames()
+	var old: Dictionary = rec.best()[0].duplicate(); old.erase("score"); main.play_highlights(rec, {}, "macau", [old], "menu"); await frames(); ok(plate() != null and plate().c.score.is_empty(), "R4 an older recording has no score"); main.end_highlights(); await frames()
 	print("clip_plate: %d checks, %d failed" % [n, bad]); quit(1 if bad else 0)

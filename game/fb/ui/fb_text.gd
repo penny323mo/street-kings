@@ -3,6 +3,7 @@ class_name FbText
 const TABLE := {
 	"menu": ["街頭足球", "Street Football"], "menu_sub": ["測試版　三對三籠式足球", "Test version: 3 v 3 cage football"],
 	"alpha": ["測試版本", "Test version"],
+	"gk.loud": ["{0}！", "{0}!"],
 	"gk.bicycle": ["倒勾射門", "Overhead kick"], "gk.volley": ["騰空射門", "Volley"], "gk.header": ["頭球", "Header"], "gk.heel": ["後腳跟射門", "Backheel"], "gk.chip": ["挑射", "Chip"],
 	"gk.far": ["遠射", "Long shot"], "gk.assist": ["妙傳入球", "Great assist"], "gk.goal": ["入球", "Goal"], "gk.own": ["烏龍球", "Own goal"],
 	"setup.start": ["開波", "Kick off"], "setup.time": ["時間", "Time"], "setup.goal": ["入球", "Goals"], "setup.goals": ["先入 {0} 球", "First to {0}"], "setup.free": ["只計時間", "Time only"],

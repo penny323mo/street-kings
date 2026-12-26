@@ -127,6 +127,7 @@ func start_match(c: Dictionary) -> void:
 	_build(home, away, levels, int(c.get("seed", randi())), opts, c.get("court", "macau"))
 	if AutoQuality.capped() and not cap_told: cap_told = true; screens.toast(Tx.s("fps.tip", [roundi(AutoQuality.cap())]), 6.0)
 	tape = Tape.new(); run.happened.connect(func(e: Dictionary) -> void: tape.note(e, run.sim)); input.me = run.sim.players[0]; input.drop(); input.reset_clock()
+	for p in run.sim.players: Faces.of(p.data.id, p.team == 1)          # taken before the tip-off, not when somebody scores (CR-130)
 	sound.bind(run); sound.play_music("game"); sound.ambience(true)
 	hud.bind(run, view); hud.visible = true; hud.training = c.kind in ["practice", "tutorial", "shootout"]; hud.names = team_names(c)
 	touch.visible = DisplayServer.is_touchscreen_available() or OS.has_feature("mobile"); touch.solo = run.sim.n < 2; touch.court = run.sim.free; touch.bare = run.sim.contest != null

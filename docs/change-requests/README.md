@@ -135,4 +135,5 @@ R1 原文保存在 commit `736e7ed`。以下同樣全部 **PROPOSED**。
 | CR-125 | [開了大招，就說現在做甚麼](CR-125-WHAT-THE-MOVE-IS-GOOD-FOR.md)（狀態：已實作，1.1.0-alpha.30） | 比賽畫面、按鈕發亮 | 只在角色頁說明：比賽中沒有人記得 | 無 | `tests/ult_now.gd` |
 | CR-126 | [同一件事只彈一塊牌](CR-126-ONE-PLATE-THAT-COUNTS.md)（狀態：已實作，1.1.0-alpha.30） | 比賽畫面 | 縮短顯示時間：仍然會同時有兩塊 | 無 | `tests/bb_tips.gd` |
 | CR-128 | [聽得出是哪一招](CR-128-HEAR-WHICH-MOVE.md)（狀態：已實作，1.1.0-alpha.30） | 聲音，兩種運動 | 每招錄一個新聲音：增加下載量 | 無 | `tests/ult_sound.gd` |
+| CR-130 | [入球一刻，一眼看出是誰](CR-130-WHO-DID-IT.md)（狀態：實作中，1.1.0-alpha.31） | 比賽畫面，兩種運動 | 只把名字放大：仍要讀完才知道是哪一邊 | 無 | `tests/who_did_it.gd` |
 | CR-129 | [打完再看一次最好的幾球](CR-129-THE-BEST-PLAYS-AGAIN.md)（狀態：實作中，1.1.0-alpha.31） | 賽後頁、重播，兩種運動 | 足球重新計算整場再播：要另外保存每一格的操作，畫面亦未必與當時相同 | 無 | `tests/fb_reel.gd`、`tests/clip_plate.gd` |
