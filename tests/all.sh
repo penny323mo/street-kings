@@ -23,6 +23,7 @@ part passes "$G" --headless --path game -s ../tests/passes.gd
 part ink "$G" --headless --path game -s ../tests/ink.gd
 part airborne "$G" --headless --path game -s ../tests/airborne.gd
 part fbmoments "$G" --headless --path game -s ../tests/fb_moments.gd
+part fbseen    "$G" --headless --path game -s ../tests/fb_seen.gd
 part fbdrill   "$G" --headless --path game -s ../tests/fb_drill.gd
 part fbcalled  "$G" --headless --path game -s ../tests/fb_called.gd
 part fbladder  "$G" --headless --path game -s ../tests/fb_ladder.gd

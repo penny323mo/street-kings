@@ -33,7 +33,7 @@ func setup(r: Node) -> void:
 	for p in sim.players:
 		var c := CharModel.new().build(p.data.id, true, true); add_child(c); chars.append(c); var an := FbAnimator.new(c); anims.append(an); lods.append(FbLod.new(c)); puppets.append(an.pup); an.pup.setup(p.id, p.team, p.data); c.rim(FbStage.rim(), 0.75)
 	CharModel.dress_teams(chars, sim.players, r.human)
-	add_child(ball); ball.skin("classic"); add_child(cam); cam.current = true; auto.chars = chars; add_child(auto); auto.extras.call_deferred(); fx.warm.call_deferred(Vector3(0, 0.5, 0)); run.happened.connect(_event)
+	add_child(ball); ball.for_match(); ball.skin("classic"); add_child(cam); cam.current = true; auto.chars = chars; add_child(auto); auto.extras.call_deferred(); fx.warm.call_deferred(Vector3(0, 0.5, 0)); run.happened.connect(_event)
 func ball_skin(id: String) -> void: ball.skin(id)
 ## Where a man or the ball (-1) is on the screen, for the HUD: x, y in pixels; inside says whether it is in the picture.
 func screen_of(i: int, up := 0.0) -> Dictionary:
@@ -157,4 +157,14 @@ func _camera(sim: FbSim, bp: Vector3, dt: float) -> void:
 	cam.keep.clear(); cam.keep.append(bp)
 	if cam.own: cam.keep.append(man); cam.keep.append(man + Vector3.UP * FbCamera.TALL)
 	if fresh: fresh = false; cam.cut(bp)
+	cam.mouth.clear(); if me >= 0 and _shoots(sim, sim.players[me].team, bp): cam.mouth = FbCamera.corners(FbPitch.goal_x(sim.players[me].team))
 	cam.step(bp, sim.ball.vel, man, mv, seen, asp, dt if run.hold <= 0 else dt * 0.25)
+## The goal he plays at has to be seen (CR-086): the ball is near it, whoever has it (who wins it there shoots at once, and the picture cannot be there in no time), or his team has shot from further away, or the ball has just gone in.
+var near_goal := 0                           # tick until which it counts: a ball that goes out of the circle and in again does not move the picture
+func _shoots(sim: FbSim, team: int, bp: Vector3) -> bool:
+	if sim.phase == FbSim.Phase.GOAL: return goal_team == team and goal_t < 1.0
+	if sim.phase != FbSim.Phase.LIVE: near_goal = 0; return false
+	var by: int = sim.owner if sim.owner >= 0 else sim.last_touch; var ours := by >= 0 and sim.players[by].team == team
+	var shot: bool = not sim.shot.is_empty() and sim.players[sim.shot.by].team == team and sim.last_touch == sim.shot.by and sim.owner < 0 and sim.tick - int(sim.shot.tick) < 60
+	if shot or Vector2(bp.x - FbPitch.goal_x(team), bp.z).length() < (FbCamera.SHOOTS if ours else FbCamera.THEIRS): near_goal = sim.tick + 25
+	return sim.tick < near_goal
