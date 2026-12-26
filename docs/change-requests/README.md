@@ -105,13 +105,13 @@ R1 原文保存在 commit `736e7ed`。以下同樣全部 **PROPOSED**。
 | CR-093 | [街頭之路要似一條路](CR-093-A-ROAD-ONE-CAN-SEE.md)（狀態：已上線，1.1.0-alpha.24） | 籃球主線的選單 | 做成可以走動的立體街道：澳門地圖和自由探索已經有 | 平板上每格較窄，文字要量度 | `tests/faces.gd`、`tests/l10n.gd` |
 | CR-094 | [挑戰和紀錄要似自己的成就](CR-094-MEDALS-AND-RECORDS.md)（狀態：已上線，1.1.0-alpha.24） | 兩種運動的挑戰頁和紀錄頁 | 顯示每項挑戰的最佳成績：要改存檔格式 | 平板上每格較窄，數字會縮小 | `tests/faces.gd`、`tests/l10n.gd`、`tests/fb_words.gd` |
 | CR-095 | [暫停時看到比賽打成怎樣](CR-095-THE-MATCH-SO-FAR.md)（狀態：已上線，1.1.0-alpha.24） | 兩種運動的暫停頁 | 放完整數據表：完場頁已經有 | 平板上左邊較窄 | `tests/faces.gd`、`tests/versus.gd`、`tests/l10n.gd` |
-| CR-096 | [選球場時看到球場](CR-096-SEE-WHERE-YOU-PLAY.md)（狀態：已實作，1.1.0-alpha.25，待 Owner 確認） | 兩種運動的快速比賽、關卡頁、足球聯賽 | 在選單裡建立真正的球場：要等載入 | 素材接近 25 MB 上限 | `tests/faces.gd`、`tests/l10n.gd`、`tests/fb_words.gd` |
-| CR-097 | [足球操作逐樣教](CR-097-ONE-THING-AT-A-TIME.md)（狀態：已實作，1.1.0-alpha.25，待 Owner 確認） | 足球比賽中的提示 | 強制的足球教學關卡：已有技巧訓練 | 足球存檔多一項 | `tests/fb_tips.gd` |
-| CR-098 | [看得見的設定](CR-098-SETTINGS-ONE-CAN-SEE.md)（狀態：已實作，1.1.0-alpha.25，待 Owner 確認） | 設定頁 | 可拖動的滑桿：手機易誤觸 | 1280 寬的畫面沒有位置放預覽 | `tests/settings.gd`、`tests/l10n.gd` |
-| CR-099 | [行街和比賽用同一套按鍵](CR-099-THE-SAME-THUMBS-IN-THE-STREET.md)（狀態：已實作，1.1.0-alpha.26） | 自由探索的觸控、練習的按鍵 | 保留兩種畫法：看似兩個遊戲 | 無 | `tests/street_pad.gd` |
-| CR-100 | [看得見的成長](CR-100-SEE-HOW-FAR-YOU-HAVE-COME.md)（狀態：已實作，1.1.0-alpha.26） | 兩種運動的能力頁、提示條 | 雷達圖：手機上太密 | 無 | `tests/abilities.gd` |
-| CR-101 | [造型和街場規則的選擇都看得見](CR-101-EVERY-CHOICE-IN-SIGHT.md)（狀態：已實作，1.1.0-alpha.26） | 造型頁、街場規則頁 | 每項一個彈出選單：多按一次 | 無 | `tests/settings.gd`、`tests/wear.gd`、`tests/court_rules.gd` |
-| CR-102 | [籃球比賽逐個按鍵教](CR-102-BASKETBALL-ONE-BUTTON-AT-A-TIME.md)（狀態：已實作，1.1.0-alpha.26） | 籃球比賽畫面、存檔（新增 `told`）、教學 | 強制先玩教學：未玩已經要上課 | 無 | `tests/bb_tips.gd`、`tests/fb_tips.gd` |
+| CR-096 | [選球場時看到球場](CR-096-SEE-WHERE-YOU-PLAY.md)（狀態：已上線，1.1.0-alpha.25） | 兩種運動的快速比賽、關卡頁、足球聯賽 | 在選單裡建立真正的球場：要等載入 | 素材接近 25 MB 上限 | `tests/faces.gd`、`tests/l10n.gd`、`tests/fb_words.gd` |
+| CR-097 | [足球操作逐樣教](CR-097-ONE-THING-AT-A-TIME.md)（狀態：已上線，1.1.0-alpha.25） | 足球比賽中的提示 | 強制的足球教學關卡：已有技巧訓練 | 足球存檔多一項 | `tests/fb_tips.gd` |
+| CR-098 | [看得見的設定](CR-098-SETTINGS-ONE-CAN-SEE.md)（狀態：已上線，1.1.0-alpha.25） | 設定頁 | 可拖動的滑桿：手機易誤觸 | 1280 寬的畫面沒有位置放預覽 | `tests/settings.gd`、`tests/l10n.gd` |
+| CR-099 | [行街和比賽用同一套按鍵](CR-099-THE-SAME-THUMBS-IN-THE-STREET.md)（狀態：已上線，1.1.0-alpha.26） | 自由探索的觸控、練習的按鍵 | 保留兩種畫法：看似兩個遊戲 | 無 | `tests/street_pad.gd` |
+| CR-100 | [看得見的成長](CR-100-SEE-HOW-FAR-YOU-HAVE-COME.md)（狀態：已上線，1.1.0-alpha.26） | 兩種運動的能力頁、提示條 | 雷達圖：手機上太密 | 無 | `tests/abilities.gd` |
+| CR-101 | [造型和街場規則的選擇都看得見](CR-101-EVERY-CHOICE-IN-SIGHT.md)（狀態：已上線，1.1.0-alpha.26） | 造型頁、街場規則頁 | 每項一個彈出選單：多按一次 | 無 | `tests/settings.gd`、`tests/wear.gd`、`tests/court_rules.gd` |
+| CR-102 | [籃球比賽逐個按鍵教](CR-102-BASKETBALL-ONE-BUTTON-AT-A-TIME.md)（狀態：已上線，1.1.0-alpha.26） | 籃球比賽畫面、存檔（新增 `told`）、教學 | 強制先玩教學：未玩已經要上課 | 無 | `tests/bb_tips.gd`、`tests/fb_tips.gd` |
 | CR-103 | [開一場比賽，一眼選好](CR-103-CHOOSE-A-MATCH-AT-A-GLANCE.md)（狀態：實作中，1.1.0-alpha.27） | 兩種運動的快速比賽、一對一、鬥射、我的球員 | 每項一個彈出選單：多按一次 | 無 | `tests/settings.gd`、`tests/l10n.gd`、`tests/fb_words.gd` |
 | CR-104 | [球員頭上的字看得清](CR-104-WORDS-OVER-HEADS.md)（狀態：實作中，1.1.0-alpha.27） | 籃球比賽畫面、足球首頁 | 只加粗描邊：在觀眾前仍然看不清 | 無 | `tests/bb_tips.gd`、`tests/l10n.gd` |
 | CR-105 | [殘局和對手一眼看到](CR-105-THE-MOMENT-ON-A-BOARD.md)（狀態：實作中，1.1.0-alpha.27） | 絕殺時刻、約戰兩頁 | 選中後才放大記分牌：同一資料出現三次 | 無 | `tests/last_seconds.gd`、`tests/fb_called.gd` |
