@@ -157,6 +157,8 @@ func _camera(sim: FbSim, bp: Vector3, dt: float) -> void:
 	if who >= 0: man = Vector3(chars[who].position.x, 0, chars[who].position.z); mv = Vector3(sim.players[who].vel.x, 0, sim.players[who].vel.y)
 	var seen: Array[Vector3] = []
 	for i in chars.size(): if i != who and Vector2(chars[i].position.x - bp.x, chars[i].position.z - bp.z).length() < 8.5: seen.append(Vector3(chars[i].position.x, 0, chars[i].position.z))
+	cam.men.clear()
+	for i in chars.size(): var q := Vector3(chars[i].position.x, 0, chars[i].position.z); if i == me or Vector2(q.x - bp.x, q.z - bp.z).length() < 9.5: cam.men.append(q); cam.men.append(q + Vector3(sim.players[i].vel.x, 0, sim.players[i].vel.y) * FbCamera.AHEAD)
 	cam.keep.clear(); cam.keep.append(bp)
 	if cam.own: cam.keep.append(man); cam.keep.append(man + Vector3.UP * FbCamera.TALL)
 	if fresh: fresh = false; cam.cut(bp)

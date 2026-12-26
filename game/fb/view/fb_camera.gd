@@ -100,6 +100,31 @@ func _open(l: Array[Vector3], asp: float, th: float) -> bool:
 	var o := basis_of(yaw)
 	for c in l: var q := (c - at) * o; q.z -= dist; if q.z > -0.1 or not clear(Vector2(q.x / (-q.z * th * asp), q.y / (-q.z * th)), thumbs, buttons, asp): return false
 	return true
+## The scoreboard as FbHud draws it, on a screen stretched from 1280 x 720: half its width and its lower edge, in -1..1 from the middle.
+static func board(asp: float) -> Vector2: var h := maxf(720.0, 1280.0 / asp); return Vector2(268.0 / (h * asp * 0.5), 1.0 - 68.0 / (h * 0.5))
+const BOARD_ROOM := 0.05
+var men: Array[Vector3] = []                 # who must not be cut by it: where they stand and where they will be in AHEAD
+const FLOOR := 0.95                          # feet stay above this
+const BOARD_BACK := 3.0                      # m it goes back for it on a wide screen
+## The men at the far side stand under the scoreboard, those at the near side lose their feet at the lower edge (CR-086): the picture moves up or down until heads and feet are both clear, as far as what must be clear of the thumbs stays so.
+## If there is no such height it also goes back a little; on a squarer screen it does not, everybody is small already.
+func _under(want: Vector3, d0: float, asp: float, who: Array[Vector3], must: Array) -> Array:
+	var b := basis_of(yaw); var th := tan(deg_to_rad(FOV * 0.5)); var edge := board(asp); var out: Array = [want, d0]
+	var on := func(p: Vector3, up: float, d: float) -> Vector2: var q := p - want; var h := maxf(d - q.dot(b.z), 2.0) * th; return Vector2(q.dot(b.x) / (h * asp), (q.dot(b.y) - up) / h) * 1.03
+	var held := must.filter(func(p: Vector3) -> bool: return clear(on.call(p, 0.0, d0), thumbs, buttons, asp))
+	for back_ in (int(BOARD_BACK) + 1 if asp > 1.7 else 1):
+		var d := minf(d0 + back_, maxf(FARTHEST, d0)); var least := -INF; var most := INF          # how far up it has to move for the heads, how far it may for the feet
+		for m: Vector3 in who:
+			var q := m - want; var h := maxf(d - q.dot(b.z), 2.0) * th; var x := absf(q.dot(b.x)) / (h * asp); if x > 1.0: continue
+			var h2 := maxf(d - (q + Vector3.UP * TALL).dot(b.z), 2.0) * th; least = maxf(least, (q + Vector3.UP * TALL).dot(b.y) - lerpf(edge.y - BOARD_ROOM, 1.4, smoothstep(edge.x + 0.03, edge.x + 0.12, x)) * h2); most = minf(most, q.dot(b.y) + FLOOR * h)
+		var fit := least <= most; var s := clampf(0.0, least, most) if fit else (least + most) * 0.5
+		if s == 0.0: return [want, d]
+		out = [want, d]
+		for k: float in [1.0, 0.85, 0.7, 0.55, 0.4, 0.25]:
+			if held.all(func(p: Vector3) -> bool: return clear(on.call(p, s * k, d), thumbs, buttons, asp)):
+				out = [want + b.y * s * k, d]; if k == 1.0 and fit: return out
+				break
+	return out          # not all of it: as good as it gets from there
 const BACK := 1.6                            # going back a metre is worth moving over so many
 ## ball, ball_v: as drawn, m and m/s; me: the player's man or the ball; ways: 1 when his team attacks +x; seen: the others who matter.
 func step(ball: Vector3, ball_v: Vector3, me: Vector3, me_v: Vector3, seen: Array[Vector3], asp: float, dt: float) -> void:
@@ -137,6 +162,7 @@ func step(ball: Vector3, ball_v: Vector3, me: Vector3, me_v: Vector3, seen: Arra
 			if without: left = true
 			there = g[2]; if there: over = (g[0] as Vector3) - (got[0] as Vector3); over_d = (g[1] as float) - (got[1] as float)
 		aimed = move_toward(aimed, 1.0 if there else 0.0, dt * ((15.0 if counts else 4.0) if there else 15.0 if left else 1.6)); left = left and aimed > 0.0; var e := smoothstep(0.0, 1.0, aimed); want = got[0] + over * e; far_ = got[1] + over_d * e
+		var must: Array = [ball, ball + bv]; must.append_array(both[1] if own and fits and not without else []); must.append_array(mouth if there else []); var low := _under(want, far_, asp, men, must); want = low[0]; far_ = low[1]
 	else: aimed = 0.0; without = false
 	var kick := push * smoothstep(0.0, 0.50, push_t) * (1.0 - smoothstep(0.75, 1.65, push_t)) * clampf(shake_scale, 0.0, 1.0)
 	look = {"at": want, "dist": far_}
