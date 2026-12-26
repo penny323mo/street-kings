@@ -1,4 +1,4 @@
-# Known Issues（1.1.0-alpha.19；alpha.20 開發中）
+# Known Issues（1.1.0-alpha.20；alpha.21 開發中）
 
 | ID | 等級 | 問題 | 影響 | 處理 |
 |---|---|---|---|---|
