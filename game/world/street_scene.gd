@@ -56,6 +56,8 @@ static func _until(m: ArrayMesh, z: float) -> ArrayMesh:
 	a[Mesh.ARRAY_INDEX] = keep; var out := ArrayMesh.new(); out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a); return out
 func _folk(m: ArrayMesh) -> void: for q: ArrayMesh in WorldLod.groups(m, 20.0): var i := _add(q, people); i.custom_aabb = WorldLod.room(q); lod.add(i, i.custom_aabb, WorldLod.people(q, [0.45, 0.2]), FOLK, false, FACE)
 func _add(m: Mesh, mat: Material) -> MeshInstance3D: var i := MeshInstance3D.new(); i.mesh = m; i.material_override = mat; i.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(i); return i
+## Who walks about does not walk through him, nor he through them.
+func make_way(p: Vector2, _r: float) -> Vector2: return p
 ## The locals turn to whoever comes close, the birds go up before whoever runs.
 func step(dt: float, who: Vector2, v: float, street: Street) -> void:
 	if birds.step(dt, who, v, street): Wx.ping("whoosh", 0.35)

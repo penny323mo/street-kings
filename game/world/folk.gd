@@ -21,18 +21,21 @@ static func kit() -> Dictionary:
 static func _key(c: Array) -> int: return int(c[0]) << 16 | int(c[1]) << 8 | int(c[2])
 ## One of the four in other clothes; with an empty table as he is at Tap Seac. n: a number of his own, so that no two breathe together.
 static func dress(body: String, q: Dictionary, n: int) -> ArrayMesh:
-	var a: Array = (kit()[body] as ArrayMesh).surface_get_arrays(0); var was: Dictionary = kit().head.cloth[body]; var to := {}; var face: int = q.get("face", was.face); var look := {"skin": kit().head.skins[face]}
+	return wear(kit()[body], kit().head.cloth[body], q, n, body == "uncle")
+## was: what of the body has which colour (world_folk.py cloth()). limbs: he walks and keeps the numbers for it (passers.gd).
+static func wear(body: ArrayMesh, was: Dictionary, q: Dictionary, n: int, sits := false, limbs := false) -> ArrayMesh:
+	var a := body.surface_get_arrays(0); var to := {}; var face: int = q.get("face", was.face); var look := {"skin": kit().head.skins[face]}
 	for k: String in ["skin", "hair", "top", "leg", "shoe"]: if was.has(k) and (q.has(k) or k == "skin"): to[_key(was[k])] = Color(str(q.get(k, look.get(k, ""))))
 	if was.has("collar") and q.has("top"): to[_key(was.collar)] = Color(str(q.top)) * 1.1
-	var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]; var c: PackedColorArray = a[Mesh.ARRAY_COLOR]; var u: PackedVector2Array = a[Mesh.ARRAY_TEX_UV2]; var uv := PackedVector2Array(); uv.resize(v.size()); var size := Vector3(q.get("wide", 1.0), q.get("tall", 1.0), q.get("wide", 1.0)); var sit := float(body == "uncle")
+	var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]; var c: PackedColorArray = a[Mesh.ARRAY_COLOR]; var u: PackedVector2Array = a[Mesh.ARRAY_TEX_UV2]; var uv := PackedVector2Array(); uv.resize(v.size()); var size := Vector3(q.get("wide", 1.0), q.get("tall", 1.0), q.get("wide", 1.0)); var sit := float(sits)
 	var other := Vector2((face * 2 % 10) - (int(was.face) * 2 % 10), face / 5 - int(was.face) / 5) * CELL; var shirt := Vector2((int(q.get("print", was.print)) - int(was.print)) * SHIRT, 0.0); var id := fposmod(n * 0.618, 1.0) * 0.999 + sit; var e := 0.4 + 0.02 * (n % 7)
 	for i in v.size():
 		var k := c[i].to_rgba32() >> 8; if to.has(k): var d: Color = to[k]; d.a = c[i].a; c[i] = d
 		if u[i].y > 0.75: u[i] += shirt
 		elif u[i].x < 0.96 or u[i].y > 0.02: u[i] += other
 		v[i] *= size; uv[i] = Vector2(id, floorf(clampf(v[i].y, 0.0, 2.0) * 64.0) + e)
-	a[Mesh.ARRAY_VERTEX] = v; a[Mesh.ARRAY_COLOR] = c; a[Mesh.ARRAY_TEX_UV2] = u; a[Mesh.ARRAY_TEX_UV] = uv; a[Mesh.ARRAY_CUSTOM0] = null
-	var m := ArrayMesh.new(); m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a); return m
+	a[Mesh.ARRAY_VERTEX] = v; a[Mesh.ARRAY_COLOR] = c; a[Mesh.ARRAY_TEX_UV2] = u; a[Mesh.ARRAY_TEX_UV] = uv; if not limbs: a[Mesh.ARRAY_CUSTOM0] = null
+	var m := ArrayMesh.new(); m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a, [], {}, WorldLod._how(a)); return m
 ## The number that is written on the i-th of a crowd (env.py crowd()).
 static func number(i: int) -> int: return roundi(fposmod(i * 0.618, 1.0) * 0.999 * 10000.0)
 ## Which triangles of a crowd belong to these, and what is left of it. want: number() -> name

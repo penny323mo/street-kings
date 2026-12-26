@@ -179,6 +179,38 @@ func _off_bus() -> void:
 		ok(bus == 0, "the camera is in the bus for %d frames" % bus); if how != "": ok(e.view.show_ == INF and absf(wrapf(e.view.yaw - y0, -PI, PI)) < (0.02 if how == "thumb" else 0.3), "the view still goes its own way after a %s" % how); continue
 		ok(absf(wrapf(float(a[3]) - e.view.yaw, -PI, PI)) < 0.03 and fast < 1.0, "it ends %.2f rad beside where it should and turns %.2f rad/s" % [wrapf(float(a[3]) - e.view.yaw, -PI, PI), fast])
 		var p := Explore.middle(e.gangs[0].men); var c := e.view.cam; var s := c.unproject_position(Vector3(p.x, 1.2, p.y)); ok(not c.is_position_behind(Vector3(p.x, 1.2, p.y)) and s.x > 40.0 and s.x < root.size.x - 40.0, "he does not see the three who call him: %s" % s)
+## Who walks about (CR-090, LIVE-A3): everybody gets round his way in the time it takes, touches nothing solid and nobody who stands there, his feet stay where he puts them, and he goes round whoever stands in his way; nobody walks through him.
+func _passers() -> void:
+	await make(Journey.fresh("lok")); var P: Passers = (e.scene as GroundScene).passers; ok(P != null and P.men.size() > 1, "nobody walks about"); if P == null: return
+	var far := Vector2(500, 500); var stand: Array = e.scene.locals.values().map(func(l: Dictionary) -> Vector2: return l.p)
+	for g: Dictionary in e.gangs + e.kings: for m: Dictionary in g.men: stand.append(m.p.pos)
+	for i in P.men.size():
+		var m: Dictionary = P.men[i]; var need := 6.0; var n: int = m.way.size(); for k in n: var q: Array = m.way[k]; var w: Array = m.way[(k + 1) % n]; need += Vector2(q[0], q[1]).distance_to(Vector2(w[0], w[1])) / m.pace * 1.12 + (float(q[2]) + 1.5 if q.size() > 2 else 0.0)
+		var left := range(n); var touch := 0; var spot := Vector2.ZERO; var tight := 9.0; var by := Vector2.ZERO; var slip := 0.0; var held := [null, null]; var t := 0.0
+		while t < need and not left.is_empty():
+			var to: int = m.to; P.step(DT, far, null, 0.0); t += DT; if m.to != to: left.erase(to)
+			if not e.street.free_at(m.p, Passers.BODY) or not e._inside(m.p): touch += 1; spot = m.p
+			for q: Vector2 in stand: if q.distance_to(m.p) < tight: tight = q.distance_to(m.p); by = m.p
+			for k in 2:
+				var f: Vector3 = m.feet[k]; var flat: bool = m.down[k] == 1.0 and absf(f.z) < 0.001 and m.v == m.pace; var at: Vector3 = m.node.global_transform * Vector3(0.0, f.x - m.low, f.y); if flat and held[k] != null and absf(at.y - held[k].y) + Vector2(at.x - held[k].x, at.z - held[k].z).length() > slip and m.turned < 0.0005: slip = at.distance_to(held[k])
+				held[k] = at if flat else null
+		ok(left.is_empty(), "walker %d is not round after %.0f s: %s still to go, he is at %s" % [i, need, left, m.p]); ok(touch == 0, "walker %d touches something for %d frames, last at %s" % [i, touch, spot]); ok(tight > 0.62, "walker %d comes as near as %.2f m to somebody at %s" % [i, tight, by]); ok(slip < 0.002, "the foot of walker %d slides %.1f mm in a frame" % [i, slip * 1000.0])
+		var a := Vector2(m.way[m.to][0], m.way[m.to][1]); var guard := 0
+		while (a.distance_to(m.p) < 5.0 or m.wait > 0.0 or m.v < m.pace * 0.9) and guard < 6000: guard += 1; P.step(DT, far, e.street, 0.0); a = Vector2(m.way[m.to][0], m.way[m.to][1])
+		var him: Vector2 = m.p + (a - m.p).normalized() * 3.0; var close_ := 9.0; var past := 0.0
+		while past < 12.0 and (m.p as Vector2).distance_to(a) > him.distance_to(a) - 0.5: past += DT; P.step(DT, him, e.street, 0.0); close_ = minf(close_, m.p.distance_to(him))
+		ok(past < 10.0 and close_ > Passers.BODY + 0.18, "walker %d needs %.1f s to get past him and comes as near as %.2f m" % [i, past, close_]); ok(P.make_way(m.p + Vector2(0.1, 0.0), Explore.BODY).distance_to(m.p) > Passers.BODY + Explore.BODY - 0.001, "one can walk through walker %d" % i)
+## On the road (CR-090, LIVE-A4): where a line is told of the bus comes back, stands at its stop and goes on, on its own side; somebody rides past on the other. From inside the bus nothing of it is drawn. Elsewhere only the bus that has brought him is there, and goes.
+func _road() -> void:
+	var line: float = Street.plan_of(where).get("line", 0.0); Explore.came = "bus"; await make(Journey.fresh("lok")); var g: GroundScene = e.scene; var P := g.passers; if not Street.plan_of(where).has("lane"): ok(g.bus == null and P.scooter == null, "there is a bus without a road"); return
+	var stood := 0.0; var came := 0; var rides := 0; var close_ := 99.0; var back := 0; var was := g.bus.position; var there := false; var seen := false; var f := g.bus.basis.x
+	for i in roundi((line * 2.0 + 60.0) / DT):
+		g.step(DT, Vector2(500, 500), 0.0, null); if g.bus == null: break
+		var d := (g.bus.position - was).dot(f); was = g.bus.position; back += int(d < -0.0001 and d > -40.0 and g.bus.visible); var at := g.bus.visible and g.bus.position.distance_to(g.stop) < 0.01; stood += DT * float(at); came += int(at and not there); there = at
+		if P.scooter != null: rides += int(P.scooter.visible and not seen); seen = P.scooter.visible; if seen and g.bus.visible and absf((P.scooter.position - g.bus.position).dot(f)) < 7.0: close_ = minf(close_, absf((P.scooter.position - g.bus.position).dot(f.cross(Vector3.UP))))
+	if line == 0.0: ok(g.bus == null and came == 1, "the bus that has brought him is still there or came %d times" % came); return
+	ok(came == 3 and stood > 12.0 and back == 0, "the bus stood at the stop %d times, %.1f s in all, and drove backwards in %d pictures" % [came, stood, back]); ok(rides >= 4 and close_ > 2.4, "%d riders, %.2f m beside the bus" % [rides, close_])
+	g.due = INF; g.bus.left = 0.0; g.bus.position = g.stop; g.bus.visible = true; g.wait = 9.0; var c := e.view.cam; c.position = g.stop + Vector3(0, 1.6, 0); e.peep.step(DT, c, Vector3(0, 0, 0)); ok(not (g.bus.get_child(0) as Node3D).visible, "one sees the bus from inside"); c.position = g.stop + Vector3(0, 1.6, 0) + f.cross(Vector3.UP) * 4.0; e.peep.step(DT, c, Vector3(0, 0, 0)); ok((g.bus.get_child(0) as Node3D).visible, "the bus stays away")
 ## What the tales speak of is there. The boat goes round in the water, bow first, between the spray and the rim; of the two shirts one is wet: darker than the piece of cloth it hangs in place of, most of all at the hem, and it drips.
 func _tales() -> void:
 	var T: Dictionary = Street.plan_of(where).get("tell", {}); if T.is_empty(): return
@@ -286,7 +318,7 @@ func _all() -> void:
 	for id: String in Street.grounds():
 		if not only.is_empty() and not id in only: continue
 		where = id; ok(Places.has(id) and Places.has_street(id), "the map does not know that one can walk there"); if OS.has_environment("PART"): await call("_" + OS.get_environment("PART")); continue          # one part alone, and SEED for other ways through it, while one works at it
-		await _table(); await _plan(); await _walk(); await _again(); await _ask(); await _talk(); await _feet(); await _tales(); await _once(); await _off_bus(); await _lens(); await _ball(); print("%s: %d checks, %d failed so far" % [id, good + bad, bad])
+		await _table(); await _plan(); await _walk(); await _again(); await _ask(); await _talk(); await _feet(); await _tales(); await _once(); await _off_bus(); await _passers(); await _road(); await _lens(); await _ball(); print("%s: %d checks, %d failed so far" % [id, good + bad, bad])
 	if only.is_empty() or "tapseac" in only: where = "tapseac"; await _lens(); await _talk()          # the rest of Tap Seac has world_street and world_walk
 	where = ""; if only.is_empty() and not OS.has_environment("PART"): ok(covered > 100, "only %d pictures in which anything would have covered him: these ways say nothing about it" % covered)
 	ok(Wx.missing.is_empty(), "no text for %s" % [Wx.missing.keys()]); print("world_grounds: %d checks, %d failed" % [good + bad, bad]); quit(1 if bad else 0)

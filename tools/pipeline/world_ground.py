@@ -134,4 +134,5 @@ def build(only=()):
         P['solid'] = join(P.get('solid'), unseen(p, T[p])); write('ground_' + p, P)
     m, S = Mesh(W.TH), Mesh(W.TH); bus(m, S, G); m.finish(); S.finish(); write('bus', {'solid': m.pack(), 'signs': S.pack()})
     V = Mesh(W.TH); tree(V); V.finish(); R, P = Mesh(W.TH), Mesh(W.TH); W.rail(R, (-RAIL / 2, 0), (RAIL / 2, 0)); trough(P, -PLANT / 2, -.45, PLANT / 2, .45, 9); R.finish(); P.finish(); write('kit', {'live': small(V.pack()), 'solid_rail': R.pack(), 'solid_plant': P.pack()})
+    import subprocess; subprocess.run([sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)), 'world_walk.py'), *only], check=True)          # who walks there lies in the same file; a run of its own, because the generators of the matches have another cast by now
 if __name__ == '__main__': build(sys.argv[1:])
