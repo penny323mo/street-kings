@@ -13,7 +13,7 @@ const FEATS := [
 	{"id": "hat", "k": "goals", "n": 3}, {"id": "ast3", "k": "assists", "n": 3}, {"id": "meg", "k": "nutmegs", "n": 1}, {"id": "drb5", "k": "dribbles", "n": 5},
 	{"id": "tkl4", "k": "tackles", "n": 4}, {"id": "cut3", "k": "interceptions", "n": 3}, {"id": "blk3", "k": "blocks", "n": 3}, {"id": "pass10", "k": "completed", "n": 10},
 	{"id": "clean", "k": "clean", "n": 1}, {"id": "lead3", "k": "lead", "n": 3}, {"id": "lv4", "k": "level", "n": 4}, {"id": "champ", "k": "champ", "n": 1}]
-const FRESH := {"totals": TOTALS, "chars": {}, "league": {}, "feats": {}, "season": {}, "past": [], "drill": {}, "best": {}, "duel": {}, "setup": {"time": 1, "goal": 1, "pitch": 0}}
+const FRESH := {"totals": TOTALS, "chars": {}, "league": {}, "feats": {}, "season": {}, "past": [], "drill": {}, "best": {}, "duel": {}, "called": {}, "setup": {"time": 1, "goal": 1, "pitch": 0}}
 
 static func d() -> Dictionary:
 	if not SaveGame.data.fb.has("totals"): SaveGame.data.fb = FRESH.duplicate(true)          # nobody has played football here yet
@@ -22,7 +22,7 @@ static func stars() -> int:
 	var n: int = d().feats.size()
 	for k: String in d().league: n += int(d().league[k])
 	for k: String in d().drill: n += int(d().drill[k])
-	return n
+	return n + FbCalled.total()
 static func district(i: int) -> String: return Places.title(DISTRICTS[i].pitch)
 static func open_district(i: int) -> bool: return i == 0 or int(d().league.get(str(i - 1), 0)) >= 2
 
@@ -105,9 +105,10 @@ static func settle(c: Dictionary, r: Dictionary) -> Array:
 		d().duel[foe_] = lv; out.append([FbText.s("line.duel"), FbText.s("line.duel_d", [Roster.title(foe_), Tx.s("level." + str(c.level))])]); var g := earn(id, 1)
 		if g > 0: out.append([FbText.s("line.points", [g]), FbText.s("line.points_d", [Roster.title(id)])])
 		return out
+	if c.get("kind", "") == "sit": return FbCalled.settle(c, r)          # half a match is none: it stays out of the records (CR-083)
 	t.games += 1; t.wins += int(r.won); t.mvp += int(r.mvp == 0); t.clean += int(r.won and r.score[1] == 0); t.best_goals = maxi(t.best_goals, int(st.goals)); t.row = t.row + 1 if r.won else 0; t.best_row = maxi(t.best_row, t.row); t.kept += int(r.kept[0]); t.live += int(r.kept[0]) + int(r.kept[1])
 	for k: String in FROM_STATS: t[k] += int(st.get(k, 0))
-	var champ := false
+	var champ := false; if c.get("kind", "") == "crew": out += FbCalled.settle(c, r)
 	if c.get("kind", "") == "league" and not d().season.is_empty():
 		var se: Dictionary = d().season; var at: int = se.d; var final_ := int(se.round) == FINAL; var w := play(se, r.score[0], r.score[1], r.get("gold", false)); champ = w.champ
 		if w.over: out.append(["★".repeat(w.stars) + "☆".repeat(3 - w.stars), FbText.s("line.place", [district(at), FbText.s("place.%d" % w.place)])])
@@ -143,6 +144,7 @@ static func mend(raw: Variant, who: Array) -> Dictionary:
 			if p is Dictionary and r.past.size() < PAST and p.get("me") in who and SaveGame._in(p.get("d"), 0, DISTRICTS.size() - 1) and SaveGame._in(p.get("place"), 0, 3) and ["w", "l", "gf", "ga"].all(func(k: String) -> bool: return SaveGame._in(p.get(k), 0, 99)): r.past.append({"d": int(p.d), "me": p.me, "place": int(p.place), "w": int(p.w), "l": int(p.l), "gf": int(p.gf), "ga": int(p.ga)})
 	for x: Array in [["drill", 3], ["best", 999]]: if g.get(x[0]) is Dictionary: r[x[0]] = SaveGame._known(g[x[0]], func(k: String) -> bool: return not FbDrill.by_id(k).is_empty(), 1, x[1])
 	if g.get("duel") is Dictionary: r.duel = SaveGame._known(g.duel, func(k: String) -> bool: return Roster.LIST.any(func(c: Dictionary) -> bool: return c.id == k), 1, 5)
+	if g.get("called") is Dictionary: r.called = SaveGame._known(g.called, func(k: String) -> bool: return not FbCalled.by_id(k).is_empty(), 1, 3)
 	r.season = _season(g.get("season"), who); return r
 ## A season that does not add up is dropped as a whole: half of one cannot be played on.
 static func _season(raw: Variant, who: Array) -> Dictionary:

@@ -32,6 +32,9 @@ func _pages() -> void:
 				SaveGame.data = SaveGame.DEFAULTS.duplicate(true); if full: _long()
 				SaveGame.data.settings.lang = lang; SaveGame.data.settings.text = 1.4; main.apply_settings(); var at := " %s %s" % [shape[0], "full" if full else "new"]; main.screens.who = "me" if full else "lok"; main.screens.district = -1; SaveGame.data.last.me = "me" if full else "bao"
 				for s: String in ["menu", "fb_hub", "fb_league", "fb_chars", "fb_feats", "fb_records", "fb_setup", "fb_train", "fb_duel"]: await open(s, null, s + at)
+				for d: Dictionary in FbCalled.CREWS + FbCalled.SITS:
+					if full: FbCareer.d().called = {"quick": 3, "gate": 3, "guns": 3, "weave": 3, "crown": 3, "chase": 3, "hold": 2, "golden": 1}
+					main.screens.call_id = d.id; main.screens.call_step = -1; await open("fb_called", null, "called out %s%s" % [d.id, at]); main.screens.call_id = "quick"
 				for i in 4:
 					seed(i); var se := FbCareer.new_season(i, SaveGame.data.last.me); FbCareer.d().season = se
 					for m in 4:

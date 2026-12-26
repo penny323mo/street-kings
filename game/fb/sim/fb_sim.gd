@@ -17,6 +17,7 @@ var clock := 180.0                           # seconds left
 var golden := false
 var target := 5
 var free := false                            # practice: no clock, no opponents needed
+var draw_to := -1                            # a match taken over half way (CR-083): the team that has it when time is up and they are level; -1 golden goal as always
 var score := [0, 0]
 var players: Array[FbPlayer] = []
 var n := 3                                   # per team
@@ -48,7 +49,7 @@ func setup(home: Array, away: Array, seed_: int, opts := {}) -> void:
 	rng.seed = seed_; n = home.size(); players.clear()
 	for i in home.size() + away.size():
 		var p := FbPlayer.new(); p.setup(i, 0 if i < home.size() else 1, home[i] if i < home.size() else away[i - home.size()]); players.append(p)
-	clock = opts.get("time", 180.0); target = opts.get("target", 5); free = opts.get("free", false); human_id = opts.get("human", -1)
+	clock = opts.get("time", 180.0); target = opts.get("target", 5); free = opts.get("free", false); human_id = opts.get("human", -1); score = (opts.get("score", [0, 0]) as Array).duplicate(); draw_to = opts.get("draw", -1); golden = opts.get("golden", false)
 	starts = opts.get("first", rng.randi() % 2 if away.size() > 0 else 0); _line_up()
 
 func emit(type: String, id := -1, more := {}) -> void: var e := {"type": type, "id": id, "tick": tick}; e.merge(more); events.append(e)
@@ -338,6 +339,7 @@ func _after_goal() -> void:
 func _full_time() -> void:
 	ending = false
 	if score[0] != score[1]: _over("golden" if golden else "goals")
+	elif draw_to >= 0: _over("time")
 	elif not golden: golden = true; clock = GOLD; emit("GOLDEN", -1); starts = rng.randi() % 2; _restart()
 	else: _over("")
 func _restart() -> void: phase = Phase.KICKOFF; phase_t = 0; ending = false; _line_up()
@@ -347,7 +349,7 @@ func _line_up() -> void:
 	owner = -1; last_touch = -1; circle = starts; only = -1; direct = -1; passing = {}; made = {}; shot = {}; facing.clear(); quiet = 0; idle = 0
 	ball.place(Vector2.ZERO); fresh(); _done = tick
 	for p in players:
-		var i := p.id % maxi(n, 1); var s := FbPitch.ahead(p.team); p.finish(); p.next_touch = {}; p.kick = {}; p.charge = 0.0; p.lock = 0; p.aware = 0; p.out = 0; p.slow = 0; p.fooled = 0; p.boost = 0; p.ask.clear(); p.vel = Vector2.ZERO; p.y = 0.0; p.vy = 0.0; p.air = false; p.wv = 0.0; p.touched = -999; p.it.clear()
+		var i := p.id if p.team == 0 else p.id - n; var s := FbPitch.ahead(p.team); p.finish(); p.next_touch = {}; p.kick = {}; p.charge = 0.0; p.lock = 0; p.aware = 0; p.out = 0; p.slow = 0; p.fooled = 0; p.boost = 0; p.ask.clear(); p.vel = Vector2.ZERO; p.y = 0.0; p.vy = 0.0; p.air = false; p.wv = 0.0; p.touched = -999; p.it.clear()
 		var spots: Array = [Vector2(-0.62, 0.10), Vector2(-3.2, 3.6), Vector2(-6.6, -0.9)] if p.team == starts else [Vector2(-3.5, 0.35), Vector2(-5.4, -2.7), Vector2(-7.4, 0.0)]
 		p.pos = Vector2(spots[i % 3].x * s, spots[i % 3].y * s); p.face = FbPitch.yaw(-p.pos); p.look = p.face
 	direct = _kicker().id
@@ -361,6 +363,7 @@ func _over(why: String) -> void:
 	phase = Phase.OVER; phase_t = 0; over_reason = why
 	var shots := [0, 0]; for p in players: shots[p.team] += p.stats.on_target; p.charge = 0.0; p.kick = {}
 	if score[0] != score[1]: winner = 0 if score[0] > score[1] else 1
+	elif draw_to >= 0: winner = draw_to
 	elif shots[0] != shots[1]: winner = 0 if shots[0] > shots[1] else 1; over_reason = "shots"          # level after the golden goal: the side that made the keeperless goal work more often
 	elif absi(kept[0] - kept[1]) > 60: winner = 0 if kept[0] > kept[1] else 1; over_reason = "possession"
 	else: winner = rng.randi() % 2; over_reason = "draw_lot"
