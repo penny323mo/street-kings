@@ -165,13 +165,54 @@ func _once() -> void:
 	await make(Journey.fresh("lok"))
 	var L := e.find_children("*", "GeometryInstance3D", true, false); var wide := L.filter(func(n: GeometryInstance3D) -> bool: return n.extra_cull_margin > 1000.0).size(); ok(wide == L.size(), "%d of %d things are drawn in the first picture" % [wide, L.size()])
 	RenderingServer.frame_post_draw.emit(); await frames(1); var left := L.filter(func(n: Variant) -> bool: return is_instance_valid(n)); wide = left.filter(func(n: Variant) -> bool: return n.extra_cull_margin > 0.0).size(); ok(left.size() > 40 and wide == 0, "%d things are still drawn wherever he looks, after the first picture" % wide)
+## What the tales speak of is there. The boat goes round in the water, bow first, between the spray and the rim; of the two shirts one is wet: darker than the piece of cloth it hangs in place of, most of all at the hem, and it drips.
+func _tales() -> void:
+	var T: Dictionary = Street.plan_of(where).get("tell", {}); if T.is_empty(): return
+	await make(Journey.fresh("lok")); var t: TaleProps = e.scene.tales; ok(t != null, "nothing of the tales is there"); if t == null: return
+	if T.has("boat"):
+		var m := Vector2(T.boat[0], T.boat[1]); var b := t.boat.mesh.get_aabb(); var near := 9.0; var far := 0.0; var slow := 9.0; var fast := 0.0; var bow := 1.0; var deep := 9.0; var L: Array = e.street.plan.look.boat_2; var seen_ := 0; var n := 0; var was := t.boat.position
+		e._stand(Vector2(L[0], L[1]), 1.5, 1.5); go(0.2); for s: Dictionary in Journey.stories(): if s.id == "boat_2": e.look(s)
+		go(1.5); was = t.boat.transform.origin
+		for i in 60 * 70:
+			t.step(DT); var x := t.boat.transform; var d := (x.origin - was) * 60.0; was = x.origin; deep = minf(deep, x.origin.y - float(T.boat[3])); slow = minf(slow, Vector2(d.x, d.z).length()); fast = maxf(fast, Vector2(d.x, d.z).length()); if i > 0: bow = minf(bow, Vector2(d.x, d.z).normalized().dot(Vector2(x.basis.z.x, x.basis.z.z).normalized()))
+			for k in 8: var c := x * b.get_endpoint(k); var r := Vector2(c.x, c.z).distance_to(m); near = minf(near, r); far = maxf(far, r)
+			if i % 10 == 0: n += 1; var s := e.view.cam.unproject_position(x.origin + Vector3(0, 0.15, 0)); seen_ += int(s.x > 10.0 and s.x < e.over.size.x - 10.0 and s.y > 10.0 and s.y < e._sheet_box(1).position.y)
+		ok(near > 1.66 and far < 2.60, "the boat is between %.2f and %.2f m from the middle: in the spray or in the rim" % [near, far]); ok(slow > 0.1 and fast < 0.45 and bow > 0.85 and absf(deep) < 0.05, "it drifts at %.2f to %.2f m/s, bow %.2f, %.3f m off the water" % [slow, fast, bow, deep]); ok(seen_ > n * 9 / 10, "from the spot of the tale the boat is in the picture %d of %d times" % [seen_, n]); e.close_sheet()
+		# whenever he asks, a moment later it is there to be seen: not behind the fountain, not behind himself
+		var hid := []
+		for k in 12:
+			e._stand(Vector2(L[0], L[1]), 1.5, 1.5); go(0.3); t.t = TAU * k / 12.0 * float(T.boat[2]) / TaleProps.LAP; t.step(0.0); for s: Dictionary in Journey.stories(): if s.id == "boat_2": e.look(s)
+			go(1.2)
+			var c := e.view.cam.position; var at := t.boat.position + Vector3(0, 0.2, 0); var h := behind_real(c, at); var s := e.view.cam.unproject_position(at); var me := e.me().pos; var near_ := Geometry2D.get_closest_point_to_segment(me, Vector2(c.x, c.z), Vector2(at.x, at.z)); var u := near_.distance_to(Vector2(c.x, c.z)) / Vector2(at.x - c.x, at.z - c.z).length()
+			if h or s.y > e._sheet_box(1).position.y or s.x < 10.0 or s.x > e.over.size.x - 10.0 or near_.distance_to(me) < 0.24 and lerpf(c.y, at.y, u) < 1.85: hid.append([k, "fountain" if h else "him or the card"])
+			e.close_sheet()
+		ok(hid.size() <= 2, "when he looks for the boat it is hidden at %d of 12 moments of its round: %s" % [hid.size(), hid])
+	if T.has("shirts"):
+		var top := {}; var hem := {}; var low := {}
+		for c in e.stage.get_children():
+			if not c is MeshInstance3D or c.material_override != e.stage.live_mat: continue
+			var a := (c.mesh as Mesh).surface_get_arrays(0); var V: PackedVector3Array = a[Mesh.ARRAY_VERTEX]; var U: PackedVector2Array = a[Mesh.ARRAY_TEX_UV]; var C: PackedColorArray = a[Mesh.ARRAY_COLOR]
+			for i in V.size():
+				if U[i].y < 1.995 or U[i].y > 2.995: continue
+				for j in T.shirts.size(): var q: Array = T.shirts[j]; if absf(V[i].x - (q[0] + q[1]) * 0.5) < 0.33 and absf(V[i].z - q[2]) < 0.05: low[j] = minf(low.get(j, 9.0), V[i].y); var l := C[i].get_luminance(); var to: Dictionary = top if V[i].y > 2.05 else hem; if V[i].y > 2.05 or V[i].y < 1.6: to[j] = to.get(j, []) + [l]
+		var mean := func(L: Array) -> float: return L.reduce(func(x: float, y: float) -> float: return x + y, 0.0) / maxf(L.size(), 1.0)
+		for j in T.shirts.size(): var wet: bool = T.shirts[j][3] == 1; var share: float = mean.call(hem.get(j, [])) / maxf(mean.call(top.get(j, [])), 0.01); ok(low.get(j, 9.0) < 1.6 and (share < 0.80 if wet else share > 0.9), "shirt %d: hem at %.2f m, %.2f as light as its shoulders" % [j, low.get(j, 9.0), share])
+		ok(t.drops != null and t.has_node("Drops"), "nothing drips"); go(0.5); var at: float = t.drops.get_shader_parameter("now"); go(0.5); ok(absf(float(t.drops.get_shader_parameter("now")) - at - 0.5) < 0.05, "the drops stand still")
 ## Is it in the picture, above the card, and does nothing lie before it? Walls, trunks, posts and other people count, wire does not.
+var drawn: TriangleMesh                    # the place as it is drawn, made when it is asked for
+var drawn_of: Explore
+func behind_real(from: Vector3, to: Vector3) -> bool:
+	if drawn_of != e: drawn = TriangleMesh.new(); drawn.create_from_faces(Cover.faces(e)); drawn_of = e
+	return not drawn.intersect_segment(from, to).is_empty()
 func seen(at: Vector3, whose: Array) -> String:
 	var c := e.view.cam; if c.is_position_behind(at): return "behind the camera"
 	var s := c.unproject_position(at); if s.x < 24.0 or s.x > e.over.size.x - 24.0 or s.y < 12.0 or s.y > e._sheet_box(1).position.y: return "at %s, outside the picture" % s.round()
 	var o := c.position; if e.street.between(o, at) and e.street.sight(o, at, 0.0) < 0.98: return "behind a wall"
 	for q: Array in e.street.rnd:
 		var m := Vector2(q[0], q[1]); if whose.any(func(w: Vector2) -> bool: return w.distance_to(m) < 0.2): continue
+		var own := m.distance_to(Vector2(at.x, at.z)); if own > 0.5 and own < q[2]:          # it lies in this one, like the boat in the fountain: no drum of stone, so what is drawn there decides
+			if behind_real(o, at): return "behind a part of %s" % [q]
+			continue
 		var n := Geometry2D.get_closest_point_to_segment(m, Vector2(o.x, o.z), Vector2(at.x, at.z)); var t := n.distance_to(Vector2(o.x, o.z)) / maxf(Vector2(at.x - o.x, at.z - o.z).length(), 0.01); if n.distance_to(m) < q[2] * 0.8 and lerpf(o.y, at.y, t) < q[3] and t < 0.97 and t * o.distance_to(at) > 1.5: return "behind %s" % [q]
 	return ""
 ## Places from which he can talk to somebody, all round him.
@@ -214,7 +255,7 @@ func _all() -> void:
 	for id: String in Street.grounds():
 		if not only.is_empty() and not id in only: continue
 		where = id; ok(Places.has(id) and Places.has_street(id), "the map does not know that one can walk there"); if OS.has_environment("PART"): await call("_" + OS.get_environment("PART")); continue          # one part alone, and SEED for other ways through it, while one works at it
-		await _table(); await _plan(); await _walk(); await _again(); await _ask(); await _talk(); await _once(); await _lens(); await _ball(); print("%s: %d checks, %d failed so far" % [id, good + bad, bad])
+		await _table(); await _plan(); await _walk(); await _again(); await _ask(); await _talk(); await _tales(); await _once(); await _lens(); await _ball(); print("%s: %d checks, %d failed so far" % [id, good + bad, bad])
 	if only.is_empty() or "tapseac" in only: where = "tapseac"; await _lens(); await _talk()          # the rest of Tap Seac has world_street and world_walk
 	where = ""; if only.is_empty() and not OS.has_environment("PART"): ok(covered > 100, "only %d pictures in which anything would have covered him: these ways say nothing about it" % covered)
 	ok(Wx.missing.is_empty(), "no text for %s" % [Wx.missing.keys()]); print("world_grounds: %d checks, %d failed" % [good + bad, bad]); quit(1 if bad else 0)

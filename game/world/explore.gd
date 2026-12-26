@@ -305,11 +305,12 @@ func talk(k: String) -> void:
 	view.talk_yaw = _best_yaw([scene.locals[k].p]); words = Wx.s(id); scene.says = k; scene.says_t = clampf(words.length() * Folk.MOUTH * (0.35 if Tx.en() else 1.0), 0.8, 3.6); Wx.ping("ui", 0.5); _sheet([[Wx.s("street.bye"), "", Kit.TEAL.darkened(0.18), close_sheet]])
 var gained := 0                            # reputation what was just said has brought
 ## Where the tale sends him to see for himself: at, where he stands, and to, what he looks at.
-func spot(id: String) -> Dictionary: var a: Array = street.plan.look[id]; return {"at": Vector2(a[0], a[1]), "to": Vector3(a[2], a[4], a[3])}
+func spot(id: String) -> Dictionary: var a: Array = street.plan.look[id]; var g := scene as GroundScene; var to := g.tales.now(id) if g != null and g.tales != null else Vector3.INF; return {"at": Vector2(a[0], a[1]), "to": to if to != Vector3.INF else Vector3(a[2], a[4], a[3])}
 var target := Vector3.ZERO
+var eyed := ""                             # the tale that sent him to look
 func look(s: Dictionary) -> void:
 	if sheet != null: return
-	target = spot(s.id).to; talking = "look"; gained = Journey.told(d, s.id); words = Wx.s("story." + s.id); view.talk_yaw = _best_yaw([Vector2(target.x, target.z)], 2); Wx.ping("ui", 0.5); _sheet([[Wx.s("street.bye"), "", Kit.TEAL.darkened(0.18), close_sheet]])
+	eyed = s.id; target = spot(eyed).to; talking = "look"; gained = Journey.told(d, s.id); words = Wx.s("story." + s.id); view.talk_yaw = _best_yaw([Vector2(target.x, target.z)], 2); Wx.ping("ui", 0.5); _sheet([[Wx.s("street.bye"), "", Kit.TEAL.darkened(0.18), close_sheet]])
 var words := ""                            # what he says
 func _sheet(L: Array) -> void:
 	pad.let_go(); touch.let_go(); sheet = Control.new(); sheet.mouse_filter = Control.MOUSE_FILTER_IGNORE; ui.add_child(sheet); sheet.size = over.size; sheet.draw.connect(_draw_sheet); var box := _sheet_box(L.size()); var w := (box.size.x - 40.0 - 12.0 * (L.size() - 1)) / L.size(); var i := 0; sheet.set_meta("list", L)
@@ -386,7 +387,9 @@ func _process(dt: float) -> void:
 	var j := Vector2(Input.get_joy_axis(0, JOY_AXIS_RIGHT_X), Input.get_joy_axis(0, JOY_AXIS_RIGHT_Y)); var t := Vector2(float(_key(KEY_E)) - float(_key(KEY_Q)), 0.0); if j.length() > 0.2 and not with_ball: t += j * Vector2(1.0, 0.6)
 	if t != Vector2.ZERO: view.turn(t * dt * 2.6)
 	pad.visible = sheet == null; over.queue_redraw(); if sheet != null: sheet.queue_redraw()
-func _other_eyes() -> Vector3: var q: Vector2 = _mate() if talking != "" else _nearest().men[0].p.pos; return Vector3(q.x, target.y if talking == "look" else float(scene.locals[talking].eye) if scene.locals.has(talking) else 1.5, q.y)
+func _other_eyes() -> Vector3:
+	if talking == "look": return spot(eyed).to          # what drifts by he follows with his eyes
+	var q: Vector2 = _mate() if talking != "" else _nearest().men[0].p.pos; return Vector3(q.x, target.y if talking == "look" else float(scene.locals[talking].eye) if scene.locals.has(talking) else 1.5, q.y)
 func _done() -> void: get_viewport().set_input_as_handled()
 func _input(e: InputEvent) -> void:
 	if e is InputEventKey:
