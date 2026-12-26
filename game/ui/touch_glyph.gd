@@ -42,7 +42,9 @@ static func draw(c: CanvasItem, k: String, o: Vector2, r: float, col: Color, bac
 		"sprint": for i in 3: var x := -0.95 + 0.62 * i; Glyph.path(c, o, r, [Vector2(x, -0.68), Vector2(x + 0.56, 0.0), Vector2(x, 0.68)], 0.24, col)
 		"screen", "set", "shield", "box":
 			if k == "shield" and foot: _man(c, o, r, -0.28, 0.92, col); _ball(c, o, r, 0.66, 0.55, 0.36, col, back, true)
-			elif k == "box": _man(c, o, r, 0.0, 0.85, col); for x: float in [-1.0, 1.0]: Glyph.path(c, o, r, [Vector2(x * 0.78, -0.55), Vector2(x, -0.55), Vector2(x, 0.62), Vector2(x * 0.78, 0.62)], 0.15, col)
+			elif k == "box":
+				_man(c, o, r, 0.0, 0.85, col)
+				for x: float in [-1.0, 1.0]: Glyph.path(c, o, r, [Vector2(x * 0.78, -0.55), Vector2(x, -0.55), Vector2(x, 0.62), Vector2(x * 0.78, 0.62)], 0.15, col)
 			else: _man(c, o, r, -0.42, 0.88, col); Ink.box(c, Rect2(_p(o, r, 0.52, -0.92), Vector2(0.34, 1.72) * r), col)
 		"call": _hand(c, o, r, 0.0, 0.0, 1.0, col)
 		"block", "tip": _hand(c, o, r, -0.20, 0.16, 0.92, col); _ball(c, o, r, 0.52, -0.58, 0.40, col, back, foot)
