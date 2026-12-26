@@ -334,7 +334,16 @@ func _weigh(m: MatchSim, p: PlayerSim, face: float, dt: float, has: bool) -> voi
 func _fk(pos: Vector3, face: float) -> void:
 	var t := tip; tip *= 1.0 - 0.7 * pw; super(pos, face); tip = t
 func _body(m: MatchSim, p: PlayerSim, pos: Vector3, face: float, gaze: Vector3, dt: float, has: bool) -> void:
-	super(m, p, pos, face, gaze, dt, has)
+	super(m, p, pos, face, gaze, dt, has); _shape(dt); _recoil(p, face, dt)
+## He is hit (CR-086): the ball on his body, or a man who takes the ball off him. The chest goes with the blow at once and comes back; the feet stay where they are.
+var blow := Vector3.ZERO                     # where it pushes him, on the floor, m/s of the world; its length is the angle, rad
+var blow_t := 9.0
+func hit(d: Vector3, angle: float) -> void: d.y = 0.0; if d.length() > 0.01: blow = d.normalized() * angle; blow_t = 0.0
+func _recoil(p: PlayerSim, face: float, dt: float) -> void:
+	blow_t += dt; if blow_t > 0.9 or p.act == Act.FALL: return
+	var a := blow.length() * smoothstep(0.0, 0.09, blow_t) * exp(-6.5 * maxf(blow_t - 0.09, 0.0)); var ax := Vector3.UP.cross(blow.normalized()).rotated(Vector3.UP, -face); var b := pose[0].inverse() * Quaternion(ax, a * 0.5) * pose[0]; pose[1] = b * pose[1]; b = pose[0] * pose[1]; pose[2] = b.inverse() * Quaternion(ax, a * 0.5) * b * pose[2]
+	if hail <= 0.0: for k in 2: _arm(k, 1.15, 0.30, 0.55, 0.0, clampf(a * 1.5, 0.0, 0.8))          # the arms fly out
+func _shape(dt: float) -> void:          # what football does with the body
 	_over_run(mb, mw); var h_ := both_hands; both_hands = false; _over_run(cb, cw); both_hands = h_; _wave(); _plan_pose(dt); if pw <= 0.0: return
 	var s := plan.side; var pel := _tpr(-s * bv[0], bv[1], -s * bv[2]); var che := _tpr(-s * bv[6], bv[7], -s * bv[8])
 	pose[0] = pose[0].slerp(pel, pw); var sp := pose[1] * pose[2]; var to := sp.slerp(pose[0].inverse() * che, pw); var half := Quaternion.IDENTITY.slerp(to, 0.5); pose[1] = pose[1].slerp(half, pw); pose[2] = pose[1].inverse() * to
