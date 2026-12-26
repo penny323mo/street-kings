@@ -13,7 +13,8 @@ func _go() -> void:
 	SaveGame.path = "user://test_last_seconds_%d.json" % OS.get_process_id(); SaveGame.data = SaveGame.DEFAULTS.duplicate(true)
 	if "rate" in OS.get_cmdline_user_args(): _rate()
 	elif "clock" in OS.get_cmdline_user_args(): _clock(arg("lv", 2))
-	else: _as_before(); _begin(); _stars(); _saves(); await _pages()
+	elif "called" in OS.get_cmdline_user_args(): _called()
+	else: _as_before(); _called(); _begin(); _stars(); _saves(); await _pages()
 	for x: String in ["", ".bak", ".bak2", ".tmp", ".damaged"]: if FileAccess.file_exists(SaveGame.path + x): DirAccess.remove_absolute(ProjectSettings.globalize_path(SaveGame.path + x))
 	print("last_seconds: %d checks, %d failed" % [n, bad]); quit(int(bad > 0))
 
@@ -46,6 +47,22 @@ func _clock(lv: int) -> void:
 		N *= 2; var e := close(lv, 1, 10.0, N); var f := close(lv, 1, 10.0, N, [0]); var g := close(lv, 1, 10.0, N, [0, 1])
 		ok(e.won >= f.won, "A3 level %d, one ahead with the ball: who knows the time wins no less often than who does not, against the same opponents" % lv, "%d and %d of %d, %d and %d overtimes (when nobody knew: %d, %d)" % [e.won, f.won, N, e.over, f.over, g.won, g.over])
 
+## One ahead, five and a half seconds left (all three levels have noticed), a team-mate has the ball, nobody is near him and I stand free: when I call for it I get it, when I do not he keeps it.
+func _called() -> void:
+	for lv: int in [1, 2, 4]:
+		var got := [0, 0]
+		for i in 40:
+			var w := teams(i / 2); var r := start(w[0], w[1], [lv, lv, lv, lv, lv, lv], 7400 + i / 2, {"score": [15, 14], "first": 0, "human": 0}, RuleSet.make("street", {"time": 30.0})); var m := r.sim; var t := 0; var sent := [false]
+			while (m.bstate == MatchSim.B.DEAD or m.phase != MatchSim.Phase.LIVE) and t < 600: r.tick(); t += 1
+			var at := [Vector2(3.4, 6.6), Vector2(-3.2, 6.4), Vector2(-6.4, 3.2), Vector2(2.0, 3.4), Vector2(-1.7, 3.2), Vector2(-4.6, 2.3)]
+			for k in 6: var p := m.players[k]; p.pos = at[k]; p.was = at[k]; p.vel = Vector2.ZERO; p.act = PlayerSim.Act.NONE; p.face = Court.yaw(-p.pos)
+			BallPlay.give(m, m.players[1]); m.ball.pos = BallPlay.hold_point(m.players[1]); m.cleared = true; m.clock = 5.5; m.shot_clock = 12.0
+			r.happened.connect(func(e: Dictionary) -> void: if e.type == "PASS" and e.who == 1 and e.to == 0: sent[0] = true)
+			for k in 80:
+				if i % 2: m.players[0].calling = maxi(m.players[0].calling, 2)
+				r.tick()
+			got[i % 2] += int(sent[0]); r.free()
+		ok(got[1] >= 16 and got[1] > got[0], "A12 level %d, one ahead: who calls for the ball gets it" % lv, "%d of 20 (without a call %d)" % [got[1], got[0]])
 ## Every place and the ball at every tick for as long as more than twelve seconds are left, taken from the version before (1.1.0-alpha.20).
 const BEFORE := [1877728407, 3295303832, 1857300719, 4164007936, 2189536957]
 func _as_before() -> void:

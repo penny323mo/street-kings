@@ -83,6 +83,8 @@ static func _keep(ai: AIDirector, m: MatchSim, q: AIDirector.Mind, p: PlayerSim,
 	if p.pos.length() < 2.2 and room > 1.8 and not p.busy(): _shoot_plan(ai, m, q); return          # nobody there at all: two more points
 	if m.tick >= q.next or q.plan.k != "keep":
 		q.next = m.tick + int(q.L.think); q.plan = {"k": "keep"}; var best := -1e9
+		if m.human_id >= 0 and m.human_id != p.id and not p.busy():          # the player calls for the ball: he gets it, if it can get there
+			var me := m.players[m.human_id]; if me.team == p.team and me.calling > 0 and ai.pass_safety(m, p, me) > 0.6: q.plan = {"k": "pass", "to": me.id, "kind": 0, "t0": m.tick}; return
 		if room < (1.7 if m.bstate == B.DRIBBLE else 2.4) and not p.busy():
 			var to := -1; var good := 0.85
 			for t in m.mates(p): var safe := ai.pass_safety(m, p, t); if safe > good and ai.open_dist(m, t) > room + 0.6: good = safe; to = t.id
