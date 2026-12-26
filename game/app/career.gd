@@ -112,6 +112,9 @@ static func world_lines(cfg: Dictionary, w: Dictionary) -> Array:
 	return out
 
 # ---------------------------------------------------------------- hold the court
+## The next team after so many wins in a row: how clever it is, and from when its abilities rise.
+static func hold_level(won: int) -> int: return mini(4, won / 2 + (1 if won > 0 else 0))
+static func hold_boost(won: int) -> int: return maxi(0, won - 7)
 static func new_run(me: String, mates: Array) -> Dictionary: return {"streak": 0, "me": me, "mates": mates, "cards": [], "seed": randi()}
 static func run_match(r: Dictionary) -> Dictionary:
 	var rng := RandomNumberGenerator.new(); rng.seed = int(r.seed) + int(r.streak) * 977
@@ -119,8 +122,8 @@ static func run_match(r: Dictionary) -> Dictionary:
 	for x in Roster.LIST: if not x.id in home: away.append(x.id)
 	if away.size() > home.size() and r.me == MyPlayer.ID: away.erase(MyPlayer.look())          # not against a twin
 	while away.size() > home.size(): away.remove_at(rng.randi() % away.size())
-	var lv := mini(4, int(r.streak) / 2 + (1 if r.streak > 0 else 0)); var open: Array = COURT_NEED.keys().filter(court_open).filter(Packs.has)          # nobody waits for a court between two matches of a run
-	return {"kind": "htc", "run": r, "home": home, "away": away, "level": lv, "mate_level": 3, "boost": maxi(0, int(r.streak) - 7), "rules": RuleSet.make("hold"), "court": open[rng.randi() % open.size()]}
+	var lv := hold_level(int(r.streak)); var open: Array = COURT_NEED.keys().filter(court_open).filter(Packs.has)          # nobody waits for a court between two matches of a run
+	return {"kind": "htc", "run": r, "home": home, "away": away, "level": lv, "mate_level": 3, "boost": hold_boost(int(r.streak)), "rules": RuleSet.make("hold"), "court": open[rng.randi() % open.size()]}
 ## Up to three cards, each with its title t and description d.
 static func offer(r: Dictionary) -> Array:
 	var rng := RandomNumberGenerator.new(); rng.seed = int(r.seed) + int(r.streak) * 31; var l := CARDS.filter(func(c: Dictionary) -> bool: return not c.id in r.cards); var o := []

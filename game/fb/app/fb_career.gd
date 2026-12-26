@@ -13,7 +13,7 @@ const FEATS := [
 	{"id": "hat", "k": "goals", "n": 3}, {"id": "ast3", "k": "assists", "n": 3}, {"id": "meg", "k": "nutmegs", "n": 1}, {"id": "drb5", "k": "dribbles", "n": 5},
 	{"id": "tkl4", "k": "tackles", "n": 4}, {"id": "cut3", "k": "interceptions", "n": 3}, {"id": "blk3", "k": "blocks", "n": 3}, {"id": "pass10", "k": "completed", "n": 10},
 	{"id": "clean", "k": "clean", "n": 1}, {"id": "lead3", "k": "lead", "n": 3}, {"id": "lv4", "k": "level", "n": 4}, {"id": "champ", "k": "champ", "n": 1}]
-const FRESH := {"totals": TOTALS, "chars": {}, "league": {}, "feats": {}, "season": {}, "past": [], "drill": {}, "best": {}, "duel": {}, "called": {}, "told": {}, "setup": {"time": 1, "goal": 1, "pitch": 0}}
+const FRESH := {"totals": TOTALS, "chars": {}, "league": {}, "feats": {}, "season": {}, "past": [], "drill": {}, "best": {}, "duel": {}, "called": {}, "told": {}, "mates": [], "setup": {"time": 1, "goal": 1, "pitch": 0}}
 
 static func d() -> Dictionary:
 	if not SaveGame.data.fb.has("totals"): SaveGame.data.fb = FRESH.duplicate(true)          # nobody has played football here yet
@@ -129,6 +129,7 @@ static func mend(raw: Variant, who: Array) -> Dictionary:
 	var g: Dictionary = raw if raw is Dictionary else {}; var r := FRESH.duplicate(true)
 	if g.get("totals") is Dictionary: for k: String in TOTALS: if SaveGame._in(g.totals.get(k), 0, 1e9): r.totals[k] = int(g.totals[k])
 	if g.get("setup") is Dictionary: for k: String in r.setup: if SaveGame._in(g.setup.get(k), 0, 3): r.setup[k] = int(g.setup[k])
+	if g.get("mates") is Array: for m: Variant in g.mates: if m is String and r.mates.size() < 2 and not m in r.mates and Roster.LIST.any(func(c: Dictionary) -> bool: return c.id == m): r.mates.append(m)
 	if g.get("league") is Dictionary: r.league = SaveGame._known(g.league, func(k: String) -> bool: return k.is_valid_int() and str(int(k)) == k and int(k) in range(DISTRICTS.size()), 0, 3)
 	if g.get("feats") is Dictionary: r.feats = SaveGame._known(g.feats, func(k: String) -> bool: return FEATS.any(func(f: Dictionary) -> bool: return f.id == k), 1, 1)
 	if g.get("chars") is Dictionary:

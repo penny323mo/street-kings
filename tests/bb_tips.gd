@@ -1,5 +1,5 @@
 extends SceneTree
-## CR-102: what the basketball buttons do, told one at a time. godot --headless --path game -s ../tests/bb_tips.gd
+## CR-102: what the basketball buttons do, told one at a time; CR-104: the words over heads. godot --headless --path game -s ../tests/bb_tips.gd
 var done := 0
 var fails := 0
 func ok(c: bool, what: String, more := "") -> void:
@@ -30,6 +30,10 @@ func _go() -> void:
 	main.start_match(cfg); await frames(5); ok(main.tips != null and main.hud.tip == "", "a match has lessons, and no long line at the start"); var seen := {}
 	for i in 1500: await physics_frame; if not main.tips.now.is_empty(): seen[main.tips.now.id] = true
 	ok(not seen.is_empty() and seen.size() <= 5, "who only stands there is told something, and not everything at once", str(seen.keys())); ok(not SaveGame.data.told.is_empty(), "and the book remembers it", str(SaveGame.data.told))
+	# the words over heads (CR-104)
+	main.hud.tags.clear(); main.hud._on({"type": "REJECTED", "who": 0, "why": "NO_DRIBBLE"}); main.hud._tag(1, Tx.s("tag_.call"), Kit.MIST, 1.7); main.hud._tag(2, Tx.s("tag_.screen"), Kit.MIST, 1.7); for i in 3: main.view.chars[i].position = main.view.chars[0].position; await process_frame; await process_frame
+	var r_: Array = main.hud.said.duplicate(); ok(r_.size() == 3 and not r_[0].intersects(r_[1]) and not r_[0].intersects(r_[2]) and not r_[1].intersects(r_[2]), "three men in one place: no word covers another", str(r_))
+	main.hud.tags.clear(); main.hud._on({"type": "REJECTED", "who": 0, "why": "CLEAR"}); ok(main.hud.tags[0].d >= 1.6 and main.hud.tags[0].col != Kit.GREY, "what to do now stays long enough to be read"); main.hud._process(0.5); main.hud._on({"type": "REJECTED", "who": 0, "why": "CLEAR"}); ok(main.hud.tags.size() == 1 and main.hud.tags[0].t > 0.0, "said again it does not jump up once more"); main.hud.tags.clear()
 	var over := ""; main.set_physics_process(false); main.run.process_mode = Node.PROCESS_MODE_DISABLED; main.input.set_process(false)
 	for sz: Vector2i in [Vector2i(844, 390), Vector2i(1280, 720), Vector2i(1024, 768)]:
 		root.size = sz; await frames(2)

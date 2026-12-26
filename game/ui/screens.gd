@@ -100,35 +100,28 @@ func _s_setup() -> void:
 	var L: Dictionary = SaveGame.data.last; var a := area(); head(Tx.s("menu.quick")); var d := Roster.by_id(L.me)
 	char_view = CharView.new(Vector2(360, 560)); add(char_view, Vector2(a.position.x + 6, size.y - 580)); char_view.size = Vector2(360, 560); char_view.show_char(L.me)
 	var x := a.position.x + 370
-	var ppl := people(); var cols := 3 if ppl.size() < 7 else 4; var cw := (516.0 if cols == 3 else clampf(a.end.x - 324.0 - x, 516.0, 688.0)) / cols
+	var rw := clampf(a.end.x - x - 540.0, 290.0, 620.0); var rx := a.end.x - rw          # the choices at the right; the faces have what is left
+	var ppl := people(); var cols := 3 if ppl.size() < 7 else 4; var cw := minf(rx - x - 8.0, 516.0 if cols == 3 else 688.0) / cols; var thin := cw < 162.0
 	for i in ppl.size():
-		var c: Dictionary = ppl[i]; var b := btn(Roster.title(c.id), Vector2(x + (i % cols) * cw, a.position.y + 74 + (i / cols) * 66), func() -> void: L.me = c.id; go("setup"), Vector2(cw - 6, 58), c.pos + " " + Tx.s("meters", ["%.2f" % c.height])); b.fsize = 21; b.face = c.id; b.on = c.id == L.me; if b.on: first = b
+		var c: Dictionary = ppl[i]; var b := btn(Roster.title(c.id), Vector2(x + (i % cols) * cw, a.position.y + 74 + (i / cols) * 66), func() -> void: L.me = c.id; go("setup"), Vector2(cw - 8, 54) if thin else Vector2(cw - 6, 58), "" if thin else c.pos + " " + Tx.s("meters", ["%.2f" % c.height])); b.fsize = 21; b.face = c.id; b.on = c.id == L.me; if b.on: first = b
 	var y := a.position.y + 220; lab(Roster.title(d.id) + Tx.s("gap") + "#%d" % d.num, Vector2(x, y), 30, Kit.GOLD, Kit.bold); lab(Roster.tag(d.id), Vector2(x, y + 42), 19)
-	var rt := ["speed", "handle", "passing", "mid", "three", "layup", "dunk", "defense", "block", "rebound"].map(func(k: String) -> Array: return [Tx.s("rate." + k), d[k]]); var bx := 48.0
-	for r: Array in rt: bx = maxf(bx, Kit.width(r[0], 18, Kit.body) + 8.0)
-	var bw := 198.0 - bx
-	var bars := Control.new(); bars.mouse_filter = MOUSE_FILTER_IGNORE; add(bars, Vector2(x, y + 82)); bars.draw.connect(func() -> void:
-		for i in rt.size():
-			var p := Vector2((i % 2) * 258, (i / 2) * 32); Kit.text(bars, rt[i][0], p + Vector2(0, 12), 18, Kit.MIST, Kit.body, 0); Kit.panel(bars, Rect2(p + Vector2(bx, 5), Vector2(bw, 13)), Color(1, 1, 1, 0.14), 0.5); Kit.panel(bars, Rect2(p + Vector2(bx, 5), Vector2(bw * rt[i][1] / 100.0, 13)), Kit.TEAL if rt[i][1] < 80 else Kit.ORANGE, 0.5); Kit.text(bars, str(rt[i][1]), p + Vector2(206, 12), 21, Color.WHITE, Kit.num, 0))
-	var rx := maxf(x + 540, a.end.x - 300); var ry := a.position.y + 74
-	for m: int in [3, 2, 1]: var b := btn(Tx.s("versus", [m]), Vector2(rx, ry), func() -> void: L.mode = m; go("setup"), Vector2(290, 58), Tx.s("mode." + str(m))); b.on = L.mode == m; b.fsize = 22; ry += 66
-	ry += 8; pick(Tx.s("level"), rx, ry, Tx.row("level.", range(LEVELS)), SaveGame.data.settings.level, func(i: int) -> void: SaveGame.data.settings.level = i); ry += 60
-	ry -= 6; var tm := RuleSet.TIMES; pick(Tx.s("setup.time"), rx, ry, tm.map(func(t: int) -> String: return Tx.s("minutes", [t / 60])), maxi(tm.find(int(L.time)), 0), func(i: int) -> void: L.time = tm[i]); ry += 60
-	var tg := RuleSet.TARGETS; pick(Tx.s("setup.target"), rx, ry, tg.map(func(t: int) -> String: return Tx.s("setup.target_n", [t])), maxi(tg.find(int(L.target)), 0), func(i: int) -> void: L.target = tg[i]); ry += 60
-	pick(Tx.s("setup.ratings"), rx, ry, [Tx.s("setup.trained"), Tx.s("setup.standard")], int(L.std), func(i: int) -> void: L.std = i == 1); ry += 60
+	_bars(["speed", "handle", "passing", "mid", "three", "layup", "dunk", "defense", "block", "rebound"].map(func(k: String) -> Array: return [Tx.s("rate." + k), d[k]]), Vector2(x, y + 82))
+	var ry := a.position.y + 74; var three := rw > 460.0          # a telephone is wide enough to show every choice (CR-103)
+	for m: int in [3, 2, 1]:
+		var b := btn(Tx.s("versus", [m]), Vector2(rx + ((3 - m) * rw / 3.0 if three else 0.0), ry), func() -> void: L.mode = m; go("setup"), Vector2(rw / 3.0 - 6.0 if three else rw, 58), "" if three else Tx.s("mode." + str(m))); b.on = L.mode == m; b.fsize = 24 if three else 22; if not three: ry += 66
+	if three: ry += 62; lab(Tx.s("mode." + str(int(L.mode))), Vector2(rx + 4, ry), 18, Color(Kit.MIST, 0.8), Kit.body, rw); ry += 34
+	ry += 8; choose(Tx.s("level"), rx, ry, Tx.row("level.", range(LEVELS)), SaveGame.data.settings.level, func(i: int) -> void: SaveGame.data.settings.level = i, rw); ry += 60
+	ry -= 6; var tm := RuleSet.TIMES; choose(Tx.s("setup.time"), rx, ry, tm.map(func(t: int) -> String: return Tx.s("minutes", [t / 60])), maxi(tm.find(int(L.time)), 0), func(i: int) -> void: L.time = tm[i], rw); ry += 60
+	var tg := RuleSet.TARGETS; choose(Tx.s("setup.target"), rx, ry, tg.map(func(t: int) -> String: return Tx.s("setup.target_n", [t])), maxi(tg.find(int(L.target)), 0), func(i: int) -> void: L.target = tg[i], rw); ry += 60
+	choose(Tx.s("setup.ratings"), rx, ry, [Tx.s("setup.trained"), Tx.s("setup.standard")], int(L.std), func(i: int) -> void: L.std = i == 1, rw); ry += 60
 	var odd := RuleSet.odd(RuleSet.agreed(L)); var nm := RuleSet.name_of(L); lab(Tx.s("house_d.std") if odd.is_empty() else (Tx.s("house_d." + L.house) if odd == ["house." + L.house] else RuleSet.words(odd)), Vector2(x, a.position.y + 638), 18, Kit.GOLD)
-	var lw := 108.0 if Tx.en() else 86.0; lab(Tx.s("setup.house"), Vector2(rx + 4, ry + 10), 20); var rb := btn((Tx.s("agreed." + nm) if nm != "" else (RuleSet.words(odd) if odd.size() == 1 else Tx.s("agreed.own"))) + Tx.s("gap") + "▶", Vector2(rx + lw, ry), func() -> void: go("rules"), Vector2(290 - lw, 50)); rb.fsize = 20
+	var lw := 108.0 if Tx.en() else 86.0; lab(Tx.s("setup.house"), Vector2(rx + 4, ry + 10), 20); var rb := btn((Tx.s("agreed." + nm) if nm != "" else (RuleSet.words(odd) if odd.size() == 1 else Tx.s("agreed.own"))) + Tx.s("gap") + "▶", Vector2(rx + lw, ry), func() -> void: go("rules"), Vector2(rw - lw, 50)); rb.fsize = 20
 	var fy := a.position.y + 474; var shut := Stage.COURTS.keys().filter(func(c: String) -> bool: return not Career.court_open(c))
 	place_card(Stage.COURTS.keys(), L.court, Vector2(x, fy), Vector2(262, 158), func(c: String) -> void: L.court = c, func(c: String) -> String: return Tx.s("court." + c), "" if shut.is_empty() else Tx.s("court.next", [Career.COURT_NEED[shut[0]], Tx.s("court." + shut[0])]), shut)
-	var nw := 88.0 if Tx.en() else 62.0; pick(Tx.s("tactic.off"), x + 270, fy, Tx.row("off.", range(3)), int(L.off), func(k: int) -> void: L.off = k, 250, nw)
+	var nw := 88.0 if Tx.en() else 62.0; choose(Tx.s("tactic.off"), x + 270, fy, Tx.row("off.", range(3)), int(L.off), func(k: int) -> void: L.off = k, 250, nw)
 	if L.mode > 1:
-		var rest: Array = Roster.LIST.map(func(c: Dictionary) -> String: return c.id).filter(func(c: String) -> bool: return c != L.me); var combo: Array = [[]]
-		for p in rest.size():
-			if L.mode == 2: combo.append([rest[p]])
-			else: for q in range(p + 1, rest.size()): combo.append([rest[p], rest[q]])
-		var show := combo.map(func(c: Array) -> String: return Tx.s("setup.auto") if c.is_empty() else Tx.s("team_plus").join(c.map(Roster.title)))
-		pick(Tx.s("setup.mates"), x + 270, fy + 108, show, maxi(combo.find(L.mates), 0), func(k: int) -> void: L.mates = combo[k], 250, nw)
-	pick(Tx.s("tactic.def"), x + 270, fy + 54, Tx.row("def.", range(3)), int(L.def), func(k: int) -> void: L.def = k, 250, nw)
+		var row := MateRow.of(others(L.me), L.mates, L.mode - 1, three, func(k: Array) -> void: main.sound.play("ui_ok", 0.6); L.mates = k); add(row, Vector2(rx, ry + 62) if three else Vector2(x + 270, fy + 108)); row.size = Vector2(rw, 106) if three else Vector2(250, 50)
+	choose(Tx.s("tactic.def"), x + 270, fy + 54, Tx.row("def.", range(3)), int(L.def), func(k: int) -> void: L.def = k, 250, nw)
 	btn(Tx.s("setup.start"), Vector2(a.end.x - 300, a.end.y - 78), quick, Vector2(300, 76), "", Kit.TEAL).fsize = 32
 
 ## The place to play at, as a picture (CR-096). ids: all of them; shut: those that are not open yet; note: what opens the next one.
@@ -140,6 +133,19 @@ func place_card(ids: Array, now: String, at: Vector2, sz: Vector2, cb: Callable,
 		if open.size() < 2: toast(note); return
 		c.i = (c.i + 1) % open.size(); show.call(); cb.call(open[c.i]))
 	show.call(); add(c, at); c.size = sz; return c
+## The bars of what he can do: [name, 0..100], in columns.
+func _bars(rt: Array, at: Vector2, cols := 2, step := 258.0, line := 32.0) -> void:
+	var bx := 48.0
+	for r: Array in rt: bx = maxf(bx, Kit.width(r[0], 18, Kit.body) + 8.0)
+	var bw := step - 60.0 - bx; var c := Control.new(); c.mouse_filter = MOUSE_FILTER_IGNORE; add(c, at)
+	c.draw.connect(func() -> void:
+		for i in rt.size():
+			var p := Vector2((i % cols) * step, (i / cols) * line); Kit.text(c, rt[i][0], p + Vector2(0, 12), 18, Kit.MIST, Kit.body, 0); Kit.panel(c, Rect2(p + Vector2(bx, 5), Vector2(bw, 13)), Color(1, 1, 1, 0.14), 0.5); Kit.panel(c, Rect2(p + Vector2(bx, 5), Vector2(bw * rt[i][1] / 100.0, 13)), Kit.TEAL if rt[i][1] < 80 else Kit.ORANGE, 0.5); Kit.text(c, str(int(rt[i][1])), p + Vector2(step - 52.0, 12), 21, Color.WHITE, Kit.num, 0))
+## A name, then every choice side by side when all of them can be read there; else one after the other.
+func choose(name_: String, x: float, y: float, opts: Array, i: int, cb: Callable, w := 290.0, lw := 0.0, dots: Array = []) -> SlantButton:
+	if lw <= 0.0: lw = 108.0 if Tx.en() else 86.0
+	if opts.any(func(o: String) -> bool: return Kit.width(o, 19) + (14.0 if dots.is_empty() else 38.0) > (w - lw - 11.0) / opts.size()): return pick(name_, x, y, opts, i, cb, w, lw)
+	lab(name_, Vector2(x + 4, y + 11), 20); var r := SetRow.of(SetRow.Kind.PICK, opts, i, func(k: int) -> void: main.sound.play("ui_ok", 0.6); cb.call(k)); r.fsize = 19; r.dots = dots; add(r, Vector2(x + lw, y)); r.size = Vector2(w - lw, 50.0); r.focus_entered.connect(func() -> void: main.sound.play("ui", 0.25)); return r
 ## A one-line chooser: name, then a button that cycles through the options.
 func pick(name_: String, x: float, y: float, opts: Array, i: int, cb: Callable, w := 290.0, lw := 0.0) -> SlantButton:
 	if lw <= 0.0: lw = 108.0 if Tx.en() else 86.0      # room for the name
@@ -148,10 +154,18 @@ func pick(name_: String, x: float, y: float, opts: Array, i: int, cb: Callable, 
 func b_set(st: Dictionary, opts: Array) -> void: st.b.label = opts[st.i] + Tx.s("gap") + "▶"; st.b.queue_redraw()
 
 static func _house(h: String) -> String: return h if h != "" else "std"
+## Who plays in the quick match: the team-mates that were chosen, whoever is missing from the balanced line-up, and against them those who are left.
+func lineup() -> Dictionary:
+	var L: Dictionary = SaveGame.data.last; var t := mates_for(L.me, L.mode); var n := int(L.mode); var all := others(L.me); var got: Array = L.mates.filter(func(m: String) -> bool: return m in all).slice(0, n - 1)
+	if got.is_empty(): return t
+	all.shuffle(); var home: Array = [L.me] + got
+	for m: String in t.home.slice(1) + all: if home.size() < n and not m in home: home.append(m)
+	return {"home": home, "away": all.filter(func(i: String) -> bool: return not i in home).slice(0, n)}
+## Everybody who can play with or against him: not himself, nor the one the own player is made from.
+static func others(me: String) -> Array: var twin := twin_of(me); return Roster.LIST.map(func(c: Dictionary) -> String: return c.id).filter(func(c: String) -> bool: return c != twin)
+static func twin_of(me: String) -> String: return MyPlayer.look() if me == MyPlayer.ID else me
 func quick() -> void:
-	var L: Dictionary = SaveGame.data.last; var t := mates_for(L.me, L.mode); var home: Array = t.home; var away: Array = t.away
-	if L.mates.size() == int(L.mode) - 1 and not L.me in L.mates and L.mode > 1:
-		home = [L.me] + L.mates; away = Roster.LIST.map(func(c: Dictionary) -> String: return c.id).filter(func(i: String) -> bool: return not i in home); away.shuffle(); away = away.slice(0, home.size())
+	var L: Dictionary = SaveGame.data.last; var t := lineup(); var home: Array = t.home; var away: Array = t.away
 	if not Career.court_open(L.court): L.court = "macau"
 	SaveGame.store()
 	main.start_match({"kind": "quick", "home": home, "away": away, "level": SaveGame.data.settings.level, "mate_level": AIDirector.mate(SaveGame.data.settings.level), "rules": RuleSet.agreed(L), "court": L.court})

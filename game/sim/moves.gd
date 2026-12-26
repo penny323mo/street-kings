@@ -408,7 +408,13 @@ static func _air_steer(p: PlayerSim, spot: Vector2, at: int) -> void:
 	p.vel += (want - p.vel).limit_length(11.0 / 60.0)
 	var look := Finish.turn(p, p.info.takeoff, at); p.motor(p.vel, look, 22.0 if p.info.get("st", "") in ["spin", "spin360", "reverse"] else 9.0)
 
+## The high pass he runs for has been cut out or knocked away (CR-110). Still on the floor he plays on; in the air there is nothing left to reach for.
+static func _called_off(m: MatchSim, p: PlayerSim) -> bool:
+	if not p.info.has("oop") or p.info.get("lost", false) or m.owner == p.id or m.bstate == B.PASS and m.passing.get("to", -1) == p.id: return false
+	if p.air: p.info["lost"] = true; return false
+	p.finish(); return true
 static func _layup(m: MatchSim, p: PlayerSim) -> void:
+	if _called_off(m, p): return
 	var q := p.info
 	if p.t < q.takeoff: _approach(p)
 	elif p.t == q.takeoff:
@@ -427,6 +433,7 @@ static func _layup(m: MatchSim, p: PlayerSim) -> void:
 	if p.t > q.takeoff + 4 and not p.air: p.start(Act.LAND)
 
 static func _dunk(m: MatchSim, p: PlayerSim) -> void:
+	if _called_off(m, p): return
 	var q := p.info
 	if p.t < q.takeoff: _approach(p)
 	elif p.t > q.takeoff and p.t < q.slam: _air_steer(p, q.spot, q.slam)

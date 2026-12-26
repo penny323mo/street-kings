@@ -8,7 +8,7 @@ func ok(c: bool, what: String, note := "") -> void:
 	print("%s  %s  %s" % ["PASS" if c else "FAIL", what, note])
 func _init() -> void:
 	var a := OS.get_cmdline_user_args(); var only: String = a[0] if a.size() > 0 else ""
-	for k: String in ["oop", "tip", "hook", "pass", "block", "bull", "under", "lay", "ai"]: if only == "" or only == k: call("_" + k)
+	for k: String in ["oop", "cut", "tip", "hook", "pass", "block", "bull", "under", "lay", "ai"]: if only == "" or only == k: call("_" + k)
 	print("plays: %d checks, %d failed" % [n_ok + n_bad, n_bad]); quit(1 if n_bad else 0)
 
 static func stage(home: Array, away: Array, at: Array, sd: int) -> MatchSim:
@@ -38,6 +38,27 @@ func _try_oop(by: String, to: String, near: float, sd: int) -> Dictionary:
 			if e.type in ["CHECK", "OUT", "FOUL"] : return got
 		m.events.clear()
 	return got
+## The high pass does not arrive (CR-110): cut out or knocked away `after` ticks. Does he still jump for it?
+func _cut() -> void:
+	for how: String in ["taken", "knocked away"]:
+		var n := 0; var jumped := 0; var late := 0; var reaching := 0; var stuck := 0
+		for sd in 60:
+			var sx := 1.0 if sd % 2 else -1.0; var r := RandomNumberGenerator.new(); r.seed = sd * 7 + 1; var its := []
+			var m := stage(["lok", "bao"], ["rocco", "mika"], [Vector2(-3.5 * sx, r.randf_range(5.5, 7.5)), Vector2(5.0 * sx, r.randf_range(2.5, 5.0)), Vector2(-6.5 * sx, 9.0), Vector2(-6.8, 0.0)], sd); for p in m.players: its.append(Intent.new())
+			var c := m.players[1]; var gone := -1; var in_air := false; var after := 3 + sd % 40
+			for i in 200:
+				its[1].move = -c.pos.normalized(); its[1].sprint = true; its[0].pass_ball = c.pos.length() < 4.6 and gone < 0 and m.owner == 0; its[0].pass_kind = 3; its[0].pass_to = 1; m.step(its)
+				if gone < 0 and m.bstate == MatchSim.B.PASS and m.passing.kind == 3: gone = i
+				if gone >= 0 and i == gone + after:
+					if m.bstate != MatchSim.B.PASS: break
+					in_air = c.air; n += 1; late += int(in_air)
+					if how == "taken": m.ball.pos = m.players[3].hand(); BallPlay.gain(m, m.players[3], "INTERCEPT")
+					else: m.passing = {}; BallPlay.set_free(m, MatchSim.B.LOOSE, Vector3(4.0 * sx, 2.0, 5.0))
+				if gone >= 0 and i == gone + after + 2 and in_air: reaching += int(c.info.has("oop") and not c.info.get("lost", false))
+				if gone >= 0 and i > gone + after + 1 and not in_air and c.info.has("oop"): stuck += int(not c.air); jumped += int(c.air); if c.air: break
+				if m.phase != MatchSim.Phase.LIVE or gone >= 0 and i > gone + after + 60: break
+		ok(n >= 40 and late >= 5 and n - late >= 20, "CUT the pass is %s, before and after he has jumped" % how, "%d, %d in the air" % [n, late])
+		ok(jumped == 0 and stuck == 0, "CUT %s before he jumps: he stays down and plays on" % how, "jumped %d, still running for it %d ticks" % [jumped, stuck]); ok(reaching == 0, "CUT %s while he is in the air: his hands let it go" % how, str(reaching))
 func _oop() -> void:
 	var free := {}; var hard := {}
 	for to: String in ["imani", "bao", "rocco", "chiu", "lok"]:

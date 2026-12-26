@@ -245,6 +245,11 @@ static func frame(x: float, me: Vector3, must: Array[Vector3], mates: Array[Vect
 			if past > 0.0: x += past * side
 			var edge := (me.x - x) * -side - 0.86 * k * (z - me.z); if edge <= 0.0: break
 			z += edge / k * 0.72; fit = _tilt(z, must, ball_, t)
+		for i in 4:          # and the same at the other side, where the stick is (CR-107): there it may be lower and further out, the stick is smaller than the buttons
+			var low := smoothstep(-0.12, -0.03, atan2(CAM_EYE - ball_.y, maxf(z - ball_.z, 0.5)) - lerpf(fit.x, maxf(fit.x, fit.y), 0.85)); var past := (x - ball_.x) * side - lerpf(0.92, 0.60, low) * k * (z - ball_.z)
+			if past > 0.0: x -= past * side
+			var edge := (me.x - x) * side - 0.86 * k * (z - me.z); if edge <= 0.0: break
+			z += edge / k * 0.72; fit = _tilt(z, must, ball_, t)
 	var down := lerpf(fit.x, fit.y, 0.85); for q in mates: if z - q.z > 1.0: down = maxf(down, atan2(CAM_EYE - 1.0, z - q.z) - under)          # at least from the chest up
 	return Vector3(x, z, clampf(down, fit.x, maxf(fit.x, fit.y)))
 ## The least and the most the camera may look down from there.

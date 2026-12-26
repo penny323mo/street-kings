@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-26 19:34 UTC+8",
+ "updated": "2026-12-26 22:19 UTC+8",
  "phase": 7,
  "first_commit": "2026-12-22T07:13:01+08:00",
  "requirements": {
@@ -17,11 +17,11 @@
  "built_awaiting_people_or_device": 24,
  "partly_met": 22,
  "open": 1,
- "task": "alpha.24 已上線；alpha.25：足球龍門鏡頭、氹仔場景、逐個畫面執",
- "next": "合併 fb/feel；06:00 之後補跑完整測試",
+ "task": "alpha.27 已上線；alpha.28：用面孔揀隊友、足球龍門鏡頭、氹仔場景",
+ "next": "合併 feat/end 和 fb/feel；06:00 之後補跑完整測試",
  "blockers": "iPhone 真機；Xcode；真人測試",
- "reported": "2026-12-26 19:34",
- "next_report": "2026-12-26 20:04",
- "build": "v1.1.0-alpha.24",
- "commit": "8a34bdb"
+ "reported": "2026-12-26 22:19",
+ "next_report": "2026-12-26 22:49",
+ "build": "v1.1.0-alpha.27",
+ "commit": "967b7cf"
 }

@@ -39,5 +39,17 @@ func plate(c: CanvasItem, b: Rect2, say: String, foot: bool) -> void:
 	Kit.panel(c, b, Color(Kit.TEAL if ok else Kit.INK, 0.90 * a), 0.18); Ink.disc(c, o, 27.0, Color(Kit.INK, a)); Ink.ring(c, o, 27.0, 3.0, Color(Kit.MIST if ok else Kit.GOLD, a))
 	if now.icon == "ult": Glyph.draw(c, "star", o, 17.0, Color(Kit.GOLD, a))
 	else: TouchGlyph.draw(c, now.icon, o, 14.0, Color(Kit.MIST, a), Color(Kit.INK, a), foot)
-	Kit.text(c, say, Vector2(b.position.x + 70.0, b.get_center().y), 22, Color(Kit.MIST, a), null, 0, 0, Kit.INK, b.size.x - 92.0)
+	var ls := lines(say, b.size.x - 92.0); var two := ls.size() > 1
+	for i in ls.size(): Kit.text(c, ls[i], Vector2(b.position.x + 70.0, b.get_center().y + (i * 20.0 - 10.0 if two else 0.0)), 17 if two else 22, Color(Kit.MIST, a), null, 0, 0, Kit.INK, b.size.x - 92.0)
 static func wide(say: String) -> float: return Kit.width(say, 22) + 104.0
+## One line when there is room for it, else two smaller ones: after a comma or a colon when both halves fit, else at the space nearest to the middle.
+static func lines(say: String, room: float) -> Array:
+	if Kit.width(say, 22) <= room: return [say]
+	var best := [say]; var least := INF
+	for i in range(1, say.length()):
+		var stop := say[i - 1] in Tx.s("tip.stops"); if not stop and say[i] != " ": continue
+		var two := [say.left(i).strip_edges(), say.substr(i).strip_edges()]; var w := maxf(Kit.width(two[0], 17), Kit.width(two[1], 17)); if two[1] == "": continue
+		if w > room: w += 1000.0
+		elif stop: w -= 500.0
+		if w < least: least = w; best = two
+	return best

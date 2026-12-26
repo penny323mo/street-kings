@@ -27,8 +27,8 @@ func _lobby() -> void:
 	for i in tabs.size(): var t: Array = tabs[i]; var b := _icon(t[0], t[1], Vector2(x + i * 238, y), t[2], Vector2(232, 58), "", "", SPORT[t[3]] if t[3] == sport() else Kit.INK); b.fsize = 23; b.on = t[3] == sport()
 	y += 74
 	for m: Array in _modes(): var b := _icon(m[0], m[1], Vector2(x, y), m[4], Vector2(340, 68), m[2], m[3]); b.fsize = 24; y += 75
-	var small := _small(); y = maxf(y + 4.0, a.end.y - 150.0)
-	for i in small.size(): var s: Array = small[i]; var b := _icon(s[0], s[1], Vector2(x + (i % 3) * 114, y + (i / 3) * 66), s[2], Vector2(112, 60)); b.fsize = 18
+	var small := _small(); y = maxf(y + 4.0, a.end.y - 154.0); var per := 2 if small.size() == 4 else 3; var sw := 342.0 / per          # four are two and two: none of them alone in a row
+	for i in small.size(): var s: Array = small[i]; var b := _icon(s[0], s[1], Vector2(x + (i % per) * sw, y + (i / per) * 66), s[2], Vector2(sw - 2.0, 60)); b.fsize = 18
 	var v := version(); lab(v, Vector2(x + 4, a.end.y - 21), Kit.fit(v, 15, 330.0, Kit.body), Kit.GREY)
 	# who it is, and the way to the others
 	var ppl := people().map(func(c: Dictionary) -> String: return c.id); var at := maxi(ppl.find(L.me), 0); var ny := a.end.y - 66.0

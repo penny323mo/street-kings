@@ -12,13 +12,15 @@ var tales: TaleProps                       # what is told of here and can be see
 func build(s: Stage, place: String) -> StreetScene:
 	stage = s; var P := Street.plan_of(place); var walls: Material = s.back.material_override; var night: bool = _look().stars > 0.0
 	var young: Array = P.get("make", []).filter(func(q: Array) -> bool: return q[0] == "young"); var b := _add(_felled(_without(s.back.mesh, P.get("drop", [])), young, false), walls); s.back.mesh = null; b.name = "Fourth"          # the match takes this side away for its camera
-	people = s.crowd_mat; Thin.put(people, people.shader.resource_path.ends_with("crowd.gdshader")); _guests(P.get("guests", [])); _named(P.get("folk", {})); if s.people != null: _folk(_fewer(s)); s.people.mesh = null; s.people = null; s.crowd_ix = PackedInt32Array()
+	people = s.crowd_mat; Thin.put(people, people.shader.resource_path.ends_with("crowd.gdshader")); _guests(P.get("guests", [])); _nearby(P.get("stand", [])); _named(P.get("folk", {})); if s.people != null: _folk(_fewer(s)); s.people.mesh = null; s.people = null; s.crowd_ix = PackedInt32Array()
 	var fe := ShaderMaterial.new(); fe.shader = load("res://world/shaders/fence.gdshader"); fe.set_shader_parameter("chain", Stage.chain()); fe.set_shader_parameter("net", _look().get("net", 0.4) if not s is FbStage else 0.4)
 	for c in s.get_children(): if c is MeshInstance3D and c.material_override is StandardMaterial3D and (c.material_override as StandardMaterial3D).transparency == BaseMaterial3D.TRANSPARENCY_ALPHA: c.material_override = fe          # a net right before the lens is only a grey bar
 	var sg := StandardMaterial3D.new(); sg.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; sg.albedo_texture = load(DIR + "ground_signs.jpg"); if night: sg.albedo_color = Color(NIGHT, NIGHT, NIGHT)
 	var f := DIR + "ground_%s.stg" % place
 	if FileAccess.file_exists(f):
 		var m := Stage._mesh(f); for k: String in ["solid", "live", "signs", "fence"]: if m.has(k): _add(m[k], {"solid": walls, "live": s.live_mat, "signs": sg, "fence": fe}[k])
+		for k: String in m: if k.begins_with("solid_across"): _add(m[k], walls)          # what stands beyond the road, in stretches: with his back to it none of it is drawn
+		if m.has("signs_own"): var own := sg.duplicate() as StandardMaterial3D; own.albedo_texture = load(DIR + "ground_%s_shops.jpg" % place); _add(m.signs_own, own)          # the shops of this place (tools/pipeline/world_arcade.py)
 		if P.has("line"): line = P.line
 		if P.has("pass"): passers = Passers.put(self, P["pass"], m); if P.has("ride"): passers.drive(self, P.lane, P.ride)
 		Passers.seats(self, m); if m.has("live_young"): grown = m.live_young
@@ -125,7 +127,7 @@ func _named(F: Dictionary) -> void:
 		var a := stage.fine.surface_get_arrays(0); var L := Folk.sort(a, a[Mesh.ARRAY_INDEX], want); a[Mesh.ARRAY_INDEX] = L[""]; var rest := ArrayMesh.new(); rest.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a, [], {}, WorldLod._how(a)); stage.fine = rest; if not stage.crowd_ix.is_empty(): stage.crowd_ix = Folk.sort(a, stage.crowd_ix, want)[""]
 		for k: String in want.values(): var i := int(F[k].crowd); var p := _v(stage.spots[i]); Folk.stand(self, k, Folk.alone(a, L[k], Vector3(p.x, 0, p.z)), F[k].at); stage.spots[i] = Vector3(F[k].at[0], 1.6, F[k].at[1])
 	for k: String in F: if F[k].has("body"): Folk.stand(self, k, Folk.dress(F[k].body, F[k], locals.size() + 1), F[k].at, F[k].body == "uncle"); stage.spots.append(Vector3(F[k].at[0], 1.6, F[k].at[1]))
-## Who of the crowd of the match stands or sits somewhere else while nobody plays (CR-090, LIVE-06): [number, x, z, where he looks]. The same body in the same order of the picture: it costs nothing.
+## Who of the crowd of the match stands or sits somewhere else while nobody plays (CR-090, LIVE-06): [number, x, z, where he looks, how high the floor lies there if not 0]. The same body in the same order of the picture: it costs nothing.
 func _guests(list: Array) -> void:
 	if list.is_empty(): return
 	var a := stage.fine.surface_get_arrays(0); var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]; var n: PackedVector3Array = a[Mesh.ARRAY_NORMAL]; var w: PackedVector2Array = a[Mesh.ARRAY_TEX_UV]; var u: PackedVector2Array = a[Mesh.ARRAY_TEX_UV2]; var c: PackedFloat32Array = a[Mesh.ARRAY_CUSTOM0]; var size := c.size() / v.size(); var who := {}
@@ -135,9 +137,14 @@ func _guests(list: Array) -> void:
 		g.at.append(i); g.low = minf(g.low, v[i].y); if u[i].y < 0.75 and (u[i].x < 0.96 or u[i].y > 0.02): g.face += n[i]
 	for g: Dictionary in who.values():
 		if g.at.is_empty(): continue          # nobody has this number: 25 lies on the edge of being rounded, for one
-		var q: Array = g.q; var p := _v(stage.spots[int(q[0])]); var turn := Basis(Vector3.UP, float(q[3]) - atan2(g.face.x, g.face.z)); var t := Transform3D(turn, Vector3(q[1], 0, q[2])) * Transform3D(Basis.IDENTITY, Vector3(-p.x, -g.low, -p.z)); stage.spots[int(q[0])] = Vector3(q[1], p.y - g.low, q[2])
+		var q: Array = g.q; var up := float(q[4]) if q.size() > 4 else 0.0; var p := _v(stage.spots[int(q[0])]); var turn := Basis(Vector3.UP, float(q[3]) - atan2(g.face.x, g.face.z)); var t := Transform3D(turn, Vector3(q[1], up, q[2])) * Transform3D(Basis.IDENTITY, Vector3(-p.x, -g.low, -p.z)); stage.spots[int(q[0])] = Vector3(q[1], p.y - g.low + up, q[2])
 		for i: int in g.at: v[i] = t * v[i]; n[i] = turn * n[i]; w[i].y = floorf(w[i].y) + minf(w[i].y - floorf(w[i].y), 0.5); for k in mini(size, 3): c[i * size + k] = 0.0
 	a[Mesh.ARRAY_VERTEX] = v; a[Mesh.ARRAY_NORMAL] = n; a[Mesh.ARRAY_TEX_UV] = w; a[Mesh.ARRAY_CUSTOM0] = c; var m := ArrayMesh.new(); m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a, [], {}, WorldLod._how(a)); stage.fine = m
+## Who has a place beside the way, where one passes within arm's length: a spectator is made for the far side of the fence and looks poor there. One of the bodies of the neighbours in other clothes: {body, at: [x, z, where he looks], face, top …}. Nothing to load, one order each.
+func _nearby(list: Array) -> void:
+	for i in list.size():
+		var q: Dictionary = list[i]; var a := Folk.dress(q.body, q, 50 + i).surface_get_arrays(0); var turn := Basis(Vector3.UP, float(q.at[2])); a[Mesh.ARRAY_VERTEX] = Transform3D(turn, Vector3(q.at[0], 0, q.at[1])) * (a[Mesh.ARRAY_VERTEX] as PackedVector3Array); a[Mesh.ARRAY_NORMAL] = Transform3D(turn, Vector3.ZERO) * (a[Mesh.ARRAY_NORMAL] as PackedVector3Array)
+		var m := ArrayMesh.new(); m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a, [], {}, WorldLod._how(a)); var n := _add(m, people); n.name = "Nearby%d" % i; n.custom_aabb = WorldLod.room(m); lod.add(n, n.custom_aabb, WorldLod.people(m, [0.45, 0.2]), FOLK, false, FACE); stage.spots.append(Vector3(q.at[0], 1.6, q.at[1]))
 ## Nobody plays: the simple bodies are enough, close by there are the players.
 func _fewer(s: Stage) -> ArrayMesh:
 	if s.crowd_ix.is_empty(): return s.fine
