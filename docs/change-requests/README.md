@@ -117,3 +117,4 @@ R1 原文保存在 commit `736e7ed`。以下同樣全部 **PROPOSED**。
 | CR-105 | [殘局和對手一眼看到](CR-105-THE-MOMENT-ON-A-BOARD.md)（狀態：已實作，1.1.0-alpha.27） | 絕殺時刻、約戰兩頁 | 選中後才放大記分牌：同一資料出現三次 | 無 | `tests/last_seconds.gd`、`tests/fb_called.gd` |
 | CR-106 | [訓練畫在戰術板上，守擂看得見難度](CR-106-ON-THE-TRAINERS-BOARD.md)（狀態：已實作，1.1.0-alpha.27） | 技巧訓練、守擂兩頁 | 用比賽截圖：看不出路線，也佔素材 | 無 | `tests/fb_drill.gd`、`tests/l10n.gd` |
 | CR-107 | [球不藏在搖桿後面](CR-107-THE-BALL-BESIDE-THE-STICK.md)（狀態：已實作，1.1.0-alpha.27） | 籃球鏡頭 | 搖桿變淡：手指仍然遮住 | 無 | `tests/bb_seen.gd` |
+| CR-108 | [用面孔揀隊友](CR-108-PICK-YOUR-TEAM-BY-FACE.md)（狀態：實作中，1.1.0-alpha.28） | 快速比賽、暫停頁 | 彈出選單：多按兩次 | 存檔可以只有一名隊友（舊存檔照樣可用） | `tests/settings.gd`、`tests/l10n.gd` |

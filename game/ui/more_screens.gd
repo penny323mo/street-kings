@@ -132,7 +132,7 @@ func _s_pause() -> void:
 	if now != null:
 		now.size = Vector2(minf(size.x / 2 - 210.0 - area().position.x, 400.0), now.high()); add(now, Vector2(size.x / 2 - 200.0 - now.size.x, clampf(size.y / 2 - now.size.y * 0.5 - 20.0, area().position.y + 62.0, 400.0)))
 	if main.cfg.get("home", []).size() > 1 and main.fb == null:          # football has no such orders
-		lab(Tx.s("tactic"), Vector2(x, y - 40), 24, Kit.GOLD, Kit.bold); pick(Tx.s("tactic.off"), x, y, Tx.row("off.", range(3)), int(L.off), func(k: int) -> void: L.off = k; main.set_tactic(), 270); pick(Tx.s("tactic.def"), x, y + 60, Tx.row("def.", range(3)), int(L.def), func(k: int) -> void: L.def = k; main.set_tactic(), 270)
+		var pw := minf(area().end.x - x, 440.0); lab(Tx.s("tactic"), Vector2(x, y - 40), 24, Kit.GOLD, Kit.bold); choose(Tx.s("tactic.off"), x, y, Tx.row("off.", range(3)), int(L.off), func(k: int) -> void: L.off = k; main.set_tactic(), pw); choose(Tx.s("tactic.def"), x, y + 60, Tx.row("def.", range(3)), int(L.def), func(k: int) -> void: L.def = k; main.set_tactic(), pw)
 func back() -> void:
 	match current:
 		"stage": main.sound.play("ui_back", 0.6); go("career")

@@ -1,5 +1,5 @@
 extends SceneTree
-## CR-098: the settings page. A finger chooses what it presses, a key the next one, and what is chosen is in the save and on the page. godot --headless --path game -s ../tests/settings.gd
+## CR-098: the settings page; CR-103: choosing a match; CR-108: team-mates by their faces. A finger chooses what it presses, a key the next one, and what is chosen is in the save and on the page. godot --headless --path game -s ../tests/settings.gd
 var done := 0
 var fails := 0
 var main: Main
@@ -13,7 +13,11 @@ func row(name_: String) -> SetRow:
 		if l is Label and l.text == name_:
 			for b in main.screens.box.get_children(): if b is SetRow and absf(b.position.y + 10 - l.position.y) < 2.0 and b.position.x > l.position.x and b.position.x - l.position.x < 200.0: return b
 	return null
-func tap(b: SetRow, x: float) -> void:          # a finger on the screen, x of its width from the left
+func six_of(u: Dictionary) -> int:          # how many different people
+	var d := {}
+	for q: String in u.home + u.away: d[q] = 1
+	return d.size()
+func tap(b: SlantButton, x: float) -> void:          # a finger on the screen, x of its width from the left
 	var p := b.get_global_transform_with_canvas() * Vector2(b.size.x * x, b.size.y * 0.5)
 	for down in [true, false]: var e := InputEventMouseButton.new(); e.button_index = MOUSE_BUTTON_LEFT; e.pressed = down; e.position = p; e.global_position = p; root.push_input(e); await process_frame
 func _go() -> void:
@@ -38,6 +42,19 @@ func _go() -> void:
 	var opt := func(first_: String) -> SetRow: var l_ := main.screens.box.get_children().filter(func(n: Node) -> bool: return n is SetRow and n.opts[0] == first_); return l_[0] if l_ else null
 	main.screens.go("setup"); await frames(4); var lv: SetRow = opt.call(Tx.s("level.0")); ok(lv != null, "a telephone shows all the levels at once"); await tap(lv, 0.95); ok(int(SaveGame.data.settings.level) == Screens.LEVELS - 1, "the last one with one press", str(SaveGame.data.settings.level))
 	await tap(opt.call(Tx.s("setup.target_n", [RuleSet.TARGETS[0]])), 0.05); ok(int(L.target) == RuleSet.TARGETS[0] and main.screens.current == "setup", "and the score", str(L.target))
+	# team-mates by their faces (CR-108)
+	var mr := func() -> MateRow: var l_ := main.screens.box.get_children().filter(func(n: Node) -> bool: return n is MateRow and not n.is_queued_for_deletion()); return l_[0] if l_ else null
+	L.me = "lok"; L.mode = 3; L.mates = []; main.screens.go("setup"); await frames(4); var t_: MateRow = mr.call(); ok(t_ != null and t_.ids.size() == 5 and not "lok" in t_.ids and t_.label == Tx.s("setup.auto"), "five who can play along, nobody chosen: automatic")
+	for i in [0, 3, 4]: await tap(t_, (i + 0.5) / 5.0)
+	ok(L.mates == [t_.ids[3], t_.ids[4]], "three presses for two places: who was taken first goes", str(L.mates)); var u := main.screens.lineup(); ok(u.home == ["lok"] + L.mates and u.away.size() == 3, "they play", str(u))
+	await tap(t_, 3.5 / 5.0); ok(L.mates == [t_.ids[4]], "pressed again he is let go"); var fair := true
+	for i in 30: u = main.screens.lineup(); fair = fair and u.home.size() == 3 and u.home[1] == t_.ids[4] and u.away.size() == 3 and six_of(u) == 6
+	ok(fair, "one is chosen, the other place is filled, nobody plays twice", str(u))
+	SaveGame.data.mine = {"made": true, "body": "bao", "style": 1, "traits": ["glue", "eyes", "lock", "deep"], "kit": 6, "name": 1}; L.me = "me"
+	for n_: int in [1, 2, 3]:
+		L.mode = n_; main.screens.go("setup"); await frames(4); t_ = mr.call(); ok((t_ == null) == (n_ == 1) and (t_ == null or t_.most == n_ - 1 and not "bao" in t_.ids), "with a player of one's own, %d against %d" % [n_, n_])
+		for w: Array in [[], ["mika"], ["mika", "rocco"], ["bao", "mika"]]: L.mates = w; u = main.screens.lineup(); ok(u.home.size() == n_ and u.away.size() == n_ and u.home[0] == "me" and six_of(u) == 2 * n_ and (w.is_empty() or not "bao" in u.home + u.away), "%d against %d with %s" % [n_, n_, w], str(u))
+	SaveGame.data.mine = SaveGame.DEFAULTS.mine.duplicate(true); L.me = "lok"; L.mode = 3; L.mates = []
 	main.screens.go("fb_setup"); await frames(4); await tap(opt.call(Tx.s("minutes", [FbScreens.TIMES[0] / 60])), 0.95); ok(int(FbCareer.d().setup.time) == FbScreens.TIMES.size() - 1, "football: the longest match", str(FbCareer.d().setup))
 	Kit.spy = []; main.screens.go("fb_setup"); await frames(4); var fb_said := str(Kit.spy); Kit.spy = null; var rd: Dictionary = FbCareer.rated(L.me).fb; ok(FbCareer.GROW.all(func(g: String) -> bool: return FbText.s("grow." + g) in fb_said and str(int(rd[g])) in fb_said), "and what he can do in football")
 	SaveGame.data.mine = {}; main.screens.go("mine"); await frames(4); await tap(opt.call(Tx.s("kit.plain")), 0.95); await frames(3); ok(int(SaveGame.data.mine.kit) == MyPlayer.KITS.size() - 1, "his own player: the last jersey", str(SaveGame.data.mine)); await tap(opt.call(Tx.s("meters", ["%.2f" % Roster.LIST[0].height])), 0.95); await frames(3); ok(SaveGame.data.mine.body == Roster.LIST[-1].id, "the biggest body", str(SaveGame.data.mine))
