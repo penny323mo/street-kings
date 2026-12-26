@@ -105,3 +105,4 @@ R1 原文保存在 commit `736e7ed`。以下同樣全部 **PROPOSED**。
 | CR-093 | [街頭之路要似一條路](CR-093-A-ROAD-ONE-CAN-SEE.md)（狀態：已上線，1.1.0-alpha.24） | 籃球主線的選單 | 做成可以走動的立體街道：澳門地圖和自由探索已經有 | 平板上每格較窄，文字要量度 | `tests/faces.gd`、`tests/l10n.gd` |
 | CR-094 | [挑戰和紀錄要似自己的成就](CR-094-MEDALS-AND-RECORDS.md)（狀態：已上線，1.1.0-alpha.24） | 兩種運動的挑戰頁和紀錄頁 | 顯示每項挑戰的最佳成績：要改存檔格式 | 平板上每格較窄，數字會縮小 | `tests/faces.gd`、`tests/l10n.gd`、`tests/fb_words.gd` |
 | CR-095 | [暫停時看到比賽打成怎樣](CR-095-THE-MATCH-SO-FAR.md)（狀態：已上線，1.1.0-alpha.24） | 兩種運動的暫停頁 | 放完整數據表：完場頁已經有 | 平板上左邊較窄 | `tests/faces.gd`、`tests/versus.gd`、`tests/l10n.gd` |
+| CR-096 | [選球場時看到球場](CR-096-SEE-WHERE-YOU-PLAY.md)（狀態：實作中，1.1.0-alpha.25） | 兩種運動的快速比賽、關卡頁、足球聯賽 | 在選單裡建立真正的球場：要等載入 | 素材接近 25 MB 上限 | `tests/faces.gd`、`tests/l10n.gd`、`tests/fb_words.gd` |

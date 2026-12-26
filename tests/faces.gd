@@ -44,6 +44,17 @@ func _go() -> void:
 		ok(ids.call(0) == c.home and ids.call(1) == c.away and o.score == ([2, 1] if foot else [7, 5]) and o.sides[0][1][1] == (2 if foot else 7) and o.sides[0][0][3] and not o.sides[0][1][3], "who has done what, and which one is oneself")
 		var rs := Rect2(o.position, o.size); ok(main.screens.area().grow(1.0).encloses(rs) and main.screens.box.get_children().all(func(q: Node) -> bool: return not q is SlantButton or not rs.intersects(Rect2(q.position, q.size))), "beside the buttons", str(rs)); main.leave(); await frames(3)
 	Versus.off = false
+	# places (CR-096)
+	ok(PlaceCard.ORDER == Stage.COURTS.keys() + FbStage.PITCHES.keys().map(func(k: String) -> String: return "fb_" + k) or PlaceCard.ORDER.size() == Stage.COURTS.size() + FbStage.PITCHES.size() and Stage.COURTS.keys().all(func(k: String) -> bool: return k in PlaceCard.ORDER) and FbStage.PITCHES.keys().all(func(k: String) -> bool: return "fb_" + k in PlaceCard.ORDER), "every court and every pitch has its picture")
+	var cards := func() -> Array: return main.screens.box.get_children().filter(func(q: Node) -> bool: return q is PlaceCard)
+	SaveGame.data.career = {}; SaveGame.data.challenges = {}; SaveGame.data.last.court = "macau"; main.screens.go("setup"); await frames(3); var one: PlaceCard = cards.call()[0]
+	ok(one.id == "macau" and one.n == 1 and one.all == Stage.COURTS.size() and one.note.contains(str(Career.COURT_NEED.harbor)), "a new player: one court, and what opens the next", one.note); one.pressed.emit(); ok(one.id == "macau" and SaveGame.data.last.court == "macau", "a press does not leave the only court")
+	SaveGame.data.career = {"0": 3, "1": 3, "2": 3}; main.screens.go("setup"); await frames(3); var three: PlaceCard = cards.call()[0]; var went := []; for q in 3: three.pressed.emit(); went.append(SaveGame.data.last.court)
+	ok(three.n == 3 and went == ["harbor", "kuniam", "macau"] and three.id == "macau" and three.label == Tx.s("court.macau"), "every press is the next open court, picture and name with it", str(went))
+	main.screens.go("fb_setup"); await frames(3); var foot_: PlaceCard = cards.call()[0]; var was: int = FbCareer.d().setup.pitch; foot_.pressed.emit(); var ks := FbStage.PITCHES.keys()
+	ok(FbCareer.d().setup.pitch == (was + 1) % ks.size() and foot_.id == "fb_" + ks[FbCareer.d().setup.pitch] and foot_.n == ks.size(), "the pitches too")
+	main.screens.go("fb_league"); await frames(3); ok(main.screens.box.get_children().filter(func(q: Node) -> bool: return q is SlantButton and q.place != "").map(func(q: SlantButton) -> String: return q.place) == FbCareer.DISTRICTS.map(func(q: Dictionary) -> String: return "fb_" + q.pitch), "each district of the league shows its pitch")
+	main.screens.go("stage", 5); await frames(3); ok(main.screens.box.get_children().any(func(q: Node) -> bool: return q is PlaceView and q.id == Career.STAGES[5].court), "a stage shows where it is played")
 	# football pages
 	SaveGame.data.last.sport = "football"; Keep.shaders = {}
 	for p: String in ["fb_league", "fb_called", "fb_duel", "fb_train", "fb_setup", "fb_feats", "fb_records", "world", "settings"]: main.screens.go(p); await frames(3); ok(main.fb != null or main.screens.drawn() and not main.world.visible, "%s: no basketball court behind it" % p)

@@ -163,7 +163,7 @@ const TABLE := {
 	"setup.ratings": ["能力", "Ratings"],
 	"setup.trained": ["計成長", "Trained"],
 	"setup.standard": ["標準", "Standard"],
-	"setup.court": ["球場", "Court"],
+	"court.next": ["★ {0} 開放{1}", "★ {0} opens {1}"],
 	"setup.house": ["規則", "Rule"],
 	"rules.head": ["街場規則", "Court rules"],
 	"rules.done": ["用這個規則", "Use these rules"],

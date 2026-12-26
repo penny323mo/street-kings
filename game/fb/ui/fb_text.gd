@@ -3,7 +3,7 @@ class_name FbText
 const TABLE := {
 	"menu": ["街頭足球", "Street Football"], "menu_sub": ["測試版　三對三籠式足球", "Test version: 3 v 3 cage football"],
 	"alpha": ["測試版本", "Test version"],
-	"setup.start": ["開波", "Kick off"], "setup.pitch": ["球場", "Pitch"], "setup.time": ["時間", "Time"], "setup.goal": ["入球", "Goals"], "setup.goals": ["先入 {0} 球", "First to {0}"], "setup.free": ["只計時間", "Time only"],
+	"setup.start": ["開波", "Kick off"], "setup.time": ["時間", "Time"], "setup.goal": ["入球", "Goals"], "setup.goals": ["先入 {0} 球", "First to {0}"], "setup.free": ["只計時間", "Time only"],
 	"b.shoot": ["射門", "SHOOT"], "b.pass": ["傳球", "PASS"], "b.skill": ["花式", "SKILL"], "b.sprint": ["衝刺", "SPRINT"], "b.shield": ["護球", "SHIELD"], "b.ult": ["大招", "ULT"],
 	"b.call": ["叫波", "CALL"], "b.first": ["即射", "FIRST"], "b.tackle": ["搶波", "TACKLE"], "b.slide": ["鏟波", "SLIDE"], "b.jockey": ["盯人", "JOCKEY"], "b.touch": ["即傳", "ONE-TWO"],
 	"hub.train": ["技巧訓練", "Training"], "hub.duel": ["一對一", "One on one"], "tr.about": ["每個練習一分鐘左右。每多一顆星，練習的角色得 1 成長點。成績不計入足球紀錄。", "About a minute each. Every new star is a growth point for whoever did it. Results stay out of the records."], "tr.best": ["最好：{0}", "Best: {0}"], "tr.need": ["{0}／{1}／{2} 次得星", "Stars at {0} / {1} / {2}"], "tr.back": ["返訓練", "To training"], "tr.record": ["新紀錄！", "New best!"], "tr.again": ["再練一次", "Once more"],

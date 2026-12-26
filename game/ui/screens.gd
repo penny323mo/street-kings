@@ -112,20 +112,30 @@ func _s_setup() -> void:
 	ry -= 6; var tm := RuleSet.TIMES; pick(Tx.s("setup.time"), rx, ry, tm.map(func(t: int) -> String: return Tx.s("minutes", [t / 60])), maxi(tm.find(int(L.time)), 0), func(i: int) -> void: L.time = tm[i]); ry += 60
 	var tg := RuleSet.TARGETS; pick(Tx.s("setup.target"), rx, ry, tg.map(func(t: int) -> String: return Tx.s("setup.target_n", [t])), maxi(tg.find(int(L.target)), 0), func(i: int) -> void: L.target = tg[i]); ry += 60
 	pick(Tx.s("setup.ratings"), rx, ry, [Tx.s("setup.trained"), Tx.s("setup.standard")], int(L.std), func(i: int) -> void: L.std = i == 1); ry += 60
-	var odd := RuleSet.odd(RuleSet.agreed(L)); var nm := RuleSet.name_of(L); lab(Tx.s("house_d.std") if odd.is_empty() else (Tx.s("house_d." + L.house) if odd == ["house." + L.house] else RuleSet.words(odd)), Vector2(x, a.position.y + 590), 18, Kit.GOLD)
+	var odd := RuleSet.odd(RuleSet.agreed(L)); var nm := RuleSet.name_of(L); lab(Tx.s("house_d.std") if odd.is_empty() else (Tx.s("house_d." + L.house) if odd == ["house." + L.house] else RuleSet.words(odd)), Vector2(x, a.position.y + 638), 18, Kit.GOLD)
 	var lw := 108.0 if Tx.en() else 86.0; lab(Tx.s("setup.house"), Vector2(rx + 4, ry + 10), 20); var rb := btn((Tx.s("agreed." + nm) if nm != "" else (RuleSet.words(odd) if odd.size() == 1 else Tx.s("agreed.own"))) + Tx.s("gap") + "▶", Vector2(rx + lw, ry), func() -> void: go("rules"), Vector2(290 - lw, 50)); rb.fsize = 20
-	var fy := a.position.y + 474; var open: Array = Stage.COURTS.keys().filter(Career.court_open); var cn := open.map(func(c: String) -> String: return Tx.s("court." + c))
-	pick(Tx.s("setup.court"), x, fy, cn, maxi(open.find(L.court), 0), func(k: int) -> void: L.court = open[k], 260); pick(Tx.s("tactic.off"), x + 270, fy, Tx.row("off.", range(3)), int(L.off), func(k: int) -> void: L.off = k, 250)
+	var fy := a.position.y + 474; var shut := Stage.COURTS.keys().filter(func(c: String) -> bool: return not Career.court_open(c))
+	place_card(Stage.COURTS.keys(), L.court, Vector2(x, fy), Vector2(262, 158), func(c: String) -> void: L.court = c, func(c: String) -> String: return Tx.s("court." + c), "" if shut.is_empty() else Tx.s("court.next", [Career.COURT_NEED[shut[0]], Tx.s("court." + shut[0])]), shut)
+	pick(Tx.s("tactic.off"), x + 272, fy, Tx.row("off.", range(3)), int(L.off), func(k: int) -> void: L.off = k, 248)
 	if L.mode > 1:
 		var rest: Array = Roster.LIST.map(func(c: Dictionary) -> String: return c.id).filter(func(c: String) -> bool: return c != L.me); var combo: Array = [[]]
 		for p in rest.size():
 			if L.mode == 2: combo.append([rest[p]])
 			else: for q in range(p + 1, rest.size()): combo.append([rest[p], rest[q]])
 		var show := combo.map(func(c: Array) -> String: return Tx.s("setup.auto") if c.is_empty() else Tx.s("team_plus").join(c.map(Roster.title)))
-		pick(Tx.s("setup.mates"), x, fy + 58, show, maxi(combo.find(L.mates), 0), func(k: int) -> void: L.mates = combo[k], 260)
-	pick(Tx.s("tactic.def"), x + 270, fy + 58, Tx.row("def.", range(3)), int(L.def), func(k: int) -> void: L.def = k, 250)
+		pick(Tx.s("setup.mates"), x + 272, fy + 108, show, maxi(combo.find(L.mates), 0), func(k: int) -> void: L.mates = combo[k], 248)
+	pick(Tx.s("tactic.def"), x + 272, fy + 54, Tx.row("def.", range(3)), int(L.def), func(k: int) -> void: L.def = k, 248)
 	btn(Tx.s("setup.start"), Vector2(a.end.x - 300, a.end.y - 78), quick, Vector2(300, 76), "", Kit.TEAL).fsize = 32
 
+## The place to play at, as a picture (CR-096). ids: all of them; shut: those that are not open yet; note: what opens the next one.
+func place_card(ids: Array, now: String, at: Vector2, sz: Vector2, cb: Callable, name_: Callable, note := "", shut: Array = [], pre := "") -> PlaceCard:
+	var open := ids.filter(func(c: String) -> bool: return not c in shut); var c := PlaceCard.new(); c.n = open.size(); c.all = ids.size(); c.note = note; c.fsize = 24; c.i = maxi(open.find(now), 0)
+	var show := func() -> void: c.id = pre + open[c.i]; c.label = name_.call(open[c.i]); c.accessibility_name = c.label; c.queue_redraw()
+	c.pressed.connect(func() -> void:
+		main.sound.play("ui_ok", 0.6)
+		if open.size() < 2: toast(note); return
+		c.i = (c.i + 1) % open.size(); show.call(); cb.call(open[c.i]))
+	show.call(); add(c, at); c.size = sz; return c
 ## A one-line chooser: name, then a button that cycles through the options.
 func pick(name_: String, x: float, y: float, opts: Array, i: int, cb: Callable, w := 290.0, lw := 0.0) -> SlantButton:
 	if lw <= 0.0: lw = 108.0 if Tx.en() else 86.0      # room for the name

@@ -39,7 +39,7 @@ func _new_season() -> void:
 	if district < 0 or not FbCareer.open_district(district): district = range(FbCareer.DISTRICTS.size()).filter(FbCareer.open_district)[-1]
 	lab(FbText.s("lg.about"), Vector2(x, y), 19, Kit.MIST, null, w); y += 84
 	for i in FbCareer.DISTRICTS.size():
-		var ok := FbCareer.open_district(i); var b := btn(FbCareer.district(i), Vector2(x + (i % 2) * w / 2.0, y + (i / 2) * 84), func() -> void: district = i; go("fb_league"), Vector2(w / 2.0 - 8, 76), star_text(int(D.league.get(str(i), 0))) + Tx.s("gap") + FbText.s("lg.level", [Tx.s("level." + str(FbCareer.DISTRICTS[i].lv))]) if ok else FbText.s("lg.locked")); b.fsize = 22; b.disabled = not ok; b.focus_mode = FOCUS_ALL if ok else FOCUS_NONE; b.on = ok and i == district
+		var ok := FbCareer.open_district(i); var b := btn(FbCareer.district(i), Vector2(x + (i % 2) * w / 2.0, y + (i / 2) * 84), func() -> void: district = i; go("fb_league"), Vector2(w / 2.0 - 8, 76), star_text(int(D.league.get(str(i), 0))) + Tx.s("gap") + FbText.s("lg.level", [Tx.s("level." + str(FbCareer.DISTRICTS[i].lv))]) if ok else FbText.s("lg.locked")); b.fsize = 22; b.place = "fb_" + FbCareer.DISTRICTS[i].pitch; b.disabled = not ok; b.focus_mode = FOCUS_ALL if ok else FOCUS_NONE; b.on = ok and i == district
 	y += 178; lab(FbText.s("lg.who"), Vector2(x, y), 22, Kit.GOLD, Kit.bold); y += 38; _choose(L.me, Vector2(x, y), w, 4, func(id: String) -> void: L.me = id; go("fb_league"))
 	btn(FbText.s("lg.start"), Vector2(a.end.x - 300, a.end.y - 78), func() -> void: D.season = FbCareer.new_season(district, L.me); SaveGame.store(); go("fb_league"), Vector2(300, 76), "", Kit.TEAL).fsize = 30
 func _season(se: Dictionary) -> void:
@@ -141,7 +141,8 @@ func _s_fb_setup() -> void:
 	var L: Dictionary = SaveGame.data.last; var a := area(); head(FbText.s("hub.quick")); var x := a.position.x + 370; var P: Dictionary = FbCareer.d().setup; _who_view(L.me)
 	_choose(L.me, Vector2(x, a.position.y + 78), 560.0, 4, func(id: String) -> void: L.me = id; go("fb_setup"))
 	var y := a.position.y + 226
-	pick(FbText.s("setup.pitch"), x, y, FbStage.PITCHES.keys().map(func(k: String) -> String: return FbStage.title(k, "en" if Tx.en() else "zh")), P.pitch, func(i: int) -> void: P.pitch = i, 440); y += 64
+	var ks := FbStage.PITCHES.keys(); var cw := minf(a.end.x - x - 460.0, 460.0)
+	place_card(ks, ks[int(P.pitch) % ks.size()], Vector2(x + 456, y), Vector2(cw, cw * 0.5625), func(k: String) -> void: P.pitch = ks.find(k), func(k: String) -> String: return FbStage.title(k, "en" if Tx.en() else "zh"), "", [], "fb_").fsize = 28
 	pick(Tx.s("level"), x, y, Tx.row("level.", range(LEVELS)), SaveGame.data.settings.level, func(i: int) -> void: SaveGame.data.settings.level = i, 440); y += 64
 	pick(FbText.s("setup.time"), x, y, TIMES.map(func(t: int) -> String: return Tx.s("minutes", [t / 60])), P.time, func(i: int) -> void: P.time = i, 440); y += 64
 	pick(FbText.s("setup.goal"), x, y, GOALS.map(func(t: int) -> String: return FbText.s("setup.goals", [t]) if t > 0 else FbText.s("setup.free")), P.goal, func(i: int) -> void: P.goal = i, 440)
