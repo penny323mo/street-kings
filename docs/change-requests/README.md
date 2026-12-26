@@ -112,8 +112,8 @@ R1 原文保存在 commit `736e7ed`。以下同樣全部 **PROPOSED**。
 | CR-100 | [看得見的成長](CR-100-SEE-HOW-FAR-YOU-HAVE-COME.md)（狀態：已上線，1.1.0-alpha.26） | 兩種運動的能力頁、提示條 | 雷達圖：手機上太密 | 無 | `tests/abilities.gd` |
 | CR-101 | [造型和街場規則的選擇都看得見](CR-101-EVERY-CHOICE-IN-SIGHT.md)（狀態：已上線，1.1.0-alpha.26） | 造型頁、街場規則頁 | 每項一個彈出選單：多按一次 | 無 | `tests/settings.gd`、`tests/wear.gd`、`tests/court_rules.gd` |
 | CR-102 | [籃球比賽逐個按鍵教](CR-102-BASKETBALL-ONE-BUTTON-AT-A-TIME.md)（狀態：已上線，1.1.0-alpha.26） | 籃球比賽畫面、存檔（新增 `told`）、教學 | 強制先玩教學：未玩已經要上課 | 無 | `tests/bb_tips.gd`、`tests/fb_tips.gd` |
-| CR-103 | [開一場比賽，一眼選好](CR-103-CHOOSE-A-MATCH-AT-A-GLANCE.md)（狀態：已實作，1.1.0-alpha.27） | 兩種運動的快速比賽、一對一、鬥射、我的球員 | 每項一個彈出選單：多按一次 | 無 | `tests/settings.gd`、`tests/l10n.gd`、`tests/fb_words.gd` |
-| CR-104 | [球員頭上的字看得清](CR-104-WORDS-OVER-HEADS.md)（狀態：已實作，1.1.0-alpha.27） | 籃球比賽畫面、足球首頁 | 只加粗描邊：在觀眾前仍然看不清 | 無 | `tests/bb_tips.gd`、`tests/l10n.gd` |
-| CR-105 | [殘局和對手一眼看到](CR-105-THE-MOMENT-ON-A-BOARD.md)（狀態：已實作，1.1.0-alpha.27） | 絕殺時刻、約戰兩頁 | 選中後才放大記分牌：同一資料出現三次 | 無 | `tests/last_seconds.gd`、`tests/fb_called.gd` |
-| CR-106 | [訓練畫在戰術板上，守擂看得見難度](CR-106-ON-THE-TRAINERS-BOARD.md)（狀態：已實作，1.1.0-alpha.27） | 技巧訓練、守擂兩頁 | 用比賽截圖：看不出路線，也佔素材 | 無 | `tests/fb_drill.gd`、`tests/l10n.gd` |
-| CR-107 | [球不藏在搖桿後面](CR-107-THE-BALL-BESIDE-THE-STICK.md)（狀態：已實作，1.1.0-alpha.27） | 籃球鏡頭 | 搖桿變淡：手指仍然遮住 | 無 | `tests/bb_seen.gd` |
+| CR-103 | [開一場比賽，一眼選好](CR-103-CHOOSE-A-MATCH-AT-A-GLANCE.md)（狀態：已上線，1.1.0-alpha.27） | 兩種運動的快速比賽、一對一、鬥射、我的球員 | 每項一個彈出選單：多按一次 | 無 | `tests/settings.gd`、`tests/l10n.gd`、`tests/fb_words.gd` |
+| CR-104 | [球員頭上的字看得清](CR-104-WORDS-OVER-HEADS.md)（狀態：已上線，1.1.0-alpha.27） | 籃球比賽畫面、足球首頁 | 只加粗描邊：在觀眾前仍然看不清 | 無 | `tests/bb_tips.gd`、`tests/l10n.gd` |
+| CR-105 | [殘局和對手一眼看到](CR-105-THE-MOMENT-ON-A-BOARD.md)（狀態：已上線，1.1.0-alpha.27） | 絕殺時刻、約戰兩頁 | 選中後才放大記分牌：同一資料出現三次 | 無 | `tests/last_seconds.gd`、`tests/fb_called.gd` |
+| CR-106 | [訓練畫在戰術板上，守擂看得見難度](CR-106-ON-THE-TRAINERS-BOARD.md)（狀態：已上線，1.1.0-alpha.27） | 技巧訓練、守擂兩頁 | 用比賽截圖：看不出路線，也佔素材 | 無 | `tests/fb_drill.gd`、`tests/l10n.gd` |
+| CR-107 | [球不藏在搖桿後面](CR-107-THE-BALL-BESIDE-THE-STICK.md)（狀態：已上線，1.1.0-alpha.27） | 籃球鏡頭 | 搖桿變淡：手指仍然遮住 | 無 | `tests/bb_seen.gd` |
