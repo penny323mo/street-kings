@@ -214,6 +214,17 @@ func _square() -> void:
 	ok(b.took_off == 0, "the pigeons fly from somebody who stands far off"); ok(b.step(DT, at, 5.0, e.street), "they do not mind somebody who runs among them")
 	for i in 60 * 8: b.step(DT, at, 0.0, e.street); for q: Dictionary in b.birds: top = maxf(top, q.p.y); if not b.custom_aabb.has_point(q.p + Vector3(0, 0.01, 0)): top = 99.0
 	ok(top > 2.0 and top < 8.0, "they fly %.1f m high" % top); ok(not b.flying(), "they never come down"); for q: Dictionary in b.birds: ok(absf(q.p.y) < 0.01 and e.street.free_at(Vector2(q.p.x, q.p.z), 0.05), "a pigeon sits in a wall or in the air: %s" % q.p)
+## The young trees beside the way (CR-090, LIVE-04): where the table has one it stands, in one order for all of them, and nothing of the flat-sided one of the match is left in its crown.
+func _young() -> void:
+	await make(Journey.fresh("lok")); var L: Array = Street.plan_of(where).get("make", []).filter(func(q: Array) -> bool: return q[0] == "young"); var g: GroundScene = e.scene; var n: MultiMeshInstance3D = g.get_node_or_null("Young"); ok((n != null) == not L.is_empty(), "young trees where the table has none, or none where it has some"); if n == null: return
+	ok(n.multimesh.instance_count == L.size() and n.multimesh.mesh != null, "%d young trees of %d stand" % [n.multimesh.instance_count, L.size()]); var left := {}
+	for c in e.stage.get_children() + [g.get_node("Fourth")]:
+		if not c is MeshInstance3D or c.mesh == null or c.mesh.get_surface_count() == 0 or c.material_override != e.stage.live_mat and c.name != "Fourth": continue
+		var a: Array = c.mesh.surface_get_arrays(0); var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]; var ix: PackedInt32Array = a[Mesh.ARRAY_INDEX]
+		for i in range(0, ix.size(), 3):
+			var p := (v[ix[i]] + v[ix[i + 1]] + v[ix[i + 2]]) / 3.0          # the middle: the crown of a big neighbour may reach in with a corner
+			for q: Array in L: if p.y > 0.55 * q[3] and p.y < 1.1 * q[3] and Vector2(p.x - q[1], p.z - q[2]).length() < 0.3 * q[3]: left[q] = left.get(q, 0) + 1
+	ok(left.is_empty(), "of the trees of the match there is something left where a round one stands: %s" % left)
 ## On the road (CR-090, LIVE-A4): where a line is told of the bus comes back, stands at its stop and goes on, on its own side; somebody rides past on the other. From inside the bus nothing of it is drawn. Elsewhere only the bus that has brought him is there, and goes.
 func _road() -> void:
 	var line: float = Street.plan_of(where).get("line", 0.0); Explore.came = "bus"; await make(Journey.fresh("lok")); var g: GroundScene = e.scene; var P := g.passers; if not Street.plan_of(where).has("lane"): ok(g.bus == null and P.scooter == null, "there is a bus without a road"); return
@@ -332,7 +343,7 @@ func _all() -> void:
 	for id: String in Street.grounds():
 		if not only.is_empty() and not id in only: continue
 		where = id; ok(Places.has(id) and Places.has_street(id), "the map does not know that one can walk there"); if OS.has_environment("PART"): await call("_" + OS.get_environment("PART")); continue          # one part alone, and SEED for other ways through it, while one works at it
-		await _table(); await _plan(); await _walk(); await _again(); await _ask(); await _talk(); await _feet(); await _tales(); await _once(); await _off_bus(); await _passers(); await _square(); await _road(); await _lens(); await _ball(); print("%s: %d checks, %d failed so far" % [id, good + bad, bad])
+		await _table(); await _plan(); await _walk(); await _again(); await _ask(); await _talk(); await _feet(); await _tales(); await _once(); await _off_bus(); await _passers(); await _square(); await _young(); await _road(); await _lens(); await _ball(); print("%s: %d checks, %d failed so far" % [id, good + bad, bad])
 	if only.is_empty() or "tapseac" in only: where = "tapseac"; await _lens(); await _talk()          # the rest of Tap Seac has world_street and world_walk
 	where = ""; if only.is_empty() and not OS.has_environment("PART"): ok(covered > 100, "only %d pictures in which anything would have covered him: these ways say nothing about it" % covered)
 	ok(Wx.missing.is_empty(), "no text for %s" % [Wx.missing.keys()]); print("world_grounds: %d checks, %d failed" % [good + bad, bad]); quit(1 if bad else 0)

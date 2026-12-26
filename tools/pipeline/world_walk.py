@@ -64,6 +64,17 @@ def sit(L):
         X['uv'][:, 0] = (i * .618 + .3) % 1 * .999 + bool(q.get('sits')); X['v'] = X['v'] @ R.T + [x, 0, z]; X['n'] = X['n'] @ R.T; X['x'] = X['x'] * 0; g = out.setdefault(q['g'], X)
         if g is not X: k = len(g['v']); g['i'] = np.vstack([g['i'], X['i'] + k]); [g.__setitem__(a_, np.concatenate([g[a_], X[a_]])) for a_ in ('v', 'n', 'uv', 'uv2', 'x', 'c')]
     return [out[g] for g in sorted(out)]
+def order(I, n):
+    """The same triangles, each beside one it shares points with, and the points in the order they come up in: the numbers of a body then pack a third smaller. A body stays in one piece, for the next one begins at the first triangle that is left.
+    -> triangles with their new numbers, and which old point each new one is"""
+    T = I.tolist(); at = [[] for _ in range(n)]; [at[p].append(t) for t, q in enumerate(T) for p in q]; done = [False] * len(T); out = []; near = []; at_ = 0
+    while len(out) < len(T):
+        best = max(((sum(near.index(p) + 1 for p in T[t] if p in near), -t) for p in near for t in at[p] if not done[t]), default=None)
+        if best is None:
+            while done[at_]: at_ += 1
+        t = at_ if best is None else -best[1]; done[t] = True; q = T[t]; k = max(range(3), key=lambda j: near.index(q[j]) if q[j] in near else 99); q = q[k + 1:] + q[:k + 1]; out.append(q); near = ([p for p in near if p not in q] + q)[-12:]
+    out = np.array(out); old, first = np.unique(out, return_index=True); old = old[np.argsort(first)]; new = np.empty(n, int); new[old] = np.arange(len(old)); return new[out], old
+FINE = dict(v=512, n=32, uv=1024, uv2=4096, x=0)                          # 2 mm, two degrees: finer nobody sees on somebody who walks past
 def put(place):
     """into the file of the place, in the plain layout of env.save"""
     p = OUT + f'ground_{place}.stg'; H, b = E.load(p); b = bytearray(b); was = os.path.getsize(p); S = H['surfaces']; [S.pop(k) for k in list(S) if k.startswith('walk_')]; H['walk'] = []
@@ -72,8 +83,9 @@ def put(place):
     if place in RIDE: X_['walk_ride'] = ride(*RIDE[place])
     for i, X in enumerate(sit(json.load(open(OUT + 'grounds.json', encoding='utf8'))[place].get('sit', []))): X_[f'walk_sit_{i}'] = X
     for k, X in X_.items():
+        t, old = order(X['i'], len(X['v'])); X = {**{a: X[a][old] for a in ('v', 'n', 'uv', 'uv2', 'x', 'c')}, 'i': t}
         s = S[k] = dict(nv=len(X['v']), ni=X['i'].size, xw=3)
-        for a, g in (('v', 1024), ('n', 64), ('uv', 0), ('uv2', 4096), ('x', 0)): y = X[a].astype('<f4'); y = (np.round(y * g) / g).astype('<f4') if g else y; s[a] = len(b); b += y.tobytes()
+        for a, g in FINE.items(): y = X[a].astype('<f4'); y = (np.round(y * g) / g).astype('<f4') if g else y; s[a] = len(b); b += y.tobytes()
         s['c'] = len(b); b += X['c'].tobytes(); s['i'] = len(b); b += np.ascontiguousarray(X['i']).astype('<i4').tobytes()
     E.save(p, H, bytes(b)); print(place, was, '->', os.path.getsize(p), 'bytes')
 def build(only=()):

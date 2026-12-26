@@ -140,6 +140,7 @@ CR-056：[每個已建好的地點都可以走](change-requests/CR-056-FREE-ROAM
 
 - **走動的人和路過的車。** 塔石以外每個地點有兩三個人走固定的一圈，有的停下來看風景或等車；玩家擋路時他們繞過去，走近時望他一眼（`passers.gd`，路線是 `grounds.json` 的 `pass`）。有馬路的四個地點每 41 至 52 秒有一班車到站（`line`），對面線有電單車駛過（[CR-090](change-requests/CR-090-LIVING-PLACES.md)）。
 - **黑沙環的廣場。** 球場南邊有黑白波浪石仔路、風向玫瑰圖案、樹下長櫈、有人下棋的石枱、雪糕三輪車、太陽傘下的枱椅和一群白鴿。形狀寫在 `grounds.json` 的 `make`（`world_square.py`），坐着的人是 `sit`，白鴿的落腳點是 `birds`（[CR-090](change-requests/CR-090-LIVING-PLACES.md)）。
+- **路旁的小樹。** 南岸、氹仔和觀音像海濱的小樹在自由模式換成圓的一種（`world_ground.py` 的 `young`，位置在 `grounds.json`）；球賽版的在載入時取走（[CR-090](change-requests/CR-090-LIVING-PLACES.md)）。
 - **搭車。** 在站前按一下，地圖以「去哪一站？」打開；選一個已開放的站，小巴士在地圖上駛過去，他在那邊落車，真巴士駛走。不超過 3 秒，任何按鍵或輕觸可跳過；「返回」便站回原來的站。巴士開走後他回頭望，鏡頭慢慢轉到看得見這個地點的方向（`spawn.bus` 的第四個數，[CR-090](change-requests/CR-090-LIVING-PLACES.md)），一碰畫面或一起步便停。松山沒有站：由樓梯間的綠色門出入，按鈕是「落樓搭巴士」。
 - **每個地點一張資料表**：`game/assets/world/grounds.json`。內容是範圍、到達的位置、站、三個人、場主、球、籠門，以及擋路的方和圓；`game/world/street.gd` 讀它來擋人和擋鏡頭，`tools/pipeline/world_ground.py` 讀同一張表來造形狀。加一個新地點：寫一張表，跑一次 `world_ground.py <地點>` 和 `world_cover.gd -- <地點>`，再跑下面的測試。
 - **重複的東西只造一次。** 樹、花槽、欄杆、柱和站在 `kit.stg`，以 MultiMesh 畫；巴士 `bus.stg` 和招牌 `ground_signs.jpg` 各地點共用。新檔案合計 0.35 MB；塔石途人除去球員鞋和衫腳的剩餘三角形後，省回 0.09 MB，淨增 0.26 MB。

@@ -93,6 +93,23 @@ def unseen(place, T):
 SMALL = .014                                                              # radians: a triangle that never looks bigger than that is missed by nobody
 NEAR = 26.                                                                # m beyond the ground: what is further off shows only its front
 def tree(V, H=6., R=2.8, dense=.5): k = len(V.v); W.T.banyan(E, W.Limbs(V), 0., 0., H, R, np.random.default_rng(8), dense); V.tag(k, E.TREE, .4, lambda v: v[:, 1] / 9)          # one for all: the game sets it down where the tables say (GroundScene)
+YOUNG = 5.5                                                               # m, the height the young tree is made in; GroundScene has the same number
+def young(V, cols, stakes=True):
+    """A young street tree, for places where those of the match stand beside the way: a trunk with a bend, four boughs, one full crown of round lumps that lean on each other, tufts of leaves only where they break the outline. One for a place, in its light: the game turns it and makes it as tall as the table says (row young of grounds.json)."""
+    import back; r = np.random.default_rng(12); G = W.Limbs(V); k = len(V.v); b = h('#7d6a55'); T = [(0., 0., 0.), (.05, 1.0, .02), (.03, 2.1, .07), (.10, 3.2, .04), (.06, 4.3, .02)]; R = (.105, .082, .070, .056, .026)
+    for i in range(4): G.cyl(T[i], T[i + 1], R[i], R[i + 1], b * (.90 + .05 * i), 8)
+    for a in np.arange(5) * 1.257 + .3: G.cyl((np.cos(a) * .20, .0, np.sin(a) * .20), (np.cos(a) * .05, .30, np.sin(a) * .05), .035, .06, b * .86, 5)
+    L = [((.05, 3.72, .03), (1.12, .98, 1.08), 1)] + [((np.cos(a) * q, y, np.sin(a) * q), (g, g * .86, g * .96), c) for a, q, y, g, c in ((.2, .82, 3.02, .74, 2), (1.5, .78, 3.30, .70, 1), (2.75, .86, 2.98, .72, 2), (4.0, .74, 3.34, .74, 0), (5.2, .84, 3.08, .70, 2), (.9, .52, 4.36, .66, 0), (3.3, .50, 4.42, .62, 1), (5.0, .34, 4.62, .60, 0))]
+    for (p, e, c) in L[1:5]: G.cyl((T[2][0], 2.05 + .16 * c, T[2][2]), (p[0] * .8, p[1] - .12, p[2] * .8), .046, .022, b * .95, 5)
+    for i, (p, e, c) in enumerate(L):
+        C = h(cols[c]) * r.uniform(.96, 1.05); back.lump(V, p, e, C, (.6, 1.), i * 7, 11 if i == 0 else 10, 6 if i == 0 else 5, .78, lo=-1.50, hi=1.50, wide=np.pi); p, e = np.array(p), np.array(e); mid = np.array([.05, 3.7, .03])
+        for j in range(9 if i else 0):                                     # tufts: three leaves from one point, on the outside of the whole crown only
+            y = 1 - 1.75 * (j + .5) / 9; a = j * 2.39996 + i; d = np.array([np.cos(a) * np.sqrt(1 - y * y), y, np.sin(a) * np.sqrt(1 - y * y)]); o = p + d * e * .97; f = o - mid
+            if any(np.linalg.norm((o - np.array(q)) / g) < 1.02 for n, (q, g, _) in enumerate(L) if n != i) or f @ d < 0: continue
+            u = np.cross(d, [0, 1., .01]); u /= np.linalg.norm(u); dn = np.cross(u, d); dn = dn if dn[1] < 0 else -dn; t_ = V.th; l = t_['shade'] * (1 - max(0, d @ t_['sun'])) + t_['light'] * max(0, d @ t_['sun']); w = r.uniform(.24, .31)
+            for q in (-.95, 0., .95): t = (dn * np.cos(q) + u * np.sin(q)) * .84 + d * .54; x = np.cross(t, d); x /= max(np.linalg.norm(x), 1e-6); V.tri([o, o + t * w * .55 + x * w * .27 + d * w * .10, o + t * w * 1.15, o + t * w * .55 - x * w * .27 + d * w * .10], [d] * 4, [[0, 1, 2], [0, 2, 3]], C * l * (1.12 if q == 0 else 1.02), lit=False)
+    if stakes: V.cyl((.055, 1.60, .05), (.055, 1.72, .05), .115, .115, h('#3a8a5c'), 9)
+    V.tag(k, E.TREE, .4, lambda v: v[:, 1] / 9)
 def small(p): p = dict(p); p['uv'] = np.round(p['uv'] * 1024) / 1024; p['x'] = p['x'] * 0; return p          # trees do not need the numbers other moving things have
 def wood(m, x0, z0, x1, z1, col, seed):                                          # a dark row of tree tops where the land ends
     r = np.random.default_rng(seed); G = [h(col) * q for q in (1., .88, 1.14)]; n = max(2, round(np.hypot(x1 - x0, z1 - z0) / 4.2))
@@ -119,7 +136,7 @@ def build(only=()):
         m, S, F = (Mesh(th) for _ in range(3)); g = G
         for i, q in enumerate(T[p]['make']):
             if q[0] == 'road': asphalt(m, *q[1:])
-            elif q[0] in ('rail', 'plant', 'tree', 'kerb', 'skirt', 'streets', 'ring'): continue                 # one piece for all grounds, set down by the game (GroundScene), or made by it (FarSide)
+            elif q[0] in ('rail', 'plant', 'tree', 'young', 'kerb', 'skirt', 'streets', 'ring'): continue                 # one piece for all grounds, set down by the game (GroundScene), or made by it (FarSide)
             elif q[0] == 'posts': posts(m, *q[1:])
             elif q[0] == 'pave': pave(m, *q[1:])
             elif q[0] == 'poster': poster(S, g['dusk'], *q[1:])
@@ -132,7 +149,9 @@ def build(only=()):
             elif q[0] in Q.MAKE: Q.MAKE[q[0]](m, *q[1:])
             else: raise ValueError(q[0])
         P = {k: q.pack() for k, q in (('solid', m), ('signs', S), ('fence', F)) if q.v}
-        P['solid'] = join(P.get('solid'), unseen(p, T[p])); write('ground_' + p, P)
+        P['solid'] = join(P.get('solid'), unseen(p, T[p]))
+        if any(q[0] == 'young' for q in T[p]['make']): V = Mesh(th); young(V, ('#a5cd78', '#90bd68', '#7dad5b'), p != 'kuniam'); V.finish(); P['live_young'] = small(V.pack())
+        write('ground_' + p, P, grain=dict(uv=1024))          # the picture on the ground repeats every few metres: a thousandth of it is less than a dot
     m, S = Mesh(W.TH), Mesh(W.TH); bus(m, S, G); m.finish(); S.finish(); write('bus', {'solid': m.pack(), 'signs': S.pack()})
     V = Mesh(W.TH); tree(V); V.finish(); R, P = Mesh(W.TH), Mesh(W.TH); W.rail(R, (-RAIL / 2, 0), (RAIL / 2, 0)); trough(P, -PLANT / 2, -.45, PLANT / 2, .45, 9); R.finish(); P.finish(); write('kit', {'live': small(V.pack()), 'solid_rail': R.pack(), 'solid_plant': P.pack()})
     import subprocess; subprocess.run([sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)), 'world_walk.py'), *only], check=True)          # who walks there lies in the same file; a run of its own, because the generators of the matches have another cast by now
