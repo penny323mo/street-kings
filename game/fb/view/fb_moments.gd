@@ -29,6 +29,8 @@ var cuts := 0                                # for tests
 const GOALS := 12                            # so many are kept
 const LEAD := 1.3                            # s of the match before the touch, if the tape goes back that far
 const REST := 0.45                           # s of the match after the line
+const BARS := 1.17                           # the page has a bar above and one below: as much wider, so that nobody loses his head to them
+const CLOSE := 1.0                           # m
 const STAY := 0.55                           # s that the last picture stands
 var reel: Array[Dictionary] = []             # {tape, touch, line, man, team, score, k: what it was, v: how good}
 var kept: Dictionary = {}                    # the one that is still being drawn
@@ -73,7 +75,8 @@ func _done(v: FbView) -> bool:
 ## The way out of every moment, tapped away, over by the clock or because the match has ended with it: only here does s go back to NONE, so that the camera always gets its place and its angle back.
 func leave(v: FbView) -> void:
 	_keep_on(); kept = {}
-	if mine != null: tape = mine; mine = null; ended = Callable(); men.clear()
+	if mine != null:
+		tape = mine; mine = null; ended = Callable(); men.clear(); for c in v.chars: c.visible = true
 	var cut_ := away(); s = S.NONE; v.fx.visible = true
 	if cut_: v.cam.fov = FbCamera.FOV; v.cam.cut(v.run.ball_at(1.0)); v._camera(v.run.sim, v.run.ball_at(1.0), 0.001)
 
@@ -135,7 +138,8 @@ func _put(v: FbView, dt: float) -> void:
 	tape.put(now, v.chars); var b := tape.ball(now); var q := tape._at(now); v.marks.begin(); v.shadows(tape.hips(now), b); v.marks.end(); v.ball.step(b, q[0][2], q[0][3], dt * speed); v.ball_at = b
 	while fired < tape.hits.size() and float(tape.hits[fired][0]) <= now: v.get_tree().call_group("stage", "event", tape.hits[fired][1]); fired += 1
 	if now >= line_t and not v.fx.visible: v.fx.visible = true; if v.fx.on: v.fx.goal(b, v.goal_team)
-	var k := smoothstep(touch_t, line_t + 0.10, now); var e := eye.lerp(eye_to, k); var at := aim.lerp(look_to, k).lerp(b + Vector3(0, 0.25, 0), 0.30 if s != S.REEL else maxf(0.30, 0.85 * (1.0 - smoothstep(touch_t - 0.55, touch_t - 0.05, now)))); _place(v, e, at, lerpf(fov, 40.0, k))
+	var k := smoothstep(touch_t, line_t + 0.10, now); var e := eye.lerp(eye_to, k); var at := aim.lerp(look_to, k).lerp(b + Vector3(0, 0.25, 0), 0.30 if s != S.REEL else maxf(0.30, 0.85 * (1.0 - smoothstep(touch_t - 0.55, touch_t - 0.05, now)))); _place(v, e, at, lerpf(fov, 40.0, k) * (BARS if s == S.REEL else 1.0))
+	if s == S.REEL: for c in v.chars: c.visible = Vector2(c.position.x - e.x, c.position.z - e.z).length() > CLOSE          # the camera goes past him, not through his leg
 
 # ---------------------------------------------------------------- once more, when the match is over (CR-129)
 const KINDS := {FbPlayer.Act.BICYCLE: ["bicycle", 6.0], FbPlayer.Act.VOLLEY: ["volley", 4.5], FbPlayer.Act.HEADER: ["header", 4.5], FbPlayer.Act.BACKHEEL: ["heel", 4.5], FbPlayer.Act.CHIP: ["chip", 4.0]}

@@ -63,9 +63,10 @@ func _go() -> void:
 						var off := (drawn[a][1][i] as Vector3).distance_to(j[i])
 						if drawn[a][2][i / 3]: late = maxf(late, off)          # far from the ball he was drawn up to one picture late (CR-078); the tape has put him where he belongs
 						else: man = maxf(man, off)
+				ok(v.chars.all(func(c: CharModel) -> bool: return c.visible == (Vector2(c.position.x - v.cam.position.x, c.position.z - v.cam.position.z).length() > FbMoments.CLOSE)), "R3 nobody fills the picture")
 				there = there or absf(m.tape.ball(m.now).x) > FbPitch.HALF_L; if m.now >= m.till: await process_frame
 			ok(ends[0] == 1, "R6 it ends by itself, once", str(ends[0])); ok(there, "R3 the ball is behind the line"); ok(f * DT > 1.2 and f * DT < 7.0, "R3 its length", "%.1f s" % (f * DT)); ok(hit > 5 and worst < 0.015 and man < 0.015, "R2 as it was drawn", "ball %.3f m, men %.3f m in %d pictures" % [worst, man, hit]); most = [maxf(most[0], worst), maxf(most[1], man)]
-		m.leave(v); v.draw(DT); ok(state(run.sim) == before and m.tape == own and m.s == FbMoments.S.NONE and v.fx.visible, "R2 the match is as it was"); ok(is_equal_approx(v.cam.fov, FbCamera.FOV), "R2 the match camera has its angle back", str(v.cam.fov))
+		m.leave(v); v.draw(DT); ok(state(run.sim) == before and m.tape == own and m.s == FbMoments.S.NONE and v.fx.visible, "R2 the match is as it was"); ok(is_equal_approx(v.cam.fov, FbCamera.FOV) and v.chars.all(func(c: CharModel) -> bool: return c.visible), "R2 the match camera has its angle back, and everybody is there", str(v.cam.fov))
 		# the page
 		v.set_process(true); fb.set_process(true); fb.over_t = 4.1; await frames(6); ok(main.screens.current == "fb_results", "R6 the result", main.screens.current); await press(Tx.s("clips.title")); ok(main.screens.current == "fb_clip" and int(main.screens.ctx.i) == 0, "R6 the reel opens", main.screens.current)
 		ok(plate() != null and plate().score == l[0].score and plate().team == int(l[0].team), "R4 the plate says who and how it stood")
