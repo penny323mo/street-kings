@@ -66,7 +66,7 @@ def parasol(m, x, z, y=2.05, r=1.25, cols=('#c9434c', '#f1e7d0'), n=8, tilt=0.):
         for s in (1, -1): m.tri([A2, M2, B2, (B2[0], y - .11, B2[2]), (M2[0], y - .16, M2[2]), (A2[0], y - .11, A2[2])], [np.array(P(mid, s, 0))] * 6, [[0, 1, 4], [0, 4, 5], [1, 2, 3], [1, 3, 4]] if s < 0 else [[0, 4, 1], [0, 5, 4], [1, 3, 2], [1, 4, 3]], c * (.94 if s > 0 else .6))
     m.move(k, tilt, (x, 0, z))
 def stool(m, x, z, c): m.cyl((x, .40, z), (x, .445, z), .155, .15, c, 10); disc(m, x, .445, z, .15, c * 1.07, 10); [m.cyl((x + a * .13, 0, z + b * .13), (x + a * .09, .41, z + b * .09), .018, .018, c * .72, 5) for a in (-1, 1) for b in (-1, 1)]
-def supper(m, x, z, turn=0., cols=('#c9434c', '#f1e7d0'), n=4, full=True):
+def supper(m, x, z, turn=0., cols=('#c9434c', '#f1e7d0'), n=4, full=True, sun=True):
     """A folding table under a parasol, stools round it, bowls, a teapot and a tube of chopsticks."""
     k = len(m.v); w = h('#e6ddc8'); m.cyl((0, .70, 0), (0, .735, 0), .55, .55, w * .9, 18); disc(m, 0, .735, 0, .55, w, 18)
     for s in (0, 1): t = s * np.pi / 2 + .4; c, d = np.sin(t) * .34, np.cos(t) * .34; m.cyl((-c, 0, -d), (c, .70, d), .016, .016, h('#8d9296'), 5); m.cyl((c, 0, d), (-c, .70, -d), .016, .016, h('#8d9296'), 5)
@@ -75,7 +75,8 @@ def supper(m, x, z, turn=0., cols=('#c9434c', '#f1e7d0'), n=4, full=True):
         for i in range(n):
             t = i * 2 * np.pi / n; u, v = np.sin(t) * .34, np.cos(t) * .34; m.cyl((u, .737, v), (u, .80, v), .045, .088, h('#f3efe6'), 12); disc(m, u, .788, v, .078, h(('#d99a3e', '#b8652c', '#d9c27a', '#7d9a4e')[i % 4]), 10)
         m.cyl((.03, .737, -.02), (.03, .86, -.02), .062, .050, h('#b9bcc0'), 12); m.cyl((.03, .86, -.02), (.03, .885, -.02), .050, .012, h('#a5a9ae'), 10); m.cyl((.085, .79, -.02), (.135, .85, -.02), .012, .009, h('#b9bcc0'), 6); m.cyl((-.08, .737, .05), (-.08, .83, .05), .030, .032, h('#5f8a5c'), 9); [m.cyl((-.08 + a * .01, .80, .05 + b * .012), (-.08 + a * .035, .93, .05 + b * .03), .004, .004, h('#d8b06a'), 4) for a, b in ((1, 0), (-1, 1), (0, -1), (1, 1))]
-    m.move(k, turn, (x, 0, z)); parasol(m, x, z, 2.08, 1.35, cols, 8, turn); shade(m, x, z, 1.75, None, .44)
+    m.move(k, turn, (x, 0, z))
+    if sun: parasol(m, x, z, 2.08, 1.35, cols, 8, turn); shade(m, x, z, 1.75, None, .44)
 def spoked(m, x, y, z, r, col, rim):
     """The wheel of a bicycle: a round tyre one can look through, a rim, spokes, a hub."""
     t = np.linspace(0, 2 * np.pi, 21); at = lambda a, R, d: (x + d, y + np.cos(a) * R, z + np.sin(a) * R); L = [(.022, r * .86), (.024, r * .95), (0, r), (-.024, r * .95), (-.022, r * .86), (.022, r * .86)]
@@ -98,6 +99,6 @@ def ice(m, x, z, turn=0.):
 def lamp(m, x, z, hh=3.3):
     """A black post with a round lamp, as the others of the square."""
     B = h('#2a2d33'); m.cyl((x, 0, z), (x, .5, z), .11, .07, B, 9); m.cyl((x, .5, z), (x, hh, z), .045, .04, B, 7); m.cyl((x, hh, z), (x, hh + .07, z), .12, .13, B, 9); m.blob((x, hh + .27, z), (.22, .22, .22), h('#fff0c8'), 0, 12, 7); shade(m, x, z, .42, None, .36, n=10)
-def bench(m, x, z, yaw):
-    k = len(m.v); K = type('K', (), {'solid': m}); F.bench(K, 1.7); m.move(k, 0., (-.85, 0, 0)); m.move(k, yaw, (x, 0, z)); shade(m, x, z, 1.15, .75, .36)
+def bench(m, x, z, yaw, soft=True):
+    k = len(m.v); K = type('K', (), {'solid': m}); F.bench(K, 1.7); m.move(k, 0., (-.85, 0, 0)); m.move(k, yaw, (x, 0, z)); soft and shade(m, x, z, 1.15, .75, .36)
 MAKE = dict(waves=waves, rose=rose, seat=seat, chess=chess, supper=supper, ice=ice, lamp=lamp, bench=bench, shade=shade)

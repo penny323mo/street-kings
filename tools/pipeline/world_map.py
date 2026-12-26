@@ -332,7 +332,8 @@ def build():
     for _ in range(3): f = sdf(X, Z); gx, gz = (sdf(X + .1, Z) - sdf(X - .1, Z)) / .2, (sdf(X, Z + .1) - sdf(X, Z - .1)) / .2; q = (np.abs(f) < .52 * fine) * f / np.maximum(gx * gx + gz * gz, .3); X, Z = X - q * gx, Z - q * gz          # corners close to the coast move onto it
     v = np.c_[X, ground(X, Z), Z]; nn = np.stack([-(ground(X + e, Z) - ground(X - e, Z)) / (2 * e), np.ones_like(X), -(ground(X, Z + e) - ground(X, Z - e)) / (2 * e)], 1); nn /= np.linalg.norm(nn, axis=1, keepdims=True); T_ = np.array(T_); G = W.Mesh(TH)
     lit = np.clip((nn @ TH['sun'] + .02) / .62, 0, 1)[:, None]; white = TH['shade'] * (1 - lit) + np.array([1.04, 1.0, .93]) * lit; G.tri(v, nn, T_, np.clip(white, 0, 1), np.c_[(v[:, 0] - X0) / (X1 - X0), (v[:, 2] - Z0) / (Z1 - Z0)], lit=False); out['land'] = G.pack()
-    W.write('map', out); picture(ways, P); depth()
+    W.write('map', out, grain=dict(v=256, land=8192));          # a fifth of a dot on the board: nobody sees it, and the first download gets smaller
+    picture(ways, P); depth()
     H = dict(box=[X0, X1, Z0, Z1], nodes={k: [round(p[0], 2), round(float(ground(p[0], p[1])), 3), round(p[1], 2)] for k, p in P.items()}, ways={k: np.round(w, 3).tolist() for k, w in ways.items()},
         lanes=dict(fish=[[[-23, .0, 9], [-16, 0, 10.4], [-10, 0, 13], [-8, 0, 17], [-13, 0, 16], [-22, 0, 13.4]], [[44, 0, 27], [34, 0, 27], [25, 0, 23], [26.5, 0, 17], [23, 0, 20], [32, 0, 30]]], ferry=[[[13.5, 0, -12], [22, 0, -14], [34, 0, -12], [46, 0, -10], [54, 0, -16], [40, 0, -20], [22, 0, -20], [13, 0, -16]]], dragon=[[[4.6, 0, 7.2], [5.6, 0, 6.8], [6.4, 0, 7.9], [6.0, 0, 9.4], [5.0, 0, 9.0]]]), runway=[[35.0, -1.2], [41.0, 6.8]])
     json.dump(H, open(OUT + 'map.json', 'w'), separators=(',', ':')); print('houses', N, 'trees', n)

@@ -7,11 +7,14 @@ var v := 0.0
 var gone := 0.0                            # m since it left the stop
 var left := 0.0                            # m to the stop, on its way there
 const AWAY := 78.0                         # m from the stop it comes into the picture
+## The bus, and "ride": somebody on a scooter (Passers).
+static func kit() -> Dictionary:
+	if _kit.is_empty(): _kit = Stage._mesh(DIR + "bus.stg")
+	return _kit
 ## mat: what the walls of this place are drawn with, so that it stands in the same light.
 static func make(mat: Material, dim := 1.0) -> StreetBus:
-	if _kit.is_empty(): _kit = Stage._mesh(DIR + "bus.stg")
 	var b := StreetBus.new(); var s := StandardMaterial3D.new(); s.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; s.albedo_texture = load(DIR + "ground_signs.jpg"); s.albedo_color = Color(dim, dim, dim)
-	for k: String in ["solid", "signs"]: var i := MeshInstance3D.new(); i.mesh = _kit[k]; i.material_override = mat if k == "solid" else s; i.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; b.add_child(i)
+	for k: String in ["solid", "signs"]: var i := MeshInstance3D.new(); i.mesh = kit()[k]; i.material_override = mat if k == "solid" else s; i.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; b.add_child(i)
 	return b
 ## yaw as everywhere: the way it looks is (sin, cos).
 func face(yaw: float) -> void: rotation.y = yaw - PI / 2

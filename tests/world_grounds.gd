@@ -214,12 +214,79 @@ func _square() -> void:
 	ok(b.took_off == 0, "the pigeons fly from somebody who stands far off"); ok(b.step(DT, at, 5.0, e.street), "they do not mind somebody who runs among them")
 	for i in 60 * 8: b.step(DT, at, 0.0, e.street); for q: Dictionary in b.birds: top = maxf(top, q.p.y); if not b.custom_aabb.has_point(q.p + Vector3(0, 0.01, 0)): top = 99.0
 	ok(top > 2.0 and top < 8.0, "they fly %.1f m high" % top); ok(not b.flying(), "they never come down"); for q: Dictionary in b.birds: ok(absf(q.p.y) < 0.01 and e.street.free_at(Vector2(q.p.x, q.p.z), 0.05), "a pigeon sits in a wall or in the air: %s" % q.p)
+## The young trees beside the way (CR-090, LIVE-04): where the table has one it stands, in one order for all of them, and nothing of the flat-sided one of the match is left in its crown.
+## Who of the crowd of the match is somewhere else while nobody plays (CR-090, LIVE-06): he is drawn where the table says, with his feet on the floor, once, and nobody walks through him.
+func _guests() -> void:
+	await make(Journey.fresh("lok")); var L: Array = Street.plan_of(where).get("guests", []); if L.is_empty(): return
+	var all := WorldLod._span(e.stage.fine); var had := {}
+	for q: Array in L:
+		var w := Folk.number(int(q[0])); var at := Vector2(q[1], q[2]); ok(all.has(w) and not had.has(w), "nobody of the crowd is number %d, or he is told twice" % int(q[0])); if not all.has(w): continue
+		had[w] = at; var b: AABB = all[w]; var c := b.get_center(); ok(Vector2(c.x, c.z).distance_to(at) < 0.45 and maxf(b.size.x, b.size.z) < 1.6, "number %d is drawn %s m wide at %s and not at %s" % [int(q[0]), b.size, c, at])
+		ok(absf(b.position.y) < 0.03 and b.size.y > 0.85, "number %d hangs in the air or in the floor: %.2f, %.2f m high" % [int(q[0]), b.position.y, b.size.y]); ok(not e.street.free_at(at, 0.05), "one can walk through number %d at %s" % [int(q[0]), at])
+		for g: Dictionary in e.gangs + e.kings: for m: Dictionary in g.men: ok(at.distance_to(m.p.pos) > 0.9, "number %d stands in the way of %s" % [int(q[0]), m.p.data.id])
+	var A: Array = had.values(); for i in A.size(): for j in i: ok(A[i].distance_to(A[j]) > 0.45, "two of them in one place at %s" % A[i])
+## Whoever stands far off is drawn with fewer triangles and still has his head, his shirt and his shoes (from 22 m whole benches had lost their heads).
+func _far() -> void:
+	await make(Journey.fresh("lok")); var many := 0; var bad := []; var size := func(m: ArrayMesh) -> int: return (m.surface_get_arrays(0)[Mesh.ARRAY_INDEX] as PackedInt32Array).size() / 3
+	for l: Dictionary in e.scene.lod.list:
+		if l.m.size() < 3 or l.m[0].surface_get_arrays(0)[Mesh.ARRAY_TEX_UV2] == null: continue
+		var full := WorldLod._span(l.m[-3]); var n := [size.call(l.m[-3]), size.call(l.m[-2]), size.call(l.m[-1])]; many += full.size(); ok(n[1] < n[0] * 0.75 and n[2] <= n[1], "%s is not getting lighter: %s" % [l.node.name, n])
+		for k in 2:
+			var now := WorldLod._span(l.m[k - 2])
+			for w: int in full: if not now.has(w) or full[w].end.y - now[w].end.y > 0.09 or now[w].position.y - full[w].position.y > 0.09: bad.append("%s, step %d: %.2f..%.2f m of %.2f..%.2f" % [l.node.name, k + 1, now[w].position.y if now.has(w) else 0.0, now[w].end.y if now.has(w) else 0.0, full[w].position.y, full[w].end.y])
+	ok(many > 4, "only %d people" % many); ok(bad.is_empty(), "%d of %d people have lost their head or their feet: %s" % [bad.size(), many * 2, bad.slice(0, 4)])
+func _young() -> void:
+	await make(Journey.fresh("lok")); var L: Array = Street.plan_of(where).get("make", []).filter(func(q: Array) -> bool: return q[0] == "young"); var g: GroundScene = e.scene; var n: MultiMeshInstance3D = g.get_node_or_null("Young"); ok((n != null) == not L.is_empty(), "young trees where the table has none, or none where it has some"); if n == null: return
+	ok(n.multimesh.instance_count == L.size() and n.multimesh.mesh != null, "%d young trees of %d stand" % [n.multimesh.instance_count, L.size()]); var left := {}
+	for c in e.stage.get_children() + [g.get_node("Fourth")]:
+		if not c is MeshInstance3D or c.mesh == null or c.mesh.get_surface_count() == 0 or c.material_override != e.stage.live_mat and c.name != "Fourth": continue
+		var a: Array = c.mesh.surface_get_arrays(0); var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]; var ix: PackedInt32Array = a[Mesh.ARRAY_INDEX]
+		for i in range(0, ix.size(), 3):
+			var p := (v[ix[i]] + v[ix[i + 1]] + v[ix[i + 2]]) / 3.0          # the middle: the crown of a big neighbour may reach in with a corner
+			for q: Array in L: if p.y > 0.55 * q[3] and p.y < 1.1 * q[3] and Vector2(p.x - q[1], p.z - q[2]).length() < 0.3 * q[3]: left[q] = left.get(q, 0) + 1
+	ok(left.is_empty(), "of the trees of the match there is something left where a round one stands: %s" % left)
+## The slide (CR-090, LIVE-05): the gate in the fence is open, one button takes him up and down, each of the six in under nine seconds, without a jump of any joint, never through the plastic, and he stands where he can walk on. Elsewhere there is none.
+func _chute() -> void:
+	var p := Street.plan_of(where); if not p.has("slide"): ok(Chute.of(p) == null, "a slide where the table has none"); return
+	await make(Journey.fresh("lok")); var c := e.chute; var gate := Vector2((p.slide.gate[0] + p.slide.gate[1]) * 0.5, float(p.slide.gate[2])); var way := true; for i in 21: way = way and e.street.free_at(gate + Vector2(0, 0.1 * (i - 10)), Explore.BODY)
+	ok(way, "the gate of the playground is shut"); ok(close(flood(gate + Vector2(0, 1.2), false), c.foot()) < STEP, "he cannot get to the ladder"); var to := c.at.affine_inverse(); var rest_ := 0
+	for m in e.stage.get_children() + e.scene.get_children():
+		if not m is MeshInstance3D or m.mesh == null or m.mesh.get_surface_count() == 0 or m.material_override == e.stage.live_mat: continue
+		var a: Array = m.mesh.surface_get_arrays(0); var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]; if a[Mesh.ARRAY_INDEX] == null: continue
+		var ix: PackedInt32Array = a[Mesh.ARRAY_INDEX]
+		for i in range(0, ix.size(), 3):
+			var f := AABB(v[ix[i]], Vector3.ZERO).expand(v[ix[i + 1]]).expand(v[ix[i + 2]]); rest_ += int(absf(f.position.z - float(p.slide.gate[2])) < 0.09 and f.size.z < 0.1 and f.position.y > 0.1 and f.end.y < 1.3 and f.end.x > p.slide.gate[0] + 0.1 and f.position.x < p.slide.gate[1] - 0.1); if m.get_parent() == e.scene: continue
+			var q := (v[ix[i]] + v[ix[i + 1]] + v[ix[i + 2]]) / 3.0; if absf(q.x - c.at.origin.x) > 7.0 or absf(q.z - c.at.origin.z) > 6.0: continue
+			var l := to * q; for b: Array in p.slide.cut: rest_ += int(l.x > b[0] and l.y > b[1] and l.z > b[2] and l.x < b[3] and l.y < b[4] and l.z < b[5])
+	ok(rest_ == 0, "%d triangles of the match stand in the chute or in the gate" % rest_)
+	for who: String in ["lok", "mika", "rocco", "imani", "chiu", "bao"]:
+		root.size = Vector2i(1558 if who in ["mika", "bao"] else 1280, 720)          # a phone is wider than a television
+		if who != "lok": e.queue_free(); await frames(2); e = Explore.new(); root.add_child(e); e.setup(who, where, "", Journey.fresh(who)); e.set_physics_process(false); e.set_process(false); e.view.set_process(false); e.run.fixed_alpha = 1.0; c = e.chute
+		e._stand(c.foot() + Vector2(0.6, 1.0), PI, PI); go(0.3); ok(e.near().get("word", "") == Wx.s("street.slide"), "%s: no button at the ladder but '%s'" % [who, e.near().get("word", "")]); var d0 := JSON.stringify(e.d.seen) + str(e.d.won) + str(e.d.get("rep", 0)); e.act(); go(0.1); go(0.1, Vector2(0, 1)); ok(not c.busy(), "%s: the stick does not call him back from the way to the ladder" % who); go(0.2); e.act()
+		var n := 0; var last: Array = []; var jump := 0.0; var deep := -INF; var off := 0.0; var most := 0.0; var where_ := ""; var gap := -INF; var small := INF; var out := 0.0; var hid := 0; var worst := 0; var hid_at := ""; var small_at := ""; var out_at := ""
+		while c.busy() and n < 900:
+			go(DT, Vector2(0.7, -0.7) if c.phase > Chute.P.GO else Vector2.ZERO); n += 1; var w := e.view.walker(); var L: Array = w.gp.duplicate(); most = maxf(most, e.me().y)
+			if c.phase > Chute.P.GO: ok(e.near().is_empty(), "%s: a button while he is up there" % who) if n % 60 == 0 else null
+			if last.size() == L.size() and c.phase > Chute.P.CLIMB: for i in Animator.NB: if (L[i] as Vector3).distance_to(last[i]) > jump: jump = (L[i] as Vector3).distance_to(last[i]); where_ = "bone %d, part %d, %.2f s" % [i, c.phase, c.t]
+			last = L
+			if c.phase > Chute.P.GO and (c.phase > Chute.P.CLIMB or c.t > 0.5):          # near enough, the whole of him in the picture, and nothing before him for more than a blink
+				var cam := e.view.cam; var H := cam.get_viewport().get_visible_rect().size.y; var m := H / (2.0 * tan(deg_to_rad(cam.fov / 2.0)) * cam.position.distance_to(L[2])); var y0 := INF; var y1 := -INF; for q: Vector3 in L: var y := cam.unproject_position(q).y; y0 = minf(y0, y); y1 = maxf(y1, y)
+				y0 -= 0.14 * m; y1 += 0.06 * m; if (y1 - y0) / H < small: small = (y1 - y0) / H; small_at = "part %d, %.2f s" % [c.phase, c.t]
+				if maxf(-y0, y1 - H) / H > out: out = maxf(-y0, y1 - H) / H; out_at = "part %d, %.2f s, %s" % [c.phase, c.t, "above" if -y0 > y1 - H else "below"]
+				hid = hid + 1 if behind_real(cam.position, L[4]) and behind_real(cam.position, L[2]) else 0; if hid > worst: worst = hid; hid_at = "part %d, %.2f s" % [c.phase, c.t]
+			if c.phase == Chute.P.CLIMB and c.t > 0.3: for k in 2: off = maxf(off, absf(w.gp[15 + 3 * k].distance_to(w.rides.shown.feet[k])))
+			if c.phase == Chute.P.GLIDE and c.t > 0.25: for b: int in [0, 14, 15, 17, 18]: var q: Vector3 = to * (w.gp[b] as Vector3); var at := c.chute(c._l_at(clampf(q.x, 1.1, 5.9))); deep = maxf(deep, at.y - q.y); gap = maxf(gap, absf(q.z) - 0.31)
+		ok(n < 540 and c.rode == 1, "%s: %.1f s for the slide, down %d times" % [who, n / 60.0, c.rode]); ok(jump < 0.17, "%s: a joint moves %.2f m from one picture to the next (%s)" % [who, jump, where_]); ok(off < 0.03, "%s: a foot misses the rung by %.2f m" % [who, off]); ok(deep < -0.02 and gap < 0.0, "%s: hip, knee or ankle %.2f m in the plastic, %.2f m beside it" % [who, deep, gap])
+		ok(small > 0.25 and out <= 0.0, "%s: he is %.2f of the picture high at the least (%s), %.2f of it outside (%s)" % [who, small, small_at, out, out_at]); ok(worst < 12, "%s: something stands before him for %d pictures (%s)" % [who, worst, hid_at])
+		var pos := e.me().pos; ok(most > c.deck - 0.05 and e.me().y == 0.0 and e.street.free_at(pos, Explore.BODY) and e.view.street == e.street and e.view.beside == INF, "%s: he does not stand on free ground again: %s, %.2f m up" % [who, pos, e.me().y]); go(0.6, Vector2(0, 1)); ok(e.me().pos.distance_to(pos) > 0.4, "%s: he cannot walk on" % who); ok(d0 == JSON.stringify(e.d.seen) + str(e.d.won) + str(e.d.get("rep", 0)), "%s: the slide has given him something" % who)
+	root.size = Vector2i(1280, 720); e._stand(c.foot(), c.face_in(), PI); go(0.2); e.act(); while c.phase != Chute.P.GLIDE: go(DT)
+	e.to_map(); var s: Dictionary = e.d.street[where]; ok(Vector2(s.x, s.z).distance_to(c.foot()) < 0.05 and e.restore(s), "who opens the map on the slide does not find himself before the ladder"); ok(e.me().y == 0.0 and not c.busy(), "he is still up there")
 ## On the road (CR-090, LIVE-A4): where a line is told of the bus comes back, stands at its stop and goes on, on its own side; somebody rides past on the other. From inside the bus nothing of it is drawn. Elsewhere only the bus that has brought him is there, and goes.
 func _road() -> void:
 	var line: float = Street.plan_of(where).get("line", 0.0); Explore.came = "bus"; await make(Journey.fresh("lok")); var g: GroundScene = e.scene; var P := g.passers; if not Street.plan_of(where).has("lane"): ok(g.bus == null and P.scooter == null, "there is a bus without a road"); return
 	var stood := 0.0; var came := 0; var rides := 0; var close_ := 99.0; var back := 0; var was := g.bus.position; var there := false; var seen := false; var f := g.bus.basis.x
 	for i in roundi((line * 2.0 + 60.0) / DT):
-		g.step(DT, Vector2(500, 500), 0.0, null); if g.bus == null: break
+		g.step(DT, Vector2(500, 500), 0.0, e.street); if g.bus == null: break
 		var d := (g.bus.position - was).dot(f); was = g.bus.position; back += int(d < -0.0001 and d > -40.0 and g.bus.visible); var at := g.bus.visible and g.bus.position.distance_to(g.stop) < 0.01; stood += DT * float(at); came += int(at and not there); there = at
 		if P.scooter != null: rides += int(P.scooter.visible and not seen); seen = P.scooter.visible; if seen and g.bus.visible and absf((P.scooter.position - g.bus.position).dot(f)) < 7.0: close_ = minf(close_, absf((P.scooter.position - g.bus.position).dot(f.cross(Vector3.UP))))
 	if line == 0.0: ok(g.bus == null and came == 1, "the bus that has brought him is still there or came %d times" % came); return
@@ -332,7 +399,7 @@ func _all() -> void:
 	for id: String in Street.grounds():
 		if not only.is_empty() and not id in only: continue
 		where = id; ok(Places.has(id) and Places.has_street(id), "the map does not know that one can walk there"); if OS.has_environment("PART"): await call("_" + OS.get_environment("PART")); continue          # one part alone, and SEED for other ways through it, while one works at it
-		await _table(); await _plan(); await _walk(); await _again(); await _ask(); await _talk(); await _feet(); await _tales(); await _once(); await _off_bus(); await _passers(); await _square(); await _road(); await _lens(); await _ball(); print("%s: %d checks, %d failed so far" % [id, good + bad, bad])
+		await _table(); await _plan(); await _walk(); await _again(); await _ask(); await _talk(); await _feet(); await _tales(); await _once(); await _off_bus(); await _passers(); await _square(); await _guests(); await _young(); await _far(); await _chute(); await _road(); await _lens(); await _ball(); print("%s: %d checks, %d failed so far" % [id, good + bad, bad])
 	if only.is_empty() or "tapseac" in only: where = "tapseac"; await _lens(); await _talk()          # the rest of Tap Seac has world_street and world_walk
 	where = ""; if only.is_empty() and not OS.has_environment("PART"): ok(covered > 100, "only %d pictures in which anything would have covered him: these ways say nothing about it" % covered)
 	ok(Wx.missing.is_empty(), "no text for %s" % [Wx.missing.keys()]); print("world_grounds: %d checks, %d failed" % [good + bad, bad]); quit(1 if bad else 0)

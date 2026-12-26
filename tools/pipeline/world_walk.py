@@ -13,8 +13,6 @@ CAST = {'saivan': [('runner', '#e0a33c', 2, '#2a2b31', '#f4f1ea', ''), ('girl', 
         'southshore': [('runner', '#4c8c86', 2, '#2c3448', '#f4f1ea', ''), ('girl', '#e0a33c', 7, '#5d7192', '#efece4', 'bag')],
         'taipa': [('lass', '#e0a33c', 3, '#5d7192', '#a94a3f', 'pack'), ('mum', '#4c8c86', 7, '#c4b498', '#8d8478', 'market')],
         'kuniam': [('runner', '#c6545a', 2, '#2c3448', '#f4f1ea', ''), ('teen', '#dfe3e8', 1, '#3e4f70', '#efece4', 'pack')]}
-# the scooter, the shirt and the trousers of whoever rides past; Areia and Taipa have scooters of their own already (fb_street.traffic), Guia has no road
-RIDE = {'saivan': ('#3d6f86', '#e8e2d2', '#2c3448'), 'southshore': ('#b8433a', '#8fb3cf', '#3e4f70'), 'taipa': ('#d8a43a', '#f4f1ea', '#55594f'), 'kuniam': ('#4c8c86', '#e0a33c', '#3e4f70')}
 def load(kind, f, P, R):
     """What he carries: (Part, colour) and which limb it hangs on: 0 the body, 1 the right hand."""
     k = f.sp['height'] / 1.7
@@ -50,8 +48,8 @@ def body(who, top, pr, leg, shoe, carries, how=('walk', False), turn=0., step=0.
     return dict(v=v, n=n, uv=np.c_[np.zeros(len(v)), np.floor(np.clip(v[:, 1], 0, 2) * 64) + .375], uv2=u, x=np.round(x * 16) / 16, c=np.c_[(np.clip(c, 0, 1) * 255).round(), np.full(len(v), 255)].astype('u1'), i=t), dict(who=who, joint=J, tall=round(top_, 3), cloth=dict(skin=rgb(f.col[(f.kind == 0) & (f.nm == 'skin')][0]), hair=rgb(f.col[f.kind == 4][0]), top=rgb(hexc(top)), leg=rgb(hexc(leg)), shoe=rgb(hexc(shoe)), face=list(folk.FOLK).index(who), print=pr))
 class Bare(E.Mesh):                                                       # colours without light: the shader of the people gives it
     def tri(s, v, n, i, col, uv=None, lit=True, ao=0.): super().tri(v, n, i, col, uv, False, 0.)
-def ride(col, top, leg):
-    """A scooter with somebody on it, for the lane on the other side."""
+def ride(col='#ff0000', top='#00ff00', leg='#0000ff'):
+    """A scooter with somebody on it, for the lane on the other side. One for all places, in bus.stg: what is red here is the paint of the scooter, green the shirt, blue the trousers, and passers.gd puts the colours of the place there."""
     f = folk.ready()['rider']; v, n, P, R = f.pose('ride', True, True, dict(tilt=0., turn=0., hand=1, open=.5, step=0., cheer='up'), .84); c = f.col.copy(); c[f.kind == 1] = hexc(top); c[f.kind == 2] = hexc(leg); c[f.kind == 5] = hexc('#efece4'); u = folk.uvs(f, list(folk.FOLK).index('rider'), 0); t = f.lod[0]; used, ix = np.unique(t, return_inverse=True); t = ix.reshape(-1, 3); v, n, c, u = v[used] - [0, 0, .10], n[used], c[used], u[used]
     m = Bare({}); E.scooter(m, 0, 0, 0, hexc(col)); q = [np.vstack(a) for a in (m.v, m.n, m.c)]; k = len(v); t = np.vstack([t, np.concatenate([np.asarray(i).reshape(-1, 3) for i in m.i]) + k]); v = np.vstack([v, q[0]]); n = np.vstack([n, q[1]]); c = np.vstack([c, q[2][:, :3]]); u = np.vstack([u, np.tile(((9.99 * folk.FC_ + 48) / folk.AW, 8 / folk.AH), (len(q[0]), 1))])
     cr = np.cross(v[t[:, 1]] - v[t[:, 0]], v[t[:, 2]] - v[t[:, 0]]); ok = np.linalg.norm(cr, axis=1) > 1e-10; t = t[ok]; back = (cr[ok] * n[t].sum(1)).sum(1) > 0; t[back] = t[back][:, ::-1]; print('ride', len(t), 'triangles')
@@ -64,18 +62,34 @@ def sit(L):
         X['uv'][:, 0] = (i * .618 + .3) % 1 * .999 + bool(q.get('sits')); X['v'] = X['v'] @ R.T + [x, 0, z]; X['n'] = X['n'] @ R.T; X['x'] = X['x'] * 0; g = out.setdefault(q['g'], X)
         if g is not X: k = len(g['v']); g['i'] = np.vstack([g['i'], X['i'] + k]); [g.__setitem__(a_, np.concatenate([g[a_], X[a_]])) for a_ in ('v', 'n', 'uv', 'uv2', 'x', 'c')]
     return [out[g] for g in sorted(out)]
+def order(I, n):
+    """The same triangles, each beside one it shares points with, and the points in the order they come up in: the numbers of a body then pack a third smaller. A body stays in one piece, for the next one begins at the first triangle that is left.
+    -> triangles with their new numbers, and which old point each new one is"""
+    T = I.tolist(); at = [[] for _ in range(n)]; [at[p].append(t) for t, q in enumerate(T) for p in q]; done = [False] * len(T); out = []; near = []; at_ = 0
+    while len(out) < len(T):
+        best = max(((sum(near.index(p) + 1 for p in T[t] if p in near), -t) for p in near for t in at[p] if not done[t]), default=None)
+        if best is None:
+            while done[at_]: at_ += 1
+        t = at_ if best is None else -best[1]; done[t] = True; q = T[t]; k = max(range(3), key=lambda j: near.index(q[j]) if q[j] in near else 99); q = q[k + 1:] + q[:k + 1]; out.append(q); near = ([p for p in near if p not in q] + q)[-12:]
+    out = np.array(out); old, first = np.unique(out, return_index=True); old = old[np.argsort(first)]; new = np.empty(n, int); new[old] = np.arange(len(old)); return new[out], old
+FINE = dict(v=512, n=32, uv=1024, uv2=4096, x=0)                          # 2 mm, two degrees: finer nobody sees on somebody who walks past
 def put(place):
     """into the file of the place, in the plain layout of env.save"""
     p = OUT + f'ground_{place}.stg'; H, b = E.load(p); b = bytearray(b); was = os.path.getsize(p); S = H['surfaces']; [S.pop(k) for k in list(S) if k.startswith('walk_')]; H['walk'] = []
     X_ = {}
     for i, q in enumerate(CAST[place]): X_[f'walk_{i}'], h = body(*q); H['walk'].append(h)
-    if place in RIDE: X_['walk_ride'] = ride(*RIDE[place])
     for i, X in enumerate(sit(json.load(open(OUT + 'grounds.json', encoding='utf8'))[place].get('sit', []))): X_[f'walk_sit_{i}'] = X
+    b = into(S, b, X_); E.save(p, H, bytes(b)); print(place, was, '->', os.path.getsize(p), 'bytes')
+def into(S, b, X_):
     for k, X in X_.items():
+        t, old = order(X['i'], len(X['v'])); X = {**{a: X[a][old] for a in ('v', 'n', 'uv', 'uv2', 'x', 'c')}, 'i': t}
         s = S[k] = dict(nv=len(X['v']), ni=X['i'].size, xw=3)
-        for a, g in (('v', 1024), ('n', 64), ('uv', 0), ('uv2', 4096), ('x', 0)): y = X[a].astype('<f4'); y = (np.round(y * g) / g).astype('<f4') if g else y; s[a] = len(b); b += y.tobytes()
+        for a, g in FINE.items(): y = X[a].astype('<f4'); y = (np.round(y * g) / g).astype('<f4') if g else y; s[a] = len(b); b += y.tobytes()
         s['c'] = len(b); b += X['c'].tobytes(); s['i'] = len(b); b += np.ascontiguousarray(X['i']).astype('<i4').tobytes()
-    E.save(p, H, bytes(b)); print(place, was, '->', os.path.getsize(p), 'bytes')
+    return b
+def rider():
+    """into the file of the bus: they share the road"""
+    p = OUT + 'bus.stg'; H, b = E.load(p); H['surfaces'].pop('ride', None); E.save(p, H, bytes(into(H['surfaces'], bytearray(b), {'ride': ride()}))); print('bus with rider', os.path.getsize(p), 'bytes')
 def build(only=()):
-    folk.ready(court=True); [put(p) for p in CAST if not only or p in only]
+    folk.ready(court=True); rider(); [put(p) for p in CAST if not only or p in only]
 if __name__ == '__main__': build(sys.argv[1:])
