@@ -2,9 +2,11 @@
 # Every automatic check, independent parts side by side. usage: tests/all.sh [--long]   --long adds planted defects, the AI ladder, line-up balance and a 1200-match soak (about 35 minutes more).
 # Exit 1 when any part fails. Logs: ../builds/test-logs/ . SK_BUILDS: another place for the logs and for the web build under test (the football test version has its own).
 cd "$(dirname "$0")/.." || exit 2
-G="${GODOT:-$PWD/../tools/godot/Godot.app/Contents/MacOS/Godot}"; B="${SK_BUILDS:-$PWD/../builds}"; export SITE="$B/site"; L="$B/test-logs"; T="$(command -v timeout)"; mkdir -p "$L"; rm -f "$L"/*.log "$L"/*.rc
+case "${1:-}" in ""|--long) ;; *) sed -n 2,4p tests/all.sh; exit 2 ;; esac          # anything else is a question, not an order
+G="${GODOT:-$PWD/../tools/godot/Godot.app/Contents/MacOS/Godot}"; B="${SK_BUILDS:-$PWD/../builds}"; export SITE="$B/site"; L="$B/test-logs"; T="$(command -v timeout)"; mkdir -p "$L"
 # AMENDMENT-005: at most 4 at a time, and not at all in the protected hours. tools/godot_gate.py keeps the count for the whole project; waiting for a place counts as time here, so the limits only catch what hangs
 python3 tools/godot_gate.py --quiet && { echo "protected hours (AMENDMENT-005): no large regression before 06:00. Run single tests instead."; exit 75; }
+rm -f "$L"/*.log "$L"/*.rc          # only now: a run that is refused leaves the logs of the last one
 # a test that stops on a script error would wait for ever: forty minutes, then it has failed. Godot ends with 0 when a test cannot even be read, so the log is looked at too
 part() { n=$1; shift; while [ "$(jobs -r | wc -l)" -ge 4 ]; do sleep 0.2; done; ( ${T:+$T 2400} "$@" >"$L/$n.log" 2>&1; r=$?; grep -qE "^SCRIPT ERROR|Parse Error" "$L/$n.log" && r=3; echo $r >"$L/$n.rc" ) & }
 tools/gate_install.sh --check || exit 1
