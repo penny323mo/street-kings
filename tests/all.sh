@@ -73,6 +73,8 @@ part features "$G" --headless --path game -s ../tests/features.gd
 part rules "$G" --headless --path game -s ../tests/rules.gd
 part flow "$G" --headless --path game -s ../tests/flow.gd
 part shootout  "$G" --headless --path game -s ../tests/shootout.gd
+part lastsecs  "$G" --headless --path game -s ../tests/last_seconds.gd
+for l in 2 4; do for h in 0 1; do part lastclock_$l$h "$G" --headless --path game -s ../tests/last_seconds.gd -- clock lv=$l ahead=$h; done; done
 part fakebite  "$G" --headless --path game -s ../tests/fake_bite.gd
 part shootrule "$G" --headless --path game -s ../tests/shootout_rules.gd
 for n in data a b ends; do part rules_$n "$G" --headless --path game -s ../tests/court_rules.gd -- $n; done

@@ -12,7 +12,7 @@ func _s_menu() -> void:
 	lab(Tx.s("main_menu"), Vector2(x, y), 40, Kit.MIST, Kit.bold); lab("★ %d" % Career.stars(), Vector2(x + 250, y + 8), 28, Kit.GOLD, Kit.bold); y += 66
 	var done := 0
 	for i in Career.STAGES.size(): done += int(int(SaveGame.data.career.get(str(i), 0)) > 0)
-	var items := [[Tx.s("menu.world"), Tx.s("menu.world_sub"), func() -> void: go("world")], [Tx.s("menu.road"), Tx.s("menu.road_sub", [done]), func() -> void: go("career")], [Tx.s("menu.hold"), Tx.s("menu.hold_sub", [SaveGame.data.htc.best]), func() -> void: go("htc"), [Tx.s("menu.shoot"), Tx.s("menu.shoot_sub", [SaveGame.data.shoot.best]), func() -> void: go("shoot")]], [Tx.s("menu.quick"), Tx.s("menu.quick_sub"), func() -> void: go("setup")], [Tx.s("menu.chars"), Tx.s("menu.chars_sub"), func() -> void: go("chars")]]
+	var items := [[Tx.s("menu.world"), Tx.s("menu.world_sub"), func() -> void: go("world")], [Tx.s("menu.road"), Tx.s("menu.road_sub", [done]), func() -> void: go("career")], [Tx.s("menu.hold"), Tx.s("menu.hold_sub", [SaveGame.data.htc.best]), func() -> void: go("htc"), [Tx.s("menu.shoot"), Tx.s("menu.shoot_sub", [SaveGame.data.shoot.best]), func() -> void: go("shoot")]], [Tx.s("menu.quick"), Tx.s("menu.quick_sub"), func() -> void: go("setup"), [Tx.s("menu.clutch"), "★ %d/%d" % [Clutch.total(), Clutch.SITS.size() * 3], func() -> void: go("clutch")]], [Tx.s("menu.chars"), Tx.s("menu.chars_sub"), func() -> void: go("chars")]]
 	if not SaveGame.data.flags.tutorial: items.insert(0, [Tx.s("menu.tutorial"), Tx.s("menu.tutorial_sub"), tutorial])
 	for it: Array in items:
 		var two: bool = it.size() > 3; var b := btn(it[0], Vector2(x, y), it[2], Vector2(182 if two else 370, 66), it[1]); b.left = true

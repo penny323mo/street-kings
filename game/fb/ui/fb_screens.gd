@@ -1,6 +1,6 @@
 class_name FbScreens
-extends ShootScreens
-## The menus with the football half in them. Used in place of ShootScreens while SportFlags.football() is on (ADR-017).
+extends ClutchScreens
+## The menus with the football half in them. Used in place of ClutchScreens while SportFlags.football() is on (ADR-017).
 const TIMES := [120, 180, 300]
 const GOALS := [3, 5, 7, 0]
 var fb_sel := 0

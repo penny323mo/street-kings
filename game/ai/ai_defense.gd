@@ -145,6 +145,7 @@ static func _off_ball(ai: AIDirector, m: MatchSim, q: AIDirector.Mind, p: Player
 	var to_ball := hp - ap
 	var sag := clampf((to_ball.length() - 1.75) / 4.0, 0.0, 1.0) * smoothstep(2.5, 5.5, ad) * lerpf(1.15, 0.75, clampf((a.data.three - 45) / 40.0, 0.0, 1.0))          # towards the ball and the basket, but nobody is left alone under it
 	sag *= 1.0 - 0.25 * Hype.lean(m)
+	var line := AIOffense.guard_line(m, q) and ad > 5.4; if line: sag = 0.0          # three ahead and one shot to come: nobody leaves the arc (CR-084)
 	var spot := ap - ap.normalized() * minf(1.05, ad * 0.45) * (1.0 + sag) + to_ball.normalized() * sag * 1.3
 	spot = ap + (spot - ap).limit_length(2.6)          # near enough to be on him while a pass flies
 	# help: the ball handler has beaten his man and nobody closer can stop him
@@ -157,7 +158,7 @@ static func _off_ball(ai: AIDirector, m: MatchSim, q: AIDirector.Mind, p: Player
 	var stopped: bool = m.tick - q.plan.get("drive_t", -999) > 24 + q.react          # the drive is over: back to your own man
 	var driving := hd < 6.4 and not stopped
 	var helping := false
-	if beaten and driving and hd < 6.4 and m.cleared:
+	if beaten and driving and hd < 6.4 and m.cleared and not line:
 		var stop := soon * clampf(1.0 - 1.3 / maxf(soon.length(), 0.1), 0.35, 0.7)
 		var closer := false
 		for t in m.mates(p):
