@@ -2,11 +2,11 @@
 
 | 項目 | 值 |
 |---|---|
-| 更新 | 2026-12-26 17:35 |
+| 更新 | 2026-12-26 18:42 |
 | 框架 | Amendment 002：自主連續執行（Phase 0–7 已授權；Phase 8 線上範圍外） |
-| 版本 | `1.1.0-alpha.22` |
-| Phase | 0–6 的可玩內容已完成；Phase 7：`v1.1.0-alpha.22` 於 GitHub Pages 及 Vercel 公開試玩（籃球、街頭足球、自由探索）；CR-020 至 080、CR-082 至 084、CR-086 至 088、CR-090 已合併 |
-| 分支 | `main`（alpha.22）；下一版在 `feat/opening`、`fb/feel`、`fb/world` |
+| 版本 | `1.1.0-alpha.23` |
+| Phase | 0–6 的可玩內容已完成；Phase 7：`v1.1.0-alpha.23` 於 GitHub Pages 及 Vercel 公開試玩（籃球、街頭足球、自由探索）；CR-020 至 080、CR-082 至 084、CR-086 至 088、CR-090 至 092 已合併 |
+| 分支 | `main`（alpha.23）；下一版在 `feat/alpha24`、`fb/feel`、`fb/world` |
 | 驗證狀態 | `docs/23-VERIFICATION-STATUS.md`（98 項逐條；rc.15 新增 AI-014） |
 | Phase 0 | R2 `ENGINEERING_ACCEPTED`；獨立覆審 PENDING（不阻擋實作） |
 | Owner 最終驗收 | PENDING，保留至成品 |
