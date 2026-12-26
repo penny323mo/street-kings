@@ -68,9 +68,7 @@ func _draw() -> void:
 	else: lesson = Rect2()
 ## One thing to try, with the picture of its button. Done: it says so and goes.
 func _lesson(s: Rect2) -> void:
-	var x := tips.now; var ok := tips.good > 0.0; var a := clampf(tips.t * 5.0, 0.0, 1.0) * clampf((FbTips.SHOW - tips.t) * 3.0, 0.0, 1.0); var say := FbTips.words(x.id, device); var w := minf(Kit.width(say, 22) + 104.0, s.size.x); var b := Rect2(size.x / 2 - w / 2, s.position.y + 64, w, 48); lesson = b
-	Kit.panel(self, b, Color(Kit.TEAL if ok else Kit.INK, 0.90 * a), 0.18); var o := b.position + Vector2(32, 24); Ink.disc(self, o, 27.0, Color(Kit.INK, a)); Ink.ring(self, o, 27.0, 3.0, Color(Kit.MIST if ok else Kit.GOLD, a)); TouchGlyph.draw(self, x.icon, o, 14.0, Color(Kit.MIST, a), Color(Kit.INK, a), true)
-	Kit.text(self, say, Vector2(b.position.x + 70.0, b.get_center().y), 22, Color(Kit.MIST, a), null, 0, 0, Kit.INK, w - 92.0)
+	var say := FbTips.words(tips.now.id, device); var w := minf(Tips.wide(say), s.size.x); lesson = Rect2(size.x / 2 - w / 2, s.position.y + 64, w, 48); tips.plate(self, lesson, say, true)
 ## The panel of an exercise: its name, what one has, the time of this try, and a mark for each try.
 func _exercise() -> void:
 	var c := size.x / 2; var y := Kit.safe(self).position.y; var n: int = drill.k.tries; var t := ceili(maxf(drill.left, 0.0) / 60.0); var rush := t <= 3

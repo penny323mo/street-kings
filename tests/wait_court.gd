@@ -5,6 +5,7 @@ var fails := 0
 var done := 0
 func ok(c: bool, n: String, info := "") -> void: done += 1; if not c: fails += 1; print("FAIL ", n, " ", info)
 func _initialize() -> void:
+	Versus.off = true          # the card before a match (CR-092) holds the start; this test is about the download
 	SaveGame.path = "user://test_wait.json"
 	for x: String in ["", ".bak", ".bak2", ".tmp", ".damaged"]: if FileAccess.file_exists(SaveGame.path + x): DirAccess.remove_absolute(ProjectSettings.globalize_path(SaveGame.path + x))
 	_go.call_deferred()
