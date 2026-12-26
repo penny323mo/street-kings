@@ -26,7 +26,7 @@ const TABLE := {
 	"title.start": ["輕觸或按任何鍵開始", "Tap or press any key to start"],
 	"lobby.basket": ["街頭籃球", "Street Basketball"],
 	"lobby.play": ["開波", "Play"],
-	"lobby.now": ["立即打一場", "Jump right in"],
+	"lobby.now": ["馬上打一場", "Jump right in"],
 	"lobby.clutch": ["由最後幾秒接手", "Take over the last seconds"],
 	"aim.next": ["下一個目標", "Up next"],
 	"aim.court": ["開放「{0}」", "Open {0}"],
