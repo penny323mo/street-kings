@@ -5,7 +5,6 @@ var fails := 0
 var done := 0
 func ok(c: bool, n: String, info := "") -> void: done += 1; if not c: fails += 1; print("FAIL ", n, " ", info)
 func _initialize() -> void:
-	Versus.off = true          # the card before a match (CR-092) holds the start; this test is about the download
 	SaveGame.path = "user://test_wait.json"
 	for x: String in ["", ".bak", ".bak2", ".tmp", ".damaged"]: if FileAccess.file_exists(SaveGame.path + x): DirAccess.remove_absolute(ProjectSettings.globalize_path(SaveGame.path + x))
 	_go.call_deferred()
@@ -35,7 +34,7 @@ func _go() -> void:
 		m.play.emit(c); await rest(0.2); Packs.gone.kuniam = 2.0; await rest(); ok(Stage.now == "kuniam" and main.map == null and not main.demo, "and from the map it starts by itself", Stage.now)
 		# a football pitch, and a street that needs two packs
 		main.to_menu(); await process_frame; var f := {"sport": "football", "kind": "football", "home": ["lok", "mika", "rocco"], "away": ["imani", "chiu", "bao"], "level": 2, "mate_level": 2, "pitch": "taipa", "time": 120, "target": 3}
-		main.screens.go("fb_hub"); main.start_match(f); await rest(0.3); ok(main.screens.current == "wait" and main.fb == null and FbStage.title("taipa", lang) in said(), "a missing pitch is waited for", said()); Packs.gone.fb_taipa = 2.0; await rest(); ok(main.fb != null and main.screens.current == "none", "the football match starts by itself")
+		main.screens.go("fb_hub"); main.start_match(f); await rest(0.3); ok(main.screens.current == "wait" and main.fb == null and FbStage.title("taipa", lang) in said(), "a missing pitch is waited for", said()); Packs.gone.fb_taipa = 2.0; await rest(); ok(main.fb == null and main.screens.current == "wait", "the pitch is here, the football clothes are not (CR-088)"); Packs.gone.fb_kit = 2.0; await rest(); ok(main.fb != null and main.screens.current == "none", "the football match starts by itself")
 		main.to_menu(); await process_frame; main.on_foot = ""; main.open_map("lok"); await rest(0.2); m = main.map; m.explore.emit("tapseac", "lok"); await rest(0.3); ok(main.screens.current == "wait" and Places.title("tapseac") in said(), "a missing street is waited for", said())
 		Packs.gone.street_tapseac = 0.5; await rest(); ok(main.street == null and "75" in said(), "of two things one is here and the other half", said()); main.screens.back(); await rest(0.1); ok(main.map == m and m.can_process() and main.on_foot == "", "cancel goes back to the map")
 		m.explore.emit("tapseac", "lok"); await rest(0.2); Packs.gone.street_tapseac = 2.0; await rest(); ok(main.street != null and main.street.can_process() and main.screens.current == "none", "he stands in the street by himself"); main.on_foot = ""; main.to_menu(); await process_frame
