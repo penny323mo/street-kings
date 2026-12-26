@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-26 21:22 UTC+8",
+ "updated": "2026-12-26 21:56 UTC+8",
  "phase": 7,
  "first_commit": "2026-12-22T07:13:01+08:00",
  "requirements": {
@@ -17,11 +17,11 @@
  "built_awaiting_people_or_device": 24,
  "partly_met": 22,
  "open": 1,
- "task": "alpha.26 已上線；alpha.27：足球龍門鏡頭、氹仔場景、逐個畫面執",
- "next": "合併 fb/feel；06:00 之後補跑完整測試",
+ "task": "alpha.27 測試中；足球龍門鏡頭、氹仔街景在做",
+ "next": "alpha.27 短測試全部通過後上線；之後驗收 fb/feel",
  "blockers": "iPhone 真機；Xcode；真人測試",
- "reported": "2026-12-26 21:22",
- "next_report": "2026-12-26 21:52",
+ "reported": "2026-12-26 21:56",
+ "next_report": "2026-12-26 22:30",
  "build": "v1.1.0-alpha.26",
  "commit": "49d20a1"
 }
