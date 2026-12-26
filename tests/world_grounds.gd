@@ -215,6 +215,16 @@ func _square() -> void:
 	for i in 60 * 8: b.step(DT, at, 0.0, e.street); for q: Dictionary in b.birds: top = maxf(top, q.p.y); if not b.custom_aabb.has_point(q.p + Vector3(0, 0.01, 0)): top = 99.0
 	ok(top > 2.0 and top < 8.0, "they fly %.1f m high" % top); ok(not b.flying(), "they never come down"); for q: Dictionary in b.birds: ok(absf(q.p.y) < 0.01 and e.street.free_at(Vector2(q.p.x, q.p.z), 0.05), "a pigeon sits in a wall or in the air: %s" % q.p)
 ## The young trees beside the way (CR-090, LIVE-04): where the table has one it stands, in one order for all of them, and nothing of the flat-sided one of the match is left in its crown.
+## Whoever stands far off is drawn with fewer triangles and still has his head, his shirt and his shoes (from 22 m whole benches had lost their heads).
+func _far() -> void:
+	await make(Journey.fresh("lok")); var many := 0; var bad := []; var size := func(m: ArrayMesh) -> int: return (m.surface_get_arrays(0)[Mesh.ARRAY_INDEX] as PackedInt32Array).size() / 3
+	for l: Dictionary in e.scene.lod.list:
+		if l.m.size() < 3 or l.m[0].surface_get_arrays(0)[Mesh.ARRAY_TEX_UV2] == null: continue
+		var full := WorldLod._span(l.m[-3]); var n := [size.call(l.m[-3]), size.call(l.m[-2]), size.call(l.m[-1])]; many += full.size(); ok(n[1] < n[0] * 0.75 and n[2] <= n[1], "%s is not getting lighter: %s" % [l.node.name, n])
+		for k in 2:
+			var now := WorldLod._span(l.m[k - 2])
+			for w: int in full: if not now.has(w) or full[w].end.y - now[w].end.y > 0.09 or now[w].position.y - full[w].position.y > 0.09: bad.append("%s, step %d: %.2f..%.2f m of %.2f..%.2f" % [l.node.name, k + 1, now[w].position.y if now.has(w) else 0.0, now[w].end.y if now.has(w) else 0.0, full[w].position.y, full[w].end.y])
+	ok(many > 4, "only %d people" % many); ok(bad.is_empty(), "%d of %d people have lost their head or their feet: %s" % [bad.size(), many * 2, bad.slice(0, 4)])
 func _young() -> void:
 	await make(Journey.fresh("lok")); var L: Array = Street.plan_of(where).get("make", []).filter(func(q: Array) -> bool: return q[0] == "young"); var g: GroundScene = e.scene; var n: MultiMeshInstance3D = g.get_node_or_null("Young"); ok((n != null) == not L.is_empty(), "young trees where the table has none, or none where it has some"); if n == null: return
 	ok(n.multimesh.instance_count == L.size() and n.multimesh.mesh != null, "%d young trees of %d stand" % [n.multimesh.instance_count, L.size()]); var left := {}
@@ -266,7 +276,7 @@ func _road() -> void:
 	var line: float = Street.plan_of(where).get("line", 0.0); Explore.came = "bus"; await make(Journey.fresh("lok")); var g: GroundScene = e.scene; var P := g.passers; if not Street.plan_of(where).has("lane"): ok(g.bus == null and P.scooter == null, "there is a bus without a road"); return
 	var stood := 0.0; var came := 0; var rides := 0; var close_ := 99.0; var back := 0; var was := g.bus.position; var there := false; var seen := false; var f := g.bus.basis.x
 	for i in roundi((line * 2.0 + 60.0) / DT):
-		g.step(DT, Vector2(500, 500), 0.0, null); if g.bus == null: break
+		g.step(DT, Vector2(500, 500), 0.0, e.street); if g.bus == null: break
 		var d := (g.bus.position - was).dot(f); was = g.bus.position; back += int(d < -0.0001 and d > -40.0 and g.bus.visible); var at := g.bus.visible and g.bus.position.distance_to(g.stop) < 0.01; stood += DT * float(at); came += int(at and not there); there = at
 		if P.scooter != null: rides += int(P.scooter.visible and not seen); seen = P.scooter.visible; if seen and g.bus.visible and absf((P.scooter.position - g.bus.position).dot(f)) < 7.0: close_ = minf(close_, absf((P.scooter.position - g.bus.position).dot(f.cross(Vector3.UP))))
 	if line == 0.0: ok(g.bus == null and came == 1, "the bus that has brought him is still there or came %d times" % came); return
@@ -379,7 +389,7 @@ func _all() -> void:
 	for id: String in Street.grounds():
 		if not only.is_empty() and not id in only: continue
 		where = id; ok(Places.has(id) and Places.has_street(id), "the map does not know that one can walk there"); if OS.has_environment("PART"): await call("_" + OS.get_environment("PART")); continue          # one part alone, and SEED for other ways through it, while one works at it
-		await _table(); await _plan(); await _walk(); await _again(); await _ask(); await _talk(); await _feet(); await _tales(); await _once(); await _off_bus(); await _passers(); await _square(); await _young(); await _chute(); await _road(); await _lens(); await _ball(); print("%s: %d checks, %d failed so far" % [id, good + bad, bad])
+		await _table(); await _plan(); await _walk(); await _again(); await _ask(); await _talk(); await _feet(); await _tales(); await _once(); await _off_bus(); await _passers(); await _square(); await _young(); await _far(); await _chute(); await _road(); await _lens(); await _ball(); print("%s: %d checks, %d failed so far" % [id, good + bad, bad])
 	if only.is_empty() or "tapseac" in only: where = "tapseac"; await _lens(); await _talk()          # the rest of Tap Seac has world_street and world_walk
 	where = ""; if only.is_empty() and not OS.has_environment("PART"): ok(covered > 100, "only %d pictures in which anything would have covered him: these ways say nothing about it" % covered)
 	ok(Wx.missing.is_empty(), "no text for %s" % [Wx.missing.keys()]); print("world_grounds: %d checks, %d failed" % [good + bad, bad]); quit(1 if bad else 0)
