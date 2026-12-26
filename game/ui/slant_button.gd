@@ -37,9 +37,9 @@ func room() -> float: return size.x - plate() - size.y * 0.44 - 8.0 if faced() e
 func faced() -> bool: return face != "" and size.x >= 120.0 and (sub == "" or size.x >= 156.0)
 func plate() -> float: return minf(size.y * 0.92, size.x * (0.34 if size.x >= 126.0 else 0.28))
 ## A face in a slanted plate. r: the plate without its slope, which goes 0.22 of the height to the right. false: the picture is not there yet.
-static func portrait(c: CanvasItem, r: Rect2, id: String, away: bool, a := 1.0) -> bool:
-	var cut := r.size.y * 0.22; var p := PackedVector2Array([r.position + Vector2(cut, 0), Vector2(r.end.x + cut, r.position.y), r.end, Vector2(r.position.x, r.end.y)]); Ink.plate(c, p, Color(Color("8a3a3f") if away else Color("f2b063"), a))
+static func portrait(c: CanvasItem, r: Rect2, id: String, away: bool, a := 1.0, dark := false) -> bool:
+	var cut := r.size.y * 0.22; var p := PackedVector2Array([r.position + Vector2(cut, 0), Vector2(r.end.x + cut, r.position.y), r.end, Vector2(r.position.x, r.end.y)]); Ink.plate(c, p, Color(Color("333b56") if dark else (Color("8a3a3f") if away else Color("f2b063")), a))
 	var pic := Faces.of(id, away); if pic == null: return false
 	var s := maxf(r.size.x + cut, r.size.y); var o := r.position - Vector2(s - r.size.x - cut, s - r.size.y) * 0.5; var uv := PackedVector2Array(); for q in p: uv.append((q - o) / s)
-	c.draw_polygon(p, PackedColorArray([Color(1, 1, 1, a)]), uv, pic); return true
+	c.draw_polygon(p, PackedColorArray([Color(0.05, 0.06, 0.12, a) if dark else Color(1, 1, 1, a)]), uv, pic); return true
 func _room() -> float: return size.x - size.y * 0.22 - (30.0 if left else size.y * 0.066 + 12.0)

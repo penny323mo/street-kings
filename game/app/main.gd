@@ -217,7 +217,10 @@ func _page_hidden(_a: Array) -> void:
 
 func pause() -> void:
 	if demo or map or street or over_t >= 0.0 or paused: return
-	if versus: versus.queue_free(); versus = null; world.visible = true
+	if versus:
+		versus.queue_free(); versus = null; world.visible = true          # nothing of the match has been drawn yet: once now, or there is an empty floor behind the pause
+		if fb: fb.view.first_picture()
+		elif view: view.first_picture()
 	paused = true; get_tree().paused = true; screens.go("pause")
 func resume() -> void:
 	paused = false; get_tree().paused = false; input.drop(); input.reset_clock(); touch.let_go(); if fb: fb.let_go()

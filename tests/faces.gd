@@ -15,8 +15,35 @@ func _go() -> void:
 	ok(Faces.made == n0, "the same pictures on all of them", "%d more" % (Faces.made - n0))
 	SaveGame.data.wear["lok"] = Wear.of("lok"); SaveGame.data.wear.lok[Wear.SLOTS.keys()[0]] = 1; ok(Faces.of("lok") == null, "other clothes: the old picture is not shown"); await frames(4); ok(Faces.of("lok") != null and Faces.made == n0 + 1, "but a new one, of him alone"); SaveGame.data.wear.erase("lok")
 	# whom one meets
-	SaveGame.data.career = {"0": 3, "1": 2, "2": 1}; main.screens.go("career"); await frames(3); var open := range(Career.STAGES.size()).filter(Career.open_stage); ok(buttons().size() == open.size() and buttons().all(func(b: SlantButton) -> bool: return b.them), "every open stage shows who leads the others", str(buttons().size()))
+	SaveGame.data.career = {"0": 3, "1": 2, "2": 1}; main.screens.go("career"); await frames(3); var road: Array = main.screens.box.get_children().filter(func(c: Node) -> bool: return c is RoadTile); ok(road.size() == Career.STAGES.size(), "the whole road is there (CR-093)", str(road.size()))
+	for i in road.size(): var b: RoadTile = road[i]; ok(b.face == Career.STAGES[i].away[0] and b.them and b.n == i + 1 and b.disabled != Career.open_stage(i) and b.stars == int(SaveGame.data.career.get(str(i), 0)) and b.boss == Career.STAGES[i].has("boss"), "stage %d shows who waits there, the stars and whether it is open" % (i + 1))
+	ok(road.filter(func(b: RoadTile) -> bool: return b.next).map(func(b: RoadTile) -> int: return b.n) == [4] and main.screens.first == road[3], "one arrow: where one goes on"); var all_in := main.screens.area(); ok(road.all(func(b: RoadTile) -> bool: return all_in.encloses(Rect2(b.position, b.size))), "all of it on the screen")
+	for i in road.size(): for k in i: ok(not Rect2(road[i].position, road[i].size).intersects(Rect2(road[k].position, road[k].size)), "%d and %d do not cover each other" % [i + 1, k + 1])
 	main.screens.go("stage", 3); await frames(2); var rows: Array = main.screens.box.get_children().filter(func(c: Node) -> bool: return c is FaceRow); ok(rows.size() == 1 and rows[0].ids == Career.STAGES[3].away and rows[0].them, "a stage shows all of them"); ok(buttons().all(func(b: SlantButton) -> bool: return not b.face in Career.STAGES[3].away), "and whoever is there cannot be chosen")
+	# medals and records (CR-094)
+	var badges := func() -> Array: return main.screens.box.get_children().filter(func(c: Node) -> bool: return c is Badge)
+	var inside := func(l: Array) -> bool: return l.all(func(b: Badge) -> bool: return main.screens.area().grow(1.0).encloses(Rect2(b.position, b.size)) and l.all(func(q: Badge) -> bool: return q == b or not Rect2(q.position, q.size).intersects(Rect2(b.position, b.size))))
+	SaveGame.data.challenges = {Career.CHALLENGES[2].id: 1}; FbCareer.d().feats = {FbCareer.FEATS[1].id: 1, FbCareer.FEATS[5].id: 1}
+	main.screens.go("challenges"); await frames(2); var m: Array = badges.call(); ok(m.size() == Career.CHALLENGES.size() and range(m.size()).all(func(i: int) -> bool: return m[i].done == (i == 2) and m[i].title == Career.challenge_title(Career.CHALLENGES[i])), "a medal for every challenge, gold when it is won"); ok(inside.call(m), "medals on the screen, side by side")
+	var track: Array = main.screens.box.get_children().filter(func(c: Node) -> bool: return c is StarTrack); ok(track.size() == 1 and track[0].stars == Career.stars(), "the stars one has"); var g := StarTrack.gifts()
+	for k: String in Career.COURT_NEED: ok(Career.COURT_NEED[k] == 0 or g[Career.COURT_NEED[k]].get("court", "") == k, "%s is on the way of the stars" % k)
+	for b: Dictionary in Career.BALLS: ok(b.need == 0 or g[b.need].ball.id == b.id, "the %s ball is on the way of the stars" % b.id)
+	main.screens.go("fb_feats"); await frames(2); m = badges.call(); ok(m.size() == FbCareer.FEATS.size() and range(m.size()).all(func(i: int) -> bool: return m[i].done == (i in [1, 5])) and inside.call(m), "football has its own medals")
+	SaveGame.data.totals.merge({"games": 4, "wins": 3}, true); FbCareer.d().totals.merge({"games": 2, "shots": 8, "on_target": 2}, true)
+	main.screens.go("records"); await frames(2); m = badges.call(); ok(m.size() == 15 and inside.call(m) and m[0].number == "4" and is_equal_approx(m[2].share, 0.75) and main.screens.char_view != null, "basketball records with oneself beside them"); main.screens.go("fb_records"); await frames(2); m = badges.call(); ok(m.size() == 16 and inside.call(m) and m[0].number == "2" and is_equal_approx(m[8].share, 0.25) and main.screens.char_view.football, "football records are football's own")
+	# the match so far, beside the pause (CR-095)
+	Versus.off = true
+	for c: Dictionary in [{"kind": "quick", "home": ["lok", "mika", "bao"], "away": ["imani", "rocco", "chiu"], "level": 2, "mate_level": 2, "court": "macau", "seed": 4}, {"sport": "football", "kind": "football", "home": ["mika", "lok", "bao"], "away": ["imani", "rocco", "chiu"], "level": 2, "mate_level": 2, "pitch": "areia", "seed": 4}]:
+		main.start_match(c.duplicate(true)); await frames(3); var foot := main.fb != null
+		if foot: main.fb.run.sim.score = [2, 1]; main.fb.run.sim.players[1].stats.goals = 2
+		else: main.run.sim.score = [7, 5]; main.run.sim.stats[1].pts = 7
+		main.pause(); await frames(2); var sf: Array = main.screens.box.get_children().filter(func(q: Node) -> bool: return q is SoFar); ok(sf.size() == 1, "the pause shows the match so far"); if sf.is_empty(): continue
+		var says := func(q: Node) -> String: return q.text if q is Label else ""
+		var words := "|".join(main.screens.box.get_children().map(says)); ok(words.contains(FbText.s("tip." + main.input.device) if foot else Tx.s("help." + main.input.device)) and words.contains(Tx.s("tactic")) == not foot, "the controls of this sport and no orders that do nothing")
+		var o: SoFar = sf[0]; var ids := func(tm: int) -> Array: return o.sides[tm].map(func(q: Array) -> String: return q[0])
+		ok(ids.call(0) == c.home and ids.call(1) == c.away and o.score == ([2, 1] if foot else [7, 5]) and o.sides[0][1][1] == (2 if foot else 7) and o.sides[0][0][3] and not o.sides[0][1][3], "who has done what, and which one is oneself")
+		var rs := Rect2(o.position, o.size); ok(main.screens.area().grow(1.0).encloses(rs) and main.screens.box.get_children().all(func(q: Node) -> bool: return not q is SlantButton or not rs.intersects(Rect2(q.position, q.size))), "beside the buttons", str(rs)); main.leave(); await frames(3)
+	Versus.off = false
 	# football pages
 	SaveGame.data.last.sport = "football"; Keep.shaders = {}
 	for p: String in ["fb_league", "fb_called", "fb_duel", "fb_train", "fb_setup", "fb_feats", "fb_records", "world", "settings"]: main.screens.go(p); await frames(3); ok(main.fb != null or main.screens.drawn() and not main.world.visible, "%s: no basketball court behind it" % p)

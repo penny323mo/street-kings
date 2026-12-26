@@ -76,9 +76,9 @@ func _s_tape() -> void:
 		y += 150
 
 func _s_records() -> void:
-	super(); var a := area(); var y := a.end.y - 64; lab(Tx.s("code.hint"), Vector2(a.position.x + 20, y - 34), 18, Kit.GREY)
-	first = btn(Tx.s("code.copy"), Vector2(a.position.x + 20, y), _copy_code, Vector2(260, 56), "", Kit.TEAL)
-	btn(Tx.s("code.paste"), Vector2(a.position.x + 296, y), _load_code, Vector2(260, 56))
+	super(); var a := area(); var x := a.position.x + minf(372.0, a.size.x * 0.25); var y := a.end.y - 64; lab(Tx.s("code.hint"), Vector2(x, y - 34), 18, Kit.GREY)
+	first = btn(Tx.s("code.copy"), Vector2(x, y), _copy_code, Vector2(260, 56), "", Kit.TEAL)
+	btn(Tx.s("code.paste"), Vector2(x + 276, y), _load_code, Vector2(260, 56))
 ## A browser may refuse the clipboard and never says so; only what can be read back is called copied.
 func _copy_code() -> void:
 	var c := SaveGame.to_code(); DisplayServer.clipboard_set(c)
