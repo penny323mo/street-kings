@@ -95,7 +95,7 @@ const EDGE := 0.12                         # m to spare beside the edge of a wal
 var round := 0.0                           # the way it comes round now, -1 or 1, 0 = it has room
 var aside := 0.0                           # radians it stands beside its place because a trunk is in the way
 const SOON := [0.07, 0.14, 0.21, 0.29, 0.37, 0.45]          # s: so long before a corner comes between them it begins to come closer, or it would jump. Rounding a corner he has it behind him for a tenth of a second only: with wider steps nobody saw it
-var ran := Vector2.ZERO; var bend := Vector2.ZERO          # m/s and m/s²: how he went in the last picture, and how that changes
+var ran := Vector2.ZERO; var bend := Vector2.ZERO          # m/s and m/s per second: how he went in the last picture, and how that changes
 var lean := 9.0                            # 0..1: how far over his shoulder it looks; beside a wall it looks from right behind him
 const SWING := 1.6                         # rad/s: so fast it swings out for a trunk; it sees it coming, it need not jerk
 const ROUND := 4.0                         # m/s round a trunk, on top of his own pace
