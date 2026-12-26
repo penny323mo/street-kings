@@ -102,6 +102,9 @@ var faced := INF                           # the way it looked a frame ago
 var sweep := 0.0                           # radians a second it comes round
 var talk := 0.0                            # 1 while a question stands at the bottom of the screen: the people move up, out from behind it
 var talk_yaw := INF                        # and the camera comes round to where they and he are both seen; INF = nobody talks
+var show_ := INF                           # who has just got off the bus stands with his back to the place: once the bus is out of the way the camera comes round to where one sees what there is here
+var show_in := 0.0                         # s until then
+var show_v := 0.0                          # rad/s
 func setup(r: MatchRunner) -> void:
 	super(r); cam.far = 210.0; anims[0] = Walker.new(chars[0]); close.render_target_update_mode = SubViewport.UPDATE_DISABLED
 ## What the Animator is told to be the ball when he looks at somebody: the same way, also downwards to a child, but out of reach, or he would stretch his hands out for it.
@@ -115,6 +118,10 @@ func walker() -> Walker: return anims[0] as Walker
 func turn(v: Vector2) -> void: yaw = wrapf(yaw - v.x, -PI, PI); pitch = clampf(pitch + v.y, LOW, HIGH); still = 0.0
 ## Sets it down behind him without a flight through the scene.
 func jump() -> void: pivot = Vector3.INF; play = play_to; far = 99.0; round = 0.0; aside = 9.0; before = 99.0; lean = 9.0
+## It starts and stops softly. Whoever takes the view or walks off before that has it at once.
+func _show(p: PlayerSim, dt: float) -> void:
+	show_in -= dt; var d := wrapf(show_ - yaw, -PI, PI); if still < 0.3 or p.vel.length() > 0.5 or play_to > 0.5: show_ = INF; show_v = 0.0; return
+	if show_in < 0.0: show_v = move_toward(show_v, clampf(d * 2.0, -0.95, 0.95), dt * 1.6); yaw = wrapf(yaw + show_v * dt, -PI, PI); if absf(d) < 0.01: show_ = INF; show_v = 0.0
 ## Which way round has the shorter turn to a place with room.
 func _way(o: Vector3) -> float:
 	for a: float in [0.3, 0.6, 0.9, 1.2, 1.5, 1.8, 2.1, 2.4]:
@@ -150,7 +157,8 @@ func _camera(bp: Vector3, dt: float) -> void:
 	shake *= exp(-dt * 6.0); still += dt; play = move_toward(play, play_to, dt * 1.6); var k := smoothstep(0.0, 1.0, play); var p := run.sim.players[0]; var at := chars[0].position; at.y *= 0.35
 	var to := smoothstep(2.6, p.top_speed(false) * 1.05, p.vel.length()) * float(play_to < 0.5) if talk_yaw == INF else 0.0; wide = lerpf(wide, to, 1.0 - exp(-dt * (1.5 if to > wide else 1.1)))
 	talk = move_toward(talk, float(talk_yaw != INF), dt * 2.5); var tk := smoothstep(0.0, 1.0, talk)
-	if talk_yaw != INF: yaw = lerp_angle(yaw, talk_yaw, 1.0 - exp(-dt * 4.0)); pitch = lerpf(pitch, 0.16, 1.0 - exp(-dt * 4.0))
+	if talk_yaw != INF: show_ = INF; yaw = lerp_angle(yaw, talk_yaw, 1.0 - exp(-dt * 4.0)); pitch = lerpf(pitch, 0.16, 1.0 - exp(-dt * 4.0))
+	elif show_ != INF: _show(p, dt)
 	elif play_to > 0.5:                      # with the ball up is towards the hoop, as in every match
 		if still > 0.7: yaw = lerp_angle(yaw, PI, 1.0 - exp(-dt * 2.6)); pitch = lerpf(pitch, BALL.up, 1.0 - exp(-dt * 2.6))
 	elif still > 1.1 and p.vel.length() > 0.8:          # strolling it swings round behind him, never when he walks towards it

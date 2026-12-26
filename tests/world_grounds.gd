@@ -165,6 +165,20 @@ func _once() -> void:
 	await make(Journey.fresh("lok"))
 	var L := e.find_children("*", "GeometryInstance3D", true, false); var wide := L.filter(func(n: GeometryInstance3D) -> bool: return n.extra_cull_margin > 1000.0).size(); ok(wide == L.size(), "%d of %d things are drawn in the first picture" % [wide, L.size()])
 	RenderingServer.frame_post_draw.emit(); await frames(1); var left := L.filter(func(n: Variant) -> bool: return is_instance_valid(n)); wide = left.filter(func(n: Variant) -> bool: return n.extra_cull_margin > 0.0).size(); ok(left.size() > 40 and wide == 0, "%d things are still drawn wherever he looks, after the first picture" % wide)
+## The bus has gone, and he does not stare down an empty road: the camera comes round to the place, where he sees the three who wait and no wall is before him. A thumb or a step stops it at once.
+func _off_bus() -> void:
+	var a: Array = Street.plan_of(where).spawn.get("bus", []); if a.size() < 4: return
+	for how: String in ["", "thumb", "step"]:
+		Explore.came = "bus"; await make(Journey.fresh("lok")); var fast := 0.0; var y0 := 0.0; var bus := 0
+		for i in 60 * 6:
+			var was := e.view.yaw
+			if how == "thumb" and i == 170: e.view.turn(Vector2(0.01, 0.0)); y0 = e.view.yaw
+			go(DT, Vector2(0, -1) if how == "step" and i > 170 else Vector2.ZERO); fast = maxf(fast, absf(wrapf(e.view.yaw - was, -PI, PI)) / DT); if how == "step" and i == 172: y0 = e.view.yaw
+			if how == "step" and i == 215: break          # after that it follows him as it always does
+			var b: StreetBus = (e.scene as GroundScene).bus; if b != null: var c := b.to_local(e.view.cam.position); bus += int(absf(c.x) < 5.2 and absf(c.z) < 1.25 and c.y < 3.0)
+		ok(bus == 0, "the camera is in the bus for %d frames" % bus); if how != "": ok(e.view.show_ == INF and absf(wrapf(e.view.yaw - y0, -PI, PI)) < (0.02 if how == "thumb" else 0.3), "the view still goes its own way after a %s" % how); continue
+		ok(absf(wrapf(float(a[3]) - e.view.yaw, -PI, PI)) < 0.03 and fast < 1.0, "it ends %.2f rad beside where it should and turns %.2f rad/s" % [wrapf(float(a[3]) - e.view.yaw, -PI, PI), fast])
+		var p := Explore.middle(e.gangs[0].men); var c := e.view.cam; var s := c.unproject_position(Vector3(p.x, 1.2, p.y)); ok(not c.is_position_behind(Vector3(p.x, 1.2, p.y)) and s.x > 40.0 and s.x < root.size.x - 40.0, "he does not see the three who call him: %s" % s)
 ## What the tales speak of is there. The boat goes round in the water, bow first, between the spray and the rim; of the two shirts one is wet: darker than the piece of cloth it hangs in place of, most of all at the hem, and it drips.
 func _tales() -> void:
 	var T: Dictionary = Street.plan_of(where).get("tell", {}); if T.is_empty(): return
@@ -272,7 +286,7 @@ func _all() -> void:
 	for id: String in Street.grounds():
 		if not only.is_empty() and not id in only: continue
 		where = id; ok(Places.has(id) and Places.has_street(id), "the map does not know that one can walk there"); if OS.has_environment("PART"): await call("_" + OS.get_environment("PART")); continue          # one part alone, and SEED for other ways through it, while one works at it
-		await _table(); await _plan(); await _walk(); await _again(); await _ask(); await _talk(); await _feet(); await _tales(); await _once(); await _lens(); await _ball(); print("%s: %d checks, %d failed so far" % [id, good + bad, bad])
+		await _table(); await _plan(); await _walk(); await _again(); await _ask(); await _talk(); await _feet(); await _tales(); await _once(); await _off_bus(); await _lens(); await _ball(); print("%s: %d checks, %d failed so far" % [id, good + bad, bad])
 	if only.is_empty() or "tapseac" in only: where = "tapseac"; await _lens(); await _talk()          # the rest of Tap Seac has world_street and world_walk
 	where = ""; if only.is_empty() and not OS.has_environment("PART"): ok(covered > 100, "only %d pictures in which anything would have covered him: these ways say nothing about it" % covered)
 	ok(Wx.missing.is_empty(), "no text for %s" % [Wx.missing.keys()]); print("world_grounds: %d checks, %d failed" % [good + bad, bad]); quit(1 if bad else 0)

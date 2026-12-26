@@ -78,7 +78,7 @@ func setup(who_: String, place_: String, spawn := "", progress := {}) -> Explore
 	hoop_casts = view.hoop.find_children("*", "MeshInstance3D", true, false).filter(func(m: MeshInstance3D) -> bool: return m.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_ON); if d.fit != "own": view.chars[0].body_mat.set_shader_parameter("kit", Journey.kit(d))          # the outfit he has earned; in a match he wears the kit of his team
 	Peep.keep(self); if peep.read(place): _give_way()
 	thin.add([scene.people] as Array[ShaderMaterial]); thin.add(scene.skins); _crew(); _overlay(); var by := came if street.plan.spawn.has(came) else ""; came = ""; if by != "": spawn = by; fade = 1.0; d.at = place; if scene is GroundScene: (scene as GroundScene).bring(place)
-	var s: Dictionary = d.street.get(place, {}); if spawn != "" or s.is_empty() or not restore(s): var a: Array = street.plan.spawn.get(spawn, street.plan.spawn[""]); _stand(Vector2(a[0], a[1]), a[2], a[2])
+	var s: Dictionary = d.street.get(place, {}); if spawn != "" or s.is_empty() or not restore(s): var a: Array = street.plan.spawn.get(spawn, street.plan.spawn[""]); _stand(Vector2(a[0], a[1]), a[2], a[2]); if by != "" and a.size() > 3: view.show_ = wrapf(a[3], -PI, PI); view.show_in = 2.3
 	if scene is GroundScene and (scene as GroundScene).bus != null and not peep.mats.is_empty(): peep.watch((scene as GroundScene).bus)
 	for g: Dictionary in gangs + kings: _gang_step(g, 0.0)
 	peep.skins = thin.mats; for q: Array in street.rnd: if q[3] >= 1.7 and q[3] <= 1.8: peep.folk.append(Vector2(q[0], q[1]))
@@ -229,6 +229,7 @@ func _stroll() -> void:
 func _face_at_rest(p: PlayerSim) -> float:
 	if p.vel.length() > 0.5: return p.face
 	if talking != "": return Court.yaw(_mate() - p.pos)
+	if view.show_ != INF and view.show_in < 0.4: return view.show_          # he looks round first, the camera after him
 	return Court.yaw(middle(_nearest().men) - p.pos) if _crew_far() < 2.2 else p.face
 ## Where the one stands he talks to.
 func _mate() -> Vector2: return Vector2(target.x, target.z) if talking == "look" else scene.locals[talking].p if talking != "king" else kings[0].men[0].p.pos
