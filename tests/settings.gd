@@ -17,7 +17,8 @@ func tap(b: SetRow, x: float) -> void:          # a finger on the screen, x of i
 	var p := b.get_global_transform_with_canvas() * Vector2(b.size.x * x, b.size.y * 0.5)
 	for down in [true, false]: var e := InputEventMouseButton.new(); e.button_index = MOUSE_BUTTON_LEFT; e.pressed = down; e.position = p; e.global_position = p; root.push_input(e); await process_frame
 func _go() -> void:
-	SaveGame.path = "user://settings_test.json"; SaveGame.data = SaveGame.DEFAULTS.duplicate(true); SaveGame.data.flags.tutorial = true; root.size = Vector2i(1558, 720); main = Main.new(); root.add_child(main); await frames(4)
+	SaveGame.path = "user://settings_test.json"; for q in DirAccess.get_files_at("user://"): if q.begins_with("settings_test"): DirAccess.remove_absolute("user://" + q)          # what an earlier run has left would be read again
+	SaveGame.data = SaveGame.DEFAULTS.duplicate(true); SaveGame.data.flags.tutorial = true; root.size = Vector2i(1558, 720); main = Main.new(); root.add_child(main); await frames(4)
 	var S := func(k: String) -> Variant: return SaveGame.data.settings[k]
 	main.screens.go("settings"); await frames(4); var m := row(Tx.s("set.music")); ok(m != null and m.kind == SetRow.Kind.STEPS, "the music is a bar")
 	var b := m.bar(); await tap(m, (b.position.x + b.size.x * 0.3) / m.size.x); ok(is_equal_approx(S.call("music"), 0.4) and m.label == "40%", "the second bar is 40 %", "%s %s" % [S.call("music"), m.label])
@@ -25,7 +26,7 @@ func _go() -> void:
 	m.pressed.emit(); ok(is_equal_approx(S.call("music"), 0.4), "a key goes to the next one")
 	var a := row(Tx.s("set.touch_alpha")); await tap(a, 0.9); ok(is_equal_approx(S.call("touch_alpha"), 0.8), "the third of three is chosen at once", str(S.call("touch_alpha"))); await tap(a, 0.9); ok(is_equal_approx(S.call("touch_alpha"), 0.8), "pressed again it stays")
 	var f := row(Tx.s("set.flip")); await tap(f, 0.2); ok(S.call("flip") == true, "a switch turns wherever it is pressed"); await tap(f, 0.9); ok(S.call("flip") == false, "and back")
-	var d := row(Tx.s("set.offset")); await tap(d, 0.96); ok(S.call("offset_ms") == 25.0, "the delay", str(S.call("offset_ms")))
+	var d := row(Tx.s("set.offset")); ok(S.call("offset_ms") == 0.0, "a fresh save"); await tap(d, 0.96); ok(S.call("offset_ms") == 25.0, "the delay", str(S.call("offset_ms")))
 	var views: Array = main.screens.box.get_children().filter(func(q: Node) -> bool: return q is TouchView and q.visible); ok(views.size() == 1 and views[0].size.x > 220.0, "on a telephone the buttons are shown as they are set")
 	var q := row(Tx.s("set.quality")); await tap(q, 0.9); await frames(4); ok(S.call("quality") == 2 and not S.call("auto_quality") and row(Tx.s("set.auto_quality")).label == Tx.s("off"), "a level of one's own turns the automatic one off, and the page shows it")
 	await tap(row(Tx.s("set.lang")), 0.8); await frames(4); ok(Tx.en() and row("Music") != null, "the language is there at once"); Tx.set_lang("zh"); SaveGame.data.settings.lang = "zh"
