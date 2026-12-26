@@ -163,6 +163,8 @@ func _who_waits(sim: MatchSim, bp: Vector3, dt: float) -> void:
 		due[i] = calm[i] and anims[i].since_skip == 1; now_ += int(due[i])
 	for i in chars.size():
 		if calm[i] and not due[i] and not anims[i].skipped and anims[i].behind >= 0.75 and now_ <= last: due[i] = true; now_ += 1
+## Drawn once while the match stands (CR-095): everybody and the camera are where the match begins.
+func first_picture() -> void: _process(1.0 / 60.0); _camera(run.ball_at(1.0), 3.0)
 func _process(dt: float) -> void:
 	if run == null or run.before.is_empty(): return
 	var a := run.alpha(); var sim := run.sim
