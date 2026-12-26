@@ -23,7 +23,7 @@ static func faces(e: Explore, odd := []) -> PackedVector3Array:
 	var signs := e.peep.signs.map(func(q: Array) -> Node: return q[0])
 	for n: Node in e.find_children("*", "GeometryInstance3D", true, false):
 		var g := n as GeometryInstance3D; var up := n; var body := false; while up != null and up != e: body = body or up is CharModel or up is Pigeons or up is CageBall or up is StreetBus; up = up.get_parent()
-		if body or not g.visible or n in far or n.get_parent() != null and n.get_parent() is Node3D and not (n.get_parent() as Node3D).is_visible_in_tree(): continue
+		if body or not g.visible or n.has_meta("moves") or n in far or n.get_parent() != null and n.get_parent() is Node3D and not (n.get_parent() as Node3D).is_visible_in_tree(): continue
 		var mesh: Mesh = null; var L: Array[Transform3D] = []
 		if g is MeshInstance3D: mesh = (g as MeshInstance3D).mesh; L = [g.global_transform]
 		elif g is MultiMeshInstance3D: var mm := (g as MultiMeshInstance3D).multimesh; mesh = mm.mesh if mm != null else null; for t: Transform3D in g.get_meta("at", []): L.append(g.global_transform * t)
