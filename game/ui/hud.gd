@@ -245,12 +245,24 @@ func _markers() -> void:
 		var f := cam.unproject_position(view.chars[run.human].position + Vector3(0, 1, 0)); var v := get_viewport_rect().grow(-30)
 		if not v.has_point(f): var q := f.clamp(v.position, v.end); Ink.disc(self, q, 15, Kit.INK); Ink.disc(self, q, 11, Kit.GOLD)
 	said.clear(); for t in tags: _plate(t, cam)
-	if not timing.is_empty() and show_timing:
-		var at := cam.unproject_position(view.chars[run.human].position + Vector3(0, view.chars[run.human].height * 0.6, 0)) + Vector2(92, -30 - 26 * timing.t); var tc: int = timing.tc
-		var s: String = [Tx.s("shot.perfect"), Tx.s("shot.good"), Tx.s("shot.early") if timing.ms < 0 else Tx.s("shot.late")][tc]; at = _in(at, maxf(Kit.width(s, int(26 * big_text)), 90.0), 0.0); var c: Color = [Kit.GOLD, Kit.MIST, Color("ff8a78")][tc]; Kit.text(self, s, at, int((26 if tc == 0 else 21) * big_text), Color(c, minf(1.0, (1.1 - timing.t) * 4.0)), null, 0, 7)
-		if tc == 1: Kit.text(self, Tx.s("shot.bit_early") if timing.ms < -2 else (Tx.s("shot.bit_late") if timing.ms > 2 else ""), at + Vector2(0, 24), 15, Color(Kit.MIST, minf(1.0, (1.1 - timing.t) * 4.0)), null, 0, 5)
-		if timing.c > 0.3 or timing.far or timing.weak: Kit.text(self, Tx.s("shot.contest") if timing.c > 0.3 else (Tx.s("shot.weak") if timing.weak else Tx.s("shot.far")), at + Vector2(0, 24 if tc != 1 else 44), 15, Color(Kit.MIST, minf(1.0, (1.1 - timing.t) * 4.0)), null, 0, 5)
-
+	if not timing.is_empty() and show_timing: _shot_word(cam)
+## How the shot was let go, and what else was against it: on a plate beside him, where no finger lies (CR-120).
+func _shot_word(cam: Camera3D) -> void:
+	var ch: Node3D = view.chars[run.human]; var foot := cam.unproject_position(ch.position); var tall := foot.y - cam.unproject_position(ch.position + Vector3(0, ch.height, 0)).y; var tc: int = timing.tc; var why := PackedStringArray()
+	var s: String = [Tx.s("shot.perfect"), Tx.s("shot.good"), Tx.s("shot.early") if timing.ms < 0 else Tx.s("shot.late")][tc]; var c: Color = [Kit.GOLD, Kit.TEAL, Color("ff8a78")][tc]
+	if tc == 1 and absf(timing.ms) > 2: why.append(Tx.s("shot.bit_early") if timing.ms < 0 else Tx.s("shot.bit_late"))
+	if timing.c > 0.3 or timing.far or timing.weak: why.append(Tx.s("shot.contest") if timing.c > 0.3 else (Tx.s("shot.weak") if timing.weak else Tx.s("shot.far")))
+	var f := int((27 if tc == 0 else 23) * big_text); var g := int(17 * big_text); var more := Tx.s("gap").join(why); var h := (40.0 if more == "" else 62.0) * big_text; var w := maxf(Kit.width(s, f), Kit.width(more, g, Kit.body)) + 42.0; var near := 26.0 + tall * 0.22; var o := foot - Vector2(0, tall * 0.78)
+	if not timing.has("side"): timing.side = _beside(o - Vector2(0, 14), near, Vector2(w, h + 28.0))
+	var a := minf(1.0, (1.1 - timing.t) * 4.0); var k := minf(1.0, 0.3 + timing.t * 10.0); var r := Rect2(_in(Vector2(o.x + near if timing.side > 0.0 else o.x - near - w, 0), w, 0.0).x, o.y - h * 0.5 - 26.0 * timing.t, w, h)
+	for i in said.size(): for q in said: if r.intersects(q): r.position.y = q.position.y - h - 4.0
+	said.append(r); var b := Rect2(r.position.x, r.get_center().y - h * 0.5 * k, w, h * k); Kit.panel(self, b, Color(Kit.INK, 0.86 * a), 0.2); Kit.panel(self, Rect2(b.position, Vector2(11, b.size.y)), Color(c, a), 0.2)
+	if k < 0.8: return
+	Kit.text(self, s, Vector2(r.position.x + 24.0, r.position.y + (h * 0.5 if more == "" else 20.0 * big_text)), f, Color(c if tc != 1 else Kit.MIST, a), null, 0); if more != "": Kit.text(self, more, Vector2(r.position.x + 24.0, r.position.y + 45.0 * big_text), g, Color(Kit.MIST, 0.85 * a), Kit.body, 0)
+## Is there room for this: inside the picture and under no finger?
+func _room(r: Rect2) -> bool: return Kit.safe(self).encloses(r) and taken().all(func(q: Array) -> bool: return (q[0] as Vector2).clamp(r.position, r.end).distance_to(q[0]) >= q[1])
+## Which side of him has room for something that begins `near` beside him: 1 right, -1 left. Right, when it makes no difference.
+func _beside(o: Vector2, near: float, sz: Vector2) -> float: return -1.0 if not _room(Rect2(o + Vector2(near, -sz.y * 0.5), sz)) and _room(Rect2(o + Vector2(-near - sz.x, -sz.y * 0.5), sz)) else 1.0
 ## Keeps a text of width w inside the safe area. k: how much of it lies left of the point.
 ## A word over somebody's head, on a plate of its own: the crowd behind is as light as the letters (CR-104).
 var said: Array[Rect2] = []                 # where these plates lie, so that none covers another
@@ -264,13 +276,17 @@ func _plate(t: Dictionary, cam: Camera3D) -> void:
 func _in(at: Vector2, w: float, k: float) -> Vector2:
 	var s := Kit.safe(self); return Vector2(clampf(at.x, s.position.x + w * k, maxf(s.position.x + w * k, s.end.x - w * (1.0 - k))), at.y)
 
+## The bar of a shot, on the side of him where there is room; it stays there until he has let go.
+var meter_side := 1.0; var meter_tick := -99; var meter_box := Rect2()
 func _meter(p: PlayerSim, ch: Vector3, k: float) -> void:
 	if not show_timing or p.act != PlayerSim.Act.SHOT or p.info.has("rel"): return
-	var c := view.cam.unproject_position(ch + Vector3(0, 1.1, 0)) + Vector2(62 * k + 30, 0); var r := 46.0 * maxf(k, 0.8); var id := float(Moves.ideal(p)); var tot := id + 11.0; var a0 := PI * 0.42; var a1 := -PI * 0.42; var f := func(t: float) -> float: return lerpf(a0, a1, clampf(t / tot, 0.0, 1.0))
-	Ink.ring(self, c - Vector2(r, 0), r, 11.0, Color(Kit.INK, 0.75), a1, a0)
-	Ink.ring(self, c - Vector2(r, 0), r, 7.0, Color(Kit.TEAL, 0.9), f.call(id + 4.0), f.call(id - 4.0)); Ink.ring(self, c - Vector2(r, 0), r, 11.0, Kit.GOLD, f.call(id + 1.5), f.call(id - 1.5))
-	Ink.ring(self, c - Vector2(r, 0), r, 7.0, Color(Kit.MIST, 0.38), f.call(float(Moves.JUMP_T)), f.call(0.0))          # let go in here and it is a fake (CR-068)
-	var t := 0.0 if p.info.get("wait", false) else p.t + run.alpha(); var a: float = f.call(t); var u := Vector2(cos(a), sin(a)); draw_line(c - Vector2(r, 0) + u * (r - 10), c - Vector2(r, 0) + u * (r + 10), Color.WHITE, 4.0, true)
+	var o := view.cam.unproject_position(ch + Vector3(0, 1.1, 0)); var r := 46.0 * maxf(k, 0.8); var out := 62.0 * k + 30.0; var id := float(Moves.ideal(p)); var tot := id + 11.0; var a0 := PI * 0.42; var a1 := -PI * 0.42; var f := func(t: float) -> float: return lerpf(a0, a1, clampf(t / tot, 0.0, 1.0))
+	var near := out - r * 0.76 - 6.0; var sz := Vector2(r * 0.76 + 16.0, r * 1.94 + 12.0); if absi(run.sim.tick - meter_tick) > 12: meter_side = _beside(o, near, sz)
+	meter_tick = run.sim.tick; var q := meter_side; var c := o + Vector2(q * (out - r), 0); meter_box = Rect2(o + Vector2(near if q > 0.0 else -near - sz.x, -sz.y * 0.5), sz)
+	var arc := func(w: float, col: Color, from: float, to: float) -> void: Ink.ring(self, c, r, w, col, from if q > 0.0 else PI - to, to if q > 0.0 else PI - from)
+	arc.call(11.0, Color(Kit.INK, 0.75), a1, a0); arc.call(7.0, Color(Kit.TEAL, 0.9), f.call(id + 4.0), f.call(id - 4.0)); arc.call(11.0, Kit.GOLD, f.call(id + 1.5), f.call(id - 1.5))
+	arc.call(7.0, Color(Kit.MIST, 0.38), f.call(float(Moves.JUMP_T)), f.call(0.0))          # let go in here and it is a fake (CR-068)
+	var t := 0.0 if p.info.get("wait", false) else p.t + run.alpha(); var a: float = f.call(t); var u := Vector2(cos(a) * q, sin(a)); draw_line(c + u * (r - 10), c + u * (r + 10), Color.WHITE, 4.0, true)
 
 ## Close-up of a basket: a slanted frame that shoots in from the left, colour by kind of basket; the net, then the one who scored.
 var close_pts := 2
