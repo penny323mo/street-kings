@@ -2,7 +2,7 @@
 Reads the tables of game/assets/world/grounds.json, writes ground_<place>.stg, bus.stg and one picture ground_signs.jpg. Usage: world_ground.py [place ...]"""
 import json, os, sys, numpy as np
 from PIL import Image
-import env as E, world_art as A, world_street as W
+import env as E, world_art as A, world_square as Q, world_street as W
 from world_lib import Mesh, write, OUT
 from world_bus import bus, display, number
 from tapseac import PLASTER
@@ -129,6 +129,7 @@ def build(only=()):
             elif q[0] == 'land': land(m, *q[1:])
             elif q[0] == 'houses': houses(m, q[1], th)
             elif q[0] in ('quay', 'step'): globals()[q[0]](m, *q[1:])
+            elif q[0] in Q.MAKE: Q.MAKE[q[0]](m, *q[1:])
             else: raise ValueError(q[0])
         P = {k: q.pack() for k, q in (('solid', m), ('signs', S), ('fence', F)) if q.v}
         P['solid'] = join(P.get('solid'), unseen(p, T[p])); write('ground_' + p, P)

@@ -33,8 +33,8 @@ def load(kind, f, P, R):
         c = P['hips'] + A3(-.165 * f.sp['wide'], .02, .02) * k; b = tube([c + A3(0, y, 0) * k for y in (-.075, -.06, .035, .065)], [q * k for q in (.024, .034, .034, .022)], [q * k for q in (.075, .092, .090, .078)], (0, 0, 1), 4, 10); s = P['uarmL'] * [.62, 1, 1]
         P_ = [c + A3(.02, .06, .05) * k, P['chest'] + A3(-.05, .02, .128 * f.sp['wide']) * k, s + A3(0, .070, .055) * k, s + A3(.0, .085, -.02) * k, s + A3(0, .045, -.095) * k, P['chest'] + A3(-.05, .0, -.125 * f.sp['wide']) * k, c + A3(.02, .06, -.06) * k]; return [(b, '#8a5a3c'), (tube(P_, [.013 * k] * 7, [.013 * k] * 7, (1, 0, 0), 7, 5), '#5f3d2a')], 0
     return [], 0
-def body(who, top, pr, leg, shoe, carries):
-    C = folk.ready(); f = C[who]; sp = f.sp; v, n, P, R = f.pose('walk', False, True, dict(tilt=0., turn=0., hand=1, open=0., step=0., cheer='up'))
+def body(who, top, pr, leg, shoe, carries, how=('walk', False), turn=0., step=0.):
+    C = folk.ready(); f = C[who]; sp = f.sp; v, n, P, R = f.pose(*how, True, dict(tilt=0., turn=turn, hand=1, open=.45 if how[1] else 0., step=step, cheer='up'), .44)
     col = f.col.copy(); col[f.kind == 1] = hexc(top); col[f.kind == 2] = hexc(leg); col[f.kind == 5] = hexc(shoe); col[f.kind == 6] = hexc('#2b3550'); u = folk.uvs(f, list(C).index(who), pr); t = f.lod[0]
     a_ = sum(f.w[:, BI[b + q]] for b in ('uarm', 'farm', 'hand') for q in 'LR'); m = (f.kind == 1) & (a_ > .8)
     if m.any(): in_ = (f.kind == 0) & (a_ > .5) & (v[:, 1] > v[m][:, 1].min() + .06); t = t[~in_[t].all(1)]          # the arm inside a sleeve would look out of it at the shoulder
@@ -56,13 +56,23 @@ def ride(col, top, leg):
     m = Bare({}); E.scooter(m, 0, 0, 0, hexc(col)); q = [np.vstack(a) for a in (m.v, m.n, m.c)]; k = len(v); t = np.vstack([t, np.concatenate([np.asarray(i).reshape(-1, 3) for i in m.i]) + k]); v = np.vstack([v, q[0]]); n = np.vstack([n, q[1]]); c = np.vstack([c, q[2][:, :3]]); u = np.vstack([u, np.tile(((9.99 * folk.FC_ + 48) / folk.AW, 8 / folk.AH), (len(q[0]), 1))])
     cr = np.cross(v[t[:, 1]] - v[t[:, 0]], v[t[:, 2]] - v[t[:, 0]]); ok = np.linalg.norm(cr, axis=1) > 1e-10; t = t[ok]; back = (cr[ok] * n[t].sum(1)).sum(1) > 0; t[back] = t[back][:, ::-1]; print('ride', len(t), 'triangles')
     return dict(v=v, n=n, uv=np.c_[np.zeros(len(v)), np.floor(np.clip(v[:, 1], 0, 2) * 64) + .375], uv2=u, x=np.zeros((len(v), 3)), c=np.c_[(np.clip(c, 0, 1) * 255).round(), np.full(len(v), 255)].astype('u1'), i=t)
+def sit(L):
+    """Those who stay where they are, at a table, on a bench or beside a cart: grounds.json, sit. One piece for each group g, as they stand in the place: the game draws a group in one order."""
+    out = {}
+    for i, q in enumerate(L):
+        X, _ = body(q['who'], q['top'], q.get('print', 0), q['leg'], q['shoe'], '', (q['kind'], bool(q.get('sits'))), q.get('turn', 0.), q.get('step', .3)); x, z, a = q['at']; R = np.array([[np.cos(a), 0, np.sin(a)], [0, 1, 0], [-np.sin(a), 0, np.cos(a)]])
+        X['uv'][:, 0] = (i * .618 + .3) % 1 * .999 + bool(q.get('sits')); X['v'] = X['v'] @ R.T + [x, 0, z]; X['n'] = X['n'] @ R.T; X['x'] = X['x'] * 0; g = out.setdefault(q['g'], X)
+        if g is not X: k = len(g['v']); g['i'] = np.vstack([g['i'], X['i'] + k]); [g.__setitem__(a_, np.concatenate([g[a_], X[a_]])) for a_ in ('v', 'n', 'uv', 'uv2', 'x', 'c')]
+    return [out[g] for g in sorted(out)]
 def put(place):
     """into the file of the place, in the plain layout of env.save"""
     p = OUT + f'ground_{place}.stg'; H, b = E.load(p); b = bytearray(b); was = os.path.getsize(p); S = H['surfaces']; [S.pop(k) for k in list(S) if k.startswith('walk_')]; H['walk'] = []
-    for i, q in enumerate(CAST[place] + [RIDE[q] for q in RIDE if q == place]):
-        if i < len(CAST[place]): X, h = body(*q); H['walk'].append(h)
-        else: X = ride(*q)
-        s = S[f'walk_{i}' if i < len(CAST[place]) else 'walk_ride'] = dict(nv=len(X['v']), ni=X['i'].size, xw=3)
+    X_ = {}
+    for i, q in enumerate(CAST[place]): X_[f'walk_{i}'], h = body(*q); H['walk'].append(h)
+    if place in RIDE: X_['walk_ride'] = ride(*RIDE[place])
+    for i, X in enumerate(sit(json.load(open(OUT + 'grounds.json', encoding='utf8'))[place].get('sit', []))): X_[f'walk_sit_{i}'] = X
+    for k, X in X_.items():
+        s = S[k] = dict(nv=len(X['v']), ni=X['i'].size, xw=3)
         for a, g in (('v', 1024), ('n', 64), ('uv', 0), ('uv2', 4096), ('x', 0)): y = X[a].astype('<f4'); y = (np.round(y * g) / g).astype('<f4') if g else y; s[a] = len(b); b += y.tobytes()
         s['c'] = len(b); b += X['c'].tobytes(); s['i'] = len(b); b += np.ascontiguousarray(X['i']).astype('<i4').tobytes()
     E.save(p, H, bytes(b)); print(place, was, '->', os.path.getsize(p), 'bytes')

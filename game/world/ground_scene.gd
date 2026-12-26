@@ -20,6 +20,8 @@ func build(s: Stage, place: String) -> StreetScene:
 	if FileAccess.file_exists(f):
 		var m := Stage._mesh(f); for k: String in ["solid", "live", "signs", "fence"]: if m.has(k): _add(m[k], {"solid": walls, "live": s.live_mat, "signs": sg, "fence": fe}[k])
 		if P.has("pass"): passers = Passers.put(self, P["pass"], m); if P.has("line"): line = P.line; passers.drive(self, m, P.lane)
+		Passers.seats(self, m)
+	if P.has("birds"): var L := _look(); birds = Pigeons.new().build(P.birds, Street.new(place), L.lit, L.shade); birds.custom_aabb = AABB(Vector3(P.area[0], 0, P.area[1]), Vector3(P.area[2] - P.area[0], 9, P.area[3] - P.area[1])); add_child(birds)
 	var beyond := FarSide.build(P.get("make", [])); if beyond != null: _add(beyond, walls).name = "Beyond"
 	_pieces(P.get("make", []), walls, night); for c in s.get_children(): if c is MeshInstance3D and c.material_override == s.live_mat: c.mesh = _bare(c.mesh, P.make.filter(func(q: Array) -> bool: return q[0] == "tree"))
 	var T: Dictionary = P.get("tell", {})
@@ -88,7 +90,9 @@ func bring(place: String, off := true) -> void:
 ## It is not there for so long.
 func _away(s: float) -> void: due = s; bus.visible = false; bus.position = stop + Vector3(0, -50, 0)
 func make_way(p: Vector2, r: float) -> Vector2: return p if passers == null else passers.make_way(p, r)
-func step(dt: float, who: Vector2, _v2: float, street: Street) -> void:
+func step(dt: float, who: Vector2, v: float, street: Street) -> void:
+	if birds != null and birds.step(dt, who, v, street): Wx.ping("whoosh", 0.35)
+	if sitting != null: sitting.set_shader_parameter("idle", stage.clock)
 	_neighbours(dt, who); if passers != null: passers.step(dt, who, street, stage.clock)
 	if tales != null: tales.step(dt)
 	if toy != null: toy.visible = who.distance_to(Vector2(toy.p.x, toy.p.z)) < 40.0; toy.show_(dt)

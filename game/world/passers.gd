@@ -52,6 +52,12 @@ static func skin(people: ShaderMaterial) -> ShaderMaterial:
 		for q: Array in LINES: assert(c.count(q[0]) == 1, q[0]); c = c.replace(q[0], q[1].replace("TIP", str(BALL)))
 		s.code = c
 	var m := people.duplicate() as ShaderMaterial; m.shader = _skins[code]; return m
+## Those who stay where they are: at a table, on a bench, beside a cart (grounds.json, sit), a group in one order.
+static func seats(scene: StreetScene, file: Dictionary) -> void:
+	var mat: ShaderMaterial = null; var i := 0
+	while file.has("walk_sit_%d" % i):
+		var m: ArrayMesh = file["walk_sit_%d" % i]; if mat == null: mat = skin(scene.people); scene.skins.append(mat); scene.sitting = mat
+		var n := MeshInstance3D.new(); n.mesh = m; n.material_override = mat; n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; n.custom_aabb = m.get_aabb().grow(0.2); n.name = "Sit%d" % i; scene.add_child(n); scene.lod.add(n, m.get_aabb(), WorldLod.people(m, [0.5, 0.25]), scene.FOLK, false, scene.FACE); i += 1
 ## file: the opened file of the place
 static func put(scene: StreetScene, list: Array, file: Dictionary) -> Passers:
 	var P := Passers.new(); var H: Array = file.head.get("walk", []); scene.add_child(P)

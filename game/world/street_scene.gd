@@ -10,6 +10,7 @@ var says := ""                             # who of them speaks, and for how lon
 var says_t := 0.0
 var people: ShaderMaterial
 var birds: Pigeons
+var sitting: ShaderMaterial                 # who sits at the tables of a ground breathes with the others
 var toy: CageBall                          # null without the football half of the game
 var court: CourtParts
 var blocks: StreetBlocks

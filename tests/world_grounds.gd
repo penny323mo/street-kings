@@ -39,7 +39,7 @@ func solid() -> Dictionary:
 	while not todo.is_empty():
 		var n: Node = todo.pop_back(); if n is CharModel or n is CageBall or n is StreetBus or n is Node3D and not (n as Node3D).visible: continue
 		todo.append_array(n.get_children()); var mm := (n as MultiMeshInstance3D).multimesh if n is MultiMeshInstance3D else null; var m: Mesh = mm.mesh if mm != null else (n as MeshInstance3D).mesh if n is MeshInstance3D else null; if m == null or m.get_surface_count() == 0: continue
-		var piece: Array = e.scene.pieces.get(String(n.name).to_lower(), []) if mm != null else []; if (n as GeometryInstance3D).material_override != walls and piece.is_empty() and not e.view.hoop.is_ancestor_of(n) and not n.get_parent() is FbCage: continue
+		var piece: Array = e.scene.pieces.get(String(n.name).to_lower(), []) if mm != null else []; if (n as GeometryInstance3D).material_override != walls and piece.is_empty() and not e.view.hoop.is_ancestor_of(n) and not n.get_parent() is FbCage and not String(n.name).begins_with("Sit"): continue
 		var a := m.surface_get_arrays(0); var V: PackedVector3Array = a[Mesh.ARRAY_VERTEX]; var ix: Variant = a[Mesh.ARRAY_INDEX]; var I: PackedInt32Array = ix if ix != null else PackedInt32Array(range(V.size())); var T: Array = [(n as Node3D).global_transform]
 		if mm != null: T = piece          # a run without a window does not keep what a MultiMesh was told
 		for t: Transform3D in T:
@@ -200,6 +200,20 @@ func _passers() -> void:
 		var him: Vector2 = m.p + (a - m.p).normalized() * 3.0; var close_ := 9.0; var past := 0.0
 		while past < 12.0 and (m.p as Vector2).distance_to(a) > him.distance_to(a) - 0.5: past += DT; P.step(DT, him, e.street, 0.0); close_ = minf(close_, m.p.distance_to(him))
 		ok(past < 10.0 and close_ > Passers.BODY + 0.18, "walker %d needs %.1f s to get past him and comes as near as %.2f m" % [i, past, close_]); ok(P.make_way(m.p + Vector2(0.1, 0.0), Explore.BODY).distance_to(m.p) > Passers.BODY + Explore.BODY - 0.001, "one can walk through walker %d" % i)
+## Those who sit there and the flock (CR-090, LIVE-03): where the table tells of them they are drawn, a group in one order, and one cannot walk through them; the pigeons rest where nobody's way leads, go up when he runs into them and come down on free ground.
+func _square() -> void:
+	await make(Journey.fresh("lok")); var P: Dictionary = Street.plan_of(where); var g: GroundScene = e.scene; var L: Array = P.get("sit", []); var groups := {}
+	for q: Dictionary in L: groups[q.g] = true; ok(not e.street.free_at(Vector2(q.at[0], q.at[1]), 0.05), "one can walk through the %s at %s" % [q.who, q.at])
+	for i in groups.size(): var n: MeshInstance3D = g.get_node_or_null("Sit%d" % i); ok(n != null and n.mesh != null and n.visible, "group %d of those who sit is not drawn" % i)
+	ok(groups.size() <= 3 and g.get_node_or_null("Sit%d" % groups.size()) == null, "%d groups who sit: each costs an order" % groups.size()); ok((g.birds != null) == P.has("birds"), "a flock that nobody told of, or none"); if g.birds == null: return
+	var b := g.birds; var ways: Array = g.passers.men.map(func(m: Dictionary) -> Array: return m.way)
+	for s: Array in b.spots:
+		var c := Vector2(s[0], s[1]); ok(e.street.free_at(c, 1.0), "the flock comes down on something at %s" % c)
+		for w: Array in ways: for k in w.size(): var z: Array = w[(k + 1) % w.size()]; ok(Geometry2D.get_closest_point_to_segment(c, Vector2(w[k][0], w[k][1]), Vector2(z[0], z[1])).distance_to(c) > 1.9, "somebody's way leads through the flock at %s" % c)
+	var top := 0.0; var at := Vector2(b.spots[0][0], b.spots[0][1]); for i in 180: b.step(DT, at + Vector2(0, -7.0), 0.0, e.street)
+	ok(b.took_off == 0, "the pigeons fly from somebody who stands far off"); ok(b.step(DT, at, 5.0, e.street), "they do not mind somebody who runs among them")
+	for i in 60 * 8: b.step(DT, at, 0.0, e.street); for q: Dictionary in b.birds: top = maxf(top, q.p.y); if not b.custom_aabb.has_point(q.p + Vector3(0, 0.01, 0)): top = 99.0
+	ok(top > 2.0 and top < 8.0, "they fly %.1f m high" % top); ok(not b.flying(), "they never come down"); for q: Dictionary in b.birds: ok(absf(q.p.y) < 0.01 and e.street.free_at(Vector2(q.p.x, q.p.z), 0.05), "a pigeon sits in a wall or in the air: %s" % q.p)
 ## On the road (CR-090, LIVE-A4): where a line is told of the bus comes back, stands at its stop and goes on, on its own side; somebody rides past on the other. From inside the bus nothing of it is drawn. Elsewhere only the bus that has brought him is there, and goes.
 func _road() -> void:
 	var line: float = Street.plan_of(where).get("line", 0.0); Explore.came = "bus"; await make(Journey.fresh("lok")); var g: GroundScene = e.scene; var P := g.passers; if not Street.plan_of(where).has("lane"): ok(g.bus == null and P.scooter == null, "there is a bus without a road"); return
@@ -318,7 +332,7 @@ func _all() -> void:
 	for id: String in Street.grounds():
 		if not only.is_empty() and not id in only: continue
 		where = id; ok(Places.has(id) and Places.has_street(id), "the map does not know that one can walk there"); if OS.has_environment("PART"): await call("_" + OS.get_environment("PART")); continue          # one part alone, and SEED for other ways through it, while one works at it
-		await _table(); await _plan(); await _walk(); await _again(); await _ask(); await _talk(); await _feet(); await _tales(); await _once(); await _off_bus(); await _passers(); await _road(); await _lens(); await _ball(); print("%s: %d checks, %d failed so far" % [id, good + bad, bad])
+		await _table(); await _plan(); await _walk(); await _again(); await _ask(); await _talk(); await _feet(); await _tales(); await _once(); await _off_bus(); await _passers(); await _square(); await _road(); await _lens(); await _ball(); print("%s: %d checks, %d failed so far" % [id, good + bad, bad])
 	if only.is_empty() or "tapseac" in only: where = "tapseac"; await _lens(); await _talk()          # the rest of Tap Seac has world_street and world_walk
 	where = ""; if only.is_empty() and not OS.has_environment("PART"): ok(covered > 100, "only %d pictures in which anything would have covered him: these ways say nothing about it" % covered)
 	ok(Wx.missing.is_empty(), "no text for %s" % [Wx.missing.keys()]); print("world_grounds: %d checks, %d failed" % [good + bad, bad]); quit(1 if bad else 0)
