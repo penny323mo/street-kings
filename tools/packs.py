@@ -5,14 +5,17 @@ import hashlib, os, re, struct, sys
 LATER = ('fb_tapseac', 'fb_areia', 'street_tapseac', 'harbor', 'kuniam', 'rooftop', 'coloane', 'fb_southshore', 'fb_taipa')          # game/app/packs.gd has the same list; Tap Seac's basketball court ("macau") always comes with the game
 GROUND = {'deck': 'harbor', 'pavers': 'kuniam', 'tiles': 'rooftop', 'bricks': 'coloane'}          # the paving round a court, "ground" in stage.gd
 WALK = {'areia': 'fb_areia', 'southshore': 'fb_southshore', 'taipa': 'fb_taipa', 'kuniam': 'kuniam', 'saivan': 'harbor', 'guia': 'rooftop'}          # what one sees there on foot comes with the place, Packs.of_street
+def on_foot(path):
+    """the place one walks in whose file this is: what stands there, and what gives way in front of him"""
+    w = re.fullmatch(r'assets/world/(?:ground_([a-z]+)\.stg|cover_([a-z]+)\.bin)', path); w = w and (w[1] or w[2]); return w if w in WALK else None
 def owner(path):
     """the court whose files these are, or index. A picture is two files: what it was made into, and the note that leads there."""
     m = re.fullmatch(r'(?:assets/env/|\.godot/imported/)(?:court_|pano_)?([a-z]+)(?:_signs)?\.(?:stg|jpg\.import|png\.import|(?:jpg|png)-[0-9a-f]{32}\.ctex)', path)
     f = re.fullmatch(r'(?:assets/fb/|\.godot/imported/)(?:floor_|boards_|pano_|sun_)?(areia|southshore|taipa|tapseac)(?:_signs)?\.(?:stg|jpg\.import|jpg-[0-9a-f]{32}\.ctex)', path)
     if f: return 'fb_' + f[1]
-    if re.fullmatch(r'(?:assets/world/|\.godot/imported/)street_tapseac(?:_signs|_court)?\.(?:stg|bin|jpg\.import|jpg-[0-9a-f]{32}\.ctex)', path): return 'street_tapseac'
-    w = re.fullmatch(r'assets/world/ground_([a-z]+)\.stg', path)
-    if w: return WALK[w[1]]
+    if path == 'assets/world/cover_tapseac.bin' or re.fullmatch(r'(?:assets/world/|\.godot/imported/)street_tapseac(?:_signs|_court)?\.(?:stg|bin|jpg\.import|jpg-[0-9a-f]{32}\.ctex)', path): return 'street_tapseac'
+    w = on_foot(path)
+    if w: return WALK[w]
     n = m and GROUND.get(m[1], m[1]); return n if n in LATER else 'index'
 def read(b):
     magic, form, _, _, _, flags = struct.unpack_from('<6I', b, 0); base, o = struct.unpack_from('<2Q', b, 24)
@@ -34,7 +37,7 @@ def split(b):
     whole = read(b); out = {n: {} for n in ('index',) + LATER}
     for p, d in whole.items(): out[owner(p)][p] = d
     for n in LATER:
-        if len(out[n]) != (11 if n.startswith('fb_') else 4 if n.startswith('street_') else 9) + list(WALK.values()).count(n): raise SystemExit(f'{n}: {sorted(out[n])}')          # the model, and floor, paving, signs and reflection with their notes
+        if len(out[n]) != (11 if n.startswith('fb_') else 5 if n.startswith('street_') else 9) + 2 * list(WALK.values()).count(n): raise SystemExit(f'{n}: {sorted(out[n])}')          # the model, and floor, paving, signs and reflection with their notes
     packed = {n: write(f, b) for n, f in out.items()}; again = {}
     for x in packed.values(): again.update(read(x))
     if again != whole or sum(map(len, out.values())) != len(whole): raise SystemExit('the packs are not the whole')

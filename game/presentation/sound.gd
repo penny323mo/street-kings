@@ -57,6 +57,7 @@ func _on(e: Dictionary) -> void:
 		"STEAL", "DEFLECT": play("swat", 0.5, 1.3)
 		"SHOVE": play("boom", 0.22 + 0.2 * e.k, 1.7)
 		"ANKLES": play("ooh", 0.8)
+		"FOOLED": play("ooh", 0.45, 1.12)
 		"FIRE": play("cheer", 1.0, 0.95); play("ooh", 0.8); play("boom", 0.8, 1.2)
 		"STOP_POINT": play("tick", 0.5, 1.6)
 		"BODY": play("catch", clampf(v / 12.0, 0.08, 0.4), 0.7)          # a loose ball against a body: dull

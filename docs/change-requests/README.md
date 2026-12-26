@@ -83,4 +83,12 @@ R1 原文保存在 commit `736e7ed`。以下同樣全部 **PROPOSED**。
 | CR-069 | [假動作要騙得到人](CR-069-FAKES-WORK.md)（狀態：已實作，1.1.0-alpha.17，待 Owner 確認） | AI | 縮短反應時間：會改變所有防守 | 假動作有效；電腦的假動作同樣有效，陣容平衡要重新量度 | `tests/fake_bite.gd` |
 | CR-070 | [腳掌不可在一格畫面內反轉](CR-070-FEET-DO-NOT-FLIP.md)（狀態：已實作，1.1.0-alpha.17，待 Owner 確認） | 動畫 | 只限制最後的轉速：會留下錯的方向 | 慢跑片段重新烘焙；兩種運動的腳步都要重新檢查 | 自動測試、`tests/all.sh` |
 | CR-071 | [足球難度要在一對一中看得出](CR-071-FOOTBALL-DUELS.md)（狀態：已實作，1.1.0-alpha.17，待 Owner 確認） | 足球電腦 | 調高高級電腦的速度：違反 FB-AI-02 | 高級電腦會主動過人；三對三勝率要重新量度 | `fb_ladder`、`tests/all.sh` |
-| CR-072 | [足球四對相鄰難度都要分得開](CR-072-LEVEL-STEPS.md)（狀態：已實作，未發行，待 Owner 確認） | 足球電腦 | 令第 4 級更快：違反 FB-AI-02 | 第 3 級變易少少，第 0 級變難少少；勝率由低至高四對為 71.0%、78.5%、68.5%、60.0%（各 200 場，SIMULATED）；第 2 級對第 1 級未達標 | `tests/fb_accept.gd`、`fb_ladder`、`fb_match` |
+| CR-072 | [足球四對相鄰難度都要分得開](CR-072-LEVEL-STEPS.md)（狀態：1.1.0-alpha.19，第四部分實作中，待 Owner 確認） | 足球電腦 | 令第 4 級更快：違反 FB-AI-02 | 第 3 級變易少少，第 0 級變難少少；勝率由低至高四對為 71.0%、78.5%、68.5%、60.0%（各 200 場，SIMULATED）；第 2 級對第 1 級未達標 | `tests/fb_accept.gd`、`fb_ladder`、`fb_match` |
+| CR-073 | [自由模式的人站得自然，鏡頭不入柱，故事講的東西看得見](CR-073-AT-EASE.md)（狀態：第一批已實作，1.1.0-alpha.19；其餘實作中） | 自由模式 | 改寫那一句文字來避開「。）」單獨一行：下一句又會出現 | 只改自由模式和地圖；比賽的動作和模擬不變 | `tests/world_walk.gd`、`tests/world_text.gd`、`tests/world_grounds.gd` |
+| CR-074 | [騙到對手要有回應](CR-074-FOOLED.md)（狀態：已實作，1.1.0-alpha.19，待 Owner 確認） | 模擬、介面、特效 | 只加字幕：騙到人仍然沒有得益 | 能量和氣勢多了一個來源，陣容平衡要重新量度 | `tests/fake_bite.gd`、`tests/balance.py` |
+| CR-075 | [足球假射，手機也要做得到](CR-075-FAKE-SHOT-BY-TOUCH.md)（狀態：已實作，1.1.0-alpha.19，待 Owner 確認） | 足球操作 | 加一個假射按鈕：右邊已有六個按鈕，位置不足 | 只多一個觸控手勢；其他操作不變 | `tests/fb_flow.gd`、觸控試玩 |
+| CR-076 | [對手成個人沒有顏色](CR-076-OTHER-SIDE-GREY.md)（狀態：已實作，1.1.0-alpha.18，待 Owner 確認） | ART、UI | 我方穿各自的球衣、我方青綠衫、對手淺灰：各在一種場地或對色弱的人分不到 | 只改畫面，不改模擬；示範賽和練習保持彩色 | `tests/team_kits.gd` T3、T7 至 T11 |
+| CR-077 | [手和球不可在一格內跳動](CR-077-HANDS-DO-NOT-JUMP.md)（狀態：已實作，1.1.0-alpha.19，待 Owner 確認） | 動畫 | 接波時兩隻手各自瞄準球的一邊：量度後仍然不合格 | 只改畫面，不改模擬；所有雙手持球的動作都要重新檢查 | `tests/anatomy.py`、`tests/hands_feet.gd` |
+| CR-078 | [遠離球的人，隔一格才重新計算](CR-078-EVERY-SECOND-PICTURE.md)（狀態：已實作，1.1.0-alpha.20；運算量仍高於籃球） | 足球動畫、效能 | 刪去動作的修正步驟：會令鞋底入地和手腳跳動重新出現 | 遠處的人顯示遲一格；重播和影子要跟着改 | `tests/fb_half.gd`、`tests/fb_perf.gd` |
+| CR-079 | [籃球最低難度要明顯比第二級容易](CR-079-LOWEST-LEVEL.md)（狀態：完成，1.1.0-alpha.20） | 籃球電腦球員、難度 | 重打到合格：59.5% 只差少許，但差距一直收窄 | 初學者的對手變弱 | `tests/ai_ladder.py` |
+| CR-080 | [一個 Godot 檢查全部程式檔案](CR-080-ONE-READER.md)（狀態：完成，1.1.0-alpha.20） | 測試工具 | 維持每個檔案各開一次：排隊時要十分鐘以上 | 檢查結果不可變少：每次混入三個錯誤核對 | `tools/gdcheck.sh` |

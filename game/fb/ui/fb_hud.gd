@@ -53,7 +53,7 @@ func _draw() -> void:
 	Kit.flush(self); Kit.hold(); _pops(); Kit.flush(self)
 	if bare: return
 	var s := Kit.safe(self); var r := pause_rect(); Kit.panel(self, r, Color(Kit.INK, 0.75)); for k in 2: Ink.box(self, Rect2(r.get_center() + Vector2(-9 + k * 11, -9), Vector2(6, 18)), Kit.MIST)
-	if fps_on: Kit.text(self, "%d FPS" % Engine.get_frames_per_second(), Vector2(s.position.x + 64, s.position.y + 22), 18, Kit.MIST, Kit.num, 0, 4)
+	if fps_on: Hud.speed(self, s.position + Vector2(64, 22))          # the work in a picture too: what a player reads out there says where a slow picture comes from
 	if tip != "" and tip_t < 7.0:
 		var a := clampf(tip_t * 4.0, 0.0, 1.0) * clampf((7.0 - tip_t) * 2.0, 0.0, 1.0); var w := minf(Kit.width(tip, 20) + 60.0, s.size.x); var b := Rect2(size.x / 2 - w / 2, s.position.y + (62 if drill == null else 96), w, 42)
 		Kit.panel(self, b, Color(Kit.INK, 0.86 * a), 0.18); Kit.panel(self, Rect2(b.position, Vector2(12, 42)), Color(Kit.GOLD, a), 0.18); Kit.text(self, tip, b.get_center() + Vector2(4, 0), 20, Color(Kit.MIST, a), null, 1, 0, Kit.INK, w - 44.0)

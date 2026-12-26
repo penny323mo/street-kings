@@ -76,7 +76,7 @@ func event(e: Dictionary) -> void:
 		"CATCH": v = 0.75 if e.get("st", "") == "oop" else 0.0
 		"BLOCK", "ANKLES": v = 0.8
 		"DUNK", "MATCH_POINT": v = 0.9
-		"STEAL": v = 0.35
+		"STEAL", "FOOLED": v = 0.35
 		"ULT": v = 0.45
 		"FIRE": v = 1.0; burning[e.team] = true
 		"FIRE_END": burning.erase(e.team)

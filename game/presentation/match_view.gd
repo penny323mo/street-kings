@@ -6,6 +6,8 @@ var chars: Array[CharModel] = []
 var lods: Array[FbLod] = []                 # lighter bodies away from the camera, coarse shadows (CR-051)
 var anims: Array[Animator] = []
 var rings: Array[MeshInstance3D] = []
+var tuck := Vector3.ZERO                   # how far the ball is moved out of the chest of the man who holds it
+var marks := FbMarks.new()                # the ring in the colour of the team under each team-mate, as in football (CR-076)
 var ball := MeshInstance3D.new()
 var ball_shadow: MeshInstance3D
 var hoop := Hoop.new()
@@ -60,13 +62,19 @@ static func blob(r: float, a := 0.42) -> MeshInstance3D:
 	var g := GradientTexture2D.new(); g.width = 64; g.height = 64; g.fill = GradientTexture2D.FILL_RADIAL; g.fill_from = Vector2(0.5, 0.5); g.fill_to = Vector2(1.0, 0.5); var gr := Gradient.new(); gr.set_color(0, Color(0.05, 0.04, 0.10, a)); gr.set_color(1, Color(0.05, 0.04, 0.10, 0)); g.gradient = gr
 	m.albedo_texture = g; var i := MeshInstance3D.new(); i.mesh = q; i.material_override = m; i.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; return i
 
+## Who has a ring under him: the team-mates of the human player, while the match is seen from its own camera (CR-076).
+func ringed() -> Array[int]:
+	var r: Array[int] = []
+	if run.human >= 0 and focus < 0 and orbit < 0.0:
+		for p in run.sim.players: if p.id != run.human and p.team == run.sim.players[run.human].team: r.append(p.id)
+	return r
 func setup(r: MatchRunner) -> void:
 	run = r
-	add_child(hoop); add_child(fx); add_child(ghosts); show_ult.fx = fx
+	add_child(marks); add_child(hoop); add_child(fx); add_child(ghosts); show_ult.fx = fx
 	for p in r.sim.players:
 		var c := CharModel.new().build(p.data.id); add_child(c); chars.append(c); anims.append(Animator.new(c)); lods.append(FbLod.new(c)); c.rim(Stage.COURTS[Stage.now].rim, 0.75)
 		var b := blob(0.42); add_child(b); rings.append(b)
-	CharModel.dress_teams(chars, r.sim.players)
+	CharModel.dress_teams(chars, r.sim.players, r.human)
 	var s := SphereMesh.new(); s.radius = Court.R; s.height = Court.R * 2; s.radial_segments = 24; s.rings = 12; ball.mesh = s
 	var m := ShaderMaterial.new(); m.shader = preload("res://shaders/ball.gdshader"); ball.material_override = m; add_child(ball)
 	ball_shadow = blob(0.20, 0.55); add_child(ball_shadow)
@@ -114,12 +122,18 @@ func _process(dt: float) -> void:
 	ball_off = ball_off.lerp(off, 1.0 - exp(-dt * (90.0 if off.length() > ball_off.length() else 14.0))); bp += ball_off
 	if sim.owner < 0 or sim.bstate != MatchSim.B.DRIBBLE and not sim.players[sim.owner].act in Animator.FINISH: bp += path.step(bp, (run.ball_now - run.ball_before) / Court.TICK, anims, sim.players, sim.owner, sim.receiver(), dt)
 	else: path.off = path.off.move_toward(Vector3.ZERO, BallPath.HELD * dt); bp += path.off
+	var need := Vector3.ZERO          # his own chest has the last word: a man who stands close moves the ball aside, never into the one who holds it (KI-91)
+	if sim.owner >= 0 and sim.bstate != MatchSim.B.DRIBBLE: var gone := run.pos_of(sim.owner, a) - chars[sim.owner].position; need = (anims[sim.owner].joints.beside(bp - gone) + gone - bp).limit_length(0.14)
+	tuck = tuck.lerp(need, 1.0 - exp(-dt * (90.0 if need.length() > tuck.length() else 14.0))); bp += tuck          # out at once, back slowly: the arms go with the ball
 	for i in chars.size():
 		var p := sim.players[i]; var at := run.pos_of(i, a); var f := run.face_of(i, a)
 		chars[i].position = at; chars[i].rotation.y = f
 		anims[i].update(sim, p, at, f, bp, a, dt)
 		rings[i].position = Vector3(at.x, 0.012, at.z); rings[i].scale = Vector3.ONE * clampf(1.0 - at.y * 0.45, 0.4, 1.0)
 	Animator.make_room(anims, sim.players, dt)
+	marks.begin()
+	for i in ringed(): marks.put(FbMarks.K.TEAM, chars[i].position, 0.48, Color(FbMarks.TEAM_COL[0], 0.85 * rings[i].scale.x), 0.0, 0.0, FbMarks.EDGE[0])
+	marks.end()
 	ball.position = bp
 	var v := sim.ball.vel; var w := sim.ball.rot
 	if sim.owner < 0:

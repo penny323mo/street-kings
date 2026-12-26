@@ -63,6 +63,20 @@ func step(dt := FbPitch.TICK, bodies: Array = []) -> void:
 	var s := vel.length(); var n := 1 if s < 3.0 and grounded() else (2 if s < 14.0 else 4)
 	for i in n: _sub(dt / n, bodies)
 
+## The step of a ball that nobody touches, for looking ahead: the same numbers as step(). Nearly always it rolls somewhere in the open, and then most of the questions have the same answer.
+func ahead() -> void:
+	if area != 0 or pos.y >= R + 0.004 or absf(vel.y) >= 0.01: step(); return
+	hits.clear(); scored = -1
+	var s := vel.length(); var n := 1 if s < 3.0 else (2 if s < 14.0 else 4); var dt := FbPitch.TICK / n
+	for i in n:
+		if pos.y >= R + 0.004 or absf(vel.y) >= 0.01 or absf(pos.x) > HL - 1.5 or absf(pos.z) > HW - 1.0: _sub(dt, []); continue
+		var was := vel; spin *= 1.0 - 0.22 * dt; pos.y = R; vel.y = 0.0; var a := _air(vel); vel.x += a.x * dt; vel.z += a.z * dt
+		if a.y > G: vel.y = (a.y - G) * dt
+		else: _rub(dt, G - a.y)
+		var go := (was + vel) * 0.5
+		if vel.y == 0.0: go.y = 0.0; pos += go * dt
+		else: _travel(go, dt, [])
+
 ## Resistance falls when the air round the ball turns turbulent (12 to 16 m/s).
 static func drag_of(s: float) -> float: return lerpf(0.45, 0.22, smoothstep(10.0, 16.0, s))
 func _air(v: Vector3) -> Vector3:
@@ -124,6 +138,9 @@ var _id := -1
 var _sv := Vector3.ZERO                      # speed of what it hits
 
 func _travel(go: Vector3, dt: float, bodies: Array) -> void:
+	if area == 0 and bodies.is_empty():          # nothing in reach of this step, as nearly always: the same place, without asking wall by wall
+		var x := absf(pos.x); var to := pos.y + go.y * dt
+		if x <= HL - 1.2 and x + absf(go.x) * dt < HL - R - 0.001 and absf(pos.z) + absf(go.z) * dt < HW - R - 0.001 and to < FbPitch.CAGE_H - R - 0.001 and (go.y >= 0.0 or to > R + 0.001): pos += go * dt; return
 	var left := dt
 	for guard in 8:
 		var t := _first(go, left, bodies)

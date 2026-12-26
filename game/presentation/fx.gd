@@ -152,6 +152,7 @@ func event(e: Dictionary, sim: MatchSim) -> void:
 		"ANKLES":
 			var o: PlayerSim = sim.players[e.on]; var q := Vector3(o.pos.x, 0.03, o.pos.y); dust(q, 9, 2.4, 0.26); slash(q, 0.8, Kit.GOLD, true, 0.4); rays(q + Vector3(0, 1.0, 0), 12, 0.45, 0.22, 3.0, 0.022, [Kit.GOLD], 0.3)
 			for i in 5: var a := TAU * i / 5.0; pop.add(Pop.K.GLINT, q + Vector3(cos(a) * 0.30, o.data.height + 0.05, sin(a) * 0.30), 0.09, 0.05, 0.8, Kit.GOLD, Vector3(-sin(a), 0.15, cos(a)) * 1.1, 0.0)
+		"FOOLED": var o: PlayerSim = sim.players[e.on]; dust(Vector3(o.pos.x, 0.03, o.pos.y), 6, 1.8, 0.2)
 		"FIRE":                                              # the whole team burns
 			for p in sim.players: if p.team == e.team: var q := Vector3(p.pos.x, 0.03, p.pos.y); ring(q, Kit.ORANGE, 1.3); rays(q + Vector3(0, 1.0, 0), 14, 0.4, 0.34, 4.2, 0.026, [Kit.GOLD, Kit.ORANGE, Color.WHITE], 0.36); burst(q + Vector3(0, 0.4, 0), Kit.GOLD, 10, 3.4, 0.06, 0.9, 0.7)
 			confetti(RIM, 40); lines_to(at + Vector3(0, 1.2, 0), 0.6, 0.5, Kit.GOLD)

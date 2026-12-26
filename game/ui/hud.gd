@@ -16,8 +16,8 @@ var hint := ""
 var tip := ""                              # the free court: how to get the ball back, until it has been read
 var tip_t := 0.0
 var hint_done := 0.0
-var perf := ""                             # second line of the FPS display, renewed once a second
-var perf_at := 0
+static var perf := ""                      # second line of the FPS display, renewed once a second
+static var perf_at := 0
 var fps_on := false
 var big_text := 1.0
 
@@ -59,6 +59,7 @@ func _on(e: Dictionary) -> void:
 		"SHOT": if e.who == me: timing = {"t": 0.0, "tc": e.tc, "ms": e.ms, "c": e.c, "far": run.sim.shot.get("d", 0.0) > 7.4, "weak": e.tc != 0 and e.get("rate", 99.0) < 65.0}
 		"BLOCK": pop(Tx.s("pop.pin") if e.get("st", "") == "pin" else Tx.s("pop.grab") if e.get("st", "") == "grab" else Tx.s("pop.block"), _name(e.who), Kit.TEAM[s.players[e.who].team], true, 1.1)
 		"PUMP": if e.who == me: _tag(me, Tx.s("tag_.fake"), Kit.TEAL)
+		"FOOLED": _tag(e.on, Tx.s("tag_.fooled"), Kit.GOLD if s.players[e.who].team == 0 else Kit.RED)
 		"MOVE": if e.who == me and e.get("chain", 1) >= 2: _tag(me, (Tx.s("tag_.combo", [e.chain]) if not e.get("sig", false) else Tx.s("move." + PlayerSim.Act.keys()[e.act]) + "  " + Tx.s("tag_.combo", [e.chain])), Kit.GOLD)
 		"ULT": cut = {"t": 0.0, "d": 0.95 if e.who == me else 0.70, "text": Tx.s("ult." + e.kind), "sub": _name(e.who), "col": Fx.ULT_COL[e.kind]}; pops.clear()
 		"ENERGY_FULL": if e.who == me: _tag(me, Tx.s("tag_.full"), Kit.GOLD)
@@ -123,11 +124,14 @@ func _draw() -> void:
 	if hint != "":
 		var w := clampf(Kit.width(hint, 22) + 60.0, 640.0, s.size.x); var b := Rect2(size.x / 2 - w / 2, s.position.y + 78, w, 62); Kit.panel(self, b, Color(Kit.INK, 0.86), 0.18); Kit.panel(self, Rect2(b.position, Vector2(16, b.size.y)), Kit.GOLD if hint_done <= 0.0 else Kit.TEAL, 0.18)
 		Kit.text(self, hint, b.get_center() + Vector2(6, 0), 22, Kit.MIST, null, 1, 0, Kit.INK, w - 50.0)
-	if fps_on:
-		if Time.get_ticks_msec() > perf_at: perf_at = Time.get_ticks_msec() + 1000; perf = Tx.s("fps.line", ["%.1f" % AutoQuality.busy(), AutoQuality.rung + 1])
-		Kit.text(self, "%d FPS" % Engine.get_frames_per_second(), Vector2(s.position.x + 64, s.position.y + 22), 18, Kit.MIST, Kit.num, 0, 4)
-		Kit.text(self, perf, Vector2(s.position.x + 64, s.position.y + 44), 15, Kit.MIST, null, 0, 4)
-		if AutoQuality.capped(): Kit.text(self, Tx.s("fps.cap", [roundi(AutoQuality.cap())]), Vector2(s.position.x + 64, s.position.y + 64), 15, Kit.GOLD, null, 0, 4)
+	if fps_on: speed(self, s.position + Vector2(64, 22))
+
+## The speed display, the same in both sports and out for a walk: pictures a second, the work in one picture, how much the picture was lowered, and the limit of the device.
+static func speed(c: CanvasItem, at: Vector2) -> void:
+	if Time.get_ticks_msec() > perf_at: perf_at = Time.get_ticks_msec() + 1000; perf = Tx.s("fps.line", ["%.1f" % AutoQuality.busy(), AutoQuality.rung + 1])
+	Kit.text(c, "%d FPS" % Engine.get_frames_per_second(), at, 18, Kit.MIST, Kit.num, 0, 4)
+	Kit.text(c, perf, at + Vector2(0, 22), 15, Kit.MIST, null, 0, 4)
+	if AutoQuality.capped(): Kit.text(c, Tx.s("fps.cap", [roundi(AutoQuality.cap())]), at + Vector2(0, 42), 15, Kit.GOLD, null, 0, 4)
 
 func _score() -> void:
 	var m := run.sim; var c := size.x / 2; var y := Kit.safe(self).position.y
@@ -200,6 +204,11 @@ var away := AwayTags.new()                    # team-mates outside the picture
 var touch: TouchControls                      # set by Main: the tags keep clear of the buttons
 func free_zone() -> Rect2: return Kit.safe(self).grow_individual(0, -78, 0, 0)      # below the score
 func taken() -> Array: return touch.taken() if touch != null and touch.visible else []
+## Whose ball it is: a ball in the colour of the side over the head of the man who has it (CR-076). Not over your own man, nor where the arrow of a pass stands.
+func ball_over() -> int: var o := run.sim.owner; return -1 if o < 0 or o == run.human or (o < aimed.size() and aimed[o] > 0.02) else o
+func _has_ball(at: Vector2, col: Color) -> void:
+	Ink.disc(self, at, 12.0, Kit.INK); Ink.disc(self, at, 9.5, col); Ink.box(self, Rect2(at.x - 9.0, at.y - 0.8, 18.0, 1.6), Kit.INK); Ink.box(self, Rect2(at.x - 0.8, at.y - 9.0, 1.6, 18.0), Kit.INK)
+	for s: float in [-1.0, 1.0]: Ink.ring(self, at + Vector2(s * 11.5, 0), 7.0, 1.5, Kit.INK, (PI if s > 0 else 0.0) - 1.0, (PI if s > 0 else 0.0) + 1.0)
 func _markers() -> void:
 	var m := run.sim; var cam := view.cam
 	if view.orbit >= 0.0 or view.focus >= 0 or cam.global_position.length() < 0.5: return          # no marks of the court float over a face
@@ -221,6 +230,7 @@ func _markers() -> void:
 			else: Ink.disc(self, top + Vector2(0, -5), 4.5, Kit.INK); Ink.disc(self, top + Vector2(0, -5), 3.2, col)
 			if p.calling > 0 and m.offense == p.team: Kit.text(self, "!", top + Vector2(0, -20), 24, Kit.GOLD, null, 1, 5)
 		else: Ink.tri(self, top + Vector2(-6, -9), top + Vector2(6, -9), top + Vector2(0, -1), Kit.INK); Ink.tri(self, top + Vector2(-4, -8), top + Vector2(4, -8), top + Vector2(0, -3), col)
+		if i == ball_over(): _has_ball(top + Vector2(0, -16), col)
 	away.step(run, view, get_viewport_rect(), free_zone(), taken(), get_process_delta_time()); away.draw(self, m, aimed)
 	if run.human >= 0:                                    # own player outside the picture
 		var f := cam.unproject_position(view.chars[run.human].position + Vector3(0, 1, 0)); var v := get_viewport_rect().grow(-30)

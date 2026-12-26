@@ -9,7 +9,7 @@ const LAST := 6                             # so many plays back a repeat is not
 const ENERGY := 1.5                         # on fire: energy counts so much more
 const BREATH := 5.0                         # and so much stamina a second comes back on top
 ## What a play is worth to the crowd.
-const WORTH := {"oop": 34.0, "putdunk": 28.0, "bigdunk": 26.0, "dunk": 18.0, "tip": 14.0, "hook": 16.0, "fancy": 14.0, "three": 14.0, "basket": 6.0, "feed": 12.0, "assist": 5.0, "pin": 26.0, "grab": 24.0, "swat": 20.0, "steal": 13.0, "ankles": 22.0, "chain": 6.0}
+const WORTH := {"oop": 34.0, "putdunk": 28.0, "bigdunk": 26.0, "dunk": 18.0, "tip": 14.0, "hook": 16.0, "fancy": 14.0, "three": 14.0, "basket": 6.0, "feed": 12.0, "assist": 5.0, "pin": 26.0, "grab": 24.0, "swat": 20.0, "steal": 13.0, "ankles": 22.0, "fooled": 10.0, "chain": 6.0}
 const BIG := ["windmill", "tomahawk", "spin360", "reverse"]
 const FANCY := ["reverse", "spin", "scoop", "finger"]
 const COSTS := 12.0                         # a ball given away

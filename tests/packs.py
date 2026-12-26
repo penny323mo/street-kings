@@ -9,7 +9,7 @@ whole = packs.read(open(B + '/whole.pck', 'rb').read()); got = {n: packs.read(op
 ok(sum(map(len, got.values())) == len(whole), 'a file lies in two packs or in none'); ok({p: x for g in got.values() for p, x in g.items()} == whole, 'the packs differ from what was exported')
 stage = open(R + '/game/presentation/stage.gd').read(); COURTS = [n for n in packs.LATER if '_' not in n]; G = {c: re.search(r'\t"' + c + r'": \{"haze".*?"ground": "(\w+)"', stage)[1] for c in COURTS + ['macau']}; ok({v: k for k, v in G.items() if k != 'macau'} == packs.GROUND and G['macau'] not in packs.GROUND, f'the paving of the courts: {G}')
 for n in packs.LATER:
-    k = n.split('_')[-1]; model = {'fb': f'assets/fb/{k}.stg', 'street': f'assets/world/{n}.stg'}.get(n.split('_')[0], f'assets/env/{n}.stg'); ok(model in got[n] and all(k in p or f'/{G.get(n)}.jpg' in p or packs.WALK.get(p[20:-4]) == n for p in got[n]), f'{n}: {sorted(got[n])}'); ok(model not in got['index'], f'{n} is still in the first pack')
+    k = n.split('_')[-1]; model = {'fb': f'assets/fb/{k}.stg', 'street': f'assets/world/{n}.stg'}.get(n.split('_')[0], f'assets/env/{n}.stg'); ok(model in got[n] and all(k in p or f'/{G.get(n)}.jpg' in p or packs.WALK.get(packs.on_foot(p)) == n for p in got[n]), f'{n}: {sorted(got[n])}'); ok(model not in got['index'], f'{n} is still in the first pack')
 ok('assets/env/macau.stg' in got['index'], 'Tap Seac must come with the game')
 ok(sorted(re.findall(r'"(\w+)"', re.search(r'const LATER := \[(.*?)\]', open(R + '/game/app/packs.gd').read())[1])) == sorted(packs.LATER), 'packs.gd names other courts than packs.py')
 idx = json.load(open(d + 'parts.json')); ok({n for n, x in idx.items() if x.get('later')} == {n + '.pck' for n in packs.LATER}, 'parts.json: which come later')

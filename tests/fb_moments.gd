@@ -74,11 +74,18 @@ func _match_of(sd: int) -> void:
 		else: _play(show, T, at[i][1])
 		i += 1
 	show.done()
+## Where the feet were drawn, under the time they were drawn for: who is far from the ball is one picture late (CR-078), and the replay has him where he was at that time. On the way into that and out of it he is between two times: not counted.
+static func _drawn(live: Dictionary, v: FbView) -> void:
+	var T: Array = v.moments.tape.shots
+	for i in v.chars.size():
+		var late: float = v.anims[i].behind; if late > 0.0 and late < 1.0 or late >= 1.0 and T.size() < 2: continue
+		var t: float = T[-1 if late <= 0.0 else -2][0]; if not live.has(t): live[t] = {}
+		live[t][i] = [foot(v.chars[i], 0), foot(v.chars[i], 1)]
 var sd_ := 0
 func _goal(show: Show, name_: String, T: int) -> void:
 	var m := show.view.moments; var live := {}; var kinds: Array = []; var secs := 0.0; var began := INF; var ended := -INF; var cm := -1.0; var guard := 0
 	while show.run.sim.phase != FbSim.Phase.GOAL and guard < 400:
-		guard += 1; show.frame(); if m.tape.shots.size(): live[float(m.tape.shots[-1][0])] = show.view.chars.map(func(c: CharModel) -> Array: return [foot(c, 0), foot(c, 1)])
+		guard += 1; show.frame(); if m.tape.shots.size(): _drawn(live, show.view)
 	if guard >= 400: return
 	kinds.append([FbMoments.S.NET, 0.0])
 	while show.run.sim.phase == FbSim.Phase.GOAL and secs < 6.0:
@@ -88,7 +95,7 @@ func _goal(show: Show, name_: String, T: int) -> void:
 		if m.s == FbMoments.S.TOUCH and cm < 0.0:          # the picture of the touch, put back, against the one that was drawn
 			var near := -1.0; for t: float in live: if absf(t - m.touch_t) < absf(near - m.touch_t): near = t
 			m.tape.put(near, show.view.chars); cm = 0.0
-			for c in show.view.chars.size(): for k in 2: cm = maxf(cm, 100.0 * foot(show.view.chars[c], k).distance_to(live[near][c][k]))
+			for c: int in live[near]: for k in 2: cm = maxf(cm, 100.0 * foot(show.view.chars[c], k).distance_to(live[near][c][k]))
 		var n0 := m.now if m.s == FbMoments.S.TOUCH else INF; show.frame(); if m.s == FbMoments.S.CHEER: _see(show, name_)
 		if m.s == FbMoments.S.TOUCH and n0 <= m.touch_t and m.now > m.touch_t: var q := show.on_screen(show.view.ball_at); var hid := _before(show.view, show.view.ball_at, m.man); touches.append([name_, absf(q.x) < 0.95 and absf(q.y) < 0.95 and not hid, hid])
 	goals.append([name_, kinds, secs, began <= m.touch_t - 0.05 or began <= m.line_t - FbMoments.AGAIN * 1.40, ended >= m.line_t + 0.2, cm, T, sd_])

@@ -32,7 +32,7 @@ func setup(r: Node) -> void:
 	run = r; var sim: FbSim = r.sim; add_child(marks); add_child(fx); ults.fx = fx; ults.rim_ = FbStage.rim(); add_child(ults.ghosts)
 	for p in sim.players:
 		var c := CharModel.new().build(p.data.id); add_child(c); chars.append(c); var an := FbAnimator.new(c); anims.append(an); lods.append(FbLod.new(c)); puppets.append(an.pup); an.pup.setup(p.id, p.team, p.data); c.rim(FbStage.rim(), 0.75)
-	CharModel.dress_teams(chars, sim.players)
+	CharModel.dress_teams(chars, sim.players, r.human)
 	add_child(ball); ball.skin("classic"); add_child(cam); cam.current = true; auto.chars = chars; add_child(auto); auto.extras.call_deferred(); fx.warm.call_deferred(Vector3(0, 0.5, 0)); run.happened.connect(_event)
 func ball_skin(id: String) -> void: ball.skin(id)
 ## Where a man or the ball (-1) is on the screen, for the HUD: x, y in pixels; inside says whether it is in the picture.
@@ -68,13 +68,28 @@ var scorer := -1
 func _process(dt: float) -> void: if run != null and not run.before.is_empty(): draw(dt)
 var held := -1                               # the tick at which the picture stands or stood last
 var shown := 0.0                             # time of the match in the last picture, s
+## Who is far from the ball and only runs or stands is worked out in every second picture (CR-078). Never the player's man, who has the ball or who gets it. Two of them take turns, so that every picture has as much to do as the next.
+var halves := true                           # tests: false works everybody out in every picture
+var calm: Array[bool] = [false, false, false, false, false, false]
+var due: Array[bool] = [false, false, false, false, false, false]
+const FAR_BALL := 2.5; const FAR_CAM := 7.0; const SLOW := 0.0255          # m, m, s: under 40 pictures a second a pose in two would be too few
+func _who_waits(sim: FbSim, bp: Vector3, dt: float, still: bool) -> void:
+	var play := halves and sim.phase == FbSim.Phase.LIVE and not still and dt > 0.0 and dt <= SLOW and orbit < 0.0 and not moments.away(); var last := 0; var now_ := 0; var to: int = sim.passing.get("to", -1)
+	for i in chars.size():
+		var p := sim.players[i]; var an := anims[i]; var more := 0.0 if calm[i] else 0.5; last += int(an.skipped)
+		calm[i] = play and i != run.human and i != sim.owner and i != to and p.act == FbPlayer.Act.NONE and not p.air and p.ult <= 0 and not an.plan.on and an.touches.is_empty() and p.next_touch.is_empty() and Vector2(p.pos.x - bp.x, p.pos.y - bp.z).length() > FAR_BALL + more and cam.position.distance_to(chars[i].position) > FAR_CAM + more
+		due[i] = calm[i] and an.since_skip == 1; now_ += int(due[i])
+	for i in chars.size():
+		if calm[i] and not due[i] and not anims[i].skipped and anims[i].behind >= 0.75 and (now_ <= last or run.ai.busy): due[i] = true; now_ += 1          # when somebody has thought about what to do in this tick, everybody who can waits
+	run.ai.busy = false
 ## One picture. Tests call it themselves.
 func draw(dt: float) -> void:
 	var sim: FbSim = run.sim; if run.hold > 0: held = sim.tick
 	var still := sim.tick == held; var a: float = 1.0 if still else run.alpha(); var bp: Vector3 = run.ball_at(a); clock += dt; goal_t += dt          # the picture stands for a few frames on a hard contact: men, joints and ball all at the end of that tick, until the next one
 	var at_t := FbMoments.time(sim, a); var bt := maxf(minf(at_t - shown, FbPitch.TICK), dt * 0.04) if still else dt; shown = at_t
+	_who_waits(sim, bp, dt, still)
 	for i in chars.size():
-		var p := sim.players[i]; var at: Vector3 = run.pos_of(i, a); var f: float = run.face_of(i, a); chars[i].position = at; chars[i].rotation.y = f; anims[i].show(sim, p, at, f, bp, a, bt)
+		var p := sim.players[i]; var at: Vector3 = run.pos_of(i, a); var f: float = run.face_of(i, a); chars[i].position = at; chars[i].rotation.y = f; anims[i].picture(sim, p, at, f, bp, a, bt, calm[i], due[i])
 	Animator.make_room(anims, puppets, bt); moments.tape.take(FbMoments.time(sim, a), bp, sim, chars, anims)
 	ball.step(bp, sim.ball.spin, sim.ball.vel, 0.0 if still else dt); ball_at = bp
 	mark_dt = dt; _mark(sim, bp); fx.runners(sim, chars, dt); fx.step(bp, cam, dt); ults.step(sim, chars, anims, bp, 0.0 if still else dt, dt); _camera(sim, bp, dt)
@@ -102,7 +117,7 @@ func receiver() -> int:
 var lit := [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]          # how much each is shown as the one who gets it
 var mark_dt := 0.0
 func _mark(sim: FbSim, bp: Vector3) -> void:
-	marks.begin(); var hips: Array[Vector3] = []; for an in anims: hips.append(an.gp[0])
+	marks.begin(); var hips: Array[Vector3] = []; for an in anims: hips.append(an.seen(0))
 	shadows(hips, bp); if moments.away(): marks.end(); return
 	var me: int = run.human; var quiet := sim.phase == FbSim.Phase.OVER or orbit >= 0.0
 	if not quiet:
@@ -111,7 +126,7 @@ func _mark(sim: FbSim, bp: Vector3) -> void:
 			lit[i] = move_toward(lit[i], 1.0 if i == to else 0.0, mark_dt / 0.10); var w: float = lit[i]; var tm: int = sim.players[i].team
 			if i != me: marks.put(FbMarks.K.TEAM, chars[i].position, 0.46 + 0.17 * w + 0.02 * w * sin(clock * 7.0), Color(FbMarks.TEAM_COL[tm], lerpf(0.72, 1.0, w) * (0.28 if run.sim.players[i].out > 0 else 1.0)), 0.0, 0.0, FbMarks.EDGE[tm])
 			if w > 0.05 and me >= 0 and not _in_picture(chars[i].position + Vector3.UP): var o := chars[i].position - chars[me].position; o.y = 0.0; o = o.normalized(); marks.put(FbMarks.K.POINT, chars[me].position + o * 1.25, 0.42, Color(FbMarks.TEAM_COL[0], w), atan2(o.x, o.z))          # he cannot be seen: this way
-			if w > 0.05: var h2 := anims[i].gp[4]; marks.put(FbMarks.K.ARROW, Vector3(h2.x, h2.y + 0.44 + 0.03 * sin(clock * 7.0), h2.z), 0.15 * w, Color(FbMarks.TEAM_COL[0], w))          # teal as the pass button, the same mark as in basketball
+			if w > 0.05: var h2 := anims[i].seen(4); marks.put(FbMarks.K.ARROW, Vector3(h2.x, h2.y + 0.44 + 0.03 * sin(clock * 7.0), h2.z), 0.15 * w, Color(FbMarks.TEAM_COL[0], w))          # teal as the pass button, the same mark as in basketball
 		if me >= 0 and hint:
 			marks.put(FbMarks.K.MINE, chars[me].position, 0.66, Color(FbMarks.MINE, 0.95), chars[me].rotation.y)
 			if target >= 0 and target != me: marks.put(FbMarks.K.TARGET, chars[target].position, 0.60, Color(1, 1, 1, 0.90), 0.0, clock * 1.6)

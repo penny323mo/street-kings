@@ -63,6 +63,14 @@ static func _near_shooter(m: MatchSim, p: PlayerSim) -> bool:
 	var o := m.players[m.owner]
 	return o.team != p.team and o.pos.distance_to(p.pos) < 2.4 and (o.act in [Act.SHOT, Act.LAYUP, Act.PUMP] or m.bstate == B.HELD)
 
+## He left the floor for a ball that never went up: the man who faked has earned something (CR-074). Once for each fake, whoever jumps first.
+const FOOL_PAY := 10.0; const FOOL_LONG := 36; const FOOL_NEAR := 2.6
+static func _fooled(m: MatchSim, d: PlayerSim) -> void:
+	if m.owner < 0: return
+	var h := m.players[m.owner]
+	if h.team == d.team or not h.act in [Act.NONE, Act.PUMP] or m.tick - int(m.faked.get(h.id, -9999)) > FOOL_LONG or h.pos.distance_to(d.pos) > FOOL_NEAR: return
+	m.faked.erase(h.id); m.emit("FOOLED", h.id, {"on": d.id}); Ult.gain(m, h, FOOL_PAY); Hype.add(m, h, "fooled")
+
 static func reject(m: MatchSim, p: PlayerSim, why: String) -> void: m.emit("REJECTED", p.id, {"why": why})
 
 ## The ball is gone: what was queued or buffered for it never happens, and the player is told so.
@@ -100,6 +108,7 @@ static func _begin(m: MatchSim, p: PlayerSim, r: Dictionary) -> void:
 			if has: reject(m, p, "HAS_BALL"); return
 			var loose: bool = m.owner < 0 and m.bstate in [B.REBOUND, B.LOOSE] or m.bstate == B.SHOT and m.free_age > 20
 			p.start(Act.REBOUND if loose else Act.BLOCK); m.emit("STARTED", p.id, {"what": r.k})
+			if not loose: _fooled(m, p)
 		"steal":
 			if has: reject(m, p, "HAS_BALL"); return
 			p.start(Act.STEAL); m.emit("STARTED", p.id, {"what": r.k})
@@ -376,7 +385,7 @@ static func _shot(m: MatchSim, p: PlayerSim) -> void:
 	var to := Court.yaw(-p.pos)
 	if not p.info.has("rel") and not p.intent.shoot:
 		if p.t < JUMP_T:                              # let go before his feet leave the floor: a pump fake (CR-068)
-			var keep := p.info; p.start(Act.PUMP); p.info["assist"] = keep.get("assist", -1); m.dribble_used = not keep.get("fresh", false); m.emit("PUMP", p.id); return      # caught, not dribbled yet: he may still drive (docs/01 section 3)
+			var keep := p.info; p.start(Act.PUMP); p.info["assist"] = keep.get("assist", -1); m.dribble_used = not keep.get("fresh", false); m.faked[p.id] = m.tick; m.emit("PUMP", p.id); return      # caught, not dribbled yet: he may still drive (docs/01 section 3)
 		p.info["rel"] = maxi(p.t, 15); p.info["ms"] = (p.t - id) * 1000.0 / 60.0 + p.intent.sub_ms
 	if p.t == JUMP_T:
 		var away := p.intent.move.dot(-p.pos.normalized())

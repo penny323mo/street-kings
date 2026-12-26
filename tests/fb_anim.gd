@@ -1,6 +1,7 @@
 extends SceneTree
 ## FB-ANIM-01: do the feet of the footballers really meet the ball, stand still, and move like feet? Numbers from the drawn skeleton, 60 pictures a second, one for every tick.
 ## godot --headless --path game -s ../tests/fb_anim.gd [-- seconds=90 seed=5 why]              matches of the real simulation, AI against AI
+## godot --headless --path game -s ../tests/fb_anim.gd -- halves [seconds= seed= why]        the same rules for those who are worked out in every second picture only (CR-078), measured on the skeleton that is drawn
 ## godot --headless --path game -s ../tests/fb_anim.gd -- scenes=/path/scenes.gd [only=name] [log]     a scripted stand-in: a script with NAMES and make(name)
 ##   A1 distance between the shoe (skin of the character) and the ball in the picture of the contact: median <= 6 cm, worst twentieth <= 12 cm; no shoe more than 2 cm in the ball in more than 1 % of the frames
 ##   A2 a foot that stands slides less than 14 mm a frame in 95 % of them
@@ -10,8 +11,10 @@ extends SceneTree
 ##   A6 nothing snaps: no joint of the trunk or the arms turns more than 32 degrees in one frame, the hips do not jump more than 5 cm against the body (going down in a slide, a fall or a bicycle kick, and getting up: 9 cm, which is a body falling at 5.4 m/s)
 var bad := 0; var S := {}; var worst := {}; var log_ := false; var why := false
 func ok(c: bool, n: String, s: String) -> void: print("%s %s  %s" % ["PASS" if c else "FAIL", n, s]); bad += int(not c)
-var by := {}; var act_ := ""; const LIM := {"slip": 14.0, "quick": 0.3, "strike": 22.0, "kneel": 0.5, "trail": 0.5, "in_floor": 1.5, "in_ball": 2.0, "shins": 2.0, "snap": 32.0, "hips": 5.0, "hips_down": 9.0, "float": 9.5}          # frames over the limit, by what he was doing
+var halves := false; var mute := false          # halves (CR-078): only who is drawn late, as he is in the picture
+var by := {}; var act_ := ""; const LIM := {"slip": 14.0, "jump": 60.0, "quick": 0.3, "strike": 22.0, "kneel": 0.5, "trail": 0.5, "in_floor": 1.5, "in_ball": 2.0, "shins": 2.0, "snap": 32.0, "hips": 5.0, "hips_down": 9.0, "float": 9.5}          # frames over the limit, by what he was doing
 func put(k: String, v: float, who: String) -> void:
+	if mute: return
 	if LIM.has(k) and v > LIM[k]: var b: Dictionary = by.get(k, {}); b[act_] = int(b.get(act_, 0)) + 1; by[k] = b
 	if not S.has(k): S[k] = PackedFloat32Array(); worst[k] = [-1e9, ""]
 	S[k].append(v)
@@ -29,9 +32,9 @@ static func twist(q: Quaternion, axis: Vector3) -> float: return rad_to_deg(wrap
 
 var was := {}; var cuts := 0; var hang := {}          # pictures in a row without a foot on the floor
 func look(an: FbAnimator, p: FbPlayer, bp: Vector3, tag: String) -> void:
-	var g := an.g; var gp := an.gp; var hs := an.model.height / 1.85; var A: Array = FbPlayer.Act.keys(); var act: String = A[p.act]; var who := "%s %s %s t%d v%.1f" % [tag, p.data.id, act, p.t, p.vel.length()]; var root_ := Vector3(p.pos.x, p.y, p.pos.y); var down: bool = p.act in [FbPlayer.Act.SLIDE, FbPlayer.Act.FALL, FbPlayer.Act.GETUP, FbPlayer.Act.BICYCLE]
+	var g := an.g; var gp := an.gp; var hs := an.model.height / 1.85; var A: Array = FbPlayer.Act.keys(); var act: String = A[p.act]; var who := "%s %s %s t%d v%.1f" % [tag, p.data.id, act, p.t, p.vel.length()]; var root_ := an.model.position if halves else Vector3(p.pos.x, p.y, p.pos.y); var down: bool = p.act in [FbPlayer.Act.SLIDE, FbPlayer.Act.FALL, FbPlayer.Act.GETUP, FbPlayer.Act.BICYCLE]
 	if was.has(p.id) and (was[p.id].root as Vector3).distance_to(root_) > 1.0: was.erase(p.id); cuts += 1          # put to another place for a kick-off: a cut, not a movement
-	act_ = act + ("/plan" if an.plan.on else "/run" if an.gait.on else "/step" if an.steps.on else "/slide" if an.slide.on else "")
+	act_ = act + ("/plan" if an.plan.on else "/run" if an.gait.on else "/step" if an.steps.on else "/slide" if an.slide.on else "") + ("" if not halves else "/on the way in or out" if an.behind < 1.0 else "/as worked out" if an.skipped else "/between")
 	# A4 joints
 	var pel := g[0].inverse(); var che := g[2].inverse(); var sp := pel * g[2]; var up := sp * Vector3.UP
 	put("J spine_bend", over(rad_to_deg(atan2(up.z, up.y)), -30, 75), who); put("J spine_side", over(rad_to_deg(atan2(up.x, up.y)), -35, 35), who); put("J spine_twist", over(twist(sp, Vector3.UP), -50, 50), who); var ne := che * g[4]; put("J neck_twist", over(twist(ne, Vector3.UP), -80, 80), who); put("J neck_bend", over(rad_to_deg((ne * Vector3.UP).angle_to(Vector3.UP)), 0, 60), who)
@@ -58,7 +61,7 @@ func look(an: FbAnimator, p: FbPlayer, bp: Vector3, tag: String) -> void:
 		if was.has(p.id):
 			var o: Dictionary = was[p.id]; var d: Vector3 = gp[f] - o.foot[k]; var ball_ := gp[f] + g[f] * Vector3(0, -an.model.ankle, Gait.BALL); var db: Vector3 = ball_ - o.ball[k]
 			if ball_.y < 0.010 and o.ball[k].y < 0.010 and not down:          # on the floor in both pictures; a foot that comes down is 12 mm over it or more
-				put("slip", Vector2(db.x, db.z).length() * 1000.0, who + (" L" if k == 0 else " R"))
+				put("slip", Vector2(db.x, db.z).length() * 1000.0, who + (" L" if k == 0 else " R")); put("jump", Vector2(db.x, db.z).length() * 1000.0, who)
 			var rel: float = (d - (root_ - (o.root as Vector3))).length() * 60.0
 			if strike and k == an.plan.kick: put("strike", rel, who)
 			elif not down: put("quick", rel - 7.5 - 1.6 * p.vel.length(), who + (" L" if k == 0 else " R") + " %.1f m/s" % rel)
@@ -98,6 +101,7 @@ func _go() -> void:
 			"scenes": scenes = v
 			"only": only = v
 			"log": log_ = true
+			"halves": halves = true
 			"why": why = true          # what he was doing in the frames over a limit
 	if scenes != "":
 		var lib = load(scenes)
@@ -113,7 +117,19 @@ func _go() -> void:
 		var left := secs * 60; var L := Roster.LIST
 		while left > 0: var run: Node = load("res://fb/app/fb_runner.gd").new(); run.start([L[0], L[3], L[5]], [L[1], L[2], L[4]], [3, 3, 3, 3, 3, 3], sd, {}); left -= _play(run, "seed %d" % sd, left); sd += 1
 	_report()
+## The match drawn by the view itself. The animator's own joints are those of the last time he was worked out: here they are the ones in the picture while somebody looks.
+func _drawn(run: Node, tag: String, ticks: int) -> int:
+	root.add_child(run); run.set_physics_process(false); run.fixed_alpha = 1.0; was.clear(); var v := FbView.new(); root.add_child(v); v.setup(run); v.set_process(false); v.size_ = Vector2(1280, 720); var done := 0
+	for i in ticks:
+		if run.sim.phase == FbSim.Phase.OVER: break
+		run.tick(); run.hold = 0; done += 1; v.draw(1.0 / 60.0)
+		for j in v.anims.size():
+			var an := v.anims[j]; var c := v.chars[j]; var g := an.g.duplicate(); var gp := an.gp.duplicate(); var tw := an.toe_w.duplicate(); if g.is_empty(): continue
+			for b in Animator.NB: var t := c.global_transform * c.skel.get_bone_global_pose(b); an.gp[b] = t.origin; an.g[b] = t.basis.get_rotation_quaternion()
+			mute = an.behind <= 0.0 or i <= 20; look(an, run.sim.players[j], v.ball_at, "%s@%d" % [tag, run.sim.tick]); mute = false; an.g = g; an.gp = gp; an.toe_w = tw
+	v.free(); run.free(); return maxi(done, 1)
 func _play(run: Node, tag: String, ticks: int) -> int:
+	if halves: return _drawn(run, tag, ticks)
 	root.add_child(run); run.set_physics_process(false); run.fixed_alpha = 1.0; run.happened.connect(_event); was.clear(); got.clear(); var ch := []; var an := []; var done := 0
 	for p: FbPlayer in run.sim.players: var c := CharModel.new().build(p.data.id); root.add_child(c); ch.append(c); an.append(FbAnimator.new(c))
 	for i in ticks:

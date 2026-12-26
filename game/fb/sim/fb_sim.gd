@@ -65,7 +65,7 @@ func fresh() -> void: path_no += 1; _path.clear(); quiet = mini(quiet, 200)
 func ball_at(t: int) -> Vector3:
 	if t <= _done: return ball.pos
 	if _path.is_empty(): _ghost.copy_from(ball); _base = _done; _path.append(ball.pos)
-	while _path.size() <= t - _base: _ghost.step(); _path.append(_ghost.pos)
+	while _path.size() <= t - _base: _ghost.ahead(); _path.append(_ghost.pos)
 	return _path[t - _base]
 func would_score(team: int) -> bool:
 	var g := FbBall.new(); g.copy_from(ball)

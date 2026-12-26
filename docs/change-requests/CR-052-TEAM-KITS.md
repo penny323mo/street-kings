@@ -17,6 +17,8 @@
 - KIT-04 練習和教學沒有對手，穿自己的球衣，包括自創角色選的顏色。
 - KIT-05 籃球和足球用同一套隊衫。
 
+**2026-12-25 起由 [CR-076](CR-076-OTHER-SIDE-GREY.md) 修改：** 對手整個人變成灰色，KIT-03 對對手不再適用；記分牌的紅色保留。
+
 ## 做法
 `tools/pipeline/teamkit.py` 用原本畫球衣的程式，把顏色換成隊色，輸出 `game/assets/chars/<id>_home.png` 和 `<id>_away.png`。`CharModel.dress_teams()` 在比賽開始時換上。
 
