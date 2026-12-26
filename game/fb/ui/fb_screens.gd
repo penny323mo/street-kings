@@ -112,16 +112,15 @@ func _drill_done(r: Dictionary) -> void:
 func _s_fb_chars() -> void:
 	head(FbText.s("hub.chars")); var L: Dictionary = SaveGame.data.last; var a := area(); if who == "": who = L.me
 	var d := FbCareer.rated(who); var s := FbCareer.sheet(who); var x := a.position.x + 350; var y := a.position.y + 78; _who_view(who, 330.0); y += _choose(who, Vector2(x, y), row_w(x, minf(a.end.x - x, 820.0)), maxi(people().size(), 6), func(id: String) -> void: who = id; fb_sel = -1; go("fb_chars"))
-	lab(Tx.s("gap").join([Roster.title(who), FbText.s("role." + d.fb.role)]), Vector2(x, y + 4), 25, Kit.GOLD, Kit.bold); lab(Tx.s("chars.points", [s.points, s.earned, FbCareer.GROW_TOTAL]), Vector2(x, y + 40), 20); y += 82
+	lab(Tx.s("gap").join([Roster.title(who), FbText.s("role." + d.fb.role)]), Vector2(x, y + 4), 25, Kit.GOLD, Kit.bold); add(GrowthLine.of(s.points, s.earned, FbCareer.GROW_TOTAL, minf(a.end.x - x, 816.0)), Vector2(x, y + 42)); y += 88
 	for i in FbCareer.GROW.size():
-		var g: String = FbCareer.GROW[i]; var up := int(s.up.get(g, 0)); var b := btn("%s %d" % [FbText.s("grow." + g), d.fb[g]], Vector2(x + (i % 3) * 272, y + (i / 3) * 66), _fb_train.bind(i, g), Vector2(264, 58), Tx.s("plus", [up]) if up > 0 else "", Kit.TEAL if up > 0 else Kit.INK); b.fsize = 21
-		if i == fb_sel: first = b
+		var g: String = FbCareer.GROW[i]; var up := int(s.up.get(g, 0)); var b := _ability(AbilityButton.of(FbText.s("grow." + g), d.fb[g], up, s.points, _fb_train.bind(i, g)), Vector2(x + (i % 3) * 272, y + (i / 3) * 66), Vector2(264, 58)); if i == fb_sel: first = b; b.fresh = float(trained); trained = false
 	btn(Tx.s("chars.reset"), Vector2(x, y + 276), func() -> void: FbCareer.reset(who); go("fb_chars"), Vector2(200, 50)).fsize = 19
 	btn(Tx.s("wear.title"), Vector2(x + 272, y + 276), func() -> void: from_fb = true; go("wear"), Vector2(200, 50), "", Kit.TEAL).fsize = 21          # accessories, the same ones as in basketball (CR-059)
 func _fb_train(i: int, key: String) -> void:
-	fb_sel = i
-	if FbCareer.train(who, key): go("fb_chars")
-	else: toast(Tx.s("chars.full"))
+	fb_sel = i; var s := FbCareer.sheet(who)
+	if FbCareer.train(who, key): trained = true; main.sound.play("perfect", 0.5); go("fb_chars")
+	else: toast(Tx.s("chars.none") if s.points <= 0 else Tx.s("chars.top", [FbText.s("grow." + key)]))
 const FEAT_ICON := {"goals": "foot", "assists": "pass", "nutmegs": "man", "dribbles": "skill", "tackles": "tackle", "interceptions": "steal", "blocks": "block", "completed": "versus", "clean": "guard", "lead": "bars", "level": "crown", "champ": "cup"}
 func _s_fb_feats() -> void:
 	head(FbText.s("hub.feats")); var a := area(); var w := minf((a.size.x - 20) / 3.0, 480.0); var x := a.position.x + (a.size.x - w * 3.0) * 0.5 + 6.0; var step := clampf((a.size.y - 100.0) / 4.0, 108.0, 140.0)

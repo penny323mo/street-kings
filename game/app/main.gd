@@ -19,7 +19,7 @@ var coach: Coach
 var cfg := {}
 var demo := true
 var over_t := -1.0
-var guard_told := 0                       # how often this session has explained the GUARD button
+var tips: BbTips = null                    # what the buttons do, one at a time (CR-102)
 var slow_t := 0.0                         # real seconds of slow motion left after the winning basket (CR-029 B3)
 var paused := false
 var show_list: Array = []                 # highlights still to play
@@ -65,7 +65,7 @@ func _clear() -> void:
 	Engine.time_scale = 1.0; slow_t = 0.0
 	if versus: versus.queue_free(); versus = null; get_tree().paused = false
 	if world: Keep.world(world); world.queue_free(); world = null
-	run = null; view = null; coach = null; map = null; street = null; fb = null; sound.run = null; hud.run = null; hud.pops.clear(); hud.tags.clear(); hud.timing = {}; hud.hint = ""; over_t = -1.0
+	run = null; view = null; coach = null; map = null; street = null; fb = null; sound.run = null; tips = null; hud.tips = null; hud.run = null; hud.pops.clear(); hud.tags.clear(); hud.timing = {}; hud.hint = ""; over_t = -1.0
 
 func _build(home: Array, away: Array, levels: Array, seed_: int, opts: Dictionary, court: String) -> void:
 	_clear()
@@ -132,6 +132,10 @@ func start_match(c: Dictionary) -> void:
 	touch.visible = DisplayServer.is_touchscreen_available() or OS.has_feature("mobile"); touch.solo = run.sim.n < 2; touch.court = run.sim.free; touch.bare = run.sim.contest != null
 	if run.sim.contest: run.sim.contest.hold = not c.field.done(); hud.field = c.field
 	hud.tip = Tx.s("practice.tip." + input.device) if run.sim.free else Tx.s("clu_g." + c.clutch) if c.kind == "clutch" else ""; hud.tip_t = 0.0
+	if not hud.training and not run.sim.free:
+		tips = BbTips.new(SaveGame.data.told); hud.tips = tips; if run.sim.n < 2: tips.skip = BbTips.ALONE
+		if SaveGame.data.flags.guard: tips.did("guard")          # he found it before there was a book
+		if hud.tip != "": tips.rest = 8.0
 	if c.kind == "tutorial": coach = Coach.new(); coach.setup(self); world.add_child(coach)
 	screens.go("none"); _face(c, hud.names, Tx.s("court." + c.get("court", "macau")), Tx.s("first_to", [run.sim.target]) if run.sim.target > 0 else Tx.s("hud.timed"))
 
@@ -155,6 +159,7 @@ static func team_names(c: Dictionary) -> Array:
 	return [Tx.s("hud.us"), Tx.s("hud.them")]
 
 func _on(e: Dictionary) -> void:
+	if tips != null: tips.heard(e)
 	stage.event(e); if stage.beat > 0.75 and e.type in ["BASKET", "BLOCK", "ANKLES", "GAME_OVER"]: view.fx.flashes(stage.spots, 12)
 	if e.type == "GAME_OVER" and not demo: over_t = 0.0
 	elif e.type == "SHOOTOUT" and not demo: over_t = 1.0          # nothing to look at but the number
@@ -176,9 +181,13 @@ func _physics_process(_d: float) -> void:
 	input.pick = run.picking(); touch.pick = input.pick
 	touch.mode = role(s); touch.look.best = Advice.best(s, me, touch)
 	input.man = s.players[run.ai.minds[0].man] if touch.mode == "def" and s.phase == MatchSim.Phase.LIVE and not run.ai.minds.is_empty() else null; input.on_ball = input.man != null and s.owner == input.man.id
-	if input.man != null and not SaveGame.data.flags.guard and not demo:          # told once, and only until it has been used
-		if input.sliding: SaveGame.data.flags.guard = true
-		elif s.tick % 1500 == 0 or guard_told == 0: guard_told += 1; hud.tip = Tx.s("tip.guard"); hud.tip_t = 0.0
+	if tips != null: _teach(_d / maxf(Engine.time_scale, 0.05))
+func _teach(dt: float) -> void:
+	var s := run.sim; var me := s.players[0]; var b: String = touch.look.best; hud.device = "touch" if touch.visible else input.device; tips.held(me.intent, touch.mode, input.sliding)
+	if touch.mode == "ball" and s.cleared:
+		if me.energy >= Ult.FULL and me.ult == 0 and not tips.knows("ult"): b = "ult"
+		elif b == "": b = "free"
+	tips.step(dt, touch.mode, b, s.phase == MatchSim.Phase.LIVE and not touch.quiet)
 ## What the buttons are for. A ball in the air is a pass only while it is one: the memory of the last pass (MatchSim.passing) outlives the catch and took the JUMP button away after a catch and shoot (CR-025).
 static func role(s: MatchSim) -> String:
 	return "ball" if s.owner == 0 else ("loose" if s.owner < 0 and s.bstate != MatchSim.B.PASS else ("mate" if s.owner >= 0 and s.players[s.owner].team == 0 or s.owner < 0 and s.offense == 0 else "def"))

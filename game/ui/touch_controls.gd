@@ -21,13 +21,15 @@ var pass_pulse := 0
 var court := false                         # the free practice court: PASS asks the partner for the ball, there are no screens
 var pick := false                          # a team-mate sets a screen for me: two buttons say what he does next
 var solo := false                          # nobody to pass to or to call: those buttons are not there
+var fetch := false                         # he walks to a ball that lies there: only running makes sense (CR-099)
 var bare := false                          # a shooting contest: only SHOOT and SPRINT (CR-066)
 ## The word on a button now, "" = the button is not there.
 func label(k: String) -> String:
 	if bare: return k if k in ["shoot", "sprint"] else ""
 	if k == "pop": return "pop" if pick and mode == "ball" else ""
 	if k == "call" and pick and mode == "ball": return "roll"
-	if solo and (k == "call" or k == "pass" and mode in ["ball", "mate"]): return ""
+	if fetch and k != "sprint": return ""
+	if solo and (k == "call" or k == "pass" and mode in ["ball", "mate"] or mode == "loose" and k in ["pass", "skill"]): return ""          # nor anybody to tip it away from or to hold off
 	if court and k == "call": return ""
 	if court and k == "pass" and mode == "loose": return "call"
 	return LABEL[mode if LABEL.has(mode) else "ball"][NAMES.find(k)]

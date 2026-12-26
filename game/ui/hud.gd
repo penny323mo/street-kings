@@ -15,6 +15,9 @@ var field: ShootField                       # who else shoots in a contest (CR-0
 var hint := ""
 var tip := ""                              # the free court: how to get the ball back, until it has been read
 var tip_t := 0.0
+var tips: BbTips = null                     # what the buttons do, one at a time (CR-102)
+var device := "keys"
+var lesson := Rect2()                       # where it was drawn last, for tests
 var hint_done := 0.0
 static var perf := ""                      # second line of the FPS display, renewed once a second
 static var perf_at := 0
@@ -143,8 +146,10 @@ func _score() -> void:
 		if tip != "" and tip_t < 12.0:
 			var a := clampf(tip_t * 4.0, 0.0, 1.0) * clampf((12.0 - tip_t) * 2.0, 0.0, 1.0); var w := minf(Kit.width(tip, 20) + 60.0, Kit.safe(self).size.x); var q := Rect2(c - w / 2, y + 56, w, 42)
 			Kit.panel(self, q, Color(Kit.INK, 0.86 * a), 0.18); Kit.text(self, tip, q.get_center(), 20, Color(Kit.MIST, a), null, 1, 0, Kit.INK, w - 40.0)
-	if training: return
-	if tip != "" and tip_t < 5.0:                          # a word of advice in the free corner, over nobody
+	lesson = Rect2(); if training: return
+	if tips != null and not tips.now.is_empty():           # in the free corner, over nobody
+		var say := BbTips.words(tips.now.id, device); var from := Kit.safe(self).position.x + 8.0; lesson = Rect2(from, y + 60, minf(Tips.wide(say), c - 40.0 - from), 48); tips.plate(self, lesson, say, false)
+	elif tip != "" and tip_t < 5.0:                          # a word of advice in the free corner, over nobody
 		var ta := clampf(tip_t * 4.0, 0.0, 1.0) * clampf((5.0 - tip_t) * 2.0, 0.0, 1.0); var tw := minf(Kit.width(tip, 20) + 50.0, c - 40.0 - Kit.safe(self).position.x); var tr := Rect2(Kit.safe(self).position.x + 8, y + 62, tw, 40)
 		Kit.panel(self, tr, Color(Kit.INK, 0.90 * ta), 0.18); Kit.panel(self, Rect2(tr.position, Vector2(12, 40)), Color(Kit.GOLD, ta), 0.18); Kit.text(self, tip, tr.get_center() + Vector2(4, 0), 20, Color(Kit.MIST, ta), null, 1, 0, Kit.INK, tw - 36.0)
 	for t in 2:
