@@ -9,14 +9,14 @@ var t := 0.0
 func _process(dt: float) -> void:
 	super(dt); if next: t += dt; queue_redraw()
 func faced() -> bool: return true
-func plate() -> float: return minf(size.y * 0.90, size.x * 0.40)
+func plate() -> float: return minf(size.y * 0.90, size.x * 0.33)
 func _draw() -> void:
 	var r := Rect2(Vector2.ZERO, size); var hot := has_focus(); var cut := size.y * 0.22; var base := Kit.RED if boss else Kit.INK
 	Kit.panel(self, Rect2(Vector2(6, 7), size), Color(0, 0, 0, 0.32)); Kit.panel(self, r, Color(base.lerp(Kit.ORANGE, k), 0.96) if not disabled else Color(Color("1c2338"), 0.94))
 	seen = portrait(self, Rect2(0, 0, plate(), size.y), face, true, 1.0, disabled)
 	var x := plate() + cut + 8.0; var w := size.x - x - cut - 6.0; var pale := 1.0 if not disabled else 0.55
-	Kit.text(self, str(n), Vector2(size.x - 20.0, size.y * 0.25), 32, Color(Kit.MIST, 0.30 if disabled else 0.55), Kit.num, 2)
-	Kit.text(self, label, Vector2(x, size.y * 0.27), 25, Color(Kit.MIST, pale), null, 0, 0, Kit.INK, w - 22.0); Kit.text(self, sub, Vector2(x - cut * 0.25, size.y * 0.52), 17, Color(Kit.MIST, pale * 0.9), Kit.body, 0, 0, Kit.INK, w)
+	Kit.text(self, str(n), Vector2(size.x - cut * 0.76 - 10.0, size.y * 0.77), 32, Color(Kit.MIST, 0.30 if disabled else 0.55), Kit.num, 2)
+	Kit.text(self, label, Vector2(x, size.y * 0.27), 25, Color(Kit.MIST, pale), null, 0, 0, Kit.INK, size.x - cut * 0.4 - x - 4.0); Kit.text(self, sub, Vector2(x - cut * 0.25, size.y * 0.52), 17, Color(Kit.MIST, pale * 0.9), Kit.body, 0, 0, Kit.INK, w)
 	for i in 3:
 		var at := Vector2(x - cut * 0.5 + 12.0 + i * 27.0, size.y * 0.79)
 		if disabled: Ink.disc(self, at, 4.0, Color(Kit.MIST, 0.22))
