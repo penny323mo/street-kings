@@ -427,9 +427,10 @@ const TABLE := {
 	"road.stage": ["第 {0} 關　{1}", "Stage {0}: {1}"],
 	"road.timed": ["{0} 秒計時賽", "{0} seconds, most points"],
 	"road.level": ["難度：{0}", "Difficulty: {0}"],
-	"road.stars": ["★ 勝出　　★ {0}　　★ 贏 {1} 分以上", "★ Win     ★ {0}     ★ Win by {1} or more"],
-	"road.foes": ["對手：{0}", "Opponents: {0}"],
+	"road.win": ["勝出", "Win"],
+	"road.clear": ["贏 {0} 分以上", "Win by {0} or more"],
 	"road.pick": ["選擇你的角色（隊友自動補上）", "Choose your player (teammates are filled in)"],
+	"road.pick1": ["選擇你的角色", "Choose your player"],
 	"road.go": ["出場", "Play"],
 	# hold the court
 	"hold.rules": ["贏就留低，輸就落場。每場先到 {0} 分，限時 {1} 分鐘。每贏一隊，選一張街頭卡強化全隊，落敗為止。", "Win and you stay, lose and you are off. First to {0}, {1} minutes. Every win brings a card that helps your team until you lose."],

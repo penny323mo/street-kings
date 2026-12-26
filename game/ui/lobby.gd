@@ -16,9 +16,6 @@ func _process(dt: float) -> void:
 	if main.demo and main.world and not main.show_rec: main.world.visible = not (_shows() and drawn())          # nobody sees it behind the drawing
 func _shows() -> bool: return not current in ["none", "title", "clip"]          # pages with the sport of the player behind them
 func drawn() -> bool: return sport() == "football" and main.fb == null
-func _icon(k: String, t: String, at: Vector2, cb: Callable, sz: Vector2, sub := "", note := "", tint := Kit.INK) -> ModeButton:
-	var b := ModeButton.of(k, t, func() -> void: main.sound.play("ui_ok", 0.6); cb.call(), sz, sub, note, tint); add(b, at); b.size = sz; b.focus_entered.connect(func() -> void: main.sound.play("ui", 0.25)); return b
-
 func _lobby() -> void:
 	var a := area(); var x := a.position.x + 8; var y := a.position.y; var L: Dictionary = SaveGame.data.last; var rw := clampf(a.size.x * 0.278, 330.0, 400.0); var rx := a.end.x - rw; var fb := sport() == "football"
 	centre = (x + 348.0 + rx) / 2.0

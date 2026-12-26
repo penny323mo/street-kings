@@ -46,9 +46,8 @@ func _s_results() -> void:
 const LEARNT := ["sprint", "fake", "shoot", "skill", "layup", "dunk", "pass", "ult"]
 const NEW := ["guard", "block", "steal"]
 func _s_tutorial_done() -> void:
-	var a := area(); var rw := clampf(a.size.x * 0.278, 330.0, 400.0); var rx := a.end.x - rw; var ph := 128.0; var x := a.position.x + 16.0; var w := rx - x - 34.0; var me: String = SaveGame.data.last.me; var dev: String = main.input.device; var sheet := Control.new(); sheet.mouse_filter = MOUSE_FILTER_IGNORE; add(sheet, Vector2(x, a.position.y)); sheet.size = Vector2(w, a.size.y)
+	var me: String = SaveGame.data.last.me; var dev: String = main.input.device; var q := _done(Tx.s("tut.done"), true, me, true, ["ball", Tx.s("tut.play"), quick], [["home", Tx.s("main_menu"), main.to_menu]]); var w := q.size.x; var sheet := Control.new(); sheet.mouse_filter = MOUSE_FILTER_IGNORE; add(sheet, q.position); sheet.size = q.size
 	sheet.draw.connect(func() -> void:
-		var word := Tx.s("tut.done"); var bw := Kit.width(word, 50) + 66.0; Kit.panel(sheet, Rect2(6, 6, bw, 72), Color(0, 0, 0, 0.35)); Kit.panel(sheet, Rect2(0, 0, bw, 72), Kit.GOLD); Kit.text(sheet, word, Vector2(bw / 2.0, 36), 50, Kit.INK, null, 1)
 		Kit.text(sheet, Tx.s("tut.learnt"), Vector2(4, 112), 24, Kit.GOLD, null, 0); var cw := w / 4.0
 		for i in LEARNT.size():
 			var r := Rect2((i % 4) * cw, 134.0 + (i / 4) * 70.0, cw - 10.0, 60.0); var k: String = LEARNT[i]; Kit.panel(sheet, r, Color(Kit.INK, 0.94)); Kit.panel(sheet, Rect2(r.position, Vector2(76, 60)), Kit.TEAL.darkened(0.18))
@@ -57,18 +56,22 @@ func _s_tutorial_done() -> void:
 		for i in NEW.size() + 1:
 			var y := 326.0 + i * 54.0; var last := i == NEW.size(); var say := Tx.s("tut.clear") if last else BbTips.words(NEW[i], dev); var r := Rect2(0, y, w - 10.0, 46.0); Kit.panel(sheet, r, Color(Kit.INK, 0.9)); Kit.panel(sheet, Rect2(0, y, 64, 46), Color("35508f"))
 			Badge.mark(sheet, "ball" if last else NEW[i], Vector2(32, y + 23.0), 14.0, Color.WHITE, Color("35508f")); Kit.text(sheet, say, Vector2(78, y + 23.0), 21, Kit.MIST, Kit.body, 0, 0, Kit.INK, r.size.x - 96.0))
-	var ch := a.size.y - ph - 24.0; char_view = CharView.new(Vector2(rw, ch * 1.2)); var win := Control.new(); win.clip_contents = true; win.mouse_filter = MOUSE_FILTER_IGNORE; add(win, Vector2(rx, a.position.y)); win.size = Vector2(rw, ch); win.add_child(char_view); char_view.size = Vector2(rw, ch * 1.2); char_view.show_char(me, true)
-	var p := _icon("ball", Tx.s("tut.play"), Vector2(rx, a.end.y - ph - 4.0), quick, Vector2(rw, ph), "", "", Kit.ORANGE); p.big = true; p.fsize = 42; first = p
-	_icon("home", Tx.s("main_menu"), Vector2(x, a.end.y - 64.0), main.to_menu, Vector2(128, 60)).fsize = 18
 ## The shooting contest is over: the place, the points, everybody's balls, and once more (CR-114).
 func _s_shoot_end() -> void:
-	var r: Dictionary = ctx; var a := area(); field = r.cfg.field; var won_: bool = r.rank == 1; var rw := clampf(a.size.x * 0.278, 330.0, 400.0); var rx := a.end.x - rw; var ph := 128.0; var x := a.position.x + 16.0; var w := rx - x - 34.0
-	var top := Control.new(); top.mouse_filter = MOUSE_FILTER_IGNORE; add(top, Vector2(x, a.position.y)); var word := Tx.s("shoot.first") if won_ else Tx.s("shoot.place", [r.rank]); var bw := Kit.width(word, 58) + 66.0
-	top.draw.connect(func() -> void:
-		Kit.panel(top, Rect2(6, 6, bw, 78), Color(0, 0, 0, 0.35)); Kit.panel(top, Rect2(0, 0, bw, 78), Kit.GOLD if won_ else Color("5b6478")); Kit.text(top, word, Vector2(bw / 2.0, 39), 58, Kit.INK if won_ else Color.WHITE, null, 1)
-		var pts := Tx.s("shoot.pts", [r.pts]); Kit.text(top, pts, Vector2(bw + 26.0, 39), 50, Color.WHITE, null, 0)
-		if r.new: var nw := Kit.width(Tx.s("shoot.new"), 20) + 34.0; var nx := minf(bw + 44.0 + Kit.width(pts, 50), w - nw); Kit.panel(top, Rect2(nx, 24, nw, 32), Kit.ORANGE, 0.3); Kit.text(top, Tx.s("shoot.new"), Vector2(nx + nw / 2.0, 40), 20, Color.WHITE, null, 1))
-	var h := minf((a.size.y - 100.0 - 88.0) / 4.0 - 12.0, 96.0); board = Control.new(); board.mouse_filter = MOUSE_FILTER_IGNORE; add(board, Vector2(x, a.position.y + 100.0)); board.draw.connect(_rows.bind(board, w, h, 12.0))
-	var ch := a.size.y - ph - 24.0; char_view = CharView.new(Vector2(rw, ch * 1.2)); var win := Control.new(); win.clip_contents = true; win.mouse_filter = MOUSE_FILTER_IGNORE; add(win, Vector2(rx, a.position.y)); win.size = Vector2(rw, ch); win.add_child(char_view); char_view.size = Vector2(rw, ch * 1.2); char_view.show_char(r.cfg.home[0], won_)
-	var p := _icon("rings", Tx.s("shoot.again"), Vector2(rx, a.end.y - ph - 4.0), _begin, Vector2(rw, ph), "", "", Kit.ORANGE); p.big = true; p.fsize = 42; first = p
-	_icon("home", Tx.s("main_menu"), Vector2(x, a.end.y - 64.0), main.to_menu, Vector2(128, 60)).fsize = 18; _icon("man", Tx.s("shoot.others"), Vector2(x + 134.0, a.end.y - 64.0), func() -> void: main.to_menu(); go("shoot"), Vector2(150, 60)).fsize = 18
+	var r: Dictionary = ctx; field = r.cfg.field; var won_: bool = r.rank == 1; var word := Tx.s("shoot.first") if won_ else Tx.s("shoot.place", [r.rank]); var q := _done(word, won_, r.cfg.home[0], won_, ["rings", Tx.s("shoot.again"), _begin], [["home", Tx.s("main_menu"), main.to_menu], ["man", Tx.s("shoot.others"), func() -> void: main.to_menu(); go("shoot"), 150.0]])
+	_beside(word, Tx.s("shoot.pts", [r.pts]), Tx.s("shoot.new") if r.new else "", q)
+	var h := minf((q.size.y - 100.0 - 88.0) / 4.0 - 12.0, 96.0); board = Control.new(); board.mouse_filter = MOUSE_FILTER_IGNORE; add(board, q.position + Vector2(0, 100.0)); board.draw.connect(_rows.bind(board, q.size.x, h, 12.0))
+## What the pages at the end of something small have in common (CR-114, CR-116): the word on its plate, he himself, one big button and a few small ones. play: [picture, words, what it does]; small: [[picture, word, what it does, width], ...]. Returns the room at the left of him, plate included.
+func _done(word: String, good: bool, me: String, happy: bool, play: Array, small: Array, foot := false) -> Rect2:
+	var a := area(); var rw := clampf(a.size.x * 0.278, 330.0, 400.0); var rx := a.end.x - rw; var ph := 128.0; var x := a.position.x + 16.0; var bw := Kit.width(word, 58) + 66.0
+	var top := Control.new(); top.mouse_filter = MOUSE_FILTER_IGNORE; add(top, Vector2(x, a.position.y)); top.draw.connect(func() -> void: Kit.panel(top, Rect2(6, 6, bw, 78), Color(0, 0, 0, 0.35)); Kit.panel(top, Rect2(0, 0, bw, 78), Kit.GOLD if good else Color("5b6478")); Kit.text(top, word, Vector2(bw / 2.0, 39), 58, Kit.INK if good else Color.WHITE, null, 1))
+	var ch := a.size.y - ph - 24.0; char_view = CharView.new(Vector2(rw, ch * 1.2)); char_view.football = foot; var win := Control.new(); win.clip_contents = true; win.mouse_filter = MOUSE_FILTER_IGNORE; add(win, Vector2(rx, a.position.y)); win.size = Vector2(rw, ch); win.add_child(char_view); char_view.size = Vector2(rw, ch * 1.2); char_view.show_char(me, happy)
+	var p := _icon(play[0], play[1], Vector2(rx, a.end.y - ph - 4.0), play[2], Vector2(rw, ph), "", "", SPORT["football" if foot else "basketball"]); p.big = true; p.fsize = 42; first = p; var sx := x
+	for s: Array in small: var sw: float = s[3] if s.size() > 3 else 128.0; _icon(s[0], s[1], Vector2(sx, a.end.y - 64.0), s[2], Vector2(sw, 60)).fsize = 18; sx += sw + 6.0
+	return Rect2(x, a.position.y, rx - x - 34.0, a.size.y)
+## How many, to the right of the plate, and whether that is his best.
+func _beside(word: String, many: String, best: String, q: Rect2) -> void:
+	var c := Control.new(); c.mouse_filter = MOUSE_FILTER_IGNORE; add(c, q.position); var x := Kit.width(word, 58) + 92.0
+	c.draw.connect(func() -> void:
+		Kit.text(c, many, Vector2(x, 39), 50, Color.WHITE, null, 0)
+		if best != "": var nw := Kit.width(best, 20) + 34.0; var nx := minf(x + 18.0 + Kit.width(many, 50), q.size.x - nw); Kit.panel(c, Rect2(nx, 24, nw, 32), Kit.ORANGE, 0.3); Kit.text(c, best, Vector2(nx + nw / 2.0, 40), 20, Color.WHITE, null, 1))

@@ -52,6 +52,8 @@ func btn(t: String, at: Vector2, cb: Callable, sz := Vector2(320, 60), sub := ""
 	b.focus_entered.connect(func() -> void: main.sound.play("ui", 0.25))
 	if first == null: first = b
 	return b
+func _icon(k: String, t: String, at: Vector2, cb: Callable, sz: Vector2, sub := "", note := "", tint := Kit.INK) -> ModeButton:
+	var b := ModeButton.of(k, t, func() -> void: main.sound.play("ui_ok", 0.6); cb.call(), sz, sub, note, tint); add(b, at); b.size = sz; b.focus_entered.connect(func() -> void: main.sound.play("ui", 0.25)); return b
 func lab(t: String, at: Vector2, sz := 22, col := Kit.MIST, f: Font = null, w := 0.0) -> Label:
 	var l := Label.new(); l.text = t; l.add_theme_font_override("font", f if f else Kit.body); l.add_theme_font_size_override("font_size", sz); l.add_theme_color_override("font_color", col)
 	if w > 0: l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART if Tx.en() else TextServer.AUTOWRAP_ARBITRARY; l.custom_minimum_size.x = w
