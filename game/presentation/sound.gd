@@ -2,6 +2,18 @@ class_name Sound
 extends Node
 ## Sound bank with a small voice pool. Buses: Music, SFX.
 const NAMES := ["bounce0", "bounce1", "bounce2", "rim0", "rim1", "board", "swish", "net", "layin", "ult", "full", "boom", "dunk", "squeak0", "squeak1", "squeak2", "squeak3", "step", "swat", "whoosh", "catch", "fence", "buzzer", "whistle", "tick", "perfect", "ui", "ui_ok", "ui_back", "cheer", "ooh", "amb"]
+## What a signature move sounds like when it opens, in both sports: samples that are there already, laid over each other (name, volume, pitch, wait in s), so that one hears which it is (CR-128).
+const ULT := {
+	"phantom": [["whoosh", 0.80, 1.00, 0.00], ["whoosh", 0.70, 1.35, 0.09], ["whoosh", 0.65, 1.80, 0.18], ["whoosh", 0.60, 2.30, 0.27], ["ult", 0.55, 1.25, 0.05]],
+	"rain": [["ult", 0.45, 1.10, 0.00], ["perfect", 0.60, 0.80, 0.10], ["perfect", 0.55, 1.00, 0.24], ["perfect", 0.50, 1.20, 0.38], ["perfect", 0.45, 1.60, 0.52], ["swish", 0.50, 0.80, 0.30]],
+	"bull": [["boom", 0.55, 1.00, 0.00], ["boom", 0.55, 1.25, 0.17], ["whoosh", 0.80, 0.70, 0.30], ["swat", 0.55, 0.70, 0.34], ["ult", 0.45, 0.90, 0.00]],
+	"sky": [["whoosh", 0.80, 0.45, 0.00], ["ult", 0.45, 1.50, 0.10], ["full", 0.50, 1.40, 0.30], ["whoosh", 0.50, 0.70, 0.42]],
+	"gift": [["full", 0.70, 0.85, 0.00], ["full", 0.60, 1.12, 0.16], ["catch", 0.60, 1.00, 0.32], ["ult", 0.40, 1.00, 0.00]],
+	"quake": [["boom", 0.80, 0.55, 0.00], ["boom", 0.65, 0.70, 0.18], ["fence", 0.50, 0.70, 0.10], ["boom", 0.60, 0.60, 0.42], ["ult", 0.35, 0.60, 0.00]],
+	"bend": [["whoosh", 0.60, 0.60, 0.00], ["whoosh", 0.60, 0.95, 0.16], ["perfect", 0.50, 1.35, 0.26], ["perfect", 0.40, 1.90, 0.36], ["ult", 0.40, 1.30, 0.00]],
+	"iron": [["rim0", 0.55, 0.55, 0.00], ["board", 0.60, 0.60, 0.02], ["rim1", 0.50, 0.70, 0.22], ["boom", 0.50, 0.90, 0.22], ["ult", 0.35, 0.80, 0.00]],
+	"tide": [["whoosh", 0.70, 0.35, 0.00], ["whoosh", 0.60, 0.42, 0.30], ["full", 0.45, 0.70, 0.24], ["ult", 0.35, 1.00, 0.00]]}
+var later: Array = []                       # [seconds left, name, volume, pitch]
 var bank := {}
 var voices: Array[AudioStreamPlayer] = []
 var music := AudioStreamPlayer.new()
@@ -26,6 +38,13 @@ func play(n: String, vol := 1.0, pitch := 1.0) -> void:
 	if vol < 0.02: return
 	for v in voices:
 		if not v.playing: v.stream = bank[n]; v.volume_db = linear_to_db(vol); v.pitch_scale = pitch; v.play(); return
+func ult(kind: String) -> void:
+	for s: Array in ULT.get(kind, [["ult", 1.0, 1.0, 0.0]]):
+		if s[3] <= 0.0: play(s[0], s[1], s[2])
+		else: later.append([s[3], s[0], s[1], s[2]])
+func _late(dt: float) -> void:
+	for q: Array in later: q[0] -= dt; if q[0] <= 0.0: play(q[1], q[2], q[3])
+	later = later.filter(func(q: Array) -> bool: return q[0] > 0.0)
 func play_music(n: String) -> void:
 	if song == n: return
 	song = n
@@ -35,7 +54,7 @@ func ambience(on: bool) -> void:
 	if on: var w: AudioStreamWAV = bank.amb; w.loop_mode = AudioStreamWAV.LOOP_FORWARD; w.loop_end = int(w.get_length() * w.mix_rate); amb.stream = w; amb.volume_db = -20.0; amb.play()
 	else: amb.stop()
 
-func bind(r: MatchRunner) -> void: run = r; last_tick = 13; last_sec = 99; vel_was = {}; r.happened.connect(_on)
+func bind(r: MatchRunner) -> void: run = r; later.clear(); last_tick = 13; last_sec = 99; vel_was = {}; r.happened.connect(_on)
 func _on(e: Dictionary) -> void:
 	var v: float = e.get("v", 1.0)
 	match e.type:
@@ -64,7 +83,7 @@ func _on(e: Dictionary) -> void:
 		"BUMP": if v > 3.0: play("step", clampf(v / 9.0, 0.1, 0.6), 0.7)
 		"MOVE": play("squeak%d" % (randi() % 4), 0.34, randf_range(0.9, 1.1)); if e.get("chain", 1) >= 2: play("tick", 0.30, 1.0 + 0.18 * e.chain)
 		"CLUTCH", "EURO": play("whoosh", 0.5, 1.35)
-		"ULT": play("ult", 1.0); play("ooh", 0.6); if e.kind == "quake": play("boom", 1.0)
+		"ULT": ult(e.kind); play("ooh", 0.45)
 		"ENERGY_FULL": if e.who == run.human: play("full", 0.7)
 		"FOUL", "OUT", "VIOLATION": play("whistle", 0.45)
 		"HORN", "GAME_OVER": play("buzzer", 0.5); if e.type == "GAME_OVER": play("cheer", 1.0, 0.92)
@@ -75,6 +94,7 @@ func _on(e: Dictionary) -> void:
 		"SHOOTOUT": play("cheer", 0.9, 0.95)
 		"MATCH_POINT", "DEUCE": play("ooh", 0.9, 0.9); play("boom", 0.7, 0.7)
 func _process(dt: float) -> void:
+	if not later.is_empty() and not get_tree().paused: _late(dt)
 	if run == null or not is_instance_valid(run) or not run.running or get_tree().paused: return
 	var c := ceili(run.sim.shot_clock)
 	if run.sim.use_shot_clock and run.sim.phase == MatchSim.Phase.LIVE and c <= 4 and c > 0 and c != last_tick: play("tick", 0.35)

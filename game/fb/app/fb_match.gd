@@ -65,7 +65,7 @@ func _process(dt: float) -> void:
 	view.thumb = 0.0 if not touch.visible else (-1.0 if touch.flip else 1.0)
 	view.cam.strip = Vector2(hud.lesson.position.x, hud.lesson.end.x) / maxf(hud.size.x, 1.0) * 2.0 - Vector2.ONE if tips != null and not tips.now.is_empty() and hud.lesson.size.x > 0.0 else Vector2.ZERO
 	if run.human >= 0:
-		var p := run.sim.players[run.human]; touch.energy = p.energy / 100.0; touch.ult_left = 1.0 if p.ult > 0 else 0.0; touch.charge = p.charge; touch.see(view.cam, view.chars, view.ball_at, dt)
+		var p := run.sim.players[run.human]; _bar(p.energy); touch.energy = p.energy / 100.0; touch.ult_left = 1.0 if p.ult > 0 else 0.0; touch.charge = p.charge; touch.see(view.cam, view.chars, view.ball_at, dt)
 	if tips != null: _teach(dt)
 	if slow > 0.0: slow -= dt / maxf(Engine.time_scale, 0.05); Engine.time_scale = 0.35 if slow > 0.0 else 1.0
 	if drill != null and drill.over and over_t < 0.0 and hud.visible: over_t = 3.2
@@ -83,6 +83,11 @@ func result() -> Dictionary:
 	if run.human == 0: r.lines += FbCareer.settle(cfg, r); SaveGame.store()          # a match that plays itself brings nothing
 	r["goal"] = Goals.moved(aim, FbGoals.next()); return r
 
+## The bar of his signature move is full: said once (CR-128).
+var _full := false
+func _bar(e: float) -> void:
+	if e >= 100.0 and not _full and sound != null: sound.play("full", 0.7)
+	_full = e >= 100.0
 ## Sounds of basketball that fit, until football has its own.
 func _hear(e: Dictionary) -> void:
 	if sound == null: return
@@ -92,6 +97,7 @@ func _hear(e: Dictionary) -> void:
 		"PASS": sound.play("catch", 0.42, 0.60); sound.play("whoosh", 0.16, 1.2)
 		"SHOT": var k := float(e.get("power", 0.6)); sound.play("boom", 0.30 + 0.45 * k, 1.9 - 0.4 * k); sound.play("whoosh", 0.25 + 0.35 * k, 0.9)
 		"TRAP": sound.play("catch", 0.25, 0.7)
+		"ULT": sound.ult(String(e.kind)); sound.play("ooh", 0.45)
 		"BOUNCE": sound.play("bounce%d" % (randi() % 3), clampf(v / 14.0, 0.0, 0.35), 1.25)
 		"WALL": if v > 1.5: sound.play("fence" if e.get("wire", false) else "board", clampf(v / 16.0, 0.08, 0.8), 0.9)
 		"POST", "BAR": sound.play("rim%d" % (randi() % 2), 0.95, 0.7); sound.play("ooh", 0.8)

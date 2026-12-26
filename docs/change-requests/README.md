@@ -134,3 +134,4 @@ R1 原文保存在 commit `736e7ed`。以下同樣全部 **PROPOSED**。
 | CR-122 | [地圖上的地名不會被遮住](CR-122-NAMES-ON-THE-MAP.md)（狀態：實作中，1.1.0-alpha.30） | 自由模式的地圖 | 只縮小名字：仍然會被資料卡蓋住 | 無 | `tests/world_map.gd` |
 | CR-125 | [開了大招，就說現在做甚麼](CR-125-WHAT-THE-MOVE-IS-GOOD-FOR.md)（狀態：實作中，1.1.0-alpha.30） | 比賽畫面、按鈕發亮 | 只在角色頁說明：比賽中沒有人記得 | 無 | `tests/ult_now.gd` |
 | CR-126 | [同一件事只彈一塊牌](CR-126-ONE-PLATE-THAT-COUNTS.md)（狀態：實作中，1.1.0-alpha.30） | 比賽畫面 | 縮短顯示時間：仍然會同時有兩塊 | 無 | `tests/bb_tips.gd` |
+| CR-128 | [聽得出是哪一招](CR-128-HEAR-WHICH-MOVE.md)（狀態：實作中，1.1.0-alpha.30） | 聲音，兩種運動 | 每招錄一個新聲音：增加下載量 | 無 | `tests/ult_sound.gd` |
