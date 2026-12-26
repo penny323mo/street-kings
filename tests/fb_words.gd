@@ -2,7 +2,7 @@ extends "res://../tests/l10n.gd"
 ## CR-057, words of football: complete in both languages, with the same places, in letters the fonts have; every football page is opened in both languages, on three screen shapes, with enlarged text, new and after a long career, and every text on it is measured.
 ## godot --headless --path game -s ../tests/fb_words.gd ; exit 1 on failure
 func _go() -> void:
-	_words(); main = Main.new(); root.add_child(main); await frames(); main.set_process(false); await _pages()
+	_words(); main = Main.new(); root.add_child(main); await frames(); main.set_process(false); await _pages(); await _beside_him()
 	ok(log.n == 0, "no script error", "%d, last %s" % [log.n, log.last]); OS.remove_logger(log); print("fb_words: %d keys, %d texts measured, %d passed, %d failed" % [FbText.TABLE.size(), seen, passed, fails]); quit(1 if fails else 0)
 func _holes(t: String) -> Array:
 	var o := {}
@@ -58,3 +58,38 @@ func _pages() -> void:
 						for i in 6: st.append({"goals": 11, "assists": 11, "shots": 28, "on_target": 25, "passes": 88, "completed": 77, "tackles": 12, "dribbles": 18, "nutmegs": 3, "interceptions": 8, "blocks": 8})
 						var r := {"cfg": c, "stats": st, "score": [12, 11] if won else [11, 12], "won": won, "mvp": 0, "kept": [900, 800], "gold": false, "ids": c.home + c.away, "teams": [0, 0, 0, 1, 1, 1], "rec": null, "tape": []}; var aim := FbGoals.next(); r.lines = FbCareer.settle(c, r); r["goal"] = Goals.moved(aim, FbGoals.next()); await open("fb_results", r, "results %s %s%s" % [kind, won, at])
 	Kit.side = -1.0
+## CR-086, 11: a word about what a man did stands beside that man and goes with him, off his body and off the other one's, off the scoreboard, the lesson, the pause and the buttons. Measured on the texts as they are drawn, in a match that goes on, at every picture from 0.15 s on; in units of a screen 720 high.
+class Auto extends FbRunner:
+	func tick() -> void: _snap(); ai.think(sim, intents, []); sim.step(intents); ball_now = sim.ball.pos; sim.events.clear()
+const NEAR := 45.0                                       # from the words to his body; he is about 100 high
+func _man(v: FbView, i: int) -> Rect2:                   # from the feet to the top of the head, 0.6 m wide
+	var a := v.cam.unproject_position(v.chars[i].position); var b := v.cam.unproject_position(v.chars[i].position + Vector3.UP * v.chars[i].height); var w := absf(a.y - b.y) / v.chars[i].height * 0.3; return Rect2(minf(a.x, b.x) - w, b.y, absf(a.x - b.x) + 2.0 * w, a.y - b.y)
+static func _gap(a: Rect2, b: Rect2) -> float: return Vector2(maxf(maxf(a.position.x - b.end.x, b.position.x - a.end.x), 0.0), maxf(maxf(a.position.y - b.end.y, b.position.y - a.end.y), 0.0)).length()
+func _beside_him() -> void:
+	main.screens.go("none")
+	for shape: Array in SHAPES:
+		root.size = shape[0]; Kit.side = shape[1]; await frames()
+		for lang: String in Tx.LANGS:
+			Tx.set_lang(lang); var f := FbMatch.new(); var run := Auto.new(); f.run = run; root.add_child(f); f.setup({"sport": "football", "kind": "football", "home": ["lok", "imani", "bao"], "away": ["mika", "rocco", "chiu"], "level": 3, "pitch": "tapseac", "time": 180.0, "target": 9, "seed": 11}, null); run.running = false
+			for n: Node in [f, f.view, f.hud, f.touch]: n.set_process(false)
+			f.touch.visible = true; f.hud.device = "touch"; f.hud.tip = ""; f.tips.now = FbTips.ALL[0]; f.tips.t = 1.0; var H := f.hud; var v := f.view; var n := 0; var out := 0; var far := 0; var most := 0.0; var on := {}; var lost := 0; var twice := 0
+			for k in 24:
+				for t in 45: run.tick(); v.draw(1.0 / 60.0)
+				var type: String = ["STEAL", "BLOCK", "NUTMEG", "STEAL", "INTERCEPT", "FOUL", "STEAL", "BEAT"][k % 8]; var id: int = 0 if type in ["INTERCEPT", "BEAT"] or k % 8 == 3 else [4, 1, 5, 3, 2][k % 5]; if type == "STEAL" and id in [1, 2]: id += 2
+				var other: int = 3 + k % 3 if id < 3 else 0; H.pops.clear(); var word := FbText.s({"STEAL": "steal", "BLOCK": "block", "NUTMEG": "nutmeg", "INTERCEPT": "cut", "FOUL": "foul", "BEAT": "beat"}[type]); H._on({"type": type, "id": id, "from": other, "on": other})
+				for t in 48:
+					if t == 6 and type == "STEAL": H._on({"type": type, "id": id, "from": other})          # the tackle and then the first touch: one theft
+					run.tick(); v.draw(1.0 / 60.0); H._process(1.0 / 60.0); Kit.spy = []; H.queue_redraw(); await process_frame; var L: Array = Kit.spy.filter(func(d: Dictionary) -> bool: return d.c == H); Kit.spy = null
+					if t < 9: continue
+					var w: Array = L.filter(func(d: Dictionary) -> bool: return d.s == word); var him := _man(v, id); if not get_root().get_visible_rect().encloses(him): out += 1; continue
+					n += 1; if w.is_empty(): lost += 1; continue
+					if w.size() > 1: twice += 1
+					var r: Rect2 = w[0].r; for d: Dictionary in L: if d.s == H._who(id) and d.r.get_center().distance_to(r.get_center()) < 60.0: r = r.merge(d.r)
+					r = r.grow_individual(12, 6, 12, 6); var g := _gap(r, him); most = maxf(most, g); far += int(g > NEAR)
+					var no := {"his body": him.grow(-4.0), "the other body": _man(v, other).grow(-4.0), "the board": Rect2(H.size.x / 2 - 268, Kit.safe(H).position.y, 536, 50), "the lesson": H.lesson, "the pause": H.pause_rect()}
+					for b: String in f.touch.spots(): var s: Array = f.touch.spots()[b]; no["button " + b] = Rect2(s[0], Vector2.ZERO).grow(s[1] * 0.8)
+					for b: String in no: if r.intersects(no[b]): on[b] = on.get(b, 0) + 1
+					if not get_root().get_visible_rect().encloses(r): on["the edge"] = on.get("the edge", 0) + 1
+			var at := " %s %s" % [shape[0], lang]; print("      words beside their man%s: %d pictures (%d more with him outside), farther than %d: %.1f %%, most %.0f; on something: %s; missing %d, twice %d" % [at, n, out, NEAR, 100.0 * far / maxi(n, 1), most, on, lost, twice])
+			ok(n > 500 and lost == 0 and twice == 0, "CR-086 one word for one thing" + at, "%d %d %d" % [n, lost, twice]); ok(far <= n * 0.03, "CR-086 the word stands beside its man" + at, "%.1f %%" % (100.0 * far / maxi(n, 1))); ok(on.values().all(func(c: int) -> bool: return c <= n * 0.03), "CR-086 and on nothing one has to see" + at, str(on)); f.free(); await frames()
+	Tx.set_lang("zh"); Kit.side = -1.0; Engine.time_scale = 1.0
