@@ -19,7 +19,7 @@ func _go() -> void:
 	var a_ := OS.get_cmdline_user_args(); var from := int(a_[0]) if a_.size() and a_[0] != "list" else 1; var L := Roster.LIST; var visits := []; var cur := {}; var free := 0; var gaps := []; var hits := []; var ticks := {}; var dead := 0; var live := 0; var checks := 0; var was := 0; var side := []; var dunk := []; var stood := []; var hung := {}
 	for s in 5:
 		var l := L.duplicate(); l.sort_custom(func(x: Dictionary, y: Dictionary) -> bool: return hash([x.id, s + from]) < hash([y.id, s + from]))
-		var run := MatchRunner.new(); root.add_child(run); run.set_physics_process(false); run.start(l.slice(0, 3), l.slice(3, 6), [3, 3, 3, 3, 3, 3], 1700 + s + from); run.fixed_alpha = 1.0; var v := MatchView.new(); root.add_child(v); v.setup(run); v.set_process(false); cur.clear(); var ev := []; run.happened.connect(func(e: Dictionary) -> void: ev.append(e))
+		var run := MatchRunner.new(); root.add_child(run); run.set_physics_process(false); run.start(l.slice(0, 3), l.slice(3, 6), [3, 3, 3, 3, 3, 3], 1700 + s + from); run.fixed_alpha = 1.0; var v := MatchView.new(); root.add_child(v); v.setup(run); v.halves = false; v.set_process(false); cur.clear(); var ev := []; run.happened.connect(func(e: Dictionary) -> void: ev.append(e))
 		for i in 6000:
 			if run.sim.phase == MatchSim.Phase.OVER: break
 			run.hold = 0; ev.clear(); run.tick(); v._process(1.0 / 60.0); var m := run.sim

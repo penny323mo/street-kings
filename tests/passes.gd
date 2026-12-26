@@ -14,7 +14,7 @@ func _init() -> void: _go.call_deferred()
 func _go() -> void:
 	seed(37); var a_ := OS.get_cmdline_user_args(); var from := int(a_[0]) if a_.size() else 1; var L := Roster.LIST; var T := {}; var jump := []; var stop := 0; var sit := 0
 	for s in 6:
-		var run := MatchRunner.new(); root.add_child(run); run.set_physics_process(false); run.start([L[0], L[3], L[5]], [L[1], L[2], L[4]], [3, 3, 3, 3, 3, 3], from + s); run.fixed_alpha = 1.0; var v := MatchView.new(); root.add_child(v); v.setup(run); v.set_process(false); var rel := {}; var held := {}; var was := {}; var last := {}
+		var run := MatchRunner.new(); root.add_child(run); run.set_physics_process(false); run.start([L[0], L[3], L[5]], [L[1], L[2], L[4]], [3, 3, 3, 3, 3, 3], from + s); run.fixed_alpha = 1.0; var v := MatchView.new(); root.add_child(v); v.setup(run); v.halves = false; v.set_process(false); var rel := {}; var held := {}; var was := {}; var last := {}
 		for i in 6000:
 			if run.sim.phase == MatchSim.Phase.OVER: break
 			run.hold = 0; run.tick(); v._process(1.0 / 60.0); var m := run.sim

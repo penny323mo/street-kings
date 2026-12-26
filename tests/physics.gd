@@ -13,7 +13,7 @@ func _go() -> void:
 	for s in 5:
 		var l := Roster.LIST.duplicate(); l.sort_custom(func(x: Dictionary, y: Dictionary) -> bool: return hash([x.id, s + from]) < hash([y.id, s + from]))
 		var run := MatchRunner.new(); root.add_child(run); run.set_physics_process(false); run.start(l.slice(0, 3), l.slice(3, 6), [3, 3, 3, 3, 3, 3], 700 + s + from); run.fixed_alpha = 1.0; var m := run.sim
-		var view := MatchView.new(); root.add_child(view); view.setup(run); view.set_process(false); var ev := []; run.happened.connect(func(e: Dictionary) -> void: ev.append(e))
+		var view := MatchView.new(); root.add_child(view); view.setup(run); view.halves = false; view.set_process(false); var ev := []; run.happened.connect(func(e: Dictionary) -> void: ev.append(e))
 		var h := []; for k in 6: h.append([])
 		var v0 := Vector3.ZERO; var st := -1; var long := false
 		for i in 60 * 70:

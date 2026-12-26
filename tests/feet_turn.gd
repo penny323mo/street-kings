@@ -21,7 +21,7 @@ func _go() -> void:
 	var L := Roster.LIST
 	for sport: String in WAS:
 		var run: Node = MatchRunner.new() if sport == "bb" else FbRunner.new(); var w: Node = MatchView.new() if sport == "bb" else FbView.new()
-		root.add_child(run); run.set_physics_process(false); run.start([L[0], L[3], L[5]], [L[1], L[2], L[4]], [3, 3, 3, 3, 3, 3], o.seed); run.fixed_alpha = 1.0; root.add_child(w); w.setup(run); w.set_process(false)
+		root.add_child(run); run.set_physics_process(false); run.start([L[0], L[3], L[5]], [L[1], L[2], L[4]], [3, 3, 3, 3, 3, 3], o.seed); run.fixed_alpha = 1.0; root.add_child(w); w.setup(run); w.halves = false; w.set_process(false)
 		var was: Array[Quaternion] = []; var over := 0; var ran := 0.0
 		for t: int in o.ticks:
 			run.tick(); run.hold = 0

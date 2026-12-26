@@ -53,7 +53,7 @@ func _energy(b: BallSolver) -> float: return b.vel.length_squared() * 0.5 + b.ro
 func _landing() -> void:
 	var deep := []; var back := []
 	for h: float in [0.2, 0.5]:
-		var run := MatchRunner.new(); root.add_child(run); run.set_physics_process(false); run.start([Roster.by_id("mika")], [Roster.by_id("bao")], [3, 3], 5, {"time": 9e9, "target": 0}); run.fixed_alpha = 1.0; var m := run.sim; var v := MatchView.new(); root.add_child(v); v.setup(run); v.set_process(false)
+		var run := MatchRunner.new(); root.add_child(run); run.set_physics_process(false); run.start([Roster.by_id("mika")], [Roster.by_id("bao")], [3, 3], 5, {"time": 9e9, "target": 0}); run.fixed_alpha = 1.0; var m := run.sim; var v := MatchView.new(); root.add_child(v); v.setup(run); v.halves = false; v.set_process(false)
 		var p := m.players[0]; var an: Animator = v.anims[0]; m.phase = MatchSim.Phase.LIVE; m.owner = -1; var stand := 0.0; var lo := 9.0; var at := 0; var up := -1; var land := -1
 		for i in 130:
 			m.owner = -1; m.bstate = MatchSim.B.LOOSE; m.ball.pos = Vector3(6, 0.12, 9); m.ball.vel = Vector3.ZERO; p.pos = Vector2(-3, 5); m.players[1].pos = Vector2(5, 2)
@@ -73,7 +73,7 @@ func _play() -> void:
 	for s in 6:          # six matches: with three the lean came out anywhere from 0.44 to 0.49 for the same bodies (CR-046)
 		var l := Roster.LIST.duplicate(); l.sort_custom(func(x: Dictionary, y: Dictionary) -> bool: return hash([x.id, s + from]) < hash([y.id, s + from]))
 		var run := MatchRunner.new(); root.add_child(run); run.set_physics_process(false); run.start(l.slice(0, 3), l.slice(3, 6), [3, 3, 3, 3, 3, 3], 700 + s + from); run.fixed_alpha = 1.0; var m := run.sim
-		var view := MatchView.new(); root.add_child(view); view.setup(run); view.set_process(false); var h := []; for k in 6: h.append([])
+		var view := MatchView.new(); root.add_child(view); view.setup(run); view.halves = false; view.set_process(false); var h := []; for k in 6: h.append([])
 		for i in 60 * 80:
 			if m.phase == MatchSim.Phase.OVER: break
 			run.hold = 0; run.tick(); view._process(1.0 / 60.0)

@@ -13,7 +13,7 @@ func _go() -> void:
 	var a_ := OS.get_cmdline_user_args(); var from := int(a_[0]) if a_.size() else 1; var L := Roster.LIST; var air := 0; var fast := 0; var worst := 0.0; var turned := {}; var chin := []; var knee := []; var low := 0; var feet := 0; var look := []; var saw := 0; var lost := 0
 	for s in 5:
 		var l := L.duplicate(); l.sort_custom(func(x: Dictionary, y: Dictionary) -> bool: return hash([x.id, s + from]) < hash([y.id, s + from]))
-		var run := MatchRunner.new(); root.add_child(run); run.set_physics_process(false); run.start(l.slice(0, 3), l.slice(3, 6), [3, 3, 3, 3, 3, 3], 900 + s + from); run.fixed_alpha = 1.0; var v := MatchView.new(); root.add_child(v); v.setup(run); v.set_process(false); var on := {}; var last := {}; var rate := {}
+		var run := MatchRunner.new(); root.add_child(run); run.set_physics_process(false); run.start(l.slice(0, 3), l.slice(3, 6), [3, 3, 3, 3, 3, 3], 900 + s + from); run.fixed_alpha = 1.0; var v := MatchView.new(); root.add_child(v); v.setup(run); v.halves = false; v.set_process(false); var on := {}; var last := {}; var rate := {}
 		for i in 6000:
 			if run.sim.phase == MatchSim.Phase.OVER: break
 			run.hold = 0; run.tick(); v._process(1.0 / 60.0); var m := run.sim

@@ -190,8 +190,8 @@ func _pulse(hz: float) -> float: return 1.0 if calm() > 0.0 else 0.5 + 0.5 * sin
 ## Where the mark of a player floats: a hand over the head as it is drawn, also when he crouches, leans or jumps, without the nodding of a runner (CR-043).
 var over: Array[Vector3] = []
 func _over(i: int, ch: Vector3, dt: float) -> Vector3:
-	var h: float = view.chars[i].height; var at := Vector3(0, h + 0.12, 0); var gp: Array = view.anims[i].gp
-	if gp.size() > 4: at = (gp[4] - ch + Vector3(0, 0.30, 0)).limit_length(h + 0.45)
+	var h: float = view.chars[i].height; var at := Vector3(0, h + 0.12, 0); var an: Animator = view.anims[i]
+	if an.gp.size() > 4: at = (an.seen(4) - ch + Vector3(0, 0.30, 0)).limit_length(h + 0.45)
 	while over.size() <= i: over.append(at)
 	if over[i].distance_to(at) > 1.0: over[i] = at
 	over[i] = over[i].lerp(at, 1.0 - exp(-dt * 14.0)); return over[i]
