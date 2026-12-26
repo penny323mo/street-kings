@@ -70,10 +70,13 @@ func _s_credits() -> void:
 	for k: String in l: t.add_text("\n" + k + "\n" + l[k] + "\n")
 	t.pop(); t.gui_input.connect(func(e: InputEvent) -> void: var b := t.get_v_scroll_bar(); b.value += (float(e.is_action_pressed("ui_down", true)) - float(e.is_action_pressed("ui_up", true))) * 80.0)
 
+const TAPE_ICON := {"late": "clock", "early": "clock", "contest": "block", "lost": "steal", "against": "guard", "assist": "pass", "perfect": "rings"}
 func _s_tape() -> void:
 	var r: Dictionary = ctx; head(Tx.s("tape.title")); var a := area(); var y := a.position.y + 96; var l: Array = r.tape
-	for f: Dictionary in l:
-		lab(f.t, Vector2(a.position.x + 30, y), 32, Kit.GOLD, Kit.bold); lab(f.d, Vector2(a.position.x + 30, y + 50), 23, Kit.MIST, null, 720)
+	for f: Dictionary in l:          # what to do better on red, what to keep on teal, each with its picture (CR-114)
+		var back := Kit.TEAL.darkened(0.15) if f.k in ["assist", "perfect"] else Color("a63a38"); var row := Control.new(); row.mouse_filter = MOUSE_FILTER_IGNORE; add(row, Vector2(a.position.x + 10, y - 22)); row.size = Vector2(a.size.x - 20.0, 128)
+		row.draw.connect(func() -> void: Kit.panel(row, Rect2(5, 6, row.size.x, 128), Color(0, 0, 0, 0.28)); Kit.panel(row, Rect2(Vector2.ZERO, row.size), Color(Kit.INK, 0.92)); Kit.panel(row, Rect2(0, 0, 150, 128), back); Badge.mark(row, TAPE_ICON[f.k], Vector2(75, 64), 34.0, Color.WHITE, back))
+		lab(f.t, Vector2(a.position.x + 176, y), 32, Kit.GOLD, Kit.bold); lab(f.d, Vector2(a.position.x + 176, y + 46), 22, Kit.MIST, null, a.size.x - 176.0 - 290.0)
 		var b := btn(Tx.s("tape.watch"), Vector2(a.end.x - 250, y + 8), func() -> void: main.play_highlights(r.rec, r, r.cfg.get("court", "macau"), [{"tick": f.tick, "v": 1.0, "t": f.t, "who": 0}], "tape"), Vector2(230, 64), "", Kit.TEAL); if f == l[0]: first = b
 		y += 150
 

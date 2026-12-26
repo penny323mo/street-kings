@@ -228,7 +228,7 @@ func contest(rank: int, best: bool, mine: bool) -> Dictionary:
 	f.mine = {"pts": 28 if rank == 1 else 1, "got": got}; return {"cfg": {"kind": "shootout", "home": [f.me], "field": f, "court": "macau"}, "pts": f.mine.pts, "rank": rank, "new": best, "table": f.table()}
 func findings() -> Array:
 	var o := []
-	for k: String in made()["tape_t."]: o.append({"t": Tx.s("tape_t." + k, [12]), "d": Tx.s("tape_d." + k, [128]), "tick": 1})
+	for k: String in made()["tape_t."]: o.append({"k": k, "t": Tx.s("tape_t." + k, [12]), "d": Tx.s("tape_d." + k, [128]), "tick": 1})
 	return o
 func open(n: String, c: Variant, title: String) -> void:
 	main.screens.go(n, c); await frames(2); await check(title, main.screens)

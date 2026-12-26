@@ -179,10 +179,6 @@ func _s_pause() -> void:
 	btn(Tx.s("pause.restart"), Vector2(c.x, y + 74), main.restart, Vector2(340, 62), lose); btn(Tx.s("menu.settings"), Vector2(c.x, y + 148), func() -> void: go("settings"), Vector2(340, 62)); btn(Tx.s("pause.leave"), Vector2(c.x, y + 222), main.leave, Vector2(340, 62), lose, Kit.RED)
 	lab(FbText.s("tip." + main.input.device) if main.fb else Tx.s("help." + main.input.device), Vector2(size.x / 2 - 580, size.y - 86), 19, Kit.MIST, null, 1160).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 
-func _s_tutorial_done() -> void:
-	var c := size / 2; mid(Tx.s("tut.done"), c.y - 150, 700, 48, Kit.GOLD, Kit.bold); mid(Tx.s("tut.defend"), c.y - 74, 700, 21)
-	btn(Tx.s("tut.play"), c + Vector2(-170, 38), func() -> void: main.to_menu(); go("setup"), Vector2(340, 64), "", Kit.TEAL); btn(Tx.s("main_menu"), c + Vector2(-170, 114), main.to_menu, Vector2(340, 60))
-
 func _table(c: Control, r: Dictionary) -> void:
 	var cols := Tx.row("col.", ["pts", "fg", "tp", "reb", "ast", "stl", "blk", "tov"]); var y := 12.0; var w := 74.0; var x0 := 190.0
 	for i in cols.size(): Kit.text(c, cols[i], Vector2(x0 + i * w, y), 18, Kit.GREY)

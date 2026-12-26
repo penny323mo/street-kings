@@ -225,7 +225,7 @@ func _back() -> void:
 	main.screens.back(); ok(main.screens.current == "none" and not paused, "Back from pause resumes")
 	# results, breakdown, clip, card
 	var run := Career.new_run("lok", ["imani", "bao"]); main.start_match(Career.run_match(run)); await frames(); for i in 900: main.run.tick()
-	main.run.sim.score = [7, 0]; main.run.sim.finish("TARGET"); main.over_t = 3.3; await frames(4); var res: Dictionary = main.screens.ctx; res.tape = [{"t": "x", "d": "y", "tick": 600}]; main.screens.go("results", res); await frames()
+	main.run.sim.score = [7, 0]; main.run.sim.finish("TARGET"); main.over_t = 3.3; await frames(4); var res: Dictionary = main.screens.ctx; res.tape = [{"k": "lost", "t": "x", "d": "y", "tick": 600}]; main.screens.go("results", res); await frames()
 	await press("賽後拆解"); ok(main.screens.current == "tape", "breakdown opens"); await press("看片段"); ok(main.screens.current == "clip", "clip opens"); main.screens.back(); await frames(); ok(main.screens.current == "tape", "Back from a breakdown clip", main.screens.current); main.screens.back(); ok(main.screens.current == "results", "Back from the breakdown", main.screens.current); await frames()
 	if not res.rec.marks.is_empty(): await press("精彩重播"); main.screens.back(); await frames(); ok(main.screens.current == "results", "Back from the highlights", main.screens.current)
 	await press("選街頭卡"); main.screens.back(); await frames(); ok(main.screens.current == "results" and _find(main.screens, "選街頭卡") != null, "Back from the cards does not end the run", main.screens.current)

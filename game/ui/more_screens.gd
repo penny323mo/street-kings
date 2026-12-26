@@ -76,11 +76,12 @@ func scouting(r: Dictionary, at: Vector2, w: float) -> void:
 	var s := Career.scout(r); lab(Tx.s("scout.title", [Career.names(s.away), Tx.s("level." + str(s.level))]), at, 21, Kit.GOLD, Kit.bold, w)
 	var row := FaceRow.of(s.away, true, 84.0); add(row, at + Vector2(0, 36)); var x: float = s.away.size() * row.step() + 36.0; lab(Tx.s("scout.good", [Roster.title(s.id), Tx.s("rate." + s.key), s.value, roundi(s.average)]), at + Vector2(x, 34), 20, Kit.MIST, null, w - x); lab(Tx.s("scout." + s.kind), at + Vector2(x, 64), 20, Kit.MIST, null, w - x)
 func _s_card() -> void:
-	var r: Dictionary = ctx; var a := area(); var c := size.x / 2; mid(Tx.s("hold.held", [r.streak]), a.position.y + 30, 900, 44, Kit.GOLD, Kit.bold); mid(Tx.s("hold.pick"), a.position.y + 100, 600, 24); var o := Career.offer(r)
+	var r: Dictionary = ctx; var a := area(); var c := size.x / 2; mid(Tx.s("hold.held", [r.streak]), a.position.y + 4, 900, 42, Kit.GOLD, Kit.bold); mid(Tx.s("hold.pick"), a.position.y + 62, 600, 22); var o := Career.offer(r); var y := a.position.y + 108.0
 	if o.is_empty(): btn(Tx.s("hold.next"), Vector2(c - 160, 320), func() -> void: main.start_match(Career.run_match(r)), Vector2(320, 80), "", Kit.TEAL)
-	for i in o.size(): var k: Dictionary = o[i]; var b := btn(k.t, Vector2(c - o.size() * 165 + i * 330 + 5, 230), func() -> void: r.cards.append(k.id); main.start_match(Career.run_match(r)), Vector2(320, 190), k.d, [Kit.TEAL, Kit.INK, Kit.RED][i]); b.fsize = 34
-	if not r.cards.is_empty(): mid(Tx.s("hold.have", [Tx.s("list").join(r.cards.map(Career.card_title))]), 436, 980, 20)
-	scouting(r, Vector2(c - 430, 510), 860)
+	for i in o.size():
+		var k: Dictionary = o[i]; var b := StreetCard.of(k, func() -> void: main.sound.play("ui_ok", 0.6); r.cards.append(k.id); main.start_match(Career.run_match(r)), i); b.focus_entered.connect(func() -> void: main.sound.play("ui", 0.25)); add(b, Vector2(c - o.size() * 143.0 + i * 286.0 + 10.0, y)); b.size = Vector2(266, 324); if i == 0: first = b
+	if not r.cards.is_empty(): var w := minf(a.size.x - 20.0, 1240.0); add(StreetCard.hand(r.cards, w), Vector2(c - w / 2.0, y + 340.0))
+	scouting(r, Vector2(c - 430, y + 394.0), 860)
 
 func _s_chars() -> void:
 	head(Tx.s("menu.chars")); var L: Dictionary = SaveGame.data.last; var a := area(); if who == "": who = L.me

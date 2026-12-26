@@ -42,3 +42,21 @@ func _s_results() -> void:
 	var to := Records.advice(c)          # a harder or an easier one, when it is time for it
 	if to != int(c.get("level", 0)): var more := to > int(c.level); small.append(["up" if more else "down", Tx.s("res.harder", [Tx.s("level." + str(to))]) if more else Tx.s("res.easier", [Tx.s("level." + str(to))]), func() -> void: SaveGame.data.settings.level = to; SaveGame.store(); var n: Dictionary = c.duplicate(); n.erase("seed"); n.level = to; n["mate_level"] = AIDirector.mate(to); main.start_match(n), 236.0])
 	_ending(r, Tx.s("res.win") if r.won else Tx.s("res.loss"), Tx.s("why." + r.why), _table, Tx.s("res.mvp", [Roster.title(r.ids[r.mvp])]) if int(r.mvp) >= 0 else "", play, small)
+## The training is over (CR-114): what one can do now, what is new in defence, and straight into the first match.
+const LEARNT := ["sprint", "fake", "shoot", "skill", "layup", "dunk", "pass", "ult"]
+const NEW := ["guard", "block", "steal"]
+func _s_tutorial_done() -> void:
+	var a := area(); var rw := clampf(a.size.x * 0.278, 330.0, 400.0); var rx := a.end.x - rw; var ph := 128.0; var x := a.position.x + 16.0; var w := rx - x - 34.0; var me: String = SaveGame.data.last.me; var dev: String = main.input.device; var sheet := Control.new(); sheet.mouse_filter = MOUSE_FILTER_IGNORE; add(sheet, Vector2(x, a.position.y)); sheet.size = Vector2(w, a.size.y)
+	sheet.draw.connect(func() -> void:
+		var word := Tx.s("tut.done"); var bw := Kit.width(word, 50) + 66.0; Kit.panel(sheet, Rect2(6, 6, bw, 72), Color(0, 0, 0, 0.35)); Kit.panel(sheet, Rect2(0, 0, bw, 72), Kit.GOLD); Kit.text(sheet, word, Vector2(bw / 2.0, 36), 50, Kit.INK, null, 1)
+		Kit.text(sheet, Tx.s("tut.learnt"), Vector2(4, 112), 24, Kit.GOLD, null, 0); var cw := w / 4.0
+		for i in LEARNT.size():
+			var r := Rect2((i % 4) * cw, 134.0 + (i / 4) * 70.0, cw - 10.0, 60.0); var k: String = LEARNT[i]; Kit.panel(sheet, r, Color(Kit.INK, 0.94)); Kit.panel(sheet, Rect2(r.position, Vector2(76, 60)), Kit.TEAL.darkened(0.18))
+			Badge.mark(sheet, "star" if k == "ult" else k, r.position + Vector2(38, 30), 18.0, Color.WHITE, Kit.TEAL.darkened(0.18)); Kit.text(sheet, Tx.s("tag_.fake") if k == "fake" else Tx.s("touch." + k), r.position + Vector2(86, 30), 23, Kit.MIST, null, 0, 0, Kit.INK, r.size.x - 104.0)
+		Kit.text(sheet, Tx.s("tut.guard"), Vector2(4, 304), 24, Kit.GOLD, null, 0)
+		for i in NEW.size() + 1:
+			var y := 326.0 + i * 54.0; var last := i == NEW.size(); var say := Tx.s("tut.clear") if last else BbTips.words(NEW[i], dev); var r := Rect2(0, y, w - 10.0, 46.0); Kit.panel(sheet, r, Color(Kit.INK, 0.9)); Kit.panel(sheet, Rect2(0, y, 64, 46), Color("35508f"))
+			Badge.mark(sheet, "ball" if last else NEW[i], Vector2(32, y + 23.0), 14.0, Color.WHITE, Color("35508f")); Kit.text(sheet, say, Vector2(78, y + 23.0), 21, Kit.MIST, Kit.body, 0, 0, Kit.INK, r.size.x - 96.0))
+	var ch := a.size.y - ph - 24.0; char_view = CharView.new(Vector2(rw, ch * 1.2)); var win := Control.new(); win.clip_contents = true; win.mouse_filter = MOUSE_FILTER_IGNORE; add(win, Vector2(rx, a.position.y)); win.size = Vector2(rw, ch); win.add_child(char_view); char_view.size = Vector2(rw, ch * 1.2); char_view.show_char(me, true)
+	var p := _icon("ball", Tx.s("tut.play"), Vector2(rx, a.end.y - ph - 4.0), quick, Vector2(rw, ph), "", "", Kit.ORANGE); p.big = true; p.fsize = 42; first = p
+	_icon("home", Tx.s("main_menu"), Vector2(x, a.end.y - 64.0), main.to_menu, Vector2(128, 60)).fsize = 18

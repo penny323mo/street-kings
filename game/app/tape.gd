@@ -17,7 +17,7 @@ func note(e: Dictionary, s: MatchSim) -> void:
 func findings() -> Array:
 	var out: Array = []; var jump := shots.filter(func(x: Dictionary) -> bool: return x.kind == PlayerSim.Act.SHOT); var miss := jump.filter(func(x: Dictionary) -> bool: return not x.made)
 	var late := miss.filter(func(x: Dictionary) -> bool: return x.tc == 2 and x.ms > 0.0); var early := miss.filter(func(x: Dictionary) -> bool: return x.tc == 2 and x.ms < 0.0); var cont := miss.filter(func(x: Dictionary) -> bool: return x.c > 0.45)
-	var add := func(w: float, k: String, n: int, ms: int, tick: int) -> void: out.append({"w": w, "t": Tx.s("tape_t." + k, [n]), "d": Tx.s("tape_d." + k, [ms]), "tick": tick})
+	var add := func(w: float, k: String, n: int, ms: int, tick: int) -> void: out.append({"w": w, "k": k, "t": Tx.s("tape_t." + k, [n]), "d": Tx.s("tape_d." + k, [ms]), "tick": tick})
 	if late.size() >= 2 and late.size() >= early.size(): add.call(late.size() * 1.1, "late", late.size(), roundi(_mean(late)), late[-1].tick)
 	elif early.size() >= 2: add.call(early.size() * 1.1, "early", early.size(), roundi(-_mean(early)), early[-1].tick)
 	if cont.size() >= 2: add.call(cont.size() * 1.0, "contest", cont.size(), 0, cont[-1].tick)
