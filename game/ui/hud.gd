@@ -45,8 +45,8 @@ func _on(e: Dictionary) -> void:
 			if e.has("contest"):
 				if e.gold: pop(Tx.s("shoot.gold"), "", Kit.GOLD, true, 1.1)
 				return
-			close_pts = e.pts
 			if e.has("loose"): pop(Tx.s("pop.basket"), "", Kit.TEAM[e.team]); return
+			close_pts = e.pts
 			if e.get("style", false): _tag(e.who, Tx.s("pop.style"), Kit.GOLD)
 			var sub := Tx.s("pop.scorer", [_name(e.who), e.pts]) if e.assist < 0 else Tx.s("pop.assist", [_name(e.who), e.pts, _name(e.assist)])
 			if Replay.decisive(e, s): pops.clear(); pop(Tx.s("pop.killer") if s.score[e.team] - e.pts <= s.score[1 - e.team] + 1 else Tx.s("pop.winner"), sub, Kit.GOLD, true, 3.0)

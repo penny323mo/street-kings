@@ -40,5 +40,5 @@ func _s_results() -> void:
 	if not r.get("tape", []).is_empty(): small.append(["bars", Tx.s("tape.title"), func() -> void: go("tape", r)])
 	if r.rec and not r.rec.marks.is_empty(): small.append(["film", Tx.s("clips.title"), func() -> void: main.play_highlights(r.rec, r, c.get("court", "macau"))])
 	var to := Records.advice(c)          # a harder or an easier one, when it is time for it
-	if to != int(c.get("level", 0)): var more := to > int(c.level); small.append(["up" if more else "down", Tx.s("res.harder" if more else "res.easier", [Tx.s("level." + str(to))]), func() -> void: SaveGame.data.settings.level = to; SaveGame.store(); var n: Dictionary = c.duplicate(); n.erase("seed"); n.level = to; n["mate_level"] = AIDirector.mate(to); main.start_match(n), 236.0])
+	if to != int(c.get("level", 0)): var more := to > int(c.level); small.append(["up" if more else "down", Tx.s("res.harder", [Tx.s("level." + str(to))]) if more else Tx.s("res.easier", [Tx.s("level." + str(to))]), func() -> void: SaveGame.data.settings.level = to; SaveGame.store(); var n: Dictionary = c.duplicate(); n.erase("seed"); n.level = to; n["mate_level"] = AIDirector.mate(to); main.start_match(n), 236.0])
 	_ending(r, Tx.s("res.win") if r.won else Tx.s("res.loss"), Tx.s("why." + r.why), _table, Tx.s("res.mvp", [Roster.title(r.ids[r.mvp])]) if int(r.mvp) >= 0 else "", play, small)
