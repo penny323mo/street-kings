@@ -8,10 +8,10 @@ const CREWS := [
 	{"id": "guns", "pitch": "southshore", "lv": 2, "who": ["bao", "mika", "rocco"], "time": 120, "target": 3, "third": "two"},
 	{"id": "weave", "pitch": "taipa", "lv": 3, "who": ["chiu", "mika", "lok"], "time": 180, "target": 3, "third": "kept"},
 	{"id": "crown", "pitch": "tapseac", "lv": 4, "who": ["imani", "chiu", "rocco"], "time": 180, "target": 5, "third": "part"}]
-const SITS := [
-	{"id": "chase", "home": 3, "time": 120, "target": 4, "start": {"score": [0, 2], "first": 0}},
+const SITS := [                             # "waits": measured and not good enough yet (CAL-A6), so it is neither shown nor played; what is saved of it stays
+	{"id": "chase", "home": 3, "time": 120, "target": 4, "start": {"score": [0, 2], "first": 0}, "waits": true},
 	{"id": "hold", "home": 2, "time": 60, "target": 3, "start": {"score": [1, 0], "first": 1}},
-	{"id": "golden", "home": 3, "time": 60, "target": 1, "start": {"golden": true, "first": 1}},
+	{"id": "golden", "home": 3, "time": 60, "target": 1, "start": {"golden": true, "first": 1}, "waits": true},
 	{"id": "thirty", "home": 3, "time": 30, "target": 1, "start": {"draw": 1, "first": 0}},
 	{"id": "short", "home": 2, "time": 120, "target": 2, "start": {"first": 0}},
 	{"id": "tie", "home": 3, "time": 60, "target": 4, "start": {"score": [2, 2], "first": 1}}]
@@ -22,6 +22,7 @@ const NEED := 4                              # crews beaten before the last one 
 static func by_id(id: String) -> Dictionary:
 	for d: Dictionary in CREWS + SITS: if d.id == id: return d
 	return {}
+static func sits() -> Array: return SITS.filter(func(d: Dictionary) -> bool: return not d.get("waits", false))
 static func is_crew(id: String) -> bool: return CREWS.any(func(d: Dictionary) -> bool: return d.id == id)
 static func stars(id: String) -> int: return int(FbCareer.d().called.get(id, 0))
 static func total() -> int:
@@ -29,7 +30,7 @@ static func total() -> int:
 	return n
 ## May it be played now? Of a situation: at step 0 to 2.
 static func open(id: String, step := 0) -> bool:
-	if not is_crew(id): return step >= 0 and step <= mini(stars(id), 2)
+	if not is_crew(id): return sits().any(func(d: Dictionary) -> bool: return d.id == id) and step >= 0 and step <= mini(stars(id), 2)
 	return id != CREWS[-1].id or CREWS.slice(0, NEED).all(func(d: Dictionary) -> bool: return stars(d.id) > 0)
 
 ## Never the same man twice: whoever I am made from does not play. Who stands in for him comes from those who are left.

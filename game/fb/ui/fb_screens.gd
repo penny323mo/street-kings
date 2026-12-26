@@ -76,16 +76,16 @@ func _s_fb_duel() -> void:
 	y += 160; pick(Tx.s("level"), x, y, Tx.row("level.", range(LEVELS)), SaveGame.data.settings.level, func(v: int) -> void: SaveGame.data.settings.level = v, 440); lab(FbText.s("duel.rule"), Vector2(x, a.end.y - 58), 18, Kit.MIST, null, w - 320.0)
 	first = btn(FbText.s("setup.start"), Vector2(a.end.x - 300, a.end.y - 78), func() -> void: SaveGame.store(); main.start_match({"sport": "football", "kind": "duel", "home": [L.me], "away": [rival], "level": int(SaveGame.data.settings.level), "pitch": _pitch(), "time": FbCareer.TIME, "target": FbCareer.TARGET}), Vector2(300, 76), "", Kit.TEAL); first.fsize = 32
 
-# ---- called out: five crews and six situations (CR-083) ----
+# ---- called out: five crews, and matches taken over half way (CR-083) ----
 var call_id := "quick"
 var call_step := -1                         # of a situation; -1: the next one to be done
 func _s_fb_called() -> void:
 	if not FbCalled.open(call_id): call_id = "quick"                # first of all: what is marked and what is described are the same one
 	var L: Dictionary = SaveGame.data.last; var a := area(); head(FbText.s("hub.called")); _who_view(L.me); var x := a.position.x + 390; var y := a.position.y + 78; var w := minf(a.end.x - x - 10.0, 820.0); var crews := FbCalled.is_crew(call_id)
 	_choose(L.me, Vector2(x, y), w, 7, func(id: String) -> void: L.me = id; go("fb_called")); y += 64
-	for k in 2: var t := btn(FbText.s(["ca.crews", "ca.sits"][k]), Vector2(x + k * w / 2.0, y), func() -> void: call_id = [FbCalled.CREWS, FbCalled.SITS][k][0].id; call_step = -1; go("fb_called"), Vector2(w / 2.0 - 8, 48)); t.on = crews == (k == 0); t.fsize = 23
+	for k in 2: var t := btn(FbText.s(["ca.crews", "ca.sits"][k]), Vector2(x + k * w / 2.0, y), func() -> void: call_id = [FbCalled.CREWS, FbCalled.sits()][k][0].id; call_step = -1; go("fb_called"), Vector2(w / 2.0 - 8, 48)); t.on = crews == (k == 0); t.fsize = 23
 	y += 58; var i := 0
-	for d: Dictionary in FbCalled.CREWS if crews else FbCalled.SITS:
+	for d: Dictionary in FbCalled.CREWS if crews else FbCalled.sits():
 		var ok := FbCalled.open(d.id); var b := btn(FbText.s("ca." + d.id) + "  " + star_text(FbCalled.stars(d.id)), Vector2(x + (i % 2) * w / 2.0, y + (i / 2) * 76), func() -> void: call_id = d.id; call_step = -1; go("fb_called"), Vector2(w / 2.0 - 8, 70), (Places.title(d.pitch) + Tx.s("gap") + Tx.s("level." + str(d.lv)) if ok else FbText.s("ca.locked")) if crews else ""); b.fsize = 22; b.left = true
 		b.disabled = not ok; b.focus_mode = FOCUS_ALL if ok else FOCUS_NONE; b.on = d.id == call_id; i += 1
 	y += 236
