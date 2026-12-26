@@ -54,6 +54,12 @@ func _go() -> void:
 	for n_: int in [1, 2, 3]:
 		L.mode = n_; main.screens.go("setup"); await frames(4); t_ = mr.call(); ok((t_ == null) == (n_ == 1) and (t_ == null or t_.most == n_ - 1 and not "bao" in t_.ids), "with a player of one's own, %d against %d" % [n_, n_])
 		for w: Array in [[], ["mika"], ["mika", "rocco"], ["bao", "mika"]]: L.mates = w; u = main.screens.lineup(); ok(u.home.size() == n_ and u.away.size() == n_ and u.home[0] == "me" and six_of(u) == 2 * n_ and (w.is_empty() or not "bao" in u.home + u.away), "%d against %d with %s" % [n_, n_, w], str(u))
+	# and in football, kept apart from basketball
+	main.screens.go("fb_setup"); await frames(4); t_ = mr.call(); ok(t_ != null and t_.ids.size() == 5 and not "bao" in t_.ids and FbCareer.d().mates == [], "the football page has them too, nobody chosen yet"); L.mates = ["mika"]
+	await tap(t_, 1.5 / 5.0); ok(FbCareer.d().mates == [t_.ids[1]] and L.mates == ["mika"], "football keeps its own choice", "%s %s" % [FbCareer.d().mates, L.mates]); fair = true
+	for i in 30: u = main.screens.crew(); fair = fair and u.home.size() == 3 and u.home.slice(0, 2) == ["me", t_.ids[1]] and u.away.size() == 3 and six_of(u) == 6 and not "bao" in u.home + u.away
+	ok(fair, "one is chosen, the third is anybody, nobody plays twice", str(u)); var old := FbCareer.d().duplicate(true); old.erase("mates"); ok(FbCareer.mend(old, ["lok"]).mates == [], "an older save has nobody chosen")
+	old.mates = ["zzz", 4, "mika", "mika", "bao", "lok"]; ok(FbCareer.mend(old, ["lok"]).mates == ["mika", "bao"], "a damaged choice is repaired", str(FbCareer.mend(old, ["lok"]).mates)); FbCareer.d().mates = []
 	SaveGame.data.mine = SaveGame.DEFAULTS.mine.duplicate(true); L.me = "lok"; L.mode = 3; L.mates = []
 	main.screens.go("fb_setup"); await frames(4); await tap(opt.call(Tx.s("minutes", [FbScreens.TIMES[0] / 60])), 0.95); ok(int(FbCareer.d().setup.time) == FbScreens.TIMES.size() - 1, "football: the longest match", str(FbCareer.d().setup))
 	Kit.spy = []; main.screens.go("fb_setup"); await frames(4); var fb_said := str(Kit.spy); Kit.spy = null; var rd: Dictionary = FbCareer.rated(L.me).fb; ok(FbCareer.GROW.all(func(g: String) -> bool: return FbText.s("grow." + g) in fb_said and str(int(rd[g])) in fb_said), "and what he can do in football")

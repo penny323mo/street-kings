@@ -120,8 +120,7 @@ func _s_setup() -> void:
 	place_card(Stage.COURTS.keys(), L.court, Vector2(x, fy), Vector2(262, 158), func(c: String) -> void: L.court = c, func(c: String) -> String: return Tx.s("court." + c), "" if shut.is_empty() else Tx.s("court.next", [Career.COURT_NEED[shut[0]], Tx.s("court." + shut[0])]), shut)
 	var nw := 88.0 if Tx.en() else 62.0; choose(Tx.s("tactic.off"), x + 270, fy, Tx.row("off.", range(3)), int(L.off), func(k: int) -> void: L.off = k, 250, nw)
 	if L.mode > 1:
-		var twin := twin_of(L.me); var rest: Array = Roster.LIST.map(func(c: Dictionary) -> String: return c.id).filter(func(c: String) -> bool: return c != twin)
-		var row := MateRow.of(rest, L.mates, L.mode - 1, three, func(k: Array) -> void: main.sound.play("ui_ok", 0.6); L.mates = k); add(row, Vector2(rx, ry + 62) if three else Vector2(x + 270, fy + 108)); row.size = Vector2(rw, 106) if three else Vector2(250, 50)
+		var row := MateRow.of(others(L.me), L.mates, L.mode - 1, three, func(k: Array) -> void: main.sound.play("ui_ok", 0.6); L.mates = k); add(row, Vector2(rx, ry + 62) if three else Vector2(x + 270, fy + 108)); row.size = Vector2(rw, 106) if three else Vector2(250, 50)
 	choose(Tx.s("tactic.def"), x + 270, fy + 54, Tx.row("def.", range(3)), int(L.def), func(k: int) -> void: L.def = k, 250, nw)
 	btn(Tx.s("setup.start"), Vector2(a.end.x - 300, a.end.y - 78), quick, Vector2(300, 76), "", Kit.TEAL).fsize = 32
 
@@ -157,12 +156,13 @@ func b_set(st: Dictionary, opts: Array) -> void: st.b.label = opts[st.i] + Tx.s(
 static func _house(h: String) -> String: return h if h != "" else "std"
 ## Who plays in the quick match: the team-mates that were chosen, whoever is missing from the balanced line-up, and against them those who are left.
 func lineup() -> Dictionary:
-	var L: Dictionary = SaveGame.data.last; var t := mates_for(L.me, L.mode); var n := int(L.mode); var twin := twin_of(L.me); var got: Array = L.mates.filter(func(m: String) -> bool: return m != L.me and m != twin).slice(0, n - 1)
+	var L: Dictionary = SaveGame.data.last; var t := mates_for(L.me, L.mode); var n := int(L.mode); var all := others(L.me); var got: Array = L.mates.filter(func(m: String) -> bool: return m in all).slice(0, n - 1)
 	if got.is_empty(): return t
-	var all: Array = Roster.LIST.map(func(c: Dictionary) -> String: return c.id).filter(func(i: String) -> bool: return i != twin); all.shuffle(); var home: Array = [L.me] + got
+	all.shuffle(); var home: Array = [L.me] + got
 	for m: String in t.home.slice(1) + all: if home.size() < n and not m in home: home.append(m)
 	return {"home": home, "away": all.filter(func(i: String) -> bool: return not i in home).slice(0, n)}
-## Whoever the own player is made from, or he himself.
+## Everybody who can play with or against him: not himself, nor the one the own player is made from.
+static func others(me: String) -> Array: var twin := twin_of(me); return Roster.LIST.map(func(c: Dictionary) -> String: return c.id).filter(func(c: String) -> bool: return c != twin)
 static func twin_of(me: String) -> String: return MyPlayer.look() if me == MyPlayer.ID else me
 func quick() -> void:
 	var L: Dictionary = SaveGame.data.last; var t := lineup(); var home: Array = t.home; var away: Array = t.away
