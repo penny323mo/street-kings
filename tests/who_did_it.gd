@@ -2,7 +2,7 @@ extends SceneTree
 ## CR-130: who did it, seen at a glance when it happens.
 ##   godot --headless --path game -s ../tests/who_did_it.gd
 ##   R1 football: the plate of the replays with how the goal was scored, his name and who helped     R2 basketball: his face before a block and a man sent to the floor; with a basket the close-up shows him, and once is enough
-##   R3 the other side is grey     R4 inside the safe area, in football no further than 36 % of the width     R5 the faces are taken before the match     R6 gone when the match goes on
+##   R3 the other side is grey     R4 inside the safe area, in football no further than 36 % of the width     R5 the faces are taken before the match     R6 gone when the match goes on     R7 the close-up card is no wider than 23 % of the screen
 var bad := 0
 var n := 0
 var main: Main
@@ -17,6 +17,7 @@ func _go() -> void:
 	SaveGame.path = "user://test_who_did_it.json"; SaveGame.data = SaveGame.DEFAULTS.duplicate(true); SaveGame.data.flags.tutorial = true; Versus.off = true
 	main = Main.new(); root.add_child(main); await frames(6)
 	await _football(); await _basketball()
+	for sh: Array in SHAPES: var z := Vector2(sh[0]); ok(Hud.close_h(z) * 1.12 <= z.x * 0.23 and Hud.close_h(z) >= 240.0, "R7 the close-up card leaves the board free and stays large enough", str(z, " ", Hud.close_h(z)))
 	print("who_did_it: %d checks, %d failed" % [n, bad]); quit(1 if bad else 0)
 func _faces(ps: Array, what: String) -> void:
 	for i in 12: await process_frame
