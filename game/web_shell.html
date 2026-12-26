@@ -8,12 +8,17 @@
 <style>
 html,body{margin:0;height:100%;overflow:hidden;background:#141a2a;color:#f2efe6;font-family:-apple-system,"PingFang TC","Noto Sans TC",sans-serif;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;overscroll-behavior:none}
 #canvas{display:block;position:absolute;inset:0;outline:none}
-#cover{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;background:#141a2a;gap:18px;text-align:center;padding:24px}
-#cover b{font-size:44px;font-style:italic;font-weight:900;letter-spacing:.02em}#cover b i{color:#f27a1a}
-#bar{width:min(420px,70vw);height:10px;background:#ffffff22;transform:skewX(-14deg)}#bar i{display:block;height:100%;width:0;background:#f27a1a;transition:width .2s}
-#num{width:min(420px,70vw);display:flex;justify-content:space-between;align-items:baseline;font-variant-numeric:tabular-nums;margin-top:-6px}#pct{font-size:26px;font-weight:800;color:#f27a1a}#sum{font-size:17px;font-weight:600}
+#cover{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;background:#141a2a;gap:min(18px,3.4vh);text-align:center;padding:24px;overflow:hidden}
+#cover>*{position:relative;z-index:1;left:-1.8vw}#cover>.side,#cover>img{left:auto}
+/* CR-087 FS-02: both sports, there after 50 KB. Two bands in the colours of the two halves, a figure of the game on each */
+#cover .side{position:absolute;top:-2vh;bottom:-2vh;width:27vw;z-index:0;transform:skewX(-16deg)}#cover .side.a{left:-1vw;background:#f27a1a;box-shadow:10px 0 0 #141a2a,16px 0 0 #f27a1a99,24px 0 0 #141a2a,27px 0 0 #f27a1a55}#cover .side.b{right:-1vw;background:#1fb5a6;box-shadow:-10px 0 0 #141a2a,-16px 0 0 #1fb5a699,-24px 0 0 #141a2a,-27px 0 0 #1fb5a655}
+#cover img{position:absolute;z-index:1;pointer-events:none;height:min(94vh,56vw);opacity:0;transition:opacity .35s,transform .5s cubic-bezier(.2,.9,.3,1.1)}#cover img.a{left:12.5vw;bottom:2vh;transform:translate(calc(-50% - 40px),30px)}#cover img.b{left:86.5vw;bottom:-3vh;height:min(80vh,44vw);transform:translate(calc(-50% + 40px),0)}#cover img.a.in,#cover img.b.in{opacity:1;transform:translate(-50%,0)}
+#tip{min-height:3.2em;width:min(360px,33vw);font-size:15px;line-height:1.55;transition:opacity .3s}#tip b{font-size:13px;font-style:normal;font-weight:800;letter-spacing:.06em;color:#141a2a;background:#f7c23c;padding:2px 9px;margin-right:.5em;display:inline-block;transform:skewX(-12deg)}
+#cover>b{font-size:min(52px,4.7vw);font-style:italic;font-weight:900;letter-spacing:.02em;white-space:nowrap}#cover>b i{color:#f27a1a}
+#bar{width:min(360px,33vw);height:10px;background:#ffffff22;transform:skewX(-14deg)}#bar i{display:block;height:100%;width:0;background:#f27a1a;transition:width .2s}
+#num{width:min(360px,33vw);display:flex;justify-content:space-between;align-items:baseline;font-variant-numeric:tabular-nums;margin-top:-6px}#pct{font-size:26px;font-weight:800;color:#f27a1a}#sum{font-size:17px;font-weight:600}
 #ver{position:fixed;left:0;right:0;bottom:max(14px,env(safe-area-inset-bottom));font-size:13px;opacity:.6;font-variant-numeric:tabular-nums}
-#msg{font-size:15px;opacity:.85;max-width:34em;line-height:1.6}
+#msg{font-size:15px;opacity:.85;max-width:min(34em,33vw);line-height:1.6}
 #again{display:none;font:inherit;font-weight:700;color:#141a2a;background:#f27a1a;border:0;padding:12px 28px;touch-action:manipulation}
 #turn{display:none;position:fixed;inset:0;background:#141a2af2;align-items:center;justify-content:center;font-size:22px;z-index:9}
 @media (orientation:portrait) and (max-width:700px){#turn{display:flex}}
@@ -22,7 +27,7 @@ $GODOT_HEAD_INCLUDE
 </head>
 <body>
 <canvas id="canvas" tabindex="0">瀏覽器不支援 canvas。</canvas>
-<div id="cover"><b>STREET <i>KINGS</i></b><div id="bar"><i></i></div><div id="num"><span id="pct">0%</span><span id="sum"></span></div><div id="msg">連線中…</div><button id="again">重新載入</button><div id="ver"></div></div>
+<div id="cover"><div class="side a"></div><div class="side b"></div><img class="a" src="cover_dunk.webp" alt=""><img class="b" src="cover_shot.webp" alt=""><b>STREET <i>KINGS</i></b><div id="bar"><i></i></div><div id="num"><span id="pct">0%</span><span id="sum"></span></div><div id="msg">連線中…</div><button id="again">重新載入</button><div id="tip"></div><div id="ver"></div></div>
 <div id="turn">請將手機打橫</div>
 <script>
 const CONFIG = $GODOT_CONFIG;
@@ -111,7 +116,7 @@ async function verify() {
   let m; for (let i = 0; ; i++) try { m = JSON.parse(new TextDecoder().decode(await take('manifest.json'))); break; } catch (e) { if (i > (e.wrong ? 1 : 30)) throw new Error('manifest'); await pause(Math.min(400 * 2 ** i, 6000)); }
   if (!(await sha(new TextEncoder().encode(m.files.map(f => f.path + '\t' + f.size + '\t' + f.sha256 + '\n').join('')))).startsWith(dir[1])) throw new Error('manifest');
   const packed = 'DecompressionStream' in window && m.files.some(f => f.path === 'parts.json'), heavy = /\.(wasm|pck)$/; let idx = null;
-  await lanes(m.files.filter(f => !/\.(png|part|html)$/.test(f.path) && !heavy.test(f.path)).map(f => async () => { const b = await sure(f.path, f.size, f.sha256); if (f.path === 'parts.json') idx = JSON.parse(new TextDecoder().decode(b)); }));
+  await lanes(m.files.filter(f => !/\.(png|webp|part|html)$/.test(f.path) && !heavy.test(f.path)).map(f => async () => { const b = await sure(f.path, f.size, f.sha256); if (f.path === 'parts.json') idx = JSON.parse(new TextDecoder().decode(b)); }));
   if (packed) await big(idx);
   else { const l = m.files.filter(f => /^index\.(wasm|pck)$/.test(f.path)); rest = Object.fromEntries(m.files.filter(f => heavy.test(f.path) && !l.includes(f)).map(f => [f.path, { size: f.size, sha256: f.sha256 }])); got = 0; all = l.reduce((a, f) => a + f.size, 0); const clock = setInterval(tell, 250); try { for (const f of l) ready.set(f.path, (await sure(f.path, f.size, f.sha256)).buffer); } finally { clearInterval(clock); } }          // Safari before 16.4
   window.__digest = dir[1]; const js = m.files.find(f => f.path === 'index.js'); if (!js) throw new Error('index.js');
@@ -123,6 +128,11 @@ document.addEventListener('contextmenu', e => e.preventDefault());
 for (const k of ['keyup', 'touchend', 'touchcancel']) window.addEventListener(k, e => { window.__rel = e.timeStamp; }, { capture: true, passive: true });   // the real moment of a release, for shot timing
  document.addEventListener('gesturestart', e => e.preventDefault());
 for (const [t, k] of [[document, 'visibilitychange'], [window, 'blur'], [window, 'pagehide']]) t.addEventListener(k, () => { if (k !== 'visibilitychange' || document.hidden) if (window.__onhide) window.__onhide(); });   // the game pauses when it cannot be seen
+// While it loads: the figures come in, and one hint after another, the same words as in the game's own help.
+for (const i of document.querySelectorAll('#cover img')) { const f = () => i.classList.add('in'); if (i.complete && i.naturalWidth) f(); else { i.onload = f; i.onerror = () => i.remove(); } }
+const TIPS = [['籃球', '按住投籃儲力，到金色位放手最準。', 'HOOPS', 'Hold SHOOT and let go on gold.'], ['足球', '按住射門蓄力，放手起腳；蓄力時向下掃是假射。', 'FOOTBALL', 'Hold SHOOT for power; swipe down to fake it.'], ['籃球', '衝刺加投籃：入樽。向後加投籃：後撤步。', 'HOOPS', 'SPRINT + SHOOT: dunk. Back + SHOOT: step-back.'], ['認人', '彩色的是自己隊，灰色的是對手。', 'SIDES', 'Your side is in colour, the other side is grey.'], ['足球', '傳球向上掃是高球，向下掃是直線。', 'FOOTBALL', 'Swipe PASS up to loft it, down for a through ball.'], ['籃球', '隊友切入籃下時傳球：空中接力。', 'HOOPS', 'PASS to a cutting team-mate: alley-oop.'], ['籃球', '按住防守、放開推桿：自動貼住你的對手。', 'HOOPS', 'Hold GUARD and let go of the stick: you stay with your man.']];
+let tipAt = Math.floor(Math.random() * TIPS.length); const tipEl = document.getElementById('tip'), tip = () => { const q = TIPS[tipAt++ % TIPS.length], b = document.createElement('b'); b.textContent = T(q[0], q[2]); tipEl.style.opacity = 0; setTimeout(() => { tipEl.replaceChildren(b, T(q[1], q[3])); tipEl.style.opacity = 1; }, tipEl.firstChild ? 300 : 0); };
+tip(); const tips = setInterval(() => { if (window.__started || window.__failed) { clearInterval(tips); if (window.__failed) tipEl.textContent = ''; } else tip(); }, 6000);
 document.getElementById('turn').textContent = T('請將手機打橫', 'Please turn your phone sideways'); msg.textContent = T('連線中…', 'Connecting…'); document.getElementById('ver').textContent = T('版本 ', 'Version ') + '__VERSION__' + (/\/b\/([0-9a-f]{8})/.exec(location.pathname) || ['', ''])[1].replace(/^/, '　'); document.documentElement.lang = zh ? 'zh-Hant' : 'en';
 (async () => {
   try { await script(await verify()); } catch (e) { return fail(T('遊戲檔案不完整（' + e.message + '）。已下載的部分會保留，請重新載入。', 'Some game files are incomplete (' + e.message + '). What was fetched is kept; please reload.')); }
