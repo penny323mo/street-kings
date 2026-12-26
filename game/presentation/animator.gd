@@ -210,7 +210,7 @@ func update(m: MatchSim, p: PlayerSim, pos: Vector3, face: float, ball: Vector3,
 		hips += off_hips * w
 	for i in NB: last[i] = pose[i]
 	last_hips = hips
-	_weigh(m, p, face, dt, has); _body(m, p, pos, face, ball, dt, has)
+	_weigh(m, p, face, dt - weighed, has); weighed = 0.0; _body(m, p, pos, face, ball, dt, has)
 	face_now = face; _fk(pos, face)
 	fdt = dt; stretch *= exp(-dt * (2.0 if has and p.air else 9.0))
 	for i in NB: gp[i] += stretch
@@ -249,6 +249,9 @@ var sink := 0.0                             # how far the knees give after a lan
 var sink_v := 0.0
 var flew := false
 var taking := false                         # a pass is on its way to him or has just come
+## His weight alone, in a picture in which the rest of him is not worked out: a knock lasts one tick, and spread over two pictures it would throw him twice as far.
+var weighed := 0.0                          # s that are done already when he is worked out again
+func weigh_only(m: MatchSim, p: PlayerSim, face: float, dt: float) -> void: _weigh(m, p, face, dt, m.owner == p.id); weighed += dt
 func _weigh(m: MatchSim, p: PlayerSim, face: float, dt: float, has: bool) -> void:
 	if m.tick != acc_t:
 		var n := m.tick - acc_t; acc = (p.vel - acc_v) / (n * Court.TICK) if acc_t >= 0 and n > 0 and n < 9 else Vector2.ZERO; acc_v = p.vel; acc_t = m.tick
@@ -966,10 +969,12 @@ func _put(a: Array, b: Array = [], w := 0.0, at := Vector3.INF) -> void:
 		model.position = a[0]; model.rotation.y = a[1]; sk.set_bone_pose_position(0, a[2]); for i in BONES: sk.set_bone_pose_rotation(i, qa[i])
 	else:
 		var qb: Array[Quaternion] = b[3]; model.position = at if at != Vector3.INF else (a[0] as Vector3).lerp(b[0], w); model.rotation.y = lerp_angle(a[1], b[1], w); sk.set_bone_pose_position(0, (a[2] as Vector3).lerp(b[2], w))
-		var q: Array[Quaternion] = []; for i in BONES: q.append(qa[i].slerp(qb[i], w)); sk.set_bone_pose_rotation(i, q[i])
+		for i in BONES: sk.set_bone_pose_rotation(i, qa[i].slerp(qb[i], w))
 		for k in 2:
-			if a[5][k] != b[5][k] or still_feet: _foot_between(k, a, b, w); for i in 3: var l := (13 if k == 0 else 16) + i; q[l] = sk.get_bone_pose_rotation(l)
-		if at != Vector3.INF: drawn_for = [model.rotation.y, q, sk.get_bone_pose_position(0)]
+			if a[5][k] != b[5][k] or still_feet: _foot_between(k, a, b, w)
+		if at != Vector3.INF and not still_feet:          # only football has a tape
+			var q: Array[Quaternion] = []; for i in BONES: q.append(sk.get_bone_pose_rotation(i))
+			drawn_for = [model.rotation.y, q, sk.get_bone_pose_position(0)]
 	if still_feet: for k in 2: foot_rel[k] = (a[4][k] as Vector3) - (a[0] as Vector3) if b.is_empty() else feet_to[k] - model.position
 	late_by = model.position - worked_at
 ## A joint where it is drawn.

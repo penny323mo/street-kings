@@ -142,7 +142,10 @@ func _process(dt: float) -> void:
 	for i in chars.size():
 		var p := sim.players[i]; var at := run.pos_of(i, a); var f := run.face_of(i, a); var an := anims[i]
 		chars[i].position = at; chars[i].rotation.y = f
-		if calm[i] or an.behind > 0.0 or an.newer.size(): an.late(at, p.air, dt, calm[i], due[i], func(d: float) -> void: an.update(sim, p, at, f, bp, a, d)); at = chars[i].position          # the ring is under him where he is drawn
+		if calm[i] or an.behind > 0.0 or an.newer.size():
+			an.late(at, p.air, dt, calm[i], due[i], func(d: float) -> void: an.update(sim, p, at, f, bp, a, d))
+			if an.skipped: an.weigh_only(sim, p, f, dt)
+			at = chars[i].position          # the ring is under him where he is drawn
 		else: an.update(sim, p, at, f, bp, a, dt)
 		rings[i].position = Vector3(at.x, 0.012, at.z); rings[i].scale = Vector3.ONE * clampf(1.0 - at.y * 0.45, 0.4, 1.0)
 	Animator.make_room(anims, sim.players, dt)
