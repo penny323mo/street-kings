@@ -33,7 +33,7 @@ func _s_stage() -> void:
 	lab(Tx.s("road.stars", [Career.goal_text(i), Career.CLEAR_WIN]), Vector2(x, y + 38), 22, Kit.GOLD)
 	lab(Tx.s("road.foes", [Career.names(s.away)]), Vector2(x, y + 76), 22); add(FaceRow.of(s.away, true, 92.0), Vector2(x + 4, y + 114)); y += 112; lab(Tx.s("road.pick"), Vector2(x, y + 132), 20)
 	var fr := _free(s.away)
-	for k in fr.size(): var c := Roster.by_id(fr[k]); var b := btn(Roster.title(c.id), Vector2(x + (k % 3) * 266, y + 168 + (k / 3) * 82), func() -> void: who = c.id; go("stage", i), Vector2(258, 72), Roster.tag(c.id)); b.face = c.id; b.on = c.id == who; b.fsize = 22; if b.on: first = b
+	for k in fr.size(): var c := Roster.by_id(fr[k]); var b := btn(Roster.title(c.id), Vector2(x + (k % 3) * 274, y + 168 + (k / 3) * 82), func() -> void: who = c.id; go("stage", i), Vector2(266, 72), Roster.tag(c.id)); b.face = c.id; b.on = c.id == who; b.fsize = 22; if b.on: first = b
 	char_view = CharView.new(Vector2(360, 520)); add(char_view, Vector2(a.end.x - 380, a.position.y + 60)); char_view.size = Vector2(360, 520); char_view.show_char(who)
 	var go_ := btn(Tx.s("road.go"), Vector2(a.end.x - 320, a.end.y - 76), func() -> void: play_stage(i), Vector2(310, 74), "", Kit.TEAL); go_.fsize = 32
 func _free(away: Array) -> Array: return people().map(func(c: Dictionary) -> String: return c.id).filter(func(c: String) -> bool: return not c in away)

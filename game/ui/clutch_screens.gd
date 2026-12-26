@@ -9,7 +9,7 @@ func _s_clutch() -> void:
 	var L: Dictionary = SaveGame.data.last; var a := area(); head(Tx.s("menu.clutch")); var x := a.position.x + 390; var y := a.position.y + 78; var w := minf(a.end.x - x - 10.0, 820.0)
 	char_view = CharView.new(Vector2(360, 560)); add(char_view, Vector2(a.position.x + 6, size.y - 580)); char_view.size = Vector2(360, 560); char_view.show_char(L.me)
 	lab("★ %d/%d" % [Clutch.total(), Clutch.SITS.size() * 3], a.position + Vector2(60.0 + Kit.width(Tx.s("menu.clutch"), 40, Kit.bold), 12), 26, Kit.GOLD, Kit.bold)
-	var ppl := people(); var per := maxi(ppl.size(), 6); var cw := w / per
+	var ppl := people(); var cw := row_w(x, w) / maxi(ppl.size(), 6)
 	for i in ppl.size(): var id: String = ppl[i].id; var b := btn(Roster.title(id), Vector2(x + i * cw, y), func() -> void: L.me = id; go("clutch"), Vector2(cw - 6, 52)); b.face = id; b.fsize = 20; b.on = id == L.me
 	y += 68
 	for i in Clutch.SITS.size():

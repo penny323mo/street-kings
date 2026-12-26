@@ -11,7 +11,7 @@ func _go() -> void:
 	var all: Array = Roster.LIST.map(func(c: Dictionary) -> String: return c.id); var n0 := Faces.made; main.screens.go("chars"); await frames(20)
 	ok(buttons().map(func(b: SlantButton) -> String: return b.face) == all, "a face on every button"); ok(Faces.made == n0 + all.size(), "each taken once", "%d" % (Faces.made - n0)); ok(all.all(func(i: String) -> bool: return Faces.of(i) != null and Faces.of(i, true) == null), "without colour is another picture"); await frames(12)
 	n0 = Faces.made
-	for p: String in ["setup", "clutch", "htc", "shoot", "world", "wear", "chars"]: main.screens.go(p); await frames(6); var b := buttons().filter(func(q: SlantButton) -> bool: return not q.them); ok(b.size() == all.size(), "%s: a face on every button" % p, str(b.size())); ok(b.all(func(q: SlantButton) -> bool: return q.room() > 40.0 and q.size.x > q.size.y * 1.44 + 40.0), "%s: and room for the name" % p)
+	for p: String in ["setup", "clutch", "htc", "shoot", "world", "wear", "chars"]: main.screens.go(p); await frames(6); var b := buttons().filter(func(q: SlantButton) -> bool: return not q.them); ok(b.size() == all.size(), "%s: a face on every button" % p, str(b.size())); ok(b.all(func(q: SlantButton) -> bool: return q.faced() and q.room() >= 50.0), "%s: and room for the name" % p)
 	ok(Faces.made == n0, "the same pictures on all of them", "%d more" % (Faces.made - n0))
 	SaveGame.data.wear["lok"] = Wear.of("lok"); SaveGame.data.wear.lok[Wear.SLOTS.keys()[0]] = 1; ok(Faces.of("lok") == null, "other clothes: the old picture is not shown"); await frames(4); ok(Faces.of("lok") != null and Faces.made == n0 + 1, "but a new one, of him alone"); SaveGame.data.wear.erase("lok")
 	# whom one meets

@@ -85,7 +85,7 @@ var call_step := -1                         # of a situation; -1: the next one t
 func _s_fb_called() -> void:
 	if not FbCalled.open(call_id): call_id = "quick"                # first of all: what is marked and what is described are the same one
 	var L: Dictionary = SaveGame.data.last; var a := area(); head(FbText.s("hub.called")); _who_view(L.me); var x := a.position.x + 390; var y := a.position.y + 78; var w := minf(a.end.x - x - 10.0, 820.0); var crews := FbCalled.is_crew(call_id)
-	_choose(L.me, Vector2(x, y), w, maxi(people().size(), 6), func(id: String) -> void: L.me = id; go("fb_called")); y += 64
+	_choose(L.me, Vector2(x, y), row_w(x, w), maxi(people().size(), 6), func(id: String) -> void: L.me = id; go("fb_called")); y += 64
 	for k in 2: var t := btn(FbText.s(["ca.crews", "ca.sits"][k]), Vector2(x + k * w / 2.0, y), func() -> void: call_id = [FbCalled.CREWS, FbCalled.sits()][k][0].id; call_step = -1; go("fb_called"), Vector2(w / 2.0 - 8, 48)); t.on = crews == (k == 0); t.fsize = 23
 	y += 58; var i := 0
 	for d: Dictionary in FbCalled.CREWS if crews else FbCalled.sits():
@@ -111,7 +111,7 @@ func _drill_done(r: Dictionary) -> void:
 # ---- growth, feats, records ----
 func _s_fb_chars() -> void:
 	head(FbText.s("hub.chars")); var L: Dictionary = SaveGame.data.last; var a := area(); if who == "": who = L.me
-	var d := FbCareer.rated(who); var s := FbCareer.sheet(who); var x := a.position.x + 350; var y := a.position.y + 78; _who_view(who, 330.0); y += _choose(who, Vector2(x, y), minf(a.end.x - x, 820.0), 7, func(id: String) -> void: who = id; fb_sel = -1; go("fb_chars"))
+	var d := FbCareer.rated(who); var s := FbCareer.sheet(who); var x := a.position.x + 350; var y := a.position.y + 78; _who_view(who, 330.0); y += _choose(who, Vector2(x, y), row_w(x, minf(a.end.x - x, 820.0)), maxi(people().size(), 6), func(id: String) -> void: who = id; fb_sel = -1; go("fb_chars"))
 	lab(Tx.s("gap").join([Roster.title(who), FbText.s("role." + d.fb.role)]), Vector2(x, y + 4), 25, Kit.GOLD, Kit.bold); lab(Tx.s("chars.points", [s.points, s.earned, FbCareer.GROW_TOTAL]), Vector2(x, y + 40), 20); y += 82
 	for i in FbCareer.GROW.size():
 		var g: String = FbCareer.GROW[i]; var up := int(s.up.get(g, 0)); var b := btn("%s %d" % [FbText.s("grow." + g), d.fb[g]], Vector2(x + (i % 3) * 272, y + (i / 3) * 66), _fb_train.bind(i, g), Vector2(264, 58), Tx.s("plus", [up]) if up > 0 else "", Kit.TEAL if up > 0 else Kit.INK); b.fsize = 21

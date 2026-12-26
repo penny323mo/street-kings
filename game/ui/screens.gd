@@ -77,6 +77,8 @@ func _input(e: InputEvent) -> void:
 
 # ---------------------------------------------------------------- screens
 func _s_title() -> void: title_t = 0.0
+## A row with everybody in it may be wider than the rest of its page: seven need more than six.
+func row_w(x: float, w: float) -> float: return maxf(w, minf(area().end.x - x - 10.0, 137.0 * people().size()))
 func people() -> Array: return Roster.LIST + ([MyPlayer.data()] if MyPlayer.made() else [])      # everyone the player can control
 func mates_for(me: String, n: int) -> Dictionary:           # balanced default line-ups by size
 	var who_ := me; if me == MyPlayer.ID: me = MyPlayer.look()
@@ -94,7 +96,7 @@ func _s_setup() -> void:
 	var L: Dictionary = SaveGame.data.last; var a := area(); head(Tx.s("menu.quick")); var d := Roster.by_id(L.me)
 	char_view = CharView.new(Vector2(360, 560)); add(char_view, Vector2(a.position.x + 6, size.y - 580)); char_view.size = Vector2(360, 560); char_view.show_char(L.me)
 	var x := a.position.x + 370
-	var ppl := people(); var cols := 3 if ppl.size() < 7 else 4; var cw := 516.0 / cols
+	var ppl := people(); var cols := 3 if ppl.size() < 7 else 4; var cw := (516.0 if cols == 3 else clampf(a.end.x - 324.0 - x, 516.0, 688.0)) / cols
 	for i in ppl.size():
 		var c: Dictionary = ppl[i]; var b := btn(Roster.title(c.id), Vector2(x + (i % cols) * cw, a.position.y + 74 + (i / cols) * 66), func() -> void: L.me = c.id; go("setup"), Vector2(cw - 6, 58), c.pos + " " + Tx.s("meters", ["%.2f" % c.height])); b.fsize = 21; b.face = c.id; b.on = c.id == L.me; if b.on: first = b
 	var y := a.position.y + 220; lab(Roster.title(d.id) + Tx.s("gap") + "#%d" % d.num, Vector2(x, y), 30, Kit.GOLD, Kit.bold); lab(Roster.tag(d.id), Vector2(x, y + 42), 19)
