@@ -369,7 +369,7 @@ func _draw_sheet() -> void:
 # ---------------------------------------------------------------- overlay and input
 func _overlay() -> void:
 	add_child(ui); ui.layer = 1; over.mouse_filter = Control.MOUSE_FILTER_IGNORE; ui.add_child(over); ui.add_child(touch); touch.owner_input = input; touch.solo = true; touch.visible = false; ui.add_child(pad)
-	var S: Dictionary = SaveGame.data.settings; touch.size_k = S.touch_size; touch.alpha = S.touch_alpha; touch.flip = S.flip; pad.alpha = S.touch_alpha; pad.flip = S.flip
+	var S: Dictionary = SaveGame.data.settings; touch.size_k = S.touch_size; touch.alpha = S.touch_alpha; touch.flip = S.flip; pad.size_k = S.touch_size; pad.alpha = S.touch_alpha; pad.flip = S.flip
 	pad.pressed.connect(act); pad.turned.connect(view.turn); over.draw.connect(_draw_over); get_viewport().size_changed.connect(_fit); _fit()
 func _fit() -> void:
 	over.size = get_viewport().get_visible_rect().size; for c in over.get_children(): c.queue_free()
@@ -406,7 +406,7 @@ func _marks() -> void:
 func _process(dt: float) -> void:
 	if view == null: return
 	dt = minf(dt, 0.1); clock += dt; hint_t += dt; fade = maxf(fade - dt * 3.0, 0.0); pad.modulate.a = 1.0 - fade; _call_step(dt); _crew_step(dt); scene.step(dt, me().pos, me().vel.length(), street); for l: Array in lods: _light(l[0], l[1], l[2]); var p := view.chars[0].position; var ball := run.sim.ball.pos; view.walker().plays = with_ball; view.walker().eye = Vector3.INF if with_ball else _other_eyes() if talking != "" else ball if ball.distance_to(p) < 5.0 else _other_eyes() if _crew_far() < 5.0 else p + Vector3(sin(me().face), 0, cos(me().face)) * 6.0 + Vector3(0, 1.6, 0)
-	var n := near(); pad.word = n.get("word", ""); pad.icon = n.get("icon", ""); pad.thumbs = device == "touch"; pad.key = ({"keys": "F" if with_ball else "Space", "pad": "↓" if with_ball else "A"} as Dictionary).get(device, ""); touch.visible = with_ball and device == "touch"
+	var n := near(); pad.word = n.get("word", ""); pad.icon = n.get("icon", ""); pad.thumbs = device == "touch"; pad.key = ({"keys": "F" if with_ball else "Space", "pad": "↓" if with_ball else "A"} as Dictionary).get(device, ""); touch.visible = with_ball and device == "touch"; touch.fetch = going and run.sim.owner < 0
 	var j := Vector2(Input.get_joy_axis(0, JOY_AXIS_RIGHT_X), Input.get_joy_axis(0, JOY_AXIS_RIGHT_Y)); var t := Vector2(float(_key(KEY_E)) - float(_key(KEY_Q)), 0.0); if j.length() > 0.2 and not with_ball: t += j * Vector2(1.0, 0.6)
 	if t != Vector2.ZERO: view.turn(t * dt * 2.6)
 	pad.visible = sheet == null; over.queue_redraw(); if sheet != null: sheet.queue_redraw()

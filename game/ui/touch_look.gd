@@ -19,12 +19,17 @@ func lit(k: String) -> float: return glow.get(k, 0.0)
 
 ## u: a hundredth of the height of the screen. veil: somebody stands behind it. alpha: what the player has chosen in the settings.
 static func button(c: CanvasItem, u: float, at: Vector2, r: float, pic: String, word: String, col: Color, light: float, press: bool, alpha: float, veil := 1.0, foot := false) -> void:
+	r = shell(c, u, at, r, col, light, press, alpha, veil); var a := alpha / 0.55
+	var ink := Color(Kit.MIST, minf(1.0, a) * lerpf(0.55, 1.0, veil)); TouchGlyph.draw(c, pic, at + Vector2(0, -0.17) * r, r * 0.45, ink, col.lerp(Kit.INK, 0.42 * (1.0 - light)), foot)
+	name_(c, word, at, r, ink)
+## The disc and its rim alone; the button of the street puts a picture of its own on it (CR-099). Gives the radius that was drawn.
+static func shell(c: CanvasItem, u: float, at: Vector2, r: float, col: Color, light: float, press: bool, alpha: float, veil := 1.0) -> float:
 	var a := alpha / 0.55; r *= (0.93 if press else 1.0) * (1.0 + 0.05 * light)
 	if light > 0.0: Ink.disc(c, at, r + 1.5 * u, Color(Kit.GOLD, 0.30 * light * veil))
 	Ink.disc(c, at, r, Color(Kit.INK, minf(1.0, 0.52 * a) * veil)); Ink.disc(c, at, r * 0.90, Color(col.lerp(Kit.INK, 0.42 * (1.0 - light)), minf(1.0, (0.48 + 0.46 * maxf(light, float(press))) * a) * veil))
 	Ink.ring(c, at, r, (0.45 + 0.35 * light) * u, Color(Kit.MIST.lerp(Kit.GOLD, maxf(light, float(press))), minf(1.0, 0.85 * a)))
-	var ink := Color(Kit.MIST, minf(1.0, a) * lerpf(0.55, 1.0, veil)); TouchGlyph.draw(c, pic, at + Vector2(0, -0.17) * r, r * 0.45, ink, col.lerp(Kit.INK, 0.42 * (1.0 - light)), foot)
-	Kit.text(c, word, at + Vector2(0, 0.56) * r, maxi(18, int(r * 0.32)), ink, null, 1, 5, Color(Kit.INK, 0.85), r * 1.62)
+	return r
+static func name_(c: CanvasItem, word: String, at: Vector2, r: float, ink: Color) -> void: Kit.text(c, word, at + Vector2(0, 0.56) * r, maxi(18, int(r * 0.32)), ink, null, 1, 5, Color(Kit.INK, 0.85), r * 1.62)
 ## The signature move: a ring that fills with energy, bright when it is ready, and runs down while the move lasts.
 static func ult(c: CanvasItem, u: float, at: Vector2, r: float, word: String, energy: float, left: float, press: bool, call_: bool, alpha: float, veil := 1.0) -> void:
 	var full := energy >= 1.0; var now := left > 0.0; var on := full or now; var beat := 0.5 + 0.5 * sin(Time.get_ticks_msec() * 0.009); var a := alpha / 0.55
