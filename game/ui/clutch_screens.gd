@@ -26,13 +26,6 @@ func _clutch(id: String, step: int) -> void:
 	var court: String = SaveGame.data.last.court; if not Career.court_open(court): court = "macau"
 	clu = id; clu_step = step; SaveGame.store(); main.start_match(Clutch.cfg(id, SaveGame.data.last.me, step, court))
 
-func _result_buttons(r: Dictionary, a: Rect2) -> void:
-	if r.cfg.kind != "clutch": super(r, a); return
-	var id: String = r.cfg.clutch; var step: int = r.cfg.step; var up: bool = r.won and step < 2; var y := a.position.y + 442
-	for i in r.lines.size(): lab(r.lines[i][0], Vector2(a.position.x + 24, y + i * 30), 20, Kit.GOLD, Kit.bold); lab(r.lines[i][1], Vector2(a.position.x + 176, y + i * 30), 19)
-	var bx := a.end.x - 300; var by := a.end.y - 70; first = btn(Tx.s("clutch.next") if up else Tx.s("clutch.again"), Vector2(bx, by), _clutch.bind(id, step + int(up)), Vector2(300, 68), "", Kit.TEAL)
-	btn(Tx.s("clutch.others"), Vector2(bx - 236, by), func() -> void: main.to_menu(); clu = id; go("clutch"), Vector2(226, 68)); btn(Tx.s("main_menu"), Vector2(bx - 472, by), main.to_menu, Vector2(226, 68))
-	if r.rec and not r.rec.marks.is_empty(): btn(Tx.s("clips.title"), Vector2(bx - 708, by), func() -> void: main.play_highlights(r.rec, r, r.cfg.court), Vector2(226, 68))
 func back() -> void:
 	if current == "clutch": main.sound.play("ui_back", 0.6); go("menu"); return
 	super()

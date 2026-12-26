@@ -67,6 +67,10 @@ var mv_c := ""
 var mv_t := 0.0
 var mv_w := 0.0
 
+## He has scored: a gesture of his own while play is dead, over whatever his legs do (CR-087 FS-06). Only drawn; the match knows nothing of it.
+const JOY := 1.7                             # s
+var joy := 0.0
+func rejoice() -> void: joy = JOY
 func _init(m: CharModel) -> void:
 	model = m; ClipLib.ready()
 	for i in m.head.rest.size(): rest.append(Vector3(m.head.rest[i][0], m.head.rest[i][1], m.head.rest[i][2]))
@@ -790,6 +794,10 @@ func _arms(m: MatchSim, p: PlayerSim, pos: Vector3, face: float, ball: Vector3, 
 			w = (0.9 + 0.1 * meet) * (1.0 - 0.75 * far_); c = (pos + fw * 0.42 + rt * 0.13 * sg + Vector3.UP * p.data.height * 0.72).lerp(_front(ball, pos, face), meet); n = (fw * (1.0 - meet) - rt * sg * (0.4 + meet)).normalized(); f = (Vector3.UP + fw * meet).normalized(); fast = 12.0 + 22.0 * meet
 		elif scoop > 0.25 and not has: w = scoop; c = ball if ball.distance_to(gp[a]) < 1.3 else pos + fw * 0.6 + rt * 0.15 * sg + Vector3.UP * 0.35; n = (-rt * sg + Vector3.DOWN * 0.3).normalized(); f = (fw + Vector3.DOWN * 0.5).normalized(); fast = 14.0
 		elif p.calling > 0 and m.offense == p.team and k == 1: free = true; w = 1.0; f = (Vector3.UP + fw * 0.34 + rt * 0.10 * sg).normalized(); c = _above(a, f, hs); n = fw; fast = 11.0
+		elif joy > 0.0 and m.phase != MatchSim.Phase.LIVE and p.act in [Act.NONE, Act.LAND] and k == 1:          # one arm: the other goes on swinging with his legs
+			var beat := sin((JOY - joy) * 13.0); w = smoothstep(0.0, 0.30, joy); fast = 14.0
+			if int(sty.cele) == 1: c = gp[a] + fw * (0.40 + 0.03 * beat) * hs - rt * 0.06 * hs + Vector3.UP * (0.02 + 0.07 * beat) * hs; n = -rt; f = (Vector3.UP + fw * 0.15).normalized(); cr = 1.5          # a fist before the chest
+			else: free = true; f = (Vector3.UP + fw * 0.16 + rt * (0.14 + 0.08 * beat * float(sty.cele == 2))).normalized(); c = _above(a, f, hs); n = fw; cr = 1.5 if sty.cele == 2 else 0.5          # an arm straight up: a hand, quietly, or a fist
 		elif p.act == Act.CELEBRATE and sty.cele > 0:
 			var beat := sin(p.t * 0.21 + k * PI * (1.0 if sty.cele == 1 else 0.0)); w = 1.0; c = pos + fw * 0.18 + rt * 0.26 * sg + Vector3.UP * (p.reach - 0.30 + 0.12 * beat); n = fw; f = Vector3.UP; cr = 1.4
 		if has and m.bstate != MatchSim.B.DRIBBLE and (p.act != Act.SHOT or p.t < 7) and not (p.air and p.act in [Act.LAYUP, Act.DUNK]):          # a ball that is still down at the knee is picked up with the fingers along the arm, not with a folded wrist
@@ -925,6 +933,7 @@ func late(pos: Vector3, air: bool, dt: float, calm: bool, turn_: bool, work: Cal
 	if newer.size() and calm or not calm and not still_feet: behind = move_toward(behind, 1.0 if calm else 0.0, 0.25)
 	drawn_for = []; since_skip += 1; skipped = calm and turn_ and behind >= 1.0 and since_skip > 1 and owed == 0.0
 	if skipped: since_skip = 0; owed = dt; passed = pos; _put(newer); return
+	joy = maxf(0.0, joy - dt)
 	var gap := dt + owed; var left_out := owed > 0.0; owed = 0.0; worked_at = pos; aloft = air; work.call(gap)
 	if still_feet and not calm: behind = _catch_up(dt, gap)
 	if behind <= 0.0 and not calm: older = []; newer = []; late_by = Vector3.ZERO; return
