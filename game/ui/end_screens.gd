@@ -60,3 +60,15 @@ func _s_tutorial_done() -> void:
 	var ch := a.size.y - ph - 24.0; char_view = CharView.new(Vector2(rw, ch * 1.2)); var win := Control.new(); win.clip_contents = true; win.mouse_filter = MOUSE_FILTER_IGNORE; add(win, Vector2(rx, a.position.y)); win.size = Vector2(rw, ch); win.add_child(char_view); char_view.size = Vector2(rw, ch * 1.2); char_view.show_char(me, true)
 	var p := _icon("ball", Tx.s("tut.play"), Vector2(rx, a.end.y - ph - 4.0), quick, Vector2(rw, ph), "", "", Kit.ORANGE); p.big = true; p.fsize = 42; first = p
 	_icon("home", Tx.s("main_menu"), Vector2(x, a.end.y - 64.0), main.to_menu, Vector2(128, 60)).fsize = 18
+## The shooting contest is over: the place, the points, everybody's balls, and once more (CR-114).
+func _s_shoot_end() -> void:
+	var r: Dictionary = ctx; var a := area(); field = r.cfg.field; var won_: bool = r.rank == 1; var rw := clampf(a.size.x * 0.278, 330.0, 400.0); var rx := a.end.x - rw; var ph := 128.0; var x := a.position.x + 16.0; var w := rx - x - 34.0
+	var top := Control.new(); top.mouse_filter = MOUSE_FILTER_IGNORE; add(top, Vector2(x, a.position.y)); var word := Tx.s("shoot.first") if won_ else Tx.s("shoot.place", [r.rank]); var bw := Kit.width(word, 58) + 66.0
+	top.draw.connect(func() -> void:
+		Kit.panel(top, Rect2(6, 6, bw, 78), Color(0, 0, 0, 0.35)); Kit.panel(top, Rect2(0, 0, bw, 78), Kit.GOLD if won_ else Color("5b6478")); Kit.text(top, word, Vector2(bw / 2.0, 39), 58, Kit.INK if won_ else Color.WHITE, null, 1)
+		var pts := Tx.s("shoot.pts", [r.pts]); Kit.text(top, pts, Vector2(bw + 26.0, 39), 50, Color.WHITE, null, 0)
+		if r.new: var nw := Kit.width(Tx.s("shoot.new"), 20) + 34.0; var nx := minf(bw + 44.0 + Kit.width(pts, 50), w - nw); Kit.panel(top, Rect2(nx, 24, nw, 32), Kit.ORANGE, 0.3); Kit.text(top, Tx.s("shoot.new"), Vector2(nx + nw / 2.0, 40), 20, Color.WHITE, null, 1))
+	var h := minf((a.size.y - 100.0 - 88.0) / 4.0 - 12.0, 96.0); board = Control.new(); board.mouse_filter = MOUSE_FILTER_IGNORE; add(board, Vector2(x, a.position.y + 100.0)); board.draw.connect(_rows.bind(board, w, h, 12.0))
+	var ch := a.size.y - ph - 24.0; char_view = CharView.new(Vector2(rw, ch * 1.2)); var win := Control.new(); win.clip_contents = true; win.mouse_filter = MOUSE_FILTER_IGNORE; add(win, Vector2(rx, a.position.y)); win.size = Vector2(rw, ch); win.add_child(char_view); char_view.size = Vector2(rw, ch * 1.2); char_view.show_char(r.cfg.home[0], won_)
+	var p := _icon("rings", Tx.s("shoot.again"), Vector2(rx, a.end.y - ph - 4.0), _begin, Vector2(rw, ph), "", "", Kit.ORANGE); p.big = true; p.fsize = 42; first = p
+	_icon("home", Tx.s("main_menu"), Vector2(x, a.end.y - 64.0), main.to_menu, Vector2(128, 60)).fsize = 18; _icon("man", Tx.s("shoot.others"), Vector2(x + 134.0, a.end.y - 64.0), func() -> void: main.to_menu(); go("shoot"), Vector2(150, 60)).fsize = 18
