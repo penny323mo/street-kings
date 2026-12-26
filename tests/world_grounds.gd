@@ -198,6 +198,23 @@ func _tales() -> void:
 		var mean := func(L: Array) -> float: return L.reduce(func(x: float, y: float) -> float: return x + y, 0.0) / maxf(L.size(), 1.0)
 		for j in T.shirts.size(): var wet: bool = T.shirts[j][3] == 1; var share: float = mean.call(hem.get(j, [])) / maxf(mean.call(top.get(j, [])), 0.01); ok(low.get(j, 9.0) < 1.6 and (share < 0.80 if wet else share > 0.9), "shirt %d: hem at %.2f m, %.2f as light as its shoulders" % [j, low.get(j, 9.0), share])
 		ok(t.drops != null and t.has_node("Drops"), "nothing drips"); go(0.5); var at: float = t.drops.get_shader_parameter("now"); go(0.5); ok(absf(float(t.drops.get_shader_parameter("now")) - at - 0.5) < 0.05, "the drops stand still")
+## Who has a name turns round with steps: a foot turns only while it is off the ground, one after the other, and in the end he looks at whom he talks to.
+func _feet() -> void:
+	await make(Journey.fresh("lok")); var L: Dictionary = e.scene.locals; var slid := 0.0; var both := 0; var wide := 0.0; var off := 0.0; var steps := 0; var twist := 0.0; var n := 0; var late := 0.0
+	for k: String in L:
+		var l: Dictionary = L[k]; if l.sit: continue
+		var shoe := [0, 0, 0]; for q in ((l.node as MeshInstance3D).mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX] as PackedVector3Array): if q.y < 0.10: shoe[0 if q.x > 0.012 else 1 if q.x < -0.012 else 2] += 1          # each foot turns by itself: what lies between the two would be torn
+		ok(shoe[0] > 0 and shoe[1] > 0 and shoe[2] == 0, "%s: his shoes are not to the left and to the right of the middle: %s" % [k, shoe])
+		for turn in 9:
+			var a := rng.randf() * TAU; var who: Vector2 = l.p + Vector2(sin(a), cos(a)) * (1.4 if turn < 8 else 9.0); var goal: float = a if turn < 8 else l.home; n += 1; var done := 0.0
+			for i in 60 * 5:
+				var was: Array = l.feet.duplicate(); var up := [Folk.up(l, 0), Folk.up(l, 1)]; var hop: int = l.hop; Folk.step(l, DT, who, i * DT, false); steps += int(hop < 0 and l.hop >= 0)
+				for f in 2: var d := absf(wrapf(l.feet[f] - was[f], -PI, PI)); if maxf(up[f], Folk.up(l, f)) < 0.004: slid = maxf(slid, d)
+				both += int(Folk.up(l, 0) > 0.0 and Folk.up(l, 1) > 0.0); wide = maxf(wide, absf(wrapf(l.feet[1] - l.feet[0], -PI, PI))); for f in 2: twist = maxf(twist, absf(wrapf(l.feet[f] - l.yaw, -PI, PI)))
+				if absf(wrapf(goal - l.yaw, -PI, PI)) > 0.35: done = i * DT
+			off = maxf(off, absf(wrapf(goal - l.yaw, -PI, PI))); late = maxf(late, done)
+	if n == 0: return
+	ok(slid < 0.02, "a foot turns %.3f rad in a frame while it stands" % slid); ok(both == 0 and steps >= n / 2, "%d frames with both feet off the ground, %d steps for %d turns" % [both, steps, n]); ok(wide < 0.95 and twist < 0.95, "his feet point %.2f rad apart, %.2f away from his body" % [wide, twist]); ok(off < 0.25 and late < 2.8, "he ends %.2f rad beside whom he talks to, after %.1f s" % [off, late])
 ## Is it in the picture, above the card, and does nothing lie before it? Walls, trunks, posts and other people count, wire does not.
 var drawn: TriangleMesh                    # the place as it is drawn, made when it is asked for
 var drawn_of: Explore
@@ -255,7 +272,7 @@ func _all() -> void:
 	for id: String in Street.grounds():
 		if not only.is_empty() and not id in only: continue
 		where = id; ok(Places.has(id) and Places.has_street(id), "the map does not know that one can walk there"); if OS.has_environment("PART"): await call("_" + OS.get_environment("PART")); continue          # one part alone, and SEED for other ways through it, while one works at it
-		await _table(); await _plan(); await _walk(); await _again(); await _ask(); await _talk(); await _tales(); await _once(); await _lens(); await _ball(); print("%s: %d checks, %d failed so far" % [id, good + bad, bad])
+		await _table(); await _plan(); await _walk(); await _again(); await _ask(); await _talk(); await _feet(); await _tales(); await _once(); await _lens(); await _ball(); print("%s: %d checks, %d failed so far" % [id, good + bad, bad])
 	if only.is_empty() or "tapseac" in only: where = "tapseac"; await _lens(); await _talk()          # the rest of Tap Seac has world_street and world_walk
 	where = ""; if only.is_empty() and not OS.has_environment("PART"): ok(covered > 100, "only %d pictures in which anything would have covered him: these ways say nothing about it" % covered)
 	ok(Wx.missing.is_empty(), "no text for %s" % [Wx.missing.keys()]); print("world_grounds: %d checks, %d failed" % [good + bad, bad]); quit(1 if bad else 0)
