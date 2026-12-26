@@ -171,8 +171,11 @@ func _table(c: Control, r: Dictionary) -> void:
 func _s_records() -> void:
 	head(Tx.s("menu.records")); var a := area(); var t: Dictionary = SaveGame.data.totals; var pc := func(m: int, n: int) -> String: return "—" if n == 0 else "%d%%" % roundi(100.0 * m / n)
 	var v := [[Tx.s("rec.games"), t.games], [Tx.s("rec.wins"), t.wins], [Tx.s("rec.rate"), pc.call(t.wins, t.games)], [Tx.s("rec.streak"), t.best_streak], [Tx.s("rec.pts"), t.pts], [Tx.s("rec.best"), t.best_pts], [Tx.s("rec.fg"), pc.call(t.fgm, t.fga)], [Tx.s("rec.tp"), pc.call(t.tpm, t.tpa)], [Tx.s("rec.reb"), t.reb], [Tx.s("rec.ast"), t.ast], [Tx.s("rec.stl"), t.stl], [Tx.s("rec.blk"), t.blk], [Tx.s("rec.dunk"), t.dunk], [Tx.s("rec.perfect"), t.perfect], [Tx.s("rec.tov"), t.tov]]
-	var w := minf((a.size.x - 40) / 5.0, 250.0)
-	for i in v.size(): var p := a.position + Vector2(20 + (i % 5) * w, 100 + (i / 5) * 150); lab(str(v[i][1]), p, 58, Kit.GOLD if i < 5 else Color.WHITE, Kit.num); lab(v[i][0], p + Vector2(2, 70), 20)
+	const ICON := ["ball", "cup", "star", "bolt", "hoop", "crown", "layup", "shoot", "board", "pass", "steal", "block", "dunk", "rings", "versus"]; var part := {2: [t.wins, t.games], 6: [t.fgm, t.fga], 7: [t.tpm, t.tpa]}
+	char_view = CharView.new(Vector2(360, 560)); add(char_view, Vector2(a.position.x + 6, size.y - 580)); char_view.size = Vector2(360, 560); char_view.show_char(SaveGame.data.last.me)
+	var x := a.position.x + minf(372.0, a.size.x * 0.25); var w := (a.end.x - x) / 5.0; var step := clampf((a.size.y - 200.0) / 3.0, 96.0, maxf(96.0, w * 0.62))
+	for i in v.size():
+		var b := Badge.stat(ICON[i], str(v[i][1]), v[i][0], -1.0 if not part.has(i) else float(part[i][0]) / maxf(part[i][1], 1.0)); b.main_one = i < 5; add(b, Vector2(x + (i % 5) * w, a.position.y + 84.0 + (i / 5) * step)); b.size = Vector2(w - 10.0, step - 14.0)
 
 func _s_settings() -> void:
 	head(Tx.s("menu.settings")); var S: Dictionary = SaveGame.data.settings; var a := area(); var x := a.position.x + 20; var x2 := maxf(size.x / 2 + 20, x + 560); var y := a.position.y + 82; var vol := [Tx.s("off"), "20%", "40%", "60%", "80%", "100%"]; var yn := [Tx.s("off"), Tx.s("on")]; const LW := 160.0

@@ -122,19 +122,19 @@ func _fb_train(i: int, key: String) -> void:
 	fb_sel = i
 	if FbCareer.train(who, key): go("fb_chars")
 	else: toast(Tx.s("chars.full"))
+const FEAT_ICON := {"goals": "foot", "assists": "pass", "nutmegs": "man", "dribbles": "skill", "tackles": "tackle", "interceptions": "steal", "blocks": "block", "completed": "versus", "clean": "guard", "lead": "bars", "level": "crown", "champ": "cup"}
 func _s_fb_feats() -> void:
-	head(FbText.s("hub.feats")); var a := area(); var w := minf((a.size.x - 20) / 3.0, 430.0)
+	head(FbText.s("hub.feats")); var a := area(); var w := minf((a.size.x - 20) / 3.0, 480.0); var x := a.position.x + (a.size.x - w * 3.0) * 0.5 + 6.0; var step := clampf((a.size.y - 100.0) / 4.0, 108.0, 140.0)
 	for i in FbCareer.FEATS.size():
-		var id: String = FbCareer.FEATS[i].id; var ok: bool = FbCareer.d().feats.has(id); var b := btn(("★ " if ok else "") + FbText.s("feat." + id), a.position + Vector2(16 + (i % 3) * w, 96 + (i / 3) * 108), func() -> void: pass, Vector2(w - 14, 94), FbText.s("feat_d." + id), Kit.TEAL if ok else Kit.INK); b.fsize = 25
-	first = null
+		var f: Dictionary = FbCareer.FEATS[i]; var b := Badge.medal(FEAT_ICON[f.k], FbText.s("feat." + f.id), FbText.s("feat_d." + f.id), FbCareer.d().feats.has(f.id), true); add(b, Vector2(x + (i % 3) * w, a.position.y + 88 + (i / 3) * step)); b.size = Vector2(w - 14, step - 14.0)
 func _s_fb_records() -> void:
 	head(FbText.s("hub.records")); var a := area(); var t: Dictionary = FbCareer.d().totals; var pc := func(m: int, n: int) -> String: return "—" if n == 0 else "%d%%" % roundi(100.0 * m / n)
-	var v := [["games", t.games], ["wins", t.wins], ["row", t.best_row], ["mvp", t.mvp], ["goals", t.goals], ["best_goals", t.best_goals], ["assists", t.assists], ["shots", t.shots], ["on", pc.call(t.on_target, t.shots)], ["pass", pc.call(t.completed, t.passes)], ["dribbles", t.dribbles], ["nutmegs", t.nutmegs], ["tackles", t.tackles], ["interceptions", t.interceptions], ["blocks", t.blocks], ["kept", pc.call(t.kept, t.live)]]
-	var w := minf((a.size.x - 40) / 8.0, 158.0)
-	for i in v.size(): var p := a.position + Vector2(20 + (i % 8) * w, 84 + (i / 8) * 104); lab(str(v[i][1]), p, 40, Kit.GOLD, Kit.num); lab(FbText.s("rec." + v[i][0]), p + Vector2(0, 50), Kit.fit(FbText.s("rec." + v[i][0]), 18, w - 8.0, Kit.body))
-	var y := a.position.y + 306; lab(FbText.s("rec.seasons"), Vector2(a.position.x + 20, y), 24, Kit.GOLD, Kit.bold); y += 40; var past: Array = FbCareer.d().past; if past.is_empty(): lab(FbText.s("rec.none"), Vector2(a.position.x + 20, y), 20, Kit.GREY)
-	for i in mini(past.size(), int((a.end.y - y) / 32.0)): var q: Dictionary = past[i]; lab(FbText.s("rec.season", [FbCareer.district(q.d), Roster.title(q.me), FbText.s("place.%d" % q.place), q.w, q.l, q.gf, q.ga]), Vector2(a.position.x + 20, y + i * 32), 20, Kit.GOLD if q.place == 0 else Kit.MIST)
-	first = null
+	var v := [["games", t.games, "foot"], ["wins", t.wins, "cup"], ["row", t.best_row, "bolt"], ["mvp", t.mvp, "star"], ["goals", t.goals, "shoot"], ["best_goals", t.best_goals, "crown"], ["assists", t.assists, "pass"], ["shots", t.shots, "rings"], ["on", pc.call(t.on_target, t.shots), "shoot", t.on_target, t.shots], ["pass", pc.call(t.completed, t.passes), "pass", t.completed, t.passes], ["dribbles", t.dribbles, "skill"], ["nutmegs", t.nutmegs, "man"], ["tackles", t.tackles, "tackle"], ["interceptions", t.interceptions, "steal"], ["blocks", t.blocks, "block"], ["kept", pc.call(t.kept, t.live), "shield", t.kept, t.live]]
+	_who_view(SaveGame.data.last.me); var x := a.position.x + minf(372.0, a.size.x * 0.25); var w := (a.end.x - x) / 4.0; var step := clampf((a.size.y - 260.0) / 4.0, 80.0, 112.0)
+	for i in v.size():
+		var q: Array = v[i]; var b := Badge.stat(q[2], str(q[1]), FbText.s("rec." + q[0]), -1.0 if q.size() < 5 else float(q[3]) / maxf(q[4], 1.0), true); b.main_one = i < 4; add(b, Vector2(x + (i % 4) * w, a.position.y + 74.0 + (i / 4) * step)); b.size = Vector2(w - 10.0, step - 10.0)
+	var y := a.position.y + 84.0 + step * 4.0; lab(FbText.s("rec.seasons"), Vector2(x, y), 24, Kit.GOLD, Kit.bold); y += 40; var past: Array = FbCareer.d().past; if past.is_empty(): lab(FbText.s("rec.none"), Vector2(x, y), 20, Kit.GREY)
+	for i in mini(past.size(), int((a.end.y - y) / 32.0)): var q: Dictionary = past[i]; lab(FbText.s("rec.season", [FbCareer.district(q.d), Roster.title(q.me), FbText.s("place.%d" % q.place), q.w, q.l, q.gf, q.ga]), Vector2(x, y + i * 32), 20, Kit.GOLD if q.place == 0 else Kit.MIST)
 
 # ---- one match of one's own choice ----
 func _s_fb_setup() -> void:
