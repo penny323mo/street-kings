@@ -113,19 +113,6 @@ func _s_challenges() -> void:
 func _s_clip() -> void:
 	var a := area(); lab(Tx.s("clip.of", [Tx.s("tape.title") if main.show_ret == "tape" else Tx.s("clips.title"), ctx.i + 1, ctx.n]) if ctx.n > 1 or main.show_ret == "tape" else Tx.s("clips.last"), Vector2(a.position.x + 10, a.position.y - 4), 26, Kit.GOLD, Kit.bold); lab(ctx.name + Tx.s("gap") + ctx.t, Vector2(a.position.x + 10, a.end.y - 40), 26, Kit.MIST, Kit.bold); var b := btn(Tx.s("clip.skip"), Vector2(a.end.x - 130, a.end.y - 43), main.end_highlights, Vector2(126, 42)); b.fsize = 20
 
-func _result_buttons(r: Dictionary, a: Rect2) -> void:
-	var y := a.position.y + (440 if r.ids.size() > 4 else 350)
-	for i in mini(r.lines.size(), 4): lab(r.lines[i][0], Vector2(a.position.x + 24, y + i * 30), 20, Kit.GOLD, Kit.bold); lab(r.lines[i][1], Vector2(a.position.x + 176, y + i * 30), 19)
-	if not r.get("tape", []).is_empty(): btn(Tx.s("tape.title"), Vector2(a.end.x - 300 - 708, a.end.y - 70), func() -> void: go("tape", r), Vector2(226, 68))
-	var bx := a.end.x - 300; var by := a.end.y - 70; var c: Dictionary = r.cfg; var main_t := Tx.s("res.again"); var cb := func() -> void: var n: Dictionary = c.duplicate(); n.erase("seed"); main.start_match(n)
-	if c.kind == "world": main_t = Tx.s("res.map"); cb = main.open_map.bind(c.home[0])
-	elif c.kind == "career" and r.won: main_t = Tx.s("res.map"); cb = func() -> void: main.to_menu(); go("career")
-	elif c.kind == "htc": main_t = Tx.s("res.card") if r.won else Tx.s("res.hold"); cb = (func() -> void: won = r; go("card", c.run)) if r.won else (func() -> void: main.to_menu(); go("htc"))
-	btn(main_t, Vector2(bx, by), cb, Vector2(300, 68), "", Kit.TEAL); btn(Tx.s("main_menu"), Vector2(bx - 236, by), main.to_menu, Vector2(226, 68))
-	var to := Records.advice(c)
-	if to != int(c.get("level", 0)): btn(Tx.s("res.easier", [Tx.s("level." + str(to))]) if to < int(c.level) else Tx.s("res.harder", [Tx.s("level." + str(to))]), Vector2(bx, by - 66), func() -> void: SaveGame.data.settings.level = to; SaveGame.store(); var n: Dictionary = c.duplicate(); n.erase("seed"); n.level = to; n["mate_level"] = AIDirector.mate(to); main.start_match(n), Vector2(300, 56), "", Kit.INK).fsize = 22
-	if r.rec and not r.rec.marks.is_empty(): btn(Tx.s("clips.title"), Vector2(bx - 472, by), func() -> void: main.play_highlights(r.rec, r, c.court), Vector2(226, 68))
-
 func _s_pause() -> void:
 	super(); var L: Dictionary = SaveGame.data.last; var x := size.x / 2 + 200; var y := size.y / 2 - 134
 	if main.cfg.get("home", []).size() > 1:

@@ -1,7 +1,8 @@
 class_name Records
 ## Turns a finished match into saved totals and the results screen content.
 static func finish(cfg: Dictionary, s: MatchSim, rec: Replay = null) -> Dictionary:
-	if cfg.kind == "clutch": var c := _sheet(cfg, s, rec, Clutch.settle(cfg, s.winner == 0)); SaveGame.store(); return c          # the last seconds are no whole match: nothing of them is counted (CR-084)
+	var aim := Goals.next()
+	if cfg.kind == "clutch": var c := _sheet(cfg, s, rec, Clutch.settle(cfg, s.winner == 0)); c["goal"] = Goals.moved(aim, Goals.next()); SaveGame.store(); return c          # the last seconds are no whole match: nothing of them is counted (CR-084)
 	var st: Dictionary = s.stats[0]; var won := s.winner == 0; var t: Dictionary = SaveGame.data.totals
 	t.games += 1; t.wins += int(won)
 	for k: String in ["pts", "fgm", "fga", "tpm", "tpa", "reb", "ast", "stl", "blk", "tov", "dunk", "perfect"]: t[k] += st[k]
@@ -14,7 +15,7 @@ static func finish(cfg: Dictionary, s: MatchSim, rec: Replay = null) -> Dictiona
 	if cfg.kind == "htc":
 		if won: cfg.run.streak += 1; SaveGame.data.htc.best = maxi(SaveGame.data.htc.best, cfg.run.streak)
 		else: cfg.run["over"] = true
-	SaveGame.store(); return r
+	r["goal"] = Goals.moved(aim, Goals.next()); SaveGame.store(); return r
 static func _sheet(cfg: Dictionary, s: MatchSim, rec: Replay, lines: Array) -> Dictionary: return {"cfg": cfg, "won": s.winner == 0, "score": s.score.duplicate(), "stats": s.stats.duplicate(true), "ids": s.players.map(func(p: PlayerSim) -> String: return p.data.id), "teams": s.players.map(func(p: PlayerSim) -> int: return p.team), "mvp": mvp(s), "why": s.over_reason, "rec": rec, "lines": lines}
 ## A shooting contest (CR-066) has its own book: nothing of it goes into the totals of the matches.
 static func shootout(cfg: Dictionary, s: MatchSim) -> Dictionary:

@@ -4,7 +4,7 @@ extends SceneTree
 const REACH := 5.4                         # m from where he can stand: further off the camera never is
 const STILL := [0, 1, 2, 3, 9]             # what live.gdshader leaves about where its points say: trees, cloth, lanterns, flags. Cars, birds and leaves are somewhere else
 ## Drawn, but no cover: the sky, what lies flat on the floor, wire, nets and glass, little lights, puffs and rings, the ball.
-const OPEN := ["sky", "fb_sky", "ground", "fb_floor", "net", "fb_net", "fence", "fb_wire", "glass", "digits", "glowing", "pop", "fb_mark", "ball", "crowd", "fb_crowd", "drip", "water", "fb_water", "sea", "fb_halo", "ghost"]
+const OPEN := ["sky", "fb_sky", "ground", "fb_floor", "net", "fb_net", "fence", "fb_wire", "glass", "digits", "glowing", "pop", "fb_mark", "ball", "fb_ball_through", "crowd", "fb_crowd", "drip", "water", "fb_water", "sea", "fb_halo", "ghost"]
 func _init() -> void: _go.call_deferred()
 func _go() -> void:
 	SaveGame.path = "user://world_cover.json"; SaveGame.load_all(); var only := OS.get_cmdline_user_args()

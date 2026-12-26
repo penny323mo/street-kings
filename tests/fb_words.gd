@@ -56,5 +56,5 @@ func _pages() -> void:
 						for m in 3: FbCareer.play(FbCareer.d().season, 3, 0, false)
 						var c := FbCareer.cfg(FbCareer.d().season); c.kind = kind; var st := []
 						for i in 6: st.append({"goals": 11, "assists": 11, "shots": 28, "on_target": 25, "passes": 88, "completed": 77, "tackles": 12, "dribbles": 18, "nutmegs": 3, "interceptions": 8, "blocks": 8})
-						var r := {"cfg": c, "stats": st, "score": [12, 11] if won else [11, 12], "won": won, "mvp": 0, "kept": [900, 800], "gold": false, "ids": c.home + c.away, "teams": [0, 0, 0, 1, 1, 1], "rec": null, "tape": []}; r.lines = FbCareer.settle(c, r); await open("fb_results", r, "results %s %s%s" % [kind, won, at])
+						var r := {"cfg": c, "stats": st, "score": [12, 11] if won else [11, 12], "won": won, "mvp": 0, "kept": [900, 800], "gold": false, "ids": c.home + c.away, "teams": [0, 0, 0, 1, 1, 1], "rec": null, "tape": []}; var aim := FbGoals.next(); r.lines = FbCareer.settle(c, r); r["goal"] = Goals.moved(aim, FbGoals.next()); await open("fb_results", r, "results %s %s%s" % [kind, won, at])
 	Kit.side = -1.0

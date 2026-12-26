@@ -64,12 +64,12 @@ func _process(dt: float) -> void:
 func _exit_tree() -> void: Engine.time_scale = 1.0
 
 func result() -> Dictionary:
-	var s := run.sim; var r := {"cfg": cfg, "lines": [], "score": s.score.duplicate(), "won": s.winner == 0, "mvp": s.mvp, "kept": s.kept.duplicate(), "gold": s.over_reason == "golden", "ids": [], "teams": [], "stats": []}
+	var aim := FbGoals.next(); var s := run.sim; var r := {"cfg": cfg, "lines": [], "score": s.score.duplicate(), "won": s.winner == 0, "mvp": s.mvp, "kept": s.kept.duplicate(), "gold": s.over_reason == "golden", "ids": [], "teams": [], "stats": []}
 	for p in s.players: r.ids.append(p.data.id); r.teams.append(p.team); r.stats.append(p.stats.duplicate())
 	if drill != null: r.won = true; r["drill"] = FbDrill.settle(cfg.drill, drill.score, cfg.home[0]); r["n"] = drill.score; SaveGame.store(); return r
 	if cfg.get("kind", "") == "world": r["world"] = Journey.settle(Journey.of(SaveGame.data.world, cfg.home[0]), cfg, r.won, absi(s.score[0] - s.score[1]) * 2); r.lines = Career.world_lines(cfg, r.world); SaveGame.store()
 	if run.human == 0: r.lines += FbCareer.settle(cfg, r); SaveGame.store()          # a match that plays itself brings nothing
-	return r
+	r["goal"] = Goals.moved(aim, FbGoals.next()); return r
 
 ## Sounds of basketball that fit, until football has its own.
 func _hear(e: Dictionary) -> void:
