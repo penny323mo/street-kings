@@ -84,9 +84,9 @@ func _stars() -> void:
 	now.erase("clutch"); now.erase("chars"); before.erase("clutch"); before.erase("chars"); ok(same(now, before), "A6 totals, chemistry, challenges, the road, the hold, the shootout and football are as they were")
 
 func _saves() -> void:
-	SaveGame.data = SaveGame.DEFAULTS.duplicate(true); SaveGame.data.clutch = {"last": 3, "five": 1}; var a: Dictionary = SaveGame.decode(SaveGame.encode(SaveGame.data)).data; var b: Dictionary = SaveGame.decode(SaveGame.encode(a)).data; ok(a.clutch == {"last": 3, "five": 1} and same(a, b), "A7 saving again and again changes nothing", str(a.clutch))
+	SaveGame.data = SaveGame.DEFAULTS.duplicate(true); SaveGame.data.clutch = {"last": 3, "three": 1}; var a: Dictionary = SaveGame.decode(SaveGame.encode(SaveGame.data)).data; var b: Dictionary = SaveGame.decode(SaveGame.encode(a)).data; ok(a.clutch == {"last": 3, "three": 1} and same(a, b), "A7 saving again and again changes nothing", str(a.clutch))
 	var old := SaveGame.data.duplicate(true); old.erase("clutch"); old.totals.games = 7; var o: Dictionary = SaveGame.decode(SaveGame.encode(old)).data; ok(o.clutch == {} and o.totals.games == 7, "A7 a file from before this opens")
-	old["clutch"] = {"last": 2, "nobody": 1, "two": 9, "five": "x"}; o = SaveGame.decode(SaveGame.encode(old)).data; ok(o.clutch.get("last") == 2 and not o.clutch.has("nobody") and not o.clutch.has("five") and int(o.clutch.get("two", 1)) in [1, 2, 3] and o.totals.games == 7, "A7 only what is broken goes", str(o.clutch))
+	old["clutch"] = {"last": 2, "nobody": 1, "two": 9, "three": "x"}; o = SaveGame.decode(SaveGame.encode(old)).data; ok(o.clutch.get("last") == 2 and not o.clutch.has("nobody") and not o.clutch.has("three") and int(o.clutch.get("two", 1)) in [1, 2, 3] and o.totals.games == 7, "A7 only what is broken goes", str(o.clutch))
 
 func _find(q: Node, l: String) -> SlantButton:
 	if q is SlantButton and q.label == l and not q.is_queued_for_deletion() and q.is_visible_in_tree(): return q
