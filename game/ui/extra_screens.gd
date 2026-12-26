@@ -46,19 +46,25 @@ func _s_rules() -> void:
 	btn(Tx.s("rules.done"), Vector2(x, y + 4 * 98 + 10), back, Vector2(330, 72), "", Kit.TEAL).fsize = 26
 
 ## What was chosen is still on its way (CR-064). It begins by itself when it has come.
+## On the way to a place that is not here yet: what it looks like, how much has come, and something to learn meanwhile (CR-117).
 func _s_wait() -> void:
 	var need: Array = ctx.need; Packs.want(need); _behind(PROCESS_MODE_DISABLED)          # the map or the street behind takes no taps
-	mid(ctx.title, size.y * 0.24, 900.0, 46, Kit.MIST, Kit.bold); var say := lab("", Vector2(size.x / 2 - 450, size.y * 0.54), 24, Kit.MIST, Kit.body, 900.0); say.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	var bar := Control.new(); bar.mouse_filter = MOUSE_FILTER_IGNORE; add(bar, Vector2(size.x / 2 - 260, size.y * 0.44)); bar.size = Vector2(520, 16)
-	bar.draw.connect(func() -> void: Kit.panel(bar, Rect2(0, 0, 520, 16), Color(Kit.MIST, 0.18)); var w := 520.0 * clampf(Packs.share(need), 0.0, 1.0); if w > 8.0: Kit.panel(bar, Rect2(0, 0, w, 16), Kit.ORANGE))
-	btn(Tx.s("wait.stop"), Vector2(size.x / 2 - 150, size.y * 0.70), back, Vector2(300, 70))
+	var c := size.x / 2.0; var h := minf(size.y * 0.47, 420.0); var w := h / 0.5625; var y := maxf(area().position.y + 6.0, (size.y - h - 224.0) / 2.0); var seen := need.filter(func(p: String) -> bool: return p in PlaceCard.ORDER)
+	add(PlaceView.of(seen[0] if seen else "macau", Vector2(w, h)), Vector2(c - w / 2.0, y)); var foot := Control.new(); foot.mouse_filter = MOUSE_FILTER_IGNORE; add(foot, Vector2(c - w / 2.0, y)); foot.draw.connect(func() -> void: PlaceCard.shade(foot, Rect2(0, 0, w, h), 96.0))
+	mid(ctx.title, y + h - 62.0, w - 60.0, 40, Color.WHITE, Kit.bold); y += h + 20.0; var bw := w - 30.0; var say := lab("", Vector2(c - 450, y + 26.0), 22, Kit.MIST, Kit.body, 900.0); say.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	var bar := Control.new(); bar.mouse_filter = MOUSE_FILTER_IGNORE; add(bar, Vector2(c - bw / 2.0, y)); bar.size = Vector2(bw, 18)
+	bar.draw.connect(func() -> void: Kit.panel(bar, Rect2(0, 0, bw, 18), Color(Kit.MIST, 0.2), 0.3); var k := bw * clampf(Packs.share(need), 0.0, 1.0); if k > 8.0: Kit.panel(bar, Rect2(0, 0, k, 18), Kit.ORANGE, 0.3))
+	var fb: bool = need.any(func(p: String) -> bool: return p.begins_with("fb_")) and SaveGame.data.last.sport == "football"; var L: Array = FbTips.ALL if fb else BbTips.ALL; var one: Dictionary = L[int(Time.get_ticks_msec() / 1000.0) % L.size()]; var dev: String = main.input.device; var tip := TipLine.of(one, FbTips.words(one.id, dev) if fb else BbTips.words(one.id, dev), fb, w); add(tip, Vector2(c - w / 2.0, y + 74.0))
+	btn(Tx.s("wait.stop"), Vector2(c - 130, y + 144.0), back, Vector2(260, 60))
 	var t := Timer.new(); t.wait_time = 0.2; t.autostart = true; box.add_child(t); var here := box; var left := [need.filter(func(p: String) -> bool: return not Packs.has(p)).size()]
 	var look := func() -> void:
 		if here != box: return
 		if Packs.here(need): var then: Callable = ctx.then; _behind(PROCESS_MODE_INHERIT); go("none"); then.call(); return
 		var n := need.filter(func(p: String) -> bool: return not Packs.has(p)).size(); if n < left[0]: left[0] = n; Packs.want(need)          # the next of them to the front
-		var p := Packs.share(need); bar.queue_redraw(); say.text = Tx.s("wait.off") if Packs.offline() else (Tx.s("wait.bad") if p < 0.0 else Tx.s("wait.on", [floori(clampf(p, 0.0, 1.0) * 100.0)]))
+		var p := Packs.share(need); bar.queue_redraw(); say.text = Tx.s("wait.off") if Packs.offline() else (Tx.s("wait.bad") if p < 0.0 else _coming(need, p))
 	t.timeout.connect(look); look.call_deferred()
+func _coming(need: Array, p: float) -> String:
+	var m := Packs.amount(need); var how := Tx.s("wait.on", [floori(clampf(p, 0.0, 1.0) * 100.0)]); return how if m[1] <= 0.0 else how + Tx.s("gap") + Tx.s("wait.mb", ["%.1f" % m[0], "%.1f" % m[1]])
 func _behind(m: ProcessMode) -> void: for n: Node in [main.map, main.street]: if n != null: n.process_mode = m
 func _s_credits() -> void:
 	head(Tx.s("set.credits")); var a := area(); var t := RichTextLabel.new(); add(t, a.position + Vector2(20, 74)); t.size = a.size - Vector2(40, 84); t.focus_mode = Control.FOCUS_ALL; t.scroll_active = true
