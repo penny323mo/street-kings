@@ -42,6 +42,9 @@ part fbanimgoal "$G" --headless --path game -s ../tests/fb_anim.gd -- scenes=res
 part fbmoods "$G" --headless --path game -s ../tests/fb_anim_moods.gd
 part fbmoodsb "$G" --headless --path game -s ../tests/fb_anim.gd -- scenes=res://../tests/fb_anim_moods.gd
 part fbanim    "$G" --headless --path game -s ../tests/fb_anim.gd -- seconds=40
+part fbanimhalf "$G" --headless --path game -s ../tests/fb_anim.gd -- halves seconds=60
+part fbhalf    "$G" --headless --path game -s ../tests/fb_half.gd
+part fbahead   "$G" --headless --path game -s ../tests/fb_ahead.gd
 part fbload    "$G" --headless --path game -s ../tests/fb_load.gd
 part fbstage   "$G" --headless --path game -s ../tests/fb_stage.gd
 part kits      "$G" --headless --path game -s ../tests/team_kits.gd
@@ -57,6 +60,7 @@ part arms "$G" --headless --path game -s ../tests/arms.gd
 part ball_body "$G" --headless --path game -s ../tests/ball_body.gd
 part hands_feet "$G" --headless --path game -s ../tests/hands_feet.gd
 part dribble_hand "$G" --headless --path game -s ../tests/dribble_hand.gd
+part bbhalf "$G" --headless --path game -s ../tests/bb_half.gd
 part calm "$G" --headless --path game -s ../tests/calm.gd
 part weight "$G" --headless --path game -s ../tests/weight.gd
 part l10n "$G" --headless --path game -s ../tests/l10n.gd

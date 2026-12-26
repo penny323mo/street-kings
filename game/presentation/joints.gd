@@ -177,8 +177,10 @@ func beside(q: Vector3) -> Vector3:
 	var own := trunk; trunk = own.duplicate(); trunk[0] += went[0]; trunk[1] += went[1]; trunk[3] += Court.R * 0.85; var o := _clear(q); trunk = own; return o
 
 func _depth(q: Vector3) -> float:          # how deep a point is inside the trunk, m
-	var a: Vector3 = trunk[0]; var d: Vector3 = trunk[1] - a; var c := a + d * clampf((q - a).dot(d) / d.length_squared(), 0.0, 1.0); var v: Vector3 = (trunk[5 if q.y < trunk[6] else 2] as Quaternion).inverse() * (q - c)
-	v.x = maxf(absf(v.x) - (trunk[4] as float), 0.0); return maxf((trunk[3] as float) - v.length() - 0.008, 0.0)
+	var a: Vector3 = trunk[0]; var d: Vector3 = trunk[1] - a; var c := a + d * clampf((q - a).dot(d) / d.length_squared(), 0.0, 1.0); var by := q - c; var r: float = trunk[3]; var wide: float = trunk[4]
+	if by.length() > r + wide + 0.001: return 0.0          # further from the spine than the trunk is thick and half as wide: nearly always, and then it does not matter how he is turned
+	var v: Vector3 = (trunk[5 if q.y < trunk[6] else 2] as Quaternion).inverse() * by
+	v.x = maxf(absf(v.x) - wide, 0.0); return maxf(r - v.length() - 0.008, 0.0)
 
 ## Two legs that pass each other pass beside each other: the foot that is off the floor swings round the other one.
 func _apart(an: Animator) -> void:

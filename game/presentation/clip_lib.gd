@@ -33,8 +33,9 @@ static func add(pose: Array[Quaternion], hips: Vector3, c: Clip, u: float, w: fl
 	if a >= c.n: a = 0
 	var b := (a + 1) % c.n if c.loop else mini(a + 1, c.n - 1)
 	var ia := a * NB; var ib := b * NB
-	for i in NB:
-		var r := c.q[ia + i] * (1.0 - f) + c.q[ib + i] * f
-		if first: pose[i] = r * w
-		else: pose[i] += r * (w if pose[i].dot(r) >= 0.0 else -w)
+	var q := c.q; var e := 1.0 - f
+	if first:
+		for i in NB: pose[i] = (q[ia + i] * e + q[ib + i] * f) * w
+	else:
+		for i in NB: var r := q[ia + i] * e + q[ib + i] * f; var p := pose[i]; pose[i] = p + r * (w if p.dot(r) >= 0.0 else -w)
 	return hips + c.h[a].lerp(c.h[b], f) * w

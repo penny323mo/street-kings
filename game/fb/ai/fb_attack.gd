@@ -39,6 +39,7 @@ static func act(ai: FbAI, m: FbSim, q: FbAI.Mind, p: FbPlayer, it: FbIntent) -> 
 			if m.owner == p.id and (o.pos + o.vel * s).distance_to(p.pos + p.vel * s) < pl.near: var out := (FbPitch.goal(p.team) - o.pos).normalized(); q.plan = {"k": "skill", "move": pl.move, "dir": out, "goal": true, "at": m.tick, "to_tick": m.tick + 12}; it.move = out; it.skill = pl.move          # past him on the side where there is room, and out of it towards the goal
 
 static func decide(ai: FbAI, m: FbSim, q: FbAI.Mind, p: FbPlayer) -> void:
+	ai.busy = true
 	var L := q.L; var at := m.ball.flat(); var t := p.team; var goal := FbPitch.goal(t); var taste: Dictionary = p.data.fb.ai; var near := FbAI.room(m, t, p.pos); near = lerpf(near, minf(near, _soon(m, p)), L.one); var own := FbAI.value(t, at); var opts := []
 	q.next = m.tick + int(L.think); var late: bool = m.clock < 25.0 and m.score[t] < m.score[1 - t]
 	var danger := 0.08 + own * 0.35 + FbAI.value(1 - t, at) * (1.0 if FbAI.behind(m, p) > 0 else 1.5)          # what it costs to lose the ball here: with nobody behind him in front of his own goal it is a goal
@@ -72,26 +73,29 @@ static func decide(ai: FbAI, m: FbSim, q: FbAI.Mind, p: FbPlayer) -> void:
 	if m.direct < 0 or m.tick % 2 == 0:
 		var lose := danger; var foes := m.players.filter(func(o: FbPlayer) -> bool: return o.team != t and o.out <= 0 and not o.act in [A.FALL, A.GETUP]); var v0 := p.vel; var by := m.nearest(p, 1 - t); var hug := clampf((1.7 - near) / 1.1, 0.0, 1.0) * lerpf(1.0, 0.75, p.r.dribbling)
 		var cry: FbPlayer = m.players[ai.human] if ai.human >= 0 and ai.human != p.id and m.players[ai.human].team == t and m.players[ai.human].calling > 0 and m.players[ai.human].out <= 0 and shut(m, t, at, m.players[ai.human].pos) else null          # he calls and there is a man in front of the ball: a step to the side, then it can go
+		var held: Array[float] = []; for o: FbPlayer in foes: held.append(_held_up(o))
+		var up_ := FbPitch.ahead(t); var easy := lerpf(0.92, 0.62, p.r.dribbling); var trot := p.vmax * 0.80; var n_foes := foes.size(); var run_ := p.vel if p.vel.length() > 1.0 else p.fwd(); var eye := q.err * 0.4
 		for i in 14:
-			var d := (goal - at).normalized() if i == 0 else ((goal - at).normalized().rotated(0.38) if i == 13 else Vector2.from_angle(TAU * i / 12.0)); var turn := absf((p.vel if p.vel.length() > 1.0 else p.fwd()).angle_to(d)); var on := maxf(v0.dot(d), 0.0); var risk := hug * (0.32 + 0.30 * cos(d.angle_to(by.pos - p.pos))) if by != null else 0.0;          # a man at his heels: away from him is better than towards him
-			var got := -INF; var far := 0.0
+			var d := (goal - at).normalized() if i == 0 else ((goal - at).normalized().rotated(0.38) if i == 13 else Vector2.from_angle(TAU * i / 12.0)); var turn := absf(run_.angle_to(d)); var on := maxf(v0.dot(d), 0.0); var risk := hug * (0.32 + 0.30 * cos(d.angle_to(by.pos - p.pos))) if by != null else 0.0;          # a man at his heels: away from him is better than towards him
+			var got := -INF; var far := 0.0          # risk: once somebody is there for certain the others add nothing
 			for step in 4:                                     # how far does he get on this way before somebody is there?
-				var l := 2.0 + 1.9 * step; var to := at + d * l; var line := (absf(goal.x - at.x)) / maxf(d.x * FbPitch.ahead(t), 0.01); var cross := at.y + d.y * line
+				var l := 2.0 + 1.9 * step; var to := at + d * l; var line := (absf(goal.x - at.x)) / maxf(d.x * up_, 0.01); var cross := at.y + d.y * line
 				if line < l + 0.8 and line < 8.0 and absf(cross) < FbPitch.GOAL_W * 0.5 - 0.35:          # this way leads between the posts: he can carry it over the line
-					var sl := line / (p.vmax * 0.80) + turn * 0.10; for o: FbPlayer in foes: risk = maxf(risk, _there(o, Vector2(goal.x, cross) - d * 0.4, sl) * lerpf(0.92, 0.62, p.r.dribbling))
+					var sl := line / trot + turn * 0.10; for n in n_foes: risk = maxf(risk, _there_in(foes[n], Vector2(goal.x, cross) - d * 0.4, sl, held[n]) * easy)
 					var vl := 0.72 * (1.0 - risk) - risk * lose; if vl > got: got = vl; far = line + 1.0
 					break
 				if absf(to.x) > FbPitch.HALF_L - 0.7 or absf(to.y) > FbPitch.HALF_W - 0.7: break
-				var s := l / lerpf(p.vmax * 0.80, on, clampf(0.4 - l * 0.03, 0.0, 1.0) if on < p.vmax * 0.8 else 0.0) + turn * 0.10
-				for o: FbPlayer in foes: risk = maxf(risk, _there(o, to + q.err * 0.4, s) * lerpf(0.92, 0.62, p.r.dribbling))
+				var s := l / lerpf(trot, on, clampf(0.4 - l * 0.03, 0.0, 1.0) if on < trot else 0.0) + turn * 0.10
+				for n in n_foes: risk = maxf(risk, _there_in(foes[n], to + eye, s, held[n]) * easy)
 				var worth := FbAI.worth(t, to); var left := to.distance_to(goal)
 				if left < 8.0 and risk < 0.7:                      # and what would he have there: a man in the way, or the open goal?
 					var open := 0.0
-					for o: FbPlayer in foes: open = maxf(open, _there(o, to.lerp(goal, 0.45), s + 0.25))
+					for n in n_foes: open = maxf(open, _there_in(foes[n], to.lerp(goal, 0.45), s + 0.25, held[n]))
 					var foot := maxf(absf(goal.x - to.x) - 0.40 * p.vmax * 0.8, 0.0)          # a swing takes a third of a second: at a run his foot meets the ball a good two metres further on, and there has to be some way left to the goal
 					worth = maxf(worth, 0.72 * clampf(foot / 0.8, 0.0, 1.0) * (1.0 - 0.75 * open) * clampf(1.25 - left / 10.0, 0.0, 1.0) * clampf(absf(goal.x - to.x) / maxf(left, 0.1) * 1.4, 0.0, 1.0))
 				var v := worth * (1.0 - risk) - risk * lose
 				if v > got: got = v; far = l
+				if 0.7201 * (1.0 - risk) - risk * lose < got: break          # nowhere further on this way can be worth more than what he has already: no place is worth more than 0.72, and the risk only grows
 			if got == -INF: continue
 			if cry != null and not shut(m, t, FbPitch.clamp_in(at + d * 1.4, 0.4), cry.pos): got += 0.30 * (1.0 - clampf(_near_on(m, t, at + d * 1.0), 0.0, 1.0))
 			opts.append([got + 0.030 * float(taste.dribble) - 0.010 * turn, {"k": "drive", "dir": d, "fast": far > 3.0 and turn < 0.9 and p.stamina > 0.15, "to_tick": m.tick + int(L.think)}])
@@ -145,11 +149,14 @@ static func _soon(m: FbSim, p: FbPlayer) -> float:
 	var best := 9.0; for o in m.players: if o.team != p.team and o.out <= 0 and not o.act in [A.FALL, A.GETUP]: best = minf(best, (o.pos + o.vel * 0.45).distance_to(p.pos + p.vel * 0.45))
 	return best
 ## 0..1: is that opponent at a place in so many seconds?
-static func _there(o: FbPlayer, to: Vector2, s: float) -> float:
-	var l := (to - o.pos - o.vel * minf(s, 0.35)).length() - 0.75; var need := l / (o.vmax * 0.80) + 0.22
-	if o.act in [A.TACKLE, A.BLOCK, A.SLIDE, A.STUMBLE] and o.info.get("done", true): need += (maxi(o.act_len - o.t, 0) + 0.4 * o.slow) * FbPitch.TICK          # he has missed and has to find his feet first: that is the moment to go
-	elif o.fooled > 0: need += o.fooled * FbPitch.TICK
-	return 1.0 / (1.0 + exp((need - s) / 0.11)) if l > 0.0 else 1.0
+static func _there(o: FbPlayer, to: Vector2, s: float) -> float: return _there_in(o, to, s, _held_up(o))
+## s before he can go: he has missed and has to find his feet first, that is the moment to go; or he goes the wrong way.
+static func _held_up(o: FbPlayer) -> float:
+	if o.act in [A.TACKLE, A.BLOCK, A.SLIDE, A.STUMBLE] and o.info.get("done", true): return (maxi(o.act_len - o.t, 0) + 0.4 * o.slow) * FbPitch.TICK
+	return o.fooled * FbPitch.TICK if o.fooled > 0 else 0.0
+static func _there_in(o: FbPlayer, to: Vector2, s: float, late: float) -> float:
+	var l := (to - o.pos - o.vel * minf(s, 0.35)).length() - 0.75
+	return 1.0 / (1.0 + exp((l / (o.vmax * 0.80) + 0.22 + late - s) / 0.11)) if l > 0.0 else 1.0
 ## Moves that suit the man who comes: how often each keeps the ball was measured in duels (tests/fb_skill.gd) and in matches.
 const KEEP := {FbIntent.Skill.STEP_OVER: 0.36, FbIntent.Skill.BODY_FEINT: 0.40, FbIntent.Skill.CROQUETA: 0.60, FbIntent.Skill.ELASTICO: 0.46, FbIntent.Skill.ROULETTE: 0.48, FbIntent.Skill.CUT: 0.56, FbIntent.Skill.DRAG_BACK: 0.66}
 static func _tricks(ai: FbAI, m: FbSim, p: FbPlayer, opts: Array, own: float, danger: float) -> void:
@@ -225,7 +232,9 @@ static func _spot(ai: FbAI, m: FbSim, q: FbAI.Mind, p: FbPlayer, role: String) -
 		else: to = Vector2(b.x - s * ai.rng.randf_range(-0.5, 5.0), clampf(b.y + ai.rng.randf_range(-6.5, 6.5), -6.0, 6.0)); to.x = clampf(to.x * s, -FbPitch.HALF_L + 2.5, FbPitch.HALF_L - 4.5) * s
 		if i == 0: to = q.goal
 		elif i < 4 and role == "run": to = Vector2(minf(b.x * s + ai.rng.randf_range(4.0, 7.0), 10.2) * s, -signf(b.y + 0.01) * ai.rng.randf_range(0.6, 3.4))          # the man in front of the goal, away from the side the ball is on
-		var l := to.distance_to(b); var v := 0.9 * FbKick.lane(m, t, b, to) + 0.30 * clampf(FbAI.room(m, t, to), 0.0, 3.0) - 0.16 * absf(l - 6.5) - 0.05 * to.distance_to(p.pos) + 4.4 * FbAI.value(t, to) * (1.0 if role == "run" else 0.15)
+		var l := to.distance_to(b); var v1 := 0.30 * clampf(FbAI.room(m, t, to), 0.0, 3.0); var v2 := 0.16 * absf(l - 6.5); var v3 := 0.05 * to.distance_to(p.pos); var v4 := 4.4 * FbAI.value(t, to) * (1.0 if role == "run" else 0.15)
+		if i > 0 and 0.901 + v1 - v2 - v3 + v4 - (1.0 if l < 3.2 else 0.0) < best: continue          # not even with an open lane, and nothing below adds to it
+		var v := 0.9 * FbKick.lane(m, t, b, to) + v1 - v2 - v3 + v4
 		if other != null: v -= 0.8 * clampf((5.0 - to.distance_to(other.pos)) / 5.0, 0.0, 1.0) + 0.5 * float(absf(to.y - other.pos.y) < 1.6)
 		if l < 3.2: v -= 1.0
 		if foe != null and role != "run": v -= float(q.L.guard) * (1.1 * clampf((to.distance_to(own) - foe.pos.distance_to(own) + 0.6) / 2.0, 0.0, 1.0) + 0.10 * maxf(to.distance_to(foe.pos) - 3.0, 0.0))          # the last man keeps the other side's front man in view

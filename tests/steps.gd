@@ -18,7 +18,7 @@ func _stand(from: int) -> void:
 	var L := Roster.LIST; var spells := []; var hangs := 0; var slow := 0; var off := 0; var both := 0; var all := 0; var level := 0; var fell := 0; var close := {}
 	for s in RUNS:
 		var run := MatchRunner.new(); root.add_child(run); run.set_physics_process(false); run.fixed_alpha = 1.0; run.start([L[0], L[3], L[5]], [L[1], L[2], L[4]], [3, 3, 3, 3, 3, 3], from + s)
-		var view := MatchView.new(); root.add_child(view); view.setup(run); view.set_process(false); var streak := [0, 0, 0, 0, 0, 0]; var hang := []; hang.resize(12); hang.fill(0)
+		var view := MatchView.new(); root.add_child(view); view.setup(run); view.halves = false; view.set_process(false); var streak := [0, 0, 0, 0, 0, 0]; var hang := []; hang.resize(12); hang.fill(0)
 		for i in TICKS:
 			if run.sim.phase == MatchSim.Phase.OVER: break
 			run.hold = 0; run.tick(); view._process(1.0 / 60.0)
@@ -58,7 +58,7 @@ func _run() -> void:
 	for who: String in ["mika", "lok", "bao", "mika guard", "lok guard", "bao guard"]:
 		var low: bool = who.ends_with(" guard"); var id := who.get_slice(" ", 0)
 		for sp: float in [1.9, 3.0, 4.5, 6.0]:
-			var run := MatchRunner.new(); root.add_child(run); run.set_physics_process(false); run.fixed_alpha = 1.0; run.start([Roster.by_id(id)], [Roster.by_id("imani")], [3, 3], 5); var view := MatchView.new(); root.add_child(view); view.setup(run); view.set_process(false)
+			var run := MatchRunner.new(); root.add_child(run); run.set_physics_process(false); run.fixed_alpha = 1.0; run.start([Roster.by_id(id)], [Roster.by_id("imani")], [3, 3], 5); var view := MatchView.new(); root.add_child(view); view.setup(run); view.halves = false; view.set_process(false)
 			var p: PlayerSim = run.sim.players[0]; var an: Animator = view.anims[0]
 			for i in 30: run.tick(); view._process(1.0 / 60.0)
 			p.act = 0; p.face = 0.0; p.stance = low; var was := [Vector3.ZERO, Vector3.ZERO]; var up := [true, true]; var high := [true, true]; var steps := 0; var none := 0; var sl := []
@@ -88,7 +88,7 @@ func _side() -> void:
 		for low: bool in [true, false]:
 			for ang: float in [90.0, -90.0, 60.0, 135.0, 180.0]:
 				for sp: float in [1.2, 2.0, 3.0, 4.0]:
-					var run := MatchRunner.new(); root.add_child(run); run.set_physics_process(false); run.fixed_alpha = 1.0; run.start([Roster.by_id(id)], [Roster.by_id("imani")], [3, 3], 5); var view := MatchView.new(); root.add_child(view); view.setup(run); view.set_process(false)
+					var run := MatchRunner.new(); root.add_child(run); run.set_physics_process(false); run.fixed_alpha = 1.0; run.start([Roster.by_id(id)], [Roster.by_id("imani")], [3, 3], 5); var view := MatchView.new(); root.add_child(view); view.setup(run); view.halves = false; view.set_process(false)
 					var p: PlayerSim = run.sim.players[0]; var an: Animator = view.anims[0]
 					for i in 30: run.tick(); view._process(1.0 / 60.0)
 					p.act = 0; p.face = 0.0; var was := [Vector3.ZERO, Vector3.ZERO]; var up := [true, true]; var high := [true, true]; var steps := 0; var none := 0; var sl := []

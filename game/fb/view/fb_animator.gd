@@ -26,7 +26,7 @@ var spec := {}
 var shift := Vector3.ZERO                    # hips over the standing foot
 
 func _init(m: CharModel) -> void:
-	super(m); shoes_late = true; gait = fg; joints = fj; fg.model = m; steps = FbStepper.new(); slide = FbSlide.new()
+	super(m); shoes_late = true; still_feet = false; gait = fg; joints = fj; fg.model = m; steps = FbStepper.new(); slide = FbSlide.new()
 	if ms == null: ms = MatchSim.new(); ms.owner = -1; ms.phase = MatchSim.Phase.LIVE; ms.bstate = MatchSim.B.PASS
 func leg_len() -> float: return rest[14].length() + rest[15].length()
 func fw3(f: float) -> Vector3: return Vector3(sin(f), 0, cos(f))
@@ -43,6 +43,10 @@ func show(sim: FbSim, p: FbPlayer, pos: Vector3, look_: float, bp: Vector3, alph
 	_learn(sim, p, pos, face); _cheer(sim, p, pos, face, dt); _mood(sim, p, pos, face, dt)
 	if put_: for i in 6: update(ms, pup, pos, face, _gaze(p, pos, face), al_, 1.0 / 60.0)          # just put there: his legs find their place before anybody sees him, or a knee points backwards in the first picture
 	update(ms, pup, pos, face, _gaze(p, pos, face), al_, dt)
+
+## calm: he may be drawn late. turn_: and this is a picture in which he may be left out (CR-078, Animator.late).
+func picture(sim: FbSim, p: FbPlayer, pos: Vector3, look_: float, bp: Vector3, alpha: float, dt: float, calm: bool, turn_: bool) -> void:
+	late(pos, p.air, dt, calm, turn_, func(d: float) -> void: show(sim, p, pos, look_, bp, alpha, d))
 
 ## Nobody runs sideways at speed. The simulation keeps his face on the ball; drawn, his hips turn into the run and he looks over his shoulder. In a kick they are where the simulation has him, unless the ball goes far to the side. Slow steps to the side and backwards stay what they are.
 var hips_ := 0.0                             # turn of the drawn body against the simulated one, rad
@@ -478,7 +482,16 @@ func _level(k: int, floor_y: float) -> void:
 		g[f] = q0.slerp(flat, lo); low = _lowest(k, g[f]) + gp[f].y - floor_y
 		if low < -0.004: var q := g[f]; _ik(a, gp[f] - Vector3(0, low + 0.002, 0), 1.0, Vector3.DOWN); g[f] = q; foot_last[k] = gp[f]
 func _bend(a: int, q: Quaternion) -> float: return asin(clampf(((g[a + 1].inverse() * q) * Vector3.BACK).y, -1.0, 1.0))          # toes towards the shin, rad
-func _lowest(k: int, q: Quaternion) -> float: return FbFoot.lowest(model, k, q)
+var lows := []                               # the table of FbFoot for his two shoes
+func _lowest(k: int, q: Quaternion) -> float:          # FbFoot.lowest, without looking up whose shoe it is every time
+	var up := q.inverse() * Vector3.UP
+	if up.y >= -0.05 and lows.size():
+		var s := FbFoot.GRID / (1.0 + up.y); var t: Variant = lows[k][int(up.x * s + FbFoot.WIDE * 0.5) * FbFoot.WIDE + int(up.z * s + FbFoot.WIDE * 0.5)]
+		if t != null:
+			var lo := 9.0
+			for v: Vector3 in t as PackedVector3Array: var y := v.dot(up); if y < lo: lo = y
+			return lo
+	var r := FbFoot.lowest(model, k, q); lows = FbFoot.table.get(model.head.id, []); return r
 ## The part of the foot for a ball that goes this way.
 func _part(e: Dictionary, face: float) -> String:
 	var a := wrapf(atan2(e.dir.x, e.dir.z) - face, -PI, PI) * (-1.0 if e.k == 1 else 1.0); return "outside" if a > 0.55 else "inside" if a < -0.55 else "push" if pup.vel.length() > 2.2 else "tap"          # above zero: to the side of this foot
@@ -568,11 +581,11 @@ func _knee_up(k: int, x: float) -> void:
 ## An arm that the joints have turned to the other side of a limit goes there in a few pictures, not in one.
 var arm_was: Array[Quaternion] = []
 func _arms_calm(dt: float) -> void:
-	var now_: Array[Quaternion] = []
+	var now_: Array[Quaternion] = []; var most := deg_to_rad(27.0) * dt * 60.0; var near := cos(minf(most, PI) * 0.5) + 1e-6          # nearly always it has turned less than that: seen from the product alone
 	for a: int in [L_ARM, R_ARM]:
 		for b in range(a, a + 4):
 			var up := g[PAR[b]]; var q := (up.inverse() * g[b]).normalized(); var n := now_.size()
-			if arm_was.size() > n and dt > 0.0: var by := arm_was[n].angle_to(q); var most := deg_to_rad(27.0) * dt * 60.0; if by > most: q = arm_was[n].slerp(q, most / by)
+			if arm_was.size() > n and dt > 0.0 and absf(arm_was[n].dot(q)) < near: var by := arm_was[n].angle_to(q); if by > most: q = arm_was[n].slerp(q, most / by)
 			now_.append(q); g[b] = (up * q).normalized(); gp[b] = gp[PAR[b]] + up * rest[b]
 	arm_was = now_
 ## Stepper, slide and run each have their own idea of where the toes point. Between them a foot on the floor turns on its ball as fast as a man can, not in one picture; for more than a little turn he lifts it.
