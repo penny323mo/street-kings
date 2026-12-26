@@ -23,8 +23,9 @@ func drop() -> void: q.clear(); if touch: touch.let_go()
 
 ## Who has the ball, seen from my man: ball, mate, def, loose. A pass on its way is still my side's.
 static func role(s: FbSim, i: int) -> String:
-	if s.owner == i: return "ball"
 	var t := s.players[i].team
+	if s.phase in [FbSim.Phase.GOAL, FbSim.Phase.KICKOFF] and not s.free: return "def" if s.starts != t else ("ball" if s._kicker().id == i else "mate")          # what comes next, not who scored (CR-111)
+	if s.owner == i: return "ball"
 	if s.owner >= 0: return "mate" if s.players[s.owner].team == t else "def"
 	return "loose" if s.players[i].pos.distance_to(FbPitch.flat(s.ball.pos)) < 3.0 else ("mate" if s.last_touch >= 0 and s.players[s.last_touch].team == t else "def")
 

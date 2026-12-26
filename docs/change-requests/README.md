@@ -119,3 +119,4 @@ R1 原文保存在 commit `736e7ed`。以下同樣全部 **PROPOSED**。
 | CR-107 | [球不藏在搖桿後面](CR-107-THE-BALL-BESIDE-THE-STICK.md)（狀態：已上線，1.1.0-alpha.27） | 籃球鏡頭 | 搖桿變淡：手指仍然遮住 | 無 | `tests/bb_seen.gd` |
 | CR-108 | [用面孔揀隊友](CR-108-PICK-YOUR-TEAM-BY-FACE.md)（狀態：實作中，1.1.0-alpha.28） | 快速比賽、暫停頁 | 彈出選單：多按兩次 | 存檔可以只有一名隊友（舊存檔照樣可用） | `tests/settings.gd`、`tests/l10n.gd` |
 | CR-110 | [傳球被截走，就不再跳起接](CR-110-NO-JUMP-FOR-A-LOST-PASS.md)（狀態：實作中，1.1.0-alpha.28） | 籃球規則（空中接力） | 只改動作不改規則：人仍然會離開防守位置 | 無 | `tests/plays.gd` |
+| CR-111 | [死波時，按鈕顯示下一步](CR-111-BUTTONS-SAY-WHAT-COMES-NEXT.md)（狀態：實作中，1.1.0-alpha.28） | 兩種運動的觸控按鈕 | 死波時隱藏按鈕：開球前不能先準備 | 無 | `tests/advice.gd` |
