@@ -48,23 +48,33 @@ const AHEAD := 0.25                          # s: it follows that much late, so 
 const TALL := 1.78
 var own := false                             # me is a man somebody plays, not the ball
 var fits := true                             # ball and own man are both in the free part
-var last := Vector2i.ZERO                    # the parts they were in: it does not change its mind for nothing
+var last := [Vector2i.ZERO, Vector2i.ZERO]   # the parts they were in, without and with the goal: it does not change its mind for nothing
+## The goal he plays at (CR-086). It is at the end where the buttons are: who shoots has to see it, so near it both posts and the bar are kept clear of the thumbs as well, as long as ball and own man are.
+const SHOOTS := 11.0                         # m from the goal: from here on the picture gets ready for it
+const GOAL_FAR := 17.5                       # it goes back no further than this for the goal; as far as it can on a squarer picture, which is a bigger one as well
+var mouth: Array[Vector3] = []               # its corners while his team can shoot or has shot, else empty
+var aimed := 0.0                             # 0..1: how far the picture is the one with the goal in it
+var over := Vector3.ZERO; var over_d := 0.0  # what is different in that one
+var room_for := false                        # ball, own man and goal are all three in the free part from somewhere
+static func corners(x: float) -> Array[Vector3]: return [Vector3(x, 0, -FbPitch.POST_Z), Vector3(x, 0, FbPitch.POST_Z), Vector3(x, FbPitch.BAR_Y, -FbPitch.POST_Z), Vector3(x, FbPitch.BAR_Y, FbPitch.POST_Z)]
 ## The free part of the picture as rectangles [x from, x to, y from, y to], -1..1 from the middle, y up. What is inside one of them is clear of the thumbs.
-static func parts(thumbs_: float, buttons_: float, room := 0.0) -> Array:
+## asp: a squarer picture has more room over the buttons, they grow with the width of it (FbTouch.unit); on a telephone it is BUTTON_Y.
+static func top(asp: float) -> float: return minf(BUTTON_Y, asp * 0.46 * 1.212 - 0.99)
+static func parts(thumbs_: float, buttons_: float, room := 0.0, asp := 9.0) -> Array:
 	var e := EDGE - room
 	if thumbs_ <= 0.0: return [[-e, e, -e, e]]
-	var out := [[-STICK_X + room, BUTTON_X - room, -e, e], [-e, BUTTON_X - room, STICK_Y + room, e], [-e, e, BUTTON_Y + room, e]]
+	var out := [[-STICK_X + room, BUTTON_X - room, -e, e], [-e, BUTTON_X - room, STICK_Y + room, e], [-e, e, top(asp) + room, e]]
 	if buttons_ < 0.0: for r: Array in out: var a: float = r[0]; r[0] = -(r[1] as float); r[1] = -a
 	return out
-static func clear(p: Vector2, thumbs_: float, buttons_: float) -> bool:
-	for r: Array in parts(thumbs_, buttons_): if p.x >= r[0] and p.x <= r[1] and p.y >= r[2] and p.y <= r[3]: return true
+static func clear(p: Vector2, thumbs_: float, buttons_: float, asp := 9.0) -> bool:
+	for r: Array in parts(thumbs_, buttons_, 0.0, asp): if p.x >= r[0] and p.x <= r[1] and p.y >= r[2] and p.y <= r[3]: return true
 	return false
 ## The place to look at and the distance from which every group of points is in one free part, as near as can be to what it wants anyway: [place, distance, whether there is one].
-func _frame(want: Vector3, d0: float, asp: float, groups: Array) -> Array:
-	var b := basis_of(yaw); var th := tan(deg_to_rad(FOV * 0.5)); var rs := parts(thumbs, buttons, ROOM); var best := INF; var out := [want, d0, false]; var pick := Vector2i.ZERO; var seen: Array = []; var n := rs.size()
+func _frame(want: Vector3, d0: float, asp: float, groups: Array, most := FARTHEST, mem := 0) -> Array:
+	var b := basis_of(yaw); var th := tan(deg_to_rad(FOV * 0.5)); var rs := parts(thumbs, buttons, ROOM, asp); var best := INF; var out := [want, d0, false]; var pick := Vector2i.ZERO; var seen: Array = []; var n := rs.size()
 	for g: Array in groups: seen.append(g.map(func(p: Vector3) -> Vector3: var q := p - want; return Vector3(q.dot(b.x), q.dot(b.y), -q.dot(b.z))))          # right, up, away
 	var d := d0
-	while d <= FARTHEST + 0.01 and (d - d0) * BACK < best:
+	while d <= most + 0.01 and (d - d0) * BACK < best:
 		for i in n:
 			for j in (n if groups.size() > 1 else 1):
 				var x0 := -INF; var x1 := INF; var y0 := -INF; var y1 := INF
@@ -72,10 +82,10 @@ func _frame(want: Vector3, d0: float, asp: float, groups: Array) -> Array:
 					var r: Array = rs[i if k == 0 else j]
 					for q: Vector3 in seen[k]: var h := maxf(d + q.z, 2.0) * th; x0 = maxf(x0, q.x - r[1] * h * asp); x1 = minf(x1, q.x - r[0] * h * asp); y0 = maxf(y0, q.y - r[3] * h); y1 = minf(y1, q.y - r[2] * h)
 				if x0 > x1 or y0 > y1: continue
-				var s := Vector2(clampf(0.0, x0, x1), clampf(0.0, y0, y1)); var c := s.length() + (d - d0) * BACK - (0.6 if Vector2i(i, j) == last else 0.0)
+				var s := Vector2(clampf(0.0, x0, x1), clampf(0.0, y0, y1)); var c := s.length() + (d - d0) * BACK - (0.6 if Vector2i(i, j) == last[mem] else 0.0)
 				if c < best: best = c; out = [want + b.x * s.x + b.y * s.y, d, true]; pick = Vector2i(i, j)
 		d += 0.5
-	if out[2]: last = pick
+	if out[2]: last[mem] = pick
 	return out
 const BACK := 1.6                            # going back a metre is worth moving over so many
 ## ball, ball_v: as drawn, m and m/s; me: the player's man or the ball; ways: 1 when his team attacks +x; seen: the others who matter.
@@ -99,12 +109,16 @@ func step(ball: Vector3, ball_v: Vector3, me: Vector3, me_v: Vector3, seen: Arra
 		var both: Array = [[ball, ball + bv], [me, me + Vector3.UP * TALL, me + mv, me + mv + Vector3.UP * TALL]] if own else [[ball, ball + bv]]
 		var got := _frame(want, far_, asp, both)
 		if not got[2] and own: var mid := _keep((ball + me) * 0.5 + Vector3(0, 0.6, 0), FARTHEST, asp); var both_ends := absf((me - ball).dot(b.x)) < FARTHEST * th * asp * 1.90; got = _frame(mid if both_ends else want, FARTHEST if both_ends else far_, asp, [[ball, ball + bv]])          # the two do not fit: the ball stays. As long as both are in the picture from as far as it goes it remains there, or it would go in and out from tick to tick; further apart than that the overlay shows where his man is
-		fits = got[2]; want = got[0]; far_ = got[1]
+		fits = got[2]; var there := false; room_for = false
+		if mouth.size() and fits:
+			var all := both.duplicate(); all[0] = (both[0] as Array) + (mouth as Array); var g := _frame(want, far_, asp, all, GOAL_FAR if asp > 1.7 else FARTHEST, 1); there = g[2]; room_for = there; if there: over = (g[0] as Vector3) - (got[0] as Vector3); over_d = (g[1] as float) - (got[1] as float)
+		aimed = move_toward(aimed, 1.0 if there else 0.0, dt * (4.0 if there else 1.6)); var e := smoothstep(0.0, 1.0, aimed); want = got[0] + over * e; far_ = got[1] + over_d * e
+	else: aimed = 0.0
 	var kick := push * smoothstep(0.0, 0.50, push_t) * (1.0 - smoothstep(0.75, 1.65, push_t)) * clampf(shake_scale, 0.0, 1.0)
 	look = {"at": want, "dist": far_}
 	# a spring without a swing, with limits
 	if follow < 0 and thumbs > 0.0:          # a hard shot is under the buttons before the picture has followed it: until it is out again the picture moves over and goes back with less delay
-		var q := (ball - at) * basis_of(yaw); q.z -= dist; late = move_toward(late, 0.0 if clear(Vector2(q.x / (-q.z * th * asp), q.y / (-q.z * th)), thumbs, buttons) else 1.0, dt * 8.0)
+		var q := (ball - at) * basis_of(yaw); q.z -= dist; late = move_toward(late, 0.0 if clear(Vector2(q.x / (-q.z * th * asp), q.y / (-q.z * th)), thumbs, buttons, asp) else 1.0, dt * 8.0)
 	else: late = 0.0
 	var w := lerpf(7.5, W_LATE, late); var a := ((want - at) * w * w - at_v * 2.0 * w).limit_length(TOP_A); at_v = (at_v + a * dt).limit_length(TOP_V); at += at_v * dt
 	var back := far_ > dist
@@ -114,7 +128,7 @@ func step(ball: Vector3, ball_v: Vector3, me: Vector3, me_v: Vector3, seen: Arra
 		var room := 0.0
 		for i in 7:
 			var k_ := kick * (1.0 - i / 6.0); var e := at.lerp(push_at, k_ * 0.55) + o.z * dist * (1.0 - 0.38 * k_); var in_ := true
-			for w_: Vector3 in keep: var q := (w_ - e) * o; in_ = in_ and q.z < -0.1 and clear(Vector2(q.x / (-q.z * th * asp), q.y / (-q.z * th)) * 1.04, thumbs, buttons)
+			for w_: Vector3 in keep: var q := (w_ - e) * o; in_ = in_ and q.z < -0.1 and clear(Vector2(q.x / (-q.z * th * asp), q.y / (-q.z * th)) * 1.04, thumbs, buttons, asp)
 			if in_: room = k_; break
 		kick = room
 	if hero != Vector3.INF and kick > 0.0:          # as near to the net as it can come without losing the man who has scored

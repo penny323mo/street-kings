@@ -1,10 +1,12 @@
 extends SceneTree
-## CR-086: what the player has to see on a telephone, in one match of the real simulation with the real camera (844 x 390, buttons on the right and on the left). Light: no batch, no rates of winning or scoring.
-## godot --headless --path game -s ../tests/fb_seen.gd [-- seed=11 time=90]
-##   S1 the goal he plays at (both posts and the bar) is clear of the buttons while his team has the ball less than 9 m from it or has shot at it
-const SIZE := Vector2(844, 390)
+## CR-086: what the player has to see on a telephone, in one match of the real simulation with the real camera (844 x 390 and a tablet of 1024 x 768, buttons on the right and on the left). Light: no batch, no rates of winning or scoring.
+## godot --headless --path game -s ../tests/fb_seen.gd [-- seed=11 time=90 why]
+##   S1 the goal he plays at (both posts and the bar) is in the part of the picture that is free of thumbs while his team has the ball less than 9 m from it or has shot at it
+##   S2 no button as FbTouch draws it lies on any part of the mouth of the goal then
+const SIZES := [Vector2(844, 390), Vector2(1024, 768)]
 const NEAR := 9.0
 var bad := 0
+var why := false                              # says what was the matter in the moments that do not count as seen
 func ok(c: bool, n: String, s: String) -> void: print("%s %s  %s" % ["PASS" if c else "FAIL", n, s]); bad += int(not c)
 func _initialize() -> void: _go.call_deferred()
 func _go() -> void:
@@ -12,13 +14,20 @@ func _go() -> void:
 	for x in OS.get_cmdline_user_args():
 		if x.begins_with("seed="): sd = int(x.get_slice("=", 1))
 		elif x.begins_with("time="): secs = float(x.get_slice("=", 1))
-	for side: float in [1.0, -1.0]: _match(sd, secs, side)
+		elif x == "why": why = true
+	for z: Vector2 in SIZES: for side: float in [1.0, -1.0]: _match(sd, secs, side, z)
 	print("fb_seen: %d failed" % bad); quit(1 if bad else 0)
 
 static func mouth() -> Array[Vector3]:
 	var l: Array[Vector3] = []; for z: float in [-FbPitch.POST_Z, FbPitch.POST_Z]: for y: float in [0.0, FbPitch.BAR_Y]: l.append(Vector3(FbPitch.HALF_L, y, z))
 	return l
-func _match(sd: int, secs: float, side: float) -> void:
+## The buttons and the stick at rest as FbTouch places them on a screen of this size without a notch: [middle, radius] in pixels.
+static func buttons(z: Vector2, side: float) -> Array:
+	var u := minf(z.y, z.x * 0.46) / 100.0; var l := []
+	for b: Array in [[11.5, 16.0, 10.5], [29.6, 11.0, 8.0], [27.0, 30.0, 8.0], [9.5, 37.0, 7.6], [24.0, 47.0, 5.8], [9.5, 54.0, 6.6], [z.x / u - 17.0, 22.0, 9.0]]: var x: float = z.x - b[0] * u; l.append([Vector2(x if side > 0.0 else z.x - x, z.y - b[1] * u), b[2] * u])
+	return l
+func _match(sd: int, secs: float, side: float, SIZE: Vector2) -> void:
+	var circles := buttons(SIZE, side); var free_ := 0; var causes := {}; var from_ := -99
 	var L := Roster.LIST; var run := FbRunner.new(); root.add_child(run); run.set_physics_process(false); run.fixed_alpha = 1.0; run.start([L[0], L[3], L[5]], [L[1], L[2], L[4]], [3, 3, 3, 3, 3, 3], sd, {"time": secs})
 	var view := FbView.new(); view.run = run; view.thumb = side; view.size_ = SIZE; root.add_child(view); view.add_child(view.cam); view.set_process(false); for p in run.sim.players: view.chars.append(CharModel.new())
 	var th := tan(deg_to_rad(FbCamera.FOV * 0.5)); var asp := SIZE.x / SIZE.y; var n := 0; var seen := 0; var in_ := 0; var shot := [0]; var live := 0; var hid := 0; var px := PackedFloat32Array(); var tall := PackedFloat32Array()
@@ -36,10 +45,18 @@ func _match(sd: int, secs: float, side: float) -> void:
 		hid += int(hidden)
 		if shot[0] > 0 or s.owner >= 0 and s.players[s.owner].team == 0 and bp.distance_to(Vector3(FbPitch.HALF_L, 0, 0)) < NEAR:
 			n += 1; var clear := true; var inside := true
-			for q in mouth(): var p: Vector2 = at.call(q); clear = clear and FbCamera.clear(p, 1.0, side) or false; inside = inside and absf(p.x) < 1.0 and absf(p.y) < 1.0
-			seen += int(clear); in_ += int(inside)
-	px.sort(); tall.sort(); var t := "buttons %s" % ["right" if side > 0.0 else "left"]
-	ok(seen >= n * 0.85, "S1 the goal is clear of the buttons", "%s: %.1f %% of %d ticks near it or after a shot (in the picture at all: %.1f %%)" % [t, 100.0 * seen / maxi(n, 1), n, 100.0 * in_ / maxi(n, 1)])
-	print("     %s: %d live ticks; ball %.1f pixels wide in the middle, of 390; own man %.1f %% of the height; a body stands before the ball in %.1f %%" % [t, live, px[px.size() / 2], tall[tall.size() / 2], 100.0 * hid / maxi(live, 1)])
+			for q in mouth(): var p: Vector2 = at.call(q); clear = clear and FbCamera.clear(p, 1.0, side, asp); inside = inside and absf(p.x) < 1.0 and absf(p.y) < 1.0
+			seen += int(clear); in_ += int(inside); var none := inside
+			if s.tick - from_ > 1 and why: print("     from tick %d: ball %s, own man %s, %s" % [s.tick, FbPitch.flat(bp).snappedf(0.1), FbPitch.flat(man).snappedf(0.1), "after a shot" if shot[0] > 0 else "with the ball"])
+			from_ = s.tick
+			if not clear: var c := "ball and own man do not fit" if not view.cam.fits else "the goal does not fit with them" if not view.cam.room_for else "on the way (aimed %d of 10)" % int(view.cam.aimed * 10.0) if view.cam.aimed < 1.0 else "follows late"; causes[c] = causes.get(c, 0) + 1
+			if not clear and why: print("     tick %d late: at %s wants %s, %.1f m wants %.1f, corners %s" % [s.tick, view.cam.at.snappedf(0.1), (view.cam.look.at as Vector3).snappedf(0.1), view.cam.dist, view.cam.look.dist, mouth().map(func(q: Vector3) -> Vector2: return (at.call(q) as Vector2).snappedf(0.01))])
+			for a in 5: for b in 4: var p: Vector2 = at.call(Vector3(FbPitch.HALF_L, FbPitch.BAR_Y * b / 3.0, lerpf(-FbPitch.POST_Z, FbPitch.POST_Z, a / 4.0))); var w := Vector2(0.5 + p.x * 0.5, 0.5 - p.y * 0.5) * SIZE; for c: Array in circles: none = none and w.distance_to(c[0]) > c[1]
+			free_ += int(none)
+	px.sort(); tall.sort(); var t := "%dx%d buttons %s" % [SIZE.x, SIZE.y, "right" if side > 0.0 else "left"]
+	ok(seen >= n * 0.85, "S1 the goal is in the free part", "%s: %.1f %% of %d ticks near it or after a shot (in the picture at all: %.1f %%)" % [t, 100.0 * seen / maxi(n, 1), n, 100.0 * in_ / maxi(n, 1)])
+	ok(free_ >= n * 0.95, "S2 no button lies on the goal", "%s: %.1f %%" % [t, 100.0 * free_ / maxi(n, 1)])
+	print("     %s: %d live ticks; ball %.1f pixels wide in the middle, of %d; own man %.1f %% of the height; a body stands before the ball in %.1f %%" % [t, live, px[px.size() / 2], SIZE.y, tall[tall.size() / 2], 100.0 * hid / maxi(live, 1)])
+	if why: print("     why not: ", causes)
 	for c in view.chars: c.free()
 	view.chars.clear(); view.free(); run.free()
