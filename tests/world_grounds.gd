@@ -215,6 +215,16 @@ func _square() -> void:
 	for i in 60 * 8: b.step(DT, at, 0.0, e.street); for q: Dictionary in b.birds: top = maxf(top, q.p.y); if not b.custom_aabb.has_point(q.p + Vector3(0, 0.01, 0)): top = 99.0
 	ok(top > 2.0 and top < 8.0, "they fly %.1f m high" % top); ok(not b.flying(), "they never come down"); for q: Dictionary in b.birds: ok(absf(q.p.y) < 0.01 and e.street.free_at(Vector2(q.p.x, q.p.z), 0.05), "a pigeon sits in a wall or in the air: %s" % q.p)
 ## The young trees beside the way (CR-090, LIVE-04): where the table has one it stands, in one order for all of them, and nothing of the flat-sided one of the match is left in its crown.
+## Who of the crowd of the match is somewhere else while nobody plays (CR-090, LIVE-06): he is drawn where the table says, with his feet on the floor, once, and nobody walks through him.
+func _guests() -> void:
+	await make(Journey.fresh("lok")); var L: Array = Street.plan_of(where).get("guests", []); if L.is_empty(): return
+	var all := WorldLod._span(e.stage.fine); var had := {}
+	for q: Array in L:
+		var w := Folk.number(int(q[0])); var at := Vector2(q[1], q[2]); ok(all.has(w) and not had.has(w), "nobody of the crowd is number %d, or he is told twice" % int(q[0])); if not all.has(w): continue
+		had[w] = at; var b: AABB = all[w]; var c := b.get_center(); ok(Vector2(c.x, c.z).distance_to(at) < 0.45 and maxf(b.size.x, b.size.z) < 1.6, "number %d is drawn %s m wide at %s and not at %s" % [int(q[0]), b.size, c, at])
+		ok(absf(b.position.y) < 0.03 and b.size.y > 0.85, "number %d hangs in the air or in the floor: %.2f, %.2f m high" % [int(q[0]), b.position.y, b.size.y]); ok(not e.street.free_at(at, 0.05), "one can walk through number %d at %s" % [int(q[0]), at])
+		for g: Dictionary in e.gangs + e.kings: for m: Dictionary in g.men: ok(at.distance_to(m.p.pos) > 0.9, "number %d stands in the way of %s" % [int(q[0]), m.p.data.id])
+	var A: Array = had.values(); for i in A.size(): for j in i: ok(A[i].distance_to(A[j]) > 0.45, "two of them in one place at %s" % A[i])
 ## Whoever stands far off is drawn with fewer triangles and still has his head, his shirt and his shoes (from 22 m whole benches had lost their heads).
 func _far() -> void:
 	await make(Journey.fresh("lok")); var many := 0; var bad := []; var size := func(m: ArrayMesh) -> int: return (m.surface_get_arrays(0)[Mesh.ARRAY_INDEX] as PackedInt32Array).size() / 3
@@ -389,7 +399,7 @@ func _all() -> void:
 	for id: String in Street.grounds():
 		if not only.is_empty() and not id in only: continue
 		where = id; ok(Places.has(id) and Places.has_street(id), "the map does not know that one can walk there"); if OS.has_environment("PART"): await call("_" + OS.get_environment("PART")); continue          # one part alone, and SEED for other ways through it, while one works at it
-		await _table(); await _plan(); await _walk(); await _again(); await _ask(); await _talk(); await _feet(); await _tales(); await _once(); await _off_bus(); await _passers(); await _square(); await _young(); await _far(); await _chute(); await _road(); await _lens(); await _ball(); print("%s: %d checks, %d failed so far" % [id, good + bad, bad])
+		await _table(); await _plan(); await _walk(); await _again(); await _ask(); await _talk(); await _feet(); await _tales(); await _once(); await _off_bus(); await _passers(); await _square(); await _guests(); await _young(); await _far(); await _chute(); await _road(); await _lens(); await _ball(); print("%s: %d checks, %d failed so far" % [id, good + bad, bad])
 	if only.is_empty() or "tapseac" in only: where = "tapseac"; await _lens(); await _talk()          # the rest of Tap Seac has world_street and world_walk
 	where = ""; if only.is_empty() and not OS.has_environment("PART"): ok(covered > 100, "only %d pictures in which anything would have covered him: these ways say nothing about it" % covered)
 	ok(Wx.missing.is_empty(), "no text for %s" % [Wx.missing.keys()]); print("world_grounds: %d checks, %d failed" % [good + bad, bad]); quit(1 if bad else 0)

@@ -2,7 +2,7 @@
 Reads the tables of game/assets/world/grounds.json, writes ground_<place>.stg, bus.stg and one picture ground_signs.jpg. Usage: world_ground.py [place ...]"""
 import json, os, sys, numpy as np
 from PIL import Image
-import env as E, world_art as A, world_slide as SL, world_square as Q, world_street as W
+import env as E, world_art as A, world_corner as Corner, world_slide as SL, world_square as Q, world_street as W
 from world_lib import Mesh, write, OUT
 from world_bus import bus, display, number
 from tapseac import PLASTER
@@ -136,7 +136,7 @@ def build(only=()):
         m, S, F = (Mesh(th) for _ in range(3)); g = G
         for i, q in enumerate(T[p]['make']):
             if q[0] == 'road': asphalt(m, *q[1:])
-            elif q[0] in ('rail', 'plant', 'tree', 'young', 'kerb', 'skirt', 'streets', 'ring'): continue                 # one piece for all grounds, set down by the game (GroundScene), or made by it (FarSide)
+            elif q[0] in ('rail', 'plant', 'tree', 'young', 'kerb', 'skirt', 'streets', 'ring', 'kite'): continue                 # one piece for all grounds, set down by the game (GroundScene), or made by it (FarSide)
             elif q[0] == 'posts': posts(m, *q[1:])
             elif q[0] == 'pave': pave(m, *q[1:])
             elif q[0] == 'poster': poster(S, g['dusk'], *q[1:])
@@ -147,11 +147,13 @@ def build(only=()):
             elif q[0] == 'houses': houses(m, q[1], th)
             elif q[0] in ('quay', 'step'): globals()[q[0]](m, *q[1:])
             elif q[0] in Q.MAKE: Q.MAKE[q[0]](m, *q[1:])
+            elif q[0] in Corner.MAKE: Corner.MAKE[q[0]](m, *q[1:])
             else: raise ValueError(q[0])
         if 'slide' in T[p]: SL.build(m, T[p]['slide'])
         P = {k: q.pack() for k, q in (('solid', m), ('signs', S), ('fence', F)) if q.v}
         old = unseen(p, T[p]); P['solid'] = join(P.get('solid'), SL.clear(old, T[p]['slide']) if 'slide' in T[p] else old)
         if any(q[0] == 'young' for q in T[p]['make']): V = Mesh(th); young(V, ('#a5cd78', '#90bd68', '#7dad5b'), p != 'kuniam'); V.finish(); P['live_young'] = small(V.pack())
+        if any(q[0] == 'kite' for q in T[p]['make']): V = Mesh(th); [Corner.kite(V, *q[1:]) for q in T[p]['make'] if q[0] == 'kite']; P['live'] = V.pack()
         write('ground_' + p, P, grain=dict(uv=1024))          # the picture on the ground repeats every few metres: a thousandth of it is less than a dot
     m, S = Mesh(W.TH), Mesh(W.TH); bus(m, S, G); m.finish(); S.finish(); write('bus', {'solid': m.pack(), 'signs': S.pack()})
     V = Mesh(W.TH); tree(V); V.finish(); R, P = Mesh(W.TH), Mesh(W.TH); W.rail(R, (-RAIL / 2, 0), (RAIL / 2, 0)); trough(P, -PLANT / 2, -.45, PLANT / 2, .45, 9); R.finish(); P.finish(); write('kit', {'live': small(V.pack()), 'solid_rail': R.pack(), 'solid_plant': P.pack()})

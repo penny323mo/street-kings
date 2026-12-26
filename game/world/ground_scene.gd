@@ -12,7 +12,7 @@ var tales: TaleProps                       # what is told of here and can be see
 func build(s: Stage, place: String) -> StreetScene:
 	stage = s; var P := Street.plan_of(place); var walls: Material = s.back.material_override; var night: bool = _look().stars > 0.0
 	var young: Array = P.get("make", []).filter(func(q: Array) -> bool: return q[0] == "young"); var b := _add(_felled(_without(s.back.mesh, P.get("drop", [])), young, false), walls); s.back.mesh = null; b.name = "Fourth"          # the match takes this side away for its camera
-	people = s.crowd_mat; Thin.put(people, people.shader.resource_path.ends_with("crowd.gdshader")); _named(P.get("folk", {})); if s.people != null: _folk(_fewer(s)); s.people.mesh = null; s.people = null; s.crowd_ix = PackedInt32Array()
+	people = s.crowd_mat; Thin.put(people, people.shader.resource_path.ends_with("crowd.gdshader")); _guests(P.get("guests", [])); _named(P.get("folk", {})); if s.people != null: _folk(_fewer(s)); s.people.mesh = null; s.people = null; s.crowd_ix = PackedInt32Array()
 	var fe := ShaderMaterial.new(); fe.shader = load("res://world/shaders/fence.gdshader"); fe.set_shader_parameter("chain", Stage.chain()); fe.set_shader_parameter("net", _look().get("net", 0.4) if not s is FbStage else 0.4)
 	for c in s.get_children(): if c is MeshInstance3D and c.material_override is StandardMaterial3D and (c.material_override as StandardMaterial3D).transparency == BaseMaterial3D.TRANSPARENCY_ALPHA: c.material_override = fe          # a net right before the lens is only a grey bar
 	var sg := StandardMaterial3D.new(); sg.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; sg.albedo_texture = load(DIR + "ground_signs.jpg"); if night: sg.albedo_color = Color(NIGHT, NIGHT, NIGHT)
@@ -24,6 +24,7 @@ func build(s: Stage, place: String) -> StreetScene:
 		Passers.seats(self, m); if m.has("live_young"): grown = m.live_young
 	if P.has("birds"): var L := _look(); birds = Pigeons.new().build(P.birds, Street.new(place), L.lit, L.shade); birds.custom_aabb = AABB(Vector3(P.area[0], 0, P.area[1]), Vector3(P.area[2] - P.area[0], 9, P.area[3] - P.area[1])); add_child(birds)
 	if P.has("slide"): _open(s, walls, P.slide)
+	if P.has("soft"): _soft(P.soft)
 	var beyond := FarSide.build(P.get("make", [])); if beyond != null: _add(beyond, walls).name = "Beyond"
 	_pieces(P.get("make", []), walls, night); for c in s.get_children(): if c is MeshInstance3D and c.material_override == s.live_mat: c.mesh = _felled(_bare(c.mesh, P.make.filter(func(q: Array) -> bool: return q[0] == "tree")), young, true)
 	var T: Dictionary = P.get("tell", {})
@@ -55,6 +56,15 @@ func _pieces(make: Array, walls: Material, night: bool) -> void:
 		var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_colors = true; mm.mesh = _kit.live if k == "tree" else grown if k == "young" else _kit["solid_" + k]; mm.instance_count = L.size(); var i := MultiMeshInstance3D.new(); i.multimesh = mm; i.material_override = stage.live_mat if k in ["tree", "young"] else walls; i.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(i); i.name = k.capitalize()
 		i.set_meta("at", L)          # without a window the engine forgets where they stand, and world_cover.gd has to know
 		for j in L.size(): mm.set_instance_transform(j, L[j]); mm.set_instance_color(j, Color.WHITE.darkened(0.06 * (j % 3)) if k == "young" else DIM if night else Color.WHITE)
+## Light and shade on a floor that is one picture (CR-090, LIVE-06): round patches that fade out, [x, z, half as wide, half as long, colour, how strong], the light first. All of them are one order.
+func _soft(list: Array) -> void:
+	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES); var n := 20
+	for q: Array in list:
+		var c := Color(q[4]); var at := Vector3(q[0], 0.012, q[1]); var p := func(i: int, r: float) -> Vector3: return at + Vector3(cos(TAU * i / n) * float(q[2]) * r, 0.0, sin(TAU * i / n) * float(q[3]) * r)
+		for i in n:
+			for t: Array in [[at, 1.0, p.call(i, 0.5), 0.6, p.call(i + 1, 0.5), 0.6], [p.call(i, 0.5), 0.6, p.call(i, 1.0), 0.0, p.call(i + 1, 1.0), 0.0], [p.call(i, 0.5), 0.6, p.call(i + 1, 1.0), 0.0, p.call(i + 1, 0.5), 0.6]]:
+				for k in 3: st.set_color(Color(c, float(q[5]) * float(t[k * 2 + 1]))); st.add_vertex(t[k * 2])
+	var mat := StandardMaterial3D.new(); mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; mat.vertex_color_use_as_albedo = true; mat.vertex_color_is_srgb = true; mat.cull_mode = BaseMaterial3D.CULL_DISABLED; _add(st.commit(), mat).name = "Soft"
 ## What moves in the place of the match, without the trees that stand anew: UV.y of a tree is 1 to 2 (live.gdshader).
 static func _bare(m: ArrayMesh, trees: Array) -> ArrayMesh:
 	var a := m.surface_get_arrays(0); var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]; var uv: PackedVector2Array = a[Mesh.ARRAY_TEX_UV]; var ix: PackedInt32Array = a[Mesh.ARRAY_INDEX]; var keep := PackedInt32Array()
@@ -115,6 +125,19 @@ func _named(F: Dictionary) -> void:
 		var a := stage.fine.surface_get_arrays(0); var L := Folk.sort(a, a[Mesh.ARRAY_INDEX], want); a[Mesh.ARRAY_INDEX] = L[""]; var rest := ArrayMesh.new(); rest.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a, [], {}, WorldLod._how(a)); stage.fine = rest; if not stage.crowd_ix.is_empty(): stage.crowd_ix = Folk.sort(a, stage.crowd_ix, want)[""]
 		for k: String in want.values(): var i := int(F[k].crowd); var p := _v(stage.spots[i]); Folk.stand(self, k, Folk.alone(a, L[k], Vector3(p.x, 0, p.z)), F[k].at); stage.spots[i] = Vector3(F[k].at[0], 1.6, F[k].at[1])
 	for k: String in F: if F[k].has("body"): Folk.stand(self, k, Folk.dress(F[k].body, F[k], locals.size() + 1), F[k].at, F[k].body == "uncle"); stage.spots.append(Vector3(F[k].at[0], 1.6, F[k].at[1]))
+## Who of the crowd of the match stands or sits somewhere else while nobody plays (CR-090, LIVE-06): [number, x, z, where he looks]. The same body in the same order of the picture: it costs nothing.
+func _guests(list: Array) -> void:
+	if list.is_empty(): return
+	var a := stage.fine.surface_get_arrays(0); var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]; var n: PackedVector3Array = a[Mesh.ARRAY_NORMAL]; var w: PackedVector2Array = a[Mesh.ARRAY_TEX_UV]; var u: PackedVector2Array = a[Mesh.ARRAY_TEX_UV2]; var c: PackedFloat32Array = a[Mesh.ARRAY_CUSTOM0]; var size := c.size() / v.size(); var who := {}
+	for q: Array in list: who[Folk.number(int(q[0]))] = {"q": q, "at": PackedInt32Array(), "face": Vector3.ZERO, "low": 9.0}
+	for i in v.size():
+		var g: Dictionary = who.get(roundi(fposmod(w[i].x, 1.0) * 10000.0), {}); if g.is_empty(): continue
+		g.at.append(i); g.low = minf(g.low, v[i].y); if u[i].y < 0.75 and (u[i].x < 0.96 or u[i].y > 0.02): g.face += n[i]
+	for g: Dictionary in who.values():
+		if g.at.is_empty(): continue          # nobody has this number: 25 lies on the edge of being rounded, for one
+		var q: Array = g.q; var p := _v(stage.spots[int(q[0])]); var turn := Basis(Vector3.UP, float(q[3]) - atan2(g.face.x, g.face.z)); var t := Transform3D(turn, Vector3(q[1], 0, q[2])) * Transform3D(Basis.IDENTITY, Vector3(-p.x, -g.low, -p.z)); stage.spots[int(q[0])] = Vector3(q[1], p.y - g.low, q[2])
+		for i: int in g.at: v[i] = t * v[i]; n[i] = turn * n[i]; w[i].y = floorf(w[i].y) + minf(w[i].y - floorf(w[i].y), 0.5); for k in mini(size, 3): c[i * size + k] = 0.0
+	a[Mesh.ARRAY_VERTEX] = v; a[Mesh.ARRAY_NORMAL] = n; a[Mesh.ARRAY_TEX_UV] = w; a[Mesh.ARRAY_CUSTOM0] = c; var m := ArrayMesh.new(); m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a, [], {}, WorldLod._how(a)); stage.fine = m
 ## Nobody plays: the simple bodies are enough, close by there are the players.
 func _fewer(s: Stage) -> ArrayMesh:
 	if s.crowd_ix.is_empty(): return s.fine
