@@ -112,13 +112,14 @@ func _wide(at: String) -> void:
 	var was: Dictionary = SaveGame.data.mine
 	for own: bool in [false, true]:
 		SaveGame.data.mine = {"made": true} if own else SaveGame.DEFAULTS.mine.duplicate(true)
-		for id: String in ["chars", "fb_chars", "fb_train", "arts", "cheers", "wear"]:
+		for id: String in ["chars", "fb_chars", "fb_train", "arts", "cheers", "wear", "world"]:
 			main.screens.who = "lok"; main.screens.go(id); await frames(3); var here := "%s: %s, %d players" % [at, id, 7 if own else 6]; var page: Rect2 = main.screens.area().grow(2.0)
 			var l := of(SlantButton); var r := l.map(func(c: Control) -> Rect2: return Rect2(c.position, c.size)); var low: float = l.map(func(c: Control) -> float: return c.position.y).max()
 			var far: float = r.filter(func(q: Rect2) -> bool: return q.position.y > 140.0).map(func(q: Rect2) -> float: return q.end.x).max(); ok(far > page.end.x - 20.0 and low < page.end.y, "%s: as wide as the page" % here, "%.0f of %.0f" % [far, page.end.x])
 			var bad := []; for i in r.size(): for k in i: if r[i].grow(-2.0).intersects(r[k]): bad.append([l[i].get("label"), l[k].get("label")])
 			ok(bad.is_empty() and r.all(func(q: Rect2) -> bool: return page.encloses(q)), "%s: nothing lies on anything" % here, str(bad))
 			var small := []; for b: Control in l: if b is AbilityButton or b is DrillTile: for d: Dictionary in await words(b): if d.size < 16 or (d.max > 0.0 and d.r.size.x > d.max + 0.5) or d.size < d.want: small.append("%s %d/%d" % [d.s, d.size, d.want])
+			for s: PlaceStrip in of(PlaceStrip): var q := Rect2(s.position, s.size); ok(page.encloses(q) and q.end.x > page.end.x - 20.0 and not r.any(func(o: Rect2) -> bool: return o.intersects(q)) and range(8).all(func(i: int) -> bool: return s.cell(i).size.x > 200.0 and s.cell(i).size.y > 88.0), "%s: the places are big and clear of all buttons" % here, "%s %s" % [q, s.cell(0).size])
 			ok(small.is_empty() and of(DrillTile).all(func(b: DrillTile) -> bool: return b.fits()), "%s: every word at its full size" % here, str(small))
 	SaveGame.data.mine = was
 ## CR-169: the crew that calls one out stands on its own ground; of a match half way the board.
