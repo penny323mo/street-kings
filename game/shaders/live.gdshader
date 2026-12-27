@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode unshaded, cull_disabled, shadows_disabled;
+#include "res://shaders/hush.gdshaderinc"
 // Time may be multiplied only by something constant and equal at every corner of a piece: t * wind grew without end and tore the leaves into lines (KI-53).
 // Everything in the surroundings that moves, in one mesh: the graphics chip does all the moving. UV.x phase, UV.y kind + share, CUSTOM0 data (tools/pipeline/env.py).
 uniform float now = 0.0;            // seconds, comes from the stage: a pause and slow motion hold for leaves and birds too
@@ -23,4 +24,4 @@ void vertex() {
 	else if (k == 10.0) { float c = clamp(show - UV.x * 1.4, 0.0, 3.0), a = 1.0 - exp(-3.4 * c), b = 1.0 - exp(-3.4 * max(c - 0.30, 0.0)); v = d + (v - d) * mix(b, a, w); v.y -= 0.42 * c * c * step(0.001, a); col *= 0.9 + 0.8 * exp(-5.0 * c); if (a - b < 0.012) v = d; }          // firework: a streak from b to a
 	VERTEX = v;
 }
-void fragment() { ALBEDO = col; }
+void fragment() { ALBEDO = hushed(col); }

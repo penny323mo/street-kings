@@ -40,3 +40,7 @@ fine={
 "type": "float",
 "value": 1.0
 }
+hush={
+"type": "vec4",
+"value": Vector4(1, 1, 1, 0)
+}

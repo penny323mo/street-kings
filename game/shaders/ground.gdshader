@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode ambient_light_disabled;
+#include "res://shaders/hush.gdshaderinc"
 #include "mirror.gdshaderinc"
 uniform sampler2D tex : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D grain : filter_linear_mipmap, repeat_enable;        // rg slope of the grit, b puddles and rubbed paint
@@ -19,12 +20,12 @@ void fragment() {
 		if (wet > 0.0) { float n = texture(grain, wp.xz * 0.045 + 0.3).b; pool = smoothstep(1.0 - wet, 1.0 - wet + 0.10, n); pool *= smoothstep(7.6, 8.3, max(abs(wp.x), abs(wp.z - 3.93) * 7.5 / 5.5));          // puddles stay off the playing area: the lines come first (CR-030)
 			 c *= mix(0.86, 0.62, pool); }
 	}
-	ALBEDO = c * mix(1.0 - 0.70 * pool, 1.0, flare); ROUGHNESS = 1.0; SPECULAR = 0.0;
+	ALBEDO = hushed(c * mix(1.0 - 0.70 * pool, 1.0, flare)); ROUGHNESS = 1.0; SPECULAR = 0.0;
 	if (gloss > 0.0) {
 		vec3 v = normalize(wp - CAMERA_POSITION_WORLD); float f = 0.05 + 0.95 * pow(1.0 - abs(v.y), 4.0);
 		vec2 k = g * mix(0.16, 0.012, pool); vec3 r = normalize(vec3(v.x + k.x, -v.y + abs(k.y), v.z + k.y));
 		vec3 m = mirror(mix(vec3(0.0, wp.y, 4.0), wp, flare), r, mix(4.6, mix(1.4, 1.2, flare), pool)); m += m * m * m * 2.4 * flare;          // lamps and signs are brighter than the picture can hold
-		EMISSION = m * mix(mix(f * gloss, 0.80, pool), f * mix(gloss, 1.0, pool), flare);
+		EMISSION = m * mix(mix(f * gloss, 0.80, pool), f * mix(gloss, 1.0, pool), flare); EMISSION = hushed(EMISSION);
 	}
 }
 void light() {

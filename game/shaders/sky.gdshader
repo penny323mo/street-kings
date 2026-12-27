@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode unshaded, cull_disabled, depth_draw_never;
+#include "res://shaders/hush.gdshaderinc"
 uniform vec3 top : source_color = vec3(0.24, 0.35, 0.62);
 uniform vec3 mid : source_color = vec3(0.93, 0.58, 0.45);
 uniform vec3 low : source_color = vec3(1.0, 0.80, 0.52);
@@ -17,5 +18,5 @@ void fragment() {
 	float turn = atan(d.x, -d.z) / 6.2831853 + TIME * 0.0003; float f = n(vec2(turn * 19.0, y * 11.0), 19.0) * 0.6 + n(vec2(turn * 44.0, y * 25.3), 44.0) * 0.3 + n(vec2(turn * 96.0, y * 56.1), 96.0) * 0.1;
 	c = mix(c, cloud, smoothstep(0.52, 0.60, f) * smoothstep(0.02, 0.12, y) * smoothstep(0.75, 0.3, y) * 0.75);
 	if (stars > 0.0) { vec2 s = vec2(atan(d.x, -d.z) / 6.2831853 * 252.0, y * 60.0); float k = h(floor(s)); c += stars * step(0.985, k) * smoothstep(0.35, 0.0, length(fract(s) - 0.5)); }
-	ALBEDO = c;
+	ALBEDO = hushed(c);
 }

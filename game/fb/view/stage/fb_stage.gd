@@ -70,7 +70,7 @@ func _place(id: String, C: Dictionary, base: Dictionary, pano: Texture2D) -> voi
 	if m.has("water"): _inst(m.water, shader("fb_water", _haze(C)) if thick else _sm("water", {"pano": pano}))
 	if m.has("halo"): var h := _inst(m.halo, shader("fb_halo")); h.custom_aabb = AABB(Vector3(-160, -5, -160), Vector3(320, 60, 240)); (h.material_override as Material).render_priority = 1          # after the wire, whose edges are see-through as well
 	if m.has("signs") and thick: _inst(m.signs, shader("fb_sign", {"art": tex(id + "_signs.jpg")}.merged(_haze(C))))
-	elif m.has("signs"): var sg := StandardMaterial3D.new(); sg.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; sg.albedo_texture = tex(id + "_signs.jpg"); _inst(m.signs, sg)
+	elif m.has("signs"): var sg := StandardMaterial3D.new(); sg.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; sg.albedo_texture = tex(id + "_signs.jpg"); _inst(m.signs, sg); flat = [sg]
 	if C.has("court"):
 		var k: Rect2 = C.court.rect; var p := PlaneMesh.new(); p.size = k.size; _inst(p, _sm("ground", {"lit": C.lit, "shade": C.shade, "pano": pano, "grain": load("res://assets/env/grain.jpg"), "tex": load(C.court.tex), "gloss": 0.0, "wet": 0.0})).position = Vector3(k.get_center().x, -0.01, k.get_center().y)
 	if m.has("wire"): _inst(m.wire, shader("fb_wire", {"strength": 1.0}))
@@ -98,7 +98,7 @@ func _where(e: Dictionary) -> Vector3:
 	return _ball
 func _process(dt: float) -> void:
 	beat = maxf(beat * exp(-dt * 0.75), 0.0 if burning.is_empty() else 0.55); clock += dt; show += dt; var cam := get_viewport().get_camera_3d()
-	if cage: cage.step(dt, cam)
+	dim(); if cage: cage.step(dt, cam)
 	if _fed: for g in goals: g.step(_ball, _bv, dt)
 	if back: back.visible = cam != null and cam.global_position.z < BACK_Z
 	if crowd_mat: crowd_mat.set_shader_parameter("beat", beat); crowd_mat.set_shader_parameter("idle", clock)
