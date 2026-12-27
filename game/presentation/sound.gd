@@ -28,6 +28,7 @@ var ending_ := AudioStreamPlayer.new()
 var ending_in := -1.0
 var hush := 0.0
 var run: MatchRunner
+var close_ := SoClose.new()                 # a shot that comes out of the ring again
 var last_tick := 13
 var last_sec := 99
 var squeak_t := 0.0
@@ -70,9 +71,10 @@ func ambience(on: bool) -> void:
 	if on: var w: AudioStreamOggVorbis = bank.amb; w.loop = true; amb.stream = w; amb.volume_db = -20.0; amb.play()
 	else: amb.stop()
 
-func bind(r: MatchRunner) -> void: run = r; later.clear(); last_tick = 13; last_sec = 99; vel_was = {}; r.happened.connect(_on)
+func bind(r: MatchRunner) -> void: run = r; later.clear(); last_tick = 13; last_sec = 99; vel_was = {}; close_ = SoClose.new(); r.happened.connect(_on)
 func _on(e: Dictionary) -> void:
-	var v: float = e.get("v", 1.0)
+	var v: float = e.get("v", 1.0); if close_.lucky(e): play("ooh", 0.45, 1.15)
+	if close_.hear(e): play("ooh", 0.60, 0.84)          # a groan: lower and slower than the ooh of a great play
 	match e.type:
 		"BOUNCE": play("bounce%d" % (randi() % 3), clampf(v / 6.0, 0.05, 0.75), randf_range(0.95, 1.05))
 		"RIM": play("rim%d" % (randi() % 2), clampf(v / 5.0, 0.1, 0.8), randf_range(0.96, 1.04))

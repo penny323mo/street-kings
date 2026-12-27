@@ -56,6 +56,7 @@ part fbcheers36 "$G" --headless --path game -s ../tests/fb_anim.gd -- scenes=res
 part fbstyles  "$G" --headless --path game -s ../tests/fb_moments.gd -- styles
 part ultsound  "$G" --headless --path game -s ../tests/ult_sound.gd
 part fbsound   "$G" --headless --path game -s ../tests/fb_sound.gd
+part soclose   "$G" --headless --path game -s ../tests/so_close.gd
 part bbtips    "$G" --headless --path game -s ../tests/bb_tips.gd
 part fbarts    "$G" --headless --path game -s ../tests/fb_arts.gd
 part fbtips    "$G" --headless --path game -s ../tests/fb_tips.gd

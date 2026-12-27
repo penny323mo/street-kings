@@ -69,9 +69,10 @@ func simple(on: bool) -> void:
 		var a := fine.surface_get_arrays(0); a[Mesh.ARRAY_INDEX] = crowd_ix; coarse = ArrayMesh.new(); coarse.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a, [], {}, Stg.FLAGS_PEOPLE)
 	if people: people.mesh = coarse if on and coarse != null else fine
 func cheer(v: float) -> void: beat = maxf(beat, v)
+var close_ := SoClose.new()
 ## What happened on the court, for the people round it. A great moment by the lake is answered over the water.
 func event(e: Dictionary) -> void:
-	var v := 0.0
+	var v := 0.60 if close_.hear(e) else 0.0
 	match e.type:
 		"BASKET": v = (0.9 if e.gold else 0.3) if e.has("contest") else 1.0 if e.get("kind", 0) == PlayerSim.Act.DUNK or Hype.is_three(e) else 0.5
 		"GAME_OVER", "SHOOTOUT": v = 1.0

@@ -228,8 +228,9 @@ func tick() -> void:
 	else: _stroll()
 	if scene.toy != null:
 		var v0 := scene.toy.v; var s := scene.toy.tick(me(), street); if stage is FbStage: (stage as FbStage).ball_at(scene.toy.p, scene.toy.v); if s in ["board", "goal"]: stage.event({"type": "WALL" if s == "board" else "NET", "at": scene.toy.p, "v": v0.length()})
-		if s == "goal": stage.cheer(0.9); Wx.ping("net", 0.7); Wx.ping("cheer", 0.45)
-		elif s != "": Wx.ping("bounce1" if s == "kick" else "fence", 0.30)
+		var foot := stage is FbStage          # football has sounds of its own (CR-180)
+		if s == "goal": stage.cheer(0.9); Wx.ping("fb_net" if foot else "net", 0.7); Wx.ping("cheer", 0.45)
+		elif s != "": Wx.ping(("fb_kick" if foot else "bounce1") if s == "kick" else ("fb_wall" if foot and s == "board" else "fence"), 0.55 if foot and s == "kick" else 0.30)
 func _stroll() -> void:
 	run._snap(); var m := run.sim; var p := me(); m.tick += 1; p.was = p.pos; var v := wish(); var l := v.length(); var go := ground(v)
 	p.intent.clear(); p.intent.sprint = l > 1.3; p.stance = false; p.hands_up = false; var top := p.top_speed(false); var pace := 0.0 if l < 0.12 else lerpf(1.0, 1.9, l / 0.6) if l < 0.6 else lerpf(1.9, top, clampf((l - 0.6) / 0.36, 0.0, 1.0))
