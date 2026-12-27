@@ -61,7 +61,7 @@ func _go() -> void:
 			for i in FbCareer.DISTRICTS.size():          # a season: where, who with whom
 				FbCareer.d().season = FbCareer.new_season(i, "lok"); main.screens.go("fb_league"); await frames(); var rows := of(FaceRow); var pic: PlaceView = of(PlaceView)[0]; var m := FbCareer.cfg(FbCareer.d().season); var here := "%s: district %d" % [at, i + 1]; ok(rows.size() == 2 and rows[0].ids == m.home and not rows[0].them and rows[1].ids == m.away and rows[1].them and pic.id == "fb_" + str(m.pitch), "%s: where, and both sides" % here)
 				var r := Rect2(pic.position, pic.size); ok(main.screens.area().grow(2.0).encloses(r) and r.size.x >= 240.0 and rows.all(func(q: FaceRow) -> bool: return not Rect2(q.position, Vector2(q.ids.size() * q.step(), q.h + 14.0)).intersects(r)) and rows[0].position.x + rows[0].ids.size() * rows[0].step() < rows[1].position.x and rows[1].position.y + 100.0 < main.screens.first.position.y, "%s: clear of each other" % here, str(r))
-			await _balls(at); await _near(at); await _duel(at); await _hold(at); await _moments(at)
+			await _balls(at); await _near(at); await _setup(at); await _duel(at); await _hold(at); await _moments(at)
 			main.screens.go("shoot"); await frames(); var line: PicLine = of(PicLine)[0]; var said_ := await words(line); ok(said_.size() == 5 and said(said_, Tx.s("shoot.time", [int(Shootout.SECONDS)])) and main.screens.first != null, "%s: the rules of the shooting contest" % at); ok(said_.all(func(d: Dictionary) -> bool: return d.max <= 0.0 or d.r.size.x <= d.max + 0.5), "%s: they fit" % at); apart("%s: the shooting contest" % at)
 	Kit.side = -1.0; SaveGame.data.settings.lang = "zh"; main.apply_settings(); await _true()
 	var run := run_of(1, 2); main.screens.go("card", run); await frames(); var one: StreetCard = of(StreetCard)[1]; var id := one.id; one.pressed.emit(); await frames(); ok(run.cards == ["legs", id] and main.run != null and not main.demo, "a card taken: it counts and the next match starts", str(run.cards)); main.to_menu(); await frames()
@@ -95,6 +95,18 @@ func _near(at: String) -> void:
 			fits = fits and w.all(func(d: Dictionary) -> bool: return d.size >= Kit.SMALL and (d.max <= 0.0 or d.r.size.x <= d.max + 0.5)) and w.all(func(d: Dictionary) -> bool: return w.filter(func(e: Dictionary) -> bool: return e.r.intersects(d.r.grow(-3.0))).size() == 1)
 		ok(l.size() == 12 and right, "%s: %s say how near" % [at, q[0]]); ok(fits, "%s: %s, all words fit and stand apart" % [at, q[0]])
 	run.free(); SaveGame.data = keep
+## CR-173: the football quick match: everybody in one row, a big picture of the pitch, nothing on anything.
+func _setup(at: String) -> void:
+	for own: bool in [false, true]:
+		SaveGame.data.mine = {"made": true} if own else SaveGame.DEFAULTS.mine.duplicate(true); main.screens.go("fb_setup"); await frames(4); var here := "%s: quick football, %s" % [at, "seven" if own else "six"]; var page: Rect2 = main.screens.area().grow(2.0)
+		var who := of(SlantButton).filter(func(b: SlantButton) -> bool: return b.face != ""); ok(who.size() == (7 if own else 6) and who.all(func(b: SlantButton) -> bool: return is_equal_approx(b.position.y, who[0].position.y) and b.faced()), "%s in one row, with their faces" % here, str(who.size()))
+		var all_ := (who + of(SetRow) + of(PlaceCard) + of(MateRow) + of(CharView) + [main.screens.first]).map(func(c: Control) -> Rect2: return Rect2(c.position, c.size)); var go_: SlantButton = of(SlantButton).filter(func(b: SlantButton) -> bool: return b.label == FbText.s("setup.start"))[0]; var g := Rect2(go_.position, go_.size)
+		var card: PlaceCard = of(PlaceCard)[0]; ok(card.size.x >= 410.0 and is_equal_approx(card.size.y / card.size.x, 0.5625), "%s: the pitch is big" % here, str(card.size))
+		var bad := []; for i in all_.size(): for k in i: if all_[i] != all_[k] and all_[i].grow(-2.0).intersects(all_[k]): bad.append([all_[i], all_[k]])
+		ok(bad.is_empty() and all_.all(func(r: Rect2) -> bool: return page.encloses(r) and not r.intersects(g)), "%s: nothing lies on anything" % here, str(bad))
+		var w := []; for b: SlantButton in who: w += await words(b)
+		ok(w.all(func(d: Dictionary) -> bool: return d.size >= Kit.SMALL and (d.max <= 0.0 or d.r.size.x <= d.max + 0.5)), "%s: the names fit" % here)
+	SaveGame.data.mine = SaveGame.DEFAULTS.mine.duplicate(true)
 ## CR-168: two men face to face, and between them who it may be and what each of them is good at.
 func _duel(at: String) -> void:
 	SaveGame.data.fb = FbCareer.FRESH.duplicate(true); SaveGame.data.last.me = "lok"; main.screens.rival = "bao"; FbCareer.d().duel = {"bao": 3}

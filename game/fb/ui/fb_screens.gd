@@ -164,15 +164,15 @@ func _s_fb_records() -> void:
 
 # ---- one match of one's own choice ----
 func _s_fb_setup() -> void:
-	var L: Dictionary = SaveGame.data.last; var a := area(); head(FbText.s("hub.quick")); var x := a.position.x + 370; var P: Dictionary = FbCareer.d().setup; _who_view(L.me)
-	_choose(L.me, Vector2(x, a.position.y + 78), 560.0, 4, func(id: String) -> void: L.me = id; go("fb_setup"))
-	var y := a.position.y + 226
-	var ks := FbStage.PITCHES.keys(); var w := clampf(a.end.x - x - 480.0, 440.0, 620.0); var cw := minf(a.end.x - x - w - 20.0, 460.0)
+	var L: Dictionary = SaveGame.data.last; var a := area(); head(FbText.s("hub.quick")); var x := a.position.x + 370; var P: Dictionary = FbCareer.d().setup; _who_view(L.me, 340.0)
+	var room_ := a.end.x - x; var from := minf(x, a.end.x - 127.0 * people().size()); _choose(L.me, Vector2(from, a.position.y + 78), minf(a.end.x - from, 1120.0), maxi(people().size(), 6), func(id: String) -> void: L.me = id; go("fb_setup"))
+	var y := a.position.y + 156
+	var ks := FbStage.PITCHES.keys(); var w := clampf(room_ - 560.0, 440.0, 620.0); var cw := minf(minf(room_ - w - 20.0, 560.0), (a.end.y - 206.0 - y) / 0.5625)          # the pitch as big as the team-mates and the button under it allow (CR-173)
 	place_card(ks, ks[int(P.pitch) % ks.size()], Vector2(x + w + 16.0, y), Vector2(cw, cw * 0.5625), func(k: String) -> void: P.pitch = ks.find(k), func(k: String) -> String: return FbStage.title(k, "en" if Tx.en() else "zh"), "", [], "fb_").fsize = 28
 	var row := MateRow.of(others(L.me), FbCareer.d().mates, 2, true, func(k: Array) -> void: main.sound.play("ui_ok", 0.6); FbCareer.d().mates = k); add(row, Vector2(x + w + 16.0, y + cw * 0.5625 + 10.0)); row.size = Vector2(cw, 106)
-	choose(Tx.s("level"), x, y, Tx.row("level.", range(LEVELS)), SaveGame.data.settings.level, func(i: int) -> void: SaveGame.data.settings.level = i, w); y += 60
-	choose(FbText.s("setup.time"), x, y, TIMES.map(func(t: int) -> String: return Tx.s("minutes", [t / 60])), P.time, func(i: int) -> void: P.time = i, w); y += 60
-	choose(FbText.s("setup.goal"), x, y, GOALS.map(func(t: int) -> String: return FbText.s("setup.goals", [t]) if t > 0 else FbText.s("setup.free")), P.goal, func(i: int) -> void: P.goal = i, w); y += 78
+	choose(Tx.s("level"), x, y, Tx.row("level.", range(LEVELS)), SaveGame.data.settings.level, func(i: int) -> void: SaveGame.data.settings.level = i, w); y += 64
+	choose(FbText.s("setup.time"), x, y, TIMES.map(func(t: int) -> String: return Tx.s("minutes", [t / 60])), P.time, func(i: int) -> void: P.time = i, w); y += 64
+	choose(FbText.s("setup.goal"), x, y, GOALS.map(func(t: int) -> String: return FbText.s("setup.goals", [t]) if t > 0 else FbText.s("setup.free")), P.goal, func(i: int) -> void: P.goal = i, w); y += 82
 	var d := FbCareer.rated(L.me); lab(Tx.s("gap").join([Roster.title(L.me), FbText.s("role." + d.fb.role)]), Vector2(x, y), 25, Kit.GOLD, Kit.bold); _bars(FbCareer.GROW.map(func(g: String) -> Array: return [FbText.s("grow." + g), d.fb[g]]), Vector2(x, y + 44), 2, minf(258.0, (w + 16.0) / 2.0))
 	btn(FbText.s("setup.start"), Vector2(a.end.x - 300, a.end.y - 78), kick_off, Vector2(300, 76), "", Kit.TEAL).fsize = 32
 ## The team of the quick match: who was chosen first, then anybody; the other three are against them.
