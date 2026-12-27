@@ -34,6 +34,8 @@ func bind(r: MatchRunner, v: MatchView) -> void:
 	var odd := RuleSet.odd(r.sim.rules()) if r.human >= 0 else []; if odd.size() == 1 and r.sim.house != "": pop(Tx.s("house." + r.sim.house), Tx.s("house_d." + r.sim.house), Kit.GOLD, true, 5.0)
 	elif odd.size() > 0: pop(Tx.s("rules.head"), RuleSet.words(odd), Kit.GOLD, true, 5.0)
 
+## The best there is: gold when we have done it, red when they have (CR-159).
+static func best(team: int) -> Color: return Kit.GOLD if team == 0 else Kit.RED
 func pop(text: String, sub := "", col := Kit.MIST, big := false, dur := 1.5) -> void:
 	for p in pops:          # the same thing once more while it is still being said: one plate that counts, not two alike (CR-126)
 		if p.text == text and p.sub == sub and p.t < p.d - 0.2: p.n += 1; p.t = 0.03; p.d = dur; p.col = col; return
@@ -53,7 +55,7 @@ func _on(e: Dictionary) -> void:
 	if e.has("art") and e.type != "ART": tags = tags.filter(func(t: Dictionary) -> bool: return t.get("art", "") != e.art)          # it worked: the large word takes the place of the small one (CR-126)
 	var s := run.sim; var me := run.human
 	match e.type:
-		"ART": tags = tags.filter(func(t: Dictionary) -> bool: return t.id != e.who); _tag(e.who, Tx.s("art." + e.art), Kit.GOLD if s.players[e.who].team == 0 else Kit.RED, 1.3); tags[-1]["art"] = e.art
+		"ART": tags = tags.filter(func(t: Dictionary) -> bool: return t.id != e.who); _tag(e.who, Tx.s("art." + e.art), best(s.players[e.who].team), 1.3); tags[-1]["art"] = e.art
 		"INSIDE": pop(Tx.s("shoot.inside"), "", Kit.RED, false, 1.1)
 		"BASKET":
 			bump[e.team] = 1.0
@@ -62,11 +64,11 @@ func _on(e: Dictionary) -> void:
 				return
 			if e.has("loose"): pop(Tx.s("pop.basket"), "", Kit.TEAM[e.team]); return
 			close_pts = e.pts
-			if e.get("style", false): _tag(e.who, Tx.s("pop.style"), Kit.GOLD)
+			if e.get("style", false): _tag(e.who, Tx.s("pop.style"), best(e.team))
 			var sub := Tx.s("pop.scorer", [_name(e.who), e.pts]) if e.assist < 0 else Tx.s("pop.assist", [_name(e.who), e.pts, _name(e.assist)])
-			if Replay.decisive(e, s): pops.clear(); pop(Tx.s("pop.killer") if s.score[e.team] - e.pts <= s.score[1 - e.team] + 1 else Tx.s("pop.winner"), sub, Kit.GOLD, true, 3.0)
+			if Replay.decisive(e, s): pops.clear(); pop(Tx.s("pop.killer") if s.score[e.team] - e.pts <= s.score[1 - e.team] + 1 else Tx.s("pop.winner"), sub, best(e.team), true, 3.0)
 			elif e.has("art"): pop(Tx.s("pop.art", [Tx.s("art." + e.art)]), sub, Kit.TEAM[e.team], true, 1.8)          # what everybody will talk about is the skill, not the kind of shot (CR-141)
-			elif e.get("oop", false): pop(Tx.s("pop.oop"), sub, Kit.GOLD, true, 1.8)
+			elif e.get("oop", false): pop(Tx.s("pop.oop"), sub, best(e.team), true, 1.8)
 			elif e.get("put", false): pop(Tx.s("pop.put_dunk") if e.kind == PlayerSim.Act.DUNK else Tx.s("pop.tip_in"), sub, Kit.TEAM[e.team], e.kind == PlayerSim.Act.DUNK)
 			elif e.get("st", "") == "hook": pop(Tx.s("pop.hook"), sub, Kit.TEAM[e.team])
 			elif e.kind == PlayerSim.Act.DUNK: pop(Tx.s("pop.dunk"), sub, Kit.TEAM[e.team], true)
@@ -76,18 +78,18 @@ func _on(e: Dictionary) -> void:
 		"SHOT": if e.who == me: timing = {"t": 0.0, "tc": e.tc, "ms": e.ms, "c": e.c, "far": run.sim.shot.get("d", 0.0) > 7.4, "weak": e.tc != 0 and e.get("rate", 99.0) < 65.0}
 		"BLOCK": pop(Tx.s("pop.art", [Tx.s("art." + e.art)]) if e.has("art") else Tx.s("pop.pin") if e.get("st", "") == "pin" else Tx.s("pop.grab") if e.get("st", "") == "grab" else Tx.s("pop.block"), _name(e.who), Kit.TEAM[s.players[e.who].team], true, 1.1); _by(e.who)
 		"PUMP": if e.who == me: _tag(me, Tx.s("tag_.fake"), Kit.TEAL)
-		"FOOLED": _tag(e.on, Tx.s("tag_.fooled"), Kit.GOLD if s.players[e.who].team == 0 else Kit.RED)
+		"FOOLED": _tag(e.on, Tx.s("tag_.fooled"), best(s.players[e.who].team))
 		"MOVE": if e.who == me and e.get("chain", 1) >= 2: _tag(me, (Tx.s("tag_.combo", [e.chain]) if not e.get("sig", false) else Tx.s("move." + PlayerSim.Act.keys()[e.act]) + "  " + Tx.s("tag_.combo", [e.chain])), Kit.GOLD)
 		"ULT": cut = {"t": 0.0, "d": 0.95 if e.who == me else 0.70, "text": Tx.s("ult." + e.kind), "sub": _name(e.who), "col": Fx.ULT_COL[e.kind]}; pops.clear()
 		"ENERGY_FULL": if e.who == me: _tag(me, Tx.s("tag_.full"), Kit.GOLD)
 		"MARKED": _tag(e.who, Tx.s("tag_.marked"), Fx.ULT_COL.gift)
 		"CATCH": if e.who == me and e.get("feed", 0.0) > 0.55 and s.players[me].pos.length() < 8.2 and s.cleared: _tag(me, Tx.s("tag_.fed"), Kit.TEAL)
-		"STEAL": if s.house != "lock": _tag(e.who, Tx.s("tag_.steal"), Kit.GOLD)
-		"STOP_POINT": bump[e.team] = 1.0; _tag(e.who, Tx.s("pop.stop"), Kit.GOLD)
+		"STEAL": if s.house != "lock": _tag(e.who, Tx.s("tag_.steal"), best(s.players[e.who].team))
+		"STOP_POINT": bump[e.team] = 1.0; _tag(e.who, Tx.s("pop.stop"), best(e.team))
 		"FIRE": pop(Tx.s("pop.fire"), Tx.s("pop.fire_d", [names[e.team]]), Kit.ORANGE, true, 2.2)
 		"MATCH_POINT": pop(Tx.s("pop.point"), Tx.s("pop.point_both") if e.both else Tx.s("pop.point_d", [names[e.team]]), Kit.TEAM[e.team] if not e.both else Kit.ORANGE, true, 2.2)
 		"ANKLES": pop(Tx.s("pop.ankles"), _name(e.who), Kit.TEAM[s.players[e.who].team], true, 1.1); _by(e.who)
-		"AND_ONE": pop(Tx.s("pop.and_one"), Tx.s("plus", [1]), Kit.GOLD, true)
+		"AND_ONE": pop(Tx.s("pop.and_one"), Tx.s("plus", [1]), best(s.players[e.who].team), true)
 		"FOUL": pop(Tx.s("pop.foul"), Tx.s("pop.foul_n", [_name(e.who), e.count]), Kit.MIST)
 		"BONUS": pop(Tx.s("pop.bonus"), Tx.s("pop.bonus_d", [s.foul_limit]), Kit.GOLD)
 		"VIOLATION": pop(Tx.s("pop.clear") if e.get("why", "") == "CLEAR" else Tx.s("pop.violation"), Tx.s("pop.violation_d"), Kit.RED)

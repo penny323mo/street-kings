@@ -3,7 +3,7 @@ extends SceneTree
 ##   godot --headless --path game -s ../tests/who_did_it.gd
 ##   R1 football: the plate of the replays with how the goal was scored, his name and who helped     R2 basketball: his face before a block and a man sent to the floor; with a basket the close-up shows him, and once is enough
 ##   R3 the other side is grey     R4 inside the safe area, in football no further than 36 % of the width     R5 the faces are taken before the match     R6 gone when the match goes on     R7 the close-up card is no wider than 23 % of the screen
-##   CR-138: C1 the close-up shows from its first picture whose basket it is     C2 what flies round the ring and off a block has the colour of the side that did it
+##   CR-138: C1 the close-up shows from its first picture whose basket it is     C2 what flies round the ring and off a block has the colour of the side that did it     C3 (CR-159) what is said of the best of moments is gold for us and red for them, never gold for both
 var bad := 0
 var n := 0
 var main: Main
@@ -31,6 +31,14 @@ func _sparks() -> void:
 		for e: Dictionary in [{"type": "BASKET", "kind": PlayerSim.Act.LAYUP, "pts": 2, "assist": -1, "swish": false}, {"type": "BLOCK", "st": "swat"}, {"type": "BLOCK", "st": "pin"}, {"type": "BLOCK", "st": "grab"}, {"type": "CLUTCH"}, {"type": "MOVE", "chain": 3, "kind": PlayerSim.Act.CROSS}]:
 			e.who = who; e.team = int(who > 2); Pop.spy = []; fx.event(e, main.run.sim); var c: Array = Pop.spy; Pop.spy = null; var own: bool = who < 3
 			ok(c.any(teal if own else _red) and not c.any(_red if own else teal), "C2 %s %s by %s" % [e.type, e.get("st", ""), "us" if own else "them"], str(c.filter(func(q: Color) -> bool: return _red(q) or teal.call(q)).size(), " of ", c.size()))
+	var h := main.hud; var m := main.run.sim; h.set_process(false)
+	for who: int in [1, 4]:
+		var team := int(who > 2); var basket := {"type": "BASKET", "kind": PlayerSim.Act.DUNK, "pts": 2, "assist": -1, "swish": false, "who": who, "team": team}
+		for job: Array in [["the last basket of a match", basket, "pop"], ["an alley-oop", basket.merged({"oop": true}), "pop"], ["a dunk with style", basket.merged({"style": true}), "tag"], ["a steal", {"type": "STEAL", "who": who, "on": 5 - who}, "tag"], ["a point for a stop", {"type": "STOP_POINT", "who": who, "team": team}, "tag"], ["and one", {"type": "AND_ONE", "who": who, "by": 5 - who}, "pop"], ["a skill", {"type": "ART", "who": who, "art": "first"}, "tag"], ["fooled", {"type": "FOOLED", "who": who, "on": 5 - who}, "tag"]]:
+			h.pops.clear(); h.tags.clear(); var was := m.phase
+			if job[0] == "the last basket of a match": m.phase = MatchSim.Phase.OVER; m.winner = team; m.over_reason = "TARGET"
+			h._on(job[1]); m.phase = was; var l: Array = h.pops if job[2] == "pop" else h.tags; ok(l.size() == 1 and l[0].col == (Kit.GOLD if team == 0 else Kit.RED), "C3 %s by %s" % [job[0], "us" if team == 0 else "them"], str(l))
+	h.pops.clear(); h.tags.clear(); h.set_process(true)
 	main.to_menu(); await frames()
 ## Red as the other side is: hue within 20 degrees of it. Orange and gold are not.
 func _red(c: Color) -> bool: return minf(absf(c.h), 1.0 - absf(c.h)) < 20.0 / 360.0 and c.s > 0.3
