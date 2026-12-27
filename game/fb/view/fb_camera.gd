@@ -76,6 +76,7 @@ var counts := false                          # it is not only getting ready: his
 var shot := false                            # and the ball is on its way
 var without := false                         # his own man is left out for the goal; it stays with that until it no longer counts
 var left := false                            # he was: when the ball is lost the picture hurries back to him, the player has to run at once
+var bare := false                            # ball and own man are so far apart that the picture would be half empty with both clear of the thumbs
 var room_for := false                        # ball, own man and goal are all three in the free part from somewhere
 static func corners(x: float) -> Array[Vector3]: return [Vector3(x, 0, -FbPitch.POST_Z), Vector3(x, 0, FbPitch.POST_Z), Vector3(x, FbPitch.BAR_Y, -FbPitch.POST_Z), Vector3(x, FbPitch.BAR_Y, FbPitch.POST_Z)]
 ## The free part of the picture as rectangles [x from, x to, y from, y to], -1..1 from the middle, y up. What is inside one of them is clear of the thumbs.
@@ -103,11 +104,14 @@ func _frame(want: Vector3, d0: float, asp: float, groups: Array, most := FARTHES
 					var r: Array = rs[i if k == 0 else j]
 					for q: Vector3 in seen[k]: var h := maxf(d + q.z, 2.0) * th; x0 = maxf(x0, q.x - r[1] * h * asp); x1 = minf(x1, q.x - r[0] * h * asp); y0 = maxf(y0, q.y - r[3] * h); y1 = minf(y1, q.y - r[2] * h)
 				if x0 > x1 or y0 > y1: continue
-				var s := Vector2(clampf(0.0, x0, x1), clampf(0.0, y0, y1)); var c := s.length() + (d - d0) * BACK - (0.6 if Vector2i(i, j) == last[mem] else 0.0)
+				var s := Vector2(clampf(0.0, x0, x1), clampf(0.0, y0, y1)); var c := s.length() + (d - d0) * BACK - (0.6 if Vector2i(i, j) == last[mem] else 0.0); c += maxf(outside(want + b.x * s.x + b.y * s.y, d, b, th) - BARE, 0.0) * BARE_COST
 				if c < best: best = c; out = [want + b.x * s.x + b.y * s.y, d, true]; pick = Vector2i(i, j)
 		d += 0.5
 	if out[2]: last[mem] = pick
 	return out
+const BARE := 0.30                           # so much of the height, from the lower edge up, may be ground outside the near touchline (CR-152)
+const BARE_COST := 150.0                      # m for all of it: with the ball in a near corner, under the buttons, it moves over to the side and not down, where there is nothing to see
+static func outside(place: Vector3, d: float, b: Basis, th: float) -> float: var q := Vector3(place.x, 0.0, FbPitch.HALF_W) - place; return clampf((q.dot(b.y) / (maxf(d - q.dot(b.z), 2.0) * th) + 1.0) * 0.5, 0.0, 1.0)
 ## None of these places is under a thumb or out of the picture as it is now: the corners of the goal he plays at, his own man from head to foot.
 func _open(l: Array[Vector3], asp: float, th: float) -> bool:
 	var o := basis_of(yaw, pitch)
@@ -171,7 +175,12 @@ func step(ball: Vector3, ball_v: Vector3, me: Vector3, me_v: Vector3, seen: Arra
 		var both: Array = [[ball, ball + bv], [me, me + Vector3.UP * TALL, me + mv, me + mv + Vector3.UP * TALL]] if own else [[ball, ball + bv]]
 		var got := _frame(want, far_, asp, both)
 		if not got[2] and own: var mid := _keep((ball + me) * 0.5 + Vector3(0, 0.6, 0), FARTHEST, asp); var both_ends := absf((me - ball).dot(b.x)) < FARTHEST * th * asp * 1.90; got = _frame(mid if both_ends else want, FARTHEST if both_ends else far_, asp, [[ball, ball + bv]])          # the two do not fit: the ball stays. As long as both are in the picture from as far as it goes it remains there, or it would go in and out from tick to tick; further apart than that the overlay shows where his man is
-		fits = got[2]; var there := false; room_for = false
+		fits = got[2]
+		if own and fits:          # clear of the thumbs, both of them, but over half a picture of nothing: then only the ball has to be, and he stands near the edge (CR-152)
+			var o_ := outside(got[0], got[1], b, th); bare = o_ > (BARE if bare else BARE + 0.06)
+			if bare: got = _frame(want, FARTHEST, asp, [[ball, ball + bv]]); fits = false
+		else: bare = false
+		var there := false; room_for = false
 		if mouth.is_empty(): without = false
 		else:
 			var all := both.duplicate(); all[0] = (both[0] as Array) + (mouth as Array); var wide := asp > 1.7; var far_off := own and Vector2(me.x - ball.x, me.z - ball.z).length() > ALONE
@@ -184,7 +193,7 @@ func step(ball: Vector3, ball_v: Vector3, me: Vector3, me_v: Vector3, seen: Arra
 						var way: Array = (both[0] as Array).duplicate(); for c in mouth: way.append(Vector3(lerpf(ball.x, c.x, k), c.y, c.z))
 						g = _frame(there_, NEAR + 1.5, asp, [way], FARTHEST, 1); if g[2]: break
 			if without: left = true
-			there = g[2]; if there: over = (g[0] as Vector3) - (got[0] as Vector3); over_d = (g[1] as float) - (got[1] as float)
+			there = g[2] and (counts or outside(g[0], g[1], b, th) < BARE + 0.05); if there: over = (g[0] as Vector3) - (got[0] as Vector3); over_d = (g[1] as float) - (got[1] as float)
 		aimed = move_toward(aimed, 1.0 if there else 0.0, dt * ((15.0 if counts else 4.0) if there else 15.0 if left else 1.6)); left = left and aimed > 0.0; var e := smoothstep(0.0, 1.0, aimed); want = got[0] + over * e; far_ = got[1] + over_d * e
 		var must: Array = [ball, ball + bv]; must.append_array(both[1] if own and fits and not without else []); must.append_array(mouth if there else []); var low := _under(want, far_, asp, men, must); want = low[0]; far_ = low[1]
 	else: aimed = 0.0; without = false
