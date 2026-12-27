@@ -10,22 +10,31 @@ var next := 0
 var now := 0.0
 static var spy: Variant = null                            # an array while a test looks at the colours
 var born := 0                                             # how many so far; tests count with it
+var stamp := PackedInt32Array()                            # which piece stands in each place, by its number
+var shape := Basis()                                       # of the last one; not asked back from the renderer, that would make it wait
 var last := {}                                            # kind -> how many
 var mat := ShaderMaterial.new()
 var ends := 0.0
 var big := 1.0                                            # football is seen from further away: the same pieces, larger (CR-140)
 func _init() -> void:
-	var q := QuadMesh.new(); q.size = Vector2.ONE; multimesh = MultiMesh.new(); multimesh.transform_format = MultiMesh.TRANSFORM_3D; multimesh.use_colors = true; multimesh.use_custom_data = true; multimesh.mesh = q; multimesh.instance_count = N + H
+	var q := QuadMesh.new(); q.size = Vector2.ONE; multimesh = MultiMesh.new(); multimesh.transform_format = MultiMesh.TRANSFORM_3D; multimesh.use_colors = true; multimesh.use_custom_data = true; multimesh.mesh = q; multimesh.instance_count = N + H; stamp.resize(N)
 	for i in N + H: multimesh.set_instance_transform(i, Transform3D(Basis(Vector3.ZERO, Vector3.ZERO, Vector3(-9, 0.001, 0)), Vector3(0, -99, 0)))
 	mat.shader = SHADER; mat.render_priority = 2;          # over the fence, which is as clear as they are and drawn in any order
 	material_override = mat; cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; custom_aabb = AABB(Vector3(-40, -2, -40), Vector3(80, 30, 80)); layers = 3
 func _put(k: int, at: Vector3, v: Vector3, b: Vector3, life: float, w: float, c: Color, wait: float, heavy := 0.0, flat := false) -> void:
-	multimesh.set_instance_transform(next, Transform3D(Basis(v, b, Vector3(now + wait, life, w)), at)); multimesh.set_instance_color(next, c); multimesh.set_instance_custom_data(next, Color(k, randf(), heavy, 1.0 if flat else 0.0))
+	shape = Basis(v, b, Vector3(now + wait, life, w)); multimesh.set_instance_transform(next, Transform3D(shape, at)); multimesh.set_instance_color(next, c); multimesh.set_instance_custom_data(next, Color(k, randf(), heavy, 1.0 if flat else 0.0))
 	if spy != null: spy.append(c)
-	next = (next + 1) % N; born += 1; last[k] = last.get(k, 0) + 1; ends = maxf(ends, now + wait + life)
+	born += 1; stamp[next] = born; next = (next + 1) % N; last[k] = last.get(k, 0) + 1; ends = maxf(ends, now + wait + life)
 func streak(at: Vector3, half: Vector3, v: Vector3, w: float, c: Color, life: float, wait := 0.0) -> void: _put(K.STREAK, at, v * big, half * big, life, w * big, c, wait)
 ## Lightning between two places, w wide with its light (CR-140).
 func bolt(a: Vector3, b: Vector3, w: float, c: Color, life: float, wait := 0.0) -> void: _put(K.BOLT, (a + b) * 0.5, Vector3.ZERO, (b - a) * 0.5 * big, life, w * big, c, wait)
+## The piece that was the last to be added, to be moved about later: [its place, its number, the rest of its data].
+func newest() -> Array: var i := (next + N - 1) % N; return [i, born, shape]
+## What a man wears goes with him. False when the piece has long been another one.
+func carry(p: Array, at: Vector3, c: Color, r := 0.0) -> bool:
+	if stamp[p[0]] != p[1]: return false
+	if r > 0.0: var b: Basis = p[2]; b.y.y = r; p[2] = b
+	multimesh.set_instance_transform(p[0], Transform3D(p[2], at)); multimesh.set_instance_color(p[0], c); return true
 ## A streak for this frame only.
 func hold(at: Vector3, half: Vector3, w: float, c: Color, life: float) -> void:
 	var i := N + h; h = (h + 1) % H; ends = maxf(ends, now + life)

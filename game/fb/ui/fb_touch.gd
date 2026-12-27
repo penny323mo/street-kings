@@ -30,6 +30,9 @@ func spots() -> Dictionary:
 	if flip: for k: String in d: d[k][0].x = get_viewport_rect().size.x - d[k][0].x
 	return d
 func steering() -> bool: return stick_id != NONE
+func base() -> Vector2: var u := unit(); var w := get_viewport_rect().size; return stick_o if steering() else Vector2((w.x - 20 * u) if flip else Kit.safe(self).position.x + 17 * u, w.y - 22 * u)
+## Everything a finger needs, as [centre, radius].
+func taken() -> Array: return spots().values() + [[base(), 10.5 * unit()]]
 func on(b: String) -> bool:
 	for f in held: if held[f].b == b: return true
 	return false
@@ -80,7 +83,7 @@ func see(cam: Camera3D, chars: Array, ball: Vector3, dt: float) -> void:
 	queue_redraw()
 
 func _draw() -> void:
-	var u := unit(); var s := spots(); var w := get_viewport_rect().size; var o := stick_o if steering() else Vector2((w.x - 20 * u) if flip else Kit.safe(self).position.x + 17 * u, w.y - 22 * u); var a := alpha * (1.0 if steering() else 0.6)
+	var u := unit(); var s := spots(); var w := get_viewport_rect().size; var o := base(); var a := alpha * (1.0 if steering() else 0.6)
 	Kit.hold()
 	Ink.disc(self, o, 9.5 * u, Color(Kit.INK, a * 0.5)); Ink.ring(self, o, 9.5 * u, 0.4 * u, Color(Kit.MIST, a)); Ink.disc(self, o + stick_v.limit_length(1.0) * 6.0 * u, 4.6 * u, Color(Kit.MIST, a * 1.1))
 	for k: String in NAMES:

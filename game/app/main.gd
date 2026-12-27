@@ -175,7 +175,7 @@ func _physics_process(_d: float) -> void:
 	var rx := s.players[0].right().x; input.has_ball = s.owner == 0; input.coming = s.coming(0); input.side_hint = float(s.db.get("hand", 1)) * (1.0 if rx >= 0.0 else -1.0)
 	var me := s.players[0]; input.ball_dir = me.right() * float(s.db.get("hand", 1)); touch.energy = me.energy / Ult.FULL; touch.ult_left = me.ult / float(Ult.TICKS[Ult.kind(me)])
 	touch.euro = s.owner == 0 and me.act in [PlayerSim.Act.LAYUP, PlayerSim.Act.DUNK] and not me.air and not me.info.has("euro")
-	view.thumb = 0.0 if not touch.visible else (-1.0 if touch.flip else 1.0)
+	view.thumb = 0.0 if not touch.visible else (-1.0 if touch.flip else 1.0); view.fx.thumbs = touch.taken if touch.visible else Callable()
 	hud.ult_key = "" if touch.visible else (OS.get_keycode_string(PlayerInput.binds.ult[0]) if input.device != "pad" else "↑"); run.held = input.reset_clock
 	touch.finish = "shot"; touch.quiet = not hud.cut.is_empty()
 	if s.owner == 0: touch.finish = ("clutch" if me.air and not me.info.has("ct") else ("dunk" if me.act == PlayerSim.Act.DUNK else "layup")) if me.act in [PlayerSim.Act.LAYUP, PlayerSim.Act.DUNK] else ("shot" if me.act == PlayerSim.Act.SHOT and not me.info.get("wait", false) or not s.cleared else Moves.finish_kind(s, me, 0.12))

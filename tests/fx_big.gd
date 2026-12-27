@@ -2,6 +2,7 @@ extends SceneTree
 ## CR-140: effects one can see on a phone. godot --headless --path game -s ../tests/fx_big.gd
 ##   E1 the place goes dark for a great moment and always comes back: by itself within 1.6 s, at once when the match is left or the effects are switched off     E3 every action is large enough in the camera of the match
 ##   E5 a quick move leaves images in the colour of the side, a signature move lights the man and lets him go again     E6 the edge burns for one's own side only     E8 the switch turns all of it off
+##   E9 the crown goes with the man who wears it, and it is not there when his head is out of the picture or a thumb is in the way (CR-154)
 var bad := 0; var n := 0
 var main: Main
 func ok(c: bool, t: String, s := "") -> void: n += 1; bad += int(not c); if not c: print("FAIL %s  %s" % [t, s])
@@ -30,11 +31,37 @@ func _go() -> void:
 		fx.quiet(Fx.NIGHT, 0.8, 0.6); fx.step(Vector3(0, 1, 0), cam, 0.2); var was: float = Fx.dark.w; fx.quiet(Fx.NIGHT, 0.3, 0.1); fx.step(Vector3(0, 1, 0), cam, 0.02); ok(was > 0.7 and Fx.dark.w > 0.7, "E1 a small thing does not end a great one " + tag, "%s %s" % [was, Fx.dark.w])
 		fx.on = false; fx.step(Vector3(0, 1, 0), cam, 0.016); ok(Fx.dark == Fx.CALM, "E8 switched off: light at once " + tag, str(Fx.dark)); var born := fx.pop.born; var w0 := fx.h_t; fx.quiet(Fx.NIGHT, 0.8, 0.6); fx.king(null); fx.paint(Vector3.ZERO, Kit.TEAL, 2.0, true); fx.beam(Vector3.ZERO, Kit.TEAL, 1.0, 5.0); fx.bolts(Vector3.ZERO, 5, 1.0, Kit.TEAL); fx.fire(Vector3.ZERO, Kit.TEAL, 0.5, 0.5); fx.floor_light(Vector3.ZERO, Kit.TEAL, 2.0, 0.5)
 		ok(fx.pop.born == born and fx.h_t == w0, "E8 switched off: nothing is drawn " + tag); fx.on = true; fx.h_t = 99.0
+		await _worn(fx, cam, tag)
 		if foot: await _foot(fx as FbFx)
 		else: await _basket(fx)
 		# leaving in the dark
 		fx.quiet(Fx.NIGHT, 0.8, 0.6); fx.step(Vector3(0, 1, 0), cam, 0.2); ok(Fx.dark.w > 0.7, "E1 dark before leaving " + tag); main.to_menu(); await frames(4); ok(Fx.dark == Fx.CALM, "E1 the menu has its light " + tag, str(Fx.dark))
 	print("fx_big: %d checks, %d failed" % [n, bad]); quit(int(bad > 0))
+## A man alone before the camera of the match, moved about by hand.
+class Man extends Node3D:
+	var height := 1.85
+func _worn(fx: Fx, cam: Camera3D, tag: String) -> void:
+	var man := Man.new(); root.add_child(man); var sz := cam.get_viewport().get_visible_rect().size; var was := fx.thumbs; var men := [man]; var kind := Pop.K.CROWN
+	# a place on the ground that is seen at (x, y) of the picture
+	var at := func(x: float, y: float) -> Vector3: var o := cam.project_ray_origin(sz * Vector2(x, y)); var d := cam.project_ray_normal(sz * Vector2(x, y)); return o - d * (o.y / d.y)
+	var there := func() -> float: return 0.0 if fx.worn.is_empty() or fx.worn[0].p.is_empty() else float(fx.worn[0].seen)
+	var place := func() -> Vector3: return fx.worn[0].at
+	fx.thumbs = Callable(); fx.worn.clear(); man.global_position = at.call(0.40, 0.72); fx.crown(0); fx.wear(men, cam, 1.0 / 60.0); ok(there.call() == 1.0, "E9 he wears it at once " + tag)
+	var a: Vector3 = man.global_position; var b: Vector3 = at.call(0.60, 0.76); var far := 0.0
+	for i in 30: man.global_position = a.lerp(b, i / 29.0); fx.wear(men, cam, 1.0 / 60.0); var q: Vector3 = place.call() - man.global_position; far = maxf(far, Vector2(q.x, q.z).length())
+	ok(far < 0.01 and there.call() == 1.0, "E9 it goes with him " + tag, "%.2f m from him while he runs %.1f m" % [far, a.distance_to(b)])
+	for i in 60: fx.wear(men, cam, 1.0 / 60.0)
+	ok(fx.worn.is_empty(), "E9 and it ends " + tag)
+	# a thumb comes over it, and goes
+	man.global_position = a; fx.crown(0); fx.wear(men, cam, 1.0 / 60.0); var c := cam.unproject_position(place.call()); var over := func() -> Array: return [[c + Vector2(30, 0), 60.0]]
+	fx.thumbs = over; for i in 9: fx.wear(men, cam, 1.0 / 60.0)
+	ok(there.call() == 0.0, "E9 gone under a thumb after 0.15 s " + tag, str(there.call())); fx.thumbs = Callable(); for i in 9: fx.wear(men, cam, 1.0 / 60.0)
+	ok(there.call() == 1.0, "E9 and back " + tag, str(there.call())); fx.worn.clear()
+	# never where his head is not seen: under the lower edge, beside the picture, behind the camera
+	for bad_: Vector3 in [cam.global_position * Vector3(1, 0, 1) - Vector3(cam.global_basis.z.x, 0, cam.global_basis.z.z).normalized() * 0.6 + Vector3.DOWN * 0.0, a + cam.global_basis.x * 60.0, cam.global_position * Vector3(1, 0, 1) + Vector3(cam.global_basis.z.x, 0, cam.global_basis.z.z).normalized() * 6.0]:
+		man.global_position = bad_; var n0: int = fx.pop.last.get(kind, 0); fx.crown(0); for i in 80: fx.wear(men, cam, 1.0 / 60.0)
+		ok(fx.pop.last.get(kind, 0) == n0 and fx.worn.is_empty(), "E9 no crown without a head " + tag, str(bad_))
+	fx.thumbs = was; man.queue_free()
 func _swap(fx: Fx) -> Size:
 	var p := Size.new(); fx.pop.queue_free(); fx.pop = p; fx.add_child(p); return p
 func _basket(fx: Fx) -> void:

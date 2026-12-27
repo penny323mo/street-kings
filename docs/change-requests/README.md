@@ -164,3 +164,4 @@ R1 原文保存在 commit `736e7ed`。以下同樣全部 **PROPOSED**。
 | CR-151 | [主畫面的 logo](CR-151-A-LOGO-FOR-THE-HOME-SCREEN.md)（狀態：已上線，1.1.0-alpha.43） | 圖示、入口頁、遊戲頁、打包 | 角色半身像：縮到主畫面大小，面太細 | 舊的主畫面圖示要刪除再加 | `tests/home_icon.py` |
 | CR-152 | [波在近角時，畫面不是一半空地](CR-152-THE-PICTURE-IS-NOT-HALF-EMPTY.md)（狀態：已上線，1.1.0-alpha.45） | 足球鏡頭 | 在空地加裝飾：球員仍然太擠；禁止空地：有時沒有其他位置 | 無 | `tests/fb_cam.gd`（C8） |
 | CR-153 | [足球叫波，一定有回應](CR-153-FOOTBALL-HEARS-A-CALL.md)（狀態：已上線，1.1.0-alpha.46） | 足球隊友、頭上的字、動作 | 禁止冒險傳波：量度後多數傳得到 | 無 | `tests/fb_call.gd`（K4 至 K6） |
+| CR-154 | [皇冠跟着人走](CR-154-THE-CROWN-GOES-WITH-HIM.md)（狀態：進行中） | 兩種運動的特效 | 噴漆、光柱、頭像小窗；玩法 | 無 | `tests/fx_big.gd`（E9） |

@@ -245,7 +245,7 @@ func _process(dt: float) -> void:
 			elif sim.fire[h.team] > 0: fx.edge.burn(Kit.ORANGE)
 	_lights(sim, dt)
 	ghosts.on = fx.on; ghosts.follow(sim, chars, dt); ghosts.step(dt); show_ult.close = focus; show_ult.step(sim, chars, bp, dt)
-	fx.bodies(sim, chars, dt); fx.step(bp, cam, dt)
+	fx.bodies(sim, chars, dt); fx.step(bp, cam, dt); fx.wear(chars, cam, dt)
 
 ## How much further back the camera has to go to have the floor at `z` in the picture. Going back flattens the view (the point it looks at follows by 0.55), so the answer is worked out again until it holds (CR-029 C1).
 static func feet_back(z: float, want: Vector3, lk: Vector3) -> float:

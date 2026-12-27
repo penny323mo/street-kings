@@ -65,7 +65,7 @@ func _process(dt: float) -> void:
 	if bare != (view.moments.away() or view.party != null):
 		bare = not bare; hud.bare = bare; if view.party: hud.pops.clear()          # with the cut "time" has been said
 		touch.modulate.a = 0.0 if bare else 1.0; input.q.clear()          # a thumb that rests on the stick stays there
-	view.thumb = 0.0 if not touch.visible else (-1.0 if touch.flip else 1.0)
+	view.thumb = 0.0 if not touch.visible else (-1.0 if touch.flip else 1.0); view.fx.thumbs = touch.taken if touch.visible else Callable()
 	view.cam.strip = Vector2(hud.lesson.position.x, hud.lesson.end.x) / maxf(hud.size.x, 1.0) * 2.0 - Vector2.ONE if hud.lesson.size.x > 0.0 and (not hud.said.is_empty() or tips != null and not tips.now.is_empty()) else Vector2.ZERO
 	if run.human >= 0:
 		var p := run.sim.players[run.human]; touch.idle = drill != null and FbDrill.idle(drill.k.id, p.data.fb.ult); if not touch.idle: _bar(p.energy)
