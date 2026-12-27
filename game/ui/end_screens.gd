@@ -51,11 +51,14 @@ func _shoot() -> void:
 	shooting = true; main.sound.play("shutter", 0.9); toast_l.t = toast_l.len; var vp := get_viewport(); var was := [vp.scaling_3d_scale, vp.msaa_3d]; var away := box.get_children().filter(func(n: Node) -> bool: return n != frame and n is CanvasItem and n.visible)
 	for n: CanvasItem in away: n.visible = false
 	vp.scaling_3d_scale = maxf(was[0], 1.0); vp.msaa_3d = Viewport.MSAA_4X; for i in 2: await RenderingServer.frame_post_draw
-	var im := vp.get_texture().get_image(); vp.scaling_3d_scale = was[0]; vp.msaa_3d = was[1]; shooting = false
+	var c: Dictionary = ctx.cfg if current == "photo" else {}; var name_ := Photos.name_of(c.get("pitch", "areia") if c.get("sport", "") == "football" else c.get("court", "macau")); var web := OS.has_feature("web"); var im: Image = null
+	if not web: im = vp.get_texture().get_image()
+	elif not c.is_empty(): Photos.page(name_)
+	vp.scaling_3d_scale = was[0]; vp.msaa_3d = was[1]; shooting = false
 	if current != "photo" or main.studio == null: return
 	for n: CanvasItem in away: n.visible = true
 	frame.shot(); if im == null: return
-	var c: Dictionary = ctx.cfg; var at := Photos.give(im, Photos.name_of(c.get("pitch", "areia") if c.get("sport", "") == "football" else c.get("court", "macau")))
+	var at := Photos.give(im, name_)
 	if at == "-": toast(Tx.s("photo.not"))
 	elif at != "": toast(Tx.s("photo.kept", [at.get_file()]))
 

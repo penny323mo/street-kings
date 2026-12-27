@@ -128,13 +128,14 @@ async function verify() {
 const script = sum => new Promise((r, j) => { const s = document.createElement('script'); s.src = '$GODOT_URL'; if (sum) s.integrity = sum; s.onload = r; s.onerror = () => j(new Error('index.js')); document.body.append(s); });
 document.addEventListener('contextmenu', e => { if (e.target.id !== 'shot') e.preventDefault(); });
 // CR-136. The photo one has just taken, as a real picture: a long press keeps it. The button opens the phone's own sheet or, where there is none, saves the file. It is sent nowhere by itself.
-window.__photo = (b64, name, w) => {
-  const file = new File([Uint8Array.from(atob(b64), c => c.charCodeAt(0))], name, { type: 'image/jpeg' }), url = URL.createObjectURL(file), can = matchMedia('(pointer:coarse)').matches && !!navigator.canShare && navigator.canShare({ files: [file] });
+// Called in the same turn in which the picture was drawn: afterwards the canvas is empty.
+window.__photo = (name, w) => document.getElementById('canvas').toBlob(blob => {
+  if (!blob) return; const file = new File([blob], name, { type: 'image/jpeg' }), url = URL.createObjectURL(file), can = matchMedia('(pointer:coarse)').matches && !!navigator.canShare && navigator.canShare({ files: [file] });
   const el = (t, p, k) => p.appendChild(Object.assign(document.createElement(t), k)), d = el('div', document.body, { id: 'photo' }); el('img', d, { id: 'shot', src: url, alt: name }); const row = el('div', d, {}); el('span', row, { textContent: can ? w.hold : '' });
   const out = el('button', row, { textContent: can ? w.share : w.save, className: 'go' }), back = el('button', row, { textContent: w.back }), close = () => { d.remove(); removeEventListener('keydown', key, true); setTimeout(() => URL.revokeObjectURL(url), 60000); document.getElementById('canvas').focus(); };
   const key = e => { if (e.key === 'Escape') { e.stopPropagation(); close(); } else if (e.key === 'Tab' || e.key === 'Enter' || e.key === ' ') e.stopPropagation(); }; addEventListener('keydown', key, true); back.onclick = close; out.focus();
   out.onclick = async () => { if (can) try { await navigator.share({ files: [file] }); return; } catch (e) { if (e.name === 'AbortError') return; } el('a', d, { href: url, download: name }).click(); };
-};
+}, 'image/jpeg', 0.92);
 for (const k of ['keyup', 'touchend', 'touchcancel']) window.addEventListener(k, e => { window.__rel = e.timeStamp; }, { capture: true, passive: true });   // the real moment of a release, for shot timing
  document.addEventListener('gesturestart', e => e.preventDefault());
 for (const [t, k] of [[document, 'visibilitychange'], [window, 'blur'], [window, 'pagehide']]) t.addEventListener(k, () => { if (k !== 'visibilitychange' || document.hidden) if (window.__onhide) window.__onhide(); });   // the game pauses when it cannot be seen
