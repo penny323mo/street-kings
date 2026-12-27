@@ -167,3 +167,4 @@ R1 原文保存在 commit `736e7ed`。以下同樣全部 **PROPOSED**。
 | CR-154 | [皇冠跟着人走](CR-154-THE-CROWN-GOES-WITH-HIM.md)（狀態：進行中） | 兩種運動的特效 | 噴漆、光柱、頭像小窗；玩法 | 無 | `tests/fx_big.gd`（E9） |
 | CR-155 | [提示要是真的](CR-155-A-HINT-THAT-IS-TRUE.md)（狀態：進行中） | 兩種運動的教學提示 | 字句、次數、先後 | 無 | `tests/bb_tips.gd`、`tests/fb_tips.gd` |
 | CR-156 | [投籃評語一直看得見](CR-156-THE-WORD-STAYS-IN-SIGHT.md)（狀態：進行中） | 籃球比賽畫面 | 字句、大小、時間；力度條 | 無 | `tests/shot_words.gd`（W5） |
+| CR-157 | [教學的字不擋籃板](CR-157-THE-COACH-DOES-NOT-HIDE-THE-BASKET.md)（狀態：進行中） | 籃球教學、自由練習 | 字句、步驟；比賽中的提示 | 無 | `tests/shot_words.gd`（W6）、`tests/app_defects.gd` |

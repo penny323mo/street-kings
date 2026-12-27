@@ -132,6 +132,10 @@ func _input(e: InputEvent) -> void:
 	if not is_visible_in_tree(): return
 	if (e is InputEventMouseButton or e is InputEventScreenTouch) and e.pressed and _gui_or_touch(e.position): pause_pressed.emit(); get_viewport().set_input_as_handled()
 
+## A word of advice stands in the free corner under the pause button, over nobody and beside the basket.
+func corner_box(t: String) -> Rect2: var s := Kit.safe(self); return Rect2(s.position.x + 8, s.position.y + 52, minf(Kit.width(t, 20) + 50.0, size.x / 2 - 148.0 - s.position.x), 40)
+## Where the word of the coach stands: in the row of the score, which a lesson does not have. Lower down it lay on the backboard (CR-157).
+func hint_box() -> Rect2: var s := Kit.safe(self); var w := clampf(Kit.width(hint, 22) + 64.0, 520.0, s.size.x - 2.0 * (pause_rect().size.x + 16.0)); return Rect2(size.x / 2 - w / 2, s.position.y, w, 50)
 static func clock_text(t: float) -> String: return "%d:%02d" % [int(ceilf(t)) / 60, int(ceilf(t)) % 60] if t >= 10.0 else "%.1f" % t
 
 func _draw() -> void:
@@ -140,7 +144,7 @@ func _draw() -> void:
 	var s := Kit.safe(self); var r := pause_rect()
 	Kit.panel(self, r, Color(Kit.INK, 0.75)); for k in 2: Ink.box(self, Rect2(r.get_center() + Vector2(-9 + k * 11, -9), Vector2(6, 18)), Kit.MIST)
 	if hint != "":
-		var w := clampf(Kit.width(hint, 22) + 60.0, 640.0, s.size.x); var b := Rect2(size.x / 2 - w / 2, s.position.y + 78, w, 62); Kit.panel(self, b, Color(Kit.INK, 0.86), 0.18); Kit.panel(self, Rect2(b.position, Vector2(16, b.size.y)), Kit.GOLD if hint_done <= 0.0 else Kit.TEAL, 0.18)
+		var b := hint_box(); var w := b.size.x; Kit.panel(self, b, Color(Kit.INK, 0.86), 0.18); Kit.panel(self, Rect2(b.position, Vector2(16, b.size.y)), Kit.GOLD if hint_done <= 0.0 else Kit.TEAL, 0.18)
 		Kit.text(self, hint, b.get_center() + Vector2(6, 0), 22, Kit.MIST, null, 1, 0, Kit.INK, w - 50.0)
 	if fps_on: speed(self, s.position + Vector2(64, 22))
 
@@ -158,7 +162,7 @@ func _score() -> void:
 		var st: Dictionary = m.stats[0]; var b := Rect2(c - 120, y, 240, 46); Kit.panel(self, b, Color(Kit.INK, 0.88), 0.25); Kit.panel(self, Rect2(b.position, Vector2(14, 46)), Kit.TEAL, 0.25)
 		Kit.text(self, Tx.s("practice.made", [st.fgm, st.fga]), b.get_center() + Vector2(4, 0), 24, Kit.MIST, null, 1, 0, Kit.INK, 200.0)
 		if tip != "" and tip_t < 12.0:
-			var a := clampf(tip_t * 4.0, 0.0, 1.0) * clampf((12.0 - tip_t) * 2.0, 0.0, 1.0); var w := minf(Kit.width(tip, 20) + 60.0, Kit.safe(self).size.x); var q := Rect2(c - w / 2, y + 56, w, 42)
+			var a := clampf(tip_t * 4.0, 0.0, 1.0) * clampf((12.0 - tip_t) * 2.0, 0.0, 1.0); var q := corner_box(tip); var w := q.size.x
 			Kit.panel(self, q, Color(Kit.INK, 0.86 * a), 0.18); Kit.text(self, tip, q.get_center(), 20, Color(Kit.MIST, a), null, 1, 0, Kit.INK, w - 40.0)
 	lesson = Rect2(); if training or view != null and view.close_t < view.CLOSE_LEN and view.close_k != "warm": return          # the small picture of the basket stands there: a word over it is read by nobody
 	var mine := m.players[0]
@@ -169,7 +173,7 @@ func _score() -> void:
 	elif tips != null and not tips.now.is_empty():           # in the free corner, over nobody
 		var say := BbTips.words(tips.now.id, device); var from := Kit.safe(self).position.x + 8.0; lesson = Rect2(from, y + 60, minf(Tips.wide(say), c - 40.0 - from), 48); tips.plate(self, lesson, say, false)
 	elif tip != "" and tip_t < 5.0:                          # a word of advice in the free corner, over nobody
-		var ta := clampf(tip_t * 4.0, 0.0, 1.0) * clampf((5.0 - tip_t) * 2.0, 0.0, 1.0); var tw := minf(Kit.width(tip, 20) + 50.0, c - 40.0 - Kit.safe(self).position.x); var tr := Rect2(Kit.safe(self).position.x + 8, y + 62, tw, 40)
+		var ta := clampf(tip_t * 4.0, 0.0, 1.0) * clampf((5.0 - tip_t) * 2.0, 0.0, 1.0); var tr := corner_box(tip); var tw := tr.size.x
 		Kit.panel(self, tr, Color(Kit.INK, 0.90 * ta), 0.18); Kit.panel(self, Rect2(tr.position, Vector2(12, 40)), Color(Kit.GOLD, ta), 0.18); Kit.text(self, tip, tr.get_center() + Vector2(4, 0), 20, Color(Kit.MIST, ta), null, 1, 0, Kit.INK, tw - 36.0)
 	for t in 2:
 		var sg := -1.0 if t == 0 else 1.0; var r := Rect2(c + (-268.0 if t == 0 else 62.0), y, 206, 50)
@@ -408,7 +412,6 @@ static func row(c: Control, end: Vector2, carry_: Array, arts_: Dictionary, all:
 		if now: var k: String = ("LT" if a in held else KEYS[b][1]) if device_ == "pad" else OS.get_keycode_string(PlayerInput.binds["guard" if a in held else KEYS[b][0]][0]); Kit.text(c, Tx.s("art." + a), o - Vector2(0, 58), 20, Kit.GOLD, null, 1, 5); Kit.text(c, k, o + Vector2(0, 45), 18, Kit.GOLD, null, 1, 5)
 func _pops() -> void:
 	var y := size.y * 0.235; var px := size.x * (0.765 if view == null or view.party == null else 0.90)          # beside the winners, not over an arm (CR-132)
-	if hint != "": y += 40
 	for p in pops:
 		var a := clampf(p.t * 9.0, 0.0, 1.0) * clampf((p.d - p.t) * 5.0, 0.0, 1.0); var z: int = int((50 if p.big else 32) * big_text * (1.0 + 0.35 * maxf(0.0, 1.0 - p.t * 8.0)))
 		# who did it and for which side has to be read in a glance, over any street: solid plates, the side's colour behind the word, the names on dark
