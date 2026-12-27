@@ -3,7 +3,7 @@
 usage: tools/packs.py FULL.pck OUTDIR   writes OUTDIR/index.pck and OUTDIR/<court>.pck"""
 import hashlib, os, re, struct, sys
 HOME = ('app.webmanifest', 'icon-48.png', 'icon-180.png', 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png')          # CR-151: beside the front page, for the home screen of a phone
-LATER = ('pictures', 'music', 'fb_kit', 'fb_tapseac', 'fb_areia', 'street_tapseac', 'harbor', 'kuniam', 'rooftop', 'coloane', 'fb_southshore', 'fb_taipa')          # game/app/packs.gd has the same list; Tap Seac's basketball court ("macau") always comes with the game
+LATER = ('music', 'fb_kit', 'pictures', 'fb_tapseac', 'fb_areia', 'street_tapseac', 'harbor', 'kuniam', 'rooftop', 'coloane', 'fb_southshore', 'fb_taipa')          # game/app/packs.gd has the same list; Tap Seac's basketball court ("macau") always comes with the game
 GROUND = {'deck': 'harbor', 'pavers': 'kuniam', 'tiles': 'rooftop', 'bricks': 'coloane'}          # the paving round a court, "ground" in stage.gd
 WALK = {'areia': 'fb_areia', 'southshore': 'fb_southshore', 'taipa': 'fb_taipa', 'kuniam': 'kuniam', 'coloane': 'coloane', 'saivan': 'harbor', 'guia': 'rooftop'}          # what one sees there on foot comes with the place, Packs.of_street
 SHOPS = ('fb_taipa',)          # places whose street has a picture of its shops (tools/pipeline/world_arcade.py): two files more
