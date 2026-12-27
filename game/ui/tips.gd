@@ -37,8 +37,8 @@ func step(dt: float, role: String, best: String, live: bool) -> void:
 		if x.role != role or x.b != best or x.id in skip or knows(x.id) or x.has("after") and not knows(x.after): continue
 		now = x; t = 0.0; good = 0.0; wrong = 0.0; told[x.id] = int(told.get(x.id, 0)) + 1; return
 ## The plate with the picture of the button. The part of the screen it takes, 48 high.
-func plate(c: CanvasItem, b: Rect2, say: String, foot: bool) -> void:
-	var ok := good > 0.0; var a := clampf(t * 5.0, 0.0, 1.0) * clampf((SHOW - t) * 3.0, 0.0, 1.0); var o := b.position + Vector2(32, 24)
+func plate(c: CanvasItem, b: Rect2, say: String, foot: bool, k := 1.0) -> void:
+	var ok := good > 0.0; var a := k * clampf(t * 5.0, 0.0, 1.0) * clampf((SHOW - t) * 3.0, 0.0, 1.0); var o := b.position + Vector2(32, 24)
 	Kit.panel(c, b, Color(Kit.TEAL if ok else Kit.INK, 0.90 * a), 0.18); Ink.disc(c, o, 27.0, Color(Kit.INK, a)); Ink.ring(c, o, 27.0, 3.0, Color(Kit.MIST if ok else Kit.GOLD, a))
 	if now.icon == "ult": Glyph.draw(c, "star", o, 17.0, Color(Kit.GOLD, a))
 	else: TouchGlyph.draw(c, now.icon, o, 14.0, Color(Kit.MIST, a), Color(Kit.INK, a), foot)
