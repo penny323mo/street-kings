@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode ambient_light_disabled;
+#include "res://shaders/hush.gdshaderinc"
 // The playing floor: a picture of the paints and their wear, a picture of the standing shadows, and the lines, which are computed and therefore sharp at any distance (all measures come from FbPitch through FbStage).
 uniform sampler2D tex : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
 uniform sampler2D sunny : filter_linear_mipmap, repeat_disable;      // 1 in the sun, 0 in the shade of boards, wire and trees
@@ -35,10 +36,10 @@ void fragment() {
 	if (fine > 0.5) { vec3 t = texture(grain, wp.xz * 0.9).rgb; g = t.rg - 0.5; c *= 0.90 + 0.20 * t.r; chip = 0.35 * t.g; }
 	c = mix(c, chalk * (0.94 + 0.10 * n), lines(wp.xz) * (0.96 - worn * (chip * 0.4 + 0.62 * rub + 0.06)));
 	if (wet > 0.0) { float w = texture(grain, wp.xz * 0.045 + 0.3).b; pool = smoothstep(1.0 - wet, 1.0 - wet + 0.10, w) * smoothstep(-0.9, -0.1, max(abs(wp.x) - field.x, abs(wp.z) - field.y)); c *= mix(0.88, 0.62, pool); }
-	ALBEDO = c; ROUGHNESS = 1.0; SPECULAR = 0.0;
+	ALBEDO = hushed(c); ROUGHNESS = 1.0; SPECULAR = 0.0;
 	if (gloss > 0.0) {
 		vec3 v = normalize(wp - CAMERA_POSITION_WORLD); float f = 0.05 + 0.95 * pow(1.0 - abs(v.y), 4.0); vec2 k = g * mix(0.16, 0.012, pool);
-		vec3 m = mirror(normalize(vec3(v.x + k.x, -v.y + abs(k.y), v.z + k.y)), mix(4.6, 1.2, pool)); m += m * m * m * 2.0 * wet; EMISSION = m * f * mix(gloss, 1.0, pool);
+		vec3 m = mirror(normalize(vec3(v.x + k.x, -v.y + abs(k.y), v.z + k.y)), mix(4.6, 1.2, pool)); m += m * m * m * 2.0 * wet; EMISSION = hushed(m * f * mix(gloss, 1.0, pool));
 	}
 }
 void light() {

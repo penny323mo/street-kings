@@ -40,6 +40,7 @@ part streetpad "$G" --headless --path game -s ../tests/street_pad.gd
 part settings  "$G" --headless --path game -s ../tests/settings.gd
 part clipplate "$G" --headless --path game -s ../tests/clip_plate.gd
 part whodidit "$G" --headless --path game -s ../tests/who_did_it.gd
+part fxbig "$G" --headless --path game -s ../tests/fx_big.gd
 part bestone "$G" --headless --path game -s ../tests/best_one.gd
 part music "$G" --headless --path game -s ../tests/music.gd
 part photo "$G" --path game --fixed-fps 60 --resolution 844x390 -s ../tests/photo.gd

@@ -16,6 +16,7 @@ var foot := {}                               # player -> which foot was down las
 var shot := ""                               # the ult of the man who has just kicked the ball: it flies with his mark
 var shot_t := 0.0
 var turn := 0
+var mine := -1                               # whom the player steers: the edge of the picture burns for his move only (CR-140)
 var lit := {}                                # whose edges shine in the colour of his ult
 var rim_ := Color.WHITE                      # the light of the place, for afterwards
 static func kind(p: FbPlayer) -> String: return p.data.get("fb", {}).get("ult", "") if p.ult > 0 else ""
@@ -43,8 +44,10 @@ func event(e: Dictionary, sim: FbSim, b: Vector3, chars: Array) -> void:
 ## The moment it begins: the same shape for all (a column of light and two rings), and then its own sign.
 func start(at: Vector3, k: String) -> void:
 	var c: Color = COL[k]; var d: Color = SECOND[k]; var f := Vector3(at.x, FLOOR, at.z)
-	for i in 30: var a := TAU * i / 30.0; var r := randf_range(0.40, 0.75); fx.line(f + Vector3(cos(a) * r, 0.2, sin(a) * r), Vector3(0, randf_range(0.25, 0.6), 0), Vector3(0, randf_range(3.5, 7.5), 0), 0.016, c if i % 3 else Color.WHITE, randf_range(0.35, 0.6), randf() * 0.12)
-	fx.ring(f, c, 1.9); fx.ring(f, d, 1.1); fx.glow(f + Vector3(0, 1.0, 0), 1.5, Color(c, 0.75), 0.5); fx.dust(f, 9, 3.0, 0.26)
+	fx.quiet(c.lerp(Color(0.10, 0.10, 0.30), 0.72), 0.82, 0.65, 0.60); fx.beam(f, Color(c, 0.95), 1.0, 7.0, 0.9); fx.floor_light(f, Color(c, 0.95), 4.2, 1.2); fx.paint(f, c, 1.8, false, 2.0); fx.rays(f + Vector3(0, 1.0, 0), 26, 0.8, 0.9, 10.0, 0.046, [c, Color.WHITE], 0.5)
+	for i in 12: var a := TAU * i / 12.0; fx.fire(f + Vector3(cos(a) * 0.70, 0.35, sin(a) * 0.70), c if i % 3 else d, 0.60, 0.75, Vector3(cos(a) * 0.4, 1.8, sin(a) * 0.4), 0.0, 0.03 * (i % 5))
+	for i in 30: var a := TAU * i / 30.0; var r := randf_range(0.40, 0.95); fx.line(f + Vector3(cos(a) * r, 0.2, sin(a) * r), Vector3(0, randf_range(0.35, 0.9), 0), Vector3(0, randf_range(4.5, 9.5), 0), 0.028, c if i % 3 else Color.WHITE, randf_range(0.35, 0.6), randf() * 0.12)
+	fx.ring(f, c, 3.4); fx.ring(f, d, 2.0); fx.glow(f + Vector3(0, 1.0, 0), 2.4, Color(c, 0.85), 0.5); fx.dust(f, 12, 4.0, 0.36)
 	match k:
 		"quake": _cracks(f, 11, 2.5); fx.dust(f, 14, 4.6, 0.40)
 		"iron": _sparks(f + Vector3(0, 0.2, 0), 26, Vector3.UP)
@@ -74,7 +77,7 @@ func step(sim: FbSim, chars: Array, anims: Array, b: Vector3, dt: float, shown: 
 		if dt > 0.0: for q in 2: var y: float = an.gp[15 if q == 0 else 18].y - at.y; if y < c.ankle + 0.035 and foot.get(p.id, -1) != q and an.gp[18 if q == 0 else 15].y - at.y > y + 0.02: down = q
 		if down >= 0: foot[p.id] = down
 		var sole := an.gp[15 if down <= 0 else 18]; sole.y = FLOOR; var v := Vector3(p.vel.x, 0, p.vel.y); var frame := shown * 0.9
-		if tick: var a := randf() * TAU; fx.line(at + Vector3(cos(a) * 0.48, 0.15, sin(a) * 0.48), Vector3(0, 0.17, 0), v * 0.9 + Vector3(0, randf_range(1.2, 2.4), 0), 0.022, col if randf() < 0.7 else two, 0.45)          # it rises from him as long as it lasts
+		if tick: var a := randf() * TAU; fx.line(at + Vector3(cos(a) * 0.48, 0.15, sin(a) * 0.48), Vector3(0, 0.17, 0), v * 0.9 + Vector3(0, randf_range(1.6, 3.2), 0), 0.030, col if randf() < 0.7 else two, 0.50); var a2 := randf() * TAU; fx.fire(at + Vector3(cos(a2) * 0.32, randf_range(0.20, 0.55), sin(a2) * 0.32), Color(col, 0.80), randf_range(0.30, 0.46), 0.40, v * 0.5 + Vector3(0, 1.6, 0)); if p.id == mine: fx.edge.burn(col)          # it rises from him as long as it lasts
 		match k:
 			"phantom":                             # he is already gone from where you see him
 				if far > GHOST_GAP: turn += 1; ghosts.leave(c, col.lerp(two, 0.65 * float(turn % 2)), GHOST_LIFE, 0.85); last[p.id] = at

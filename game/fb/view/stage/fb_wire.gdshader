@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode unshaded, cull_disabled, depth_draw_never, shadows_disabled;
+#include "res://shaders/hush.gdshaderinc"
 // Everything thinner than a finger: chain-link, window bars, netting, cables. UV is metres on the thing; every wire is computed as wide as it is and no thinner than the pixel, with less colour instead.
 // So it grows faint with distance and never flickers or crawls, on any screen and without anti-aliasing. COLOR.a says which kind (tools/pipeline/fb_common.py).
 #include "fb_shake.gdshaderinc"
@@ -13,5 +14,5 @@ void fragment() {
 	else if (kind < 1.5) { a = wires(UV.x, 0.125, 0.0115); b = wires(UV.y, 0.52, 0.014); }                                             // bars of a window cage
 	else if (kind < 2.5) { float w = UV.x, q = max(length(vec2(dFdx(UV.y), dFdy(UV.y))), 1e-5); a = clamp((w + q * 0.5 - abs(UV.y)) / q, 0.0, min(1.0, 2.0 * w / q)); }          // one cable
 	else { a = wires(UV.x, 0.14, 0.0035) * 0.55; b = wires(UV.y, 0.14, 0.0035) * 0.55; }                                             // the net over the cage: thin cord against the sky
-	ALBEDO = COLOR.rgb; ALPHA = (1.0 - (1.0 - a) * (1.0 - b)) * (kind > 0.5 && kind < 2.5 ? 1.0 : strength);
+	ALBEDO = hushed(COLOR.rgb); ALPHA = (1.0 - (1.0 - a) * (1.0 - b)) * (kind > 0.5 && kind < 2.5 ? 1.0 : strength);
 }
