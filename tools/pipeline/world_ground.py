@@ -162,8 +162,9 @@ def build(only=()):
             elif q[0] in Corner.MAKE: Corner.MAKE[q[0]](m, *q[1:])
             elif q[0] in V_.MAKE: V_.MAKE[q[0]](m, *q[1:])
             elif q[0] == 'pots': V_.pots(many, *q[1:])
+            elif q[0] == 'tubs': V_.tubs(many, *q[1:])
             elif q[0] == 'lantern': V_.lamps(many, q[1])
-            elif q[0] == 'lane': Y = Mesh(th); V_.lane(Y, q[1]); far['solid_across9'] = Y.pack()          # its own set of triangles: with his back to it none of it is drawn
+            elif q[0] == 'lane': Y = Mesh(th); Y.fine = Mesh(th); V_.lane(Y, q[1]); far['solid_across9'] = Y.pack(); far['solid_across9near'] = Y.fine.pack()          # its own set of triangles: with his back to it none of it is drawn
             elif q[0] == 'hill': Y = Mesh(th); more['set'] = Hill.rows(Hill.hill(Y)); far = {'solid_across0': Y.pack(), **Hill.pieces(th, Mesh)}
             else: raise ValueError(q[0])
         if 'slide' in T[p]: SL.build(m, T[p]['slide'])

@@ -1,5 +1,6 @@
 """The village of Coloane as one walks through it (docs/change-requests/CR-124): kerbs, the wall of the shore, garden walls, pots before every door. world_ground.py calls these for the rows of grounds.json that have their name.
 Where the match has a house or a tree already it stays; here is only what its one camera never needed. What stands in somebody's way is in "round" and "box" of the table."""
+import contextlib
 import numpy as np
 import env as E
 from tapseac import PLASTER, CLAY
@@ -28,12 +29,26 @@ def pots(S, group, P, n, seed, big=1.):
     for i in range(n):
         t = l[-1] * (i + .5 + r.uniform(-.22, .22)) / n; x, z = np.interp(t, l, P[:, 0]), np.interp(t, l, P[:, 1]); g = big * r.uniform(.72, 1.22); a = r.uniform(0, 6.28); c = 1 - r.uniform(0, .22, 3) * (1, .6, 1); k = KINDS[int(r.choice(3, p=(.5, .27, .23)))]
         S.setdefault(k + '@' + group, []).append([int(round(v * 100)) for v in (x, 0, z, g * np.cos(a), 0, g * np.sin(a), g * r.uniform(.9, 1.2), g, *c)])
+def tubs(S, group, L):                                                     # the troughs of the square, [x, z]: as wide as those of the match, which have hard edges
+    for i, (x, z) in enumerate(L): a = i % 4 * np.pi / 2 + (.05, -.04, .02)[i % 3]; c = 1 - np.array([.10, 0, .12]) * (i % 3) / 2; S.setdefault('tub@' + group, []).append([int(round(v * 100)) for v in (x, 0, z, np.cos(a), 0, np.sin(a), (1., .93, 1.05)[i % 3], 1, *c)])
+def tub(m):
+    """A trough of pale stone: round corners, a moulding at the foot and at the rim, three lozenges on every side, and a bush the gardener keeps round."""
+    import back; c = h('#d8d2c2'); O = m.outline(-.42, .42, -.42, .42, .10, 2, True)
+    with m.of(PLASTER): m.band(O, 0, [(.05, -.02), (.05, .06), (.0, .11), (0, .66), (.05, .71), (.06, .77), (.02, .80), (-.05, .80), (-.06, .74)], c)
+    m.cap(O, .75, h('#4a3a2e'), 1, .06)
+    for s in range(4):
+        k = len(m.v)
+        for u in (-.24, 0, .24): m.tri([(u - .10, .39, .424), (u, .20, .424), (u + .10, .39, .424), (u, .58, .424)], [[0, 0, 1]] * 4, [[0, 2, 1], [0, 3, 2]], c * .70)
+        m.move(k, s * np.pi / 2, (0, 0, 0))
+    G = [h(q) for q in ('#4e8447', '#5a9450', '#467a42')]
+    for i, (p, e) in enumerate([((0, 1.10, 0), (.52, .44, .52))] + [((np.cos(a) * .30, y, np.sin(a) * .30), (.30, .27, .30)) for a, y in ((.4, 1.02), (1.9, 1.16), (3.3, 1.00), (4.8, 1.14))]): back.lump(m, p, e, G[i % 3], (.6, 1.), 30 + i * 7, 10 if i == 0 else 8, 6 if i == 0 else 5, .78, lo=-1.50, hi=1.50, wide=np.pi)
 def pieces(S, th, mesh):
     """One metre of a pot each: about 0.45 m wide and 0.75 m high with what grows in it."""
     from coloane import blades
     out = {}
     for k in ('lantern', 'bracket'):
-        if k + '@v' in S: m = mesh(th); lantern(m, k == 'lantern'); m.finish(); out['solid_one_' + k] = m.pack()
+        if any(q.startswith(k + '@') for q in S): m = mesh(th); lantern(m, k == 'lantern'); m.finish(); out['solid_one_' + k] = m.pack()
+    if any(q.startswith('tub@') for q in S): m = mesh(th); tub(m); m.finish(); out['solid_one_tub'] = m.pack()
     for j, k in enumerate(KINDS):
         if not any(q.startswith(k + '@') for q in S): continue
         m = mesh(th); r = np.random.default_rng(5 + j); t = np.linspace(0, 2 * np.pi, 11); q = [(.115, 0), (.150, .10), (.172, .27), (.190, .29), (.190, .335), (.165, .34), (.150, .30)]; g = np.gradient(np.array(q), axis=0); g /= np.linalg.norm(g, axis=1, keepdims=True)
@@ -50,9 +65,10 @@ def planks(m, x0, x1, z, y=.40, deep=.72):                                 # wha
 def put(m, x, z, yaw, f):
     """Builds in front of the camera and turns it into its place, the sun turned the other way meanwhile."""
     from kuniam import turned
-    k = len(m.v)
-    with turned(m, yaw): f()
-    m.move(k, yaw, (x, 0, z))
+    M = [m] + ([m.fine] if hasattr(m, 'fine') else []); k = [len(q.v) for q in M]
+    with turned(m, yaw), turned(M[-1], yaw) if len(M) > 1 else contextlib.nullcontext(): f()
+    for q, i in zip(M, k): q.move(i, yaw, (x, 0, z))
+def near(m): return getattr(m, 'fine', m)                                   # what only somebody in the lane sees, windows, awnings, what stands outside: a set of its own that the game does not draw from the court
 def path(m, P, wide=2.5):
     """Red bricks at the sides, a band of yellow ones, slabs of grey granite in the middle, as in every lane of the village. The red ones are the floor of the place itself."""
     P = along(P, .62); d = np.gradient(P, axis=0); d /= np.linalg.norm(d, axis=1, keepdims=True); s = np.c_[-d[:, 1], d[:, 0]]; r = np.random.default_rng(4); at = lambda i, o, y: (P[i][0] + s[i][0] * o, y, P[i][1] + s[i][1] * o); G, Y, J = h('#7f8aa2'), h('#b3a48c'), h('#565560')
@@ -87,6 +103,7 @@ def home(m, w, floors, col, kind='door', seed=1, d=5., shut='#3c6f5c', cloth=('#
     if top == 'tile': tiled(E, m, a - .16, b + .16, H, 1.2, .32, -d - .3, '#66605f', '#a39c90', .26)
     else: tank(m, b - 1.0, H + .02, -1.5); top == 'two' and tank(m, b - 2.0, H + .02, -1.6)
     damp(m, a + .2, b - .2, .47, 1.5, W, .80, .99, .014); damp(m, a + .2, b - .2, H - .9, H - .2, W, .99, .82, .014)
+    m = near(m)
     if kind == 'shop':                                                     # a wide front of dark wood, warm behind it
         wood = h('#5a3a2b'); x0, x1 = a + .35, b - .35; flatq(m, x0, x1, .12, 2.55, .02, wood); m.box((x0 - .05, 0, 0), (x1 + .05, .12, .30), h('#a9a294'), 'xXYZ'); q = np.linspace(x0 + .10, x1 - .10, 5)
         for i, (u, v) in enumerate(zip(q, q[1:])): e = .75 if i != 2 else .16; flatq(m, u + .05, v - .05, e, 2.40, .035, np.array([1., .80, .50]) * (.92 if i % 2 else 1.), lit=False); flatq(m, u + .05, v - .05, 1.62, 1.68, .05, wood * 1.2); m.cyl((v, .12, .05), (v, 2.5, .05), .04, .04, wood * 1.25, 6)
@@ -117,7 +134,7 @@ def side(m, L, seed=2):                                                    # win
     r = np.random.default_rng(seed)
     for x, y, w, hh in L: simple(E, m, x, y, w, hh, '#e9e4d6', r, y < 2) if w else m.cyl((x, y, .07), (x, hh, .07), .05, .05, h('#8a9599'), 6)
 def vine(m, x0, x1, y, seed, col='#d85a8f'):                               # bougainvillea over the top of a wall
-    r = np.random.default_rng(seed); n = max(3, round((x1 - x0) / .42))
+    m = near(m); r = np.random.default_rng(seed); n = max(3, round((x1 - x0) / .42))
     for i in range(n):
         x = x0 + (x1 - x0) * (i + .5) / n; w = r.uniform(.26, .40); yy = y + r.uniform(-.28, .16)
         with m.of(E.LEAVES): m.blob((x, yy, .10), (w, w * .80, .24), h('#5b8f4c') * r.uniform(.9, 1.1), seed * 20 + i, 8, 5)
@@ -142,7 +159,7 @@ def arcade(m, w, n, col='#f0d68e', trim='#fbf8ee', d=4., H=4.1):              # 
             m.sheet([[(x + (R + e) * np.cos(u), s + (R + e) * np.sin(u), z) for u in t] for e, z in ((.17, 0), (.17, .07), (0, .07))], [[(np.cos(u) * q, np.sin(u) * q, 1 - q) for u in t] for q in (1, .5, 0)], T); m.sheet([[(x + R * np.cos(u), s + R * np.sin(u), z) for u in t] for z in (.07, -.45)], [[(-np.cos(u), -np.sin(u), 0) for u in t]] * 2, W * .78); [m.quad(*(q if e < 0 else q[::-1]), W * .72) for e in (-1, 1) for q in ([(x + e * R, 0, 0), (x + e * R, 0, -.45), (x + e * R, s, -.45), (x + e * R, s, 0)],)]
             m.rbox((x - b_ / 2 - .02, s - .10, -.02), (x - R + .05, s + .06, .09), T, .03, 2)
         m.rbox((a - .05, H - .02, -d), (-a + .05, H + .16, .14), T, .12, 3, back=True, lip=.04); O = m.outline(a, -a, -d, 0, .12, 3, True); m.band(O, H + .16, [(0, 0), (0, .55), (-.04, .60), (-.18, .60)], W)
-        m.box((a, 0, -d), (-a, H, -.02), W, 'xX')
+        m.box((a, 0, -d), (-a, H, -.02), W, 'xX'); m.quad((a, 0, -.02), (a, 0, -1.7), (a, H, -1.7), (a, H, -.02), W * .72); m.quad((-a, 0, -1.7), (-a, 0, -.02), (-a, H, -.02), (-a, H, -1.7), W * .72)          # outside, and as one sees them from under the arches
     m.quad((a, 0, -1.7), (-a, 0, -1.7), (-a, H, -1.7), (a, H, -1.7), h('#8a6f4e')); m.quad((a, .004, 0), (-a, .004, 0), (-a, .004, -1.7), (a, .004, -1.7), h('#9c8f7c')); m.quad((a, H - .3, -1.7), (-a, H - .3, -1.7), (-a, H - .3, 0), (a, H - .3, 0), h('#6f5f4b'))
     for i in range(n): x = a + b_ * (i + .5); iron(m, x - R + .02, x + R - .02, 0., -.22, 1.02)          # low gates: one looks in, but nobody goes in
     for i in range(n): x = a + b_ * (i + .5); m.quad((x - .55, 0, -1.68), (x + .55, 0, -1.68), (x + .55, 2.3, -1.68), (x - .55, 2.3, -1.68), np.array([1., .78, .46]) if i % 2 == 0 else h('#4d6a5c'), lit=i % 2 == 1); m.cyl((x, H - .32, -.8), (x, 2.75, -.8), .008, .008, h('#33393d'), 3); m.blob((x, 2.62, -.8), (.13, .15, .13), np.array([1., .86, .58]), 1, 8, 6)
@@ -165,7 +182,7 @@ def plastic(m, x, z, yaw, col='#8fc3dc'):                                  # the
 def dinner(m, x, z, turn=0., n=2, cols=('#c9434c', '#f6efdf'), chairs='#8fc3dc', ground='', full=True):
     """A small table with a chequered cloth that hangs over its edge, plates, two glasses, a flower; plastic chairs round it."""
     import world_square as Q
-    k = len(m.v); A, B = h(cols[0]), h(cols[1]); q = 8; a = .39; X = np.linspace(-a, a, q + 1); y = .742; C = lambda i, j: A if (i + j) % 2 == 0 else B
+    m = near(m); k = len(m.v); A, B = h(cols[0]), h(cols[1]); q = 8; a = .39; X = np.linspace(-a, a, q + 1); y = .742; C = lambda i, j: A if (i + j) % 2 == 0 else B
     for i in range(q):
         for j in range(q): m.quad((X[i], y, X[j + 1]), (X[i + 1], y, X[j + 1]), (X[i + 1], y, X[j]), (X[i], y, X[j]), C(i, j))
         for s in range(4):                                                 # the part that hangs, a little out and in
@@ -195,5 +212,5 @@ def lane(m, L):                                                            # [na
     import world_square as Q
     for what, x, z, yaw, a, k in L: put(m, x, z, yaw, lambda: (Q.waves if what == 'waves' else globals()[what])(m, *a, **k))
 def lamps(S, L):                                                          # rows for the lantern: [x, z, which way its arm points, 1 = on a wall]
-    for x, z, a, *on in L: S.setdefault('bracket@v' if on else 'lantern@v', []).append([int(round(v * 100)) for v in (x, 0, z, np.cos(a), 0, -np.sin(a), 1, 1, 1, 1, 1)])
+    for x, z, a, *on in L: S.setdefault('bracket@w' if on else 'lantern@v', []).append([int(round(v * 100)) for v in (x, 0, z, np.cos(a), 0, -np.sin(a), 1, 1, 1, 1, 1)])
 MAKE = {'dinner': dinner, 'curb': curb, 'parapet': parapet, 'wall': wall, 'planks': planks, 'path': path}
