@@ -106,6 +106,7 @@
 | `world_ride.gd` | 巴士（CR-056）：塔石和每個地點之間來回，手指、鍵盤、手掣；下車時看得到角色 |
 | `world_grounds.gd` | 七個可以走的地點（塔石只查鏡頭前的人）：鏡頭前沒有人擋住、找人開賽、拿球、閘門、比賽後回到原位；參數是地點，`-- saivan` |
 | `world_street.gd` | 塔石街道：碰撞、鏡頭、拿球、找人開賽、街坊、手指和手掣操作 |
+| `world_shaders.gd` | 自由探索每一個地點用到的 shader：每個 `#include` 都要指向存在的檔案（沒有視窗時不會編譯 shader，alpha.33 的街道因此變灰而沒有測試發現） |
 | `world_weight.gd`、`world_horizon.gd` | 街道的畫面負擔（每個視角最多 220,000 個三角形、80 次繪製）和街尾有沒有露出天空。要開視窗，所以不在 `all.sh`；足球版本發佈前由人手執行：`godot --path game --rendering-method gl_compatibility --resolution 844x390 -s ../tests/world_weight.gd -- 0/2`（再執行 `1/2`） |
 | `world_seen.gd` | 主角看不看得見，由畫面本身判斷：把他塗成一種顏色，數他剩下多少點；一次過少於一成不可超過 18 格。要開視窗，所以不在 `all.sh`，人手執行：`godot --path game --rendering-method gl_compatibility --resolution 320x180 -s ../tests/world_seen.gd [-- 地點]`；`SEEDS`、`MODES`、`EVERY` 選路線和每隔幾格數一次 |
 | `world_journey.gd` | 名聲、皇冠、開放地點、小故事和造型的規則 |

@@ -73,8 +73,10 @@ func gather(place: Node) -> void:
 		var g := n as GeometryInstance3D; var s := g.material_override as StandardMaterial3D
 		if s != null and s.albedo_texture != null and s.transparency in [BaseMaterial3D.TRANSPARENCY_DISABLED, BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR]: signs.append([g, s, _sign(s)]); g.material_override = signs[-1][2]; continue
 		var m := g.material_override as ShaderMaterial; if m == null or m in mats or not m.shader.resource_path.get_file() in KINDS: continue
-		var k := m.shader.resource_path; if not made.has(k): made[k] = _holed(m.shader.code.replace('#include "', '#include "' + k.get_base_dir() + "/"), k.ends_with("/live.gdshader"))
+		var k := m.shader.resource_path; if not made.has(k): made[k] = _holed(code_of(m.shader), k.ends_with("/live.gdshader"))
 		mats.append(m); plain.append(m.shader); m.shader = made[k]; if k.ends_with("/live.gdshader"): cars.append(m)
+## The words of a shader for a copy of it. A shader made from words has no folder, so a file that is included by its bare name gets the one of the original; a name that is whole already ("res://…") stays as it is.
+static func code_of(s: Shader) -> String: return RegEx.create_from_string('(#include\\s+")(?!res://)').sub(s.code, "$1" + s.resource_path.get_base_dir() + "/", true)
 ## b: the bus he came with. Looks along +x of its own, and its walls are painted like those of the place.
 func watch(b: Node3D) -> void:
 	bus = b; gather(b); box = AABB(); for i: Node in b.get_children(): if i is MeshInstance3D: box = (i as MeshInstance3D).mesh.get_aabb() if box.size == Vector3.ZERO else box.merge((i as MeshInstance3D).mesh.get_aabb())
