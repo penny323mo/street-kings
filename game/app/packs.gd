@@ -1,7 +1,7 @@
 class_name Packs
 extends RefCounted
 ## CR-064: on the web the game starts with Tap Seac's basketball court alone; the page (web_shell.html) brings every other court, football pitch and street in a pack of its own while one plays. Everywhere else all of them are there from the start.
-const LATER := ["pictures", "music", "fb_kit", "fb_tapseac", "fb_areia", "street_tapseac", "harbor", "kuniam", "rooftop", "coloane", "fb_southshore", "fb_taipa"]          # tools/packs.py cuts them, and they come in this order
+const LATER := ["music", "fb_kit", "pictures", "fb_tapseac", "fb_areia", "street_tapseac", "harbor", "kuniam", "rooftop", "coloane", "fb_southshore", "fb_taipa"]          # tools/packs.py cuts them, and they come in this order
 const HOME := "macau"
 static var gone := {}                    # for tests: a pack that is not here -> how far it has come, as the page tells it
 

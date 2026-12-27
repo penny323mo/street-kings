@@ -10,7 +10,7 @@ ok(sum(map(len, got.values())) == len(whole), 'a file lies in two packs or in no
 stage = open(R + '/game/presentation/stage.gd').read(); COURTS = [n for n in packs.LATER if '_' not in n and n not in ('music', 'pictures')]; G = {c: re.search(r'\t"' + c + r'": \{"haze".*?"ground": "(\w+)"', stage)[1] for c in COURTS + ['macau']}; ok({v: k for k, v in G.items() if k != 'macau'} == packs.GROUND and G['macau'] not in packs.GROUND, f'the paving of the courts: {G}')
 for n in packs.LATER:
     if n == 'pictures':          # CR-167: the sharp pictures of the places; the small ones are there from the start
-        ok(len(got[n]) == 2 and all('/places_fine.jpg' in p for p in got[n]), f'{n}: {sorted(got[n])}'); ok('assets/ui/places.jpg.import' in got['index'] and packs.LATER[0] == n, 'the small pictures come with the game, the sharp ones right after it'); continue
+        ok(len(got[n]) == 2 and all('/places_fine.jpg' in p for p in got[n]), f'{n}: {sorted(got[n])}'); ok('assets/ui/places.jpg.import' in got['index'] and packs.LATER.index(n) == 2, 'the small pictures come with the game, the sharp ones before any other court'); continue
     if n == 'music':          # CR-135: the songs of the two matches; that of the menu and the two endings come with the page
         ok(len(got[n]) == 4 and all(re.search(r'/music_(game|football)\.ogg', p) for p in got[n]), f'{n}: {sorted(got[n])}'); ok(sum(p.startswith('assets/audio/music_') for p in got['index']) == 3, 'the song of the menu and the endings in the first pack'); continue
     if n == 'fb_kit':          # CR-088: the football clothes of the six, their three sets of colours and their far shapes
