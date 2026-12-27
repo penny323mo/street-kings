@@ -11,7 +11,7 @@ var since := 0.0
 var of := ""
 ## mode: what the buttons mean; when that changes, what was lit before says nothing any more
 func step(dt: float, names: Array, mode := "") -> void:
-	kept -= dt; since += dt; if mode != of: of = mode; shown = best; next = best; kept = HOLD; turned.clear()          # nor does a gold button of a moment ago
+	kept -= dt; since += dt; if mode != of: var same := of == "coming" and mode == "ball"; of = mode; shown = best; next = best; kept = HOLD; if not same: turned.clear()          # nor does a gold button of a moment ago
 	if best != next: next = best; since = 0.0
 	if next != shown and (next == "shoot" or kept <= 0.0 and since >= SURE): shown = next; kept = HOLD
 	for k: String in names: glow[k] = move_toward(glow.get(k, 0.0), 1.0 if k == shown else 0.0, dt * 8.0)

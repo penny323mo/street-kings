@@ -39,9 +39,24 @@ static func wish(m: MatchSim, p: PlayerSim, k: String) -> String: return now(m, 
 ## What the buttons would do now: {button: skill}.
 static func now(m: MatchSim, p: PlayerSim) -> Dictionary:
 	var r := {}
+	if m.coming(p.id): return soon(m, p)
 	if p.data.has("arts") and m.phase == MatchSim.Phase.LIVE and not p.act in [Act.STUMBLE, Act.FALL, Act.LAYUP, Act.DUNK, Act.PASS]:
 		for a: String in p.data.arts: if not r.has(ALL[a]) and can(m, p, a): r[ALL[a]] = a
 	return r
+
+## A pass is on its way to him: what SHOOT will be where he gets it (CR-144).
+static func soon(m: MatchSim, p: PlayerSim) -> Dictionary:
+	var at: Vector2 = m.passing.aim; var d := at.length(); var u := -at / maxf(d, 0.1)
+	if p.data.has("arts") and (d > 4.8 or d > 1.5 and p.vel.dot(u) < 1.6 and p.intent.move.dot(u) < 0.35): for a: String in p.data.arts: if a in ["corner", "catch", "glass"] and ready(m, p, a) and _spot(a, at): return {"shoot": a}
+	return {}
+## The part of a situation that is only where he stands.
+static func _spot(a: String, at: Vector2) -> bool:
+	var d := at.length()
+	match a:
+		"corner": return Court.is_three(at) and absf(at.x) > 5.4 and at.y < 2.7
+		"catch": return d > 3.4 and d < 8.4
+		"glass": return d > 2.4 and d < 5.6 and at.y > 0.7 and absf(at.x) / d > 0.42 and absf(at.x) / d < 0.93
+	return false
 
 # ---------------------------------------------------------------- situations: what a player can see for himself
 static func _holder(m: MatchSim, p: PlayerSim) -> PlayerSim: return m.players[m.owner] if m.owner >= 0 and m.players[m.owner].team != p.team else null
@@ -64,9 +79,9 @@ static func _off_line(a: Vector2, b: Vector2, o: Vector2) -> float:
 static func fits(m: MatchSim, p: PlayerSim, a: String) -> bool:
 	var d := p.pos.length()
 	match a:
-		"corner": return _mine(m, p) and Court.is_three(p.pos) and absf(p.pos.x) > 5.4 and p.pos.y < 2.7 and _shooting(m, p)
-		"catch": return _mine(m, p) and d > 3.4 and d < 8.4 and _caught(m, p) and _shooting(m, p)
-		"glass": return _mine(m, p) and d > 2.4 and d < 5.6 and p.pos.y > 0.7 and absf(p.pos.x) / d > 0.42 and absf(p.pos.x) / d < 0.93 and _shooting(m, p)
+		"corner": return _mine(m, p) and _spot(a, p.pos) and _shooting(m, p)
+		"catch": return _mine(m, p) and _spot(a, p.pos) and _caught(m, p) and _shooting(m, p)
+		"glass": return _mine(m, p) and _spot(a, p.pos) and _shooting(m, p)
 		"space": return Moves.step_shot(m, p) and _near(m, p, 2.4) != null
 		"teardrop":
 			if not _mine(m, p) or d < 2.3 or d > 5.0 or Moves.finish_kind(m, p, 0.12) != "layup": return false

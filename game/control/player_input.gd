@@ -146,6 +146,7 @@ func _slide() -> Vector2:
 # ---------------------------------------------------------------- presses that would otherwise be lost
 const KEEP := PlayerSim.DRIBBLES + [PlayerSim.Act.CATCH, PlayerSim.Act.PUMP]
 var has_ball := false                      # set by the match
+var coming := false                        # a pass is on its way to him: SHOOT and SKILL wait for it (CR-144)
 var later := {}                            # the last press made while a dribble move, a catch or a fake was still going on
 var btn_was := false
 var pass_was := false
@@ -161,7 +162,14 @@ func drop() -> void: later = {}; latch = 0; mute = false; fake = false; skill_q 
 func _keep(it: Intent) -> void:
 	var press := it.shoot and not btn_was; btn_was = it.shoot; press_t = (1 if press else press_t + 1) if it.shoot else press_t
 	var pass_press := it.pass_ball and not pass_was; pass_was = it.pass_ball; var skill := it.skill if it.skill != skill_was else 0; skill_was = it.skill
-	if me == null or not has_ball: later = {}; return
+	if me != null and coming and not has_ball:
+		if press: later = {"k": "shoot", "ahead": true}
+		elif skill: later = {"k": "skill", "skill": skill, "ahead": true}
+		elif later.get("k", "") == "shoot" and not it.shoot and not assist and device != "touch": later = {}
+		it.shoot = false; it.skill = 0; return
+	if me == null or not has_ball:
+		if later.has("ahead") and it.shoot: mute = true          # it was taken from him: the finger that is still down does not make him jump
+		later = {}; return
 	if _occupied():
 		if press: later = {"k": "shoot"}
 		elif pass_press: later = {"k": "pass", "kind": it.pass_kind}
@@ -173,7 +181,7 @@ func _keep(it: Intent) -> void:
 	elif not later.is_empty():
 		match later.k:
 			"shoot":
-				if not it.shoot: latch = 1; fake = press_t <= TAP and not assist
+				if not it.shoot: latch = 1; fake = press_t <= TAP and not assist and not later.has("ahead")          # without the ball there was nothing to fake with
 				it.shoot = true; raw_was = true
 				if assist: latch = 1
 			"pass": it.pass_ball = true; it.pass_kind = later.kind
