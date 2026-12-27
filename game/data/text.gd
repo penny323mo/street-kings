@@ -252,7 +252,7 @@ const TABLE := {
 	"bt.skill": ["對手貼身，按「{0}」過人", "A man on you: press {0} to beat him"],
 	# skills of street football (CR-142)
 	"art.cannon": ["遠射重炮", "LONG CANNON"], "art_w.cannon": ["離龍門九米以外射門", "Shoot from more than nine metres"], "art_d.cannon": ["球快一成，更準", "A tenth faster, and straighter"], "art_x.cannon": ["行前逼近，或者企在射線上", "Step up to him, or stand in the way"],
-	"art.calm": ["門前冷靜", "COOL HEAD"], "art_w.calm": ["離龍門五米內，有人貼身時射門", "Shoot within five metres with a man on you"], "art_d.calm": ["有人貼身也射得穩", "The man beside him hardly matters"], "art_x.calm": ["不用貼身，擋住射線", "Do not lean on him: block the way"],
+	"art.calm": ["門前冷靜", "COOL HEAD"], "art_w.calm": ["離龍門七米內，有人貼身時射門", "Shoot within seven metres with a man on you"], "art_d.calm": ["有人貼身也射得穩", "The man beside him hardly matters"], "art_x.calm": ["不用貼身，擋住射線", "Do not lean on him: block the way"],
 	"art.onetouch": ["一腳起", "ONE TOUCH"], "art_w.onetouch": ["隊友傳來的球，不停就射", "Shoot a pass without stopping it"], "art_d.onetouch": ["凌空和推射都準得多", "A first-time shot that stays true"], "art_x.onetouch": ["截住傳球，或者先跟住他", "Cut out the pass, or mark him early"],
 	"art.swerve": ["兜彎", "ROUND THE CORNER"], "art_w.swerve": ["斜角射門，有人擋在前面", "Shoot at an angle with a man in the way"], "art_d.swerve": ["球繞過他再彎入", "The ball curls round him and back in"], "art_x.swerve": ["兩個人擋，逼他用另一隻腳", "Two in the way, or make him use the other foot"],
 	"art.thread": ["直塞", "THROUGH BALL"], "art_w.thread": ["傳球線旁邊有對手", "Pass with an opponent beside the lane"], "art_d.thread": ["球快又準，對手慢半步才反應", "Fast and exact, and they read it late"], "art_x.thread": ["守接球的人，不要守線", "Guard the man, not the lane"],

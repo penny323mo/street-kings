@@ -18,13 +18,14 @@ static func effort(p: FbPlayer, at: Vector2, ticks: int) -> float:
 
 ## The earliest tick from k0 on at which a foot of his can be at the ball. free: any foot (he has not just touched it); else the feet take turns in whole steps.
 static func find(m: FbSim, p: FbPlayer, dir: Vector2, k0: int, k1: int, high := LOW, free := false, most := 0.92) -> Dictionary:
-	var ahead := p.fwd(); var st := p.step_ticks(maxf(p.vel.length(), 1.5)); var aim := dir if dir != Vector2.ZERO else ahead; var u1 := turned(ahead, aim, 0.9); var most_v := p.vmax * 1.04 + 0.001
+	var ahead := Vector2.ZERO; var st := 0.0; var aim := dir; var u1 := Vector2.ZERO; var most_v := p.vmax * 1.04 + 0.001
 	for k in range(k0, k1 + 1):
 		var b := m.ball_at(m.tick + k)
 		if b.y > high: continue
 		var flat := Vector2(b.x, b.z); var go := flat - p.pos; var far := go.length()
 		if far > 0.6 + p.vmax * (k + 1) * FbPitch.TICK: continue
 		var s := (k + 1) * FbPitch.TICK; if (go * 2.0 / s - p.vel).length() - 0.94 / s > most_v: continue          # he stands within 47 cm of the ball whichever way he takes it: wherever that is, he would have to run faster than he can (see effort)
+		if st == 0.0: ahead = p.fwd(); st = p.step_ticks(maxf(p.vel.length(), 1.5)); aim = dir if dir != Vector2.ZERO else ahead; u1 = turned(ahead, aim, 0.9)          # only now: mostly the ball is out of reach in every tick
 		var n := (m.tick + k - p.touched) / st; var whole := maxf(roundf(n), 1.0); var any := free or whole > 3.0
 		if not any and absf(n - whole) > 0.2 * whole: continue
 		var feet: Array = [1, -1] if any else [p.foot_last if int(whole) % 2 == 0 else -p.foot_last]

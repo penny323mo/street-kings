@@ -24,6 +24,7 @@ var stamina := 1.0
 var stats := {}
 var rest := {}                               # skill (FbArts) -> tick from which it can be used again
 var used := {}                               # skill -> how often in this match
+var looked := 0                              # who had the ball and what he did at the last look at his skills
 var lit := {}                                # skill -> ticks for which a press still counts as it: full while the situation is there, then it runs out (FbArts.HOLD)
 var mark := ""                               # the skill his bar fills for
 var ask_art := ""                            # and the one a remembered press was meant for

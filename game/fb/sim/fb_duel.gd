@@ -11,7 +11,7 @@ static func buttons(m: FbSim, p: FbPlayer) -> void:
 	var art := FbArts.pick(m, p, ["shutter", "sweep"] if slide_ else ["hook", "recover"]) if slide_ or tackle_ else ""          # asked before the act begins: after that he is busy
 	if slide_:
 		var c := m.players[m.owner] if m.owner >= 0 else (m.players[m.shot.by] if not m.shot.is_empty() and m.tick - m.shot.tick < 20 else null)
-		if art == "shutter" or c != null and c.team != p.team and (c.charge > 0.0 or c.act in [A.SHOT, A.CHIP, A.VOLLEY]) and c.pos.distance_to(p.pos) < 5.0 and p.fwd().angle_to(c.pos - p.pos) < 1.4: p.start(A.BLOCK, 28, {"hit": 4, "side": 1.0 if (m.ball.flat() - p.pos).dot(p.right()) > 0.0 else -1.0}); FbArts.goes(m, p, art, c); p.stamina = maxf(p.stamina - 0.03, 0.0); return
+		if art == "shutter" or art != "sweep" and c != null and c.team != p.team and (c.charge > 0.0 or c.act in [A.SHOT, A.CHIP, A.VOLLEY]) and c.pos.distance_to(p.pos) < 5.0 and p.fwd().angle_to(c.pos - p.pos) < 1.4: p.start(A.BLOCK, 28, {"hit": 4, "side": 1.0 if (m.ball.flat() - p.pos).dot(p.right()) > 0.0 else -1.0}); FbArts.goes(m, p, art, c); p.stamina = maxf(p.stamina - 0.03, 0.0); return
 		if p.stamina > 0.12 and m.tick - p.slid > 150:
 			p.slid = m.tick
 			var to := m.ball_at(m.tick + 10); var way := Vector2(to.x, to.z) - p.pos; var d := FbControl.turned(p.fwd(), way if way.length() < 4.0 and p.it.move.length() < 0.3 or (way.length() < 4.0 and absf(p.it.move.angle_to(way)) < 0.9) else (p.it.move if p.it.move.length() > 0.3 else p.fwd()), 1.0)

@@ -34,8 +34,9 @@ static func _press(ai: FbAI, m: FbSim, q: FbAI.Mind, p: FbPlayer, it: FbIntent) 
 	else:
 		var far := seen.distance_to(own); var high := clampf((far - 12.0) / 4.0, 0.0, 1.0); var stand := 0.95 + 0.7 * clampf((far - 4.0) / 5.0, 0.0, 1.0) * (1.0 - high) + float(L.space); stand = lerpf(stand, 0.80, come)          # high up the pitch he may lose him: there he goes close
 		var to := FbAI.keep_off(m, p, seen + u * stand); var v := c.vel * 0.85 * clampf(1.6 - 0.2 * on, 0.0, 1.0) + (to - p.pos) * 3.2          # with him, step by step
-		it.sprint = v.length() > p.vmax * 0.66; it.move = (v / (p.vmax * (1.0 if it.sprint else 0.7))).limit_length(1.0); it.shield = gap < 2.6 and v.length() < p.vmax * 0.5
+		it.sprint = v.length() > p.vmax * 0.66; it.move = (v / (p.vmax * (1.0 if it.sprint else 0.7))).limit_length(1.0); it.shield = gap < 2.6 and v.length() < p.vmax * (0.5 if ai.leans(p, ["anchor"]) <= 0.0 else 0.75)          # who can stand firm is ready for the feint earlier
 	if m.circle >= 0 or m.only >= 0 or p.act != A.NONE: return
+	if not p.lit.is_empty() and _own(ai, m, q, p, it, c, on < 0.5): return
 	if gap < 3.2 and _block(m, p, c) and ai.rng.randf() < 0.6 * L.read: it.slide = true; return
 	if m.tick - q.tackled < 42 or m.owner < 0: return
 	var n := FbPitch.TICK * 8.0; var bb := m.ball_at(m.tick + 8); var then := Vector2(bb.x, bb.z); var way := then - p.pos - p.vel * n * 0.6
@@ -43,6 +44,15 @@ static func _press(ai: FbAI, m: FbSim, q: FbAI.Mind, p: FbPlayer, it: FbIntent) 
 	var away := maxf(then.distance_to(c.pos + c.vel * n), b.distance_to(c.pos)); var next: int = c.next_touch.get("tick", m.tick + 20) - m.tick
 	var good := (away > 0.60 or next > 12) and way.length() < 1.0 and absf(p.fwd().angle_to(then - p.pos)) < 1.2 and FbControl._clear(m, p, then) and (not c.guard or come >= 1.0 and ai.rng.randf() < 0.3)
 	if good and ai.rng.randf() < L.read * (1.0 + 0.5 * float(p.data.fb.ai.press)) * (1.5 if seen.distance_to(own) > 13.0 else 1.0) * (1.0 + 2.0 * come) or ai.rng.randf() < L.bite * FbPitch.TICK: it.tackle = true; q.tackled = m.tick
+
+## One of his own skills is there for the taking (CR-142): he sees that sooner the better he is. beaten: the man is past him; only then he throws himself after the ball.
+static func _own(ai: FbAI, m: FbSim, q: FbAI.Mind, p: FbPlayer, it: FbIntent, c: FbPlayer, beaten: bool) -> bool:
+	var L: float = q.L.lean
+	if p.lit.has("shutter") and (c.charge > 0.15 or c.act in [A.SHOT, A.VOLLEY]) and ai.rng.randf() < 0.25 * L: it.slide = true; return true
+	if m.tick - q.tackled < 42 or m.owner < 0: return false
+	if (p.lit.has("hook") or p.lit.has("recover")) and ai.rng.randf() < 0.10 * L and FbControl._clear(m, p, m.ball.flat()): it.tackle = true; q.tackled = m.tick; return true
+	if p.lit.has("sweep") and beaten and p.pos.distance_to(m.ball.flat()) < 2.2 and ai.rng.randf() < 0.15 * L: it.slide = true; q.tackled = m.tick; return true
+	return false
 
 ## Goal side of the most dangerous man without the ball, a step into the lane to him.
 static func _lane(ai: FbAI, m: FbSim, q: FbAI.Mind, p: FbPlayer, it: FbIntent) -> void:
