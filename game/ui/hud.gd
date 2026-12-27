@@ -250,11 +250,11 @@ var away := AwayTags.new()                    # team-mates outside the picture
 var touch: TouchControls                      # set by Main: the tags keep clear of the buttons
 func free_zone() -> Rect2: return Kit.safe(self).grow_individual(0, -78, 0, 0)      # below the score
 func taken() -> Array: return touch.taken() if touch != null and touch.visible else []
-## Whose ball it is: a ball in the colour of the side over the head of the man who has it (CR-076). Not over your own man, nor where the arrow of a pass stands.
+## Whose ball it is: a mark in the colour of the side over the head of the man who has it (CR-076). Not over your own man, nor where the arrow of a pass stands.
 func ball_over() -> int: var o := run.sim.owner; return -1 if o < 0 or o == run.human or (o < aimed.size() and aimed[o] > 0.02) else o
-func _has_ball(at: Vector2, col: Color) -> void:
-	Ink.disc(self, at, 12.0, Kit.INK); Ink.disc(self, at, 9.5, col); Ink.box(self, Rect2(at.x - 9.0, at.y - 0.8, 18.0, 1.6), Kit.INK); Ink.box(self, Rect2(at.x - 0.8, at.y - 9.0, 1.6, 18.0), Kit.INK)
-	for s: float in [-1.0, 1.0]: Ink.ring(self, at + Vector2(s * 11.5, 0), 7.0, 1.5, Kit.INK, (PI if s > 0 else 0.0) - 1.0, (PI if s > 0 else 0.0) + 1.0)
+## The mark itself: a diamond in place of the small mark. It was a drawn ball, and beside the real one it looked like a second (CR-179). top: just over the hair.
+static func ball_mark(top: Vector2, grow := 0.0) -> PackedVector2Array: var c := top + Vector2(0, -13); return PackedVector2Array([c + Vector2(0, -12 - grow), c + Vector2(10 + grow, 0), c + Vector2(0, 12 + grow), c + Vector2(-10 - grow, 0)])
+func _has_ball(top: Vector2, col: Color) -> void: Ink.plate(self, ball_mark(top, 2.5), Kit.INK); Ink.plate(self, ball_mark(top), col); Ink.plate(self, ball_mark(top, -6.5), Color.WHITE)
 func _markers() -> void:
 	var m := run.sim; var cam := view.cam
 	if view.orbit >= 0.0 or view.focus >= 0 or cam.global_position.length() < 0.5: return          # no marks of the court float over a face
@@ -273,10 +273,10 @@ func _markers() -> void:
 				var w := aimed[i]; var s := 0.7 + 0.3 * w; var a_ := cam.unproject_position(ch + Vector3(0.42, 0.02, 0)).x - foot.x; var tip := top + Vector2(0, 1)
 				draw_set_transform(foot, 0, Vector2(1, 0.36)); Ink.ring(self, Vector2.ZERO, a_, 6.0, Color(Kit.INK, 0.5 * w)); Ink.ring(self, Vector2.ZERO, a_, 3.5, Color(Kit.TEAL, w)); draw_set_transform(Vector2.ZERO)
 				Ink.tri(self, tip + Vector2(-13, -19) * s, tip + Vector2(13, -19) * s, tip + Vector2(0, 1), Color(Kit.INK, w)); Ink.tri(self, tip + Vector2(-9.5, -16.5) * s, tip + Vector2(9.5, -16.5) * s, tip + Vector2(0, -3), Color(Kit.TEAL.lightened(0.25), w))
-			else: Ink.disc(self, top + Vector2(0, -5), 4.5, Kit.INK); Ink.disc(self, top + Vector2(0, -5), 3.2, col)
+			elif i != ball_over(): Ink.disc(self, top + Vector2(0, -5), 4.5, Kit.INK); Ink.disc(self, top + Vector2(0, -5), 3.2, col)
 			if p.calling > 0 and m.offense == p.team: Kit.text(self, "!", top + Vector2(0, -20), 24, Kit.GOLD, null, 1, 5)
-		else: Ink.tri(self, top + Vector2(-6, -9), top + Vector2(6, -9), top + Vector2(0, -1), Kit.INK); Ink.tri(self, top + Vector2(-4, -8), top + Vector2(4, -8), top + Vector2(0, -3), col)
-		if i == ball_over(): _has_ball(top + Vector2(0, -16), col)
+		elif i != ball_over(): Ink.tri(self, top + Vector2(-6, -9), top + Vector2(6, -9), top + Vector2(0, -1), Kit.INK); Ink.tri(self, top + Vector2(-4, -8), top + Vector2(4, -8), top + Vector2(0, -3), col)
+		if i == ball_over(): _has_ball(top, col)
 	away.step(run, view, get_viewport_rect(), free_zone(), taken(), get_process_delta_time()); away.draw(self, m, aimed)
 	if run.human >= 0:                                    # own player outside the picture
 		var f := cam.unproject_position(view.chars[run.human].position + Vector3(0, 1, 0)); var v := get_viewport_rect().grow(-30)
