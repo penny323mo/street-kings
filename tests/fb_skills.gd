@@ -32,6 +32,7 @@ func _go() -> void:
 	ok(FbArts.ALL.keys().all(func(a: String) -> bool: return FbArts.OF.values().any(func(l: Array) -> bool: return a in l)), "no skill without an owner"); ok(FbArts.DEFENCE.all(func(a: String) -> bool: return FbArts.ALL.has(a)), "the skills of the defence are skills")
 	ok(FbArts.plain(FbRoster.by_id("lok")) == {"burst": 0, "nutmeg": 0, "chain": 0}, "the first three, without stars", str(FbArts.plain(FbRoster.by_id("lok"))))
 	for a: String in FbArts.ALL: if part.call(a): _one(a)
+	if part.call("cannon"): _stride()
 	if part.call("same"): _same()
 	if part.call("computer"): _computer()
 	print("fb_skills: %d checks, %d failed" % [n, bad]); quit(1 if bad else 0)
@@ -129,6 +130,19 @@ func _one(a: String) -> void:
 		"anchor": better = Z.fooled < X.fooled
 	print("%-9s pressed soon %d, named %d, went off %d; pressed up to a quarter of a second after it was over %d, still named %d, went off %d   without %s   with %s" % ([a] + early + late + [_short(X), _short(Z)]))
 	ok(went == MANY and early[1] >= early[0] * 0.85 and early[2] >= early[1] * 0.9, "S2 %s goes off when it is pressed" % a, str(early)); ok(late[2] >= late[1] * 0.9 and (not a in GOES or late[2] > 0), "S2 %s: a thumb that is late" % a, str(late)); ok(better, "S3 %s does something and is no promise, %d pairs" % [a, went], "%s | %s" % [_short(X), _short(Z)])
+## At a sprint the ball is a stride ahead of him when he lets go of the bar: the shot comes later, and it is still the one the button named.
+func _stride() -> void:
+	var ahead := 0; var shots := 0; var went := 0
+	for s in 40:
+		var m := stage("cannon", true, 7, Vector2(-1.5, 1.0)); var me := m.players[0]; var it: FbIntent = its[0]; var named := false; var free := false; me.vel = Vector2(5.5, 0)
+		for j in 110:
+			for x: FbIntent in its: x.clear()
+			it.move = Vector2.RIGHT; it.sprint = true; it.aim = FbPitch.goal(0) - me.pos; it.shoot = j >= 10 + s and j < 18 + s
+			if j == 18 + s: named = me.mark == "cannon"
+			m.step(its)
+			if j == 18 + s: free = named and me.act == A.NONE and not me.kick.is_empty(); ahead += int(free)
+			if free and not m.shot.is_empty(): shots += 1; went += me.used.get("cannon", 0); break
+	print("cannon let go with the ball a stride ahead: %d, shots %d, went off %d" % [ahead, shots, went]); ok(ahead >= 8 and shots >= 5 and went == shots, "S2 a shot that waits for his foot keeps its name", "%d of %d" % [went, shots])
 func _short(d: Dictionary) -> String:
 	var o := PackedStringArray()
 	for k: String in d: if not k in ["art", "named", "said", "late"] and float(d[k]) > 0.005: o.append("%s %s" % [k, str(d[k]) if d[k] is int else "%.2f" % d[k]])
