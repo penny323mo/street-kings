@@ -28,10 +28,15 @@ func _ending(r: Dictionary, word: String, why: String, table: Callable, best: St
 	var sx := x
 	for s: Array in small: var sw: float = s[3] if s.size() > 3 else 128.0; var b := _icon(s[0], s[1], Vector2(sx, a.end.y - 64.0), s[2], Vector2(sw, 60)); b.fsize = 18; sx += sw + 6.0
 
-## The best of the match, from the hips up (CR-134). He has his arms in the air only if his side has won, and one of the others has no colour here either.
+## Who has won does the cheer the player has chosen for him, an opponent his own (CR-189); anybody else just stands there.
+func _figure(sz: Vector2, id: String, happy: bool, foot: bool, them := false) -> CharView:
+	var v: CharView = WinView.new(sz) if happy else CharView.new(sz); v.football = foot
+	if happy: (v as WinView).style = FbCheer.own(id) if them else Cheers.of(id)
+	return v
+## The best of the match, from the hips up, or all of him if his side has won and he cheers (CR-134, CR-189), and one of the others has no colour here either.
 func _the_best(r: Dictionary, at: Rect2, foot: bool) -> void:
-	var m := int(r.mvp); var them: bool = r.teams[m] != 0; var sz := Vector2(at.size.x, at.size.y * 1.45 + 29.0); char_view = CharView.new(sz); char_view.bare = true; char_view.football = foot
-	var win := Control.new(); win.clip_contents = true; win.mouse_filter = MOUSE_FILTER_IGNORE; add(win, at.position); win.size = at.size; win.add_child(char_view); char_view.size = sz; char_view.show_char(r.ids[m], r.won != them)
+	var m := int(r.mvp); var them: bool = r.teams[m] != 0; var happy: bool = r.won != them; var sz := at.size if happy else Vector2(at.size.x, at.size.y * 1.45 + 29.0); char_view = _figure(sz, r.ids[m], happy, foot, them); char_view.bare = true
+	var win := Control.new(); win.clip_contents = true; win.mouse_filter = MOUSE_FILTER_IGNORE; add(win, at.position); win.size = at.size; win.add_child(char_view); char_view.size = sz; char_view.show_char(r.ids[m])
 	if them: char_view.model.dress(1); char_view.model.grey(true)
 	if r.won: _icon("camera", Tx.s("photo.take"), at.end - Vector2(104.0, 68.0), main.open_photo.bind(r), Vector2(104, 64), "", "", Kit.TEAL.darkened(0.25)).fsize = 18
 # ---- the photo (CR-136) ----
@@ -107,7 +112,7 @@ func _s_shoot_end() -> void:
 func _done(word: String, good: bool, me: String, happy: bool, play: Array, small: Array, foot := false) -> Rect2:
 	var a := area(); var rw := clampf(a.size.x * 0.278, 330.0, 400.0); var rx := a.end.x - rw; var ph := 128.0; var x := a.position.x + 16.0; var bw := Kit.width(word, 58) + 66.0
 	var top := Control.new(); top.mouse_filter = MOUSE_FILTER_IGNORE; add(top, Vector2(x, a.position.y)); top.draw.connect(func() -> void: Kit.panel(top, Rect2(6, 6, bw, 78), Color(0, 0, 0, 0.35)); Kit.panel(top, Rect2(0, 0, bw, 78), Kit.GOLD if good else Color("5b6478")); Kit.text(top, word, Vector2(bw / 2.0, 39), 58, Kit.INK if good else Color.WHITE, null, 1))
-	var ch := a.size.y - ph - 24.0; char_view = CharView.new(Vector2(rw, ch * 1.2)); char_view.football = foot; var win := Control.new(); win.clip_contents = true; win.mouse_filter = MOUSE_FILTER_IGNORE; add(win, Vector2(rx, a.position.y)); win.size = Vector2(rw, ch); win.add_child(char_view); char_view.size = Vector2(rw, ch * 1.2); char_view.show_char(me, happy)
+	var ch := a.size.y - ph - 24.0; var sz := Vector2(rw, ch if happy else ch * 1.2); char_view = _figure(sz, me, happy, foot); var win := Control.new(); win.clip_contents = true; win.mouse_filter = MOUSE_FILTER_IGNORE; add(win, Vector2(rx, a.position.y)); win.size = Vector2(rw, ch); win.add_child(char_view); char_view.size = sz; char_view.show_char(me)
 	var p := _icon(play[0], play[1], Vector2(rx, a.end.y - ph - 4.0), play[2], Vector2(rw, ph), "", "", SPORT["football" if foot else "basketball"]); p.big = true; p.fsize = 42; first = p; var sx := x
 	for s: Array in small: var sw: float = s[3] if s.size() > 3 else 128.0; _icon(s[0], s[1], Vector2(sx, a.end.y - 64.0), s[2], Vector2(sw, 60)).fsize = 18; sx += sw + 6.0
 	return Rect2(x, a.position.y, rx - x - 34.0, a.size.y)
