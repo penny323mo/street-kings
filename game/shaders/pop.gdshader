@@ -65,5 +65,6 @@ void fragment() {
 		float ang = atan(q.y, q.x); float tooth = 0.05 * abs(sin(ang * 9.0 + seed * 6.0)); float th = 0.13 * (1.0 - age) + 0.01; d = min(abs(r - 0.90 + th) - th + tooth * (1.0 - age), abs(r - 0.62) - 0.025 * (1.0 - age)); a *= smoothstep(w, -w, d) * min(1.0, (1.0 - age) * 1.8); }
 	if (kind > 8.5 && kind < 10.5 && abs(PROJECTION_MATRIX[1][1]) > 5.0) discard;          // flames and pillars of light are for the wide picture: in the small one of the ring (21 degrees) they would hide the ball
 	if (a < 0.01) discard;
-	ALBEDO = of_page(to_page(c) * a); ALPHA = a * (1.0 - lum);
+	// What is written here goes to the page as it is. Paint covers in proportion (CR-158: it was squeezed as light is, and went to a dark stain); light keeps its softer foot.
+	ALBEDO = lum > 0.0 ? of_page(to_page(c) * a) : c * a; ALPHA = a * (1.0 - lum);
 }
