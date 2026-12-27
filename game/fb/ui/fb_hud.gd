@@ -153,7 +153,7 @@ func _body(i: int, up := 0.0) -> Rect2:
 ## What a word beside a man must not cover, and how much that matters.
 func _full() -> Array:
 	var c := size.x / 2; var o := [[Rect2(c - 272, 0, 544, Kit.safe(self).position.y + (54 if drill == null else 90)), 6.0], [pause_rect(), 6.0], [lesson, 6.0], [strip, 6.0]]
-	for i in view.chars.size(): o.append([_body(i), 4.0])
+	for i in view.chars.size(): o.append([_body(i), 6.0])
 	var b: Vector2 = view.screen_of(-1).at; o.append([Rect2(b, Vector2.ZERO).grow(12.0), 5.0])
 	if run.human >= 0 and run.sim.players[run.human].charge > 0.0: var q: Vector2 = view.screen_of(run.human, run.sim.players[run.human].height + 0.55).at; o.append([Rect2(q.x - 49, q.y - 9, 98, 18), 5.0])
 	if touch != null and touch.visible: var s := touch.spots(); for k: String in s: if touch.label(k) != "": o.append([Rect2(s[k][0], Vector2.ZERO).grow(s[k][1] * 0.95), 6.0])
@@ -168,21 +168,25 @@ func _beside(p: Dictionary, b: Vector2, full: Array) -> Vector2:
 	for n in l.size():
 		var q: Vector2 = (l[n] as Vector2).clamp(room.position, room.end); var r := Rect2(q - b / 2, b); var cost := n * 0.03 - (0.35 if n == int(p.get("n", -1)) else 0.0) + q.distance_to(me.get_center()) / 400.0
 		for f: Array in full: var o := r.grow(3.0).intersection(f[0]); if o.has_area(): cost += f[1] * (0.12 + o.get_area() / (b.x * b.y))
-		for f: Rect2 in soon: var o := r.intersection(f); if o.has_area(): cost += 1.2 * o.get_area() / (b.x * b.y) + 0.05
+		for f: Rect2 in soon: var o := r.intersection(f); if o.has_area(): cost += 2.4 * o.get_area() / (b.x * b.y) + 0.08
 		if cost < least: least = cost; best = q; at = n
 	var side := func(k: int) -> int: return 0 if k < 5 else 3 if k == 11 else 1 + k % 2
 	var to := best - me.get_center(); var was: int = p.get("n", -1); p["n"] = at
 	if was >= 0 and side.call(was) != side.call(at): p["hop"] = p.t
 	if was < 0 or side.call(was) != side.call(at): p["off"] = to
-	else: p["off"] = (p.off as Vector2).lerp(to, 1.0 - exp(-14.0 * get_process_delta_time()))
+	else:
+		p["off"] = (p.off as Vector2).lerp(to, 1.0 - exp(-14.0 * get_process_delta_time())); var there := Rect2(me.get_center() + p.off - b / 2, b)
+		for j in view.chars.size(): if j != i and there.intersects(_body(j)): p["off"] = to; break          # no time to glide: somebody stands in the way
 	return me.get_center() + p.off
 ## Where the others will be beside him soon, as he will be then.
 func _soon(who: int) -> Array[Rect2]:
 	var out: Array[Rect2] = []; var v := run.sim.players[who].vel
 	for i in view.chars.size():
 		if i == who: continue
-		var d := (run.sim.players[i].vel - v) * SOON; var a: Vector2 = view.screen_of(i).at; var to := view.chars[i].position + Vector3(d.x, 0, d.y)
-		if not view.cam.is_position_behind(to): var r := _body(i); r.position += view.cam.unproject_position(to) - a; out.append(r)
+		var a: Vector2 = view.screen_of(i).at; var body := _body(i)
+		for t: float in [SOON * 0.45, SOON]:          # on the way there as well
+			var d := (run.sim.players[i].vel - v) * t; var to := view.chars[i].position + Vector3(d.x, 0, d.y)
+			if not view.cam.is_position_behind(to): out.append(Rect2(body.position + view.cam.unproject_position(to) - a, body.size))
 	return out
 ## Whose goal it was: over the pitch the moment it falls, and beside him while it is shown again, then with how he scored it (CR-130). There it ends at 36 % of the width.
 func _goal_plate(p: Dictionary, a: float) -> void:
