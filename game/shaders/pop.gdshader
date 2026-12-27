@@ -7,7 +7,7 @@ varying flat float kind; varying flat float age; varying flat float seed; varyin
 float h1(float n) { return fract(sin(n * 91.345) * 47453.5453); }
 void vertex() {
 	vec3 vel = MODEL_MATRIX[0].xyz, b = MODEL_MATRIX[1].xyz, c = MODEL_MATRIX[2].xyz, at = MODEL_MATRIX[3].xyz; float t = now - c.x; age = t / max(c.y, 1e-3); kind = INSTANCE_CUSTOM.x; seed = INSTANCE_CUSTOM.y; col = COLOR; q = UV * 2.0 - 1.0; vec3 p = vec3(0.0, -99.0, 0.0);
-	if (age >= 0.0 && age < 1.0) {
+	if (age >= 0.0 && age < 1.0 && (kind < 8.5 || (CAMERA_VISIBLE_LAYERS & 1u) == 1u)) {          // the small picture of the ring shows the ball in the net: flames, lightning and the crown stay out of it
 		vec3 right = INV_VIEW_MATRIX[0].xyz, up = INV_VIEW_MATRIX[1].xyz; float k = 1.0 - age;
 		if (kind > 8.5 && kind < 9.5) {                                 // beam: stands on its place and turns to the camera
 			vec3 s = cross(vec3(0.0, 1.0, 0.0), INV_VIEW_MATRIX[3].xyz - at); s = normalize(s + vec3(1e-5, 0.0, 0.0)); float g = 1.0 - pow(1.0 - min(age * 5.0, 1.0), 3.0); q.y = UV.y; p = at + s * q.x * b.x * (0.35 + 0.65 * k) + vec3(0.0, b.y * g * (1.0 - UV.y), 0.0);
