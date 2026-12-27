@@ -7,6 +7,11 @@ const NET := 0.34                            # s that the match camera has first
 const AGAIN := 1.00                          # s for the last touch; a ball that rolled for long before it was in gets up to LONG, so that the touch is still in it
 const LONG := 1.25
 const BEFORE := 0.16; const AFTER := 0.30    # s of the match before the touch and after the line that it shows
+## What is done in the air or behind the back begins long before the ball is touched: s before the touch that the replay begins, a little slower, so that one sees him do it (CR-162). By the names of KINDS.
+const TRICK := {"bicycle": 0.52, "header": 0.36, "volley": 0.32, "heel": 0.26}
+const CALM := 0.80                           # how fast that part is shown
+const RECENT := 1.20                         # s: from there to the goal line at most, or there is no time for both
+const TRICKY := 1.40                         # s that such a replay may last
 const MOST := 2.92                           # s from the line to the next kick-off
 const SHOW := 1.15                           # s that his cheer lasts at least (CR-086); with the longest replay that is still within MOST
 const FREE := 0.35                           # s: a tap before that was meant for the ball
@@ -20,6 +25,9 @@ var man := -1                                # who is celebrated
 var now := 0.0                               # time of the match that the replay shows
 var till := 0.0
 var speed := 1.0
+var calm := 1.0                              # the speed up to the touch
+var trick := false                           # it begins with him, not with the ball: the camera looks at the whole man
+const MIDDLE := 1.25                         # m: his middle while he is in the air
 var long := AGAIN                            # s that this replay lasts
 var swing := 0.0; var swing_v := 0.0         # rad: how far the camera has gone round him since, because somebody walked into the picture
 var eye := Vector3.ZERO; var aim := Vector3.ZERO; var fov := 40.0
@@ -31,10 +39,11 @@ const LEAD := 1.3                            # s of the match before the touch, 
 const REST := 0.45                           # s of the match after the line
 const BARS := 1.17                           # the page has a bar above and one below: as much wider, so that nobody loses his head to them
 const CLOSE := 1.0                           # m
+const NEAR := 2.0                            # m: the same for the replay after a goal, which has no time for a back that goes by (CR-162)
 const STAY := 0.55                           # s that the last picture stands
 var reel: Array[Dictionary] = []             # {tape, touch, line, man, team, score, k: what it was, v: how good}
 var kept: Dictionary = {}                    # the one that is still being drawn
-var last_shot := {}                          # {id, kind, far}
+var last_shot := {}                          # {id, kind, far, at}; nothing once somebody has the ball under control again
 var mine: FbTape = null                      # the tape of the match while one of the kept ones is shown
 var ended: Callable                          # called when it has been shown
 var heard: Callable                          # hears what happens to the ball in it
@@ -43,7 +52,8 @@ var fired := 0
 static func time(sim: FbSim, a: float) -> float: return (sim.tick - 1 + a) * FbPitch.TICK
 func event(e: Dictionary, sim: FbSim) -> void:
 	var at := sim.tick * FbPitch.TICK - FbPitch.TICK; var id: int = e.get("id", -1)
-	if e.type == "SHOT" and id >= 0: last_shot = {"id": id, "kind": int(e.kind), "far": sim.players[id].pos.distance_to(Vector2(FbPitch.HALF_L * signf((e.dir as Vector3).x), 0.0))}
+	if e.type == "SHOT" and id >= 0: last_shot = {"id": id, "kind": int(e.kind), "at": at, "far": sim.players[id].pos.distance_to(Vector2(FbPitch.HALF_L * signf((e.dir as Vector3).x), 0.0))}
+	elif e.type == "PASS" or e.type == "TRAP": last_shot = {}
 	match e.type as String:
 		"SHOT", "PASS", "TOUCH", "TRAP", "SKILL", "BLOCK": if s == S.NONE and id >= 0: touch_t = at
 		"NET", "POST", "BAR": tape.hits.append([at, e.duplicate()])
@@ -76,15 +86,21 @@ func _done(v: FbView) -> bool:
 func leave(v: FbView) -> void:
 	_keep_on(); kept = {}
 	if mine != null:
-		tape = mine; mine = null; ended = Callable(); men.clear(); for c in v.chars: c.visible = true
+		tape = mine; mine = null; ended = Callable(); men.clear()
+	_all_seen(v)
 	var cut_ := away(); s = S.NONE; v.fx.visible = true
 	if cut_: v.cam.fov = FbCamera.FOV; v.cam.cut(v.run.ball_at(1.0)); v._camera(v.run.sim, v.run.ball_at(1.0), 0.001)
 
+func _all_seen(v: FbView) -> void: for c in v.chars: c.visible = true
+
 # ---------------------------------------------------------------- the last touch
 func _again(v: FbView) -> void:
-	_keep(); men.clear(); till = line_t + AFTER; var a := maxf(touch_t - BEFORE, tape.from()); long = clampf((till - a) / 1.45, AGAIN, LONG); speed = clampf((till - a) / long, 0.60, 1.45); now = maxf(a, till - long * speed)
+	_keep(); men.clear(); till = line_t + AFTER; var lead: float = TRICK.get(kept.get("k", ""), 0.0) if kept.get("trick", false) else 0.0; var a := maxf(touch_t - maxf(lead, BEFORE), tape.from())
+	trick = lead > 0.0 and a < touch_t
+	if trick: calm = CALM; var up_ := (touch_t - a) / calm; long = clampf(up_ + (till - touch_t) / 1.45, AGAIN, TRICKY); speed = clampf((till - touch_t) / maxf(long - up_, 0.1), 0.60, 1.80); now = a          # first he, then the ball
+	else: long = clampf((till - a) / 1.45, AGAIN, LONG); speed = clampf((till - a) / long, 0.60, 1.45); calm = speed; now = maxf(a, till - long * speed)
 	if tape.shots.size() < 8 or till - now < 0.2: _to_cheer(v); return
-	s = S.TOUCH; cuts += 1; _stand(v)
+	s = S.TOUCH; cuts += 1; _stand(v); if trick: aim.y = minf(aim.y, MIDDLE); fov = 45.0
 ## Where the camera stands for the touch, and where it arrives with the ball.
 func _stand(v: FbView) -> void:
 	fired = 0; v.fx.visible = false
@@ -132,14 +148,14 @@ static func _limbs(from: Vector3, to: Vector3, bodies: Array[PackedVector3Array]
 		sum += worst
 	return sum
 func _touch(v: FbView, dt: float) -> void:
-	now += dt * speed; if now >= till: _to_cheer(v); return
+	pace = calm if now < touch_t else speed; now += dt * pace; if now >= till: _to_cheer(v); return
 	_put(v, dt)
 func _put(v: FbView, dt: float) -> void:
-	tape.put(now, v.chars); var b := tape.ball(now); var q := tape._at(now); v.marks.begin(); v.shadows(tape.hips(now), b); v.marks.end(); v.ball.step(b, q[0][2], q[0][3], dt * speed); v.ball_at = b
+	tape.put(now, v.chars); var b := tape.ball(now); var q := tape._at(now); v.marks.begin(); v.shadows(tape.hips(now), b); v.marks.end(); v.ball.step(b, q[0][2], q[0][3], dt * pace); v.ball_at = b
 	while fired < tape.hits.size() and float(tape.hits[fired][0]) <= now: v.get_tree().call_group("stage", "event", tape.hits[fired][1]); fired += 1
 	if now >= line_t and not v.fx.visible: v.fx.visible = true; if v.fx.on: v.fx.goal(b, v.goal_team)
-	var k := smoothstep(touch_t, line_t + 0.10, now); var e := eye.lerp(eye_to, k); var at := aim.lerp(look_to, k).lerp(b + Vector3(0, 0.25, 0), 0.30 if s != S.REEL else maxf(0.30, 0.85 * (1.0 - smoothstep(touch_t - 0.55, touch_t - 0.05, now)))); _place(v, e, at, lerpf(fov, 40.0, k) * (BARS if s == S.REEL else 1.0))
-	if s == S.REEL: for c in v.chars: c.visible = Vector2(c.position.x - e.x, c.position.z - e.z).length() > CLOSE          # the camera goes past him, not through his leg
+	var k := smoothstep(touch_t, line_t + 0.10, now); var e := eye.lerp(eye_to, k); var at := aim.lerp(look_to, k).lerp(b + Vector3(0, 0.25, 0), (0.30 if not trick else lerpf(0.10, 0.30, smoothstep(touch_t, touch_t + 0.15, now))) if s != S.REEL else maxf(0.30, 0.85 * (1.0 - smoothstep(touch_t - 0.55, touch_t - 0.05, now)))); _place(v, e, at, lerpf(fov, 40.0, k) * (BARS if s == S.REEL else 1.0))
+	for c in v.chars: c.visible = Vector2(c.position.x - e.x, c.position.z - e.z).length() > (CLOSE if s == S.REEL else NEAR)          # the camera goes past him, not through his leg
 
 # ---------------------------------------------------------------- once more, when the match is over (CR-129)
 const KINDS := {FbPlayer.Act.BICYCLE: ["bicycle", 6.0], FbPlayer.Act.VOLLEY: ["volley", 4.5], FbPlayer.Act.HEADER: ["header", 4.5], FbPlayer.Act.BACKHEEL: ["heel", 4.5], FbPlayer.Act.CHIP: ["chip", 4.0]}
@@ -150,8 +166,10 @@ func _what(e: Dictionary, sim: FbSim) -> Dictionary:
 	elif KINDS.has(how): k = KINDS[how][0]; w = KINDS[how][1]
 	elif how >= 0 and float(last_shot.far) > FAR: k = "far"; w = 3.5
 	elif int(e.get("assist", -1)) >= 0: k = "assist"; w = 2.0
+	var seen := TRICK.has(k) and line_t - float(last_shot.at) < RECENT          # off a leg or the boards on its way: he is what one wants to see, not that
+	if seen: touch_t = float(last_shot.at)
 	if man == 0: w += 1.5
-	last_shot = {}; return {"k": k, "v": w, "man": man, "who": int(e.get("id", man)), "team": int(e.team), "score": sim.score.duplicate(), "touch": touch_t, "line": line_t}
+	last_shot = {}; return {"k": k, "v": w, "man": man, "who": int(e.get("id", man)), "team": int(e.team), "score": sim.score.duplicate(), "touch": touch_t, "line": line_t, "trick": seen}
 ## The pictures up to now are put aside; those that follow come after them, until the match goes on.
 func _keep() -> void:
 	if kept.is_empty() or kept.has("tape") or tape.shots.size() < 8: return
@@ -176,7 +194,7 @@ func play(v: FbView, g: Dictionary, then: Callable) -> void:
 	till = minf(line_t + REST, float(tape.shots[-1][0])); now = maxf(touch_t - LEAD, tape.from()); speed = 0.6; _stand(v)
 	while fired < tape.hits.size() and float(tape.hits[fired][0]) < now: fired += 1
 func _show(v: FbView, dt: float) -> void:
-	var was := now; var pace := 1.0 if now < touch_t - 0.20 else 0.45 if now < touch_t + 0.22 else 0.85 if now < line_t - 0.10 else 0.50
+	var was := now; pace = 1.0 if now < touch_t - 0.20 else 0.45 if now < touch_t + 0.22 else 0.85 if now < line_t - 0.10 else 0.50
 	now = minf(now + dt * pace, till); speed = pace; var f := fired; _put(v, dt)
 	if heard.is_valid():
 		while f < fired: heard.call(tape.hits[f][1]); f += 1
@@ -186,13 +204,14 @@ func _show(v: FbView, dt: float) -> void:
 		stay += dt
 		if stay > STAY: stay = 0.0; var then := ended; ended = Callable(); if then.is_valid(): then.call_deferred()
 var stay := 0.0
+var pace := 1.0                              # how fast it runs just now
 
 # ---------------------------------------------------------------- the man who did it
 const CHEST := Vector3(0, 1.2, 0)
 const UNDER_HIM := 0.28; const OVER_HIM := 0.38     # m of room under his feet and over his head: the score stands up there
 var tall := 2.4                              # m: up to where he reaches now
 func _to_cheer(v: FbView) -> void:
-	_keep_on(); s = S.CHEER; cuts += 1; v.fx.visible = true; swing = 0.0; swing_v = 0.0; if man < 0: return
+	_keep_on(); _all_seen(v); s = S.CHEER; cuts += 1; v.fx.visible = true; swing = 0.0; swing_v = 0.0; if man < 0: return
 	var c := v.chars[man].position; var f: float = v.anims[man].face_now; var best := INF
 	for far: float in [4.3, 3.5, 2.7]:          # the last one with those who come to him behind the camera
 		for up: float in [0.85, 1.45, 2.5, 3.3]:          # the last two look over those who stand round him on the goal line

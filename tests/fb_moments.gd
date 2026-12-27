@@ -10,6 +10,7 @@ extends SceneTree
 ##   G7 the replay shows the touch itself: in 90 % of the goals the ball is in the picture then and nobody else is before it
 ##   G8 in training (CR-062) the next try comes 66 ticks after a goal: no replay is begun there that would be cut off, and with moments.on = false or without effects a goal of a match passes as well
 ##   G10 (CR-086) he is the biggest thing in it: from feet to head or raised hand 60 % of the height of the picture in the middle of all cheers, somebody nearer to the camera in the picture 15 % of the time at most; his cheer lasts 1.1 s
+##   G11 (CR-162) an overhead kick, a header and a volley are seen from before he takes off: at least 0.25 s of real time before the touch, all of him in the picture for 90 % of that, and nobody at the camera
 ##   P1 in open play nothing is cut and nothing jumps: camera 24 m/s at most, ball and own man in the picture 99 %, clear of the thumbs 97 %
 ##   P2 slow motion 0.35 s at most, a stop of 5 pictures at most, 4 for a tackle
 ##   P3 with the shaking switched off the camera does not come nearer
@@ -20,7 +21,7 @@ func ok(c: bool, n: String, s: String) -> void: print("%s %s  %s" % ["PASS" if c
 
 ## A match on the screen, without the screen.
 class Show extends RefCounted:
-	var run: Node; var view: FbView; var stage: FbStage; var acc := 0.0; var slow := 0.0; var asked := 0.0; var last := {}; var longest := 0; var tree: SceneTree
+	var run: Node; var view: FbView; var stage: FbStage; var acc := 0.0; var slow := 0.0; var asked := 0.0; var last := {}; var longest := 0; var tree: SceneTree; var player := -1          # player: who is played by hand
 	func _init(t: SceneTree, r: Node, pitch := "") -> void:
 		tree = t; run = r; t.root.add_child(run); run.set_physics_process(false); run.fixed_alpha = 1.0
 		if pitch != "": stage = FbStage.new(); t.root.add_child(stage); stage.build(pitch); stage.set_process(false)
@@ -31,7 +32,7 @@ class Show extends RefCounted:
 		while acc >= 1.0:
 			acc -= 1.0; if run.hold > 0: run.hold -= 1; run._snap()
 			else: run.tick(); longest = maxi(longest, run.hold)
-		run.fixed_alpha = clampf(acc, 0.0, 1.0); Engine.time_scale = k; run.human = own; view.draw(DT * k); run.human = -1; Engine.time_scale = 1.0
+		run.fixed_alpha = clampf(acc, 0.0, 1.0); Engine.time_scale = k; run.human = own; view.draw(DT * k); run.human = player; Engine.time_scale = 1.0
 	func on_screen(q: Vector3) -> Vector2:
 		var l := view.cam.transform.affine_inverse() * q; var th := tan(deg_to_rad(view.cam.fov * 0.5)); return Vector2(l.x / (-l.z * th * SIZE.x / SIZE.y), l.y / (-l.z * th)) if l.z < -0.1 else Vector2(9, 9)
 	func done() -> void:
@@ -51,13 +52,48 @@ func _go() -> void:
 		if x.begins_with("seeds="): seeds = Array(x.trim_prefix("seeds=").split(","))
 		elif x.begins_with("cheers="): cheers = x.ends_with("1")
 		elif x == "why": why = true
+		elif x == "tricks": _tricks(); print("fb_moments: %d failed" % bad); quit(1 if bad else 0); return          # only G11
 		elif x == "styles": _styles(); print("fb_moments: %d failed" % bad); quit(1 if bad else 0); return          # only the cheers of others (CR-131)
 		elif x == "screen": await _screen(); quit(1 if bad else 0); return          # only the match screen
 	for s: String in seeds: _match_of(int(s))
-	_seen("goals of the matches", goals.size()); _goals(); _plays(); _skip(int(seeds[0])); _last(int(seeds[0])); _training(int(seeds[0]))
+	_seen("goals of the matches", goals.size()); _goals(); _plays(); _skip(int(seeds[0])); _last(int(seeds[0])); _training(int(seeds[0])); _tricks()
 	if cheers: _cheers()
 	await _screen()
 	print("fb_moments: %d failed" % bad); quit(1 if bad else 0)
+
+## A ball that comes through the air to a man near the goal: what he does with it is his own affair, the first seed with a goal of that kind is taken.
+const FLY := {"BICYCLE": [1.5, 4.2, -1.0], "HEADER": [1.9, 3.6, 1.0], "VOLLEY": [0.8, 2.9, 1.0]}          # height of the ball, its speed upwards, and where he faces
+func _ball_for_him(kind: String, sd: int) -> Node:
+	var r: Node = load("res://fb/app/fb_runner.gd").new(); r.start(["imani", "lok", "bao"].map(Roster.by_id), ["mika", "rocco", "chiu"].map(Roster.by_id), [3, 3, 3, 3, 3, 3], sd, {"human": 0})
+	while r.sim.phase != FbSim.Phase.LIVE or r.sim.tick < 100: r.tick()
+	var m: FbSim = r.sim; var x := FbPitch.HALF_L - 6.5; var at := [Vector2(x, -1.0), Vector2(x - 6.0, 3.0), Vector2(x - 9.0, -4.0), Vector2(x - 1.5, 2.2), Vector2(x + 2.0, 1.6), Vector2(x - 8.0, 0.0)]; var F: Array = FLY[kind]
+	for i in 6: var q := m.players[i]; q.pos = at[i]; q.vel = Vector2.ZERO; q.act = FbPlayer.Act.NONE; q.t = 0
+	var p := m.players[0]; p.face = FbPitch.yaw(Vector2(F[2], 0.0)); p.look = p.face; m.ball.place(p.pos + p.fwd() * 5.0, F[0]); m.ball.vel = FbPitch.up(-p.fwd() * 7.0, F[1]); m.last_touch = 0; m.owner = -1; m.fresh(); m.passing = {"by": 1, "to": 0, "tick": m.tick, "at": p.pos, "bank": false}; r._snap(); r._snap(); var t0 := m.tick
+	r.human_input = func(it: FbIntent) -> void: var j := m.tick - t0; it.move = Vector2(1.0, 0.1 * (sd % 5 - 2)); it.shoot = j < 9 + sd % 6
+	return r
+## how: the kind of his last shot, as long as nobody has had the ball since, and whether it has touched somebody.
+func _heard_(e: Dictionary, how: Array) -> void:
+	match e.type as String:
+		"SHOT": how[0] = int(e.kind) if int(e.id) == 0 else -1; how[1] = false
+		"PASS", "TRAP": how[0] = -1
+		"TOUCH", "BLOCK": how[1] = how[1] or int(e.get("id", -1)) != 0
+func _tricks() -> void:
+	for c: Array in [["BICYCLE", false], ["HEADER", false], ["VOLLEY", false], ["VOLLEY", true]]:          # the last one goes in off somebody else
+		var kind: String = c[0]; var off: bool = c[1]; var hit := -1; var name_ := kind + (" off a leg" if off else "")
+		for sd in range(1, 120):
+			var r := _ball_for_him(kind, sd); var how := [-1, false]; r.happened.connect(_heard_.bind(how))
+			for i in 150: if r.sim.phase == FbSim.Phase.LIVE: r.tick()
+			var good: bool = r.sim.phase == FbSim.Phase.GOAL and int(how[0]) == FbPlayer.Act.keys().find(kind) and how[1] == off and r.sim.score[0] == 1; r.free()
+			if good: hit = sd; break
+		ok(hit > 0, "G11 a goal by " + name_, "seed %d" % hit); if hit < 0: continue
+		var show := Show.new(self, _ball_for_him(kind, hit)); show.player = 0; var m := show.view.moments; var guard := 0; var before := 0; var whole := 0; var near := 9.0; var secs := 0.0
+		while show.run.sim.phase != FbSim.Phase.GOAL and guard < 400: guard += 1; show.frame(0)
+		while show.run.sim.phase == FbSim.Phase.GOAL and secs < 6.0:
+			show.frame(0); secs += DT; if m.s != FbMoments.S.TOUCH: continue
+			for i in show.view.chars.size(): var o := show.view.chars[i]; if o.visible and i != 0: near = minf(near, Vector2(o.position.x - show.view.cam.position.x, o.position.z - show.view.cam.position.z).length())
+			if m.now >= m.touch_t: continue
+			before += 1; var he := show.view.chars[0]; whole += int([he.global_transform * he.skel.get_bone_global_pose(4).origin + Vector3(0, 0.1, 0), foot(he, 0), foot(he, 1)].all(func(q: Vector3) -> bool: var o := show.on_screen(q); return absf(o.x) < 1.0 and absf(o.y) < 1.0))
+		ok(before * DT >= 0.25, "G11 %s: one sees how he begins" % name_, "%.2f s before the touch" % (before * DT)); ok(whole >= before * 0.90 and before > 0, "G11 %s: all of him" % name_, "%d of %d pictures" % [whole, before]); ok(near > 1.5, "G11 %s: nobody at the camera" % name_, "%.2f m" % near); ok(secs <= 3.0, "G11 %s: three seconds at most" % name_, "%.2f s" % secs); show.done()
 
 var goals: Array = []                        # [name, pictures as [kind, seconds], seconds until the kick-off, began before the touch, ended after the line, cm, tick, seed]
 var plays := {"n": 0, "seen": 0, "clear": 0, "fast": 0.0, "slow": 0.0, "hold": 0, "tackle": 0, "calm": 0.0, "POST": 0, "BLOCK": 0, "TACKLE": 0}
