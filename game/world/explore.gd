@@ -55,6 +55,8 @@ var away_t := 0                            # ticks since he last had to do with 
 var out_t := 0                             # ticks he has been pushing out of the court
 var put := false                           # he wants to put it down as soon as his hands are free
 var held_a := false
+var photo := StreetPhoto.new()             # he has his picture taken (CR-137)
+var snap: ModeButton                       # the small button for it, beside the one of the map
 var clock := 0.0
 var hint_t := 0.0
 var lods: Array = []                       # [FbLod, model]: the lighter bodies of the football view (game/fb/view), when they are there
@@ -86,7 +88,7 @@ func setup(who_: String, place_: String, spawn := "", progress := {}) -> Explore
 	for g: Dictionary in gangs + kings: _gang_step(g, 0.0)
 	peep.skins = thin.mats; for q: Array in street.rnd: if q[3] >= 1.7 and q[3] <= 1.8: peep.folk.append(Vector2(q[0], q[1]))
 	device = "touch" if DisplayServer.is_touchscreen_available() or Main.inst != null and Main.inst.input.device == "touch" else ""; if Main.inst != null: Main.inst.sound.bind(run)
-	_draw_all_once(); return self
+	photo.e = self; add_child(photo); _draw_all_once(); return self
 ## What stands behind him in the first picture is not drawn, and its paint is not made before he turns round: the football in the cage of Tap Seac stopped the picture for a third of a second there. So in the first picture nothing is left out: everything is drawn once, where it stands, and the edge of the picture cuts it off.
 func _draw_all_once() -> void:
 	var was := {}; for n: Node in find_children("*", "GeometryInstance3D", true, false): was[n] = (n as GeometryInstance3D).extra_cull_margin; (n as GeometryInstance3D).extra_cull_margin = 16384.0
@@ -206,7 +208,7 @@ static func middle(men: Array) -> Vector2: return men.reduce(func(a: Vector2, c:
 # ---------------------------------------------------------------- his body, sixty times a second
 ## The way the stick points on the screen (x right, y down), 1 at its rim.
 func wish() -> Vector2:
-	if sheet != null: return Vector2.ZERO
+	if sheet != null or photo.on: return Vector2.ZERO
 	if pad.steering() or touch.steering(): return pad.stick_v if pad.steering() else touch.stick_v
 	var v := Vector2(float(input.down("right") or _key(KEY_RIGHT)) - float(input.down("left") or _key(KEY_LEFT)), float(input.down("down") or _key(KEY_DOWN)) - float(input.down("up") or _key(KEY_UP))).limit_length(1.0)
 	var j := Vector2(Input.get_joy_axis(0, JOY_AXIS_LEFT_X), Input.get_joy_axis(0, JOY_AXIS_LEFT_Y)); if j.length() > 0.18: v = j / j.length() * clampf((j.length() - 0.18) / 0.72, 0.0, 1.0)
@@ -246,6 +248,7 @@ func _glide() -> void:
 	if done: _down()
 func _down() -> void: var old := view.walker(); view.street = street; view.beside = INF; view.fresh(); Chute.hand_over(old, view.walker(), me().face)
 func _face_at_rest(p: PlayerSim) -> float:
+	if photo.on: return photo.goal
 	if p.vel.length() > 0.5: return p.face
 	if talking != "": return Court.yaw(_mate() - p.pos)
 	if view.show_ != INF and view.show_in < 0.4: return view.show_          # he looks round first, the camera after him
@@ -376,7 +379,7 @@ func _overlay() -> void:
 	pad.pressed.connect(act); pad.turned.connect(view.turn); over.draw.connect(_draw_over); get_viewport().size_changed.connect(_fit); _fit()
 func _fit() -> void:
 	over.size = get_viewport().get_visible_rect().size; for c in over.get_children(): c.queue_free()
-	var a := Kit.safe(over); var b := SlantButton.make(Wx.s("street.map"), to_map, Vector2(136, 60)); b.fsize = 22; b.position = a.position; b.size = b.custom_minimum_size; b.focus_mode = Control.FOCUS_NONE; over.add_child(b); if sheet != null: var L: Array = sheet.get_meta("list"); sheet.free(); sheet = null; _sheet(L)
+	var a := Kit.safe(over); var b := SlantButton.make(Wx.s("street.map"), to_map, Vector2(136, 60)); b.fsize = 22; b.position = a.position; b.size = b.custom_minimum_size; b.focus_mode = Control.FOCUS_NONE; over.add_child(b); snap = ModeButton.of("camera", "", func() -> void: Wx.ping("ui_ok", 0.5); photo.open(), Vector2(72, 60)); snap.focus_mode = Control.FOCUS_NONE; snap.position = a.position + Vector2(148, 0); snap.size = snap.custom_minimum_size; over.add_child(snap); photo.fit(); if sheet != null: var L: Array = sheet.get_meta("list"); sheet.free(); sheet = null; _sheet(L)
 func hint_now() -> String: return "" if device == "" or hint_t >= HINT or with_ball or sheet != null or view.beside != INF else Wx.s("street.hint_" + device)
 func _draw_over() -> void:
 	var a := Kit.safe(over); Kit.hold(); var k := minf(clampf((clock - 0.35) / 0.8, 0.0, 1.0), clampf((ARRIVE - clock) / 0.7, 0.0, 1.0)); var top := a.position.y + 78.0
@@ -409,13 +412,14 @@ func _marks() -> void:
 func _process(dt: float) -> void:
 	if view == null: return
 	dt = minf(dt, 0.1); clock += dt; hint_t += dt; if talking != "": view.told_of = spot(eyed).to if talking == "look" else Vector3.INF
-	fade = maxf(fade - dt * 3.0, 0.0); pad.modulate.a = 1.0 - fade; _call_step(dt); _crew_step(dt)
+	photo.step(dt); snap.visible = photo.can(); fade = maxf(fade - dt * 3.0, 0.0); pad.modulate.a = 1.0 - fade; _call_step(dt); _crew_step(dt)
 	if scene.birds != null: scene.birds.eye = view.cam.position
 	scene.step(dt, me().pos, me().vel.length(), street); for l: Array in lods: _light(l[0], l[1], l[2]); var p := view.chars[0].position; var ball := run.sim.ball.pos; view.walker().plays = with_ball; view.walker().eye = Vector3.INF if with_ball else _other_eyes() if talking != "" else ball if ball.distance_to(p) < 5.0 else _other_eyes() if _crew_far() < 5.0 else p + Vector3(sin(me().face), 0, cos(me().face)) * 6.0 + Vector3(0, 1.6, 0)
 	var n := near(); pad.word = n.get("word", ""); pad.icon = n.get("icon", ""); pad.thumbs = device == "touch"; pad.key = ({"keys": "F" if with_ball else "Space", "pad": "↓" if with_ball else "A"} as Dictionary).get(device, ""); touch.visible = with_ball and device == "touch"; touch.fetch = going and run.sim.owner < 0
 	var j := Vector2(Input.get_joy_axis(0, JOY_AXIS_RIGHT_X), Input.get_joy_axis(0, JOY_AXIS_RIGHT_Y)); var t := Vector2(float(_key(KEY_E)) - float(_key(KEY_Q)), 0.0); if j.length() > 0.2 and not with_ball: t += j * Vector2(1.0, 0.6)
-	if t != Vector2.ZERO: view.turn(t * dt * 2.6)
-	pad.visible = sheet == null; over.queue_redraw(); if sheet != null: sheet.queue_redraw()
+	if t != Vector2.ZERO and photo.on: photo.drag(t * dt * Vector2(1.1, 0.7))
+	elif t != Vector2.ZERO: view.turn(t * dt * 2.6)
+	pad.visible = sheet == null and not photo.on; over.queue_redraw(); if sheet != null: sheet.queue_redraw()
 func _other_eyes() -> Vector3:
 	if talking == "look": return spot(eyed).to          # what drifts by he follows with his eyes
 	var q: Vector2 = _mate() if talking != "" else _nearest().men[0].p.pos; return Vector3(q.x, target.y if talking == "look" else float(scene.locals[talking].eye) if scene.locals.has(talking) else 1.5, q.y)
@@ -423,12 +427,14 @@ func _done() -> void: get_viewport().set_input_as_handled()
 func _input(e: InputEvent) -> void:
 	if e is InputEventKey:
 		if not e.pressed or e.echo: return
-		device = "keys"; var k: int = e.physical_keycode if e.physical_keycode != 0 else e.keycode
-		if k == KEY_ESCAPE and sheet != null: _done(); close_sheet()
+		device = "keys"; var k: int = e.physical_keycode if e.physical_keycode != 0 else e.keycode; if photo.key(e): _done(); return
+		if k == KEY_P and photo.can(): _done(); photo.open()
+		elif k == KEY_ESCAPE and sheet != null: _done(); close_sheet()
 		elif k == KEY_ESCAPE or k == KEY_M and not with_ball: _done(); to_map()          # with the ball M is a bounce pass
 		elif sheet == null and (k == KEY_F or not with_ball and k in [KEY_SPACE, KEY_ENTER, KEY_KP_ENTER]): _done(); act()
 	elif e is InputEventJoypadButton and e.pressed:
-		device = "pad"
+		device = "pad"; if photo.key(e): _done(); return
+		if e.button_index == JOY_BUTTON_Y and photo.can(): _done(); photo.open(); return
 		if e.button_index == JOY_BUTTON_B and not with_ball: _done(); if sheet == null: to_map(); return
 		if e.button_index == JOY_BUTTON_B and sheet != null: _done(); close_sheet()
 		elif e.button_index == JOY_BUTTON_START: _done(); to_map()
