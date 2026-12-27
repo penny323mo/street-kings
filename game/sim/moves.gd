@@ -34,7 +34,9 @@ static func control(m: MatchSim, p: PlayerSim) -> void:
 		elif skill: r = {"k": "skill", "act": SKILL_ACT.get(skill, -1)}
 		if shoot_down and pass_down or skill and (shoot_down or pass_down): reject(m, p, "SAME_TICK")      # one button at a time: SHOOT, PASS, SKILL
 	elif attacking:
-		if pass_down: p.calling = 70; m.emit("CALL", p.id)
+		if pass_down:
+			if p.calling <= 0: p.called = m.tick
+			p.calling = 70; m.emit("CALL", p.id)
 	else:
 		if shoot_down: r = {"k": "jump"}
 		elif pass_down and m.free: m.fetch = true; m.emit("FETCH", p.id)

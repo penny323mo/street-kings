@@ -159,6 +159,7 @@ func step(intents: Array) -> void:
 	for p in players:
 		p.prev_shoot = p.intent.shoot; p.prev_pass = p.intent.pass_ball; p.prev_skill = p.intent.skill; p.prev_ult = p.intent.ult
 		if p.calling > 0: p.calling -= 1
+		if p.refuses > 0: p.refuses -= 1
 
 func _live() -> void:
 	Ult.tick(self); Hype.tick(self)
