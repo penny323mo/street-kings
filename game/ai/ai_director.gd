@@ -95,6 +95,8 @@ func seen_vel(id: int, delay: int) -> Vector2:
 	return h[1][id]
 func seen_ball(delay: int) -> Vector3: return hist[maxi(0, hist.size() - 1 - delay)][2]
 
+## He puts a hand up for the ball. The team-mates see it at once; the match and its replay hear of it from the intent, like everything else (CR-160).
+static func raise_hand(p: PlayerSim, it: Intent, ticks: int) -> void: it.hand = maxi(it.hand, ticks); p.calling = maxi(p.calling, ticks)
 ## intents[i] is filled for every i not in skip.
 func think(m: MatchSim, intents: Array, skip := []) -> void:
 	var ps: Array[Vector2] = []; var vs: Array[Vector2] = []

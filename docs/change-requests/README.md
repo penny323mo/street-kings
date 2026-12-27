@@ -170,3 +170,4 @@ R1 原文保存在 commit `736e7ed`。以下同樣全部 **PROPOSED**。
 | CR-157 | [教學的字不擋籃板](CR-157-THE-COACH-DOES-NOT-HIDE-THE-BASKET.md)（狀態：已上線，1.1.0-alpha.48） | 籃球教學、自由練習 | 字句、步驟；比賽中的提示 | 無 | `tests/shot_words.gd`（W6）、`tests/app_defects.gd` |
 | CR-158 | [地上的噴漆淡走時不變成污漬](CR-158-PAINT-GOES-CLEAN.md)（狀態：已上線，1.1.0-alpha.49） | 兩種運動的特效 shader | 所有特效一齊改：光柱和光暈會突然亮很多 | 無 | `tests/paint_look.gd`（要開視窗） |
 | CR-159 | [對手的好球不用金色](CR-159-GOLD-IS-OURS.md)（狀態：已上線，1.1.0-alpha.49） | 籃球比賽畫面的大字和小字 | 字句、大小、時間；哨子、加時等不屬於任何一隊的字仍是金色 | 無 | `tests/who_did_it.gd`（C3） |
+| CR-160 | [重播一定是同一場波](CR-160-THE-SAME-MATCH.md)（狀態：進行中） | 籃球「最後一球」和精華重播、輸入記錄 | 比賽、電腦的決定、鏡頭走法；足球 | 無 | `tests/arc.gd`（B4、B5）、`tests/ult_now.gd`（U6） |

@@ -149,7 +149,9 @@ func matchup(p: PlayerSim, _order := []) -> PlayerSim:
 # ---------------------------------------------------------------- tick
 func step(intents: Array) -> void:
 	tick += 1
-	for i in players.size(): players[i].intent.copy_from(intents[i]); players[i].was = players[i].pos
+	for i in players.size():
+		var p := players[i]; p.intent.copy_from(intents[i]); p.was = p.pos; p.calling = maxi(p.calling, p.intent.hand)
+		if p.intent.no: p.refuses = 40
 	if contest: contest.allow(self, players[0].intent)
 	match phase:
 		Phase.LIVE: _live()

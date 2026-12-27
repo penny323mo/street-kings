@@ -19,6 +19,7 @@ var coach: Coach
 var cfg := {}
 var demo := true
 var over_t := -1.0
+var over_at := -1                          # the tick in which it ended
 var tips: BbTips = null                    # what the buttons do, one at a time (CR-102)
 var slow_t := 0.0                         # real seconds of slow motion left after the winning basket (CR-029 B3)
 var paused := false
@@ -65,7 +66,7 @@ func _clear() -> void:
 	Engine.time_scale = 1.0; slow_t = 0.0
 	if versus: versus.queue_free(); versus = null; get_tree().paused = false
 	if world: Keep.world(world); world.queue_free(); world = null
-	run = null; view = null; coach = null; map = null; street = null; fb = null; studio = null; sound.run = null; tips = null; hud.tips = null; hud.run = null; hud.pops.clear(); hud.tags.clear(); hud.timing = {}; hud.hint = ""; over_t = -1.0
+	run = null; view = null; coach = null; map = null; street = null; fb = null; studio = null; sound.run = null; tips = null; hud.tips = null; hud.run = null; hud.pops.clear(); hud.tags.clear(); hud.timing = {}; hud.hint = ""; over_t = -1.0; over_at = -1
 
 func _build(home: Array, away: Array, levels: Array, seed_: int, opts: Dictionary, court: String) -> void:
 	_clear()
@@ -165,13 +166,13 @@ static func team_names(c: Dictionary) -> Array:
 func _on(e: Dictionary) -> void:
 	if tips != null: tips.heard(e)
 	stage.event(e); if stage.beat > 0.75 and e.type in ["BASKET", "BLOCK", "ANKLES", "GAME_OVER"]: view.fx.flashes(stage.spots, 12)
-	if e.type == "GAME_OVER" and not demo: over_t = 0.0; sound.ending(run.sim.winner == 0)
+	if e.type == "GAME_OVER" and not demo: over_t = 0.0; over_at = run.sim.tick; sound.ending(run.sim.winner == 0)
 	elif e.type == "SHOOTOUT" and not demo: over_t = 1.0          # nothing to look at but the number
 	if not demo and Replay.decisive(e, run.sim): slow_t = 0.9; Engine.time_scale = 0.35; view.orbit_in = 0.4
 
 func _physics_process(_d: float) -> void:
 	if run == null or demo: return
-	var s := run.sim; if not s.practice and (maxi(s.score[0], s.score[1]) * 2 >= s.target or s.clock < 60.0): run.rec.follow(3, s.tick - 140)          # ready for the replay of the last basket
+	var s := run.sim; if not s.practice and (maxi(s.score[0], s.score[1]) * 2 >= s.target or s.clock < 60.0): run.rec.follow(3, (s.tick if over_at < 0 else over_at) - 140)          # ready for the replay of the last basket. When the match is over the copy waits there: past the place where the replay begins it would be of no use, and the whole match would be worked out again while the picture stands still (CR-160)
 	var rx := s.players[0].right().x; input.has_ball = s.owner == 0; input.coming = s.coming(0); input.side_hint = float(s.db.get("hand", 1)) * (1.0 if rx >= 0.0 else -1.0)
 	var me := s.players[0]; input.ball_dir = me.right() * float(s.db.get("hand", 1)); touch.energy = me.energy / Ult.FULL; touch.ult_left = me.ult / float(Ult.TICKS[Ult.kind(me)])
 	touch.euro = s.owner == 0 and me.act in [PlayerSim.Act.LAYUP, PlayerSim.Act.DUNK] and not me.air and not me.info.has("euro")

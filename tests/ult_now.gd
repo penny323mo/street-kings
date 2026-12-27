@@ -5,6 +5,7 @@ extends SceneTree
 ##   U2 it is there while the move runs and his side has the ball, and only then; no lesson speaks against it
 ##   U3 the button that is lit is the one the line speaks of
 ##   U5 an opponent's move: how one defends against it, only while his side has the ball; the line fits like the other
+##   U6 the banner with its name opens and closes without a text of no size (CR-160)
 ##   U4 alone the gift is for himself: he is told to shoot, the next shot is the better one, and with that shot the move is over; the computer uses it too
 var done := 0; var fails := 0
 func ok(c: bool, what: String, more := "") -> void: done += 1; if not c: fails += 1; print("FAIL ", what, "  ", more)
@@ -30,7 +31,12 @@ func _go() -> void:
 				var k: String = c.ult; q.data = c; q.ult = int(Ult.TICKS[k] * 0.6); h.lesson = Rect2(); h.queue_redraw(); await process_frame; await process_frame; var say := Tx.s("foe." + k, [Roster.title(c.id)]); var r: Rect2 = h.lesson; var ls := Tips.lines(say, r.size.x - 92.0)
 				ok(r.size.x > 0.0 and Kit.safe(h).grow(1.0).encloses(r) and r.end.x < h.size.x / 2.0 and ls.size() <= 2 and ls.all(func(l: String) -> bool: return Kit.width(l, 22 if ls.size() == 1 else 17) <= r.size.x - 92.0) and not say.contains("foe."), "U5 %s %s %s is not whole" % [sz, lang, k], "%s %s" % [r, ls])
 			q.ult = 60; m.owner = 0; m.offense = 0; ok(UltNow.foe(m, p) == null, "U5 said while we have the ball"); m.owner = 3; m.offense = 1; ok(UltNow.foe(m, p) == q, "U5 not said while they have it"); q.ult = 0; ok(UltNow.foe(m, p) == null, "U5 said after it has ended"); q.data = qd; m.owner = 0; m.offense = 0
-	Tx.set_lang("zh"); root.size = Vector2i(1558, 720)
+	Tx.set_lang("zh"); root.size = Vector2i(1558, 720); await frames(2); var least := 99; var drawn := 0          # U6
+	for i in 96:
+		h.cut = {"t": 0.95 * i / 96.0, "d": 0.95, "text": Tx.s("ult.phantom"), "sub": "阿樂", "col": Color.WHITE}; Kit.spy = []; h.queue_redraw(); await process_frame; await process_frame
+		for q: Dictionary in Kit.spy: least = mini(least, q.size); drawn += int(q.s == Tx.s("ult.phantom"))
+		Kit.spy = null
+	h.cut = {}; ok(drawn > 60, "U6 the banner was drawn", str(drawn)); ok(least >= 1, "U6 a text of no size: the engine reports an error", str(least))
 	for c: Dictionary in Roster.LIST:          # U2, U3
 		var k: String = c.ult; p.data = c; p.ult = 100; m.phase = MatchSim.Phase.LIVE; m.owner = 0; m.offense = 0; ok(UltNow.on(m, p), "U2 %s runs and nothing is said" % k)
 		m.owner = 1; ok(UltNow.on(m, p) and UltNow.best(m, p) == "", "U2 %s: a team-mate has the ball: said, no button lit" % k); m.owner = 3; m.offense = 1; ok(not UltNow.on(m, p), "U2 %s: said on defence" % k); m.owner = 0; m.offense = 0; p.ult = 0; ok(not UltNow.on(m, p), "U2 %s: said after it has ended" % k); p.ult = 100

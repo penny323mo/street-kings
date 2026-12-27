@@ -35,7 +35,7 @@ func _checks() -> void:                                 # content that was chang
 	for t in 200:
 		var row := []
 		for i in 2:
-			var it := Intent.new(); it.move = Vector2(g.randf_range(-1, 1), g.randf_range(-1, 1)); it.sprint = g.randi() & 1; it.shoot = g.randi() & 1; it.pass_ball = g.randi() & 1; it.guard = g.randi() & 1; it.call_screen = g.randi() & 1; it.alert = g.randi() & 1
+			var it := Intent.new(); it.move = Vector2(g.randf_range(-1, 1), g.randf_range(-1, 1)); it.sprint = g.randi() & 1; it.shoot = g.randi() & 1; it.pass_ball = g.randi() & 1; it.guard = g.randi() & 1; it.call_screen = g.randi() & 1; it.alert = g.randi() & 1; it.ult = g.randi() & 1; it.no = g.randi() & 1; it.hand = g.randi() % 21
 			it.pass_kind = g.randi() % 3; it.pass_to = g.randi() % 6 - 1; it.skill = g.randi() % 6; it.sub_ms = g.randf_range(-70, 20); row.append(it)
 		rows.append(row); rec.record(row)
 	for t in 200:

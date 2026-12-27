@@ -8,7 +8,8 @@ func ok(v: bool, what: String, d := "") -> void:
 	print("%s  %s  %s" % ["PASS" if v else "FAIL", what, d])
 func _init() -> void: _all.call_deferred()
 func _all() -> void:
-	_length(); _point(); _decisive(); _follow(); await _finale()
+	if "replay" in OS.get_cmdline_user_args(): _follow(); _pressed(); print("arc: %d checks, %d failed" % [n_ok + n_bad, n_bad]); quit(int(n_bad > 0)); return          # only that part
+	_length(); _point(); _decisive(); _follow(); _pressed(); await _finale()
 	print("arc: %d checks, %d failed" % [n_ok + n_bad, n_bad]); quit(1 if n_bad else 0)
 static func live(opts := {}) -> MatchSim:
 	var m := MatchSim.new(); m.setup(Roster.LIST.slice(0, 3), Roster.LIST.slice(3, 6), 3, {"first": 0}.merged(opts)); var its := []; for p in m.players: its.append(Intent.new())
@@ -54,6 +55,29 @@ func _follow() -> void:
 	var fin := r.sim.tick; ok(r.rec.early != null and r.rec.early.tick <= fin - 140 and r.rec.early.tick > fin - 150, "B3 the copy has caught up", "%d of %d" % [r.rec.early.tick if r.rec.early else -1, fin])
 	var other := Replay.new(); other.setup = r.rec.setup; other.log = r.rec.log; other.ticks = r.rec.ticks; other.n = r.rec.n; var a := r.rec.sim_at(fin - 100); var b := other.sim_at(fin - 100); ok(a.state_hash() == b.state_hash() and a.tick == b.tick, "B3 and is the same match", str(a.tick))
 	var c := r.rec.sim_at(300); ok(c.tick == 300 and c.state_hash() == other.sim_at(300).state_hash(), "B3 an earlier moment is still found"); r.free()
+## With a person who presses at random: the replay is the same match, tick by tick, in everything a player is (CR-160). A team-mate's raised hand was not in the record, and a pass without a direction goes to a raised hand.
+func _pressed() -> void:
+	var L: Array = Roster.LIST; var passes := [0]; var hands := 0; var no := 0
+	for sd in [1001, 1003, 1007, 2002, 2006]:
+		var r := MatchRunner.new(); var g := RandomNumberGenerator.new(); g.seed = sd; r.start(L.slice(0, 3), L.slice(3, 6), [2, 2, 2, 1, 1, 1], sd, {"target": 7, "human": 0}); var st := {"mv": Vector2.ZERO, "till": 0, "shoot": 0, "pass": 0}
+		r.human_input = func(it: Intent) -> void:
+			var k := r.sim.tick
+			if k >= st.till: st.till = k + g.randi_range(10, 60); st.mv = Vector2.from_angle(g.randf() * TAU) * float(g.randi() % 2)
+			for b: String in ["shoot", "pass"]: if st[b] > 0: st[b] -= 1
+			if st.shoot + st["pass"] == 0: if g.randf() < 0.01: st.shoot = g.randi_range(2, 40)
+			if st.shoot + st["pass"] == 0: if g.randf() < 0.03: st["pass"] = g.randi_range(1, 8)
+			it.move = st.mv; it.shoot = st.shoot > 0; it.pass_ball = st["pass"] > 0
+		r.happened.connect(func(e: Dictionary) -> void: if e.type == "PASS" and e.who == 0: passes[0] += 1)
+		var again := r.rec._new_sim(); var its := []; var bad := ""
+		for i in 6: its.append(Intent.new())
+		while r.sim.phase != MatchSim.Phase.OVER and r.sim.tick < 6000 and bad == "":
+			r.tick(); r.rec.intents(again.tick, its); again.step(its); again.events.clear()
+			for i in 6:
+				var a := r.sim.players[i]; var b := again.players[i]; hands += int(a.calling > 0 and i > 0); no += int(a.refuses > 0)
+				if a.pos != b.pos or a.act != b.act or a.calling != b.calling or a.refuses != b.refuses: bad = "tick %d, player %d: %s / %s, hand %d / %d, no %d / %d" % [again.tick, i, a.pos, b.pos, a.calling, b.calling, a.refuses, b.refuses]; break
+			if bad == "" and r.sim.state_hash() != again.state_hash(): bad = "tick %d: another match" % again.tick
+		ok(bad == "", "B5 the replay of a match with a person is the same match, seed %d" % sd, bad if bad != "" else "%d ticks" % again.tick); r.free()
+	ok(passes[0] > 20 and hands > 500 and no > 0, "B5 and there was something to get wrong", "%d passes by the person, %d ticks with a hand up, %d of a shaken head" % [passes[0], hands, no])
 func _finale() -> void:
 	SaveGame.path = "user://arc_%d.json" % OS.get_process_id(); SaveGame.load_all(); SaveGame.data.flags.tutorial = true; main = Main.new(); root.add_child(main); await process_frame
 	for win: bool in [true, false]:
@@ -62,8 +86,10 @@ func _finale() -> void:
 		var s := main.run.sim; s.score = [19, 18] if win else [18, 19]; var it := 0; score(s, 0 if win else 1); main.run.tick(); var t0 := Time.get_ticks_msec()
 		ok(s.phase == MatchSim.Phase.OVER and Engine.time_scale < 0.6, "B3 the winning basket is slowed down", str(Engine.time_scale)); ok(main.hud.pops.size() == 1 and main.hud.pops[0].big, "B3 and named", str(main.hud.pops.map(func(p: Dictionary) -> String: return p.text + " " + p.sub)))
 		var took := 0.0          # by the clock of the game, without the slow motion: on a Mac that is busy with other things a picture takes 0.2 s, the game is given 0.13 of them, and the clock on the wall says nothing about the game (same limit as before)
-		while main.screens.current == "none" and Time.get_ticks_msec() - t0 < 40000: await process_frame; it += 1; took += root.get_process_delta_time() / Engine.time_scale
+		var copy := -1; var rec := main.run.rec; var fell := s.tick
+		while main.screens.current == "none" and Time.get_ticks_msec() - t0 < 40000: copy = rec.early.tick if rec.early else -1; await process_frame; it += 1; took += root.get_process_delta_time() / Engine.time_scale
 		ok(main.screens.current == ("clip" if win else "results") and took < 5.5, "B3 %s" % ("then it is shown again" if win else "a lost match goes straight to the result"), "%s after %.1f s in %d pictures (%.1f s on the wall)" % [main.screens.current, took, it, (Time.get_ticks_msec() - t0) / 1000.0]); ok(SaveGame.data.totals.games == games + 1, "B3 the result is already saved")
+		if win: ok(copy <= fell - 135 and copy > fell - 160, "B4 the copy waits where the replay begins, nothing is worked out again", "%d ticks before the basket" % (fell - copy))
 		if win: main.screens.back(); await process_frame; ok(main.screens.current == "results" and main.screens.ctx.won and main.screens.ctx.score == [21, 18], "B3 one press skips it")
 		ok(is_equal_approx(Engine.time_scale, 1.0), "B3 time runs normally again")
 	var keep := main.run.rec; keep.marks.append({"tick": 200, "v": 9.0, "k": "basket", "win": true, "who": 0}); main.play_highlights(keep, main.screens.ctx, "macau", [keep.marks[-1]]); await process_frame; ok(main.screens.current == "clip", "B3 a replay is on the screen")
