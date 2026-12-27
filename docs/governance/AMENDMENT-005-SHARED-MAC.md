@@ -51,3 +51,21 @@
 | 其他項目的進程 | 沒有停止或改動；核對時沒有見到其他項目的 Godot |
 
 未能自動保證的：Playwright 數目及非 Godot 工具（例如 Blender、Python 素材程式）只靠 `AGENTS.md` 的規則。閘不會中斷已經開始的 Godot，所以在 15:00 前開始的大型工作要由執行者自行在 15:00 前完成或停止。
+
+## 6. 補充：自動化測試必須靜音（Owner 指令，2026-12-27 約 16:42，立即生效）
+
+> 部 Mac mini 嘅喇叭不斷播出你測試 game 嘅音效／音樂（過去 3 個鐘：Godot 約 55 次、Playwright WebKit 約 130 次、chrome-headless-shell 約 36 次），Owner 喺屋企聽到好滋擾。請將所有自動化測試改成靜音。
+>
+> 只改測試／自動化路徑，唔好改玩家正常玩時嘅聲音行為；正式版 game 照常有聲。
+>
+> 將「自動化測試必須靜音」寫入你嘅代理守則／記憶，之後新 session 同 subagent 都要跟。
+>
+> 唔好郁部機系統音量，唔好 kill 其他程式，唔好碰你 repo 以外嘅嘢。
+
+| 編號 | 需求 | 如何執行 | 測試 |
+|---|---|---|---|
+| RES-07 | Godot 靜音 | 閘在每個 Godot 指令前面加 `--audio-driver Dummy`，指令自己寫的其他 driver 會被拿走 | `tests/gate.py` |
+| RES-08 | Chrome 靜音 | `web.mjs`、`loader.mjs` 啟動時有 `--mute-audio` | `tests/gate.py` 掃描 |
+| RES-09 | Playwright 靜音 | 只經 `tests/silent.cjs` 載入。WebKit 沒有靜音選項，音量 0 仍然會開喇叭；所以在頁面載入前拿走 Web Audio，Godot 就會用不發聲的 driver。Chromium 加 `--mute-audio` | `tests/gate.py` 掃描 |
+
+界線：遊戲的程式和網頁一行都沒有改，玩家照常有聲。代價：用 Playwright 玩的時候看不到聲音部分的錯誤；`web.mjs` 在 Chrome 內仍然會載入聲音。

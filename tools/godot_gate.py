@@ -3,6 +3,7 @@
 It is installed at the place of the program itself (tools/gate_install.sh), so there is no way round it by accident.
   - low priority: taskpolicy -b nice -n 19
   - at most 4 at a time in the whole project; 2 when the Mac is busy, 1 when it is very busy or short of memory. The others wait for their turn: who came first goes in first.
+  - always silent: --audio-driver Dummy, whatever the caller asked for. The Mac stands in a home (Owner, 2026-12-27). The players hear the game as before: this is only about the program here.
   - in the protected hours large simulations and heavy measurements are refused (exit 75), at most 2 run, and none may use more than 10 minutes of processor time.
 The places are file locks that the system gives back when the process ends, however it ends. Nothing stays running by itself.
 usage: godot_gate.py <program> <places dir> [arguments of Godot]     godot_gate.py --status <places dir>     godot_gate.py --quiet   (exit 0 inside the protected hours)"""
@@ -96,7 +97,17 @@ def held(places):
         return taken
 
 
-def command(program, args): return ['/usr/sbin/taskpolicy', '-b', '/usr/bin/nice', '-n', '19', program] + args
+def silent(args):
+    """The driver that plays nothing, before everything else. What stands behind -- belongs to the script and stays as it is."""
+    out = []; i = 0
+    while i < len(args):
+        if args[i] in ('--', '++'): out += args[i:]; break
+        if args[i] == '--audio-driver': i += 2; continue
+        out.append(args[i]); i += 1
+    return ['--audio-driver', 'Dummy'] + out
+
+
+def command(program, args): return ['/usr/sbin/taskpolicy', '-b', '/usr/bin/nice', '-n', '19', program] + silent(args)
 
 
 def main(a):
