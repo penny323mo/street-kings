@@ -25,6 +25,7 @@ func _on(e: Dictionary) -> void:
 	elif e.type == "DUNK" and id == "dunk" or e.type == "ULT" and id == "ult": _hit()
 	elif e.type == "PASS" and id == "pass": _hit()
 func _process(dt: float) -> void:
+	if main.coach != self: return          # another match has begun: this one goes at the end of the picture, and it must not write its word once more (CR-157)
 	var p := main.run.sim.players[0]; var id: String = STEPS[i].id
 	if id == "ult" and p.ult == 0: p.energy = Ult.FULL          # a present for the lesson
 	if id == "move" and p.vel.length() > 1.0 or id == "sprint" and p.vel.length() > 4.2: moved += dt; if moved > 1.0: _hit(); moved = 0.0

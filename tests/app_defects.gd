@@ -194,6 +194,7 @@ func _coach() -> void:
 	ok(main.screens.current == "tutorial_done", "the tutorial ends"); log.n = 0
 	for t: String in ["CATCH", "SHOT", "MOVE", "PASS"]: main.run.happened.emit({"type": t, "who": 0, "from": 1, "tc": 0, "ms": 0.0, "c": 0.0, "pts": 2, "kind": 0, "to": 1})
 	ok(not main.run.happened.is_connected(co._on), "6 the coach stops listening"); clean("6 coach"); main.to_menu()
+	await fresh(); main.screens.tutorial(); await frames(); ok(main.hud.hint != "", "6 the coach speaks"); main.screens.practice(); await frames(); ok(main.hud.hint == "", "6 another match does not keep his word (CR-157)", main.hud.hint); clean("6 word"); main.to_menu()
 
 # ---------------------------------------------------------------- 7 the screen key
 func _call() -> void:
