@@ -743,6 +743,7 @@ const TABLE := {
 	"tag_.cleared": ["可以進攻", "Go score"],
 	"tag_.clear": ["帶出三分線", "Take it outside"],
 	"tag_.call": ["傳球！", "Pass!"],
+	"tag_.shut": ["有人擋住", "Covered"],
 	"tag_.screen": ["掩護", "Screen"],
 	"no.CLEAR": ["先帶出三分線", "Take it outside first"],
 	"no.NO_DRIBBLE": ["已收波：射或傳", "Ball picked up: shoot or pass"],

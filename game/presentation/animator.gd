@@ -236,6 +236,7 @@ var spent := 0.0                            # 1: he comes down and the ball is g
 var round_to := 0.0                         # how far round him the arms of a man in the air have gone after the ball, rad
 var touch := false
 var since := 9.0                            # s on the floor since the last landing
+var nope := 0.0                              # rad: the head turned by a "no"
 const REACH := 0.075                        # s: how far ahead of him the feet come down
 const LEAN := 0.78                          # share of atan(a / g) the legs take; the rest is bent hips and arms
 const BOW := 1.00                           # rad: as far as the trunk comes forward on a man who stands on his feet
@@ -357,8 +358,10 @@ func _body(m: MatchSim, p: PlayerSim, pos: Vector3, face: float, ball: Vector3, 
 	if has: target = Vector3(0, 2.6, 0) if p.act in [Act.SHOT, Act.LAYUP, Act.DUNK, Act.PUMP] else Vector3(0, 1.6, 2.0)
 	if p.act == Act.PASS and p.info.get("st", "") == "nolook": var away: float = p.info.get("s", 1.0); target = pos + Vector3(sin(face), 0, cos(face)) * 3.0 + Vector3(cos(face), 0, -sin(face)) * away * 2.4 + Vector3.UP * 1.7          # his eyes sell the other side
 	if m.phase == MatchSim.Phase.OVER: target = pos + Vector3(0, 1.6, 6)
+	if p.refuses > 0 and m.human_id >= 0: var me := m.players[m.human_id]; target = Vector3(me.pos.x, me.y + 1.6, me.pos.y)          # he looks at who has called
 	var d := target - pos - Vector3(0, model.height * 0.92, 0)
 	var yaw := clampf(wrapf(atan2(d.x, d.z) - face, -PI, PI), -1.55 if p.air else -1.15, 1.55 if p.air else 1.15); var pitch := clampf(-atan2(d.y, Vector2(d.x, d.z).length()), -0.7, 0.45)
+	nope = 0.0 if p.refuses <= 0 else 0.42 * sin((40.0 - p.refuses + al) / 40.0 * TAU * 2.0) * smoothstep(0.0, 8.0, p.refuses)          # "no": his head goes from side to side twice (CR-146)
 	look = look.lerp(Vector2(yaw, pitch), 1.0 - exp(-dt * (17.0 if p.air else 9.0))); eyes = move_toward(eyes, 1.0 if p.act in [Act.BLOCK, Act.REBOUND] and p.air else 0.0, dt * 6.0)          # his body cannot turn after the ball up there, his head can
 
 ## What the body does in the air on each finish (CR-026 R7): [chest forward, lean to the ball side, chest turn to the ball side, thigh up and knee bend on the ball side, the same on the other side], rad.
@@ -393,7 +396,7 @@ func _fk(pos: Vector3, face: float) -> void:
 	for i in range(1, NB):
 		var a: int = PAR[i]; g[i] = g[a] * pose[i]; gp[i] = gp[a] + g[a] * rest[i]
 	# head: mostly the look direction, a little of the motion
-	var want := root * Quaternion(Vector3.UP, look.x) * Quaternion(Vector3.RIGHT, look.y)
+	var want := root * Quaternion(Vector3.UP, look.x + nope) * Quaternion(Vector3.RIGHT, look.y)
 	g[4] = g[4].slerp(want, lerpf(0.75, 0.97, eyes)); g[3] = g[3].slerp(want, 0.30); gp[4] = gp[3] + g[3] * rest[4]
 	var ht := g[2].inverse() * g[4]; var hw := wrapf(2.0 * atan2(ht.y, ht.w), -PI, PI); if absf(hw) > 1.36: g[4] = Quaternion(g[2] * Vector3.UP, clampf(hw, -1.36, 1.36) - hw) * g[4]          # nor turns 78 degrees
 	var hu := g[4] * Vector3.UP; var cu := g[2] * Vector3.UP; var nb := cu.angle_to(hu); if nb > 0.90: g[4] = Quaternion(cu.cross(hu).normalized(), 0.90 - nb) * g[4]          # a neck bends 52 degrees
