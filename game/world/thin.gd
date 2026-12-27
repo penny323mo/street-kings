@@ -13,7 +13,7 @@ const INSIDE := [["cull_back", "cull_disabled"], ["varying float open_;", "varyi
 static func put(m: ShaderMaterial, inside := false) -> void:
 	var k := m.shader.resource_path; if k == "": return          # it has been here before
 	if not made.has(k):
-		var s := Shader.new(); made[k] = s; s.code = m.shader.code.replace('#include "', '#include "' + k.get_base_dir() + "/").replace("void fragment() {", Peep.rule() + "uniform vec2 thin = vec2(1.5, 2.4);\nvoid fragment() {\n\t" + Peep.LINE + "\n\tif (fract(52.9829189 * fract(dot(floor(FRAGCOORD.xy), vec2(0.06711056, 0.00583715)))) >= %s) discard;" % RULE)
+		var s := Shader.new(); made[k] = s; s.code = Peep.code_of(m.shader).replace("void fragment() {", Peep.rule() + "uniform vec2 thin = vec2(1.5, 2.4);\nvoid fragment() {\n\t" + Peep.LINE + "\n\tif (fract(52.9829189 * fract(dot(floor(FRAGCOORD.xy), vec2(0.06711056, 0.00583715)))) >= %s) discard;" % RULE)
 		if inside: for q: Array in INSIDE: assert(q[0] in s.code); s.code = s.code.replace(q[0], q[1])
 	m.shader = made[k]; assert(RULE in m.shader.code)
 ## Everything a body is painted with: skin and clothes, face, ink line, what he wears.
