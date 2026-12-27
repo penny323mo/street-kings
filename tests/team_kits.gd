@@ -113,4 +113,6 @@ func _go() -> void:
 	for o in [-1, 0, 1, 4]: play.run.sim.owner = o; over.append(hud.ball_over())
 	hud.aimed = PackedFloat32Array([0, 1, 0, 0, 0, 0]); play.run.sim.owner = 1; over.append(hud.ball_over()); hud.free()
 	ok(over == [-1, -1, 1, 4, -1], "T11 whose ball it is", str(over))
+	var top_ := Vector2(300, 200); var sign_ := Hud.ball_mark(top_, 2.5); var foot_ := -INF; var peak_ := INF; for q in sign_: foot_ = maxf(foot_, q.y); peak_ = minf(peak_, q.y)
+	ok(sign_.size() == 4 and sign_[0].x == sign_[2].x and sign_[1].y == sign_[3].y and foot_ <= top_.y + 2.0 and top_.y - peak_ <= 28.0, "T14 the mark is a diamond, no second ball, close over the head (CR-179)", str(sign_))
 	print("%d failed" % bad); quit(int(bad > 0))
