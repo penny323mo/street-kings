@@ -180,7 +180,7 @@ static func _pass(m: FbSim, p: FbPlayer) -> void:
 	p.stats.passes += 1; m.owner = -1; m.loose(p, 0); m.passing = {"by": p.id, "to": i.mate, "tick": m.tick, "at": to, "bank": not via.is_empty()}; p.lock = m.tick + 16
 	if q != null: q.aware = m.tick
 	if q != null: for o in m.players: if o.team == p.team and o != q and o != p and o.id != m.human_id: o.aware = m.tick + (110 if kind == FbIntent.PassKind.LOFTED else 60)          # a pass for a friend is his, the third man lets it go through (until somebody touches it)
-	if FbUlt.on(p, "tide"): for o in m.players: if o.team != p.team: o.aware += 8          # nobody sees it coming
+	if FbUlt.on(p, "tide"): FbUlt.late(m, p)
 	m.emit("PASS", p.id, {"to": i.mate, "kind": kind, "foot": i.foot, "bank": not via.is_empty()})
 
 ## Off the boards when the straight way is shut and that one is open, or when he points at the boards.
@@ -218,7 +218,7 @@ static func _shot(m: FbSim, p: FbPlayer) -> void:
 		A.BICYCLE: v *= 0.92; wild *= lerpf(2.6, 1.5, tech); high = lerpf(0.6, 1.3, power)
 		A.BACKHEEL: v = lerpf(7.5, 11.0, minf(power, 1.0)); wild *= 2.2; high = 0.2
 	v *= 1.0 - 0.10 * p.tired(); if i.foot != p.foot and a != A.HEADER: v *= lerpf(0.86, 0.98, p.r.weak_foot)
-	wild *= _strain(m, p, d) * FbUlt.stray(p, a); v *= FbUlt.force(p, a)
+	var lone := FbUlt.lone(m, p); wild *= _strain(m, p, d) * FbUlt.stray(p, a, lone); v *= FbUlt.force(p, a)
 	if a in [A.SHOT, A.VOLLEY] and absf(i.curl) > 0.1: spin = Vector3(0, -i.curl * lerpf(30.0, 160.0, p.r.curve) * (1.5 if FbUlt.on(p, "bend") else 1.0), 0); v *= 0.92
 	else: spin = sq * -lerpf(0.0, 12.0, minf(power, 1.0))
 	var to := Vector3(from.x + d.x * far, high, from.z + d.y * far); var go := Vector3.ZERO
@@ -230,6 +230,7 @@ static func _shot(m: FbSim, p: FbPlayer) -> void:
 	p.stats.shots += 1; m.owner = -1; m.loose(p, 0); p.lock = m.tick + 18
 	var on := at_goal and m.would_score(p.team); if on: p.stats.on_target += 1; FbUlt.gain(p, 7.0)
 	m.shot = {"by": p.id, "tick": m.tick, "on": on, "from": Vector2(from.x, from.z), "dir": go}
+	if lone: FbUlt.spend(m, p)
 	m.emit("SHOT", p.id, {"kind": a, "power": minf(power, 1.0), "foot": i.foot, "on": on, "v": go.length(), "curl": i.curl, "dir": go})
 
 static func _lift(from: Vector3, to: Vector3, far: float, deg: float) -> Vector3:

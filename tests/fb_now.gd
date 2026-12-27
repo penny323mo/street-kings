@@ -23,7 +23,7 @@ func sim(home: int, away: int) -> FbSim:
 	r.start(L.slice(0, home), L.slice(3, 3 + away), lv, 5, {"time": 60.0, "free": away == 0}); var m := r.sim; r.set_meta("keep", m); m.phase = FbSim.Phase.LIVE; return m
 func _go() -> void:
 	SaveGame.path = "user://test_fb_now.json"; SaveGame.data = SaveGame.DEFAULTS.duplicate(true); Versus.off = true
-	await _match(); _when(); _true_(); print("fb_now: %d checks, %d failed" % [done, fails]); quit(1 if fails else 0)
+	await _match(); await _alone(); _when(); _true_(); print("fb_now: %d checks, %d failed" % [done, fails]); quit(1 if fails else 0)
 func _match() -> void:
 	var main := Main.new(); root.add_child(main); await frames(3)
 	main.start_match({"sport": "football", "kind": "football", "home": ["lok", "rocco", "chiu"], "away": ["mika", "imani", "bao"], "level": 1, "mate_level": 1, "pitch": "tapseac", "seed": 7}); await frames(5)
@@ -36,6 +36,7 @@ func _match() -> void:
 			for dev: String in ["touch", "keys", "pad"]:
 				h.device = dev; f.touch.visible = dev == "touch"
 				for k: String in FbNow.SAY:          # F1
+					if k == "lone": continue          # _alone
 					me.data = has({"win": "iron", "air": "sky"}.get(k, k)); me.ult = 200; give(m, 0 if not k in ["win", "air"] else 1 if k == "air" else 4); h.said = {}
 					ok(FbNow.mine(m, me) == k, "F1 %s is not what is said" % k, FbNow.mine(m, me)); await _look(h, FbNow.words(k, dev), "F1 %s %s %s %s" % [sz, lang, dev, k])
 				me.ult = 0; me.data = was
@@ -52,6 +53,27 @@ func _match() -> void:
 	me.ult = 0; give(m, 0)
 	for i in 120: f._teach(1.0 / 60.0)
 	ok(not t.now.is_empty(), "F5 after it the lessons go on"); me.data = was; main.leave(); await frames(3); main.queue_free(); await frames(3)
+## KI-100: one against one the tide has other lines, his own and theirs; and an exercise in which a move can do nothing does not offer the button.
+func _alone() -> void:
+	var main := Main.new(); root.add_child(main); await frames(3)
+	main.start_match({"sport": "football", "kind": "football", "home": ["chiu"], "away": ["imani"], "level": 1, "mate_level": 1, "pitch": "tapseac", "seed": 7}); await frames(5)
+	var f: FbMatch = main.fb; var m := f.run.sim; var h := f.hud; var me := m.players[0]; var q := m.players[1]; f.set_process(false); f.run.set_physics_process(false); f.input.set_process(false); f.touch.set_process(false); h.set_process(false); if f.tips != null: f.tips.now = {}
+	ok(FbNow.key(m, me) == "lone" and FbNow.key(m, q) != "lone", "F1 one against one: which line")
+	for sz: Vector2i in [Vector2i(844, 390), Vector2i(1280, 720), Vector2i(1024, 768)]:
+		root.size = sz; await frames(2)
+		for lang: String in Tx.LANGS:
+			Tx.set_lang(lang)
+			for dev: String in ["touch", "keys", "pad"]:
+				h.device = dev; f.touch.visible = dev == "touch"; me.pos = Vector2(2, 0); q.pos = Vector2(4, 1)
+				me.ult = 200; give(m, 0); h.said = {}; ok(FbNow.mine(m, me) == "lone" and FbInput.best(m, 0) == "shoot", "F1 the tide alone: %s, lit %s" % [FbNow.mine(m, me), FbInput.best(m, 0)]); await _look(h, FbNow.words("lone", dev), "F1 %s %s %s lone" % [sz, lang, dev]); me.ult = 0
+				for c: Dictionary in MEN: if c.fb.ult == "tide": q.data = c; q.ult = 200; give(m, 1); h.said = {}; ok(FbNow.foe(m, me) == q, "F2 the tide alone: nothing about it"); await _look(h, FbNow.against("lone", Roster.title(c.id), dev), "F2 %s %s %s lone" % [sz, lang, dev]); q.ult = 0
+	Tx.set_lang("zh"); root.size = Vector2i(844, 390); h.device = "touch"; f.touch.visible = true; main.leave(); await frames(3)
+	for d: Dictionary in FbDrill.LIST:
+		for c: Dictionary in MEN:
+			if c.id != "chiu" and c.id != "rocco": continue
+			main.start_match(FbDrill.cfg(d.id, c.id, "tapseac")); await frames(4); f = main.fb; var no: bool = c.fb.ult in FbDrill.IDLE[d.id]; f.run.sim.players[0].energy = 100.0; f.touch.visible = true; f.input.device = "touch"; f._process(1.0 / 60.0)
+			var it := FbIntent.new(); f.touch.fresh.ult = true; f.input.fill(it); ok(f.touch.idle == no and (f.touch.label("ult") == "") == no and it.ult == not no, "F3 %s in %s: the button of the move is there, or not" % [c.fb.ult, d.id], "%s %s %s" % [f.touch.idle, f.touch.label("ult"), it.ult]); main.leave(); await frames(3)
+	main.queue_free(); await frames(3)
 func _look(h: FbHud, say: String, what: String) -> void:
 	h.lesson = Rect2(); Kit.spy = []; h.queue_redraw(); await process_frame; await process_frame; var drawn: Array = Kit.spy.map(func(d: Dictionary) -> String: return d.s); Kit.spy = null; var r := h.lesson; var s := Kit.safe(h); var ls := Tips.lines(say, r.size.x - 92.0); var big := 22 if ls.size() == 1 else 17
 	ok(r.size.x > 0.0 and s.grow(1.0).encloses(r) and not r.intersects(h.pause_rect()) and not r.intersects(Rect2(h.size.x / 2 - 268.0, s.position.y, 536.0, 50.0)), what + ": its place", str(r))
@@ -75,10 +97,10 @@ func _when() -> void:
 		var lit := FbInput.best(g, 0); up += 1; on += int(lit != ""); if lit != "" and not lit in ([FbNow.LIT[k], "shoot"] if k != "" else FbNow.ANSWER[o.data.fb.ult]): bad.append([t, k if k != "" else "their " + o.data.fb.ult, lit])
 	print("     a match of 150 s: a line in %d ticks, a button lit in %d of them" % [up, on]); ok(up > 1500 and on > 300 and bad.is_empty(), "F4 in a match another button is lit than the line speaks of", "%d of %d, %s" % [bad.size(), up, bad.slice(0, 5)])
 	m = sim(1, 0); me = m.players[0]; me.ult = 100          # alone before the goal
-	for c: Dictionary in MEN: me.data = c; give(m, 0); ok((FbNow.mine(m, me) != "") == (c.fb.ult in ["bend", "quake", "sky"]), "F3 %s alone before the goal: %s" % [c.fb.ult, FbNow.mine(m, me)])
+	for c: Dictionary in MEN: me.data = c; give(m, 0); ok((FbNow.mine(m, me) != "") == (c.fb.ult in ["bend", "quake", "sky", "tide"]), "F3 %s alone before the goal: %s" % [c.fb.ult, FbNow.mine(m, me)])
 	m = sim(1, 1); me = m.players[0]; q = m.players[1]          # one against one
 	for c: Dictionary in MEN:
-		me.data = c; me.ult = 100; give(m, 0); ok((FbNow.mine(m, me) != "") == (c.fb.ult != "tide"), "F3 %s one on one: %s" % [c.fb.ult, FbNow.mine(m, me)]); me.ult = 0; q.data = c; q.ult = 100; give(m, 1); ok((FbNow.foe(m, me) != null) == (c.fb.ult != "tide"), "F3 %s of his one on one" % c.fb.ult); q.ult = 0
+		me.data = c; me.ult = 100; give(m, 0); ok(FbNow.mine(m, me) == ("lone" if c.fb.ult == "tide" else c.fb.ult), "F3 %s one on one: %s" % [c.fb.ult, FbNow.mine(m, me)]); me.ult = 0; q.data = c; q.ult = 100; give(m, 1); ok(FbNow.foe(m, me) == q, "F3 %s of his one on one" % c.fb.ult); q.ult = 0
 func _true_() -> void:
 	var m := sim(3, 3); var a := m.players[0]; var o := m.players[3]; a.pos = Vector2(0, 0); o.pos = Vector2(1.2, 0); a.data = has("phantom"); give(m, 0); var move := FbSkill.K.STEP_OVER; var odd := func() -> float: return FbSkill.odds(a, o, move)
 	a.ult = 0; var plain: float = odd.call(); a.ult = 100; var runs: float = odd.call(); ok(runs > plain + 0.05, "F6 phantom: he beats men more easily", "%.2f %.2f" % [plain, runs]); o.stance = true; var stands: float = odd.call(); o.stance = false; o.start(FbPlayer.Act.TACKLE, 25, {}); var lunges: float = odd.call(); o.finish(); ok(stands < runs and lunges >= runs, "F6 phantom: standing in front of him helps, a leg stretched out does not", "%.2f %.2f %.2f" % [stands, runs, lunges])
@@ -90,6 +112,7 @@ func _true_() -> void:
 			"tide": ok(FbUlt.stray(a, FbPlayer.Act.PASS) < 0.5 and FbUlt.force(a, FbPlayer.Act.PASS) > 1.0, "F6 tide: true and quick passes")
 			"quake": ok(FbUlt.force(a, FbPlayer.Act.SHOT) > 1.1, "F6 quake: harder")
 			"iron": ok(FbUlt.tackle(a, o) > 0.2 and FbUlt.tackle(o, a) < -0.2 and FbUlt.weight(a) > 1.5 and FbUlt.firm(a), "F6 iron: he wins it, and stands")
+	a.data = has("tide"); var y := sim(1, 1); y.players[0].data = a.data; y.players[0].ult = 100; ok(FbUlt.lone(y, y.players[0]) and not FbUlt.lone(m, a) and FbUlt.stray(a, FbPlayer.Act.SHOT, true) < 0.5 and FbUlt.stray(a, FbPlayer.Act.SHOT) == 1.0, "F6 tide: alone it is his shot that is true")
 	o.pos = Vector2(0.9, 0); var close := m.pressure(a); o.pos = Vector2(5, 0); ok(close > 0.5 and m.pressure(a) == 0.0, "F6 bend, sky: who is close bothers him", "%.2f" % close)
 	var won := {"TACKLE": 0, "SLIDE": 0}          # iron: on his feet he is hard to rob, a slide goes for the ball
 	for how: String in won:

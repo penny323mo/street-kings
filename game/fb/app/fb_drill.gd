@@ -24,6 +24,9 @@ var _held := [0, 0]
 var _shots := 0
 var _done := 0                               # passes of mine that had arrived when this exercise began
 
+## Exercises in which a signature move can do nothing (KI-100): alone before the goal there is nobody to tackle, who only defends does not shoot, and in keeping the ball nobody shoots.
+const IDLE := {"finish": ["iron"], "attack": [], "defend": ["bend", "quake", "tide"], "keep": ["bend", "quake"]}
+static func idle(id: String, ult: String) -> bool: return ult in IDLE[id]
 static func by_id(id: String) -> Dictionary:
 	for d: Dictionary in LIST: if d.id == id: return d
 	return {}

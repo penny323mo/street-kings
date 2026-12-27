@@ -68,7 +68,8 @@ func _process(dt: float) -> void:
 	view.thumb = 0.0 if not touch.visible else (-1.0 if touch.flip else 1.0)
 	view.cam.strip = Vector2(hud.lesson.position.x, hud.lesson.end.x) / maxf(hud.size.x, 1.0) * 2.0 - Vector2.ONE if hud.lesson.size.x > 0.0 and (not hud.said.is_empty() or tips != null and not tips.now.is_empty()) else Vector2.ZERO
 	if run.human >= 0:
-		var p := run.sim.players[run.human]; _bar(p.energy); touch.energy = p.energy / 100.0; touch.ult_left = 1.0 if p.ult > 0 else 0.0; touch.charge = p.charge; touch.see(view.cam, view.chars, view.ball_at, dt)
+		var p := run.sim.players[run.human]; touch.idle = drill != null and FbDrill.idle(drill.k.id, p.data.fb.ult); if not touch.idle: _bar(p.energy)
+		touch.energy = p.energy / 100.0; touch.ult_left = 1.0 if p.ult > 0 else 0.0; touch.charge = p.charge; touch.see(view.cam, view.chars, view.ball_at, dt)
 	input.passes = run.ai.only_passes; if tips != null: _teach(dt)
 	if sound != null and not demo: sound.tense = run.sim.golden or run.sim.clock < 20.0 and absi(run.sim.score[0] - run.sim.score[1]) <= 1 or run.sim.score.max() == run.sim.target - 1
 	if slow > 0.0: slow -= dt / maxf(Engine.time_scale, 0.05); Engine.time_scale = 0.35 if slow > 0.0 else 1.0
