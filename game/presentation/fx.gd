@@ -121,9 +121,9 @@ func art_fx(at: Vector3, a: String, own: bool, team: Color) -> void:
 	var c := Kit.GOLD if own else Kit.RED; var f := Vector3(at.x, 0.03, at.z); var mid := at + Vector3(0, 1.1, 0)
 	pop.add(Pop.K.SHOCK, f, 0.25, 2.3, 0.46, Color(c, 0.95), Vector3.ZERO, 0.0, true); floor_light(f, Color(c, 0.9), 2.2, 0.62); beam(f, Color(c, 0.85), 0.62, 3.8, 0.46); glow(mid, 1.5, Color(c, 0.8), 0.34)
 	rays(mid, 18, 0.65, 0.50, 7.0, 0.042, [c, Color.WHITE, team], 0.30); bolts(mid, 4, 1.25, c, 0.28)
-	if a in ["corner", "catch", "glass", "space"]: ribbon(Color(c, 0.85), 0.15, 30, 1.6); hot = maxf(hot, 0.7)
-	elif a in ["needle", "kick"]: ribbon(Color(c, 0.85), 0.13, 20, 0.7); lines_to(mid, 0.4, 0.24, c)
-	elif a in ["wall", "box"]: pop.add(Pop.K.SHOCK, f, 0.5, 3.2, 0.55, Color(c, 0.8), Vector3.ZERO, 0.0, true); dust(at, 10, 2.8, 0.30)
+	if a in ["corner", "catch", "glass", "space", "cannon", "swerve", "onetouch", "calm"]: ribbon(Color(c, 0.85), 0.15, 30, 1.6); hot = maxf(hot, 0.7)
+	elif a in ["needle", "kick", "thread", "boards", "givego"]: ribbon(Color(c, 0.85), 0.13, 20, 0.7); lines_to(mid, 0.4, 0.24, c)
+	elif a in ["wall", "box", "anchor", "shutter"]: pop.add(Pop.K.SHOCK, f, 0.5, 3.2, 0.55, Color(c, 0.8), Vector3.ZERO, 0.0, true); dust(at, 10, 2.8, 0.30)
 	else: slash(mid, 1.4, c, false, 0.34); lines_to(mid, 0.5, 0.30, c)
 	if own: quiet(NIGHT, 0.40, 0.20, 0.34)
 func aura(at: Vector3, kind: String) -> void:                # a signature move is running: he burns in its colour

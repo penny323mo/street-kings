@@ -4,7 +4,8 @@ extends RefCounted
 ## Events (type, id, tick and what is named): KICKOFF, TOUCH foot, TRAP foot ok, PASS to kind foot bank, SHOT kind power foot on v curl, GOAL team by assist own, POST, BAR, NET v, WALL v, BOUNCE v,
 ## TACKLE ok on, SLIDE ok, STEAL from, INTERCEPT, BLOCK, CLEAR (off his own line), SKILL skill side, BEAT on, NUTMEG on, STUMBLE, FALL, FOUL on, ULT, GOLDEN, TIME_UP, GAME_OVER winner reason,
 ## SKILL on: the man it is meant for or -1; FOOLED by skill: he has gone the wrong way;
-## MISS_KICK foot (he swings and the ball is not there), NO_GOAL (straight from the kick-off), FREED (a ball that was stuck is put back)
+## MISS_KICK foot (he swings and the ball is not there), NO_GOAL (straight from the kick-off), FREED (a ball that was stuck is put back),
+## ART art on: a skill goes off (FbArts, CR-142); GOAL and BLOCK carry art when they come out of one
 enum Phase { KICKOFF, LIVE, GOAL, OVER }
 const A := FbPlayer.Act
 const WAIT := 50                             # ticks everybody stands before a kick-off
@@ -147,6 +148,10 @@ func step(intents: Array) -> void:
 	for p in _by_reach(): _contact(p)
 	if ball.scored >= 0: _scored(ball.scored)
 	if phase == Phase.LIVE: _watch()
+	for p in players:
+		if not p.data.has("arts"): continue
+		if p.id == human_id: FbArts.watch(self, p, 1)
+		elif (tick + p.id) % 4 == 0: FbArts.watch(self, p, 4)          # nobody reads his buttons: a look every now and then will do
 
 ## A press that comes a moment too early, while he is still busy, is not lost.
 func _remember(p: FbPlayer) -> void:
@@ -171,7 +176,7 @@ func _play(p: FbPlayer) -> void:
 		p.t += 1
 		if p.t > p.act_len:
 			if p.act == A.FALL: p.start(A.GETUP, 24)
-			elif p.act == A.SLIDE: p.start(A.GETUP, 30)
+			elif p.act == A.SLIDE: p.start(A.GETUP, 30 if not FbArts.doing(p, "sweep") else 14)
 			elif p.act == A.BICYCLE: p.start(A.GETUP, 26)
 			else: p.finish()
 	if phase == Phase.LIVE: FbKick.buttons(self, p); FbDuel.buttons(self, p); FbSkill.buttons(self, p); FbUlt.buttons(self, p)
@@ -249,7 +254,7 @@ func _off_body(p: FbPlayer, v: float) -> void:
 	if owner >= 0 and owner != p.id: var o := players[owner]; o.next_touch = {}; o.spot = {}; if ball.flat().distance_to(o.pos) > 0.9: owner = -1
 	if not shot.is_empty() and shot.by == by and players[by].team != p.team and tick - shot.tick < 70 and not p.id in shot.get("met", []):          # once for each man: a ball that is jammed between two bodies hits them many times in one step
 		shot["met"] = shot.get("met", []) + [p.id]
-		p.stats.blocks += 1; FbUlt.gain(p, 9.0); emit("BLOCK", p.id, {"v": v})
+		p.stats.blocks += 1; FbUlt.gain(p, 9.0); emit("BLOCK", p.id, {"v": v} if not p.act in [A.BLOCK, A.SLIDE] or not p.info.has("art") else {"v": v, "art": p.info.art})
 		if shot.on and absf(ball.pos.x - FbPitch.own(p.team).x) < 1.6: p.stats.clears += 1; emit("CLEAR", p.id)
 	if not passing.is_empty(): passing = {}
 	if direct >= 0 and direct != p.id: direct = -1
@@ -327,7 +332,8 @@ func _scored(team: int) -> void:
 		if not shot.is_empty() and shot.by == by and not shot.on: players[by].stats.on_target += 1; shot.on = true
 		if not made.is_empty() and made.to == by and players[made.by].team == team and tick - made.tick < 420: help = made.by; players[help].stats.assists += 1
 	elif own: players[by].stats.own += 1
-	score[team] += 1; emit("GOAL", by, {"team": team, "by": by, "assist": help, "own": own, "at": ball.pos}); starts = 1 - team; phase = Phase.GOAL; phase_t = 0; owner = -1
+	var more := {"team": team, "by": by, "assist": help, "own": own, "at": ball.pos}; if not own and shot.get("by", -1) == by and shot.has("art"): more["art"] = shot.art
+	score[team] += 1; emit("GOAL", by, more); starts = 1 - team; phase = Phase.GOAL; phase_t = 0; owner = -1
 	for p in players:
 		p.charge = 0.0; p.kick = {}; p.next_touch = {}; p.spot = {}
 		if p.act in [A.NONE, A.TRAP, A.SHOT, A.PASS, A.CHIP] and p.team == team and p.id == by: p.start(A.CELEBRATE, 150)
@@ -349,7 +355,7 @@ func _line_up() -> void:
 	owner = -1; last_touch = -1; circle = starts; only = -1; direct = -1; passing = {}; made = {}; shot = {}; facing.clear(); quiet = 0; idle = 0
 	ball.place(Vector2.ZERO); fresh(); _done = tick
 	for p in players:
-		var i := p.id if p.team == 0 else p.id - n; var s := FbPitch.ahead(p.team); p.finish(); p.next_touch = {}; p.kick = {}; p.charge = 0.0; p.lock = 0; p.aware = 0; p.out = 0; p.slow = 0; p.fooled = 0; p.boost = 0; p.ask.clear(); p.vel = Vector2.ZERO; p.y = 0.0; p.vy = 0.0; p.air = false; p.wv = 0.0; p.touched = -999; p.it.clear()
+		var i := p.id if p.team == 0 else p.id - n; var s := FbPitch.ahead(p.team); p.finish(); p.next_touch = {}; p.kick = {}; p.charge = 0.0; p.lock = 0; p.aware = 0; p.out = 0; p.slow = 0; p.fooled = 0; p.boost = 0; p.zip = 0; p.mark = ""; p.lit.clear(); p.ask.clear(); p.vel = Vector2.ZERO; p.y = 0.0; p.vy = 0.0; p.air = false; p.wv = 0.0; p.touched = -999; p.it.clear()
 		var spots: Array = [Vector2(-0.62, 0.10), Vector2(-3.2, 3.6), Vector2(-6.6, -0.9)] if p.team == starts else [Vector2(-3.5, 0.35), Vector2(-5.4, -2.7), Vector2(-7.4, 0.0)]
 		p.pos = Vector2(spots[i % 3].x * s, spots[i % 3].y * s); p.face = FbPitch.yaw(-p.pos); p.look = p.face
 	direct = _kicker().id

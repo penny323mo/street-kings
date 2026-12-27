@@ -62,9 +62,12 @@ func _input(e: InputEvent) -> void:
 				for k: String in ["shoot", "pass", "skill"]: if label(k) != "" and e.position.distance_to(s[k][0]) < s[k][1] * 0.9: held[e.index] = {"b": k, "o": e.position, "d": Vector2.ZERO, "mode": mode}; fresh[k] = true; flash[k] = 1.0; break
 
 var look := TouchLook.new()
+var arts := {}                               # button -> skill that this press would be (FbArts.now)
+var carry: Array = []                        # [skill, how far it has rested] of everything he has with him (CR-142)
+func _veil(k: String) -> float: return 1.0 - 0.72 * smoothstep(0.0, 1.0, float(behind.get(k, 0.0)))
 func _process(dt: float) -> void:
 	for k: String in flash: flash[k] = maxf(0.0, flash[k] - dt * 4.0)
-	look.step(dt, NAMES, mode)
+	look.step(dt, NAMES, mode); look.turn(dt, arts)
 ## A button somebody stands behind is looked through.
 func see(cam: Camera3D, chars: Array, ball: Vector3, dt: float) -> void:
 	var s := spots(); var hit := {}; var at := [ball]
@@ -83,10 +86,12 @@ func _draw() -> void:
 	for k: String in NAMES:
 		var t := label(k)
 		if t == "": continue
-		var c: Vector2 = s[k][0]; var r: float = s[k][1]; var p := on(k); var veil := 1.0 - 0.72 * smoothstep(0.0, 1.0, float(behind.get(k, 0.0)))
+		var c: Vector2 = s[k][0]; var r: float = s[k][1]; var p := on(k); var veil := _veil(k)
 		if k == "ult": TouchLook.ult(self, u, c, r, FbText.s("b.ult"), energy, ult_left, p, mode == "ball", alpha, veil); continue
 		var col := Kit.ORANGE if k == "shoot" else (Kit.TEAL if k == "pass" else TouchControls.LOW)
-		TouchLook.button(self, u, c, r, t, FbText.s("b." + t), col, look.lit(k), p, alpha, veil, true)
+		var q := look.gold(k)
+		if q[1] > 0.35: TouchLook.art(self, u, c, r, q[0], Tx.s("art." + q[0]), q[1], p, alpha, veil)
+		else: TouchLook.button(self, u, c, r, t, FbText.s("b." + t), col, look.lit(k), p, alpha, veil, true)
 		if k == "shoot" and charge > 0.0: Ink.ring(self, c, r + 1.6 * u, 1.3 * u, Kit.RED if charge > 1.0 else Kit.GOLD, -PI / 2, -PI / 2 + TAU * minf(charge, 1.0))
 		if flash.get(k, 0.0) > 0.0: Ink.ring(self, c, r + (1.0 - flash[k]) * 4.0 * u, 0.5 * u, Color(Kit.GOLD, flash[k]))
-	Kit.flush(self)
+	look.carried(self, u, s, carry, FbArts.ALL, FbArts.DEFENCE, mode == "def", flip, alpha); Kit.flush(self)

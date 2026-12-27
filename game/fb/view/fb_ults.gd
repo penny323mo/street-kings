@@ -18,6 +18,7 @@ var shot_t := 0.0
 var turn := 0
 var mine := -1                               # whom the player steers: the edge of the picture burns for his move only (CR-140)
 var lit := {}                                # whose edges shine in the colour of his ult
+var shine := {}                              # who has just used a skill: player -> [colour, s left] (CR-142)
 var rim_ := Color.WHITE                      # the light of the place, for afterwards
 static func kind(p: FbPlayer) -> String: return p.data.get("fb", {}).get("ult", "") if p.ult > 0 else ""
 
@@ -29,6 +30,7 @@ func event(e: Dictionary, sim: FbSim, b: Vector3, chars: Array) -> void:
 	var p := sim.players[id]; var k := kind(p) if e.type != "ULT" else String(e.get("kind", p.data.get("fb", {}).get("ult", ""))); var at: Vector3 = (chars[id] as Node3D).position
 	match e.type as String:
 		"ULT": if COL.has(k): start(at, k)
+		"ART": shine[id] = [Kit.GOLD if p.team == 0 else Kit.RED, 0.55]
 		"SHOT", "PASS":
 			shot = k; shot_t = 0.0; if k == "": return
 			var v := sim.ball.vel; var to := v.normalized() if v.length() > 0.5 else Vector3.RIGHT; var c: Color = COL[k]
@@ -70,7 +72,11 @@ func step(sim: FbSim, chars: Array, anims: Array, b: Vector3, dt: float, shown: 
 	t += dt; beat += dt; shot_t += dt; var tick := dt > 0.0 and beat > 0.045; if tick: beat = 0.0
 	if shot != "": _ball(sim, b, tick)
 	for p: FbPlayer in sim.players:
-		var k := kind(p); if lit.get(p.id, "") != k: lit[p.id] = k; (chars[p.id] as CharModel).rim(COL.get(k, rim_), 1.9 if COL.has(k) else 0.75)
+		var k := kind(p); var mark := k; var edge: Color = COL.get(k, rim_)
+		if shine.has(p.id):
+			if k == "": mark = "art"; edge = shine[p.id][0]
+			shine[p.id][1] -= shown; if shine[p.id][1] <= 0.0: shine.erase(p.id)
+		if lit.get(p.id, "") != mark: lit[p.id] = mark; (chars[p.id] as CharModel).rim(edge, 1.9 if COL.has(k) or mark == "art" else 0.75)
 		if not COL.has(k): last.erase(p.id); foot.erase(p.id); continue
 		var c: CharModel = chars[p.id]; var an: FbAnimator = anims[p.id]; var at := c.position; var f := Vector3(sin(c.rotation.y), 0, cos(c.rotation.y)); var r := Vector3(-f.z, 0, f.x); var col: Color = COL[k]; var two: Color = SECOND[k]; var sp := p.vel.length(); var way := Vector3(p.vel.x, 0, p.vel.y) / maxf(sp, 0.01); var hs := c.height / 1.85
 		var was: Vector3 = last.get(p.id, at + Vector3(9, 0, 0)); var far := at.distance_to(was); var down := -1          # a foot that has just come down
