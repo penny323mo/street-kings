@@ -16,6 +16,20 @@ func step(dt: float, names: Array, mode := "") -> void:
 	if next != shown and (next == "shoot" or kept <= 0.0 and since >= SURE): shown = next; kept = HOLD
 	for k: String in names: glow[k] = move_toward(glow.get(k, 0.0), 1.0 if k == shown else 0.0, dt * 8.0)
 func lit(k: String) -> float: return glow.get(k, 0.0)
+var turned := {}                             # button -> [skill, 0..1]: how far it has turned to gold (CR-141)
+## arts: {button: skill that this press would be}.
+func turn(dt: float, arts: Dictionary) -> void:
+	for k: String in ["shoot", "pass", "skill"]:
+		var q: Array = turned.get_or_add(k, ["", 0.0]); if arts.has(k): q[0] = arts[k]
+		q[1] = move_toward(q[1], float(arts.has(k)), dt * (9.0 if arts.has(k) else 6.0))
+func gold(k: String) -> Array: return turned.get(k, ["", 0.0])
+## Small marks on the rim of the button they belong to: what he has with him, and how long it still rests. Only those that count now, attack or defence. c: the sheet of buttons, FbTouch or TouchControls; all: {skill: button}.
+func carried(c: Control, u: float, s: Dictionary, carry: Array, all: Dictionary, defence: Array, def: bool, flip: bool, alpha: float) -> void:
+	var here := {}
+	for q: Array in carry:
+		var k: String = all[q[0]]; if defence.has(q[0]) != def or c.label(k) == "" or gold(k)[1] > 0.35: continue
+		var i: int = here.get(k, 0); here[k] = i + 1; var a: float = {"shoot": PI * 0.5 - 0.42 + 0.44 * i, "pass": PI * 0.5 + 0.85 + 0.55 * i, "skill": PI + 0.05 + 0.55 * i}[k]; if flip: a = PI - a
+		ArtGlyph.badge(c, q[0], s[k][0] + Vector2.from_angle(a) * s[k][1] * 1.02, 2.35 * u, q[1], 0.0, minf(1.0, alpha / 0.55) * c._veil(k))
 
 ## u: a hundredth of the height of the screen. veil: somebody stands behind it. alpha: what the player has chosen in the settings.
 static func button(c: CanvasItem, u: float, at: Vector2, r: float, pic: String, word: String, col: Color, light: float, press: bool, alpha: float, veil := 1.0, foot := false) -> void:

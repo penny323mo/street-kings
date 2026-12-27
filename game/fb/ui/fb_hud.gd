@@ -20,6 +20,8 @@ const STAY := 0.35                           # s: a pass from man to man does no
 var target := 5
 var fps_on := false
 var show_power := true
+var arts := {}                               # as in FbTouch, for keys and pads (CR-142)
+var carry: Array = []
 var drill: FbDrill = null
 func _ready() -> void: mouse_filter = MOUSE_FILTER_IGNORE; _fit(); get_viewport().size_changed.connect(_fit)
 func _fit() -> void: size = get_viewport_rect().size
@@ -44,6 +46,7 @@ func _on(e: Dictionary) -> void:
 			bump[e.team] = 1.0; var own: bool = e.get("own", false); var a: int = e.get("assist", -1); pops.clear(); tags.clear()          # nothing else matters now
 			pop(FbText.s("goal.own" if own else "goal"), FbText.s("assist", [_who(id), _who(a)]) if a >= 0 and not own else _who(id), Kit.TEAM[e.team], true, 2.8); pops[-1]["goal"] = true; pops[-1]["id"] = id
 		"KICKOFF": pop(FbText.s("kickoff"), "", Kit.GOLD, false, 0.9)
+		"ART": tag(Tx.s("art." + e.art), Kit.GOLD if run.sim.players[id].team == 0 else Kit.RED, id, 1.3)          # a skill goes off (CR-142); what comes of it takes its place, one word over one head
 		"NUTMEG": tag(FbText.s("nutmeg"), Kit.GOLD, id, 1.3)
 		"POST": pop(FbText.s("post"), "", Kit.ORANGE)
 		"BAR": pop(FbText.s("bar"), "", Kit.ORANGE)
@@ -73,6 +76,7 @@ func _draw() -> void:
 	if bare: return
 	var s := Kit.safe(self); var r := pause_rect(); Kit.panel(self, r, Color(Kit.INK, 0.75)); for k in 2: Ink.box(self, Rect2(r.get_center() + Vector2(-9 + k * 11, -9), Vector2(6, 18)), Kit.MIST)
 	if fps_on: Hud.speed(self, s.position + Vector2(64, 22 if said.is_empty() and (tips == null or tips.now.is_empty()) else 74))          # the work in a picture too: what a player reads out there says where a slow picture comes from
+	if not carry.is_empty() and (touch == null or not touch.visible): Hud.row(self, s.end - Vector2(48, 74), carry, arts, FbArts.ALL, FbArts.DEFENCE, FbInput.role(run.sim, run.human) == "def", ["anchor"], device)
 	strip = Rect2(); var now := _now(s)
 	if tip != "" and tip_t < 7.0:
 		var a := clampf(tip_t * 4.0, 0.0, 1.0) * clampf((7.0 - tip_t) * 2.0, 0.0, 1.0); var w := minf(Kit.width(tip, 20) + 60.0, s.size.x); var b := Rect2(size.x / 2 - w / 2, s.position.y + (62 if drill == null else 96), w, 42); strip = b

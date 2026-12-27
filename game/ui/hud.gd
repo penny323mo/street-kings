@@ -354,11 +354,13 @@ func _energy() -> void:
 const KEYS := {"shoot": ["shoot", "X"], "pass": ["pass", "A"], "skill": ["skill", "B"]}
 func _carried() -> void:
 	if ult_key == "" or carry.is_empty() or run.human < 0: return
-	var s := Kit.safe(self); var me := run.sim.players[run.human]; var def := run.sim.offense != me.team
-	for i in carry.size():
-		var a: String = carry[i][0]; var b: String = Arts.ALL[a]; var now: bool = arts.get(b, "") == a; var o := Vector2(s.end.x - 180.0 - 84.0 * (carry.size() - 1 - i), s.end.y - 74.0)
-		ArtGlyph.badge(self, a, o, 34.0, carry[i][1], float(now), 1.0 if Arts.DEFENCE.has(a) == def else 0.45)
-		if now: var k: String = (KEYS[b][1] if device == "pad" else OS.get_keycode_string(PlayerInput.binds["guard" if a in ["lane", "wall"] else KEYS[b][0]][0])) if not (a in ["lane", "wall"] and device == "pad") else "LT"; Kit.text(self, Tx.s("art." + a), o - Vector2(0, 58), 20, Kit.GOLD, null, 1, 5); Kit.text(self, k, o + Vector2(0, 45), 18, Kit.GOLD, null, 1, 5)
+	row(self, Kit.safe(self).end - Vector2(180, 74), carry, arts, Arts.ALL, Arts.DEFENCE, run.sim.offense != run.sim.players[run.human].team, ["lane", "wall"], device)
+## end: the middle of the last one; held: skills of the button one holds down to guard. Both sports.
+static func row(c: Control, end: Vector2, carry_: Array, arts_: Dictionary, all: Dictionary, defence: Array, def: bool, held: Array, device_: String) -> void:
+	for i in carry_.size():
+		var a: String = carry_[i][0]; var b: String = all[a]; var now: bool = arts_.get(b, "") == a; var o := end - Vector2(84.0 * (carry_.size() - 1 - i), 0)
+		ArtGlyph.badge(c, a, o, 34.0, carry_[i][1], float(now), 1.0 if defence.has(a) == def else 0.45)
+		if now: var k: String = ("LT" if a in held else KEYS[b][1]) if device_ == "pad" else OS.get_keycode_string(PlayerInput.binds["guard" if a in held else KEYS[b][0]][0]); Kit.text(c, Tx.s("art." + a), o - Vector2(0, 58), 20, Kit.GOLD, null, 1, 5); Kit.text(c, k, o + Vector2(0, 45), 18, Kit.GOLD, null, 1, 5)
 func _pops() -> void:
 	var y := size.y * 0.235; var px := size.x * (0.765 if view == null or view.party == null else 0.90)          # beside the winners, not over an arm (CR-132)
 	if hint != "": y += 40
