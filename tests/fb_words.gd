@@ -21,6 +21,7 @@ func _long() -> void:                                    # everything won, large
 	rich(); var d := FbCareer.d()
 	for k: String in FbCareer.TOTALS: d.totals[k] = 88888
 	for i in 4: d.league[str(i)] = 3
+	for id: String in of(Roster.LIST) + ["me"]: d.tops[id] = {"n": 900, "goals": 12, "assists": 11, "tackles": 14}; SaveGame.data.tops[id] = {"n": 900, "pts": 88, "reb": 26, "ast": 24}
 	for f: Dictionary in FbCareer.FEATS: d.feats[f.id] = 1
 	for i in 20: d.past.append({"d": i % 4, "me": Roster.LIST[i % 6].id, "place": i % 4, "w": 4, "l": 3, "gf": 12, "ga": 11})
 	for id: String in of(Roster.LIST) + ["me"]: d.chars[id] = {"points": 14, "earned": 30, "up": {"pace": 8, "weak_foot": 8}}

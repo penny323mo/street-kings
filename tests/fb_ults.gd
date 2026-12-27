@@ -2,7 +2,7 @@ extends "res://../tests/fb_play.gd"
 ## Signature moves: when one starts, how long it lasts, and what each does, measured against the same scene without it. None may decide alone (FB-SKILL-01, FB-BALL-02).
 ##   godot --headless --path game -s ../tests/fb_ults.gd
 func _go() -> void:
-	_start(); _phantom(); _bend(); _iron(); _sky(); _tide(); _quake()
+	_start(); _phantom(); _bend(); _iron(); _sky(); _tide(); _lone(); _quake()
 	print("fb_ults: %d failed" % bad); quit(1 if bad else 0)
 
 func _start() -> void:
@@ -63,6 +63,39 @@ func _tide() -> void:
 			var t: Dictionary = first(ev, "TRAP"); got[on] += int(t.get("id", -1) == 1 and t.get("ok", false))
 			for j in 1: m = scene([man("chiu", {"passing": 60}), man("bao")], []); p = put(m, 0, Vector2(-5, 0), Vector2.RIGHT); put(m, 1, Vector2(4, 0), Vector2.LEFT); give(m, 0); p.ult = 300 * on; ev = go(m, 30, func(k: int) -> void: its[0].move = Vector2.RIGHT * 0.3; its[0].pass_ball = k < 4; its[0].pass_to = 1; if has(m.events, "PASS"): st[on].append(absf(rad_to_deg(Vector2.RIGHT.angle_to(m.ball.flat_vel())))))
 	ok(got[1] >= got[0] + n * 0.1, "tide: a hard pass past a man arrives and sticks", "%d and %d of %d" % [got[0], got[1], n])
+
+## KI-100: the tide of a man who has nobody to pass to is his next shot, once. With a team-mate there a shot is as before.
+func _lone() -> void:
+	var st := [0.0, 0.0]; var late := [0, 0]; var n := 60; var left := 0; var after := 0; var same := 0; var kept := 0
+	for i in n:
+		var v := []
+		for on in 2:
+			for mates in 2:
+				sd = 5000 + i; var m := scene([man("chiu", {"finishing": 40, "shooting": 40})] + ([man("bao")] if mates else []), [man("rocco")]); var p := put(m, 0, Vector2(2, 0), Vector2.RIGHT); if mates: put(m, 1, Vector2(-8, 5), Vector2.RIGHT)
+				var foe := m.players[1 + mates]; put(m, foe.id, Vector2(-6, -5), Vector2.RIGHT); give(m, 0); p.ult = 300 * on
+				p.kick = {"k": "shot", "power": 0.6, "left": 40, "curl": 0.0, "chip": false, "aim": Vector2.RIGHT}; var j := 0
+				while m.shot.is_empty() and j < 60: go(m, 1); j += 1
+				var way := m.ball.flat_vel(); var due := foe.aware - m.tick; var lasts := p.ult; go(m, 14)
+				if mates: v.append([way, due]); kept += int(on == 1 and p.ult > 200); continue
+				st[on] += absf(rad_to_deg(Vector2.RIGHT.angle_to(way))) / n; late[on] += due
+				if on: left += int(lasts <= 12); after += int(p.ult == 0 and not FbUlt.lone(m, p))
+		same += int(v[0] == v[1])
+	ok(st[1] < st[0] * 0.45 and st[1] > st[0] * 0.15 and late[1] - late[0] == 8 * n, "tide, alone: his shot strays as little as his pass and is read as late", "%.2f and %.2f degrees, %.1f ticks later" % [st[0], st[1], (late[1] - late[0]) / float(n)])
+	ok(left == n and after == n, "tide, alone: that shot has used it up", "%d, %d of %d" % [left, after, n])
+	ok(same == n and kept == n, "tide, with a team-mate: a shot is exactly as before and does not end it", "%d, %d of %d" % [same, kept, n])
+	var other := 0; var found := 0; var i := -1          # the same match one against one: the move at the moment the computer would use it, and without it, until eight have had such a moment
+	while found < 8 and i < 23:
+		i += 1
+		var h := []
+		for on in 2:
+			var r := FbRunner.new(); r.start([man("chiu")], [man("rocco")], [3, 3], 700 + i, {"time": 60.0, "target": 0}); var m := r.sim; var p := m.players[0]; var t := 0; var out := 0
+			while t < 3600 and not (m.live() and r.ai._moment(m, p)): r.tick(); t += 1
+			if t >= 3600: r.free(); break
+			p.ult = FbUlt.LAST * on
+			for j in FbUlt.LAST: r.tick(); out = hash([out, m.ball.pos, p.pos, m.players[1].pos])
+			h.append(out); r.free()
+		if h.size() == 2: found += 1; other += int(h[0] != h[1])
+	ok(found == 8 and other >= 6, "tide, alone: the same match goes on differently with it", "%d of %d, %d matches" % [other, found, i + 1])
 
 func _quake() -> void:
 	var goals := [0, 0]; var down := [0, 0]; var n := 60

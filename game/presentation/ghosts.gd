@@ -4,6 +4,8 @@ extends Node3D
 ## A small pool of skeletons that share the mesh and the skin of the player; each is posed once and then only fades.
 const N := 9
 const LIFE := {"phantom": 0.85, "bull": 0.38, "sky": 0.60}
+const MOVE_GAP := 0.52                     # m between two images of an ordinary move
+const MOVE_LIFE := 0.34
 var pool: Array = []                       # {n: Node3D, sk, mi, mat, t, life, a}
 var gap := {}                              # player -> last place an image was left
 var on := true
@@ -32,7 +34,12 @@ func leave(c: CharModel, col: Color, life: float, a := 0.62) -> void:
 ## Once a frame: who runs a move that leaves images, and has he gone far enough (or done enough) for the next one?
 func follow(sim: MatchSim, chars: Array[CharModel], dt: float) -> void:
 	for p in sim.players:
-		var k := Ult.kind(p); if p.ult <= 0 or not LIFE.has(k): gap.erase(p.id); continue
+		var k := Ult.kind(p)
+		if p.ult <= 0 and (p.act in PlayerSim.DRIBBLES or p.act in [PlayerSim.Act.DUNK, PlayerSim.Act.STEPBACK, PlayerSim.Act.SPIN]):          # a quick move leaves two or three images of him in the colour of his side (CR-140)
+			var c := chars[p.id]; var at := c.global_position; var was: Array = gap.get(p.id, [at, 0.0]); gap[p.id] = was
+			if at.distance_to(was[0]) > MOVE_GAP: was[0] = at; leave(c, (Kit.TEAM[p.team] as Color).lerp(Color.WHITE, 0.25), MOVE_LIFE, 0.60)
+			continue
+		if p.ult <= 0 or not LIFE.has(k): gap.erase(p.id); continue
 		if k == "sky" and not p.air: continue
 		var c := chars[p.id]; var at := c.global_position; var was: Array = gap.get(p.id, [at + Vector3(9, 0, 0), 0.0]); was[1] += dt; gap[p.id] = was
 		var busy: bool = p.act in [PlayerSim.Act.SHOT, PlayerSim.Act.LAYUP, PlayerSim.Act.DUNK] or p.act in PlayerSim.DRIBBLES          # on the spot the limbs move, not the feet

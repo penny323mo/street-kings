@@ -136,6 +136,9 @@ R1 原文保存在 commit `736e7ed`。以下同樣全部 **PROPOSED**。
 | CR-125 | [開了大招，就說現在做甚麼](CR-125-WHAT-THE-MOVE-IS-GOOD-FOR.md)（狀態：已上線，1.1.0-alpha.30） | 比賽畫面、按鈕發亮 | 只在角色頁說明：比賽中沒有人記得 | 無 | `tests/ult_now.gd` |
 | CR-126 | [同一件事只彈一塊牌](CR-126-ONE-PLATE-THAT-COUNTS.md)（狀態：已上線，1.1.0-alpha.30） | 比賽畫面 | 縮短顯示時間：仍然會同時有兩塊 | 無 | `tests/bb_tips.gd` |
 | CR-128 | [聽得出是哪一招](CR-128-HEAR-WHICH-MOVE.md)（狀態：已上線，1.1.0-alpha.30） | 聲音，兩種運動 | 每招錄一個新聲音：增加下載量 | 無 | `tests/ult_sound.gd` |
+| CR-139 | [打破自己的紀錄，當場知道](CR-139-PERSONAL-BESTS.md)（狀態：已實作，1.1.0-alpha.33） | 賽後頁、角色頁、存檔（加一項，不改版本號） | 放進賽後的文字行：最多四行，會擠走解鎖球場的消息；只記一個總紀錄：六個角色各有所長，換角色就沒有目標 | 無 | `tests/tops.gd` |
+| CR-140 | [特效大升級：在手機上看得見、感覺得到](CR-140-EFFECTS-ONE-CAN-FEEL.md)（狀態：已實作，1.1.0-alpha.33） | 兩種運動的特效、場地 shader、畫面邊框 | 只放大現有圖形：日光下白光疊在亮的地方仍然看不見 | 場地在大場面時變暗最多約 1.5 秒 | `tests/fx_big.gd`、`tests/spectacle.gd` |
+| CR-138 | [入球特寫：由第一格起就看得出是哪一隊](CR-138-WHOSE-BASKET-FROM-THE-FIRST-PICTURE.md)（狀態：已實作，1.1.0-alpha.33） | 籃球特寫卡、上籃和封阻的特效 | 保留按入球方式分色的底色，只加一條隊色邊：第一眼仍然看錯 | 無 | `tests/who_did_it.gd` |
 | CR-135 | [每種運動有自己的歌](CR-135-SONGS.md)（狀態：已上線，1.1.0-alpha.32） | 聲音、網頁包裹 | 把鼓、和弦、主音分開檔案再即時混合：網頁版不能保證同步；放在第一個包裹：第一次載入會多 0.4 MB | 素材 +0.7 MB | `tests/music.gd`、`tests/packs.py` |
 | CR-136 | [贏了之後，跟隊友影一張相](CR-136-PHOTO.md)（狀態：已上線，1.1.0-alpha.32） | 賽後頁、新的影相頁、網頁外殼、快門聲 | 直接下載檔案：iPhone 不能直接存進相簿；重新起一個球場：足球賽後的重播要靠原來的球場 | 素材 +16 KB | `tests/photo.gd` |
 | CR-134 | [賽後頁的全場最佳](CR-134-THE-BEST-OF-THE-MATCH.md)（狀態：已上線，1.1.0-alpha.32） | 賽後頁，兩種運動 | 改為做自己的慶祝動作：窗太細，亦與背後場景重複 | 無 | `tests/best_one.gd` |
@@ -145,5 +148,5 @@ R1 原文保存在 commit `736e7ed`。以下同樣全部 **PROPOSED**。
 | CR-130 | [入球一刻，一眼看出是誰](CR-130-WHO-DID-IT.md)（狀態：已上線，1.1.0-alpha.31） | 比賽畫面，兩種運動 | 只把名字放大：仍要讀完才知道是哪一邊 | 無 | `tests/who_did_it.gd` |
 | CR-129 | [打完再看一次最好的幾球](CR-129-THE-BEST-PLAYS-AGAIN.md)（狀態：已上線，1.1.0-alpha.31） | 賽後頁、重播，兩種運動 | 足球重新計算整場再播：要另外保存每一格的操作，畫面亦未必與當時相同 | 無 | `tests/fb_reel.gd`、`tests/clip_plate.gd` |
 | CR-123 | [足球：球在遠邊線時，看得清自己的人](CR-123-CAMERA-AT-THE-FAR-LINE.md)（狀態：已上線，1.1.0-alpha.31） | 足球鏡頭 | 只行近：站在後面的人會沒有了腳，球在按鈕後面 | 遠邊線時少看到一些離球遠的人 | `tests/fb_cam.gd` |
-| CR-124 | [路環：落車之後可以行入村](CR-124-COLOANE-ON-FOOT.md)（狀態：已造，等候合併和字型） | 自由模式多一個地點 | 只留比賽：地圖上的村永遠只是背景 | 新素材不多於 300 KB | `world_grounds.gd coloane` |
+| CR-124 | [路環：落車之後可以行入村](CR-124-COLOANE-ON-FOOT.md)（狀態：已實作，1.1.0-alpha.33） | 自由模式多一個地點 | 只留比賽：地圖上的村永遠只是背景 | 新素材不多於 300 KB | `world_grounds.gd coloane` |
 | CR-127 | [足球：開了大招，就說現在做甚麼；對手開了，就說怎樣防](CR-127-FOOTBALL-WHAT-THE-MOVE-IS-GOOD-FOR.md)（狀態：已上線，1.1.0-alpha.32） | 足球比賽畫面、按鈕的亮燈 | 寫在角色頁：比賽中看不到 | 無；規則不變 | `tests/fb_now.gd` |

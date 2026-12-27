@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode unshaded, cull_disabled, depth_draw_never;
+#include "res://shaders/hush.gdshaderinc"
 // The sky over a football pitch: res://shaders/sky.gdshader with a sun that stands in it. Its colours come from fb_air.gdshaderinc, because the haze before it needs the same ones.
 #include "fb_air.gdshaderinc"
 uniform vec3 cloud : source_color = vec3(1.0, 0.78, 0.66);
@@ -14,5 +15,5 @@ void fragment() {
 	float k = smoothstep(0.52, 0.60, f); c = mix(c, mix(cloud, glow, 0.6 * sun_at.w * pow(s, 8.0)), k * smoothstep(0.02, 0.12, y) * smoothstep(0.75, 0.3, y) * 0.75);
 	c = mix(c, vec3(1.0, 0.98, 0.86), smoothstep(0.99900, 0.99935, s) * step(0.05, sun_at.y) * (1.0 - 0.6 * k));          // the disc, half behind a cloud when one passes
 	if (stars > 0.0) { vec2 p = vec2(atan(d.x, -d.z) / 6.2831853 * 252.0, y * 60.0); float q = h(floor(p)); c += stars * step(0.985, q) * smoothstep(0.35, 0.0, length(fract(p) - 0.5)) * smoothstep(0.18, 0.5, y); }
-	ALBEDO = c;
+	ALBEDO = hushed(c);
 }
