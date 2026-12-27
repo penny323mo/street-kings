@@ -61,7 +61,7 @@ func _go() -> void:
 			for i in FbCareer.DISTRICTS.size():          # a season: where, who with whom
 				FbCareer.d().season = FbCareer.new_season(i, "lok"); main.screens.go("fb_league"); await frames(); var rows := of(FaceRow); var pic: PlaceView = of(PlaceView)[0]; var m := FbCareer.cfg(FbCareer.d().season); var here := "%s: district %d" % [at, i + 1]; ok(rows.size() == 2 and rows[0].ids == m.home and not rows[0].them and rows[1].ids == m.away and rows[1].them and pic.id == "fb_" + str(m.pitch), "%s: where, and both sides" % here)
 				var r := Rect2(pic.position, pic.size); ok(main.screens.area().grow(2.0).encloses(r) and r.size.x >= 240.0 and rows.all(func(q: FaceRow) -> bool: return not Rect2(q.position, Vector2(q.ids.size() * q.step(), q.h + 14.0)).intersects(r)) and rows[0].position.x + rows[0].ids.size() * rows[0].step() < rows[1].position.x and rows[1].position.y + 100.0 < main.screens.first.position.y, "%s: clear of each other" % here, str(r))
-			await _balls(at); await _near(at); await _setup(at); await _duel(at); await _called(at); await _hold(at); await _moments(at)
+			await _balls(at); await _near(at); await _setup(at); await _wide(at); await _duel(at); await _called(at); await _hold(at); await _moments(at)
 			main.screens.go("shoot"); await frames(); var line: PicLine = of(PicLine)[0]; var said_ := await words(line); ok(said_.size() == 5 and said(said_, Tx.s("shoot.time", [int(Shootout.SECONDS)])) and main.screens.first != null, "%s: the rules of the shooting contest" % at); ok(said_.all(func(d: Dictionary) -> bool: return d.max <= 0.0 or d.r.size.x <= d.max + 0.5), "%s: they fit" % at); apart("%s: the shooting contest" % at)
 	Kit.side = -1.0; SaveGame.data.settings.lang = "zh"; main.apply_settings(); await _true()
 	var run := run_of(1, 2); main.screens.go("card", run); await frames(); var one: StreetCard = of(StreetCard)[1]; var id := one.id; one.pressed.emit(); await frames(); ok(run.cards == ["legs", id] and main.run != null and not main.demo, "a card taken: it counts and the next match starts", str(run.cards)); main.to_menu(); await frames()
@@ -107,6 +107,20 @@ func _setup(at: String) -> void:
 		var w := []; for b: SlantButton in who: w += await words(b)
 		ok(w.all(func(d: Dictionary) -> bool: return d.size >= Kit.SMALL and (d.max <= 0.0 or d.r.size.x <= d.max + 0.5)), "%s: the names fit" % here)
 	SaveGame.data.mine = SaveGame.DEFAULTS.mine.duplicate(true)
+## CR-175: the pages of abilities and of exercises use the whole width; nothing lies on anything, every word has its room.
+func _wide(at: String) -> void:
+	var was: Dictionary = SaveGame.data.mine
+	for own: bool in [false, true]:
+		SaveGame.data.mine = {"made": true} if own else SaveGame.DEFAULTS.mine.duplicate(true)
+		for id: String in ["chars", "fb_chars", "fb_train"]:
+			main.screens.who = "lok"; main.screens.go(id); await frames(3); var here := "%s: %s, %d players" % [at, id, 7 if own else 6]; var page: Rect2 = main.screens.area().grow(2.0)
+			var l := of(SlantButton); var r := l.map(func(c: Control) -> Rect2: return Rect2(c.position, c.size)); var low: float = l.map(func(c: Control) -> float: return c.position.y).max()
+			var far: float = r.filter(func(q: Rect2) -> bool: return q.position.y > 140.0).map(func(q: Rect2) -> float: return q.end.x).max(); ok(far > page.end.x - 20.0 and low < page.end.y, "%s: as wide as the page" % here, "%.0f of %.0f" % [far, page.end.x])
+			var bad := []; for i in r.size(): for k in i: if r[i].grow(-2.0).intersects(r[k]): bad.append([l[i].get("label"), l[k].get("label")])
+			ok(bad.is_empty() and r.all(func(q: Rect2) -> bool: return page.encloses(q)), "%s: nothing lies on anything" % here, str(bad))
+			var small := []; for b: Control in l: if b is AbilityButton or b is DrillTile: for d: Dictionary in await words(b): if d.size < 16 or (d.max > 0.0 and d.r.size.x > d.max + 0.5) or d.size < d.want: small.append("%s %d/%d" % [d.s, d.size, d.want])
+			ok(small.is_empty() and of(DrillTile).all(func(b: DrillTile) -> bool: return b.fits()), "%s: every word at its full size" % here, str(small))
+	SaveGame.data.mine = was
 ## CR-169: the crew that calls one out stands on its own ground; of a match half way the board.
 func _called(at: String) -> void:
 	SaveGame.data.fb = FbCareer.FRESH.duplicate(true); SaveGame.data.last.me = "lok"; FbCareer.d().called = {"quick": 3, "gate": 1, "guns": 1, "weave": 1, "tie": 1}

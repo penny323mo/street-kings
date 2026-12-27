@@ -93,24 +93,24 @@ func _s_chars() -> void:
 	head(Tx.s("menu.chars")); var L: Dictionary = SaveGame.data.last; var a := area(); if who == "": who = L.me
 	var d := Career.rated(who); var s := Career.sheet(who); var x := a.position.x + 350; var y := a.position.y + 78
 	char_view = CharView.new(Vector2(330, 540)); add(char_view, Vector2(a.position.x + 6, size.y - 556)); char_view.size = Vector2(330, 540); char_view.show_char(who)
-	var ppl := people(); var cw := minf(136.0, (a.end.x - x) / ppl.size())
+	var ppl := people(); var gw := a.end.x - x; var cw := gw / maxi(ppl.size(), 6)          # the whole width of the page (CR-175)
 	for i in ppl.size(): var c: Dictionary = ppl[i]; var b := btn(Roster.title(c.id), Vector2(x + i * cw, y), func() -> void: who = c.id; go("chars"), Vector2(cw - 6, 50)); b.face = c.id; b.fsize = 19; b.on = c.id == who; if b.on and sel < 0: first = b
-	lab(Tx.s("gap").join([Roster.title(who), "#%d" % d.num, Roster.tag(who)]), Vector2(x, y + 58), 24, Kit.GOLD, Kit.bold); var gw := minf(a.end.x - x, 816.0); _signature(Tx.s("ult.line", [Tx.s("ult." + d.ult), Tx.s("ult_d." + d.ult)]), Vector2(x, y + 90), gw); add(GrowthLine.of(s.points, s.earned, Career.GROW_TOTAL, gw), Vector2(x, y + 130)); y += 14
+	lab(Tx.s("gap").join([Roster.title(who), "#%d" % d.num, Roster.tag(who)]), Vector2(x, y + 58), 24, Kit.GOLD, Kit.bold); _signature(Tx.s("ult.line", [Tx.s("ult." + d.ult), Tx.s("ult_d." + d.ult)]), Vector2(x, y + 90), gw); add(GrowthLine.of(s.points, s.earned, Career.GROW_TOTAL, gw), Vector2(x, y + 130)); y += 14
 	for i in Career.GROW.size():
-		var g: String = Career.GROW[i]; var up := int(s.up.get(g, 0)); var p := Vector2(x + (i % 3) * 272, y + 156 + (i / 3) * 60)
-		var b := _ability(AbilityButton.of(Tx.s("rate." + g), d[g], up, s.points, _train.bind(i, g)), p, Vector2(264, 54)); if i == sel: first = b; b.fresh = float(trained); trained = false
+		var g: String = Career.GROW[i]; var up := int(s.up.get(g, 0)); var p := Vector2(x + (i % 3) * gw / 3.0, y + 156 + (i / 3) * 60)
+		var b := _ability(AbilityButton.of(Tx.s("rate." + g), d[g], up, s.points, _train.bind(i, g)), p, Vector2(gw / 3.0 - 8.0, 54)); if i == sel: first = b; b.fresh = float(trained); trained = false
 	btn(Tx.s("chars.reset"), Vector2(x, y + 400), func() -> void: Career.reset(who); go("chars"), Vector2(180, 48)).fsize = 19
-	var ids_ := Roster.LIST.map(func(c: Dictionary) -> String: return c.id).filter(func(c: String) -> bool: return c != who); add(BondRow.with(ids_, ids_.map(func(c: String) -> int: return Career.chem(who, c))), Vector2(x + 190, y + 399)); lab(Tx.s("chars.chem"), Vector2(x + 524, y + 402), 17, Kit.MIST, null, minf(a.end.x - x - 530.0, 300.0)); y += 14
+	var ids_ := Roster.LIST.map(func(c: Dictionary) -> String: return c.id).filter(func(c: String) -> bool: return c != who); add(BondRow.with(ids_, ids_.map(func(c: String) -> int: return Career.chem(who, c))), Vector2(x + 190, y + 399)); lab(Tx.s("chars.chem"), Vector2(x + 524, y + 402), 17, Kit.MIST, null, minf(a.end.x - x - 530.0, 560.0)); y += 14; var bw := (gw - 282.0) / 3.0
 	var balls: Array[BallButton] = []          # all five of them, not one name after the other (CR-171)
 	for i in Career.BALLS.size():
 		var id_: String = Career.BALLS[i].id; var b := BallButton.of(Career.BALLS[i], id_ == SaveGame.data.settings.ball, Career.stars(), func() -> void:
 			SaveGame.data.settings.ball = id_; main.view.ball_skin(id_); SaveGame.store(); main.sound.play("ui_ok", 0.5)
 			for q in balls: q.on = q.look.id == id_; q.queue_redraw())
 		b.custom_minimum_size = Vector2(50, 50); balls.append(b); add(b, Vector2(x + i * 54.0, y + 464)); b.size = Vector2(50, 50)
-	btn(Tx.s("arts.title"), Vector2(x + 282, y + 464), func() -> void: back_to = "chars"; go("arts"), Vector2(176, 50), "", Kit.ORANGE).fsize = 23
-	btn(Tx.s("wear.title"), Vector2(x + 466, y + 464), func() -> void: go("wear"), Vector2(168, 50), "", Kit.TEAL).fsize = 20
+	btn(Tx.s("arts.title"), Vector2(x + 282, y + 464), func() -> void: back_to = "chars"; go("arts"), Vector2(bw - 8.0, 50), "", Kit.ORANGE).fsize = 23
+	btn(Tx.s("wear.title"), Vector2(x + 282 + bw, y + 464), func() -> void: go("wear"), Vector2(bw - 8.0, 50), "", Kit.TEAL).fsize = 20
 	_top_of(who, false)
-	btn(Tx.s("cheer.title"), Vector2(x + 642, y + 464), go.bind("cheers"), Vector2(174, 50), "", Kit.TEAL).fsize = 20
+	btn(Tx.s("cheer.title"), Vector2(x + 282 + 2.0 * bw, y + 464), go.bind("cheers"), Vector2(bw - 8.0, 50), "", Kit.TEAL).fsize = 20
 
 ## Which three of his five skills he takes into a match (CR-141).
 var back_to := "chars"                    # the page the skills were opened from
