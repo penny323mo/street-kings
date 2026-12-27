@@ -34,8 +34,10 @@ func _lobby() -> void:
 	# who it is, and the way to the others
 	var ny := a.end.y - 66.0
 	for side: int in [-1, 1]: var b := btn("◀" if side < 0 else "▶", Vector2(centre + side * 158.0 - 29.0, ny), pick.bind(side), Vector2(58, 58)); b.fsize = 24
+	var king := 30.0 if FinaleView.open(fb) else 0.0          # who has come to the end wears a crown before his name (CR-195)
 	var d := Roster.by_id(L.me); var plate := Control.new(); plate.mouse_filter = MOUSE_FILTER_IGNORE; add(plate, Vector2(centre - 122.0, ny)); plate.draw.connect(func() -> void:
-		Kit.panel(plate, Rect2(0, 0, 244, 58), Color(Kit.INK, 0.9)); Kit.text(plate, Roster.title(L.me), Vector2(122, 21), 25, Kit.GOLD, null, 1, 0, Kit.INK, 210); Kit.text(plate, _good_at(d.id), Vector2(122, 44), 16, Kit.MIST, Kit.body, 1, 0, Kit.INK, 214))
+		Kit.panel(plate, Rect2(0, 0, 244, 58), Color(Kit.INK, 0.9)); Kit.text(plate, Roster.title(L.me), Vector2(122 + king / 2.0, 21), 25, Kit.GOLD, null, 1, 0, Kit.INK, 210 - king); Kit.text(plate, _good_at(d.id), Vector2(122, 44), 16, Kit.MIST, Kit.body, 1, 0, Kit.INK, 214)
+		if king > 0.0: Glyph.draw(plate, "crown", Vector2(122.0 - minf(Kit.width(Roster.title(L.me), 25), 180.0) / 2.0 - 3.0, 20), 12.0, Kit.GOLD, Kit.INK))
 	# what comes next, and the match
 	var stars := "★ %d" % _stars(); lab(stars, Vector2(a.end.x - 18 - Kit.width(stars, 30), a.position.y + 6), 30, Kit.GOLD, Kit.bold)
 	var g := _aim(); var card := GoalCard.of(g, func() -> void: main.sound.play("ui_ok", 0.6); _follow(g), Vector2(rw, 172)); add(card, Vector2(rx, a.position.y + 62)); card.size = Vector2(rw, 172)

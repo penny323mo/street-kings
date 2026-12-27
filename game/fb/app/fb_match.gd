@@ -95,7 +95,7 @@ func result() -> Dictionary:
 	for p in s.players: r.ids.append(p.data.id); r.teams.append(p.team); r.stats.append(p.stats.duplicate())
 	if drill != null: r.won = true; r["drill"] = FbDrill.settle(cfg.drill, drill.score, cfg.home[0]); r["n"] = drill.score; SaveGame.store(); return r
 	if cfg.get("kind", "") == "world": r["world"] = Journey.settle(Journey.of(SaveGame.data.world, cfg.home[0]), cfg, r.won, absi(s.score[0] - s.score[1]) * 2); r.lines = Career.world_lines(cfg, r.world); SaveGame.store()
-	if run.human == 0: var had := int(FbCareer.sheet(cfg.home[0]).earned); r.lines += FbCareer.settle(cfg, r); r.lines += SkillBook.note(cfg.home[0], s.players[0].used, had, true); SaveGame.store()          # a match that plays itself brings nothing
+	if run.human == 0: var had := int(FbCareer.sheet(cfg.home[0]).earned); var end_ := FinaleView.open(true); r.lines += FbCareer.settle(cfg, r); r["finale"] = not end_ and FinaleView.open(true); r.lines += SkillBook.note(cfg.home[0], s.players[0].used, had, true); SaveGame.store()          # a match that plays itself brings nothing
 	r["goal"] = Goals.moved(aim, FbGoals.next()); return r
 
 ## The bar of his signature move is full: said once (CR-128).

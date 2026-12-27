@@ -326,6 +326,10 @@ const TABLE := {
 	"why.GOLDEN": ["加時黃金入球", "Golden basket in overtime"],
 	"res.mvp": ["全場最佳　{0}", "MVP  {0}"],
 	# what the first of the others says before a match, on the card (CR-193)
+	"res.finale": ["看結局", "The ending"], "end.again": ["再看結局", "The ending"], "end.on": ["繼續", "Continue"],
+	"end.title": ["街頭王者", "King of the Street"], "end.sub": ["十二關，全部走完。", "All twelve stages, done."], "end.title_fb": ["澳門之王", "King of Macau"], "end.sub_fb": ["四區冠軍，全部到手。", "All four cups are yours."], "end.count": ["{0} 場比賽，{1} 顆星", "{0} matches, {1} stars"],
+	"end.lok": ["下次外賣，我請。", "Next order is on me."], "end.mika": ["這張，一定要放大。", "This one, I print big."], "end.rocco": ["你贏了。我服。", "You won. Respect."],
+	"end.imani": ["再來！現在就來！", "Again! Right now!"], "end.chiu": ["風停了。這場，你的。", "The wind rests. Yours."], "end.bao": ["有你在，很穩。", "With you, it holds."],
 	"dare.road.0": ["熱身？我當真的。", "Warm-up? This is real."],
 	"dare.road.1": ["今天，石頭幫我。", "Rocco is with me."],
 	"dare.road.2": ["三個人，剛好入鏡。", "Hold still. Click."],

@@ -75,8 +75,10 @@ func build(id: String, outline := true, football := false) -> CharModel:
 const TEAM_KIT := ["home", "away"]
 func dress(team: int) -> void: body_mat.set_shader_parameter("atlas", load("res://assets/chars/%s_%s.png" % [body, TEAM_KIT[team]])); body_mat.set_shader_parameter("kit", Vector3(0, 1, 1))
 ## The other side has no colour at all, from the hair to the shoes (CR-076): who plays with you is told from who plays against you by the whole figure, also where only an arm shows behind somebody.
-func grey(on: bool) -> void:
-	for m: ShaderMaterial in [body_mat, face_mat]: m.set_shader_parameter("grey", float(on))
+func grey(on: bool) -> void: fade(float(on))
+## And half way back to his colours (CR-195).
+func fade(k: float) -> void:
+	for m: ShaderMaterial in [body_mat, face_mat]: m.set_shader_parameter("grey", k)
 	Wear.follow(self)
 ## Only against somebody: alone on the court everybody wears his own.
 ## human: the player who is steered, or -1 when nobody is (a match behind the title): there is no other side then, and both keep their colours.

@@ -24,7 +24,7 @@ func star_text(n: int) -> String: return "★".repeat(n) + "☆".repeat(3 - n)
 func _s_career() -> void:
 	head(Tx.s("menu.road")); var a := area(); var road := Control.new(); road.mouse_filter = MOUSE_FILTER_IGNORE; add(road, Vector2.ZERO); road.size = size; var mids := PackedVector2Array(); var here := -1; var keep: SlantButton
 	var w := minf((a.size.x - 40.0) / 4.0, 350.0); var step := minf((a.end.y - a.position.y - 88.0) / 3.0, 204.0); var x0 := a.position.x + (a.size.x - w * 4.0) / 2.0
-	lab("★ %d/%d" % [range(Career.STAGES.size()).reduce(func(n: int, i: int) -> int: return n + int(SaveGame.data.career.get(str(i), 0)), 0), Career.STAGES.size() * 3], a.position + Vector2(60.0 + Kit.width(Tx.s("menu.road"), 40, Kit.bold), 12), 26, Kit.GOLD, Kit.bold)
+	lab("★ %d/%d" % [range(Career.STAGES.size()).reduce(func(n: int, i: int) -> int: return n + int(SaveGame.data.career.get(str(i), 0)), 0), Career.STAGES.size() * 3], a.position + Vector2(60.0 + Kit.width(Tx.s("menu.road"), 40, Kit.bold), 12), 26, Kit.GOLD, Kit.bold); if FinaleView.open(false): _end_again(false, Tx.s("menu.road") + "★ 36/36")
 	for i in Career.STAGES.size():
 		var s: Dictionary = Career.STAGES[i]; var row := i / 4; var col := i % 4 if row % 2 == 0 else 3 - i % 4; var ok := Career.open_stage(i); var stars := int(SaveGame.data.career.get(str(i), 0)); var p := Vector2(x0 + col * w + 12.0, a.position.y + 114.0 + row * step)
 		if i % 4 == 0: lab(Tx.s("court." + s.court), Vector2(x0 + 14.0, p.y - 34.0), 20, Kit.GOLD if ok else Kit.GREY, Kit.bold)
@@ -32,6 +32,8 @@ func _s_career() -> void:
 		b.disabled = not ok; b.focus_mode = FOCUS_ALL if ok else FOCUS_NONE; b.next = ok and stars == 0; add(b, p); b.size = Vector2(w - 24.0, minf(step - 58.0, 122.0)); b.pressed.connect(func() -> void: main.sound.play("ui_ok", 0.6); go("stage", i)); b.focus_entered.connect(func() -> void: main.sound.play("ui", 0.25))
 		mids.append(p + b.size * 0.5); if ok: keep = b; here = i
 	road.draw.connect(_road.bind(road, mids, here)); first = keep
+## Who has seen the end may see it again (CR-195). after: what stands before it in the head line.
+func _end_again(foot: bool, after: String) -> void: _icon("crown", Tx.s("end.again"), area().position + Vector2(96.0 + Kit.width(after, 40, Kit.bold), 0.0), func() -> void: go("finale", {"foot": foot, "me": SaveGame.data.last.me}), Vector2(190, 52)).fsize = 20
 ## The street from stage to stage: as far as one has come it is lit.
 func _road(c: Control, mids: PackedVector2Array, here: int) -> void:
 	var pts := PackedVector2Array(); var done := 0; var turn := 46.0

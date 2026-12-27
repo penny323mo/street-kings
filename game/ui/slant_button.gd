@@ -4,6 +4,7 @@ extends Button
 var label := ""
 var sub := ""
 var tint := Kit.INK
+var lit := Kit.ORANGE                       # its colour under the finger; another one on a page that is orange itself (CR-195)
 var fsize := 26
 var on := false
 var left := false
@@ -26,7 +27,7 @@ func _process(dt: float) -> void:
 func _draw() -> void:
 	var r := Rect2(Vector2.ZERO, size); var hot := has_focus()
 	var c := tint if not on else Kit.TEAL
-	Kit.panel(self, Rect2(r.position + Vector2(5, 5), r.size), Color(0, 0, 0, 0.28)); Kit.panel(self, r, Color(c.lerp(Kit.ORANGE, 1.0 if hot else 0.0), 0.94 if not disabled else 0.45))
+	Kit.panel(self, Rect2(r.position + Vector2(5, 5), r.size), Color(0, 0, 0, 0.28)); Kit.panel(self, r, Color(c.lerp(lit, 1.0 if hot else 0.0), 0.94 if not disabled else 0.45))
 	if place != "": PlaceCard.picture(self, Rect2(0, 0, plate() + size.y * 0.22, size.y), place, 1.0 if not disabled else 0.4, 0.22); seen = true
 	elif faced(): seen = portrait(self, Rect2(0, 0, plate(), size.y), face, them, 1.0 if not disabled else 0.45)
 	if hot: Kit.frame(self, r, Kit.MIST, 3.0)
