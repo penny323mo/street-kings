@@ -53,6 +53,7 @@ part fbstyles  "$G" --headless --path game -s ../tests/fb_moments.gd -- styles
 part ultsound  "$G" --headless --path game -s ../tests/ult_sound.gd
 part bbtips    "$G" --headless --path game -s ../tests/bb_tips.gd
 part fbtips    "$G" --headless --path game -s ../tests/fb_tips.gd
+part fbnow     "$G" --headless --path game -s ../tests/fb_now.gd
 part fbcalled  "$G" --headless --path game -s ../tests/fb_called.gd
 part fbladder  "$G" --headless --path game -s ../tests/fb_ladder.gd
 part fbflow    "$G" --headless --path game -s ../tests/fb_flow.gd

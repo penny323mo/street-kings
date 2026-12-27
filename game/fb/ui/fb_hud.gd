@@ -15,6 +15,8 @@ var tips: FbTips = null                     # CR-097
 var device := "touch"
 var lesson := Rect2()                       # where it was drawn last, for tests
 var strip := Rect2()                        # the same of the long line at the start
+var said := {}                              # what is said about a signature move that runs (CR-127): {k: key, who, t: s it still stays}
+const STAY := 0.35                           # s: a pass from man to man does not take it away and bring it back
 var target := 5
 var fps_on := false
 var show_power := true
@@ -56,6 +58,7 @@ func _on(e: Dictionary) -> void:
 func _process(dt: float) -> void:
 	tip_t += dt; for p: Dictionary in pops: p.t += dt
 	for p: Dictionary in tags: p.t += dt
+	if not said.is_empty(): said.t -= dt
 	tags = tags.filter(func(p: Dictionary) -> bool: return p.t < p.d and not bare)          # when a goal is shown again he stands somewhere else
 	pops = pops.filter(func(p: Dictionary) -> bool: return p.t < p.d); for i in 2: bump[i] = maxf(0.0, bump[i] - dt * 2.0)
 	queue_redraw()
@@ -69,17 +72,28 @@ func _draw() -> void:
 	Kit.flush(self); Kit.hold(); _tags(); _pops(); Kit.flush(self)
 	if bare: return
 	var s := Kit.safe(self); var r := pause_rect(); Kit.panel(self, r, Color(Kit.INK, 0.75)); for k in 2: Ink.box(self, Rect2(r.get_center() + Vector2(-9 + k * 11, -9), Vector2(6, 18)), Kit.MIST)
-	if fps_on: Hud.speed(self, s.position + Vector2(64, 22 if tips == null or tips.now.is_empty() else 74))          # the work in a picture too: what a player reads out there says where a slow picture comes from
-	strip = Rect2()
+	if fps_on: Hud.speed(self, s.position + Vector2(64, 22 if said.is_empty() and (tips == null or tips.now.is_empty()) else 74))          # the work in a picture too: what a player reads out there says where a slow picture comes from
+	strip = Rect2(); var now := _now(s)
 	if tip != "" and tip_t < 7.0:
 		var a := clampf(tip_t * 4.0, 0.0, 1.0) * clampf((7.0 - tip_t) * 2.0, 0.0, 1.0); var w := minf(Kit.width(tip, 20) + 60.0, s.size.x); var b := Rect2(size.x / 2 - w / 2, s.position.y + (62 if drill == null else 96), w, 42); strip = b
 		Kit.panel(self, b, Color(Kit.INK, 0.86 * a), 0.18); Kit.panel(self, Rect2(b.position, Vector2(12, 42)), Color(Kit.GOLD, a), 0.18); Kit.text(self, tip, b.get_center() + Vector2(4, 0), 20, Color(Kit.MIST, a), null, 1, 0, Kit.INK, w - 44.0)
-	elif tips != null and not tips.now.is_empty(): _lesson(s)
-	else: lesson = Rect2()
+	elif not now and tips != null and not tips.now.is_empty(): _lesson(s)
+	elif not now: lesson = Rect2()
 ## One thing to try, with the picture of its button. Done: it says so and goes. Beside the scoreboard and no lower (CR-109): the camera keeps the men below that line.
 func _lesson(s: Rect2) -> void:
-	var say := FbTips.words(tips.now.id, device); var from := pause_rect().end.x + 8.0; var room := size.x / 2 - 268.0 - 4.0 - from; var ls := Tips.lines(say, room - 104.0)
-	lesson = Rect2(from, s.position.y + 1.0, minf(room, Tips.wide(say) if ls.size() == 1 else ls.reduce(func(a: float, l: String) -> float: return maxf(a, Kit.width(l, 17)), 0.0) + 104.0), 48); tips.plate(self, lesson, say, true)
+	var say := FbTips.words(tips.now.id, device); lesson = _place(s, say); tips.plate(self, lesson, say, true)
+func _place(s: Rect2, say: String) -> Rect2:
+	var from := pause_rect().end.x + 8.0; var room := size.x / 2 - 268.0 - 4.0 - from; var ls := Tips.lines(say, room - 104.0)
+	return Rect2(from, s.position.y + 1.0, minf(room, Tips.wide(say) if ls.size() == 1 else ls.reduce(func(a: float, l: String) -> float: return maxf(a, Kit.width(l, 17)), 0.0) + 104.0), 48)
+## A signature move runs: what to do with it, or how one defends against it (CR-127). In the place of the lessons, and every time.
+func _now(s: Rect2) -> bool:
+	if run.human < 0: return false
+	var m := run.sim; var me := m.players[run.human]; var k := FbNow.mine(m, me, run.ai.only_passes); var o: FbPlayer = me if k != "" else FbNow.foe(m, me)
+	if o != null: said = {"k": k if k != "" else o.data.fb.ult, "who": o, "t": STAY}
+	elif not said.is_empty() and (said.t <= 0.0 or said.who.ult <= 0 or not m.live() or said.who.team != me.team and m.passing.is_empty() and FbInput.role(m, me.id) != "def"): said = {}          # the last: he has lost the ball, the button of the line is not on the glass any more
+	if said.is_empty(): return false
+	o = said.who; var them := o.team != me.team; var say := FbNow.against(said.k, Roster.title(o.data.id), device) if them else FbNow.words(said.k, device)
+	lesson = _place(s, say); FbNow.plate(self, lesson, say, said.k, o, them); return true
 ## The panel of an exercise: its name, what one has, the time of this try, and a mark for each try.
 func _exercise() -> void:
 	var c := size.x / 2; var y := Kit.safe(self).position.y; var n: int = drill.k.tries; var t := ceili(maxf(drill.left, 0.0) / 60.0); var rush := t <= 3
