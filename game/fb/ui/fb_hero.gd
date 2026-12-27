@@ -13,7 +13,7 @@ func _play(i: String) -> void:
 	game.human_input = func(it: FbIntent) -> void:
 		var n := game.sim.tick % 230; var q: FbPlayer = game.sim.players[0]
 		if q.pos.length() > 3.0 and q.act == FbPlayer.Act.NONE: it.move = -q.pos.normalized() * 0.35          # his tricks take him along; he comes back on his own
-		elif n == 130 and game.sim.owner == 0: it.skill = TRICKS[turn % TRICKS.size()]; it.move = Vector2.from_angle(PI * 0.5 - q.face) * 0.2; turn += 1
+		elif (n == 130 or asked) and game.sim.owner == 0 and q.act == FbPlayer.Act.NONE: asked = false; it.skill = TRICKS[turn % TRICKS.size()]; it.move = Vector2.from_angle(PI * 0.5 - q.face) * 0.2; turn += 1
 func _process(dt: float) -> void:
 	if model == null or game == null: return
 	t += dt; left_over = minf(left_over + dt * 60.0, 4.0)

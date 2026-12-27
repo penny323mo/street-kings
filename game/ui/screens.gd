@@ -27,10 +27,14 @@ func _process(dt: float) -> void: toast_l.t += dt; title_t += dt; top.queue_redr
 func go(n: String, c: Variant = null) -> void:
 	if box: box.queue_free(); box = null
 	if n != current and toast_l.t > 0.1 and toast_l.len <= 3.2: toast_l.t = toast_l.len          # said about the page before
+	var seen := char_view.yaw if n == current and is_instance_valid(char_view) and not char_view is HeroView else NAN          # the same page again, after a choice: he still shows the side one was looking at
 	current = n; ctx = c; first = null; char_view = null; visible = true; queue_redraw()
 	if n == "none": return
 	size = get_viewport_rect().size; box = Control.new(); box.mouse_filter = MOUSE_FILTER_IGNORE; add_child(box); box.size = size
 	call("_s_" + n)
+	if char_view and not char_view is HeroView:          # he turns with the finger (CR-148)
+		if not is_nan(seen): char_view.yaw = seen
+		var pad := HeroPad.over(char_view, true, Rect2(char_view.position, char_view.size)); box.add_child(pad); box.move_child(pad, char_view.get_index() + 1)
 	if first: first.call_deferred("grab_focus")
 func _pitch() -> String: return "areia"          # where football is played (FbScreens knows)
 func back() -> void:
