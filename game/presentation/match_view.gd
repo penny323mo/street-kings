@@ -115,13 +115,12 @@ func setup(r: MatchRunner) -> void:
 	_close_up(); _warm(); auto.chars = chars; add_child(auto); auto.extras.call_deferred()
 	run.happened.connect(_event)
 
-## The ball is found at a glance (CR-087 FS-04): a dark line and a pale one round it, on any floor; a little bigger from far away; and a disc in its colour where a body hides it.
-const BALL_GROW := 1.22; const BALL_FROM_TO := Vector2(5.5, 10.0)
+## The ball has its true size from everywhere (CR-145; it was drawn up to 1.22 times as big with a pale line outside, and looked bigger than a head). It is found by its colour, a dark line like that of the people, and a disc where a body hides it.
 func _ball_look() -> void:
-	var m := ShaderMaterial.new(); m.shader = preload("res://shaders/ball.gdshader"); var dark := ShaderMaterial.new(); dark.shader = preload("res://fb/view/fb_ball_line.gdshader"); var pale := dark.duplicate() as ShaderMaterial
-	m.next_pass = dark; dark.next_pass = pale; pale.set_shader_parameter("col", Color("fff3d6")); pale.set_shader_parameter("wide", 2.3); ball.material_override = m
+	var m := ShaderMaterial.new(); m.shader = preload("res://shaders/ball.gdshader"); var dark := ShaderMaterial.new(); dark.shader = preload("res://fb/view/fb_ball_line.gdshader")
+	m.next_pass = dark; ball.material_override = m
 	var t := ShaderMaterial.new(); t.shader = preload("res://fb/view/fb_ball_through.gdshader"); t.render_priority = 2; t.set_shader_parameter("gap", 0.22); var q := QuadMesh.new(); q.size = Vector2(0.5, 0.5); ball_through.mesh = q; ball_through.material_override = t; ball_through.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; ball.add_child(ball_through)
-	for x: ShaderMaterial in [m, dark, pale, t]: x.set_shader_parameter("grow", BALL_GROW); x.set_shader_parameter("from_to", BALL_FROM_TO); x.set_shader_parameter("radius", Court.R)
+	t.set_shader_parameter("from_to", Vector2(5.5, 10.0)); t.set_shader_parameter("radius", Court.R)          # not in close pictures
 	t.set_shader_parameter("edge", Color("fff3d6")); t.set_shader_parameter("inside", 0.80); t.set_shader_parameter("fill", Color("db4d12").lightened(0.12))
 ## Can anything stand between the camera and the ball? Only then the disc is drawn at all.
 func _behind(b: Vector3) -> bool:
