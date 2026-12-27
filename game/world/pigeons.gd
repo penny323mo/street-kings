@@ -4,11 +4,14 @@ extends MultiMeshInstance3D
 const N := 11
 const SHY := 1.7                          # m; whoever runs frightens them from further off
 const HIGH := 5.2
+const FACE := 2.65                       # m round the camera that no bird flies into: 26 cm of pigeon would fill an eighth of the picture
+const GIVE := 3.2                         # from here on it begins to give way
 var spots: Array = []                      # [x, z] where the flock likes to be, open ground
 var at := 0                                # which of them it is on now
 var birds: Array = []                      # {p, yaw, to, wait, peck, t (time in the air, < 0 on the ground), len, a, b, side, beat, high}
 var rng := RandomNumberGenerator.new()
 var took_off := 0                          # how often, for the tests
+var eye := Vector3.INF                     # where the camera is; INF: nobody looks
 func build(spots_: Array, street: Street, lit: Color, shade: Color) -> Pigeons:
 	spots = spots_; rng.seed = 3; multimesh = MultiMesh.new(); multimesh.transform_format = MultiMesh.TRANSFORM_3D; multimesh.use_custom_data = true; multimesh.use_colors = true; multimesh.mesh = _bird(); multimesh.instance_count = N; cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; custom_aabb = AABB(Vector3(-20, 0, 12), Vector3(40, 9, 30))
 	var m := ShaderMaterial.new(); m.shader = load("res://world/shaders/pigeon.gdshader"); m.set_shader_parameter("lit", lit); m.set_shader_parameter("shade", shade); material_override = m
@@ -27,13 +30,13 @@ func step(dt: float, who: Vector2, v: float, street: Street) -> bool:
 			took_off += 1; var best := -1.0; var next := at
 			for i in spots.size(): var far := Vector2(spots[i][0], spots[i][1]).distance_to(who) + rng.randf() * 4.0; if i != at and far > best: best = far; next = i
 			at = next
-			for b: Dictionary in birds: var q := _seat(street); b.a = b.p; b.b = Vector3(q.x, 0, q.y); b.t = 0.0; b.late = 0.04 * Vector2(b.p.x, b.p.z).distance_to(who) + rng.randf() * 0.22; b.len = 2.3 + b.a.distance_to(b.b) / 7.5 + rng.randf() * 0.7; b.side = rng.randf_range(1.0, 3.6) * (1.0 if (b.b - b.a).cross(Vector3.UP).dot(Vector3(who.x, 0, who.y) - b.a) < 0.0 else -1.0); b.high = HIGH * rng.randf_range(0.65, 1.0); b.peck = 0.0
+			for b: Dictionary in birds: var q := _seat(street); b.a = b.p; b.b = Vector3(q.x, 0, q.y); b.t = 0.0; b.late = 0.04 * Vector2(b.p.x, b.p.z).distance_to(who) + rng.randf() * 0.22; b.len = 2.3 + b.a.distance_to(b.b) / 7.5 + rng.randf() * 0.7; b.peck = 0.0; _choose(b, 1.0 if (b.b - b.a).cross(Vector3.UP).dot(Vector3(who.x, 0, who.y) - b.a) < 0.0 else -1.0)
 	for i in N:
 		var b: Dictionary = birds[i]; var fly := 0.0; var tilt := 0.0
 		if b.t >= 0.0:
 			b.late = maxf(b.late - dt, 0.0)
 			if b.late <= 0.0: b.t += dt
-			var s: float = clampf(b.t / b.len, 0.0, 1.0); var p := _way(b, s); var d := _way(b, minf(s + 0.02, 1.0)) - _way(b, maxf(s - 0.02, 0.0)); b.p = p; fly = smoothstep(0.0, 0.05, s) * (1.0 - smoothstep(0.95, 1.0, s)); var glide := smoothstep(0.55, 0.75, s) * (1.0 - smoothstep(0.86, 0.94, s)); b.beat = fposmod(b.beat + dt * lerpf(9.5, 2.0, glide), 1.0)
+			var s: float = clampf(b.t / b.len, 0.0, 1.0); var p := _past(_way(b, s), smoothstep(0.0, 0.05, s) * (1.0 - smoothstep(0.95, 1.0, s))); var d := _way(b, minf(s + 0.02, 1.0)) - _way(b, maxf(s - 0.02, 0.0)); b.p = p; fly = smoothstep(0.0, 0.05, s) * (1.0 - smoothstep(0.95, 1.0, s)); var glide := smoothstep(0.55, 0.75, s) * (1.0 - smoothstep(0.86, 0.94, s)); b.beat = fposmod(b.beat + dt * lerpf(9.5, 2.0, glide), 1.0)
 			if Vector2(d.x, d.z).length() > 0.001: b.yaw = lerp_angle(b.yaw, atan2(d.x, d.z), 1.0 - exp(-dt * 9.0))
 			tilt = clampf(-d.y / maxf(d.length(), 0.001), -0.7, 0.5) * fly
 			if s >= 1.0: b.t = -1.0; b.to = Vector2(b.p.x, b.p.z); b.wait = rng.randf() * 1.5
@@ -44,6 +47,22 @@ func step(dt: float, who: Vector2, v: float, street: Street) -> bool:
 			if b.wait < 0.0: b.to = _seat(street); b.wait = rng.randf_range(1.6, 4.5)
 		multimesh.set_instance_transform(i, Transform3D(Basis(Vector3.UP, b.yaw) * Basis(Vector3.RIGHT, tilt), b.p)); multimesh.set_instance_color(i, Color.WHITE); multimesh.set_instance_custom_data(i, Color(fly, b.beat, b.peck, b.white))
 	return up
+## Which way round and how high: away from him, and of a few such ways one that does not lead past the camera.
+func _choose(b: Dictionary, away: float) -> void:
+	var best := -1.0; var side := away; var high := HIGH
+	for k in 6:
+		b.side = rng.randf_range(1.0, 3.6) * (away if k < 4 else -away); b.high = HIGH * rng.randf_range(0.65, 1.0); if eye == Vector3.INF: return
+		var near := INF; for i in 16: near = minf(near, _way(b, (i + 1) / 17.0).distance_to(eye))
+		if near > best: best = near; side = b.side; high = b.high
+		if near > GIVE + 0.5: return
+	b.side = side; b.high = high
+## The camera runs behind him and may still come close: then the way bends round it, softly from GIVE on, and never into the ground.
+func _past(p: Vector3, much: float) -> Vector3:
+	if eye == Vector3.INF: return p
+	var o := p - eye; var r := o.length(); if r >= GIVE: return p
+	var to := lerpf(FACE, GIVE, r / GIVE); var q := eye + (o / r if r > 0.01 else Vector3.UP) * to
+	if q.y < 0.1: var f := Vector3(o.x, 0, o.z); q = Vector3(eye.x, 0.1, eye.z) + (f.normalized() if f.length() > 0.01 else Vector3.RIGHT) * sqrt(maxf(to * to - (eye.y - 0.1) * (eye.y - 0.1), 0.0))
+	return p.lerp(q, much)
 static func _way(b: Dictionary, s: float) -> Vector3:
 	var e := s * s * (3.0 - 2.0 * s); var a: Vector3 = b.a; var z: Vector3 = b.b; var d := z - a; var r := Vector3(-d.z, 0, d.x).normalized(); return a.lerp(z, e) + Vector3(0, float(b.high) * pow(sin(PI * pow(s, 0.72)), 0.9), 0) + r * float(b.side) * sin(PI * s)
 ## About 26 cm from beak to tail, looking along +z.

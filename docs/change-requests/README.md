@@ -147,4 +147,5 @@ R1 原文保存在 commit `736e7ed`。以下同樣全部 **PROPOSED**。
 | CR-130 | [入球一刻，一眼看出是誰](CR-130-WHO-DID-IT.md)（狀態：已上線，1.1.0-alpha.31） | 比賽畫面，兩種運動 | 只把名字放大：仍要讀完才知道是哪一邊 | 無 | `tests/who_did_it.gd` |
 | CR-129 | [打完再看一次最好的幾球](CR-129-THE-BEST-PLAYS-AGAIN.md)（狀態：已上線，1.1.0-alpha.31） | 賽後頁、重播，兩種運動 | 足球重新計算整場再播：要另外保存每一格的操作，畫面亦未必與當時相同 | 無 | `tests/fb_reel.gd`、`tests/clip_plate.gd` |
 | CR-123 | [足球：球在遠邊線時，看得清自己的人](CR-123-CAMERA-AT-THE-FAR-LINE.md)（狀態：已上線，1.1.0-alpha.31） | 足球鏡頭 | 只行近：站在後面的人會沒有了腳，球在按鈕後面 | 遠邊線時少看到一些離球遠的人 | `tests/fb_cam.gd` |
+| CR-124 | [路環：落車之後可以行入村](CR-124-COLOANE-ON-FOOT.md)（狀態：已造，等候合併和字型） | 自由模式多一個地點 | 只留比賽：地圖上的村永遠只是背景 | 新素材不多於 300 KB | `world_grounds.gd coloane` |
 | CR-127 | [足球：開了大招，就說現在做甚麼；對手開了，就說怎樣防](CR-127-FOOTBALL-WHAT-THE-MOVE-IS-GOOD-FOR.md)（狀態：已上線，1.1.0-alpha.32） | 足球比賽畫面、按鈕的亮燈 | 寫在角色頁：比賽中看不到 | 無；規則不變 | `tests/fb_now.gd` |

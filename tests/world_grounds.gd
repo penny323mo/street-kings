@@ -88,12 +88,12 @@ func _table() -> void:
 var covered := 0                           # pictures in which he would be hidden if nothing gave way
 func _walk() -> void:
 	var row := 0; var longest := 0; var there := ""
-	await make(Journey.fresh("lok")); var eye := Cover.Sight.new(Cover.faces(e)); var p := e.me(); var st := e.street; var n := 0; var in_wall := 0; var out := 0; var blind := 0; var inside := 0; var close_ := 0; var stuck := 0; var leap := 0.0; var cam_leap := 0.0; var worst := ""; var jump := ""; var wall := Vector2.ZERO; var A: Array = st.plan.area; var F := flood(p.pos, false).keys(); var low := 0
+	await make(Journey.fresh("lok")); var eye := Cover.Sight.new(Cover.faces(e)); var p := e.me(); var st := e.street; var n := 0; var in_wall := 0; var out := 0; var blind := 0; var inside := 0; var close_ := 0; var stuck := 0; var leap := 0.0; var cam_leap := 0.0; var worst := ""; var jump := ""; var wall := Vector2.ZERO; var edge_ := Vector2.ZERO; var A: Array = st.plan.area; var F := flood(p.pos, false).keys(); var low := 0
 	for part in 40:
 		if part % 4 == 0: var s: Vector2 = Vector2(F[rng.randi() % F.size()]) * STEP; e._stand(s, 0.0, rng.randf() * TAU)
 		var v := Vector2.from_angle(rng.randf() * TAU) * float([0.5, 1.0, 1.5][part % 3]); e.view.turn(Vector2(rng.randf_range(-1.5, 1.5), rng.randf_range(-0.2, 0.2))); var cp := Vector3.INF
 		for i in 130:
-			var was := p.pos; go(DT, v); n += 1; leap = maxf(leap, was.distance_to(p.pos)); out += int(not e._inside(p.pos))
+			var was := p.pos; go(DT, v); n += 1; leap = maxf(leap, was.distance_to(p.pos)); out += int(not e._inside(p.pos)); if not e._inside(p.pos): edge_ = p.pos
 			if not st.push(p.pos, Explore.BODY - 0.012).is_equal_approx(p.pos): in_wall += 1; wall = p.pos
 			var c := e.view.cam.position; var o := e.view.chars[0].position + Vector3(0, 1.42, 0); if st.sight(o, c, 0.05) < 0.999: blind += 1; worst = "%s from %s" % [c, o]
 			for q: Array in st.box: if q[6] and c.x > q[0] and c.x < q[2] and c.z > q[1] and c.z < q[3] and c.y < q[5]: inside += 1; worst = "in %s" % [q]
@@ -109,7 +109,7 @@ func _walk() -> void:
 	ok(longest <= HIDDEN, "he is hidden for %d pictures at a stretch, at %s" % [longest, there])
 	var was_ := e.peep; e.queue_free(); await frames(2); e = null; ok(was_.mats.size() > 1 and range(was_.mats.size()).all(func(i: int) -> bool: return was_.mats[i].shader == was_.plain[i] and was_.plain[i].resource_path != ""), "a match would get the shaders of the walk")
 	ok(Keep.shaders.size() + Keep.plain.size() < 80 and Keep.plain.values().all(func(v: BaseMaterial3D) -> bool: return v.albedo_texture == null), "%d shaders are kept for the next place, or one with its picture" % (Keep.shaders.size() + Keep.plain.size()))
-	ok(in_wall == 0 and out == 0, "in %d ticks %d times in a wall (%s), %d times outside" % [n, in_wall, wall, out]); ok(leap < 0.16, "he jumped %.2f m in a tick" % leap); ok(stuck == 0, "%d of 40 places hold him fast %s" % [stuck, worst]); ok(blind == 0 and inside == 0 and low == 0, "the camera: %d times behind a wall, %d in something, %d in the ground, of %d; %s" % [blind, inside, low, n, worst]); ok(close_ == 0, "%d frames with the camera nearer than 1.6 m" % close_); ok(cam_leap < 0.9, "the camera jumps %.2f m in a frame %s" % [cam_leap, jump])
+	ok(in_wall == 0 and out == 0, "in %d ticks %d times in a wall (%s), %d times outside (%s)" % [n, in_wall, wall, out, edge_]); ok(leap < 0.16, "he jumped %.2f m in a tick" % leap); ok(stuck == 0, "%d of 40 places hold him fast %s" % [stuck, worst]); ok(blind == 0 and inside == 0 and low == 0, "the camera: %d times behind a wall, %d in something, %d in the ground, of %d; %s" % [blind, inside, low, n, worst]); ok(close_ == 0, "%d frames with the camera nearer than 1.6 m" % close_); ok(cam_leap < 0.9, "the camera jumps %.2f m in a frame %s" % [cam_leap, jump])
 const AGAIN := {"areia": [6, 9], "saivan": [5], "taipa": [1571]}          # ways on which the camera once jumped along the end of a wall and went through a pier (CR-073), and round the corner of a house (CR-090)
 func _again() -> void: for s: int in AGAIN.get(where, []): rng.seed = s; seed(s); await _walk()
 ## The three and the king: the same matches as on the map, and back on the spot after it.
@@ -214,6 +214,21 @@ func _square() -> void:
 	ok(b.took_off == 0, "the pigeons fly from somebody who stands far off"); ok(b.step(DT, at, 5.0, e.street), "they do not mind somebody who runs among them")
 	for i in 60 * 8: b.step(DT, at, 0.0, e.street); for q: Dictionary in b.birds: top = maxf(top, q.p.y); if not b.custom_aabb.has_point(q.p + Vector3(0, 0.01, 0)): top = 99.0
 	ok(top > 2.0 and top < 8.0, "they fly %.1f m high" % top); ok(not b.flying(), "they never come down"); for q: Dictionary in b.birds: ok(absf(q.p.y) < 0.01 and e.street.free_at(Vector2(q.p.x, q.p.z), 0.05), "a pigeon sits in a wall or in the air: %s" % q.p)
+	# he runs into them from every side, the camera behind him: none of them flies into its face, and none jumps to get out of its way
+	var near := INF; var leap := 0.0; var ran := 0; var where_ := ""
+	for i in 8:
+		var y := TAU * i / 8.0; var d := Vector2(sin(y), cos(y)); var c := Vector2(b.spots[b.at][0], b.spots[b.at][1]); var from := c - d * 6.0
+		if not e.street.free_at(from, 0.5) or not e._inside(from): continue
+		e._stand(from, y, y); go(0.2); var n := b.took_off; var was := []
+		for k in 200:
+			go(DT, Vector2(0, -1) if k < 110 else Vector2.ZERO); var l := e.view.cam.position
+			for j in b.birds.size():
+				var q: Dictionary = b.birds[j]; if q.t < 0.0 or q.t / q.len < 0.05 or q.t / q.len > 0.95: continue
+				if q.p.distance_to(l) < near: near = q.p.distance_to(l); where_ = "%s, camera %s" % [q.p, l]
+				if was.size() > j: leap = maxf(leap, (was[j] as Vector3).distance_to(q.p))
+			was = b.birds.map(func(q: Dictionary) -> Vector3: return q.p)
+		ran += int(b.took_off > n); for k in 60 * 9: b.step(DT, Vector2(999, 999), 0.0, e.street)
+	ok(ran >= 3, "he ran into the flock %d times" % ran); ok(near > 2.5, "a pigeon flies %.2f m before the camera: %s" % [near, where_]); ok(leap < 0.5, "a pigeon jumps %.2f m in a picture" % leap)
 ## The young trees beside the way (CR-090, LIVE-04): where the table has one it stands, in one order for all of them, and nothing of the flat-sided one of the match is left in its crown.
 ## Who of the crowd of the match is somewhere else while nobody plays (CR-090, LIVE-06): he is drawn where the table says, with his feet on the floor, once, and nobody walks through him.
 func _guests() -> void:
