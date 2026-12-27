@@ -16,13 +16,19 @@ func _ending(r: Dictionary, word: String, why: String, table: Callable, best: St
 		l.modulate.a = 0.0; var tw := l.create_tween(); tw.tween_interval(0.35 + i * 0.22); tw.tween_property(l, "modulate:a", 1.0, 0.16)
 	var goal: Dictionary = r.get("goal", {}); var card := 164.0 if not goal.is_empty() else 0.0; var ph := 128.0
 	if best != "":
-		var ch := a.size.y - ph - card - 24.0; char_view = CharView.new(Vector2(rw, ch * 1.45)); char_view.football = foot; var win := Control.new(); win.clip_contents = true; win.mouse_filter = MOUSE_FILTER_IGNORE; add(win, Vector2(rx, a.position.y + 30)); win.size = Vector2(rw, ch - 20.0); win.add_child(char_view); char_view.size = Vector2(rw, ch * 1.45); char_view.show_char(r.ids[int(r.mvp)], true)
+		var ch := a.size.y - ph - card - 24.0; _the_best(r, Rect2(rx, a.position.y + 30, rw, ch - 20.0), foot)
 		var bw := minf(Kit.width(best, 22) + 40.0, rw); var b := Control.new(); b.mouse_filter = MOUSE_FILTER_IGNORE; add(b, Vector2(rx + (rw - bw) / 2.0, a.position.y)); b.draw.connect(func() -> void: Kit.panel(b, Rect2(0, 0, bw, 34), Color(Kit.INK, 0.9)); Kit.text(b, best, Vector2(bw / 2.0, 17), 22, Kit.GOLD, null, 1, 0, Kit.INK, bw - 26.0))
 	if card > 0.0:
 		var g: Dictionary = goal.get("then", goal); var c := GoalCard.of(goal, func() -> void: main.sound.play("ui_ok", 0.6); main.to_menu(); _follow(g), Vector2(rw, card)); add(c, Vector2(rx, a.end.y - ph - card - 16.0)); c.size = Vector2(rw, card)
 	var p := _icon(play[0], play[1], Vector2(rx, a.end.y - ph - 4.0), play[2], Vector2(rw, ph), play[3] if play.size() > 3 else "", "", SPORT["football" if foot else "basketball"]); p.big = true; p.fsize = 46; first = p
 	var sx := x
 	for s: Array in small: var sw: float = s[3] if s.size() > 3 else 128.0; var b := _icon(s[0], s[1], Vector2(sx, a.end.y - 64.0), s[2], Vector2(sw, 60)); b.fsize = 18; sx += sw + 6.0
+
+## The best of the match, from the hips up (CR-134). He has his arms in the air only if his side has won, and one of the others has no colour here either.
+func _the_best(r: Dictionary, at: Rect2, foot: bool) -> void:
+	var m := int(r.mvp); var them: bool = r.teams[m] != 0; var sz := Vector2(at.size.x, at.size.y * 1.45 + 29.0); char_view = CharView.new(sz); char_view.football = foot
+	var win := Control.new(); win.clip_contents = true; win.mouse_filter = MOUSE_FILTER_IGNORE; add(win, at.position); win.size = at.size; win.add_child(char_view); char_view.size = sz; char_view.show_char(r.ids[m], r.won != them)
+	if them: char_view.model.dress(1); char_view.model.grey(true)
 
 func _s_results() -> void:
 	var r: Dictionary = ctx; var c: Dictionary = r.cfg; var home := ["home", Tx.s("main_menu"), main.to_menu]; var small := [home]

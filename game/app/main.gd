@@ -142,7 +142,7 @@ func start_match(c: Dictionary) -> void:
 
 func _football(c: Dictionary) -> void:
 	_clear(); hud.visible = false; touch.visible = false; world = Node3D.new(); world.process_mode = PROCESS_MODE_PAUSABLE; add_child(world); move_child(world, 0)
-	fb = FbMatch.new(); world.add_child(fb); fb.setup(c, sound); fb.pause_pressed.connect(pause); fb.over.connect(func(res: Dictionary) -> void: screens.go("fb_results", res)); sound.play_music("game"); sound.ambience(true); screens.go("none")
+	fb = FbMatch.new(); world.add_child(fb); fb.setup(c, sound); fb.pause_pressed.connect(pause); fb.over.connect(func(res: Dictionary) -> void: screens.go("fb_results", res)); sound.play_music("football"); sound.ambience(true); screens.go("none")
 	_face(c, fb.hud.names, FbStage.title(c.get("pitch", "areia"), "en" if Tx.en() else "zh"), FbText.s("first", [fb.hud.target]))
 
 ## Who against whom, for two seconds (CR-091). The match stands still behind it.
@@ -162,7 +162,7 @@ static func team_names(c: Dictionary) -> Array:
 func _on(e: Dictionary) -> void:
 	if tips != null: tips.heard(e)
 	stage.event(e); if stage.beat > 0.75 and e.type in ["BASKET", "BLOCK", "ANKLES", "GAME_OVER"]: view.fx.flashes(stage.spots, 12)
-	if e.type == "GAME_OVER" and not demo: over_t = 0.0
+	if e.type == "GAME_OVER" and not demo: over_t = 0.0; sound.ending(run.sim.winner == 0)
 	elif e.type == "SHOOTOUT" and not demo: over_t = 1.0          # nothing to look at but the number
 	if not demo and Replay.decisive(e, run.sim): slow_t = 0.9; Engine.time_scale = 0.35; view.orbit_in = 0.4
 
