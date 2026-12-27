@@ -181,8 +181,8 @@ R1 原文保存在 commit `736e7ed`。以下同樣全部 **PROPOSED**。
 | CR-168 | [一對一是兩個人面對面](CR-168-FACE-TO-FACE.md)（狀態：已上線，1.1.0-alpha.54） | 足球「一對一」的揀人頁 | 規則、難度、能力數字、電腦打法 | 無 | `tests/pages.gd` |
 | CR-169 | [約戰頁見到對手三個人企在自己的場](CR-169-THE-POSTER.md)（狀態：已上線，1.1.0-alpha.54） | 足球「約戰」頁 | 陣容、規則、難度、星星、開放條件 | 無 | `tests/pages.gd`、`tests/fb_called.gd` |
 | CR-170 | [貼身時，字不遮住另一個人](CR-170-WORDS-OFF-THE-OTHER-MAN.md)（狀態：已上線，1.1.0-alpha.54） | 足球比賽中人旁邊彈出的字 | 字的內容、出現的時間 | 無 | `tests/fb_words.gd` CR-086 |
-| CR-171 | [五個籃球直接揀](CR-171-FIVE-BALLS.md)（狀態：進行中） | 籃球「角色」頁的籃球外觀 | 解鎖條件、波的大小和物理 | 無 | `tests/pages.gd` |
-| CR-172 | [挑戰頁寫明自己差幾多](CR-172-HOW-NEAR.md)（狀態：進行中） | 籃球和足球的「挑戰」頁、存檔多一欄 | 挑戰的條件和獎勵 | 舊存檔照用 | `tests/pages.gd`、`tests/app_defects.gd`、`tests/fb_career.gd` |
-| CR-173 | [足球快速比賽：一行人，大球場相](CR-173-ONE-ROW.md)（狀態：進行中） | 足球「快速比賽」頁的版面 | 選項和規則 | 無 | `tests/pages.gd`、`tests/settings.gd` |
+| CR-171 | [五個籃球直接揀](CR-171-FIVE-BALLS.md)（狀態：已上線，1.1.0-alpha.55） | 籃球「角色」頁的籃球外觀 | 解鎖條件、波的大小和物理 | 無 | `tests/pages.gd` |
+| CR-172 | [挑戰頁寫明自己差幾多](CR-172-HOW-NEAR.md)（狀態：已上線，1.1.0-alpha.55） | 籃球和足球的「挑戰」頁、存檔多一欄 | 挑戰的條件和獎勵 | 舊存檔照用 | `tests/pages.gd`、`tests/app_defects.gd`、`tests/fb_career.gd` |
+| CR-173 | [足球快速比賽：一行人，大球場相](CR-173-ONE-ROW.md)（狀態：已上線，1.1.0-alpha.55） | 足球「快速比賽」頁的版面 | 選項和規則 | 無 | `tests/pages.gd`、`tests/settings.gd` |
 | CR-174 | [比分牌的字在手機上看得清](CR-174-READ-THE-BOARD.md)（狀態：進行中） | 兩種運動的比分牌 | 比分牌的大小和位置、規則 | 無 | `tests/dial.gd` D6 |
 | CR-175 | [七頁用盡整頁闊度](CR-175-WHOLE-WIDTH.md)（狀態：進行中） | 角色、足球能力、技巧訓練、技能、造型、慶祝動作、澳門街場 | 數值、訓練內容、獎勵 | 無 | `tests/pages.gd`、`tests/abilities.gd`、`tests/fb_drill.gd` |

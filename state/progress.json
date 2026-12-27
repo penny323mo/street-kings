@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-28 02:49 UTC+8",
+ "updated": "2026-12-28 03:09 UTC+8",
  "phase": 7,
  "first_commit": "2026-12-22T07:13:01+08:00",
  "requirements": {
@@ -17,11 +17,11 @@
  "built_awaiting_people_or_device": 24,
  "partly_met": 22,
  "open": 1,
- "task": "alpha.54 已上線（一對一面對面，約戰大海報）",
+ "task": "alpha.55 已上線（揀波、挑戰進度、足球快速比賽頁）",
  "next": "繼續試玩和看畫面，揀下一個要改善的細節",
  "blockers": "iPhone 真機；Xcode；真人測試",
- "reported": "2026-12-28 02:49",
- "next_report": "2026-12-28 03:19",
- "build": "v1.1.0-alpha.54",
- "commit": "3cb74f0"
+ "reported": "2026-12-28 03:09",
+ "next_report": "2026-12-28 03:39",
+ "build": "v1.1.0-alpha.55",
+ "commit": "bd2108f"
 }
