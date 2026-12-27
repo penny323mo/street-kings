@@ -61,6 +61,7 @@ func _match() -> void:
 	for k: String in ["shoot", "pass", "skill"]:
 		var x: String = FbArts.ALL.keys().filter(func(q: String) -> bool: return FbArts.ALL[q] == k)[0]; f.touch.arts = {k: x}; f.touch._process(0.2); Kit.spy = []; f.touch.queue_redraw(); await frames(2); var drawn := str(Kit.spy); ok(Tx.s("art." + x) in drawn and not FbText.s("b." + k) in drawn, "S5 %s says what it does now" % k, drawn.left(300))
 		f.touch.arts = {}; f.touch._process(0.3); Kit.spy = []; f.touch.queue_redraw(); await frames(2); drawn = str(Kit.spy); ok(FbText.s("b." + k) in drawn and not Tx.s("art." + x) in drawn, "S5 %s is what it was" % k, "%s %s" % [f.touch.look.gold(k), drawn.left(260)])
+	f.touch.mode = "def"; f.touch.arts = {"shoot": "hook"}; f.touch._process(0.2); f.touch.mode = "ball"; f.touch.arts = {}; f.touch._process(0.001); ok(f.touch.look.gold("shoot")[1] == 0.0, "S5 he has won the ball: the button is a shot at once, no longer the skill of before")
 	# keys and a pad: a row in the corner
 	f.touch.visible = false; f.hud.carry = [["cannon", 1.0], ["anchor", 0.4], ["spin", 1.0]]; f.hud.arts = {"shoot": "cannon"}
 	for dev: String in ["keys", "pad"]: f.hud.device = dev; Kit.spy = []; f.hud.queue_redraw(); await frames(2); var drawn := str(Kit.spy); ok(Tx.s("art.cannon") in drawn and not Tx.s("art.spin") in drawn and (dev != "pad" or "X" in drawn), "S5 " + dev, drawn.left(300))
