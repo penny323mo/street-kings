@@ -62,7 +62,7 @@ func _gather() -> void:
 	_still = []; for q: Dictionary in e.scene.locals.values(): if q.node != null and float(q.eye) > 1.25: _still.append(q.p)
 func close() -> void:
 	if not on: return
-	on = false; var p := e.me(); var v := e.view; box.queue_free(); box = null; frame = null; if pose != null: _end(_was.face); v.chars[0].expression(0)
+	on = false; _page += 1; _as_before(); var p := e.me(); var v := e.view; box.queue_free(); box = null; frame = null; if pose != null: _end(_was.face); v.chars[0].expression(0)
 	p.pos = _was.pos; p.was = p.pos; p.vel = Vector2.ZERO; p.face = _was.face; v.yaw = _was.yaw; v.pitch = _was.pitch; v.show_ = INF; v.jump(); e.over.visible = true
 # ---- where the camera stands ----
 ## How far it can go that way: walls, trunks, the edge of the ground, and whatever is as high as the lens. A fence too: the camera of the walk goes through the wire, on a photo it would lie across him.
@@ -194,7 +194,7 @@ func _word() -> String: return Wx.s("photo.whole") if lens == 0 else Tx.s("photo
 func _build() -> void:
 	var z := e.get_viewport().get_visible_rect().size; box = Control.new(); box.size = z; e.ui.add_child(box); var a := Kit.safe(e.over)
 	var hand := Control.new(); hand.size = z; box.add_child(hand); hand.gui_input.connect(func(q: InputEvent) -> void: if q is InputEventScreenDrag or q is InputEventMouseMotion and q.button_mask & MOUSE_BUTTON_MASK_LEFT: drag(q.relative / z.y))
-	var f := PhotoFrame.of([Roster.title(e.who)], Places.title(e.place), []); frame = Finder.new(); frame.mouse_filter = Control.MOUSE_FILTER_IGNORE; frame.names = f.names; frame.place = f.place; frame.day = f.day; frame.tip = Wx.s("photo.hint"); f.free(); frame.size = z; box.add_child(frame)
+	var f := PhotoFrame.of([Roster.title(e.who)], Places.title(e.place), []); frame = Finder.new(); frame.mouse_filter = Control.MOUSE_FILTER_IGNORE; frame.names = f.names; frame.place = f.place; frame.day = f.day; frame.tip = Wx.s("photo.hint"); f.free(); frame.size = z; frame.bare = shooting; box.add_child(frame)
 	frame.key(Rect2(a.position.x + 6.0, z.y * 0.5 - 38.0, 226, 76), "rings", Tx.s("photo.lens"), func() -> void: Wx.ping("ui_ok"); next_lens(), Kit.INK, _word)
 	frame.key(Rect2(a.end.x - 156.0, a.position.y + 8.0, 150, 56), "", Tx.s("back"), func() -> void: Wx.ping("ui_back", 0.6); close())
 	frame.key(Rect2(a.end.x - 236.0, z.y * 0.5 - 60.0, 230, 112), "camera", Tx.s("photo.take"), shoot, Kit.ORANGE)
@@ -204,17 +204,30 @@ func _whole() -> void:
 	for m in e.thin.mats: m.set_shader_parameter("thin", Vector2(0.0, 0.01))
 	var g := e.scene as GroundScene; var c := e.view.cam.position; e.thin.now = Vector2.ZERO; if g == null or g.passers == null: return          # after the photo it is as in the walk again
 	for q: Dictionary in g.passers.men: if (q.p as Vector2).distance_to(Vector2(c.x, c.z)) < CLEAR: q.mat.set_shader_parameter("thin", Vector2(90.0, 91.0))
+## While a photo is drawn the picture is finer. It is put back by whatever comes first: the photo, the page that is closed, the street that is thrown away; what a new match or AutoQuality has set in between stays.
+var _plain := []                            # [viewport, scaling, anti-aliasing] as they were; empty when no photo is drawn
+var _page := 0                              # which page of the finder this is: the photo of one that has been closed does not come out in the next
+func _finer() -> void:
+	var vp := get_viewport(); _plain = [vp, vp.scaling_3d_scale, vp.msaa_3d]; vp.scaling_3d_scale = maxf(vp.scaling_3d_scale, 1.0); vp.msaa_3d = Viewport.MSAA_4X
+func _as_before() -> void:
+	shooting = false; if _plain.is_empty(): return
+	var vp: Viewport = _plain[0]
+	if is_equal_approx(vp.scaling_3d_scale, maxf(_plain[1], 1.0)) and vp.msaa_3d == Viewport.MSAA_4X: vp.scaling_3d_scale = _plain[1]; vp.msaa_3d = _plain[2]
+	_plain = []
+func _exit_tree() -> void: _as_before()          # nobody comes back to shoot() then
 ## The buttons go, the picture is drawn as finely as it can be, and comes back as it was.
 func shoot() -> void:
 	if not on or shooting: return
-	shooting = true; Wx.ping("shutter", 0.9); var vp := get_viewport(); var was := [vp.scaling_3d_scale, vp.msaa_3d]; var here := box; frame.bare = true; frame.queue_redraw()
+	shooting = true; var mine := _page; Wx.ping("shutter", 0.9); frame.bare = true; frame.queue_redraw()
 	if Main.inst != null and Main.inst.screens != null: Main.inst.screens.toast_l.t = Main.inst.screens.toast_l.len
-	_whole(); vp.scaling_3d_scale = maxf(was[0], 1.0); vp.msaa_3d = Viewport.MSAA_4X; for i in 2: await RenderingServer.frame_post_draw
+	_whole(); _finer()
+	for i in 2:
+		await RenderingServer.frame_post_draw
+		if mine != _page: return          # closed meanwhile: no photo
 	var name_ := Photos.name_of(e.place); var im: Image = null
 	if OS.has_feature("web"): Photos.page(name_)
-	else: im = vp.get_texture().get_image()
-	vp.scaling_3d_scale = was[0]; vp.msaa_3d = was[1]; shooting = false; if not on or not is_instance_valid(here): return
-	frame.bare = false; frame.shot(); if im == null: return
+	else: im = get_viewport().get_texture().get_image()
+	_as_before(); frame.bare = false; frame.shot(); if im == null: return
 	var kept := Photos.give(im, name_); if Main.inst != null and Main.inst.screens != null and kept != "": Main.inst.screens.toast(Tx.s("photo.not") if kept == "-" else Tx.s("photo.kept", [kept.get_file()]))
 ## Keys and pad. True: it was for the camera.
 func key(q: InputEvent) -> bool:

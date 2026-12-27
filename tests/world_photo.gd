@@ -33,6 +33,7 @@ func _go() -> void:
 	for id: String in SPOTS: if A.is_empty() or id in A: await _place(id)
 	if A.is_empty() or "tall" in A:
 		for w: String in ["bao", "mika"]: await _whole(w)
+	if A.is_empty() or "leave" in A: await _leave()
 	ok(done > 0, "something was tested")
 	took.sort(); print("world_photo: %d checks, %d failed; a step of the camera takes %.2f ms, one in a hundred more than %.2f ms" % [done, fails, took[took.size() / 2] / 1000.0, took[took.size() * 99 / 100] / 1000.0]); quit(int(fails > 0))
 ## Where it has come to rest nobody who stands about hides him.
@@ -40,6 +41,35 @@ func _alone(n: String) -> void:
 	var P := e.photo; if P.far < P._ask() - 0.05: return
 	var c := e.view.cam.global_position; var h := e.view.chars[0].global_position; var a := Vector2(h.x, h.z); var b := Vector2(c.x, c.z)
 	for k: String in e.scene.locals: var q: Dictionary = e.scene.locals[k]; if q.node != null and q.eye > 1.25: var w := Geometry2D.get_closest_point_to_segment(q.p, a, b); ok(w == a or w == b or w.distance_to(q.p) > 0.28, "%s R4: %s stands in front of him, %.2f m off the line" % [n, k, w.distance_to(q.p)])
+## Whatever ends the walk or the page while the finder is open, or while the two frames of a photo are drawn: nothing stays behind.
+## Without a window no frame is drawn and nobody says that one was, so it is said here.
+const PLAIN := [0.6, Viewport.MSAA_DISABLED]
+func _drawn() -> Array: return [snappedf(root.scaling_3d_scale, 0.001), root.msaa_3d]
+func _frames() -> void:
+	for i in 3:
+		if DisplayServer.get_name() == "headless": RenderingServer.frame_post_draw.emit(); await process_frame
+		else: await RenderingServer.frame_post_draw
+func _walk() -> StreetPhoto:
+	e = Explore.new(); root.add_child(e); e.setup("lok", "guia", "", Journey.fresh("lok")); e.set_physics_process(false); e.set_process(false); e.view.set_process(false); e.run.fixed_alpha = 1.0; e.device = "touch"; step(30); return e.photo
+func _leave() -> void:
+	root.scaling_3d_scale = PLAIN[0]; root.msaa_3d = PLAIN[1]; var P := _walk(); var was := JSON.stringify(e.state()); var got := []; e.map.connect(func() -> void: got.append("map")); e.play.connect(func(_c: Dictionary) -> void: got.append("play"))
+	for way: String in ["map", "play"]:
+		P.open(); P.drag(Vector2(0.5, 0.0)); step(110); ok(P.on and P.pose != null, "leave, %s: he is having his picture taken" % way)
+		if way == "map": e.to_map()
+		else: e._start(false)
+		ok(got == [way] and not P.on and P.box == null and P.pose == null and e.view.party == null, "leave, %s: the finder is closed first" % way); ok(JSON.stringify(e.d.street.guia) == was, "leave, %s: the file knows him as he stood before the photo: %s, was %s" % [way, JSON.stringify(e.d.street.guia), was]); got.clear(); step(3)
+	# the page is closed between the shutter and the photo
+	P.open(); step(100); Photos.last = PackedByteArray(); P.shoot(); ok(P.shooting and _drawn() == [1.0, Viewport.MSAA_4X], "leave: while a photo is drawn the picture is finer: %s" % [_drawn()]); P.close(); ok(_drawn() == PLAIN and not P.shooting, "leave: closed, and the drawing is as before at once: %s" % [_drawn()]); await _frames(); ok(_drawn() == PLAIN and Photos.last.is_empty(), "leave: and there is no photo of a page that is closed"); step(3)
+	# and opened again before the old photo would have come out
+	P.open(); step(100); P.shoot(); P.close(); P.open(); step(5); await _frames(); ok(P.on and not P.shooting and not P.frame.bare and P.frame.flash == 0.0 and Photos.last.is_empty() and _drawn() == PLAIN, "leave: the photo of the last page does not come out in this one")
+	# somebody else has set the drawing meanwhile, as a match does that begins
+	P.shoot(); root.scaling_3d_scale = 0.8; root.msaa_3d = Viewport.MSAA_2X; P.close(); ok(_drawn() == [0.8, Viewport.MSAA_2X], "leave: what a match has set stays: %s" % [_drawn()]); root.scaling_3d_scale = PLAIN[0]; root.msaa_3d = PLAIN[1]; await _frames(); step(3)
+	# the window changes its size while the photo is drawn
+	P.open(); step(100); P.shoot(); P.fit(); ok(P.frame.bare, "leave: a new size of the window does not bring the buttons onto the photo"); P.close(); await _frames(); step(3)
+	# nobody calls him over while he poses: he would not see it
+	e.calls = 0; e.call_t = 0.0; e.caller = {}; P.open(); step(900); ok(e.calls == 0 and e.caller.is_empty(), "leave: the three at the court wait with their call"); P.close()
+	# the street is thrown away under the open page: a match begins, or the game goes elsewhere
+	P.open(); step(100); P.shoot(); ok(_drawn() != PLAIN, "leave: a photo is being drawn"); e.queue_free(); await process_frame; await process_frame; await _frames(); ok(_drawn() == PLAIN, "leave: the street is gone, and the drawing is as before: %s" % [_drawn()]); root.scaling_3d_scale = 1.0
 ## The tallest and one of the smaller ones, from the shoes to the hair, on a phone and on a tablet.
 func _whole(w: String) -> void:
 	for z: Vector2i in [Vector2i(844, 390), Vector2i(1024, 768)]:

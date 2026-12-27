@@ -110,6 +110,7 @@ func restore(s: Dictionary) -> bool:
 func _inside(q: Vector2) -> bool: var a: Array = street.plan.area; return q.x > a[0] and q.x < a[2] and q.y > a[1] and q.y < a[3]
 func _stand(q: Vector2, face: float, yaw: float) -> void: var p := me(); p.pos = q; p.was = q; p.vel = Vector2.ZERO; p.face = wrapf(face, -PI, PI); view.yaw = wrapf(yaw, -PI, PI); view.pitch = StreetView.WALK.up; view.jump(); view.fresh(); run._snap(); run._snap()
 func _remember() -> void:
+	photo.close()          # he leaves as he stood before it
 	if chute != null and chute.phase > Chute.P.GO: chute.phase = Chute.P.NO; view.street = street; view.beside = INF; me().y = 0.0; _stand(chute.foot(), chute.face_in(), view.yaw)          # who leaves in the middle of it stands before the ladder when he comes back
 	d.street[place] = state()
 
@@ -183,6 +184,7 @@ func _gang_step(g: Dictionary, dt: float) -> void:
 		c.anim.update(g.sim, q, at, q.face, StreetView.gaze(at, eye if near < 7.0 else Vector3(other.pos.x, 1.5, other.pos.y) if other != q else at + Vector3(sin(q.face), 1.5, cos(q.face))), 1.0, minf(c.late, 0.1)); c.late = 0.0
 ## Who has just come does not know where to go: the nearest three call him over and one of them waves. Once each time he comes, again and again only for somebody who has never played a game of the street. Whoever is close, has the ball or talks needs no call.
 func _call_step(dt: float) -> void:
+	if photo.on: return          # he would neither see nor hear them
 	var busy := with_ball or sheet != null or chute != null and chute.busy() or _crew_far() < 6.0; call_t += dt
 	if not caller.is_empty():
 		if busy or call_t > CALL[1]: (caller.men[1].p as PlayerSim).finish(); caller = {}; call_t = 0.0
