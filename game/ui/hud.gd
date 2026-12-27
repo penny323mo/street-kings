@@ -137,8 +137,9 @@ func _process(dt: float) -> void:
 var stuck_t := 0.0
 func _stuck(dt: float) -> void:
 	var on := false
-	if run != null and run.human >= 0:
-		var m := run.sim; var p := m.players[run.human]; on = m.owner == p.id and m.bstate == MatchSim.B.HELD and m.dribble_used and p.act == PlayerSim.Act.NONE and p.intent.move.length() > 0.6
+	if run != null and run.human >= 0:          # only in play: after a basket he walks back with it in his hands, and there is nothing to shoot at (KI-103)
+		var m := run.sim; var p := m.players[run.human]; var done := m.phase == MatchSim.Phase.LIVE and m.owner == p.id and m.bstate == MatchSim.B.HELD and m.dribble_used; on = done and p.act == PlayerSim.Act.NONE and p.intent.move.length() > 0.6
+		if not done and not tags.is_empty(): var say := Tx.s("no.NO_DRIBBLE"); tags = tags.filter(func(q: Dictionary) -> bool: return q.id != p.id or q.text != say)
 		if on and stuck_t < 0.30 and stuck_t + dt >= 0.30: _tag(p.id, Tx.s("no.NO_DRIBBLE"), Kit.RED, HELP)
 	stuck_t = stuck_t + dt if on else 0.0
 

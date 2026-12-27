@@ -22,6 +22,17 @@ static func of(say: String, room: float, f := FONT) -> Quip:
 	var q := Quip.new(); q.mouse_filter = MOUSE_FILTER_IGNORE; q.fs = f; q.ls = split(say, room - 56.0, f); var w := 0.0; for l: String in q.ls: w = maxf(w, Kit.width(l, f))
 	if w > room - 56.0: q.fs = int(f * (room - 56.0) / w); w = room - 56.0
 	q.size = Vector2(w + 56.0, 26.0 + q.ls.size() * (q.fs + 8.0)); return q
+## Where there is room for it: behind the head of him who talks or over it, else in front of it, and on nobody's head; smaller, until it fits. In place already; null when there is no room. heads: of everybody, his is heads[me].
+static func beside(say: String, heads: Array[Rect2], me: int, room: Rect2) -> Quip:
+	var his := heads[me]; var q: Quip
+	for f: int in [FONT, 23, 21]: for side: int in [1, -1]: for gap: float in [26.0, 14.0]: for wide: float in [330.0, 200.0, 160.0]:
+		q = of(say, wide, f); if q.fs < f: q.free(); continue          # it would have to be written smaller
+		var b := Rect2(Vector2(minf(his.end.x + gap, room.end.x - q.size.x) if side > 0 else his.position.x - gap - q.size.x, his.get_center().y - q.size.y * 0.75), q.size)
+		for h0 in heads: var h := h0.grow(3.0); if b.position.x < h.end.x and b.end.x > h.position.x: b.position.y = minf(b.position.y, h.position.y - b.size.y)
+		b.position.y = maxf(b.position.y, room.position.y); if not room.grow(0.5).encloses(b) or heads.any(func(h: Rect2) -> bool: return h.grow(3.0).intersects(b)): q.free(); continue
+		var mouth := Vector2(his.end.x - 2.0, his.position.y + his.size.y * 0.72) if b.position.x > his.end.x else Vector2(his.position.x + 2.0, his.position.y + his.size.y * 0.72) if b.end.x < his.position.x else Vector2(his.get_center().x + 8.0, his.position.y)
+		var near := mouth.clamp(b.position, b.end); q.position = b.position; q.tip = near + (mouth - near).limit_length(58.0) - b.position; return q
+	return null
 ## In two lines if it is long: after a stop when there is one near the middle, else at a space.
 static func split(say: String, room: float, f: int) -> Array:
 	var all := Kit.width(say, f); if all <= minf(room, 210.0): return [say]

@@ -37,7 +37,8 @@ func _s_fb_league() -> void:
 	if se.is_empty(): _new_season()
 	else: _season(se)
 func _new_season() -> void:
-	var L: Dictionary = SaveGame.data.last; var D := FbCareer.d(); var a := area(); head(FbText.s("hub.league")); _who_view(L.me, 330.0); var x := a.position.x + 350.0; var y := a.position.y + 70.0; var w := a.end.x - x - 6.0; var all := FbCareer.DISTRICTS.size()
+	var L: Dictionary = SaveGame.data.last; var D := FbCareer.d(); var a := area(); head(FbText.s("hub.league")); if FinaleView.open(true): _end_again(true, FbText.s("hub.league"))
+	_who_view(L.me, 330.0); var x := a.position.x + 350.0; var y := a.position.y + 70.0; var w := a.end.x - x - 6.0; var all := FbCareer.DISTRICTS.size()
 	if district < 0 or not FbCareer.open_district(district): district = range(all).filter(FbCareer.open_district)[-1]
 	var about := lab(FbText.s("lg.about"), Vector2(x, y), 20, Kit.MIST, null, w); y += about.get_line_count() * 28.0 + 14.0
 	var ppl := people().size(); var per := ppl if w / ppl >= 137.0 else ceili(ppl / 2.0); var low := a.end.y - 78.0 - 16.0 - ceili(float(ppl) / per) * 60.0 - 36.0; var gap := 16.0; var cw := (w - gap * (all - 1)) / all; var ch := clampf(low - y - 14.0, 190.0, 330.0)
@@ -195,6 +196,7 @@ func _s_fb_results() -> void:
 		"world": play = ["map", Tx.s("res.map"), main.open_map.bind(c.home[0])]
 		"duel": small.append(["versus", FbText.s("duel.back"), func() -> void: main.to_menu(); go("fb_duel"), 150.0])
 		_: if c.has("called"): play = ["bolt", FbText.s("ca.next" if up else "again"), func() -> void: _call(c.called, int(c.get("step", 0)) + int(up))]; small.append(["bolt", FbText.s("ca.back"), func() -> void: main.to_menu(); go("fb_called"), 150.0])
+	if r.get("finale", false): play = _to_end(true, c.home[0])
 	if main.fb != null and main.fb.view.moments.reel.size(): small.append(["film", Tx.s("clips.title"), _reel.bind(r)])
 	_ending(r, FbText.s("win" if r.won else "loss"), "", _fb_table, FbText.s("mvp", [Roster.title(r.ids[int(r.mvp)])]) if int(r.mvp) >= 0 else "", play, small)
 ## The best goals once more, from the pictures the match has left behind (CR-129). They are shown on the pitch that still stands behind the page.

@@ -95,11 +95,38 @@ func _s_results() -> void:
 		"clutch":
 			var id: String = c.clutch; var step: int = c.step; var up: bool = r.won and step < 2; play = ["clock", Tx.s("clutch.next") if up else Tx.s("clutch.again"), _clutch.bind(id, step + int(up))]
 			small.append(["clock", Tx.s("clutch.others"), func() -> void: main.to_menu(); clu = id; go("clutch"), 150.0])
+	if r.get("finale", false): play = _to_end(false, c.home[0])
 	if not r.get("tape", []).is_empty(): small.append(["bars", Tx.s("tape.title"), func() -> void: go("tape", r)])
 	if r.rec and not r.rec.marks.is_empty(): small.append(["film", Tx.s("clips.title"), func() -> void: main.play_highlights(r.rec, r, c.get("court", "macau"))])
 	var to := Records.advice(c)          # a harder or an easier one, when it is time for it
 	if to != int(c.get("level", 0)): var more := to > int(c.level); small.append(["up" if more else "down", Tx.s("res.harder", [Tx.s("level." + str(to))]) if more else Tx.s("res.easier", [Tx.s("level." + str(to))]), func() -> void: SaveGame.data.settings.level = to; SaveGame.store(); var n: Dictionary = c.duplicate(); n.erase("seed"); n.level = to; n["mate_level"] = AIDirector.mate(to); main.start_match(n), 236.0])
 	_ending(r, Tx.s("res.win") if r.won else Tx.s("res.loss"), Tx.s("why." + r.why), _table, Tx.s("res.mvp", [Roster.title(r.ids[r.mvp])]) if int(r.mvp) >= 0 else "", play, small)
+## The way to the end (CR-195), as the big button of the results.
+func _to_end(foot: bool, me: String) -> Array: return ["crown", Tx.s("res.finale"), func() -> void: main.to_menu(); go("finale", {"foot": foot, "me": me})]
+## The end of the road, or of the four leagues: everybody one has played against stands round the player's man, one after the other in his own colours. A touch calls the next one.
+func _s_finale() -> void:
+	var foot: bool = ctx.foot; var a := area(); var tint: Color = SPORT["football" if foot else "basketball"]; var v := FinaleView.new(size); v.football = foot; var ground := Control.new(); ground.mouse_filter = MOUSE_FILTER_IGNORE; add(ground, Vector2.ZERO); ground.size = size; add(v, Vector2.ZERO); v.size = size; v.show_all(ctx.me)
+	var wide := [0.0]; ground.draw.connect(func() -> void:          # what was red becomes his colour, a step with everybody who joins
+		var c := Vector2(v.heads()[0].get_center().x, size.y * 0.52); var full := size.length() * 0.62; wide[0] = lerpf(wide[0], full * (0.30 + 0.70 * v.joined / (v.lot.size() - 1.0)), 0.10); Ink.plate(ground, PackedVector2Array([Vector2.ZERO, Vector2(size.x, 0), size, Vector2(0, size.y)]), Color("a3302c")); Ink.disc(ground, c, wide[0], tint)
+		for i in 12: var an := TAU * i / 12.0 + v.t * 0.05; Ink.tri(ground, c, c + Vector2.from_angle(an) * wide[0], c + Vector2.from_angle(an + 0.24) * wide[0], Color(1, 1, 1, 0.10)))
+	var over := Control.new(); over.mouse_filter = MOUSE_FILTER_IGNORE; add(over, Vector2.ZERO); over.size = size; var flash := [0.0]; var talk: Array = [null]
+	var word := Tx.s("end.title_fb") if foot else Tx.s("end.title"); var why := Tx.s("end.sub_fb") if foot else Tx.s("end.sub"); var t: Dictionary = FbCareer.d().totals if foot else SaveGame.data.totals; var many := Tx.s("end.count", [int(t.games), FbCareer.stars() if foot else Career.stars()])
+	over.draw.connect(func() -> void:
+		var h: Rect2 = v.heads()[0]; var up := clampf((v.t - 0.35) / 0.30, 0.0, 1.0); var big := 1.0 + 0.5 * sin(up * PI); if up > 0.0: Glyph.draw(over, "crown", Vector2(h.get_center().x, h.position.y - 20.0 - (1.0 - up) * 60.0), 26.0 * big, Kit.GOLD, Kit.INK)
+		var w := Kit.width(word, 58) + 66.0; var y := a.end.y - 84.0; Kit.panel(over, Rect2(a.position.x + 16.0, y, maxf(w, Kit.width(why, 24) + w + 60.0) if v.shot else w, 78), Color(Kit.INK, 0.92)); Kit.panel(over, Rect2(a.position.x + 16.0, y, w, 78), Kit.GOLD); Kit.text(over, word, Vector2(a.position.x + 16.0 + w / 2.0, y + 39.0), 58, Kit.INK, null, 1)
+		if v.shot: Kit.text(over, why, Vector2(a.position.x + w + 36.0, y + 26.0), 24, Kit.MIST, null, 0); Kit.text(over, many, Vector2(a.position.x + w + 28.0, y + 56.0), 20, Kit.GOLD, Kit.body, 0)
+		if flash[0] > 0.0: Ink.box(over, Rect2(Vector2.ZERO, size), Color(1, 1, 1, flash[0])))
+	var beat := func(dt: float) -> void: flash[0] = maxf(flash[0] - dt * 1.6, 0.0); ground.queue_redraw(); over.queue_redraw()
+	var tick := Timer.new(); tick.wait_time = 1.0 / 60.0; tick.autostart = true; tick.timeout.connect(func() -> void: beat.call(1.0 / 60.0)); over.add_child(tick)
+	v.said.connect(func(i: int) -> void:
+		if is_instance_valid(talk[0]): talk[0].queue_free()
+		main.sound.play("ui_ok", 0.7); var q := Quip.beside(Tx.s("end." + str(v.lot[i])), v.heads(), i, Rect2(a.position, Vector2(a.size.x, a.size.y - 96.0))); talk[0] = q
+		if q: add(q, q.position); q.pop(0.12))
+	v.snapped.connect(func() -> void:
+		if is_instance_valid(talk[0]): talk[0].queue_free()
+		flash[0] = 1.0; main.sound.play("shutter", 0.9))
+	var pad := Control.new(); pad.mouse_filter = MOUSE_FILTER_STOP; add(pad, Vector2.ZERO); pad.size = size; pad.gui_input.connect(func(e: InputEvent) -> void: if e is InputEventMouseButton and e.pressed and v.t > 0.4 and not v.shot: v.step())
+	var p := btn(Tx.s("end.on"), Vector2(a.end.x - 216.0, a.end.y - 78.0), back, Vector2(210, 72), "", Kit.INK); p.fsize = 30; p.lit = Kit.INK; first = p
 ## The training is over (CR-114): what one can do now, what is new in defence, and straight into the first match.
 const LEARNT := ["sprint", "fake", "shoot", "skill", "layup", "dunk", "pass", "ult"]
 const NEW := ["guard", "block", "steal"]

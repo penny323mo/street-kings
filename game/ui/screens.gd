@@ -45,6 +45,7 @@ func back() -> void:
 		"settings": go("pause" if main.paused else "menu")
 		"menu": go("title")
 		"keys", "wipe": go("settings")
+		"finale": go("fb_league" if ctx.foot else "career")
 		"pause": main.resume()
 		_: go("menu")
 
