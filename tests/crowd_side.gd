@@ -21,6 +21,7 @@ func _go() -> void:
 		S.show = 50.0; S.event(hit, 1); ok(S.foe == 1.0 and S.beat >= 0.9 and S.show == 50.0, "%s: theirs: the rest is sad from the first moment, no fireworks" % fb, "%s %s %s" % [S.foe, S.beat, S.show])
 		S.beat = 0.5; S.event({"type": "STEAL"}, 0); S._people(0.1); ok(S.foe == 1.0, "%s: something small does not turn them round" % fb, str(S.foe)); S.event(hit, 0); ok(S.want == 0.0 and S.foe > 0.9 and S.show == 0.0, "%s: ours: fireworks, and they turn round" % fb, "%s %s" % [S.want, S.foe]); for i in 12: S._people(1.0 / 60.0)
 		ok(S.foe == 0.0, "%s: in a fifth of a second" % fb, str(S.foe))
+	pitch.beat = 0.0; pitch.event({"type": "GOAL", "team": 1, "at": Vector3.ZERO}, 1); pitch.beat = 0.3; pitch.cheer(0.7, -1); ok(pitch.want == 1.0 and pitch.beat == 0.7, "a goal shown once more changes nobody's mind", "%s %s" % [pitch.want, pitch.beat])
 	var st: Stage = main.stage; st.beat = 0.0; st.event({"type": "FIRE", "team": 1}, 1); st.beat = 0.55; for i in 30: st._people(1.0 / 60.0)
 	ok(st.foe == 1.0, "their fire keeps only their own people on their feet"); st.event({"type": "FIRE", "team": 0}, 0); st.beat = 0.55; for i in 30: st._people(1.0 / 60.0)
 	ok(st.foe == 0.0, "both on fire: everybody is on his feet"); st.event({"type": "FIRE_END", "team": 1}); st.event({"type": "FIRE_END", "team": 0}); ok(st.burning.is_empty(), "the fires are out")

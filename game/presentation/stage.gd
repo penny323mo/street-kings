@@ -70,9 +70,9 @@ func simple(on: bool) -> void:
 	if on and coarse == null and not crowd_ix.is_empty():
 		var a := fine.surface_get_arrays(0); a[Mesh.ARRAY_INDEX] = crowd_ix; coarse = ArrayMesh.new(); coarse.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a, [], {}, Stg.FLAGS_PEOPLE)
 	if people: people.mesh = coarse if on and coarse != null else fine
-## side 1: it is the others who are glad (CR-190). What is louder than the last thing says whose moment it is.
+## side 1: it is the others who are glad (CR-190); -1: seen once more, nobody changes his mind. What is louder than the last thing says whose moment it is.
 func cheer(v: float, side := 0) -> void:
-	if v >= beat: want = float(side); if beat < 0.2: foe = want
+	if side >= 0 and v >= beat: want = float(side); if beat < 0.2: foe = want
 	beat = maxf(beat, v)
 ## Whose moment it is. Only points and the match divide the people round a court: a block or a man on the floor is a good thing to see, whoever does it. me: somebody plays for side 0.
 static func whose(e: Dictionary, sim: RefCounted, me: bool) -> int:
@@ -81,7 +81,7 @@ static func whose(e: Dictionary, sim: RefCounted, me: bool) -> int:
 		"BASKET", "GOAL", "FIRE": return int(e.team == 1)
 		"MATCH_POINT": return int(e.team == 1 and not e.both)
 		"DUNK": return int(sim.players[e.who].team == 1)
-		"GAME_OVER": return int(e.winner == 1)
+		"GAME_OVER": return int(e.get("winner", 0) == 1)
 	return 0
 ## The people for one frame.
 func _people(dt: float) -> void:

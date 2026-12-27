@@ -152,8 +152,8 @@ func _touch(v: FbView, dt: float) -> void:
 	_put(v, dt)
 func _put(v: FbView, dt: float) -> void:
 	tape.put(now, v.chars); var b := tape.ball(now); var q := tape._at(now); v.marks.begin(); v.shadows(tape.hips(now), b); v.marks.end(); v.ball.step(b, q[0][2], q[0][3], dt * pace); v.ball_at = b
-	while fired < tape.hits.size() and float(tape.hits[fired][0]) <= now: v.get_tree().call_group("stage", "event", tape.hits[fired][1]); fired += 1
-	if now >= line_t and not v.fx.visible: v.fx.visible = true; if v.fx.on: v.fx.goal(b, v.goal_team)
+	while fired < tape.hits.size() and float(tape.hits[fired][0]) <= now: v.get_tree().call_group("stage", "event", tape.hits[fired][1], -1); fired += 1
+	if now >= line_t and not v.fx.visible: v.fx.visible = true; if v.fx.on: v.fx.goal(b, v.goal_team, true)
 	var k := smoothstep(touch_t, line_t + 0.10, now); var e := eye.lerp(eye_to, k); var at := aim.lerp(look_to, k).lerp(b + Vector3(0, 0.25, 0), (0.30 if not trick else lerpf(0.10, 0.30, smoothstep(touch_t, touch_t + 0.15, now))) if s != S.REEL else maxf(0.30, 0.85 * (1.0 - smoothstep(touch_t - 0.55, touch_t - 0.05, now)))); _place(v, e, at, lerpf(fov, 40.0, k) * (BARS if s == S.REEL else 1.0))
 	for c in v.chars: c.visible = Vector2(c.position.x - e.x, c.position.z - e.z).length() > (CLOSE if s == S.REEL else NEAR)          # the camera goes past him, not through his leg
 
@@ -211,7 +211,7 @@ const CHEST := Vector3(0, 1.2, 0)
 const UNDER_HIM := 0.28; const OVER_HIM := 0.38     # m of room under his feet and over his head: the score stands up there
 var tall := 2.4                              # m: up to where he reaches now
 func _to_cheer(v: FbView) -> void:
-	_keep_on(); _all_seen(v); s = S.CHEER; cuts += 1; v.fx.visible = true; swing = 0.0; swing_v = 0.0; if man < 0: return
+	_keep_on(); _all_seen(v); s = S.CHEER; cuts += 1; v.fx.visible = true; v.fx.day(); swing = 0.0; swing_v = 0.0; if man < 0: return
 	var c := v.chars[man].position; var f: float = v.anims[man].face_now; var best := INF
 	for far: float in [4.3, 3.5, 2.7]:          # the last one with those who come to him behind the camera
 		for up: float in [0.85, 1.45, 2.5, 3.3]:          # the last two look over those who stand round him on the goal line

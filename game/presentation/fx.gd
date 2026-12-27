@@ -60,6 +60,8 @@ func quiet(c: Color, far: float, hold: float, out := 0.40) -> void:
 	if not on or _dim() > far or far < 0.70 and h_t >= h_hold + h_out and h_t < h_hold + h_out + REST: return
 	h_col = c; h_far = far; h_hold = hold; h_out = out; h_t = 0.045 if _dim() > 0.02 else 0.0
 func _dim() -> float: return h_far * smoothstep(-0.01, 0.06, h_t) * (1.0 - smoothstep(h_hold, h_hold + h_out, h_t))
+## Another picture begins, and it is about somebody and not about the light: the day comes back at once (CR-191).
+func day(out := 0.14) -> void: var k := _dim(); if k > 0.0 and h_t < h_hold + h_out: h_far = k; h_hold = 0.06; h_t = 0.06; h_out = minf(out, h_out)
 static func _tell(v: Vector4) -> void: if v != dark: dark = v; RenderingServer.global_shader_parameter_set("hush", v)
 func beam(at: Vector3, c: Color, w: float, h: float, life := 0.5, wait := 0.0) -> void: if on: pop.add(Pop.K.BEAM, at, w, h, life, c, Vector3.ZERO, 0.0, false, 0.0, wait)          # stands on `at`
 func fire(at: Vector3, c: Color, r: float, life: float, v := Vector3.ZERO, lean := 0.0, wait := 0.0) -> void: if on: pop.add(Pop.K.FLAME, at, r, r * 0.45, life, c, v, 0.0, false, lean, wait)
