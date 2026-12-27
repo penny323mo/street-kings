@@ -46,7 +46,7 @@ func setup(c: Dictionary, snd: Sound) -> void:
 
 func _on(e: Dictionary) -> void:
 	stage.event(e); _hear(e); if tips != null: tips.heard(e, run.human)
-	if e.type == "GAME_OVER": over_t = 0.0
+	if e.type == "GAME_OVER": over_t = 0.0; if not demo and cfg.get("kind", "") != "drill" and sound != null: sound.ending(run.sim.winner == 0, 0.9 if run.sim.over_reason != "goals" and run.sim.over_reason != "golden" else 0.5)
 	if e.type == "GOAL": slow = 0.55
 ## A tap, a key or a button ends the replay; it is not a kick as well. This node is the last one, so it hears of it before the buttons do. Pause works all the time.
 class Skip extends Node:
@@ -70,6 +70,7 @@ func _process(dt: float) -> void:
 	if run.human >= 0:
 		var p := run.sim.players[run.human]; _bar(p.energy); touch.energy = p.energy / 100.0; touch.ult_left = 1.0 if p.ult > 0 else 0.0; touch.charge = p.charge; touch.see(view.cam, view.chars, view.ball_at, dt)
 	if tips != null: _teach(dt)
+	if sound != null and not demo: sound.tense = run.sim.golden or run.sim.clock < 20.0 and absi(run.sim.score[0] - run.sim.score[1]) <= 1 or run.sim.score.max() == run.sim.target - 1
 	if slow > 0.0: slow -= dt / maxf(Engine.time_scale, 0.05); Engine.time_scale = 0.35 if slow > 0.0 else 1.0
 	if drill != null and drill.over and over_t < 0.0 and hud.visible: over_t = 3.2
 	if over_t >= 0.0: over_t += dt; if over_t > 4.0: over_t = -1.0; hud.visible = false; touch.visible = false; over.emit({} if demo else result())

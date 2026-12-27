@@ -42,6 +42,7 @@ static func draw(c: CanvasItem, k: String, o: Vector2, r: float, col: Color, bac
 			for i in 8: var d := Vector2.from_angle(TAU * i / 8 + 0.2); bar(c, o + d * r * 0.5, o + d * r * 0.98, 0.3 * r, col)
 			Ink.disc(c, o, r * 0.7, col); Ink.disc(c, o, r * 0.28, back)
 		"star": star(c, o, r, col)
+		"camera": Ink.box(c, Rect2(o + Vector2(-0.98, -0.5) * r, Vector2(1.96, 1.32) * r), col); Ink.plate(c, PackedVector2Array([o + Vector2(-0.42, -0.86) * r, o + Vector2(0.42, -0.86) * r, o + Vector2(0.58, -0.46) * r, o + Vector2(-0.58, -0.46) * r]), col); Ink.disc(c, o + Vector2(0, 0.16) * r, r * 0.5, back); Ink.disc(c, o + Vector2(0, 0.16) * r, r * 0.31, col); Ink.box(c, Rect2(o + Vector2(0.64, -0.34) * r, Vector2(0.2, 0.17) * r), back)
 		"home": Ink.tri(c, o + Vector2(0, -0.95) * r, o + Vector2(1.0, 0.0) * r, o + Vector2(-1.0, 0.0) * r, col); Ink.box(c, Rect2(o + Vector2(-0.68, 0.0) * r, Vector2(1.36, 0.85) * r), col); Ink.box(c, Rect2(o + Vector2(-0.2, 0.3) * r, Vector2(0.4, 0.56) * r), back)
 		"film":
 			Ink.box(c, Rect2(o + Vector2(-0.98, -0.72) * r, Vector2(1.96, 1.44) * r), col); Ink.tri(c, o + Vector2(-0.24, -0.36) * r, o + Vector2(0.4, 0.0) * r, o + Vector2(-0.24, 0.36) * r, back)
