@@ -319,7 +319,7 @@ const TABLE := {
 	"tut.play": ["打一場比賽", "Play a game"],
 	# results
 	"res.win": ["勝利", "WIN"],
-	"res.loss": ["落敗", "LOSS"],
+	"res.loss": ["落敗", "DEFEAT"],
 	"why.TARGET": ["先達目標分", "Target score reached"],
 	"why.TIME": ["完場", "Full time"],
 	"why.GOLDEN": ["加時黃金入球", "Golden basket in overtime"],

@@ -45,7 +45,7 @@ func setup(c: Dictionary, snd: Sound) -> void:
 		drill = FbDrill.new(); drill.begin(run, c.drill, int(c.get("seed", randi()))); hud.follow(drill); hud.tip = FbText.s("dr_d." + c.drill)
 
 func _on(e: Dictionary) -> void:
-	stage.event(e); _hear(e); if tips != null: tips.heard(e, run.human)
+	var side := Stage.whose(e, run.sim, run.human >= 0); stage.event(e, side); _hear(e, side == 1); if tips != null: tips.heard(e, run.human)
 	if e.type == "GAME_OVER": over_t = 0.0; if not demo and cfg.get("kind", "") != "drill" and sound != null: sound.ending(run.sim.winner == 0, 0.9 if run.sim.over_reason != "goals" and run.sim.over_reason != "golden" else 0.5)
 	if e.type == "GOAL": slow = 0.55
 ## A tap, a key or a button ends the replay; it is not a kick as well. This node is the last one, so it hears of it before the buttons do. Pause works all the time.
@@ -104,7 +104,7 @@ func _bar(e: float) -> void:
 	if e >= 100.0 and not _full and sound != null: sound.play("full", 0.7)
 	_full = e >= 100.0
 ## The ball, the boards, the posts and the net have sounds of their own (CR-180, tools/pipeline/fb_audio.py); crowd, whistle and wire are those of basketball.
-func _hear(e: Dictionary) -> void:
+func _hear(e: Dictionary, foe := false) -> void:
 	if sound == null: return
 	var v := float(e.get("v", 3.0))
 	match e.type as String:
@@ -118,11 +118,11 @@ func _hear(e: Dictionary) -> void:
 		"WALL": if v > 1.5: sound.play("fence" if e.get("wire", false) else "fb_wall", clampf(v / 16.0, 0.08, 0.8) if e.get("wire", false) else clampf(v / 13.0, 0.10, 0.95), randf_range(0.90, 1.0))
 		"POST", "BAR": sound.play("fb_post", 0.85, 1.0 if e.type == "POST" else 0.86); sound.play("ooh", 0.8)
 		"NET": sound.play("fb_net", clampf(v / 10.0, 0.3, 1.0), randf_range(0.95, 1.05))
-		"GOAL": sound.play("cheer", 1.0); sound.play("ooh", 0.5); sound.play("boom", 0.7, 0.8)
+		"GOAL": sound.play("boom", 0.7, 0.8); sound.joy(1.0, foe); if not foe: sound.play("ooh", 0.5)
 		"NUTMEG", "BEAT": sound.play("ooh", 0.7)
 		"BLOCK": sound.play("fb_kick", 0.75, 0.76); sound.play("ooh", 0.35)
 		"STEAL", "INTERCEPT": sound.play("fb_kick", 0.50, 1.12)
 		"SLIDE": sound.play("fb_slide", 0.55, randf_range(0.92, 1.08))
 		"MISS_KICK": sound.play("whoosh", 0.40, 1.1)
 		"FOUL", "KICKOFF", "TIME_UP", "NO_GOAL": sound.play("whistle", 0.45)
-		"GAME_OVER": sound.play("buzzer", 0.4); sound.play("cheer", 1.0, 0.92)
+		"GAME_OVER": sound.play("buzzer", 0.4); sound.joy(1.0, foe, 0.92)
