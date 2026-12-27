@@ -3,7 +3,7 @@ extends RefCounted
 ## Signature moves: everybody has one of his own, good for six seconds, paid with a full bar. The bar fills with good play (a man beaten, a ball won, a pass that arrives, a shot on goal), not by waiting.
 ## A signature move makes one thing he is good at much better. It never decides alone: a phantom can still be tackled, a bent shot can still be blocked.
 ## phantom: his moves fool more men and for longer, and he can do one after the other.  bend: his shots go where he wants and curl round the man in the way.  iron: wins the ball, nobody pushes him over.
-## sky: fresh legs, volleys and headers are clean and hard.  tide: his passes are true and quick, and are read late.  quake: a shot nobody stands in the way of twice.
+## sky: fresh legs, volleys and headers are clean and hard.  tide: his passes are true and quick, and are read late; with nobody to pass to it is his next shot (KI-100).  quake: a shot nobody stands in the way of twice.
 const LAST := 360                            # ticks
 const A := FbPlayer.Act
 
@@ -22,9 +22,15 @@ static func buttons(m: FbSim, p: FbPlayer) -> void:
 
 # ---- what it changes ----
 static func pace(p: FbPlayer) -> float: return 1.08 if on(p, "phantom") else (1.06 if on(p, "sky") else 1.0)
+## The tide of a man who has no team-mate in this match (KI-100): a full bar must never buy nothing, so his next shot gets what his pass would have had. It strays as little and is read as late, once.
+static func alone(m: FbSim, p: FbPlayer) -> bool: return not m.players.any(func(q: FbPlayer) -> bool: return q.team == p.team and q != p)
+static func lone(m: FbSim, p: FbPlayer) -> bool: return on(p, "tide") and alone(m, p)
+static func late(m: FbSim, p: FbPlayer) -> void: for q in m.players: if q.team != p.team: q.aware += 8          # nobody sees it coming
+## That shot has used it up. The last ticks are only for the eye: his foot is busy for longer.
+static func spend(m: FbSim, p: FbPlayer) -> void: late(m, p); p.ult = mini(p.ult, 12)
 ## How much his kicks stray, against the ordinary.
-static func stray(p: FbPlayer, act: int) -> float:
-	if act == A.PASS: return 0.3 if on(p, "tide") else 1.0
+static func stray(p: FbPlayer, act: int, lone_ := false) -> float:
+	if act == A.PASS or lone_: return 0.3 if on(p, "tide") else 1.0
 	if on(p, "bend"): return 0.40
 	if on(p, "quake"): return 0.80
 	return 0.45 if on(p, "sky") and act in [A.VOLLEY, A.HEADER, A.BICYCLE] else 1.0

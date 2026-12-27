@@ -102,7 +102,7 @@ func _moment(m: FbSim, p: FbPlayer) -> bool:
 		"quake": return mine and b.distance_to(goal) < 19.0          # a cannon needs no way to the goal: from midfield on, through the man who stands there
 		"iron": return side == 1 - p.team and p.pos.distance_to(b) < 4.5
 		"sky": return side == p.team and not mine
-		"tide": return mine
+		"tide": return mine and (not FbUlt.alone(m, p) or b.distance_to(goal) < 8.0 or minds[p.id].plan.get("k", "") == "shoot")          # alone it is for one shot: when that is near
 	return false
 
 ## What can be seen by everybody: who has the ball, how long each man needs to it, and from that the jobs.
@@ -206,7 +206,7 @@ static func chance(m: FbSim, p: FbPlayer, at: Vector2, power := 0.6, eye := Vect
 	var g := FbPitch.goal_x(p.team); var x := absf(g - at.x)
 	if x < 0.4: return {"p": 0.9 if absf(at.y) < FbPitch.GOAL_W * 0.5 - 0.3 and room(m, p.team, at) > 0.6 else 0.0, "aim": Vector2(g + signf(g) * 0.4, at.y * 0.7)}          # on the line already: a tap, if he stands between the posts
 	var sk: float = p.r.finishing * 0.6 + p.r.shooting * 0.4; var l0 := at.distance_to(Vector2(g, 0)); var near := room(m, p.team, at)
-	var sd := deg_to_rad(lerpf(FbKick.WILD[0], FbKick.WILD[1], sk) * (1.0 + 0.7 * clampf((2.1 - near) / 1.4, 0.0, 1.0)) * (1.25 + maxf(power - 0.75, 0.0) * 1.3) * (2.4 if heel else 1.0) * FbUlt.stray(p, A.SHOT)); var v := 8.5 if heel else lerpf(12.0, lerpf(20.0, 29.0, p.r.shooting), power) * 0.93
+	var sd := deg_to_rad(lerpf(FbKick.WILD[0], FbKick.WILD[1], sk) * (1.0 + 0.7 * clampf((2.1 - near) / 1.4, 0.0, 1.0)) * (1.25 + maxf(power - 0.75, 0.0) * 1.3) * (2.4 if heel else 1.0) * FbUlt.stray(p, A.SHOT, FbUlt.lone(m, p))); var v := 8.5 if heel else lerpf(12.0, lerpf(20.0, 29.0, p.r.shooting), power) * 0.93
 	var best := {"p": 0.0, "aim": Vector2(g, 0)}; var s := signf(g); var past := FbUlt.past(p); var far := clampf(1.15 - l0 / 26.0, 0.2, 1.0); var es := PackedVector2Array()
 	for o in m.players: if o.team != p.team and o.out <= 0 and not o.act in [A.FALL, A.GETUP]: es.append(o.pos + eye - at)
 	for i in 7:
