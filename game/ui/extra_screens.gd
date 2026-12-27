@@ -105,7 +105,8 @@ func _load_code() -> void:
 func back() -> void:
 	match current:
 		"mine": main.sound.play("ui_back", 0.6); who = MyPlayer.ID; go("chars")
-		"wear", "cheers", "arts": main.sound.play("ui_back", 0.6); go("chars")
+		"wear", "cheers": main.sound.play("ui_back", 0.6); go("chars")
+		"arts": main.sound.play("ui_back", 0.6); go(back_to)
 		"tape": go("results", ctx)
 		"credits": go("settings")
 		"rules": main.sound.play("ui_back", 0.6); go("setup")
