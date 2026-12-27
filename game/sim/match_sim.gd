@@ -206,7 +206,7 @@ func _end_period() -> void:
 
 func finish(why: String) -> void:
 	over_reason = why; winner = 0 if score[0] > score[1] else 1
-	phase = Phase.OVER; phase_t = 0
+	phase = Phase.OVER; phase_t = 0; tossed = false; picker = -1          # or the last basket hangs in the ring: a ball on its way to a man is not left to itself (KI-99)
 	if not _drop() and bstate != B.SCORING: bstate = B.DEAD
 	emit("GAME_OVER", -1, {"winner": winner})
 	for p in players:

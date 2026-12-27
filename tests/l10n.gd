@@ -42,7 +42,7 @@ func made() -> Dictionary:
 	var btns := []; for m: String in TouchControls.LABEL: for b: String in TouchControls.LABEL[m]: if b != "" and not b in btns: btns.append(b)
 	var skills := []; for t in MyPlayer.TRAITS: for b: String in [t.up, t.dn]: if not b in skills: skills.append(b)
 	var moves := []; for c: Dictionary in Roster.LIST: for a: int in PlayerSim.SIGNATURE[c.id]: if not PlayerSim.Act.keys()[a] in moves: moves.append(PlayerSim.Act.keys()[a])
-	return {"bt.": of(BbTips.ALL), "now.": UltNow.SAY.keys(), "foe.": UltNow.FOE.keys(), "move.": moves, "char.": ch, "tag.": ch, "court.": Career.COURT_NEED.keys(), "house.": Hype.HOUSE.map(Screens._house), "house_d.": Hype.HOUSE.map(Screens._house), "rule.": _rule_ids(), "rule_d.": _rule_ids(), "rules.": RuleSet.CHOICES.keys(), "agreed.": of(RuleSet.AGREED) + ["own"], "agreed_d.": of(RuleSet.AGREED), "level.": ids(Screens.LEVELS), "mode.": ["1", "2", "3"], "off.": ids(3), "def.": ids(3), "quality.": ids(3), "size.": ids(3), "alpha.": ids(3), "practice.tip.": ["keys", "pad", "touch"], "help.": ["keys", "pad", "touch"], "why.": ["TARGET", "TIME", "GOLDEN"],
+	return {"cheer.": FbCheer.ALL, "bt.": of(BbTips.ALL), "now.": UltNow.SAY.keys(), "foe.": UltNow.FOE.keys(), "move.": moves, "char.": ch, "tag.": ch, "court.": Career.COURT_NEED.keys(), "house.": Hype.HOUSE.map(Screens._house), "house_d.": Hype.HOUSE.map(Screens._house), "rule.": _rule_ids(), "rule_d.": _rule_ids(), "rules.": RuleSet.CHOICES.keys(), "agreed.": of(RuleSet.AGREED) + ["own"], "agreed_d.": of(RuleSet.AGREED), "level.": ids(Screens.LEVELS), "mode.": ["1", "2", "3"], "off.": ids(3), "def.": ids(3), "quality.": ids(3), "size.": ids(3), "alpha.": ids(3), "practice.tip.": ["keys", "pad", "touch"], "help.": ["keys", "pad", "touch"], "why.": ["TARGET", "TIME", "GOLDEN"],
 		"stage.": ids(Career.STAGES.size()), "goal.": goals, "chal_t.": of(Career.CHALLENGES), "chal_d.": of(Career.CHALLENGES), "ball.": of(Career.BALLS), "wear.": Wear.SLOTS.keys() + Wear.SLOTS.head + Wear.SLOTS.arm.slice(1) + Wear.SLOTS.leg.slice(1), "dye.": Wear.COLOURS.map(func(c: Array) -> String: return c[0]), "card_t.": of(Career.CARDS), "card_d.": of(Career.CARDS), "scout.": kinds, "rate.": Career.GROW + ["strength"], "short.": skills,
 		"style_t.": of(MyPlayer.STYLES), "style_d.": of(MyPlayer.STYLES), "trait.": of(MyPlayer.TRAITS), "kit.": MyPlayer.KITS.map(func(k: Array) -> String: return k[0]), "name.": ids(MyPlayer.NAME_N), "key.": MoreScreens.ACTIONS, "step.": steps, "touch.": btns + ["layup", "dunk", "clutch", "euro", "roll", "pop", "step", "oop", "put"], "ult.": Ult.TICKS.keys(), "ult_d.": Ult.TICKS.keys(), "col.": ["pts", "fg", "tp", "reb", "ast", "stl", "blk", "tov"],
 		"no.": ["CLEAR", "NO_DRIBBLE", "TIRED", "NO_TARGET", "ENERGY", "other"], "mark.": ["oop", "dunk", "three", "assist", "basket", "block", "ankles", "and_one"], "tape_t.": ["late", "early", "contest", "lost", "against", "assist", "perfect"], "tape_d.": ["late", "early", "contest", "lost", "against", "assist", "perfect"],
@@ -215,6 +215,7 @@ func rich() -> void:                                     # a long career: large 
 	for i in 12: SaveGame.data.career[str(i)] = i % 3 + 1
 	for c in Career.CHALLENGES: SaveGame.data.challenges[c.id] = 1
 	for k: String in SaveGame.data.totals: SaveGame.data.totals[k] = 88888
+	for c: String in FbCheer.ALL.slice(0, 5): SaveGame.data.cheers.got[c] = 1
 	SaveGame.data.htc.best = 88; SaveGame.data.mine = {"made": true, "body": "bao", "style": 1, "traits": ["glue", "eyes", "lock", "deep"], "kit": 6, "name": 11}
 	for id: String in of(Roster.LIST) + ["me"]: SaveGame.data.chars[id] = {"points": 14, "earned": 30, "up": {"defense": 8, "rebound": 8}}
 func result(kind: String, n: int, win: bool) -> Dictionary:
@@ -244,7 +245,7 @@ func _screens() -> void:
 				SaveGame.data = SaveGame.DEFAULTS.duplicate(true); if full: rich()
 				SaveGame.data.settings.lang = lang; SaveGame.data.settings.text = 1.4; main.apply_settings(); main.screens.next_run = {}; main.screens.who = "me" if full else "lok"; main.screens.sel = 0; var at := " %s %s" % [shape[0], "full" if full else "new"]
 				main.screens.title_t = 1.0
-				for s: String in ["title", "menu", "career", "htc", "setup", "rules", "chars", "challenges", "records", "settings", "keys", "mine", "wear", "wipe", "tutorial_done", "world", "shoot", "clutch"]: await open(s, null, s + at)
+				for s: String in ["title", "menu", "career", "htc", "setup", "rules", "chars", "challenges", "records", "settings", "keys", "mine", "wear", "cheers", "wipe", "tutorial_done", "world", "shoot", "clutch"]: await open(s, null, s + at)
 				for x: Array in [[1, true], [4, false]]: await open("shoot_end", contest(x[0], x[1], full), "contest %s%s" % [x, at])
 				for i in Career.STAGES.size(): main.screens.who = ""; await open("stage", i, "stage %d%s" % [i, at])
 				for m in [1, 2, 3]: SaveGame.data.last.mode = m; SaveGame.data.last.me = "imani" if m < 3 else "lok"; SaveGame.data.last.mates = [[], ["mika"], ["mika", "rocco"]][m - 1]; SaveGame.data.last.court = "harbor" if full else "macau"; SaveGame.data.last.def = 2; SaveGame.data.settings.level = 2; SaveGame.data.last.std = true; await open("setup", null, "setup %d%s" % [m, at])
@@ -253,7 +254,7 @@ func _screens() -> void:
 				for i in 7: var fr := findings(); await open("tape", {"tape": [fr[i], fr[(i + 1) % 7], fr[(i + 2) % 7]], "cfg": {}, "rec": null}, "breakdown %d%s" % [i, at])
 				for k in 7: await open("card", {"streak": k + 1, "me": "me", "mates": ["mika", "rocco"], "cards": cards.slice(0, k), "seed": k}, "card %d%s" % [k, at])
 				await open("card", {"streak": 88, "me": "lok", "mates": ["mika", "rocco"], "cards": cards, "seed": 1}, "last card" + at)
-				for kind: String in ["dunk", "and_one", "ankles", "assist"]: await open("clip", {"i": 2, "n": 3, "t": Replay.title({"k": kind, "win": true}), "name": Roster.title("mika")}, "clip " + kind + at)
+				for kind: String in ["dunk", "and_one", "ankles", "assist"]: await open("clip", {"i": 1, "n": 3, "t": Replay.title({"k": kind, "win": true}), "id": "mika", "name": Roster.title("mika"), "team": 0, "score": [88, 88], "win": true}, "clip " + kind + at)
 				for d: String in ["keys", "pad", "touch"]: main.input.device = d; main.cfg = Career.run_match({"streak": 88, "me": "lok", "mates": ["mika", "rocco"], "cards": [], "seed": 1}); await open("pause", null, "pause " + d + at)
 				main.input.device = "keys"; main.cfg = {}
 				for t: String in ["save.failed", "save.reset", "save.future", "save.backup", "code.unwritten", "code.asked", "wipe.kept", "chars.none"]: main.screens.go("none"); main.screens.toast(Tx.s(t)); await check("notice " + t + at, main.screens.top)

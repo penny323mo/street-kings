@@ -39,6 +39,8 @@ func pop(text: String, sub := "", col := Kit.MIST, big := false, dur := 1.5) -> 
 	while pops.size() > 2: pops.pop_front()
 
 func _name(i: int) -> String: return Roster.title(run.sim.players[i].data.id)
+## His face goes with the last call-out (CR-130). Not with a basket: there the close-up shows him already.
+func _by(i: int) -> void: if pops.size(): pops[-1]["face"] = run.sim.players[i].data.id; pops[-1]["them"] = run.sim.players[i].team == 1
 const HELP := 1.7                           # s: a word that says what to do now stays long enough to be read
 func _tag(id: int, text: String, col: Color, dur := 0.9) -> void:
 	var was := tags.filter(func(t: Dictionary) -> bool: return t.id == id and t.text == text); tags = tags.filter(func(t: Dictionary) -> bool: return t.id != id)
@@ -66,7 +68,7 @@ func _on(e: Dictionary) -> void:
 			elif e.kind == PlayerSim.Act.LAYUP: pop(Tx.s("pop.clutch") if e.get("clutch", false) else Tx.s("pop.layup"), sub, Kit.TEAM[e.team])
 			else: pop(Tx.s("pop.swish") if e.swish else Tx.s("pop.basket"), sub, Kit.TEAM[e.team])
 		"SHOT": if e.who == me: timing = {"t": 0.0, "tc": e.tc, "ms": e.ms, "c": e.c, "far": run.sim.shot.get("d", 0.0) > 7.4, "weak": e.tc != 0 and e.get("rate", 99.0) < 65.0}
-		"BLOCK": pop(Tx.s("pop.pin") if e.get("st", "") == "pin" else Tx.s("pop.grab") if e.get("st", "") == "grab" else Tx.s("pop.block"), _name(e.who), Kit.TEAM[s.players[e.who].team], true, 1.1)
+		"BLOCK": pop(Tx.s("pop.pin") if e.get("st", "") == "pin" else Tx.s("pop.grab") if e.get("st", "") == "grab" else Tx.s("pop.block"), _name(e.who), Kit.TEAM[s.players[e.who].team], true, 1.1); _by(e.who)
 		"PUMP": if e.who == me: _tag(me, Tx.s("tag_.fake"), Kit.TEAL)
 		"FOOLED": _tag(e.on, Tx.s("tag_.fooled"), Kit.GOLD if s.players[e.who].team == 0 else Kit.RED)
 		"MOVE": if e.who == me and e.get("chain", 1) >= 2: _tag(me, (Tx.s("tag_.combo", [e.chain]) if not e.get("sig", false) else Tx.s("move." + PlayerSim.Act.keys()[e.act]) + "  " + Tx.s("tag_.combo", [e.chain])), Kit.GOLD)
@@ -78,7 +80,7 @@ func _on(e: Dictionary) -> void:
 		"STOP_POINT": bump[e.team] = 1.0; _tag(e.who, Tx.s("pop.stop"), Kit.GOLD)
 		"FIRE": pop(Tx.s("pop.fire"), Tx.s("pop.fire_d", [names[e.team]]), Kit.ORANGE, true, 2.2)
 		"MATCH_POINT": pop(Tx.s("pop.point"), Tx.s("pop.point_both") if e.both else Tx.s("pop.point_d", [names[e.team]]), Kit.TEAM[e.team] if not e.both else Kit.ORANGE, true, 2.2)
-		"ANKLES": pop(Tx.s("pop.ankles"), _name(e.who), Kit.TEAM[s.players[e.who].team], true, 1.1)
+		"ANKLES": pop(Tx.s("pop.ankles"), _name(e.who), Kit.TEAM[s.players[e.who].team], true, 1.1); _by(e.who)
 		"AND_ONE": pop(Tx.s("pop.and_one"), Tx.s("plus", [1]), Kit.GOLD, true)
 		"FOUL": pop(Tx.s("pop.foul"), Tx.s("pop.foul_n", [_name(e.who), e.count]), Kit.MIST)
 		"BONUS": pop(Tx.s("pop.bonus"), Tx.s("pop.bonus_d", [s.foul_limit]), Kit.GOLD)
@@ -297,9 +299,11 @@ func _meter(p: PlayerSim, ch: Vector3, k: float) -> void:
 
 ## Close-up of a basket: a slanted frame that shoots in from the left, colour by kind of basket; the net, then the one who scored.
 var close_pts := 2
+## How high the card is. On a screen that is not wide it would reach the board, so the width counts there.
+static func close_h(z: Vector2) -> float: return minf(z.y * 0.40, z.x * 0.20)
 func _close() -> void:
 	var t := view.close_t; if t >= view.CLOSE_LEN or view.orbit >= 0.0 or view.close_k == "warm": return
-	var k := clampf(t / 0.10, 0.0, 1.0) * clampf((view.CLOSE_LEN - t) / 0.14, 0.0, 1.0); k = 1.0 - pow(1.0 - k, 3.0); var s := Kit.safe(self); var h := size.y * 0.40; var w := h * 1.12; var sl := h * 0.16
+	var k := clampf(t / 0.10, 0.0, 1.0) * clampf((view.CLOSE_LEN - t) / 0.14, 0.0, 1.0); k = 1.0 - pow(1.0 - k, 3.0); var s := Kit.safe(self); var h := close_h(size); var w := h * 1.12; var sl := h * 0.16
 	var o := Vector2(s.position.x + 10 - (1.0 - k) * (w + 90.0), s.position.y + 62); var col: Color = {"swish": Kit.TEAL, "three": Kit.GOLD, "rim": Kit.ORANGE, "layup": Color("6c7bd9"), "dunk": Kit.RED}[view.close_k]
 	var f := func(g: float) -> PackedVector2Array: return PackedVector2Array([o + Vector2(sl - g, -g), o + Vector2(w + g * 1.2, -g), o + Vector2(w - sl + g, h + g), o + Vector2(-g * 1.2, h + g)])
 	Ink.plate(self, f.call(9.0), Kit.INK); Ink.plate(self, f.call(5.0), Color.WHITE); Ink.plate(self, f.call(0.0), Color("1a2350").lerp(col, 0.10) if not view.close_man() else Color("1f4f78") if run.sim.players[view.close_who].team == 0 else Color("8a2f35"))          # a grey man has to stand out from it
@@ -335,13 +339,16 @@ func _energy() -> void:
 	Kit.text(self, Tx.s("touch.ult"), c - Vector2(0, 8), 20, Kit.MIST if full or on else Kit.GREY, null, 1, 0, Kit.INK, 70.0); Kit.text(self, ult_key, c + Vector2(0, 17), 17, Kit.GOLD, null, 1, 0, Kit.INK, 70.0)
 
 func _pops() -> void:
-	var y := size.y * 0.235
+	var y := size.y * 0.235; var px := size.x * (0.765 if view == null or view.party == null else 0.90)          # beside the winners, not over an arm (CR-132)
 	if hint != "": y += 40
 	for p in pops:
 		var a := clampf(p.t * 9.0, 0.0, 1.0) * clampf((p.d - p.t) * 5.0, 0.0, 1.0); var z: int = int((50 if p.big else 32) * big_text * (1.0 + 0.35 * maxf(0.0, 1.0 - p.t * 8.0)))
 		# who did it and for which side has to be read in a glance, over any street: solid plates, the side's colour behind the word, the names on dark
 		var word: String = p.text if p.n < 2 else p.text + " ×%d" % p.n; var w := Kit.width(word, z) + z * 1.5; var sz := int(22 * minf(big_text, 1.2)); var sw := Kit.width(p.sub, sz) + 44 if p.sub != "" else 0.0
-		var c := _in(Vector2(size.x * 0.765, y), maxf(w, sw) + 12, 0.5) + Vector2((1.0 - a) * 40, 0); var h := z * (1.24 if p.big else 1.3)
+		var h := z * (1.24 if p.big else 1.3); var slide := Vector2((1.0 - a) * 40, 0)
+		if p.has("face"):
+			var all := ClipPlate.loud_size(word, p.sub, z, sz, p.big); var m := _in(Vector2(px, y), all.x + 12, 0.5) + slide; p["box"] = ClipPlate.loud(self, Vector2(m.x - all.x * 0.5, m.y - h * 0.5), p.face, p.them, word, p.sub, p.col, z, sz, p.big, a); y += all.y + 13.0; continue
+		var c := _in(Vector2(px, y), maxf(w, sw) + 12, 0.5) + slide
 		Kit.panel(self, Rect2(c.x - w / 2 + 5, c.y - h / 2 + 5, w, h), Color(Kit.INK, 0.55 * a), 0.3)
 		Kit.panel(self, Rect2(c.x - w / 2, c.y - h / 2, w, h), Color(p.col if p.big else Kit.INK, 0.96 * a if p.big else 0.88 * a), 0.3)
 		if not p.big: Kit.panel(self, Rect2(c.x - w / 2, c.y + h / 2 - 5, w * 0.96, 5), Color(p.col, a), 0.3)

@@ -1,0 +1,59 @@
+extends SceneTree
+## CR-130: who did it, seen at a glance when it happens.
+##   godot --headless --path game -s ../tests/who_did_it.gd
+##   R1 football: the plate of the replays with how the goal was scored, his name and who helped     R2 basketball: his face before a block and a man sent to the floor; with a basket the close-up shows him, and once is enough
+##   R3 the other side is grey     R4 inside the safe area, in football no further than 36 % of the width     R5 the faces are taken before the match     R6 gone when the match goes on     R7 the close-up card is no wider than 23 % of the screen
+var bad := 0
+var n := 0
+var main: Main
+func ok(c: bool, t: String, s := "") -> void:
+	n += 1
+	if not c: bad += 1; print("FAIL %s  %s" % [t, s])
+func _initialize() -> void: _go.call_deferred()
+func frames(k := 3) -> void: for i in k: await process_frame
+const SHAPES := [[Vector2i(1558, 720), 54.0], [Vector2i(1280, 960), 0.0], [Vector2i(1280, 720), 0.0]]
+func said(c: CanvasItem, s: String) -> bool: return (Kit.spy as Array).any(func(q: Dictionary) -> bool: return q.c == c and q.s == s)
+func _go() -> void:
+	SaveGame.path = "user://test_who_did_it.json"; SaveGame.data = SaveGame.DEFAULTS.duplicate(true); SaveGame.data.flags.tutorial = true; Versus.off = true
+	main = Main.new(); root.add_child(main); await frames(6)
+	await _football(); await _basketball()
+	for sh: Array in SHAPES: var z := Vector2(sh[0]); ok(Hud.close_h(z) * 1.12 <= z.x * 0.23 and Hud.close_h(z) >= 240.0, "R7 the close-up card leaves the board free and stays large enough", str(z, " ", Hud.close_h(z)))
+	print("who_did_it: %d checks, %d failed" % [n, bad]); quit(1 if bad else 0)
+func _faces(ps: Array, what: String) -> void:
+	for i in 12: await process_frame
+	for p: Variant in ps: ok(Faces.pics.has(Faces.key(p.data.id, p.team == 1)), "R5 %s: the face of %s" % [what, p.data.id])
+func _football() -> void:
+	var ids := Roster.LIST.map(func(c: Dictionary) -> String: return c.id)
+	for sh: Array in SHAPES:
+		root.size = sh[0]; Kit.side = sh[1]
+		for lang: String in ["zh", "en"]:
+			SaveGame.data.settings.lang = lang; main.apply_settings(); Faces.pics.clear()
+			main.start_match({"sport": "football", "kind": "quick", "home": ids.slice(0, 3), "away": ids.slice(3, 6), "level": 2, "pitch": "areia", "time": 120.0, "target": 5, "seed": 11}); await frames(4)
+			var fb := main.fb; fb.run.running = false; fb.set_process(false); fb.view.set_process(false); await _faces(fb.run.sim.players, "football"); var h := fb.hud; h.set_process(false); var s := Kit.safe(h); var at0 := "%s %s" % [sh[0], lang]
+			for who in 6: for help: int in [-1, (who + 1) % 3 + (3 if who > 2 else 0)]: for k: String in ["bicycle", "volley", "header", "heel", "chip", "far", "assist", "goal", "own"]:
+				var own := k == "own"; h.pops.clear(); h._on({"type": "POST", "id": who}); h.bare = true; fb.view.moments.kept = {"k": k}; h._on({"type": "GOAL", "id": who, "team": 1 - int(who > 2) if own else int(who > 2), "assist": help, "own": own}); ok(h.pops.size() == 1, "R1 nothing beside it"); h.pops[0].t = 0.5
+				Kit.spy = []; h.queue_redraw(); await process_frame; await process_frame; var at := "%s %d %d %s" % [at0, who, help, k]
+				var word := FbText.s("gk.loud", [FbText.s("gk." + k)]) if k != "goal" else FbText.s("goal"); ok(said(h, word) and said(h, h.pops[0].sub), "R1 what it says " + at); ok(h.banner.size.x > 0.0 and h.banner.position.x >= s.position.x and h.banner.end.y <= s.end.y and h.banner.end.x < h.size.x * 0.36, "R4 where it is " + at, "%s of %s" % [h.banner, h.size])
+				for q: Dictionary in Kit.spy: if q.c == h and q.s in [word, h.pops[0].sub]: ok(h.banner.encloses(q.r) and q.r.position.x > h.banner.position.x + h.banner.size.y * 0.8 and q.size >= Kit.SMALL, "R4 the words on the plate " + at, "%s %s" % [q.r, h.banner])
+				h.bare = false; ok(h.pops.is_empty(), "R6 gone " + at)
+				if k == "goal" or own:          # the moment it falls, before it is shown again
+					h._on({"type": "GOAL", "id": who, "team": 1 - int(who > 2) if own else int(who > 2), "assist": help, "own": own}); h.pops[0].t = 0.5; Kit.spy = []; h.queue_redraw(); await process_frame; await process_frame
+					ok(said(h, FbText.s("goal.own" if own else "goal")) and s.encloses(h.banner) and absf(h.banner.get_center().x - h.size.x * 0.5) < 2.0, "R1 over the pitch " + at, str(h.banner))
+			Kit.spy = null; fb.view.moments.kept = {}; main.to_menu(); await frames()
+func _basketball() -> void:
+	var ids := Roster.LIST.map(func(c: Dictionary) -> String: return c.id); var A := PlayerSim.Act
+	for sh: Array in SHAPES:
+		root.size = sh[0]; Kit.side = sh[1]
+		for lang: String in ["zh", "en"]: for big: float in [1.0, 1.4]:
+			SaveGame.data.settings.lang = lang; SaveGame.data.settings.text = big; main.apply_settings(); Faces.pics.clear()
+			main.start_match({"kind": "quick", "home": ids.slice(0, 3), "away": ids.slice(3, 6), "level": 3, "court": "macau", "seed": 21, "first": 0, "rules": RuleSet.make("street")}); await frames(4)
+			main.run.running = false; main.set_process(false); main.view.set_process(false); await _faces(main.run.sim.players, "basketball"); var h := main.hud; h.set_process(false); var s := Kit.safe(h); var at0 := "%s %s %.1f" % [sh[0], lang, big]
+			for who in 6:
+				var tm := int(who > 2); var mate := (who + 1) % 3 + tm * 3
+				for e: Dictionary in [{"type": "BASKET", "kind": A.DUNK, "pts": 2, "assist": mate, "swish": false}, {"type": "BASKET", "kind": A.SHOT, "pts": 3, "assist": -1, "swish": false, "d": 7.6}, {"type": "BASKET", "kind": A.LAYUP, "pts": 2, "assist": mate, "swish": false}, {"type": "BASKET", "kind": A.SHOT, "pts": 2, "assist": -1, "swish": true}, {"type": "BLOCK", "on": 3 - tm * 3, "st": "pin"}, {"type": "ANKLES", "on": 3 - tm * 3, "down": true}]:
+					e.who = who; e.team = tm; h.pops.clear(); h._on(e); var at := "%s %d %s" % [at0, who, e]; if e.type == "BASKET": ok(h.pops.size() == 1 and not h.pops[0].has("face"), "R2 not twice " + at); continue
+					ok(h.pops.size() == 1 and h.pops[0].get("face", "") == ids[who] and h.pops[0].them == (tm == 1), "R2 R3 his face " + at, str(h.pops)); if h.pops.is_empty(): continue
+					h.pops[0].t = 0.5; Kit.spy = []; h.queue_redraw(); await process_frame; await process_frame; var b: Rect2 = h.pops[0].get("box", Rect2())
+					ok(b.size.x > 0.0 and s.grow(1.0).encloses(b), "R4 where it is " + at, "%s in %s" % [b, s])
+					for q: Dictionary in Kit.spy: if q.c == h and q.s in [h.pops[0].text, h.pops[0].sub]: ok(b.encloses(q.r) and q.r.position.x > b.position.x + b.size.y * 0.8, "R4 the words beside the face " + at, "%s %s" % [q.r, b])
+			h.pops.clear(); h._on({"type": "OUT"}); ok(not h.pops[0].has("face"), "nobody's face where nobody did it"); Kit.spy = null; h.set_process(true); main.set_process(true); main.to_menu(); await frames()

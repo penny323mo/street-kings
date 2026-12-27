@@ -132,6 +132,7 @@ func _play(run: Node, tag: String, ticks: int) -> int:
 	if halves: return _drawn(run, tag, ticks)
 	root.add_child(run); run.set_physics_process(false); run.fixed_alpha = 1.0; run.happened.connect(_event); was.clear(); got.clear(); var ch := []; var an := []; var done := 0
 	for p: FbPlayer in run.sim.players: var c := CharModel.new().build(p.data.id); root.add_child(c); ch.append(c); an.append(FbAnimator.new(c))
+	an[0].style = run.get_meta("cheer", "")          # CR-131
 	for i in ticks:
 		if run.sim.phase == FbSim.Phase.OVER: break
 		run.tick(); done += 1; var bp: Vector3 = run.ball_at(1.0)

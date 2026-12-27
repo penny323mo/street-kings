@@ -51,6 +51,7 @@ func _go() -> void:
 		if x.begins_with("seeds="): seeds = Array(x.trim_prefix("seeds=").split(","))
 		elif x.begins_with("cheers="): cheers = x.ends_with("1")
 		elif x == "why": why = true
+		elif x == "styles": _styles(); print("fb_moments: %d failed" % bad); quit(1 if bad else 0); return          # only the cheers of others (CR-131)
 		elif x == "screen": await _screen(); quit(1 if bad else 0); return          # only the match screen
 	for s: String in seeds: _match_of(int(s))
 	_seen("goals of the matches", goals.size()); _goals(); _plays(); _skip(int(seeds[0])); _last(int(seeds[0])); _training(int(seeds[0]))
@@ -214,6 +215,16 @@ func _cheers() -> void:
 				guard += 1; show.frame(); if show.view.moments.s == FbMoments.S.CHEER: _see(show, name_)
 			show.done()
 	_seen("staged goals", 24)
+## Everybody does the cheer of everybody else, 36 of them, one pitch after the other (CR-131).
+func _styles() -> void:
+	var S := load("res://../tests/fb_anim_goals.gd"); var P := FbStage.PITCHES.keys(); var i := 0
+	for c: String in FbCheer.ALL:
+		for w in 6:
+			var pitch: String = P[i % P.size()]; i += 1; var show := Show.new(self, S.make("d6", w), pitch); show.view.anims[0].style = c; var guard := 0; var name_ := "%s does %s at %s" % [S.WHO[w], c, pitch]
+			while guard < 500 and not (seen.has(name_) and show.view.moments.s == FbMoments.S.NONE):
+				guard += 1; show.frame(); if show.view.moments.s == FbMoments.S.CHEER: _see(show, name_)
+			show.done()
+	_seen("everybody's cheer done by everybody", 36)
 ## The share of his body, five points from the shins to the head, with somebody else before it.
 func _covered(v: FbView, i: int) -> float:
 	var out := 0.0; var a := v.anims[i]; var e := v.cam.position

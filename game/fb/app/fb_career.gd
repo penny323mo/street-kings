@@ -101,7 +101,7 @@ static func settle(c: Dictionary, r: Dictionary) -> Array:
 	var out := []; var t: Dictionary = d().totals; var st: Dictionary = r.stats[0]; var id: String = c.home[0]
 	if c.get("kind", "") == "duel":           # one against one keeps its own list: whom one has beaten, and at which level (CR-062)
 		var foe_: String = c.away[0]; var lv := int(c.level) + 1
-		if not r.won or lv <= int(d().duel.get(foe_, 0)): return out
+		out += _learn(c, r); if not r.won or lv <= int(d().duel.get(foe_, 0)): return out
 		d().duel[foe_] = lv; out.append([FbText.s("line.duel"), FbText.s("line.duel_d", [Roster.title(foe_), Tx.s("level." + str(c.level))])]); var g := earn(id, 1)
 		if g > 0: out.append([FbText.s("line.points", [g]), FbText.s("line.points_d", [Roster.title(id)])])
 		return out
@@ -115,6 +115,7 @@ static func settle(c: Dictionary, r: Dictionary) -> Array:
 		elif int(se.round) == FINAL and not final_: out.append([FbText.s("lg.final"), FbText.s("line.final", [team_title(se, se.foe)])])
 		else: out.append([FbText.s("lg.title"), FbText.s("line.rank", [table(se).find(0) + 1, int(se.rows[0].pts)])])
 		if w.opened >= 0: out.append([FbText.s("line.open"), district(w.opened)])
+	out += _learn(c, r)
 	for x in FEATS:
 		if d().feats.has(x.id): continue
 		var v: int = {"clean": int(r.won and r.score[1] == 0), "lead": r.score[0] - r.score[1], "level": int(c.get("level", 0)) if r.won else 0, "champ": int(champ)}.get(x.k, int(st.get(x.k, 0)))
@@ -122,6 +123,8 @@ static func settle(c: Dictionary, r: Dictionary) -> Array:
 	var gain := earn(id, 2 if r.won else 1)
 	if gain > 0: out.append([FbText.s("line.points", [gain]), FbText.s("line.points_d", [Roster.title(id)])])
 	return out
+
+static func _learn(c: Dictionary, r: Dictionary) -> Array: return Cheers.learn(c.get("away", []), r.stats.slice(c.home.size()).map(func(s: Dictionary) -> int: return int(s.get("goals", 0)))) if r.won else []          # CR-131
 
 # ---------------------------------------------------------------- what a file may say
 ## Every value inside its range and every name known. What is broken becomes its default, what stands beside it is kept.

@@ -135,3 +135,9 @@ R1 原文保存在 commit `736e7ed`。以下同樣全部 **PROPOSED**。
 | CR-125 | [開了大招，就說現在做甚麼](CR-125-WHAT-THE-MOVE-IS-GOOD-FOR.md)（狀態：已上線，1.1.0-alpha.30） | 比賽畫面、按鈕發亮 | 只在角色頁說明：比賽中沒有人記得 | 無 | `tests/ult_now.gd` |
 | CR-126 | [同一件事只彈一塊牌](CR-126-ONE-PLATE-THAT-COUNTS.md)（狀態：已上線，1.1.0-alpha.30） | 比賽畫面 | 縮短顯示時間：仍然會同時有兩塊 | 無 | `tests/bb_tips.gd` |
 | CR-128 | [聽得出是哪一招](CR-128-HEAR-WHICH-MOVE.md)（狀態：已上線，1.1.0-alpha.30） | 聲音，兩種運動 | 每招錄一個新聲音：增加下載量 | 無 | `tests/ult_sound.gd` |
+| CR-133 | [足球贏波一刻，影正面](CR-133-THE-WINNERS-IN-FOOTBALL.md)（狀態：已實作，1.1.0-alpha.31） | 足球完場鏡頭 | 再播一次最後入球：打和、時間完就沒有；賽後已經有重播 | 無 | `tests/fb_party.gd` |
+| CR-132 | [贏波一刻，影正面](CR-132-THE-WINNERS.md)（狀態：已實作，1.1.0-alpha.31） | 籃球完場鏡頭 | 只把鏡頭轉到正面：三人原地舉手，仍然是企定的；為籃球另做六套動作：足球已有，而且六種身形都試過 | 無 | `tests/party.gd` |
+| CR-131 | [慶祝動作，自己揀](CR-131-A-CHEER-OF-ONES-OWN.md)（狀態：已實作，1.1.0-alpha.31） | 足球入球慶祝、兩種運動的角色頁及賽後頁、存檔 | 一開始全部可選：贏了誰就學到誰的，才有收集的樂趣；用成長點換：會變成要儲點才可以玩 | 無 | `tests/fb_own_cheer.gd` |
+| CR-130 | [入球一刻，一眼看出是誰](CR-130-WHO-DID-IT.md)（狀態：已實作，1.1.0-alpha.31） | 比賽畫面，兩種運動 | 只把名字放大：仍要讀完才知道是哪一邊 | 無 | `tests/who_did_it.gd` |
+| CR-129 | [打完再看一次最好的幾球](CR-129-THE-BEST-PLAYS-AGAIN.md)（狀態：已實作，1.1.0-alpha.31） | 賽後頁、重播，兩種運動 | 足球重新計算整場再播：要另外保存每一格的操作，畫面亦未必與當時相同 | 無 | `tests/fb_reel.gd`、`tests/clip_plate.gd` |
+| CR-123 | [足球：球在遠邊線時，看得清自己的人](CR-123-CAMERA-AT-THE-FAR-LINE.md)（狀態：已實作，1.1.0-alpha.31） | 足球鏡頭 | 只行近：站在後面的人會沒有了腳，球在按鈕後面 | 遠邊線時少看到一些離球遠的人 | `tests/fb_cam.gd` |
