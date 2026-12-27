@@ -13,6 +13,7 @@ var tr_left := 0.0                                        # seconds it still sho
 var ember := 0.0
 const CALM := Vector4(1, 1, 1, 0)
 static var dark := CALM                                   # what the shaders of the place were told last (CR-140)
+const REST := 2.2                           # s of ordinary light before a small one may follow
 var h_col := Color.WHITE; var h_far := 0.0; var h_hold := 0.0; var h_out := 0.4; var h_t := 99.0
 var edge := EdgeGlow.new()
 const RIM := Vector3(0, Court.HOOP_Y, 0)
@@ -54,9 +55,9 @@ func rays(at: Vector3, n: int, r0: float, len_: float, speed: float, w: float, c
 func bang(at: Vector3, r: float, c: Color, life := 0.32) -> void: if on: pop.add(Pop.K.BANG, at, r * 0.55, r, life, c, Vector3.ZERO, 0.0, false, 0.0)
 func slash(at: Vector3, r: float, c: Color, flat := false, life := 0.30, turn := NAN) -> void: if on: pop.add(Pop.K.SLASH, at, r * 0.8, r, life, c, Vector3.ZERO, 0.0, flat, turn)
 func glow(at: Vector3, r: float, c: Color, life := 0.3) -> void: if on: pop.add(Pop.K.GLOW, at, r, r * 1.3, life, c)
-## The place round the players goes dark for a moment and takes a colour: light needs a dark page. A weaker call never ends a stronger one.
+## The place round the players goes dark for a moment and takes a colour: light needs a dark page. A weaker call never ends a stronger one, and a small one does not come straight after another: the place has to be seen as it is in between.
 func quiet(c: Color, far: float, hold: float, out := 0.40) -> void:
-	if not on or _dim() > far: return
+	if not on or _dim() > far or far < 0.70 and h_t >= h_hold + h_out and h_t < h_hold + h_out + REST: return
 	h_col = c; h_far = far; h_hold = hold; h_out = out; h_t = 0.045 if _dim() > 0.02 else 0.0
 func _dim() -> float: return h_far * smoothstep(-0.01, 0.06, h_t) * (1.0 - smoothstep(h_hold, h_hold + h_out, h_t))
 static func _tell(v: Vector4) -> void: if v != dark: dark = v; RenderingServer.global_shader_parameter_set("hush", v)
