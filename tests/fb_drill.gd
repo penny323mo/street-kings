@@ -109,6 +109,7 @@ func _menus() -> void:
 		SaveGame.data.settings.lang = l; main.apply_settings(); FbCareer.d().drill = {"finish": 3, "attack": 1}; FbCareer.d().best = {"finish": 12, "keep": 14}; main.screens.go("fb_train"); await frames()
 		for k: Dictionary in FbDrill.LIST:
 			var b := _find(main.screens, FbText.s("dr." + k.id)) as DrillTile; var p: Dictionary = DrillTile.PLANS[k.id]; ok(b != null and b.fits() and b.plan == k.id and b.need == k.stars and b.stars == int({"finish": 3, "attack": 1}.get(k.id, 0)), "D6 the tile of %s: its stars, and room for its words (%s)" % [k.id, l])
+			var lines := DrillTile.broken(b.about, b.say(), b.text_w()); ok("".join(lines).replace(" ", "") == b.about.replace(" ", "") and Array(lines).all(func(q: String) -> bool: return Kit.width(q, b.say(), Kit.body) <= b.text_w()) and (l != "zh" or range(lines.size()).all(func(j: int) -> bool: return not lines[j].trim_suffix("。").contains("。"))), "D6 all of it, within the tile; in Chinese no sentence begins at the end of a line (%s %s)" % [k.id, l], str(lines))
 			ok(1 + p.get("mates", []).size() == k.home and p.get("foes", []).size() == k.away, "D6 as many men on the board as in the exercise " + k.id)
 	SaveGame.data.settings.lang = "zh"; main.apply_settings(); FbCareer.d().drill = {}; FbCareer.d().best = {}
 	for k: Dictionary in FbDrill.LIST:

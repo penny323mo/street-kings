@@ -20,6 +20,9 @@ static func of(id: String, name_: String, about_: String, stars_: int, need_: Ar
 ## Lines no wider than w: between words, or between signs where there are no words; a number stays with what it counts, a mark with what it ends.
 static var NUMBER := RegEx.create_from_string("(?:[0-9]+ ?.|.)[，。、]?")
 static func broken(s: String, sz: int, w: float) -> PackedStringArray:
+	var each := s.replace("。", "。\n").replace(". ", ".\n").split("\n", false)          # a line for each sentence, if every one of them fits into one (CR-196)
+	return each if Array(each).all(func(q: String) -> bool: return Kit.width(q, sz, Kit.body) <= w) else _broken(s, sz, w)
+static func _broken(s: String, sz: int, w: float) -> PackedStringArray:
 	var out := PackedStringArray(); var now := ""; var parts := s.split(" ") if Tx.en() else PackedStringArray(NUMBER.search_all(s).map(func(m: RegExMatch) -> String: return m.get_string()))
 	for p in parts:
 		var more := p if now == "" else now + (" " if Tx.en() else "") + p
