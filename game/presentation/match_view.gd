@@ -6,6 +6,7 @@ var chars: Array[CharModel] = []
 var lods: Array[FbLod] = []                 # lighter bodies away from the camera, coarse shadows (CR-051)
 var anims: Array[Animator] = []
 var rings: Array[MeshInstance3D] = []
+var boots := false                         # in football clothes: the free walk to a place where only football is played (CR-184)
 var tuck := Vector3.ZERO                   # how far the ball is moved out of the chest of the man who holds it
 var marks := FbMarks.new()                # the ring in the colour of the team under each team-mate, as in football (CR-076)
 var ball := MeshInstance3D.new()
@@ -104,7 +105,7 @@ func setup(r: MatchRunner) -> void:
 	run = r
 	add_child(marks); add_child(hoop); add_child(fx); add_child(ghosts); show_ult.fx = fx
 	for p in r.sim.players:
-		var c := CharModel.new().build(p.data.id); add_child(c); chars.append(c); anims.append(Animator.new(c)); lods.append(FbLod.new(c)); c.rim(Stage.COURTS[Stage.now].rim, 0.75)
+		var c := CharModel.new().build(p.data.id, true, boots); add_child(c); chars.append(c); anims.append(Animator.new(c)); lods.append(FbLod.new(c)); c.rim(Stage.COURTS[Stage.now].rim, 0.75)
 		var b := blob(0.42); add_child(b); rings.append(b)
 	CharModel.dress_teams(chars, r.sim.players, r.human)
 	var s := SphereMesh.new(); s.radius = Court.R; s.height = Court.R * 2; s.radial_segments = 24; s.rings = 12; ball.mesh = s
