@@ -17,7 +17,7 @@ static func buttons(m: FbSim, p: FbPlayer) -> void:
 	elif p.it.shoot and mine: p.charge = minf(p.charge + 1.0 / FULL, 1.2)
 	elif p.it.shoot and p.charge > 0.0 and m.owner >= 0 and m.players[m.owner].team != p.team: p.charge = 0.0          # it was taken off him
 	elif not p.it.shoot:
-		if p.charge > 0.0 and mine: p.kick = {"k": "shot", "power": p.charge, "left": 46, "curl": p.it.curl, "chip": p.it.chip, "aim": p.it.way()}
+		if p.charge > 0.0 and mine: p.kick = {"k": "shot", "power": p.charge, "left": 46, "curl": p.it.curl, "chip": p.it.chip, "aim": p.it.way(), "art": p.mark}
 		p.charge = 0.0
 	if p.charge > 0.0: FbArts.aims(m, p)
 	if p.it.pass_ball and not p.prev_pass:
@@ -34,7 +34,7 @@ static func _near(m: FbSim, p: FbPlayer) -> bool: var b := m.ball_at(m.tick + 14
 static func last_call(m: FbSim, p: FbPlayer) -> bool:
 	if not FbControl.open(m, p): return false
 	var f := FbControl.find(m, p, p.it.move, FbPlayer.HIT_MIN[A.TRAP], 14, FbControl.CHEST, true, 0.85); if f.is_empty(): return false
-	p.kick = {"k": "shot", "power": p.charge, "left": 46, "curl": p.it.curl, "chip": p.it.chip, "aim": p.it.way()}; p.charge = 0.0; p.off = true; begin(m, p); return p.act != A.NONE
+	p.kick = {"k": "shot", "power": p.charge, "left": 46, "curl": p.it.curl, "chip": p.it.chip, "aim": p.it.way(), "art": p.mark}; p.charge = 0.0; p.off = true; begin(m, p); return p.act != A.NONE
 static func aim_of(m: FbSim, p: FbPlayer) -> Vector2:
 	if p.kick.k == "pass":
 		if not p.kick.has("mate"): p.kick["mate"] = choose(m, p, p.kick.aim, p.kick.to, p.kick.kind)

@@ -150,9 +150,8 @@ static func aims(m: FbSim, p: FbPlayer) -> void:
 	if not p.data.has("arts"): return
 	if p.charge < 1.5 / FbKick.FULL: p.mark = ""
 	var a := pick(m, p, SHOTS); if a != "": p.mark = a
-static func meant(_m: FbSim, p: FbPlayer, pass_: bool) -> String:
-	if pass_: return p.kick.get("art", "")
-	var a := p.mark; p.mark = ""; return a
+## The name goes with the kick from the moment the button is let go: his foot may need another stride to get to the ball.
+static func meant(_m: FbSim, p: FbPlayer, _pass: bool) -> String: p.mark = ""; return p.kick.get("art", "")
 const KEEP := 50                             # ticks a press with a name is remembered: at a sprint the ball is with his foot only every second or third step
 ## The press of a skill move: kept with the press while the ball is not at his foot yet.
 static func press(m: FbSim, p: FbPlayer, fresh: bool, k: int) -> String:
