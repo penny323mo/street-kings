@@ -8,26 +8,39 @@ const B := {"kind": "quick", "home": ["lok", "mika", "bao"], "away": ["imani", "
 const F := {"sport": "football", "kind": "football", "home": ["mika", "lok", "bao"], "away": ["imani", "rocco", "chiu"], "level": 2, "mate_level": 2, "pitch": "areia", "seed": 4}
 ## Everybody as the first of his side, in both sports, on a phone and on a square screen: his hair and that of the two behind him is in the picture (CR-161).
 func _heads() -> void:
-	var L: Array = Roster.LIST.map(func(d: Dictionary) -> String: return d.id); var hair := {}; var tops := []
-	for foot: bool in [false, true]:
-		for i in L.size():
-			var ids := [L[i], L[(i + 1) % 6], L[(i + 2) % 6]]; var s := TeamView.new(Vector2(640, 640)); s.show_team(ids, i % 2 == 1, foot, 1.0 if i % 2 == 0 else -1.0); root.add_child(s); var heads := []
-			for k in 3:
-				var b := s.models[k].skel.find_bone("Head"); if b < 0: b = 4
-				if not hair.has(ids[k]): hair[ids[k]] = _above(s.models[k], b)
-				heads.append(b)
-			for shape: Vector2 in [Vector2(779, 720), Vector2(640, 960)]:
-				s.size = shape; var worst := -9.0; var who := ""; var low := 9.0
-				for f in 10:          # three seconds of standing there
-					s.t += 0.28; await process_frame
-					for k in 3:
-						var m := s.models[k]; var at := m.transform * (m.skel.get_bone_global_pose(heads[k]) * Vector3(0, hair[ids[k]], 0)); var l := s.cam.transform.affine_inverse() * at; var up := l.y / (-l.z * tan(deg_to_rad(s.cam.fov * 0.5)))
-						if up > worst: worst = up; who = ids[k]
-						if k == 0: low = minf(low, up)
-				tops.append(worst); ok(worst < 0.985, "a head is cut off: %s first, football %s, %s" % [L[i], foot, shape], "%s ends at %.3f of the upper half" % [who, worst]); ok(low > 0.0, "and the head of the first one is above the middle: %s, football %s, %s" % [L[i], foot, shape], "%.2f" % low)
-			s.free()
+	var L: Array = Roster.LIST.map(func(d: Dictionary) -> String: return d.id); var hair := {}; var tops := []; var rooms := []; var edges := []
+	# every one of them first with the next two; and the broad ones first with everybody at their shoulder
+	var teams := []; for foot: bool in [false, true]: for i in 6: teams.append([foot, i, [L[i], L[(i + 1) % 6], L[(i + 2) % 6]]])
+	for i: int in [L.find("bao"), L.find("chiu")]:
+		for j in 6: if j != i and j != (i + 1) % 6: var third := (j + 1) % 6 if (j + 1) % 6 != i else (j + 2) % 6; teams.append([false, i, [L[i], L[j], L[third]]])
+	for team: Array in teams:
+		var foot: bool = team[0]; var i: int = team[1]
+		var ids: Array = team[2]; var s := TeamView.new(Vector2(640, 640)); s.show_team(ids, i % 2 == 1, foot, 1.0 if i % 2 == 0 else -1.0); root.add_child(s); var heads := []
+		for k in 3:
+			var b := s.models[k].skel.find_bone("head")
+			if not hair.has(ids[k]): hair[ids[k]] = _above(s.models[k], b)
+			heads.append(b)
+		for shape: Vector2 in [Vector2(779, 720), Vector2(640, 960)]:
+			s.size = shape; var worst := -9.0; var who := ""; var low := 9.0; var free := 9.0; var hid := ""; var edge := 9.0
+			for f in 10:          # three seconds of standing there
+				s.t += 0.28; await process_frame
+				for k in 3:
+					var m := s.models[k]; var at := m.transform * (m.skel.get_bone_global_pose(heads[k]) * Vector3(0, hair[ids[k]], 0)); var l := s.cam.transform.affine_inverse() * at; var up := l.y / (-l.z * tan(deg_to_rad(s.cam.fov * 0.5)))
+					if up > worst: worst = up; who = ids[k]
+					if k == 0: low = minf(low, up); continue
+					# his face against the shoulders and the head of the man in front, as they lie on the picture; and against its edge
+					var inv := s.cam.transform.affine_inverse(); var face := _on(inv * (m.transform * (m.skel.get_bone_global_pose(heads[k]).origin + Vector3(0, 0.09, 0)))); var f0 := s.models[0]; var far := 9.0
+					for g: Array in [[5, 6], [6, 7], [9, 10], [10, 11], [3, 4]]: far = minf(far, _way(face, _on(inv * (f0.transform * f0.skel.get_bone_global_pose(g[0]).origin)), _on(inv * (f0.transform * f0.skel.get_bone_global_pose(g[1]).origin))))
+					if far < free: free = far; hid = ids[k]
+					edge = minf(edge, tan(deg_to_rad(s.cam.fov * 0.5)) * shape.x / shape.y - absf(face.x))
+			rooms.append(snappedf(free, 0.001)); edges.append(snappedf(edge, 0.001)); ok(free > 0.030, "his face is behind the man in front: %s first, football %s, %s" % [L[i], foot, shape], "%s %.3f" % [hid, free]); ok(edge > 0.020, "his face is at the edge: %s first, football %s, %s" % [L[i], foot, shape], "%.3f" % edge)
+			tops.append(worst); ok(worst < 0.985, "a head is cut off: %s first, football %s, %s" % [L[i], foot, shape], "%s ends at %.3f of the upper half" % [who, worst]); ok(low > 0.0, "and the head of the first one is above the middle: %s, football %s, %s" % [L[i], foot, shape], "%.2f" % low)
+		s.free()
 	print("versus heads: the highest at ", tops.map(func(x: float) -> float: return snappedf(x, 0.01)))
+	print("versus heads: from a face to the man in front ", rooms, " to the edge ", edges)
 	print("versus heads: hair above the bone of the head ", hair)
+static func _on(l: Vector3) -> Vector2: return Vector2(l.x, l.y) / maxf(-l.z, 0.01)
+static func _way(p: Vector2, a: Vector2, b: Vector2) -> float: return p.distance_to(Geometry2D.get_closest_point_to_segment(p, a, b))
 ## How far the head with its hair goes on above its bone, as the model was made.
 func _above(m: CharModel, b: int) -> float:
 	var top := -9.0; var rest := m.skel.get_bone_global_rest(b)

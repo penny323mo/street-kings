@@ -1,7 +1,7 @@
 class_name TeamView
 extends CharView
 ## Up to three of one side, standing together in a little world of their own (CR-091): the first before the two others.
-const PLACES := [[Vector3(0, 0, 0.55)], [Vector3(-0.34, 0, 0.5), Vector3(0.44, 0, -0.1)], [Vector3(-0.10, 0, 1.35), Vector3(-0.80, 0, -0.10), Vector3(0.74, 0, -0.45)]]
+const PLACES := [[Vector3(0, 0, 0.55)], [Vector3(-0.34, 0, 0.5), Vector3(0.44, 0, -0.1)], [Vector3(-0.05, 0, 1.35), Vector3(-0.90, 0, -0.10), Vector3(0.74, 0, -0.45)]]
 var models: Array[CharModel] = []
 var anims: Array[Animator] = []
 var high := 1.9
