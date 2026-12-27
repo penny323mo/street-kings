@@ -65,7 +65,7 @@ func _clear() -> void:
 	Engine.time_scale = 1.0; slow_t = 0.0
 	if versus: versus.queue_free(); versus = null; get_tree().paused = false
 	if world: Keep.world(world); world.queue_free(); world = null
-	run = null; view = null; coach = null; map = null; street = null; fb = null; sound.run = null; tips = null; hud.tips = null; hud.run = null; hud.pops.clear(); hud.tags.clear(); hud.timing = {}; hud.hint = ""; over_t = -1.0
+	run = null; view = null; coach = null; map = null; street = null; fb = null; studio = null; sound.run = null; tips = null; hud.tips = null; hud.run = null; hud.pops.clear(); hud.tags.clear(); hud.timing = {}; hud.hint = ""; over_t = -1.0
 
 func _build(home: Array, away: Array, levels: Array, seed_: int, opts: Dictionary, court: String) -> void:
 	_clear()
@@ -142,7 +142,7 @@ func start_match(c: Dictionary) -> void:
 
 func _football(c: Dictionary) -> void:
 	_clear(); hud.visible = false; touch.visible = false; world = Node3D.new(); world.process_mode = PROCESS_MODE_PAUSABLE; add_child(world); move_child(world, 0)
-	fb = FbMatch.new(); world.add_child(fb); fb.setup(c, sound); fb.pause_pressed.connect(pause); fb.over.connect(func(res: Dictionary) -> void: screens.go("fb_results", res)); sound.play_music("game"); sound.ambience(true); screens.go("none")
+	fb = FbMatch.new(); world.add_child(fb); fb.setup(c, sound); fb.pause_pressed.connect(pause); fb.over.connect(func(res: Dictionary) -> void: screens.go("fb_results", res)); sound.play_music("football"); sound.ambience(true); screens.go("none")
 	_face(c, fb.hud.names, FbStage.title(c.get("pitch", "areia"), "en" if Tx.en() else "zh"), FbText.s("first", [fb.hud.target]))
 
 ## Who against whom, for two seconds (CR-091). The match stands still behind it.
@@ -162,7 +162,7 @@ static func team_names(c: Dictionary) -> Array:
 func _on(e: Dictionary) -> void:
 	if tips != null: tips.heard(e)
 	stage.event(e); if stage.beat > 0.75 and e.type in ["BASKET", "BLOCK", "ANKLES", "GAME_OVER"]: view.fx.flashes(stage.spots, 12)
-	if e.type == "GAME_OVER" and not demo: over_t = 0.0
+	if e.type == "GAME_OVER" and not demo: over_t = 0.0; sound.ending(run.sim.winner == 0)
 	elif e.type == "SHOOTOUT" and not demo: over_t = 1.0          # nothing to look at but the number
 	if not demo and Replay.decisive(e, run.sim): slow_t = 0.9; Engine.time_scale = 0.35; view.orbit_in = 0.4
 
@@ -266,5 +266,23 @@ func _show_tick() -> void:
 	if not run.running: _next_clip()
 func end_highlights() -> void:
 	Engine.time_scale = 1.0; show_rec = null; _demo(); screens.go(show_ret, show_back)
+# ---------------------------------------------------------------- the photo of one's own side (CR-136)
+var studio: Studio
+var aside: Array = []                       # what of the match is hidden while the picture is taken
+## r: what the page of the results has shown. The court of the match serves if it still stands; behind a replay stands another one, then it is built again.
+func open_photo(r: Dictionary) -> void:
+	var c: Dictionary = r.cfg; var foot: bool = c.get("sport", "") == "football"; var v: Node3D = fb.view if fb else view; var stands := not demo and v != null; aside = []
+	if stands:
+		v.set_process(false); aside = v.get_children().filter(func(n: Node) -> bool: return n is Node3D and n.visible and not n is Hoop)
+		for n: Node3D in aside: n.visible = false
+	else: _clear(); world = Node3D.new(); add_child(world); move_child(world, 0)
+	demo = false; hud.visible = false; touch.visible = false; studio = Studio.new(); world.add_child(studio); studio.setup(Studio.crew(r), foot, c.get("pitch", "areia") if foot else c.get("court", "macau"), SaveGame.data.settings.ball, stands); screens.go("photo", r)
+func close_photo(r: Dictionary) -> void:
+	var v: Node3D = fb.view if fb else view
+	if v != null:
+		studio.queue_free(); studio = null; v.set_process(true); v.cam.current = true
+		for n: Variant in aside: if is_instance_valid(n): n.visible = true          # a spark may be gone by now
+	else: _demo()
+	aside = []; screens.go("fb_results" if r.cfg.get("sport", "") == "football" else "results", r)
 func to_menu() -> void:
 	on_foot = ""; paused = false; get_tree().paused = false; _demo(); screens.go("menu")

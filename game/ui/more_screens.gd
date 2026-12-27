@@ -167,6 +167,7 @@ func back() -> void:
 	match current:
 		"stage": main.sound.play("ui_back", 0.6); go("career")
 		"clip": main.end_highlights()
+		"photo": main.sound.play("ui_back", 0.6); main.close_photo(ctx)
 		"card": go("results", won) if not won.is_empty() else main.to_menu()
 		"challenges", "career", "htc", "chars", "world": main.sound.play("ui_back", 0.6); go("menu")
 		_: super()

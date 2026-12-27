@@ -16,6 +16,8 @@ var figures: Array[FbAnimator] = []
 var n := 0
 var left := 0.0
 var t := 0.0
+var gaze := LENS
+var last := LAST
 var aside := 0.0                             # m the picture is moved to the right of them
 ## Whoever scored the deciding basket (last, -1: none did), or else the most points of those who have won.
 static func hero(m: MatchSim, last: int) -> int:
@@ -29,11 +31,25 @@ func gather(who: Array) -> void:
 	for j in sim.players.size(): var p := sim.players[j]; var d: Vector2 = ((SPOTS[j] as Vector2) - FROM[j]).normalized(); p.pos = (FROM[j] as Vector2) + Vector2(0, mid); p.face = FbPitch.yaw(d); p.look = p.face; p.vel = d * 3.4; p.start(FbPlayer.Act.CELEBRATE, 150)
 	sim.owner = -1; sim.phase = FbSim.Phase.GOAL; sim.phase_t = 0; _snap(); _snap()
 func tick() -> void:
-	_snap(); if n == LAST: sim.phase = FbSim.Phase.LIVE; for p in sim.players: p.finish()
+	_snap(); if n == last: sim.phase = FbSim.Phase.LIVE; for p in sim.players: p.finish()
 	for j in sim.players.size():
-		var it: FbIntent = intents[j]; it.clear(); var to: Vector2 = (SPOTS[j] as Vector2) + Vector2(0, mid) - sim.players[j].pos
+		var it: FbIntent = intents[j]; it.clear(); var to: Vector2 = (SPOTS[(j + shift) % men.size()] as Vector2) + Vector2(0, mid) - sim.players[j].pos
 		if n < 70 and to.length() > 0.22: it.move = to.limit_length(1.0)
-	sim.ball.pos = LENS + Vector3(0, 0, mid); sim.ball.vel = Vector3.ZERO; sim.step(intents); ball_now = sim.ball.pos; sim.events.clear(); n += 1
+	sim.ball.pos = gaze + Vector3(0, 0, mid); sim.ball.vel = Vector3.ZERO; sim.step(intents); ball_now = sim.ball.pos; sim.events.clear(); n += 1
+# ---- before the camera of Studio (CR-136): they do not come running, they stand there and do it again and again ----
+var who: Array = []                          # their ids
+var shift := 0                               # who stands in the middle: the men move on by so many places
+func stand(v: Node3D, ids: Array) -> void:
+	who = ids; for j in ids.size(): men.append(j)
+	gather(ids.map(Roster.by_id)); for j in ids.size(): var f := FbAnimator.new(v.chars[j]); figures.append(f); f.pup.setup(j, 0, sim.players[j].data); v.chars[j].expression(1)
+	again()
+func again() -> void:
+	n = 0; left = 0.0; sim.phase = FbSim.Phase.LIVE
+	for j in men.size():
+		var p := sim.players[j]; var at: Vector2 = SPOTS[(j + shift) % men.size()]; p.finish(); p.pos = at + Vector2(0, mid); p.vel = Vector2.ZERO; p.face = FbPitch.yaw(Vector2(-at.x * 0.12, 1.0)); p.look = p.face; figures[j].style = get_parent().style if get_parent().style != "" else Cheers.of(who[j])
+	for k in 2: _snap(); sim.step(intents); sim.events.clear()
+	sim.phase = FbSim.Phase.GOAL; sim.phase_t = 0; for j in men.size(): var f := figures[j]; f.cheer = 1; f.cheered = false; f.stood = 0.0; f.plan.on = false; sim.players[j].start(FbPlayer.Act.CELEBRATE, 150)
+	_snap(); _snap()
 # ---- in the match: v is its MatchView or FbView ----
 func begin(v: Node3D, first: int) -> void:
 	var m: Variant = v.run.sim; men = [first]; for p: Variant in m.players: if p.team == m.winner and p.id != first: men.append(p.id)
