@@ -36,7 +36,7 @@ const TABLE := {
 	"card.walk_sub": ["在街上自由走動", "Explore the street"],
 	"card.locked": ["未開放", "Not open yet"],
 	"card.locked_d": ["先在{0}打出名氣（名聲 {1}）", "Earn a name at {0} first (rep. {1})"],
-	"street.map": ["地圖", "Map"], "photo.whole": ["全身", "Full figure"], "photo.hint": ["拖動畫面，繞着他轉", "Drag to walk round"],
+	"street.map": ["地圖", "Map"], "photo.whole": ["全身", "Full figure"], "photo.hint": ["拖動畫面，轉換角度", "Drag to change the angle"],
 	"street.take": ["取球", "Get ball"],
 	"street.put": ["放下球", "Put down"],
 	"street.game": ["開賽", "Play"],

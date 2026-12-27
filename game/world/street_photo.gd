@@ -3,10 +3,13 @@ extends Node3D
 ## A photo in the street (CR-137). He stops, turns to the camera and shows his cheer again and again; who plays walks round him, comes near or goes far enough for the place to be in the picture. Then he stands where he stood.
 ## Frame and photo are those of CR-136 (PhotoFrame, Photos). Nothing is won, counted or saved.
 class Pose extends Party:                  # the cheer of one man, where he stands in the street; the picture of the street shows him by it (MatchView.party)
+	# A cheer goes to the camera of the matches, which stands on the side of +z. Here the camera stands anywhere: he does it in a room of his own whose +z is the way to the camera (by), and is drawn turned by that.
 	var at := Vector3.ZERO
+	var by := 0.0
+	func inward(q: Vector3) -> Vector3: return (q - at).rotated(Vector3.UP, -by)
 	func step(v: Node3D, dt: float) -> void:
 		super(v, dt); if n >= ROUND: again()
-		var c: CharModel = v.chars[men[0]]; var o := at - Vector3(0, 0, mid); c.position += o; if v is MatchView: v.rings[men[0]].position += o
+		var c: CharModel = v.chars[men[0]]; c.position = at + c.position.rotated(Vector3.UP, by); c.rotation.y = wrapf(c.rotation.y + by, -PI, PI); if v is MatchView: v.rings[men[0]].position = Vector3(c.position.x, 0.012, c.position.z)
 	func again() -> void: var f := sim.players[0].face; super(); sim.players[0].face = f; sim.players[0].look = f; for k in 2: _snap()          # he goes on from where he has turned to
 const ROUND := 136                          # ticks from one cheer to the next, as in Studio
 const LENS := [{"far": 3.9, "look": 1.02, "fov": 42.0, "ask": 2.3}, {"far": 2.15, "look": 1.42, "fov": 38.0, "ask": 1.7}, {"far": 8.0, "look": 2.15, "fov": 50.0, "ask": 4.2}]          # the whole man, from the hips up, with the place: [m from him, what it looks at (m up), degrees, so much room is looked for first]
@@ -15,6 +18,7 @@ const SEEK := 0.9                           # rad: so far aside it looks for the
 const UP := Vector2(0.35, 2.75)            # m, how low and how high the camera goes
 const OUT := 4.4                            # m over the edge of the ground: not further out than the camera of the walk
 const TURNS := 1.1                          # s at most until he has turned round
+const ASIDE := 1.15                         # rad: so far aside he can still look into the camera; further round he turns after it when his cheer is over
 var e: Explore
 var on := false
 var style := ""                             # Party asks for it: everybody his own
@@ -29,6 +33,7 @@ var up := 1.1
 var high := 1.1
 var far := 3.9
 var t := 0.0
+var turns := 0.0                            # s he has been turning round
 var shooting := false
 var _at := Vector3.ZERO                     # he
 var _was := {}
@@ -37,12 +42,12 @@ var _asked := []
 func can() -> bool: return not on and e.sheet == null and not e.with_ball and not e.going and e.view.beside == INF and (e.chute == null or not e.chute.busy()) and e.fade <= 0.0
 func open() -> void:
 	if not can(): return
-	var p := e.me(); var v := e.view; on = true; t = 0.0; lens = 0; shooting = false; _asked = []; p.vel = Vector2.ZERO; _at = Vector3(p.pos.x, 0, p.pos.y); _was = {"pos": p.pos, "face": p.face, "yaw": v.yaw, "pitch": v.pitch}
+	var p := e.me(); var v := e.view; on = true; t = 0.0; turns = 0.0; lens = 0; shooting = false; _asked = []; p.vel = Vector2.ZERO; _at = Vector3(p.pos.x, 0, p.pos.y); _was = {"pos": p.pos, "face": p.face, "yaw": v.yaw, "pitch": v.pitch}
 	_from = v.cam.transform; want = atan2(_from.origin.x - _at.x, _from.origin.z - _at.z); up = clampf(_from.origin.y * 0.7, 0.9, 1.5); high = up; goal = seek(want); turn = want; far = Vector2(_from.origin.x - _at.x, _from.origin.z - _at.z).length()
 	e.pad.let_go(); e.over.visible = false; _build()
 func close() -> void:
 	if not on: return
-	on = false; var p := e.me(); var v := e.view; box.queue_free(); box = null; frame = null; if pose != null: v.party = null; pose.queue_free(); pose = null; v.fresh(); v.chars[0].expression(0)
+	on = false; var p := e.me(); var v := e.view; box.queue_free(); box = null; frame = null; if pose != null: _end(_was.face); v.chars[0].expression(0)
 	p.pos = _was.pos; p.was = p.pos; p.vel = Vector2.ZERO; p.face = _was.face; v.yaw = _was.yaw; v.pitch = _was.pitch; v.show_ = INF; v.jump(); e.over.visible = true
 # ---- where the camera stands ----
 ## How far it can go that way: walls, trunks, the edge of the ground, and nothing low that it would stand in.
@@ -61,13 +66,27 @@ func _clear(p: Vector2, h: float) -> bool:
 	for i: int in L[0]: var b: Array = e.street.box[i]; if b[4] < h + 0.15 and b[5] > h - 0.15 and p.x > b[0] - 0.2 and p.x < b[2] + 0.2 and p.y > b[1] - 0.2 and p.y < b[3] + 0.2: return false
 	for i: int in L[1]: var c: Array = e.street.rnd[i]; if c[3] > h - 0.15 and p.distance_to(Vector2(c[0], c[1])) < c[2] + 0.2: return false
 	return true
+## How far it can go and still see him: a post, a chair or an awning between them counts as well. Peep knows them all, so the hole it opens for the walk is not on a photo.
+func seen(a: float, h: float, most: float) -> float:
+	if e.peep.bits.is_empty() or _free(a, h, most): return most
+	var lo := 0.0; var hi := most
+	for i in 6:
+		var m := (lo + hi) * 0.5
+		if _free(a, h, m): lo = m
+		else: hi = m
+	return lo
+func _free(a: float, h: float, m: float) -> bool:
+	var d := Vector3(sin(a), 0, cos(a)); var s := Vector3(d.z, 0, -d.x); var eye := _at + d * m + Vector3.UP * lerpf(1.35, h, clampf(m / float(LENS[lens].far), 0.0, 1.0))
+	for q: Vector2 in [Vector2(-0.20, 1.15), Vector2(0.20, 1.15), Vector2(0.0, 1.55)]: if e.peep.solid(_at + s * q.x + Vector3.UP * q.y + d * 0.18, eye): return false
+	return not e.peep.solid(eye - s * 0.35, eye + s * 0.35)
 ## The nearest way that has room: first as much as the lens asks for, a little aside; else the one with the most there is.
 func seek(a: float) -> float:
 	var best := a; var most := -1.0; var n := ceili(PI / 0.08)
 	for i in n:
 		for s: float in [1.0, -1.0]:
 			if i == 0 and s < 0.0: continue
-			var b := a + s * i * 0.08; var m := room(b, up); if m >= float(LENS[lens].ask): return wrapf(b, -PI, PI)
+			var b := a + s * i * 0.08; var m := room(b, up); if m >= float(LENS[lens].ask): m = seen(b, up, m)
+			if m >= float(LENS[lens].ask): return wrapf(b, -PI, PI)
 			if m > most + 0.05: most = m; best = b
 		if i * 0.08 > SEEK and most >= NEAR: break
 	return wrapf(best, -PI, PI)
@@ -81,19 +100,26 @@ func _people(a: float, m: float) -> float:
 func step(dt: float) -> void:
 	if not on: return
 	t += dt; var v := e.view; var L: Dictionary = LENS[lens]; var ask := [snappedf(want, 0.01), snappedf(up, 0.02), lens]; if ask != _asked: _asked = ask; goal = seek(want)
-	turn = wrapf(lerp_angle(turn, goal, 1.0 - exp(-dt * 12.0)), -PI, PI); high = lerpf(high, up, 1.0 - exp(-dt * 12.0)); var m := room(turn, high); var s := _people(turn, m)
+	turn = wrapf(lerp_angle(turn, goal, 1.0 - exp(-dt * 12.0)), -PI, PI); high = lerpf(high, up, 1.0 - exp(-dt * 12.0)); var m := room(turn, high); var s := _people(turn, seen(turn, high, m))
 	far = minf(lerpf(far, s, 1.0 - exp(-dt * (9.0 if s < far else 4.0))), maxf(m, 0.6))
 	var d := Vector3(sin(turn), 0, cos(turn)); var look := lerpf(1.42, float(L.look), smoothstep(1.3, 2.6, far)) - 0.25 * smoothstep(1.4, UP.y, high); var pos := _at + d * far + Vector3.UP * high; var k := smoothstep(0.0, 0.55, t); var z := v.cam.get_viewport().get_visible_rect().size
 	var to := Transform3D(Basis.IDENTITY, pos).looking_at(_at + Vector3.UP * look); v.cam.transform = _from.interpolate_with(to, k); v.cam.fov = lerpf(StreetView.WALK.fov, L.fov, k) * clampf(1.9 / (z.x / maxf(z.y, 1.0)), 1.0, 1.25); v.cam.near = clampf(minf(e.street.room(v.cam.position, 1.6) * StreetView.CLIP, far * 0.35), 0.05, 0.85)
 	v.lods[0].step(v.cam.position.distance_to(_at + Vector3.UP))
-	if pose == null and (absf(wrapf(e.me().face - goal, -PI, PI)) < 0.12 and t > 0.3 or t > TURNS): _begin()
-	if pose != null: pose.gaze = (v.cam.position - _at) * Vector3(0.62, 0.0, 0.62) + Vector3.UP * lerpf(1.55, v.cam.position.y, 0.6)          # he looks into the camera
+	if pose != null and pose.n >= ROUND - 1 and absf(wrapf(goal - pose.by, -PI, PI)) > ASIDE: _end(v.chars[0].rotation.y); turns = 0.0
+	if pose == null: turns += dt; if absf(wrapf(e.me().face - goal, -PI, PI)) < 0.12 and turns > 0.3 or turns > TURNS: _begin()
+	if pose != null: var q := pose.inward(v.cam.position); pose.gaze = q * Vector3(0.62, 0.0, 0.62) + Vector3.UP * lerpf(1.55, q.y, 0.6)          # he looks into the camera
 	if frame != null and hint != null: hint.modulate.a = clampf(5.0 - t, 0.0, 1.0)
 ## He has turned round as he does when somebody speaks to him; from here on the cheers move him, and go on from the pose he stands in.
 func _begin() -> void:
-	var v := e.view; var a: Animator = v.anims[0]; pose = Pose.new(); pose.at = _at; pose.mid = 0.0; add_child(pose); chars = [v.chars[0]]; pose.gaze = Vector3(sin(goal), 0, cos(goal)) * 2.0 + Vector3.UP * 1.5; pose.stand(self, [e.who]); pose.sim.players[0].face = e.me().face; for i in 2: pose._snap()
-	var b: Animator = pose.figures[0]; var face := e.me().face; b.last[0] = (Quaternion(Vector3.UP, face).inverse() * a.g[0]).normalized(); for i in range(1, Animator.NB): b.last[i] = (a.g[Animator.PAR[i]].inverse() * a.g[i]).normalized()
-	b.last_hips = a.hips; b.key = "street"; b.face_now = face; b.tail_p = a.tail_p; b.tail_v = a.tail_v; v.party = pose
+	var v := e.view; var face := e.me().face; pose = Pose.new(); pose.at = _at; pose.by = goal; pose.mid = 0.0; add_child(pose); chars = [v.chars[0]]; pose.gaze = Vector3(0, 1.5, 2.0); pose.stand(self, [e.who]); pose.sim.players[0].face = wrapf(face - goal, -PI, PI); for i in 2: pose._snap()
+	_hand(v.anims[0], face, pose.figures[0], face - goal); var b := pose.figures[0]; b.tail_p = pose.inward(b.tail_p); b.tail_v = b.tail_v.rotated(Vector3.UP, -goal); v.party = pose
+func _end(face: float) -> void:
+	var v := e.view; var a := pose.figures[0]; var drawn := v.chars[0].rotation.y; var tail := [pose.at + a.tail_p.rotated(Vector3.UP, pose.by), a.tail_v.rotated(Vector3.UP, pose.by)]; v.fresh(); var b := v.walker(); _hand(a, drawn - pose.by, b, face); b.tail_p = tail[0]; b.tail_v = tail[1]; b.calm = 1.0
+	v.party = null; pose.queue_free(); pose = null; e.me().face = wrapf(face, -PI, PI); e.run._snap(); e.run._snap()
+## One animator goes on from the pose in which the other has left him, as at the slide (Chute.hand_over).
+static func _hand(a: Animator, a_face: float, b: Animator, b_face: float) -> void:
+	b.last[0] = (Quaternion(Vector3.UP, a_face).inverse() * a.g[0]).normalized(); for i in range(1, Animator.NB): b.last[i] = (a.g[Animator.PAR[i]].inverse() * a.g[i]).normalized()
+	b.last_hips = a.hips; b.key = "street"; b.face_now = b_face; b.tail_p = a.tail_p; b.tail_v = a.tail_v
 var chars: Array[CharModel] = []
 # ---- what is on the screen ----
 var hint: Label
