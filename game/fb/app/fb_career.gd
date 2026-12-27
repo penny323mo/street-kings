@@ -68,7 +68,7 @@ static func level(s: Dictionary) -> int: return mini(DISTRICTS[s.d].lv + int(int
 static func cfg(s: Dictionary) -> Dictionary:
 	var away: Array = s.teams[foe(s) - 1]; var twin: String = s.me if s.me != MyPlayer.ID else MyPlayer.look(); var home := [s.me]
 	for c in Roster.LIST: if not c.id in away and c.id != twin and home.size() < 3: home.append(c.id)
-	return {"sport": "football", "kind": "league", "home": home, "away": away.duplicate(), "level": level(s), "mate_level": AIDirector.mate(level(s)), "pitch": DISTRICTS[s.d].pitch, "time": TIME, "target": TARGET}
+	return {"sport": "football", "kind": "league", "final": int(s.round) == FINAL, "home": home, "away": away.duplicate(), "level": level(s), "mate_level": AIDirector.mate(level(s)), "pitch": DISTRICTS[s.d].pitch, "time": TIME, "target": TARGET}
 static func _book(s: Dictionary, a: int, b: int, ga: int, gb: int, gold: bool) -> void:
 	for x: Array in [[a, ga, gb], [b, gb, ga]]:
 		var r: Dictionary = s.rows[x[0]]; var won: bool = x[1] > x[2]; r.gf += x[1]; r.ga += x[2]; r.w += int(won); r.l += int(not won); r.pts += (GOLD_WIN if gold else WIN) if won else (GOLD_LOSS if gold else 0)

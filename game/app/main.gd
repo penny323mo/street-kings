@@ -65,7 +65,7 @@ func apply_settings() -> void:
 func _clear() -> void:
 	Engine.time_scale = 1.0; slow_t = 0.0
 	if versus: versus.queue_free(); versus = null; get_tree().paused = false
-	if world: Keep.world(world); world.queue_free(); world = null
+	if world: Keep.world(world); world.process_mode = PROCESS_MODE_DISABLED; world.queue_free(); world = null          # stopped at once: it lives until the end of this frame, and what still happened in it would be told to a HUD without a match (CR-193)
 	run = null; view = null; coach = null; map = null; street = null; fb = null; studio = null; sound.run = null; tips = null; hud.tips = null; hud.run = null; hud.pops.clear(); hud.tags.clear(); hud.timing = {}; hud.hint = ""; over_t = -1.0; over_at = -1
 
 func _build(home: Array, away: Array, levels: Array, seed_: int, opts: Dictionary, court: String) -> void:

@@ -56,8 +56,49 @@ func over(v: Versus) -> float:
 	var t := 0.0
 	while is_instance_valid(v): t = v.t; await process_frame
 	return t
+## CR-193: the first of the others says something: on the page, beside his own head, over nobody's face and over no name.
+func _dares() -> void:
+	SaveGame.path = "user://test_versus.json"; SaveGame.data = SaveGame.DEFAULTS.duplicate(true); SaveGame.data.flags.tutorial = true; if main == null: main = Main.new(); root.add_child(main); await frames(4)
+	var ids: Array = Roster.LIST.map(func(q: Dictionary) -> String: return q.id); var said := {}
+	for shape: Array in [[Vector2i(1558, 720), 54.0], [Vector2i(1280, 960), -1.0], [Vector2i(1280, 720), -1.0]]:
+		root.size = shape[0]; Kit.side = shape[1]
+		for i in 6: for n in [1, 2, 3]:
+			var lang: String = Tx.LANGS[(i + n) % Tx.LANGS.size()]; SaveGame.data.settings.lang = lang; main.apply_settings(); Versus.last = ""; var away := [ids[i], ids[(i + 2) % 6], ids[(i + 5) % 6]].slice(0, n); var home := [ids[(i + 1) % 6], ids[(i + 3) % 6], ids[(i + 4) % 6]].slice(0, n)
+			var v := start((F if (i + n) % 2 else B).merged({"home": home, "away": away}, true)); var here := "%s %s %s" % [shape[0], lang, away]; Kit.spy = []; Engine.time_scale = 4.0; while v.t < 1.0: await process_frame
+			var line := await _card(v, here, away); if line != "": said[ids[i]] = line
+	ok(said.size() == 6 and said.values().size() == 6, "every one of them has his own words", str(said)); var c := B.merged({"home": [ids[0]], "away": [ids[1]]}, true); var one := start(c); await over(one); var two := start(c); while two.t < 0.9: await process_frame
+	ok(two.length == Versus.SHORT and two.dare == null, "the same two again: no time for words"); await over(two)
+## The card stands: he says something, on the page, in front of nobody, and nobody else says it. Gives back what he says.
+func _card(v: Versus, here: String, away: Array) -> String:
+	Engine.time_scale = 1.0          # until here it went by faster: what is looked at is where it stands, not how long it takes
+	var names: Array = Kit.spy.filter(func(d: Dictionary) -> bool: return d.c == v.front and v.t > 0.9).map(func(d: Dictionary) -> Rect2: return d.r); Kit.spy = null; var q := v.dare; ok(q != null and q.visible, "%s: he says something" % here); if q == null: v.skip(); await over(v); return ""
+	var line := "".join(q.ls).replace(" ", ""); var s := v.sides[1]; var b := Rect2(q.position, q.size); var k := s.size.y / float(s.vp.size.y); ok(Kit.safe(v).grow(1.0).encloses(b), "%s: on the page" % here, "%s in %s" % [b, Kit.safe(v)]); ok(q.fs >= 19, "%s: it can be read" % here, str(q.fs))
+	var faces := []
+	for j in s.models.size():
+		var h: float = Roster.by_id(away[j]).height; var at := s.cam.unproject_position(s.models[j].position + Vector3(0, h * 0.93, 0)) * k + s.position; var px := (s.cam.unproject_position(s.models[j].position).y - s.cam.unproject_position(s.models[j].position + Vector3(0, 1.0, 0)).y) * k * 0.12; var face := Rect2(at - Vector2(px, px), Vector2(px, px) * 2.0)
+		ok(not b.intersects(face), "%s: the face of %s is free" % [here, away[j]], "%s and %s" % [b, face]); faces.append(at)
+	var tip := q.position + q.tip; ok(faces.all(func(f: Vector2) -> bool: return tip.distance_to(f) >= tip.distance_to(faces[0])) and tip.distance_to(faces[0]) < 170.0, "%s: it is he who talks" % here, "tip %s, faces %s" % [tip, faces])
+	ok(names.all(func(r: Rect2) -> bool: return not r.intersects(b)), "%s: no name is covered" % here); v.skip(); await over(v)
+	return line
+## Every stage of the street road and the final of every district has its own words (CR-194).
+func _road() -> void:
+	SaveGame.path = "user://test_versus.json"; SaveGame.data = SaveGame.DEFAULTS.duplicate(true); SaveGame.data.flags.tutorial = true; main = Main.new(); root.add_child(main); await frames(4)
+	for shape: Array in [[Vector2i(1558, 720), 54.0], [Vector2i(1280, 960), -1.0]]:
+		if "road=phone" in OS.get_cmdline_user_args() and shape[1] < 0.0 or "road=tab" in OS.get_cmdline_user_args() and shape[1] > 0.0: continue          # one half of it, to run them side by side
+		root.size = shape[0]; Kit.side = shape[1]
+		for lang: String in Tx.LANGS:
+			SaveGame.data.settings.lang = lang; main.apply_settings(); var said := {}; var cards := []
+			for i in Career.STAGES.size(): var s: Dictionary = Career.STAGES[i]; cards.append(B.merged({"kind": "career", "stage": i, "away": s.away.duplicate(), "home": Roster.LIST.map(func(q: Dictionary) -> String: return q.id).filter(func(q: String) -> bool: return not q in s.away).slice(0, s.n)}, true))
+			for d in FbCareer.DISTRICTS.size(): for k in (6 if Kit.side > 0.0 else 2): var o := Roster.LIST.map(func(q: Dictionary) -> String: return q.id); cards.append(F.merged({"kind": "league", "final": true, "pitch": FbCareer.DISTRICTS[d].pitch, "away": [o[k], o[(k + 1 + d) % 6], o[(k + 2 + (d + 1) * 2) % 6 if (k + 2 + (d + 1) * 2) % 6 not in [k, (k + 1 + d) % 6] else (k + 5) % 6]], "home": []}, true)); cards[-1].home = o.filter(func(q: String) -> bool: return not q in cards[-1].away).slice(0, 3)
+			for c: Dictionary in cards:
+				Versus.last = ""; var v := start(c); var here := "%s %s %s %s" % [shape[0], lang, Versus.said(c), c.away]; Kit.spy = []; Engine.time_scale = 4.0; while v.t < 1.0: await process_frame
+				var line := await _card(v, here, c.away); if line != "": said[line] = here
+			ok(said.size() == Career.STAGES.size() + FbCareer.DISTRICTS.size(), "%s %s: every stage and every final has words nobody else has" % [shape[0], lang], str(said.size()))
+	ok(Versus.said(F.merged({"kind": "league", "final": false, "away": ["bao"]}, true)) == "bao", "a match of the league that is not the final: his own words");
 func _go() -> void:
 	if "heads" in OS.get_cmdline_user_args(): await _heads(); print("versus: %d checks, %d failed" % [done, fails]); quit(1 if fails else 0); return          # only that part
+	if Array(OS.get_cmdline_user_args()).any(func(q: String) -> bool: return q.begins_with("road")): await _road(); print("versus: %d checks, %d failed" % [done, fails]); quit(1 if fails else 0); return
+	if "dares" in OS.get_cmdline_user_args(): await _dares(); print("versus: %d checks, %d failed" % [done, fails]); quit(1 if fails else 0); return
 	SaveGame.path = "user://test_versus.json"; SaveGame.data = SaveGame.DEFAULTS.duplicate(true); SaveGame.data.flags.tutorial = true; main = Main.new(); root.add_child(main); await frames(4)
 	for c: Dictionary in [B, F]:
 		var n := "football" if c.has("sport") else "basketball"; Versus.last = ""; var v := start(c); ok(v != null and paused, "%s: the card is there and the match waits" % n); if v == null: continue
@@ -88,4 +129,4 @@ func _go() -> void:
 					if not room.encloses(seen[a]) or "{" in a or a == "": bad.append(a)
 					for b: String in seen: if b != "VS" and a < b and (seen[a] as Rect2).grow(-2.0).intersects((seen[b] as Rect2).grow(-2.0)): bad.append(a + " on " + b)
 				ok(bad.is_empty() and seen.size() >= c.home.size() * 2 + 3, "the words fit: %s %s %s" % [shape[0], lang, c.kind], str(bad)); v.skip(); await process_frame
-	Kit.side = -1.0; await _heads(); print("versus: %d checks, %d failed" % [done, fails]); quit(1 if fails else 0)
+	await _dares(); Kit.side = -1.0; await _heads(); print("versus: %d checks, %d failed" % [done, fails]); quit(1 if fails else 0)

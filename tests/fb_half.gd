@@ -12,7 +12,9 @@ func _go() -> void:
 	var v := FbView.new(); root.add_child(v); v.setup(fr); v.set_process(false); v.size_ = Vector2(1280, 720)
 	var off := []; var was := []; var wrong := {}; var half := 0; var all := 0; var even := []; var twice := 0; var jump := []; var holes := 0; var true_ := {}
 	for f in a.secs * 60:
-		fr.tick(); fr.hold = 0; v.draw(1.0 / 60.0); var sim := fr.sim; var skipped := 0; var now := []
+		fr.tick(); fr.hold = 0; var sim := fr.sim; var note := func() -> void: true_[snappedf(FbMoments.time(sim, 1.0), 0.0001)] = range(6).map(func(i: int) -> Array: return [fr.pos_of(i, 1.0)])
+		note.call(); v.draw(1.0 / 60.0); note.call()          # twice: when a goal has been seen, the picture goes on to the kick-off by itself and is drawn once more
+		var skipped := 0; var now := []
 		for i in 6:
 			var an := v.anims[i]; var p := sim.players[i]; now.append([fr.pos_of(i, 1.0), an.skipped]); all += 1; half += int(an.skipped); skipped += int(an.skipped)
 			if an.skipped:
@@ -22,7 +24,6 @@ func _go() -> void:
 				if was.size() and was[i][1]: twice += 1
 			if was.size() and an.behind >= 1.0 and (was[i][0] as Vector3).distance_to(now[i][0]) < 1.0: off.append(v.chars[i].position.distance_to(was[i][0]))
 		was = now; if skipped or even.size() and even[-1] > 0: even.append(skipped)
-		true_[snappedf(FbMoments.time(sim, 1.0), 0.0001)] = now
 		if f % 240 == 239:          # the tape, as a replay would find it
 			var T: Array = v.moments.tape.shots; for one: Array in T: for m: Array in one[4]: holes += int(m.size() < 5)
 			v.moments.tape.places(FbMoments.time(sim, 1.0) - 0.5)
