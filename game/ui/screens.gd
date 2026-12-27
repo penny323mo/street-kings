@@ -121,14 +121,16 @@ func _s_setup() -> void:
 	ry -= 6; var tm := RuleSet.TIMES; choose(Tx.s("setup.time"), rx, ry, tm.map(func(t: int) -> String: return Tx.s("minutes", [t / 60])), maxi(tm.find(int(L.time)), 0), func(i: int) -> void: L.time = tm[i], rw); ry += 60
 	var tg := RuleSet.TARGETS; choose(Tx.s("setup.target"), rx, ry, tg.map(func(t: int) -> String: return Tx.s("setup.target_n", [t])), maxi(tg.find(int(L.target)), 0), func(i: int) -> void: L.target = tg[i], rw); ry += 60
 	choose(Tx.s("setup.ratings"), rx, ry, [Tx.s("setup.trained"), Tx.s("setup.standard")], int(L.std), func(i: int) -> void: L.std = i == 1, rw); ry += 60
-	var odd := RuleSet.odd(RuleSet.agreed(L)); var nm := RuleSet.name_of(L); lab(Tx.s("house_d.std") if odd.is_empty() else (Tx.s("house_d." + L.house) if odd == ["house." + L.house] else RuleSet.words(odd)), Vector2(x, a.position.y + 638), 18, Kit.GOLD)
+	var tall := a.size.y > 800.0; var lx := rx - x - 14.0          # a tablet: a large picture, the team-mates with their names, the tactics at the right (CR-178)
+	var odd := RuleSet.odd(RuleSet.agreed(L)); var nm := RuleSet.name_of(L); lab(Tx.s("house_d.std") if odd.is_empty() else (Tx.s("house_d." + L.house) if odd == ["house." + L.house] else RuleSet.words(odd)), Vector2(x, a.position.y + (850.0 if tall else 638.0)), 18, Kit.GOLD)
 	var lw := 108.0 if Tx.en() else 86.0; lab(Tx.s("setup.house"), Vector2(rx + 4, ry + 10), 20); var rb := btn((Tx.s("agreed." + nm) if nm != "" else (RuleSet.words(odd) if odd.size() == 1 else Tx.s("agreed.own"))) + Tx.s("gap") + "▶", Vector2(rx + lw, ry), func() -> void: go("rules"), Vector2(rw - lw, 50)); rb.fsize = 20
 	var fy := a.position.y + 474; var shut := Stage.COURTS.keys().filter(func(c: String) -> bool: return not Career.court_open(c))
-	place_card(Stage.COURTS.keys(), L.court, Vector2(x, fy), Vector2(262, 158), func(c: String) -> void: L.court = c, func(c: String) -> String: return Tx.s("court." + c), "" if shut.is_empty() else Tx.s("court.next", [Career.COURT_NEED[shut[0]], Tx.s("court." + shut[0])]), shut)
-	var nw := 88.0 if Tx.en() else 62.0; choose(Tx.s("tactic.off"), x + 270, fy, Tx.row("off.", range(3)), int(L.off), func(k: int) -> void: L.off = k, 250, nw)
+	place_card(Stage.COURTS.keys(), L.court, Vector2(x, fy), Vector2(lx, 244) if tall else Vector2(262, 158), func(c: String) -> void: L.court = c, func(c: String) -> String: return Tx.s("court." + c), "" if shut.is_empty() else Tx.s("court.next", [Career.COURT_NEED[shut[0]], Tx.s("court." + shut[0])]), shut)
+	var nw := 88.0 if Tx.en() else 62.0; if tall: nw = lw
+	var tx := rx if tall else x + 270.0; var ty := ry + 60.0 if tall else fy; var tw := rw if tall else 250.0; choose(Tx.s("tactic.off"), tx, ty, Tx.row("off.", range(3)), int(L.off), func(k: int) -> void: L.off = k, tw, nw)
 	if L.mode > 1:
-		var row := MateRow.of(others(L.me), L.mates, L.mode - 1, three, func(k: Array) -> void: main.sound.play("ui_ok", 0.6); L.mates = k); add(row, Vector2(rx, ry + 62) if three else Vector2(x + 270, fy + 108)); row.size = Vector2(rw, 106) if three else Vector2(250, 50)
-	choose(Tx.s("tactic.def"), x + 270, fy + 54, Tx.row("def.", range(3)), int(L.def), func(k: int) -> void: L.def = k, 250, nw)
+		var row := MateRow.of(others(L.me), L.mates, L.mode - 1, three or tall, func(k: Array) -> void: main.sound.play("ui_ok", 0.6); L.mates = k); add(row, Vector2(x, fy + 258) if tall else (Vector2(rx, ry + 62) if three else Vector2(x + 270, fy + 108))); row.size = Vector2(lx, 106) if tall else (Vector2(rw, 106) if three else Vector2(250, 50))
+	choose(Tx.s("tactic.def"), tx, ty + (60.0 if tall else 54.0), Tx.row("def.", range(3)), int(L.def), func(k: int) -> void: L.def = k, tw, nw)
 	btn(Tx.s("setup.start"), Vector2(a.end.x - 300, a.end.y - 78), quick, Vector2(300, 76), "", Kit.TEAL).fsize = 32
 
 ## The place to play at, as a picture (CR-096). ids: all of them; shut: those that are not open yet; note: what opens the next one.

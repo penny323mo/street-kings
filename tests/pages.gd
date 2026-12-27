@@ -61,7 +61,7 @@ func _go() -> void:
 			for i in FbCareer.DISTRICTS.size():          # a season: where, who with whom
 				FbCareer.d().season = FbCareer.new_season(i, "lok"); main.screens.go("fb_league"); await frames(); var rows := of(FaceRow); var pic: PlaceView = of(PlaceView)[0]; var m := FbCareer.cfg(FbCareer.d().season); var here := "%s: district %d" % [at, i + 1]; ok(rows.size() == 2 and rows[0].ids == m.home and not rows[0].them and rows[1].ids == m.away and rows[1].them and pic.id == "fb_" + str(m.pitch), "%s: where, and both sides" % here)
 				var r := Rect2(pic.position, pic.size); ok(main.screens.area().grow(2.0).encloses(r) and r.size.x >= 240.0 and rows.all(func(q: FaceRow) -> bool: return not Rect2(q.position, Vector2(q.ids.size() * q.step(), q.h + 14.0)).intersects(r)) and rows[0].position.x + rows[0].ids.size() * rows[0].step() < rows[1].position.x and rows[1].position.y + 100.0 < main.screens.first.position.y, "%s: clear of each other" % here, str(r))
-			await _balls(at); await _near(at); await _setup(at); await _wide(at); await _duel(at); await _called(at); await _hold(at); await _moments(at)
+			await _balls(at); await _near(at); await _setup(at); await _quick(at); await _wide(at); await _duel(at); await _called(at); await _hold(at); await _moments(at)
 			main.screens.go("shoot"); await frames(); var line: PicLine = of(PicLine)[0]; var said_ := await words(line); ok(said_.size() == 5 and said(said_, Tx.s("shoot.time", [int(Shootout.SECONDS)])) and main.screens.first != null, "%s: the rules of the shooting contest" % at); ok(said_.all(func(d: Dictionary) -> bool: return d.max <= 0.0 or d.r.size.x <= d.max + 0.5), "%s: they fit" % at); apart("%s: the shooting contest" % at)
 	Kit.side = -1.0; SaveGame.data.settings.lang = "zh"; main.apply_settings(); await _true()
 	var run := run_of(1, 2); main.screens.go("card", run); await frames(); var one: StreetCard = of(StreetCard)[1]; var id := one.id; one.pressed.emit(); await frames(); ok(run.cards == ["legs", id] and main.run != null and not main.demo, "a card taken: it counts and the next match starts", str(run.cards)); main.to_menu(); await frames()
@@ -117,6 +117,18 @@ func _setup(at: String) -> void:
 		var w := []; for b: SlantButton in who: w += await words(b)
 		ok(w.all(func(d: Dictionary) -> bool: return d.size >= Kit.SMALL and (d.max <= 0.0 or d.r.size.x <= d.max + 0.5)), "%s: the names fit" % here)
 	SaveGame.data.mine = SaveGame.DEFAULTS.mine.duplicate(true)
+## CR-178: the basketball quick match: nothing on anything, and on a tablet a large picture and team-mates with their names.
+func _quick(at: String) -> void:
+	var L: Dictionary = SaveGame.data.last; var was: int = L.mode; var tab: bool = main.screens.area().size.y > 800.0
+	for own: bool in [false, true]: for m: int in [3, 2, 1]:
+		SaveGame.data.mine = {"made": true} if own else SaveGame.DEFAULTS.mine.duplicate(true); L.mode = m; main.screens.go("setup"); await frames(4); var here := "%s: quick basketball, %s, %d" % [at, "seven" if own else "six", m]; var page: Rect2 = main.screens.area().grow(2.0)
+		var go_: SlantButton = of(SlantButton).filter(func(b: SlantButton) -> bool: return b.label == Tx.s("setup.start"))[0]; var who := of(SlantButton).filter(func(b: SlantButton) -> bool: return b.face != ""); var rows := of(MateRow)
+		var all_ := (who + of(SetRow) + of(PlaceCard) + rows + of(CharView) + [go_]).map(func(c: Control) -> Rect2: return Rect2(c.position, c.size)); var bad := []; for i in all_.size(): for k in i: if all_[i] != all_[k] and all_[i].grow(-2.0).intersects(all_[k]): bad.append([all_[i], all_[k]])
+		ok(who.size() == (7 if own else 6) and rows.size() == int(m > 1) and bad.is_empty() and all_.all(func(r: Rect2) -> bool: return page.encloses(r)), "%s: nothing lies on anything" % here, str(bad))
+		if not tab: continue
+		var card: PlaceCard = of(PlaceCard)[0]; ok(card.size.x >= 480.0 and card.size.y >= 240.0, "%s: the court is big" % here, str(card.size)); ok(rows.all(func(r: MateRow) -> bool: return r.named and r.size.x >= 480.0), "%s: the team-mates have names" % here)
+		for r: MateRow in rows: var w := await words(r); ok(w.all(func(d: Dictionary) -> bool: return d.size >= Kit.SMALL and (d.max <= 0.0 or d.r.size.x <= d.max + 0.5)), "%s: and the names fit" % here, str(w.map(func(d: Dictionary) -> Array: return [d.s, d.size])))
+	L.mode = was; SaveGame.data.mine = SaveGame.DEFAULTS.mine.duplicate(true)
 ## CR-175: the pages of abilities and of exercises use the whole width; nothing lies on anything, every word has its room.
 func _wide(at: String) -> void:
 	var was: Dictionary = SaveGame.data.mine
