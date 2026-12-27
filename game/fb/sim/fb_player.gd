@@ -24,6 +24,10 @@ var stamina := 1.0
 var stats := {}
 var rest := {}                               # skill (FbArts) -> tick from which it can be used again
 var used := {}                               # skill -> how often in this match
+var lit := {}                                # skill -> ticks for which a press still counts as it: full while the situation is there, then it runs out (FbArts.HOLD)
+var mark := ""                               # the skill his bar fills for
+var ask_art := ""                            # and the one a remembered press was meant for
+var zip := 0                                 # ticks for which the ball at his foot does not slow him down, and he runs as hard as he can from the first step on
 const LEAD := 12                             # ticks a dribble touch is known ahead
 const HIT_MIN := {Act.PASS: 8, Act.SHOT: 12, Act.CHIP: 12, Act.BACKHEEL: 8, Act.VOLLEY: 10, Act.HEADER: 10, Act.BICYCLE: 18, Act.TRAP: 6}          # ticks from the start of an act to the contact, at least
 ## Where the ball is to the body when the foot meets it: along the run and to the side of that foot, metres [least, most].
@@ -77,6 +81,7 @@ var guard := false                           # he holds his body between the bal
 var ask := {}                                # presses of one tick that came while he was busy: button -> ticks it is still remembered
 var ask_skill := 0
 var skilled := -999                          # tick of his last skill move
+var trick := 0                               # and which it was
 var shown := {}                              # man * 100 + move -> how often that man has seen it: the third time it hardly works
 var fooled := 0                              # ticks for which his weight is on the wrong leg
 var fool := Vector2.ZERO                     # and where it takes him
@@ -95,7 +100,7 @@ func tired() -> float: return clampf((0.3 - stamina) / 0.3, 0.0, 1.0)
 ## Top speed in this state: walking pace of a man who does not sprint, less with the ball, less sideways and backwards.
 func top(with_ball := false) -> float:
 	var v := vmax * (1.0 - 0.08 * tired())
-	if with_ball: v *= lerpf(0.86, 0.95, r.dribbling)
+	if with_ball: v *= lerpf(0.86, 0.95, r.dribbling) if zip <= 0 else 1.0
 	if not it.sprint: v *= 0.70
 	if it.shield: v *= 0.55 if with_ball else 0.80
 	if slow > 0: v *= 0.45
@@ -135,12 +140,13 @@ func motor() -> void:
 		if pulled: vel += pull.limit_length(legs(vel, pull, pull.dot(vel) < 0.0)) * dt; vel = vel.limit_length(maxf(was.length(), vmax * 1.02))
 		else: vel += push(vel, want)
 		lean = lerpf(lean, clampf((vel - was).dot(right()) / (acc * dt), -1.0, 1.0), 0.16)
-	if not air: vel = vel.limit_length(vmax * 1.03)          # whatever pushes him: he is no faster than his legs
+	if not air: vel = vel.limit_length(vmax * 1.03 * FbArts.stride(self))          # whatever pushes him: he is no faster than his legs
 	pulled = false; pos += vel * dt; stats.run += vel.length() * dt
 	var da := wrapf(look - face, -PI, PI); var turn := lerpf(9.0, 14.0, r.agility) * (0.3 if air else (1.4 if act == Act.SKILL else 1.0))
 	wv = move_toward(wv, signf(da) * minf(turn, absf(da) * 16.0), SPIN_UP * dt); face = wrapf(face + wv * dt, -PI, PI)
 	if slow > 0: slow -= 1
 	if boost > 0: boost -= 1
+	if zip > 0: zip -= 1
 	var s := vel.length()
 	if it.sprint and s > vmax * 0.6: stamina = maxf(0.0, stamina - lerpf(0.080, 0.045, r.stamina) * dt)
 	else: stamina = minf(1.0, stamina + (0.10 if s < 0.6 else 0.055) * dt)

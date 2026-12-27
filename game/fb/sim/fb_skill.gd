@@ -28,13 +28,15 @@ static func buttons(m: FbSim, p: FbPlayer) -> void:
 	var fresh := p.it.skill != K.NONE; var k: int = p.it.skill if fresh else (p.ask_skill if p.ask.has("skill") else K.NONE)
 	if k == K.NONE: return
 	if fresh and p.off: k = K.FAKE_SHOT
-	if m.owner != p.id or p.busy() and not (p.act == A.TRAP and p.t > p.info.hit):
-		if fresh and (m.owner == p.id or m.coming(p)): p.ask["skill"] = 26; p.ask_skill = k          # asked for while the ball is still on its way to him
+	var a := FbArts.press(m, p, fresh, k); var link := a == "chain"          # the second move of a chain does not wait
+	if not link and (m.owner != p.id or p.busy() and not (p.act == A.TRAP and p.t > p.info.hit)):
+		if fresh and (m.owner == p.id or m.coming(p)): p.ask["skill"] = 26 if a == "" else FbArts.KEEP; p.ask_skill = k          # asked for while the ball is still on its way to him
 		return
-	if m.tick - p.skilled < (REST if not FbUlt.on(p, "phantom") else REST / 3) or p.stamina < 0.08 or not p.kick.is_empty() or p.charge > 0.0: p.ask.erase("skill"); return
-	var c := pick(m, p, k)
-	if start(m, p, c[0], c[1]): p.ask.erase("skill")
-	elif fresh: p.ask["skill"] = 26; p.ask_skill = k          # no foot gets to it yet: at the next touch
+	if not link and m.tick - p.skilled < (REST if not FbUlt.on(p, "phantom") else REST / 3) or p.stamina < 0.08 or not p.kick.is_empty() or p.charge > 0.0: p.ask.erase("skill"); return
+	var c := pick(m, p, k); if a != "": c = FbArts.move(m, p, a, c)
+	if start(m, p, c[0], c[1]):
+		p.ask.erase("skill"); if a != "": FbArts.moved(m, p, a)
+	elif fresh: p.ask["skill"] = 26 if a == "" else FbArts.KEEP; p.ask_skill = k          # no foot gets to it yet: at the next touch
 
 ## The run he is on.
 static func way(p: FbPlayer) -> Vector2: return p.vel.normalized() if p.vel.length() > 1.2 else p.fwd()
@@ -78,7 +80,7 @@ static func start(m: FbSim, p: FbPlayer, k: int, s: int) -> bool:
 	var o := marker(m, p, u); var a := u.angle_to(p.it.move) * s if p.it.move.length() > 0.3 else float(M.exit)
 	var out := u.rotated(s * clampf(a, float(M.exit) - 0.45, float(M.exit) + 0.55))
 	p.start(A.SKILL, t + 5, {"skill": k, "side": s, "hit": f.t, "foot": f.foot, "at": f.at, "touches": plan.map(func(c: Dictionary) -> Array: return [c.t, c.foot, c.at]), "plan": plan, "n": 0, "tell": maxi(f.t + int(M.tell), 3), "open": M.open, "on": o.id if o != null else -1, "u": u, "exit": out, "pace": M.pace, "path": m.path_no, "spin": TAU * s if k == K.ROULETTE else 0.0, "kind": k, "power": 0.0})
-	p.spot = {"p": f.p, "u": f.u, "tick": m.tick + f.t}; p.skilled = m.tick; p.stamina = maxf(p.stamina - float(M.cost), 0.0)
+	p.spot = {"p": f.p, "u": f.u, "tick": m.tick + f.t}; p.skilled = m.tick; p.trick = k; p.stamina = maxf(p.stamina - float(M.cost), 0.0)
 	m.emit("SKILL", p.id, {"skill": k, "side": s, "on": p.info.on}); return true
 
 ## The first touch: the soonest tick from k0 on at which that foot gets to the ball.
@@ -120,8 +122,10 @@ static func contact(m: FbSim, p: FbPlayer) -> void:
 		var stray := lerpf(0.10, 0.015, p.r.technique) * (1.0 + 0.5 * m.pressure(p)); m.ball.vel = m.ball.vel.rotated(Vector3.UP, m.rng.randfn() * stray) * (1.0 + m.rng.randfn() * stray * 0.7); m.fresh(); i.path = m.path_no
 		d.at = m.ball_at(m.tick + d.t - c.t); d.p = FbControl.place_for(d.at, d.u, d.foot, d.ahead); i.touches[i.n][2] = d.at; p.spot = {"p": d.p, "u": d.u, "tick": m.tick + d.t - c.t}
 		return
-	p.boost = 24; p.spot = {}; var err := absf(m.rng.randfn()) * lerpf(0.26, 0.04, p.r.technique) * (0.7 + 0.6 * m.pressure(p))
-	FbControl.send_on(m, p, c.foot, err, (i.exit as Vector2) * p.vmax * float(i.pace) * (0.86 if p.tired() > 0.0 else 0.95))
+	p.boost = 24; p.spot = {}; if FbArts.doing(p, "burst"): p.boost = 48; p.zip = FbArts.ZIP
+	if FbArts.doing(p, "nutmeg") and FbArts.through(m, p): return
+	var err := absf(m.rng.randfn()) * lerpf(0.26, 0.04, p.r.technique) * (0.7 + 0.6 * m.pressure(p))
+	FbControl.send_on(m, p, c.foot, err, (i.exit as Vector2) * p.vmax * float(i.pace) * (0.86 if p.tired() > 0.0 else (0.95 if p.zip <= 0 else 1.02)))
 
 ## 0..1: how likely that man is to fall for it.
 ## at, pace: if he were so near and so fast.
@@ -135,7 +139,7 @@ static func odds(p: FbPlayer, o: FbPlayer, k: int, at := -1.0, pace := -1.0) -> 
 		K.ROULETTE: fit = 0.20 * float(l < 1.35) - 0.30 * clampf(l - 1.5, 0.0, 1.0)
 		K.FAKE_SHOT: fit = 0.24 * clampf((11.0 - p.pos.distance_to(FbPitch.goal(p.team))) / 6.0, -0.5, 1.0)
 	var q: float = M.base + fit + 0.42 * (0.6 * p.r.technique + 0.4 * p.r.dribbling - 0.5 * o.r.interception - 0.3 * o.r.agility - 0.2 * o.r.balance)
-	q += (0.22 if o.act == A.TACKLE else 0.0) - (0.15 if o.stance else 0.0) - 0.12 * minf(p.shown.get(o.id * 100 + k, 0), 4.0) + (0.35 if FbUlt.on(p, "phantom") else 0.0) - 0.10 * p.tired()
+	q += (0.22 if o.act == A.TACKLE else 0.0) - (0.15 if o.stance else 0.0) - (0.12 * minf(p.shown.get(o.id * 100 + k, 0), 4.0) if not FbArts.doing(p, "chain") else -0.20) + (0.35 if FbUlt.on(p, "phantom") else 0.0) - 0.10 * p.tired()
 	return clampf(q, 0.05, 0.92 if FbUlt.on(p, "phantom") else 0.85)
 static func _trick(m: FbSim, p: FbPlayer) -> void:
 	var i := p.info; var u: Vector2 = i.u; var r := Vector2(-u.y, u.x) * float(i.side); var k: int = i.skill
@@ -143,6 +147,7 @@ static func _trick(m: FbSim, p: FbPlayer) -> void:
 		if o.team == p.team or o.out > 0 or o.fooled > 0 or not o.act in [A.NONE, A.TACKLE, A.BLOCK]: continue
 		var d := o.pos - p.pos; var l := d.length()
 		if l > NEAR or absf(u.angle_to(d)) > 1.35 and l > 1.0 or absf(o.fwd().angle_to(-d)) > 1.3: continue          # who does not look at him sees nothing
+		if FbArts.holds(m, p, o): continue
 		var hit := m.rng.randf() < odds(p, o, k); var key := o.id * 100 + k; p.shown[key] = p.shown.get(key, 0) + 1
 		if not hit: continue
 		o.fooled = roundi(lerpf(15.0, 25.0, p.r.technique) * lerpf(1.15, 0.85, o.r.agility) * (1.5 if FbUlt.on(p, "phantom") else 1.0)); o.slow = o.fooled + 10; o.fool = -r
