@@ -75,14 +75,29 @@ func _s_fb_train() -> void:
 		var k: Dictionary = FbDrill.LIST[i]; var b := DrillTile.of(k.id, FbText.s("dr." + k.id), FbText.s("dr_d." + k.id), int(D.drill.get(k.id, 0)), k.stars, FbText.s("tr.best", [int(D.best.get(k.id, 0))]), func() -> void: main.sound.play("ui_ok", 0.6); SaveGame.store(); main.start_match(FbDrill.cfg(k.id, L.me, _pitch())))
 		_tile(b, Vector2(x + (i % 2) * w / 2.0, y + (i / 2) * h), Vector2(w / 2.0 - 8, h - 10.0)); if i == 0: first = b
 	lab(FbText.s("tr.about"), Vector2(x, y + 2.0 * h + 4.0), 18, Kit.MIST, null, w)
+func _duel_pick(id: String, them: bool) -> void:
+	main.sound.play("ui_ok", 0.6)
+	if them: rival = id
+	else: SaveGame.data.last.me = id
+	go("fb_duel")
+## Two men face to face, and between them who it may be and what each of them is good at (CR-168).
 func _s_fb_duel() -> void:
-	var L: Dictionary = SaveGame.data.last; var D := FbCareer.d(); var a := area(); head(FbText.s("hub.duel")); _who_view(L.me); var x := a.position.x + 390; var y := a.position.y + 78; var w := minf(a.end.x - x - 10.0, 820.0); var twin: String = L.me if L.me != MyPlayer.ID else MyPlayer.look()
+	var L: Dictionary = SaveGame.data.last; var D := FbCareer.d(); var a := area(); head(FbText.s("hub.duel")); var twin: String = L.me if L.me != MyPlayer.ID else MyPlayer.look()
 	if rival == twin: rival = Roster.LIST.filter(func(c: Dictionary) -> bool: return c.id != twin)[0].id
-	lab(FbText.s("duel.me"), Vector2(x, y), 22, Kit.GOLD, Kit.bold); y += 36; y += _choose(L.me, Vector2(x, y), w, 4, func(id: String) -> void: L.me = id; go("fb_duel")) + 8.0; lab(FbText.s("duel.foe"), Vector2(x, y), 22, Kit.GOLD, Kit.bold); y += 36; var i := 0
-	for c: Dictionary in Roster.LIST:
-		if c.id == twin: continue
-		var lv := int(D.duel.get(c.id, 0)); var b := btn(Roster.title(c.id), Vector2(x + (i % 3) * w / 3.0, y + (i / 3) * 76), func() -> void: rival = c.id; go("fb_duel"), Vector2(w / 3.0 - 6, 68), FbText.s("duel.beaten", [Tx.s("level." + str(lv - 1))]) if lv > 0 else FbText.s("duel.new")); b.face = c.id; b.them = true; b.on = c.id == rival; b.fsize = 21; i += 1
-	y += 160; choose(Tx.s("level"), x, y, Tx.row("level.", range(LEVELS)), SaveGame.data.settings.level, func(v: int) -> void: SaveGame.data.settings.level = v, minf(w, 560.0)); lab(FbText.s("duel.rule"), Vector2(x, a.end.y - 58), 18, Kit.MIST, null, w - 320.0)
+	var side := clampf(a.size.x * 0.235, 250.0, 340.0); var tall := minf(side * 1.7, a.size.y - 150.0); var feet := a.end.y - 84.0
+	for who_: Array in [[L.me, false, a.position.x], [rival, true, a.end.x - side]]:
+		var v := CharView.new(Vector2(side, tall)); v.football = true; v.them = who_[1]; v.yaw = -0.45 if who_[1] else 0.45; add(v, Vector2(who_[2], feet - tall)); v.size = Vector2(side, tall); v.show_char(who_[0])
+		if not who_[1]: char_view = v
+	var x := a.position.x + side + 10.0; var w := a.size.x - side * 2.0 - 20.0; var y := a.position.y + 66.0; var gap := 8.0; y += maxf(0.0, (a.end.y - 100.0 - y - 316.0 - DuelSheet.high()) * 0.5)          # in the middle of a high screen
+	var foes := Roster.LIST.filter(func(c: Dictionary) -> bool: return c.id != twin).map(func(c: Dictionary) -> String: return c.id)
+	for row: Array in [[people().map(func(c: Dictionary) -> String: return c.id), false, "duel.me"], [foes, true, "duel.foe"]]:
+		lab(FbText.s(row[2]), Vector2(x, y), 20, Kit.GOLD, Kit.bold); y += 30.0; var ids: Array = row[0]; var cw := minf((w + gap) / ids.size(), 128.0); var x0 := x + (w + gap - cw * ids.size()) * 0.5
+		for i in ids.size():
+			var id: String = ids[i]; var b := FaceTile.new(); b.face = id; b.label = Roster.title(id); b.them = row[1]; b.on = id == (rival if row[1] else L.me); b.star = row[1] and int(D.duel.get(id, 0)) > 0; b.custom_minimum_size = Vector2(cw - gap, 88)
+			b.pressed.connect(_duel_pick.bind(id, b.them)); add(b, Vector2(x0 + i * cw, y)); b.size = Vector2(cw - gap, 88)
+		y += 96.0
+	var lv := int(D.duel.get(rival, 0)); add(DuelSheet.of(L.me, rival, FbText.s("duel.beaten", [Tx.s("level." + str(lv - 1))]) if lv > 0 else FbText.s("duel.new"), lv > 0, w), Vector2(x, y + 4.0)); y += DuelSheet.high() + 10.0
+	choose(Tx.s("level"), x, y, Tx.row("level.", range(LEVELS)), SaveGame.data.settings.level, func(v: int) -> void: SaveGame.data.settings.level = v, w); lab(FbText.s("duel.rule"), Vector2(a.position.x + 20.0, a.end.y - 50), 19, Kit.MIST, null, a.size.x - 360.0)
 	first = btn(FbText.s("setup.start"), Vector2(a.end.x - 300, a.end.y - 78), func() -> void: SaveGame.store(); main.start_match({"sport": "football", "kind": "duel", "home": [L.me], "away": [rival], "level": int(SaveGame.data.settings.level), "pitch": _pitch(), "time": FbCareer.TIME, "target": FbCareer.TARGET}), Vector2(300, 76), "", Kit.TEAL); first.fsize = 32
 
 # ---- called out: five crews, and matches taken over half way (CR-083) ----
