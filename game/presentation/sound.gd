@@ -62,6 +62,7 @@ func play_music(n: String) -> void:
 func ending(won: bool, wait := 0.45) -> void: ending_.stream = load("res://assets/audio/music_%s.ogg" % ("win" if won else "lose")); ending_.volume_db = -7.0 if won else -10.0; ending_in = wait
 func _mix(dt: float) -> void:
 	if ending_in >= 0.0: ending_in -= dt; if ending_in < 0.0: ending_.play(); hush = 3.0
+	if run == null and song == "football": amb.volume_db = move_toward(amb.volume_db, -14.0 if tense else -20.0, dt * 14.0)          # as in basketball, where the match itself says how loud they are
 	hush = maxf(hush - dt, 0.0); if song == "": return
 	music.volume_db = move_toward(music.volume_db, float(SONG[song]) + (5.0 if tense and song != "menu" else 0.0) - (HUSH if hush > 0.0 else 0.0), dt * (60.0 if hush > 0.0 else 6.0))
 func ambience(on: bool) -> void:

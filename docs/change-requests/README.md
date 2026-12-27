@@ -135,6 +135,8 @@ R1 原文保存在 commit `736e7ed`。以下同樣全部 **PROPOSED**。
 | CR-125 | [開了大招，就說現在做甚麼](CR-125-WHAT-THE-MOVE-IS-GOOD-FOR.md)（狀態：已上線，1.1.0-alpha.30） | 比賽畫面、按鈕發亮 | 只在角色頁說明：比賽中沒有人記得 | 無 | `tests/ult_now.gd` |
 | CR-126 | [同一件事只彈一塊牌](CR-126-ONE-PLATE-THAT-COUNTS.md)（狀態：已上線，1.1.0-alpha.30） | 比賽畫面 | 縮短顯示時間：仍然會同時有兩塊 | 無 | `tests/bb_tips.gd` |
 | CR-128 | [聽得出是哪一招](CR-128-HEAR-WHICH-MOVE.md)（狀態：已上線，1.1.0-alpha.30） | 聲音，兩種運動 | 每招錄一個新聲音：增加下載量 | 無 | `tests/ult_sound.gd` |
+| CR-135 | [每種運動有自己的歌](CR-135-SONGS.md)（狀態：已實作，1.1.0-alpha.32） | 聲音、網頁包裹 | 把鼓、和弦、主音分開檔案再即時混合：網頁版不能保證同步；放在第一個包裹：第一次載入會多 0.4 MB | 素材 +0.7 MB | `tests/music.gd`、`tests/packs.py` |
+| CR-134 | [賽後頁的全場最佳](CR-134-THE-BEST-OF-THE-MATCH.md)（狀態：已實作，1.1.0-alpha.32） | 賽後頁，兩種運動 | 改為做自己的慶祝動作：窗太細，亦與背後場景重複 | 無 | `tests/best_one.gd` |
 | CR-133 | [足球贏波一刻，影正面](CR-133-THE-WINNERS-IN-FOOTBALL.md)（狀態：已上線，1.1.0-alpha.31） | 足球完場鏡頭 | 再播一次最後入球：打和、時間完就沒有；賽後已經有重播 | 無 | `tests/fb_party.gd` |
 | CR-132 | [贏波一刻，影正面](CR-132-THE-WINNERS.md)（狀態：已上線，1.1.0-alpha.31） | 籃球完場鏡頭 | 只把鏡頭轉到正面：三人原地舉手，仍然是企定的；為籃球另做六套動作：足球已有，而且六種身形都試過 | 無 | `tests/party.gd` |
 | CR-131 | [慶祝動作，自己揀](CR-131-A-CHEER-OF-ONES-OWN.md)（狀態：已上線，1.1.0-alpha.31） | 足球入球慶祝、兩種運動的角色頁及賽後頁、存檔 | 一開始全部可選：贏了誰就學到誰的，才有收集的樂趣；用成長點換：會變成要儲點才可以玩 | 無 | `tests/fb_own_cheer.gd` |

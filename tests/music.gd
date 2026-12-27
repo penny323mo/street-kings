@@ -45,7 +45,7 @@ func _end(main: Main, won: bool, what: String) -> void:
 	if foot: main.fb.run.sim.score = [4, 1]; await frames(2)
 	else: main.run.sim.score = [20, 3]; main.run.running = true; main.run.sim.phase = MatchSim.Phase.LIVE; await frames(2)
 	ok(S.tense, "R5 it can be over any moment " + what); var calm := S.music.volume_db; for i in 20: S._mix(0.1)
-	ok(S.music.volume_db > calm + 3.0, "R5 louder then " + what, "%.1f -> %.1f" % [calm, S.music.volume_db]); S.ending_in = -1.0; S.ending_.stream = null
+	ok(S.music.volume_db > calm + 3.0, "R5 louder then " + what, "%.1f -> %.1f" % [calm, S.music.volume_db]); ok(not foot or S.amb.volume_db > -14.5, "R5 and so are the people " + what, "%.1f" % S.amb.volume_db); S.ending_in = -1.0; S.ending_.stream = null
 	if foot: main.fb.run.sim.score = [5, 1] if won else [1, 5]; main.fb.run.sim._over("goals"); main.fb.run.tick()
 	else: main.run.sim.score = [21, 3] if won else [3, 21]; main.run.sim.finish("TARGET"); main.run.tick()
 	await frames(2); ok(S.ending_.stream != null and S.ending_.stream.resource_path.ends_with("music_%s.ogg" % ("win" if won else "lose")), "R4 the ending " + what, str(S.ending_.stream))
