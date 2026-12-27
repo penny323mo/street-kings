@@ -39,7 +39,7 @@ func _s_photo() -> void:
 	frame = PhotoFrame.of(st.party.who.map(Roster.title), FbStage.title(c.get("pitch", "areia"), "en" if Tx.en() else "zh") if foot else Tx.s("court." + c.get("court", "macau")), r.score); frame.size = size; add(frame, Vector2.ZERO)
 	var x := a.position.x + 6.0; var y := size.y * 0.5 - 132.0; var said := func(b: ModeButton, k: String) -> void: b.sub = k; b.queue_redraw()
 	var way := func() -> String: return Tx.s("photo.own") if st.style == "" else Tx.s("cheer." + st.style)
-	var l := _icon("rings", Tx.s("photo.lens"), Vector2(x, y), func() -> void: pass, Vector2(214, 70), Tx.s("photo.lens_%d" % st.lens)); l.pressed.connect(func() -> void: st.next_lens(); said.call(l, Tx.s("photo.lens_%d" % st.lens)))
+	var l := _icon("rings", Tx.s("photo.lens"), Vector2(x, y), func() -> void: pass, Vector2(214, 70), Tx.s("photo.lens_" + str(st.lens))); l.pressed.connect(func() -> void: st.next_lens(); said.call(l, Tx.s("photo.lens_" + str(st.lens))))
 	var m := _icon("star", Tx.s("photo.style"), Vector2(x, y + 78.0), func() -> void: pass, Vector2(214, 70), way.call()); m.pressed.connect(func() -> void: st.next_style(); said.call(m, way.call()))
 	if st.chars.size() > 1: _icon("versus", Tx.s("photo.place"), Vector2(x, y + 156.0), st.next_place, Vector2(214, 70), Tx.s("photo.place_sub"))
 	btn(Tx.s("back"), Vector2(a.end.x - 156.0, a.position.y + 8.0), back, Vector2(150, 56)).fsize = 22
