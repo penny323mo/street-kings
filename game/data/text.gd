@@ -690,6 +690,7 @@ const TABLE := {
 	"hud.us": ["我方", "Us"],
 	"hud.them": ["對手", "Them"],
 	"hud.overtime": ["加時", "OT"],
+	"hud.next": ["下一球贏", "Next wins"],
 	"hud.timed": ["計時賽", "Timed"],
 	"pop.basket": ["入球", "Basket"],
 	"pop.dunk": ["入樽！", "Dunk!"],
