@@ -205,5 +205,5 @@ R1 原文保存在 commit `736e7ed`。以下同樣全部 **PROPOSED**。
 | CR-192 | [全場最佳的人會說話](CR-192-THE-BEST-MAN-SPEAKS.md)（狀態：已上線，1.1.0-alpha.64） | 兩種運動的賽後頁 | 比賽、獎勵、存檔、素材 | 無 | `tests/quip.gd` |
 | CR-193 | [開場前，對手先開口](CR-193-THE-RIVAL-SPEAKS-FIRST.md)（狀態：已上線，1.1.0-alpha.65） | 開場對陣卡 | 比賽、對陣卡的長度、存檔、素材 | 無 | `tests/versus.gd` |
 | CR-194 | [街頭之路每一關，對手說的都不同](CR-194-WORDS-FOR-EVERY-STAGE.md)（狀態：已上線，1.1.0-alpha.65） | 街頭之路、足球聯賽決賽的開場卡 | 比賽、對陣卡的長度、獎勵、存檔、素材 | 無 | `tests/versus.gd` |
-| CR-195 | [這條街有結局](CR-195-THE-ENDING.md)（狀態：進行中） | 賽後頁、結局頁、街頭之路頁、足球聯賽頁 | 比賽、獎勵、存檔格式、素材 | 無 | `tests/finale.gd` |
+| CR-195 | [這條街有結局](CR-195-THE-ENDING.md)（狀態：已上線，1.1.0-alpha.66） | 賽後頁、結局頁、街頭之路頁、足球聯賽頁 | 比賽、獎勵、存檔格式、素材 | 無 | `tests/finale.gd` |
 | CR-196 | [足球的頁，腳下有球](CR-196-A-BALL-ON-EVERY-FOOTBALL-PAGE.md)（狀態：進行中） | 足球分頁、對陣卡、結局頁的球員；訓練頁文字 | 比賽、首頁、素材 | 無 | `tests/poser.gd` |
