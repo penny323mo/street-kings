@@ -76,7 +76,8 @@ func _beside_him() -> void:
 			for k in 24:
 				for t in 45: run.tick(); v.draw(1.0 / 60.0)
 				var type: String = ["STEAL", "BLOCK", "NUTMEG", "STEAL", "INTERCEPT", "FOUL", "STEAL", "BEAT"][k % 8]; var id: int = 0 if type in ["INTERCEPT", "BEAT"] or k % 8 == 3 else [4, 1, 5, 3, 2][k % 5]; if type == "STEAL" and id in [1, 2]: id += 2
-				var other: int = 3 + k % 3 if id < 3 else 0; H.pops.clear(); var word := FbText.s({"STEAL": "steal", "BLOCK": "block", "NUTMEG": "nutmeg", "INTERCEPT": "cut", "FOUL": "foul", "BEAT": "beat"}[type]); H._on({"type": type, "id": id, "from": other, "on": other})
+				var other: int = 3 + k % 3 if id < 3 else 0; H.pops.clear(); if "tags" in H: H.tags.clear()
+				var word := FbText.s({"STEAL": "steal", "BLOCK": "block", "NUTMEG": "nutmeg", "INTERCEPT": "cut", "FOUL": "foul", "BEAT": "beat"}[type]); H._on({"type": type, "id": id, "from": other, "on": other})
 				for t in 48:
 					if t == 6 and type == "STEAL": H._on({"type": type, "id": id, "from": other})          # the tackle and then the first touch: one theft
 					run.tick(); v.draw(1.0 / 60.0); H._process(1.0 / 60.0); Kit.spy = []; H.queue_redraw(); await process_frame; var L: Array = Kit.spy.filter(func(d: Dictionary) -> bool: return d.c == H); Kit.spy = null

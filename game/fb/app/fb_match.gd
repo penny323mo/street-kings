@@ -27,7 +27,7 @@ func setup(c: Dictionary, snd: Sound) -> void:
 	add_child(run); run.start(c.home.map(FbCareer.rated), c.away.map(Roster.by_id), lv, int(c.get("seed", randi())), o)
 	stage.build(c.get("pitch", "areia")); add_child(stage); stage.party = S.fx; add_child(view); view.setup(run); view.shake_scale = S.shake; view.fx.on = S.fx
 	var layer := CanvasLayer.new(); layer.layer = 0; add_child(layer); layer.add_child(hud); layer.add_child(touch); add_child(input)
-	hud.bind(run, view); hud.names = [FbText.s("us"), FbText.s("them")]; hud.target = int(c.get("target", 5)); hud.pause_pressed.connect(func() -> void: pause_pressed.emit())
+	hud.touch = touch; hud.bind(run, view); hud.names = [FbText.s("us"), FbText.s("them")]; hud.target = int(c.get("target", 5)); hud.pause_pressed.connect(func() -> void: pause_pressed.emit())
 	touch.size_k = S.touch_size; touch.alpha = S.touch_alpha; touch.flip = S.flip; hud.fps_on = S.fps; touch.visible = DisplayServer.is_touchscreen_available() or OS.has_feature("mobile")
 	input.touch = touch; input.sim = run.sim; input.me = maxi(run.human, 0); run.human_input = input.fill; run.happened.connect(_on)
 	run.held = func() -> void: input.q.clear()
