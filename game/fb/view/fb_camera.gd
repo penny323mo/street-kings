@@ -1,6 +1,6 @@
 class_name FbCamera
 extends Camera3D
-## The camera of a football match (FB-CAM-01): from the +z side, a little raised, the goals left and right. Its direction hardly changes, so it can never flip; it moves along with a blend of ball, own man and the room ahead of the play,
+## The camera of a football match (FB-CAM-01): from the +z side, a little raised, the goals left and right. Its direction hardly changes, so it can never flip; at the far touchline it looks further out, comes nearer and is 10 degrees flatter (CR-123); it moves along with a blend of ball, own man and the room ahead of the play,
 ## goes back when the play spreads and comes in when it is close, and all of that with a limit on speed. The ball and the player's own man, from his feet to his head, are always in the part of the picture that is free of thumbs:
 ## first it moves over, then it goes back; if both do not fit, the ball stays.
 const FOV := 34.0
@@ -10,7 +10,8 @@ const FARTHEST := 21.0                       # and as far as it goes when ball a
 const TOP_V := 15.0; const TOP_A := 90.0     # of that place, m/s and m/s2
 const ZOOM_V := 5.0                          # m/s
 const V_LATE := 20.0; const A_LATE := 150.0  # the same while the ball or the goal is behind the thumbs; the camera itself stays under TOP
-const ZOOM_LATE := 19.0; const W_LATE := 12.0  # m/s, and the spring (1/s): while the ball is behind the thumbs
+const ZOOM_A := 420.0                        # m/s2: it takes a few pictures to get to that speed; at once it was a jerk (CR-123)
+const ZOOM_LATE := 22.0; const W_LATE := 12.0  # m/s, and the spring (1/s): while the ball is behind the thumbs
 const SIDE := 0.055                          # rad: it looks a little towards the goal at the end it is at
 const EDGE := 0.84                           # what matters stays inside this share of the picture, counted from the middle: 8 % away from the edges
 const BUTTON_X := 0.40; const BUTTON_Y := 0.20          # the buttons: the outer 30 % of the width, from 40 % of the height down
@@ -19,6 +20,7 @@ const ROOM := 0.06                          # it aims this much further in
 var at := Vector3(0, 0.6, 0)                 # the place it looks at
 var at_v := Vector3.ZERO
 var dist := 12.0
+var dist_v := 0.0
 var yaw := 0.0
 var shake := 0.0
 var shake_scale := 1.0
@@ -37,13 +39,24 @@ var follow := -1                             # a man it stays with while the bal
 var thumbs := 1.0                            # 0: nobody plays with his fingers on the glass
 var buttons := 1.0                           # the side of the buttons: 1 right, -1 left. They take more room than the stick
 var look := {}                               # what it wants, for tests
+const BRAKE := 600.0                         # m/s2: how hard it stops when it has caught up with where it should be
+var goes := Vector3.INF                      # where it should have been a picture ago
+## How fast it goes to be where it should be: as fast as that place itself, and what it is behind (it was at TOP) slower and slower by step, not from full speed to nothing in one picture (CR-123).
+static func _catch(gap: Vector3, v: Vector3, step_: float) -> Vector3: var e := gap - v; return v + e.limit_length((sqrt(step_ * step_ + 8.0 * step_ * e.length()) - step_) * 0.5)
 func _init() -> void: fov = FOV; near = 0.2; far = 220.0
-func cut(ball: Vector3) -> void: push_t = 9.0; eased = 0.0; seat = Vector3.INF; at = _keep(Vector3(ball.x, 0.6, ball.z), dist, 2.0); at_v = Vector3.ZERO; yaw = 0.0
+func cut(ball: Vector3) -> void: push_t = 9.0; eased = 0.0; seat = Vector3.INF; goes = Vector3.INF; at = _keep(Vector3(ball.x, 0.6, ball.z), dist, 2.0); at_v = Vector3.ZERO; dist_v = 0.0; yaw = 0.0; pitch = PITCH - FAR_TILT * far_side(at.z)
 func push_in(where: Vector3, k: float, quick := 1.0) -> void: push = k; push_t = 0.0; push_at = where; push_s = quick
-static func basis_of(y: float) -> Basis: return Basis(Vector3.UP, y) * Basis(Vector3.RIGHT, -PITCH)
+static func basis_of(y: float, p := PITCH) -> Basis: return Basis(Vector3.UP, y) * Basis(Vector3.RIGHT, -p)
+## The far touchline (CR-123). It is further away than the near one, and men who stand there are in the upper part of the picture: with one look for the whole pitch they were small, right under the scoreboard, over a lower half of empty ground.
+const FAR_Z := -6.4                          # m: so far out it looks; the touchline is at -7.5
+const FAR_TILT := 0.17                       # rad flatter: the depth of the pitch takes less of the picture and a man more, so he can stand lower without anybody nearer losing his feet
+const FAR_CLOSER := 2.4                      # m it goes back less for the others, on a wide screen; a squarer one has no room for that
+var pitch := PITCH
+## 0..1: how far the play is at the far side.
+static func far_side(z: float) -> float: return smoothstep(1.5, 6.0, -z)
 ## Not further out over the boards than it has to be.
 static func _keep(p: Vector3, d: float, asp: float) -> Vector3:
-	var half := d * tan(deg_to_rad(FOV * 0.5)) * asp; var x := maxf(FbPitch.HALF_L + 1.6 - half * 0.72, 0.0); return Vector3(clampf(p.x, -x, x), p.y, clampf(p.z, -3.6, 4.4))
+	var half := d * tan(deg_to_rad(FOV * 0.5)) * asp; var x := maxf(FbPitch.HALF_L + 1.6 - half * 0.72, 0.0); return Vector3(clampf(p.x, -x, x), p.y, clampf(p.z, FAR_Z, 4.4))
 
 const AHEAD := 0.25                          # s: it follows that much late, so it aims that much ahead
 const TALL := 1.78
@@ -79,7 +92,7 @@ static func clear(p: Vector2, thumbs_: float, buttons_: float, asp := 9.0) -> bo
 	return false
 ## The place to look at and the distance from which every group of points is in one free part, as near as can be to what it wants anyway: [place, distance, whether there is one].
 func _frame(want: Vector3, d0: float, asp: float, groups: Array, most := FARTHEST, mem := 0) -> Array:
-	var b := basis_of(yaw); var th := tan(deg_to_rad(FOV * 0.5)); var rs := parts(thumbs, buttons, ROOM, asp); var best := INF; var out := [want, d0, false]; var pick := Vector2i.ZERO; var seen: Array = []; var n := rs.size()
+	var b := basis_of(yaw, pitch); var th := tan(deg_to_rad(FOV * 0.5)); var rs := parts(thumbs, buttons, ROOM, asp); var best := INF; var out := [want, d0, false]; var pick := Vector2i.ZERO; var seen: Array = []; var n := rs.size()
 	for g: Array in groups: seen.append(g.map(func(p: Vector3) -> Vector3: var q := p - want; return Vector3(q.dot(b.x), q.dot(b.y), -q.dot(b.z))))          # right, up, away
 	var d := d0
 	while d <= most + 0.01 and (d - d0) * BACK < best:
@@ -97,7 +110,7 @@ func _frame(want: Vector3, d0: float, asp: float, groups: Array, most := FARTHES
 	return out
 ## None of these places is under a thumb or out of the picture as it is now: the corners of the goal he plays at, his own man from head to foot.
 func _open(l: Array[Vector3], asp: float, th: float) -> bool:
-	var o := basis_of(yaw)
+	var o := basis_of(yaw, pitch)
 	for c in l: var q := (c - at) * o; q.z -= dist; if q.z > -0.1 or not clear(Vector2(q.x / (-q.z * th * asp), q.y / (-q.z * th)), thumbs, buttons, asp): return false
 	return true
 ## The scoreboard as FbHud draws it, on a screen stretched from 1280 x 720: half its width and its lower edge, in -1..1 from the middle.
@@ -110,7 +123,7 @@ const BOARD_BACK := 3.0                      # m it goes back for it on a wide s
 ## The men at the far side stand under the scoreboard, those at the near side lose their feet at the lower edge (CR-086): the picture moves up or down until heads and feet are both clear, as far as what must be clear of the thumbs stays so.
 ## If there is no such height it also goes back a little; on a squarer screen it does not, everybody is small already. And if that is not enough, because the ball is in one corner and the own man beside the thumbs in the other, up to 2 m to the side.
 func _under(want: Vector3, d0: float, asp: float, who: Array[Vector3], must: Array) -> Array:
-	var b := basis_of(yaw); var th := tan(deg_to_rad(FOV * 0.5))
+	var b := basis_of(yaw, pitch); var th := tan(deg_to_rad(FOV * 0.5))
 	var held := must.filter(func(p: Vector3) -> bool: var q := p - want; var h := maxf(d0 - q.dot(b.z), 2.0) * th; return clear(Vector2(q.dot(b.x) / (h * asp), q.dot(b.y) / h) * 1.03, thumbs, buttons, asp))
 	var out := _level(want, d0, asp, who, held, [1.0, 0.85, 0.7, 0.55, 0.4, 0.25])
 	if out[2] or asp <= 1.7: return out
@@ -121,7 +134,7 @@ func _under(want: Vector3, d0: float, asp: float, who: Array[Vector3], must: Arr
 	return out          # not all of it: as good as it gets from there
 ## [where to look, how far back, is it all of it]
 func _level(want: Vector3, d0: float, asp: float, who: Array[Vector3], held: Array, parts: Array) -> Array:
-	var b := basis_of(yaw); var th := tan(deg_to_rad(FOV * 0.5)); var edge := board(asp); var out: Array = [want, d0, false]
+	var b := basis_of(yaw, pitch); var th := tan(deg_to_rad(FOV * 0.5)); var edge := board(asp); var out: Array = [want, d0, false]
 	var on := func(p: Vector3, up: float, d: float) -> Vector2: var q := p - want; var h := maxf(d - q.dot(b.z), 2.0) * th; return Vector2(q.dot(b.x) / (h * asp), (q.dot(b.y) - up) / h) * 1.03
 	for back_ in (int(BOARD_BACK) + 1 if asp > 1.7 else 1):
 		var d := minf(d0 + back_, maxf(FARTHEST, d0)); var least := -INF; var most := INF          # how far up it has to move for the heads, how far it may for the feet
@@ -144,12 +157,12 @@ func step(ball: Vector3, ball_v: Vector3, me: Vector3, me_v: Vector3, seen: Arra
 	var lead := Vector3(ball_v.x, 0, ball_v.z) * 0.32 + Vector3(me_v.x, 0, me_v.z) * 0.16; lead = lead.limit_length(3.2)
 	var want := ball * 0.62 + me * 0.38 + lead; want.y = 0.6 + clampf(ball.y - 1.2, 0.0, 3.0) * 0.45
 	# how far back: the ball and the own man must be in it, the others if that does not make everybody small
-	var th := tan(deg_to_rad(FOV * 0.5)); var b := basis_of(yaw); var f := -b.z; var need := NEAR; var soft := NEAR
+	var th := tan(deg_to_rad(FOV * 0.5)); var b := basis_of(yaw, pitch); var f := -b.z; var need := NEAR; var soft := NEAR
 	for i in seen.size() + 2:
 		var q: Vector3 = (ball if i == 0 else me + Vector3.UP if i == 1 else seen[i - 2] + Vector3.UP * 0.9) - want; var x := absf(q.dot(b.x)); var y := absf(q.dot(b.y)); var d := maxf(x / (th * asp * (0.70 if i < 2 else 0.88)), y / (th * (0.72 if i < 2 else 0.88))) - q.dot(f)
 		if i < 2: need = maxf(need, d)
 		else: soft = maxf(soft, d)
-	var far_ := clampf(maxf(need, minf(soft, lerpf(NEAR, FAR, 0.62))), NEAR, FAR)
+	var far_ := clampf(maxf(need, minf(soft, lerpf(NEAR, FAR, 0.62) - (FAR_CLOSER * far_side(want.z) if asp > 1.7 else 0.0))), NEAR, FAR)
 	if follow >= 0: want = me + Vector3(0, 0.9, 0); far_ = 7.6
 	want = _keep(want, far_, asp)
 	if follow < 0:
@@ -179,12 +192,12 @@ func step(ball: Vector3, ball_v: Vector3, me: Vector3, me_v: Vector3, seen: Arra
 	look = {"at": want, "dist": far_}
 	# a spring without a swing, with limits
 	if follow < 0 and thumbs > 0.0:          # a hard shot is under the buttons before the picture has followed it: until it is out again the picture moves over and goes back with less delay
-		var q := (ball - at) * basis_of(yaw); q.z -= dist; late = move_toward(late, 0.0 if clear(Vector2(q.x / (-q.z * th * asp), q.y / (-q.z * th)), thumbs, buttons, asp) and _open(mouth, asp, th) and (not own or without or not fits or _open([me, me + Vector3.UP * TALL], asp, th)) else 1.0, dt * 8.0)
+		var q := (ball - at) * basis_of(yaw, pitch); q.z -= dist; late = move_toward(late, 0.0 if clear(Vector2(q.x / (-q.z * th * asp), q.y / (-q.z * th)), thumbs, buttons, asp) and _open(mouth, asp, th) and (not own or without or not fits or _open([me, me + Vector3.UP * TALL], asp, th)) else 1.0, dt * 8.0)
 	else: late = 0.0
 	var w := lerpf(7.5, W_LATE, late); var a := ((want - at) * w * w - at_v * 2.0 * w).limit_length(lerpf(TOP_A, A_LATE, late)); at_v = (at_v + a * dt).limit_length(lerpf(TOP_V, V_LATE, late)); at += at_v * dt
 	var back := far_ > dist
-	dist = move_toward(dist, lerpf(dist, far_, 1.0 - exp(-dt * (lerpf(6.0, 12.0, late) if back else 1.6))), (lerpf(ZOOM_V * 2.4, ZOOM_LATE, late) if back else ZOOM_V * 0.6) * dt); yaw = lerpf(yaw, clampf(-at.x / FbPitch.HALF_L, -1.0, 1.0) * SIDE, 1.0 - exp(-dt * 2.0))
-	var o := basis_of(yaw)
+	var d := move_toward(dist, lerpf(dist, far_, 1.0 - exp(-dt * (lerpf(6.0, 12.0, late) if back else 1.6))), (lerpf(ZOOM_V * 2.4, ZOOM_LATE, late) if back else ZOOM_V * 0.6) * dt); dist_v = move_toward(dist_v, (d - dist) / dt, ZOOM_A * dt); dist += dist_v * dt; yaw = lerpf(yaw, clampf(-at.x / FbPitch.HALF_L, -1.0, 1.0) * SIDE, 1.0 - exp(-dt * 2.0)); pitch = lerpf(pitch, PITCH - FAR_TILT * far_side(at.z), 1.0 - exp(-dt * 2.0))
+	var o := basis_of(yaw, pitch)
 	if hero == Vector3.INF and keep.size() and kick > 0.0:          # a little nearer to what has happened, as long as he sees what he plays with
 		var room := 0.0
 		for i in 7:
@@ -201,5 +214,5 @@ func step(ball: Vector3, ball_v: Vector3, me: Vector3, me_v: Vector3, seen: Arra
 		kick = minf(kick, free)
 	eased = move_toward(eased, kick, dt * 5.0); kick = eased
 	var p := at.lerp(push_at, kick * 0.55); var j := Vector3(randf_range(-1, 1), randf_range(-1, 1), 0) * shake * shake_scale * 0.30
-	var to := p + o.z * dist * (1.0 - 0.38 * kick); seat = to if seat == Vector3.INF else seat.move_toward(to, TOP * dt)          # going in to the net and over to the scorer at once was a jump
+	var to := p + o.z * dist * (1.0 - 0.38 * kick); seat = to if seat == Vector3.INF else seat + _catch((to - seat) / dt, (to - goes) / dt, BRAKE * dt).limit_length(TOP) * dt; goes = to          # going in to the net and over to the scorer at once was a jump
 	transform = Transform3D(o, seat + j)

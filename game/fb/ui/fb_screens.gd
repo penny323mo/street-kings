@@ -122,6 +122,7 @@ func _s_fb_chars() -> void:
 		var g: String = FbCareer.GROW[i]; var up := int(s.up.get(g, 0)); var b := _ability(AbilityButton.of(FbText.s("grow." + g), d.fb[g], up, s.points, _fb_train.bind(i, g)), Vector2(x + (i % 3) * 272, y + (i / 3) * 66), Vector2(264, 58)); if i == fb_sel: first = b; b.fresh = float(trained); trained = false
 	btn(Tx.s("chars.reset"), Vector2(x, y + 276), func() -> void: FbCareer.reset(who); go("fb_chars"), Vector2(200, 50)).fsize = 19
 	btn(Tx.s("wear.title"), Vector2(x + 272, y + 276), func() -> void: from_fb = true; go("wear"), Vector2(200, 50), "", Kit.TEAL).fsize = 21          # accessories, the same ones as in basketball (CR-059)
+	btn(Tx.s("cheer.title"), Vector2(x + 544, y + 276), func() -> void: from_fb = true; go("cheers"), Vector2(200, 50), "", Kit.TEAL).fsize = 21          # and the cheers (CR-131)
 func _fb_train(i: int, key: String) -> void:
 	fb_sel = i; var s := FbCareer.sheet(who)
 	if FbCareer.train(who, key): trained = true; main.sound.play("perfect", 0.5); go("fb_chars")
@@ -171,7 +172,15 @@ func _s_fb_results() -> void:
 		"world": play = ["map", Tx.s("res.map"), main.open_map.bind(c.home[0])]
 		"duel": small.append(["versus", FbText.s("duel.back"), func() -> void: main.to_menu(); go("fb_duel"), 150.0])
 		_: if c.has("called"): play = ["bolt", FbText.s("ca.next" if up else "again"), func() -> void: _call(c.called, int(c.get("step", 0)) + int(up))]; small.append(["bolt", FbText.s("ca.back"), func() -> void: main.to_menu(); go("fb_called"), 150.0])
+	if main.fb != null and main.fb.view.moments.reel.size(): small.append(["film", Tx.s("clips.title"), _reel.bind(r)])
 	_ending(r, FbText.s("win" if r.won else "loss"), "", _fb_table, FbText.s("mvp", [Roster.title(r.ids[int(r.mvp)])]) if int(r.mvp) >= 0 else "", play, small)
+## The best goals once more, from the pictures the match has left behind (CR-129). They are shown on the pitch that still stands behind the page.
+func _reel(r: Dictionary, i := 0) -> void:
+	var v := main.fb.view; var l := v.moments.best(main.fb.run.sim)
+	if i >= l.size(): v.moments.leave(v); go("fb_results", r); return
+	var g := l[i]; var t := FbText.s("gk." + str(g.k)); var id := str(r.ids[g.who])
+	go("fb_clip", {"r": r, "i": i, "n": l.size(), "id": id, "name": Roster.title(id), "t": Tx.s("mark.win", [t]) if g.get("win", false) else t, "team": g.team, "score": g.score, "win": g.get("win", false)}); v.moments.play(v, g, _reel.bind(r, i + 1))
+func _s_fb_clip() -> void: _clip(ctx, Tx.s("clips.title"), _reel.bind(ctx.r, int(ctx.i) + 1), _reel.bind(ctx.r, 99))
 func _fb_table(c: Control, r: Dictionary) -> void:
 	var ks := ["goals", "assists", "shots", "on_target", "passes", "tackles", "dribbles"]; var y := 12.0; var w := 82.0; var x0 := 200.0
 	for i in ks.size(): Kit.text(c, FbText.s("c." + ks[i]), Vector2(x0 + i * w, y), 18, Kit.GREY, null, 1, 0, Kit.INK, w - 6.0)
@@ -186,7 +195,8 @@ func _fb_table(c: Control, r: Dictionary) -> void:
 func back() -> void:
 	match current:
 		"fb_results": main.sound.play("ui_back", 0.6); main.to_menu()
+		"fb_clip": main.sound.play("ui_back", 0.6); _reel(ctx.r, 99)
 		"fb_league", "fb_setup", "fb_chars", "fb_feats", "fb_records", "fb_train", "fb_duel", "fb_called": main.sound.play("ui_back", 0.6); SaveGame.store(); go("fb_hub")
 		"fb_hub": main.sound.play("ui_back", 0.6); go("title")
-		"wear" when from_fb: from_fb = false; main.sound.play("ui_back", 0.6); go("fb_chars")
+		"wear", "cheers" when from_fb: from_fb = false; main.sound.play("ui_back", 0.6); go("fb_chars")
 		_: super()

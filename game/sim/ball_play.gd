@@ -262,7 +262,7 @@ static func release_shot(m: MatchSim, p: PlayerSim, ms: float) -> void:
 	m.ball.rot = Shooting.back(v, Shooting.BACK_SHOT if kind == Act.SHOT else Shooting.BACK_LAY)
 	m.last_touch = p.id
 	m.shot = {"by": p.id, "pts": 3 if three else 2, "rim": false, "kind": kind, "rate": rate if kind == Act.SHOT else 99.0, "c": c, "ms": ms, "tc": tc, "d": d, "tick": m.tick, "assist": p.info.get("assist", -1), "poss": m.possession, "sure": Ult.unstoppable(p), "ult": Ult.kind(p) if p.ult > 0 else "", "oop": p.info.has("oop"), "put": p.info.has("put"), "clutch": p.info.has("ct"), "st": p.info.get("st", ""), "ctk": p.info.get("ctk", -1)}
-	if kind == Act.SHOT: p.mark = 0; if Ult.on(p, "rain"): Ult.end(m, p)
+	if kind == Act.SHOT: p.mark = 0; if Ult.on(p, "rain") or m.n < 2 and Ult.on(p, "gift"): Ult.end(m, p)
 	m.fumble_lock[p.id] = m.tick + 24
 	if p.info.has("foul"): m.shot["foul"] = p.info.foul
 	m.stats[p.id].fga += 1

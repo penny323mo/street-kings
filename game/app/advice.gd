@@ -8,6 +8,7 @@ static func best(s: MatchSim, me: PlayerSim, t: TouchControls) -> String:
 			if t.finish in ["layup", "dunk", "clutch"]: return "shoot"
 			if t.oop: return "pass"
 			if not s.cleared: return ""
+			var now := UltNow.best(s, me); if now != "": return now          # his signature move runs: the button that uses it (CR-125)
 			if me.act == PlayerSim.Act.SHOT or s.use_shot_clock and s.shot_clock < 2.0: return "shoot"
 			var near := room(s, me); var three := Court.is_three(me.pos); var hand: float = me.data.three if three else me.data.mid
 			if near > 1.7 and hand >= (64.0 if three else 58.0) and me.pos.length() < 7.8: return "shoot"

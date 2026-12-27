@@ -48,8 +48,13 @@ func step(sim: MatchSim, chars: Array[CharModel], ball: Vector3, dt: float) -> v
 		if p.ult <= 0: continue
 		var c := chars[p.id]; var at := c.global_position; var f := Vector3(sin(c.rotation.y), 0, cos(c.rotation.y)); var r := Vector3(-f.z, 0, f.x); var col: Color = Fx.ULT_COL[Ult.kind(p)]
 		match Ult.kind(p):
-			"rain":                                     # the ball glows in his hands: the next one drops
-				if tick and sim.owner == p.id and close != p.id: var a := t * 9.0; for i in 2: a += PI * i; fx.line(ball + Vector3(cos(a) * 0.32, 0.05, sin(a) * 0.32), Vector3(-sin(a), 0.4, cos(a)) * 0.17, Vector3(0, 0.6, 0), 0.022, col if i else Color.WHITE, 0.45)
+			"rain":                                     # it rains gold round him and the ball shines in his hands: the next one drops (CR-121)
+				if tick and close != p.id:
+					for i in 4: var a := randf() * TAU; var r0 := randf_range(0.45, 1.15); fx.line(Vector3(at.x + cos(a) * r0, randf_range(1.5, 2.7), at.z + sin(a) * r0), Vector3(0, 0.26, 0), Vector3(0, -5.5, 0), 0.062, col if i else Color.WHITE, 0.34)
+					var b := randf() * TAU; var r1 := randf_range(0.5, 1.2); fx.ring(Vector3(at.x + cos(b) * r1, 0.03, at.z + sin(b) * r1), col, randf_range(0.26, 0.46))          # where a drop lands
+					if sim.owner == p.id:
+						if fx.tr_left <= 0.05: fx.ribbon(Color(1.0, 0.84, 0.34, 0.85), 0.12, 16, 0.5)
+						fx.glow(ball, 0.42, Color(col, 0.9), 0.12); var a := t * 9.0; for i in 2: a += PI * i; fx.line(ball + Vector3(cos(a) * 0.30, 0.05, sin(a) * 0.30), Vector3(-sin(a), 0.4, cos(a)) * 0.20, Vector3(0, 0.6, 0), 0.045, col if i else Color.WHITE, 0.32)
 			"bull":                                     # a wedge of air in front of the shoulders
 				if tick and p.vel.length() > 2.5 and close != p.id:
 					for i in 6: var s := 1.0 if i % 2 else -1.0; var y := 0.45 + 0.5 * (i / 2); fx.line(at + f * 0.55 + r * s * 0.30 + Vector3(0, y, 0), (r * s * 0.8 - f).normalized() * 0.62, -f * 2.6 + r * s * 1.6, 0.085, col if i % 3 else Color.WHITE, 0.32)
@@ -61,6 +66,7 @@ func step(sim: MatchSim, chars: Array[CharModel], ball: Vector3, dt: float) -> v
 						var a := lerpf(1.15, -0.35, i / 5.0) + flap; var d := (r * s * cos(a) * open + Vector3.UP * sin(a) - f * 0.35 * (1.6 - open)).normalized(); var l := lerpf(0.95, 0.50, i / 5.0) * lerpf(0.55, 1.0, open)
 						fx.still(at + Vector3(0, c.height * 0.76, 0) - f * 0.14 + r * s * 0.10 + d * l, d * l, 0.13, Color(col, 0.85) if i % 2 else Color(1, 1, 1, 0.8), maxf(dt * 1.5, 0.02))
 			"gift":                                     # lines run from him to everybody who can receive the pass
+				if tick and sim.n < 2 and sim.owner == p.id: fx.glow(ball, 0.40, Color(col, 0.9), 0.12); fx.ring(Vector3(at.x, 0.04, at.z), col, randf_range(0.7, 1.1))          # alone: the gift is in his own hands
 				if tick:
 					for m in sim.mates(p):
 						var o := chars[m.id].global_position; var u := fposmod(t * 1.6 + m.id * 0.3, 1.0); var way := o - at; var q := at.lerp(o, u); fx.line(Vector3(q.x, 0.05, q.z), way.normalized() * minf(0.7, way.length() * 0.25), way * 0.6, 0.11, col, 0.5)

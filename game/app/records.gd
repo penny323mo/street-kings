@@ -7,7 +7,8 @@ static func finish(cfg: Dictionary, s: MatchSim, rec: Replay = null) -> Dictiona
 	t.games += 1; t.wins += int(won)
 	for k: String in ["pts", "fgm", "fga", "tpm", "tpa", "reb", "ast", "stl", "blk", "tov", "dunk", "perfect"]: t[k] += st[k]
 	t.best_pts = maxi(t.best_pts, st.pts); t.streak = t.streak + 1 if won else 0; t.best_streak = maxi(t.best_streak, t.streak)
-	var r := _sheet(cfg, s, rec, Career.settle(cfg, s))
+	var got := Career.settle(cfg, s); if won: for l: Array in Cheers.learn(cfg.away, s.stats.slice(cfg.home.size()).map(func(x: Dictionary) -> int: return int(x.pts))): got.insert(mini(1, got.size()), l)          # CR-131
+	var r := _sheet(cfg, s, rec, got)
 	if cfg.kind == "world": r["world"] = Journey.settle(Journey.of(SaveGame.data.world, cfg.home[0]), cfg, won, absi(s.score[0] - s.score[1])); r.lines = Career.world_lines(cfg, r.world) + r.lines
 	if cfg.kind == "quick":                       # matches in a row on this level, for the advice on the result screen (CR-029 A7)
 		if t.row_level != cfg.level: t.row_level = cfg.level; t.row_won = 0; t.row_lost = 0

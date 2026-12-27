@@ -78,6 +78,9 @@ var focus := -1                          # player in close-up while a signature 
 var aura_t := 0.0
 const FOV := 42.0
 var orbit := -1.0                        # >= 0 shows the winner
+var parties := false                     # the winners come together before the camera (CR-132); the application says so
+var party: Party
+var last_by := -1                        # who has decided the match with a basket
 var thumb := 0.0                         # where the buttons are: 1 right, -1 left, 0 none on the screen
 var orbit_in := -1.0                     # that long until it does: a winning basket is seen first
 var ball_rot := Basis.IDENTITY
@@ -139,7 +142,7 @@ func _event(e: Dictionary) -> void:
 		"CATCH": if e.get("st", "") == "oop": lean_in(0.7); run.hold = maxi(run.hold, 3)          # a breath before the slam
 		"STEAL": shake = maxf(shake, 0.04); run.hold = maxi(run.hold, 2)
 		"BASKET":
-			var team: int = e.team; hoop.light(Kit.TEAL if team == 0 else Kit.RED)
+			var team: int = e.team; last_by = e.who if Replay.decisive(e, run.sim) else -1; hoop.light(Kit.TEAL if team == 0 else Kit.RED)
 			if not e.has("loose"):
 				var v := run.sim.ball.vel; var lay: bool = e.kind == PlayerSim.Act.LAYUP; hoop.splash("layup" if lay else (("three" if Hype.is_three(e) else "swish") if e.swish else "rim"), Vector3(v.x, 0, v.z) * 0.35)
 				lean_in(0.4 if lay else 0.6); show_close("dunk" if e.kind == PlayerSim.Act.DUNK else "layup" if lay else (("three" if Hype.is_three(e) else "swish") if e.swish else "rim"), e.who); anims[e.who].rejoice()
@@ -178,7 +181,9 @@ func _process(dt: float) -> void:
 	if sim.owner >= 0 and sim.bstate != MatchSim.B.DRIBBLE: var gone := run.pos_of(sim.owner, a) - chars[sim.owner].position; need = (anims[sim.owner].joints.beside(bp - gone) + gone - bp).limit_length(0.14)
 	tuck = tuck.lerp(need, 1.0 - exp(-dt * (90.0 if need.length() > tuck.length() else 14.0))); bp += tuck          # out at once, back slowly: the arms go with the ball
 	_who_waits(sim, bp, dt)
+	if party: party.step(self, dt)
 	for i in chars.size():
+		if party and i in party.men: continue
 		var p := sim.players[i]; var at := run.pos_of(i, a); var f := run.face_of(i, a); var an := anims[i]
 		chars[i].position = at; chars[i].rotation.y = f
 		if calm[i] or an.behind > 0.0 or an.newer.size():
@@ -187,7 +192,7 @@ func _process(dt: float) -> void:
 			at = chars[i].position          # the ring is under him where he is drawn
 		else: an.update(sim, p, at, f, bp, a, dt)
 		rings[i].position = Vector3(at.x, 0.012, at.z); rings[i].scale = Vector3.ONE * clampf(1.0 - at.y * 0.45, 0.4, 1.0)
-	Animator.make_room(anims, sim.players, dt)
+	if party == null: Animator.make_room(anims, sim.players, dt)
 	marks.begin()
 	for i in ringed(): marks.put(FbMarks.K.TEAM, chars[i].position, 0.48, Color(FbMarks.TEAM_COL[0], 0.85 * rings[i].scale.x), 0.0, 0.0, FbMarks.EDGE[0])
 	marks.end()
@@ -239,19 +244,25 @@ static func frame(x: float, me: Vector3, must: Array[Vector3], mates: Array[Vect
 	for q in mates: far = maxf(far, q.z + (CAM_EYE - 1.0) / tan(maxf(fit.y + under, 0.3)))
 	if far > z: z = minf(far, z + CAM_ROOM); fit = _tilt(z, must, ball_, t)
 	var w := k * CAM_SIDE * z; x = clampf(x, minf(soft.x - w, soft.y + w), maxf(soft.x - w, soft.y + w)); x = clampf(x, hard.x - w, maxf(hard.x - w, hard.y + w))
-	if side != 0.0:          # the ball beside the buttons: over to that side, so that no thumb covers it (CR-029 C1), and back a little if the own player would leave the picture on the other
-		for i in 4:
-			var low := smoothstep(-0.12, -0.03, atan2(CAM_EYE - ball_.y, maxf(z - ball_.z, 0.5)) - lerpf(fit.x, maxf(fit.x, fit.y), 0.85)); var past := (ball_.x - x) * side - lerpf(0.92, 0.50, low) * k * (z - ball_.z)
-			if past > 0.0: x += past * side
-			var edge := (me.x - x) * -side - 0.86 * k * (z - me.z); if edge <= 0.0: break
-			z += edge / k * 0.72; fit = _tilt(z, must, ball_, t)
-		for i in 4:          # and the same at the other side, where the stick is (CR-107): there it may be lower and further out, the stick is smaller than the buttons
-			var low := smoothstep(-0.12, -0.03, atan2(CAM_EYE - ball_.y, maxf(z - ball_.z, 0.5)) - lerpf(fit.x, maxf(fit.x, fit.y), 0.85)); var past := (x - ball_.x) * side - lerpf(0.92, 0.60, low) * k * (z - ball_.z)
-			if past > 0.0: x -= past * side
-			var edge := (me.x - x) * side - 0.86 * k * (z - me.z); if edge <= 0.0: break
-			z += edge / k * 0.72; fit = _tilt(z, must, ball_, t)
+	if side != 0.0:          # the ball and the own man, as far as he is above the knees, beside the thumbs: aside so that none of them is covered (CR-029 C1, CR-107, CR-119), and back when they are at both sides
+		var from := z
+		for i in 8:
+			var room := _clear_of_thumbs(z, lerpf(fit.x, maxf(fit.x, fit.y), 0.85), me, ball_, side, k, t)
+			if room.x <= room.y or z >= from + CAM_BACK: x = clampf(x, minf(room.x, room.y), maxf(room.x, room.y)) if room.x <= room.y else (room.x + room.y) * 0.5; break
+			z = minf(z + (room.x - room.y) / (k * 1.3) + 0.02, from + CAM_BACK); fit = _tilt(z, must, ball_, t)
 	var down := lerpf(fit.x, fit.y, 0.85); for q in mates: if z - q.z > 1.0: down = maxf(down, atan2(CAM_EYE - 1.0, z - q.z) - under)          # at least from the chest up
 	return Vector3(x, z, clampf(down, fit.x, maxf(fit.x, fit.y)))
+## From where to where the camera may stand in x, so that no thumb covers the ball or the own man (CR-119). The buttons take more of the picture the lower it is; the stick is smaller, and only low.
+const CAM_BACK := 4.0
+static func _clear_of_thumbs(z: float, down: float, me: Vector3, ball_: Vector3, side: float, k: float, t: float) -> Vector2:
+	var out := Vector2(-INF, INF)
+	for q: Vector3 in [ball_, me + Vector3.UP * 1.1, me + Vector3.UP * 1.65, me]:
+		var d := maxf(z - q.z, 0.5); var v := tan(clampf(down - atan2(CAM_EYE - q.y, d), -1.2, 1.2)) / t; var b := 0.92; var l := 0.92          # v: -1 the lower edge of the picture, 1 the upper one
+		if q == me: b = 0.86; l = 0.86          # his shoes: only in the picture
+		elif q == ball_: var low := 1.0 - smoothstep(0.08, 0.31, v); b = lerpf(0.92, 0.50, low); l = lerpf(0.92, 0.60, low)
+		else: b = lerpf(lerpf(0.86, 0.70, 1.0 - smoothstep(0.22, 0.34, v)), 0.52, 1.0 - smoothstep(-0.20, -0.08, v)); l = lerpf(0.86, 0.68, 1.0 - smoothstep(-0.28, -0.16, v))
+		out = Vector2(maxf(out.x, q.x - (b if side > 0.0 else l) * k * d), minf(out.y, q.x + (l if side > 0.0 else b) * k * d))
+	return out
 ## The least and the most the camera may look down from there.
 static func _tilt(z: float, must: Array[Vector3], ball_: Vector3, t: float) -> Vector2:
 	var low := 0.0
@@ -262,14 +273,15 @@ func _camera(bp: Vector3, dt: float) -> void:
 	var sim := run.sim
 	shake *= exp(-dt * 6.0); if run.hold <= 0: punch_t += dt
 	if run.hold <= 0: focus = -1
-	for i in chars.size(): chars[i].visible = focus < 0 or i == focus or not cine.is_empty()          # nobody stands in front of the face
+	for i in chars.size(): chars[i].visible = (focus < 0 or i == focus or not cine.is_empty()) and (party == null or party.seen(self, i))          # nobody stands in front of the face
 	var lean := punch * smoothstep(-0.02, 0.10, punch_t) * (1.0 - smoothstep(0.62, 1.05, punch_t)) * clampf(shake_scale, 0.0, 1.0) if cine.is_empty() and orbit < 0.0 else 0.0
 	cam.fov = lerpf(cam.fov, FOV - 18.0 * lean, 1.0 - exp(-dt * 30.0))
-	if orbit_in >= 0.0: orbit_in -= dt; if orbit_in < 0.0: orbit = 0.0
+	if orbit_in >= 0.0: orbit_in -= dt; if orbit_in < 0.0: orbit = 0.0; if parties and not sim.contest and sim.phase == MatchSim.Phase.OVER: party = Party.new(); add_child(party); party.begin(self, Party.hero(sim, last_by)); ball_through.visible = false          # nobody looks for the ball now: it would lie over the men
 	if not cine.is_empty():                                  # low replay camera that swings around the play
 		cine_t += dt; var line := Replay.camera(chars[cine.who].position, bp, cine.get("side", [0.95 if int(cine.tick) % 2 else -0.95, 0.0])[0], cine_t, cine.get("side", [0.0, 0.0])[1]); var at: Vector3 = line[0]; var lk: Vector3 = line[1]
 		if cine_t <= dt * 1.5: cam_pos = at; cam_look = lk
 		cam_pos = cam_pos.lerp(at, 1.0 - exp(-dt * 4.0)); cam_look = cam_look.lerp(lk, 1.0 - exp(-dt * 7.0))
+	elif party: orbit += dt; var z := cam.get_viewport().get_visible_rect().size if cam.is_inside_tree() else Vector2(1280, 720); var e := party.eye(z.x / maxf(z.y, 1.0)); cam_pos = e[0]; cam_look = e[1]; cam.fov = FOV
 	elif orbit >= 0.0:
 		orbit += dt
 		var c := Vector3.ZERO; var k := 0

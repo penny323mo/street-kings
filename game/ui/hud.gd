@@ -33,10 +33,14 @@ func bind(r: MatchRunner, v: MatchView) -> void:
 	elif odd.size() > 0: pop(Tx.s("rules.head"), RuleSet.words(odd), Kit.GOLD, true, 5.0)
 
 func pop(text: String, sub := "", col := Kit.MIST, big := false, dur := 1.5) -> void:
-	pops.append({"t": 0.0, "d": dur, "text": text, "sub": sub, "col": col, "big": big})
+	for p in pops:          # the same thing once more while it is still being said: one plate that counts, not two alike (CR-126)
+		if p.text == text and p.sub == sub and p.t < p.d - 0.2: p.n += 1; p.t = 0.03; p.d = dur; p.col = col; return
+	pops.append({"t": 0.0, "d": dur, "text": text, "sub": sub, "col": col, "big": big, "n": 1})
 	while pops.size() > 2: pops.pop_front()
 
 func _name(i: int) -> String: return Roster.title(run.sim.players[i].data.id)
+## His face goes with the last call-out (CR-130). Not with a basket: there the close-up shows him already.
+func _by(i: int) -> void: if pops.size(): pops[-1]["face"] = run.sim.players[i].data.id; pops[-1]["them"] = run.sim.players[i].team == 1
 const HELP := 1.7                           # s: a word that says what to do now stays long enough to be read
 func _tag(id: int, text: String, col: Color, dur := 0.9) -> void:
 	var was := tags.filter(func(t: Dictionary) -> bool: return t.id == id and t.text == text); tags = tags.filter(func(t: Dictionary) -> bool: return t.id != id)
@@ -64,7 +68,7 @@ func _on(e: Dictionary) -> void:
 			elif e.kind == PlayerSim.Act.LAYUP: pop(Tx.s("pop.clutch") if e.get("clutch", false) else Tx.s("pop.layup"), sub, Kit.TEAM[e.team])
 			else: pop(Tx.s("pop.swish") if e.swish else Tx.s("pop.basket"), sub, Kit.TEAM[e.team])
 		"SHOT": if e.who == me: timing = {"t": 0.0, "tc": e.tc, "ms": e.ms, "c": e.c, "far": run.sim.shot.get("d", 0.0) > 7.4, "weak": e.tc != 0 and e.get("rate", 99.0) < 65.0}
-		"BLOCK": pop(Tx.s("pop.pin") if e.get("st", "") == "pin" else Tx.s("pop.grab") if e.get("st", "") == "grab" else Tx.s("pop.block"), _name(e.who), Kit.TEAM[s.players[e.who].team], true, 1.1)
+		"BLOCK": pop(Tx.s("pop.pin") if e.get("st", "") == "pin" else Tx.s("pop.grab") if e.get("st", "") == "grab" else Tx.s("pop.block"), _name(e.who), Kit.TEAM[s.players[e.who].team], true, 1.1); _by(e.who)
 		"PUMP": if e.who == me: _tag(me, Tx.s("tag_.fake"), Kit.TEAL)
 		"FOOLED": _tag(e.on, Tx.s("tag_.fooled"), Kit.GOLD if s.players[e.who].team == 0 else Kit.RED)
 		"MOVE": if e.who == me and e.get("chain", 1) >= 2: _tag(me, (Tx.s("tag_.combo", [e.chain]) if not e.get("sig", false) else Tx.s("move." + PlayerSim.Act.keys()[e.act]) + "  " + Tx.s("tag_.combo", [e.chain])), Kit.GOLD)
@@ -76,7 +80,7 @@ func _on(e: Dictionary) -> void:
 		"STOP_POINT": bump[e.team] = 1.0; _tag(e.who, Tx.s("pop.stop"), Kit.GOLD)
 		"FIRE": pop(Tx.s("pop.fire"), Tx.s("pop.fire_d", [names[e.team]]), Kit.ORANGE, true, 2.2)
 		"MATCH_POINT": pop(Tx.s("pop.point"), Tx.s("pop.point_both") if e.both else Tx.s("pop.point_d", [names[e.team]]), Kit.TEAM[e.team] if not e.both else Kit.ORANGE, true, 2.2)
-		"ANKLES": pop(Tx.s("pop.ankles"), _name(e.who), Kit.GOLD, true, 1.1)
+		"ANKLES": pop(Tx.s("pop.ankles"), _name(e.who), Kit.TEAM[s.players[e.who].team], true, 1.1); _by(e.who)
 		"AND_ONE": pop(Tx.s("pop.and_one"), Tx.s("plus", [1]), Kit.GOLD, true)
 		"FOUL": pop(Tx.s("pop.foul"), Tx.s("pop.foul_n", [_name(e.who), e.count]), Kit.MIST)
 		"BONUS": pop(Tx.s("pop.bonus"), Tx.s("pop.bonus_d", [s.foul_limit]), Kit.GOLD)
@@ -150,7 +154,12 @@ func _score() -> void:
 			var a := clampf(tip_t * 4.0, 0.0, 1.0) * clampf((12.0 - tip_t) * 2.0, 0.0, 1.0); var w := minf(Kit.width(tip, 20) + 60.0, Kit.safe(self).size.x); var q := Rect2(c - w / 2, y + 56, w, 42)
 			Kit.panel(self, q, Color(Kit.INK, 0.86 * a), 0.18); Kit.text(self, tip, q.get_center(), 20, Color(Kit.MIST, a), null, 1, 0, Kit.INK, w - 40.0)
 	lesson = Rect2(); if training: return
-	if tips != null and not tips.now.is_empty():           # in the free corner, over nobody
+	var mine := m.players[0]
+	if UltNow.on(m, mine):          # his signature move runs: what to do with it, and how long it lasts
+		var k0 := UltNow.what(m, mine); var say := UltNow.words(k0, device); var from := Kit.safe(self).position.x + 8.0; lesson = Rect2(from, y + 60, minf(Tips.wide(say), c - 40.0 - from), 48); UltNow.plate(self, lesson, say, k0, mine.ult / float(Ult.TICKS[Ult.kind(mine)]))
+	elif UltNow.foe(m, mine) != null:          # an opponent's: how one defends against it
+		var o := UltNow.foe(m, mine); var k0 := UltNow.what(m, o); var say := Tx.s("foe." + k0, [Roster.title(o.data.id)]); var from := Kit.safe(self).position.x + 8.0; lesson = Rect2(from, y + 60, minf(Tips.wide(say), c - 40.0 - from), 48); UltNow.plate(self, lesson, say, k0, o.ult / float(Ult.TICKS[Ult.kind(o)]), false, true)
+	elif tips != null and not tips.now.is_empty():           # in the free corner, over nobody
 		var say := BbTips.words(tips.now.id, device); var from := Kit.safe(self).position.x + 8.0; lesson = Rect2(from, y + 60, minf(Tips.wide(say), c - 40.0 - from), 48); tips.plate(self, lesson, say, false)
 	elif tip != "" and tip_t < 5.0:                          # a word of advice in the free corner, over nobody
 		var ta := clampf(tip_t * 4.0, 0.0, 1.0) * clampf((5.0 - tip_t) * 2.0, 0.0, 1.0); var tw := minf(Kit.width(tip, 20) + 50.0, c - 40.0 - Kit.safe(self).position.x); var tr := Rect2(Kit.safe(self).position.x + 8, y + 62, tw, 40)
@@ -245,12 +254,24 @@ func _markers() -> void:
 		var f := cam.unproject_position(view.chars[run.human].position + Vector3(0, 1, 0)); var v := get_viewport_rect().grow(-30)
 		if not v.has_point(f): var q := f.clamp(v.position, v.end); Ink.disc(self, q, 15, Kit.INK); Ink.disc(self, q, 11, Kit.GOLD)
 	said.clear(); for t in tags: _plate(t, cam)
-	if not timing.is_empty() and show_timing:
-		var at := cam.unproject_position(view.chars[run.human].position + Vector3(0, view.chars[run.human].height * 0.6, 0)) + Vector2(92, -30 - 26 * timing.t); var tc: int = timing.tc
-		var s: String = [Tx.s("shot.perfect"), Tx.s("shot.good"), Tx.s("shot.early") if timing.ms < 0 else Tx.s("shot.late")][tc]; at = _in(at, maxf(Kit.width(s, int(26 * big_text)), 90.0), 0.0); var c: Color = [Kit.GOLD, Kit.MIST, Color("ff8a78")][tc]; Kit.text(self, s, at, int((26 if tc == 0 else 21) * big_text), Color(c, minf(1.0, (1.1 - timing.t) * 4.0)), null, 0, 7)
-		if tc == 1: Kit.text(self, Tx.s("shot.bit_early") if timing.ms < -2 else (Tx.s("shot.bit_late") if timing.ms > 2 else ""), at + Vector2(0, 24), 15, Color(Kit.MIST, minf(1.0, (1.1 - timing.t) * 4.0)), null, 0, 5)
-		if timing.c > 0.3 or timing.far or timing.weak: Kit.text(self, Tx.s("shot.contest") if timing.c > 0.3 else (Tx.s("shot.weak") if timing.weak else Tx.s("shot.far")), at + Vector2(0, 24 if tc != 1 else 44), 15, Color(Kit.MIST, minf(1.0, (1.1 - timing.t) * 4.0)), null, 0, 5)
-
+	if not timing.is_empty() and show_timing: _shot_word(cam)
+## How the shot was let go, and what else was against it: on a plate beside him, where no finger lies (CR-120).
+func _shot_word(cam: Camera3D) -> void:
+	var ch: Node3D = view.chars[run.human]; var foot := cam.unproject_position(ch.position); var tall := foot.y - cam.unproject_position(ch.position + Vector3(0, ch.height, 0)).y; var tc: int = timing.tc; var why := PackedStringArray()
+	var s: String = [Tx.s("shot.perfect"), Tx.s("shot.good"), Tx.s("shot.early") if timing.ms < 0 else Tx.s("shot.late")][tc]; var c: Color = [Kit.GOLD, Kit.TEAL, Color("ff8a78")][tc]
+	if tc == 1 and absf(timing.ms) > 2: why.append(Tx.s("shot.bit_early") if timing.ms < 0 else Tx.s("shot.bit_late"))
+	if timing.c > 0.3 or timing.far or timing.weak: why.append(Tx.s("shot.contest") if timing.c > 0.3 else (Tx.s("shot.weak") if timing.weak else Tx.s("shot.far")))
+	var f := int((27 if tc == 0 else 23) * big_text); var g := int(17 * big_text); var more := Tx.s("gap").join(why); var h := (40.0 if more == "" else 62.0) * big_text; var w := maxf(Kit.width(s, f), Kit.width(more, g, Kit.body)) + 42.0; var near := 26.0 + tall * 0.22; var o := foot - Vector2(0, tall * 0.78)
+	if not timing.has("side"): timing.side = _beside(o - Vector2(0, 14), near, Vector2(w, h + 28.0))
+	var a := minf(1.0, (1.1 - timing.t) * 4.0); var k := minf(1.0, 0.3 + timing.t * 10.0); var r := Rect2(_in(Vector2(o.x + near if timing.side > 0.0 else o.x - near - w, 0), w, 0.0).x, o.y - h * 0.5 - 26.0 * timing.t, w, h)
+	for i in said.size(): for q in said: if r.intersects(q): r.position.y = q.position.y - h - 4.0
+	said.append(r); var b := Rect2(r.position.x, r.get_center().y - h * 0.5 * k, w, h * k); Kit.panel(self, b, Color(Kit.INK, 0.86 * a), 0.2); Kit.panel(self, Rect2(b.position, Vector2(11, b.size.y)), Color(c, a), 0.2)
+	if k < 0.8: return
+	Kit.text(self, s, Vector2(r.position.x + 24.0, r.position.y + (h * 0.5 if more == "" else 20.0 * big_text)), f, Color(c if tc != 1 else Kit.MIST, a), null, 0); if more != "": Kit.text(self, more, Vector2(r.position.x + 24.0, r.position.y + 45.0 * big_text), g, Color(Kit.MIST, 0.85 * a), Kit.body, 0)
+## Is there room for this: inside the picture and under no finger?
+func _room(r: Rect2) -> bool: return Kit.safe(self).encloses(r) and taken().all(func(q: Array) -> bool: return (q[0] as Vector2).clamp(r.position, r.end).distance_to(q[0]) >= q[1])
+## Which side of him has room for something that begins `near` beside him: 1 right, -1 left. Right, when it makes no difference.
+func _beside(o: Vector2, near: float, sz: Vector2) -> float: return -1.0 if not _room(Rect2(o + Vector2(near, -sz.y * 0.5), sz)) and _room(Rect2(o + Vector2(-near - sz.x, -sz.y * 0.5), sz)) else 1.0
 ## Keeps a text of width w inside the safe area. k: how much of it lies left of the point.
 ## A word over somebody's head, on a plate of its own: the crowd behind is as light as the letters (CR-104).
 var said: Array[Rect2] = []                 # where these plates lie, so that none covers another
@@ -264,19 +285,25 @@ func _plate(t: Dictionary, cam: Camera3D) -> void:
 func _in(at: Vector2, w: float, k: float) -> Vector2:
 	var s := Kit.safe(self); return Vector2(clampf(at.x, s.position.x + w * k, maxf(s.position.x + w * k, s.end.x - w * (1.0 - k))), at.y)
 
+## The bar of a shot, on the side of him where there is room; it stays there until he has let go.
+var meter_side := 1.0; var meter_tick := -99; var meter_box := Rect2()
 func _meter(p: PlayerSim, ch: Vector3, k: float) -> void:
 	if not show_timing or p.act != PlayerSim.Act.SHOT or p.info.has("rel"): return
-	var c := view.cam.unproject_position(ch + Vector3(0, 1.1, 0)) + Vector2(62 * k + 30, 0); var r := 46.0 * maxf(k, 0.8); var id := float(Moves.ideal(p)); var tot := id + 11.0; var a0 := PI * 0.42; var a1 := -PI * 0.42; var f := func(t: float) -> float: return lerpf(a0, a1, clampf(t / tot, 0.0, 1.0))
-	Ink.ring(self, c - Vector2(r, 0), r, 11.0, Color(Kit.INK, 0.75), a1, a0)
-	Ink.ring(self, c - Vector2(r, 0), r, 7.0, Color(Kit.TEAL, 0.9), f.call(id + 4.0), f.call(id - 4.0)); Ink.ring(self, c - Vector2(r, 0), r, 11.0, Kit.GOLD, f.call(id + 1.5), f.call(id - 1.5))
-	Ink.ring(self, c - Vector2(r, 0), r, 7.0, Color(Kit.MIST, 0.38), f.call(float(Moves.JUMP_T)), f.call(0.0))          # let go in here and it is a fake (CR-068)
-	var t := 0.0 if p.info.get("wait", false) else p.t + run.alpha(); var a: float = f.call(t); var u := Vector2(cos(a), sin(a)); draw_line(c - Vector2(r, 0) + u * (r - 10), c - Vector2(r, 0) + u * (r + 10), Color.WHITE, 4.0, true)
+	var o := view.cam.unproject_position(ch + Vector3(0, 1.1, 0)); var r := 46.0 * maxf(k, 0.8); var out := 62.0 * k + 30.0; var id := float(Moves.ideal(p)); var tot := id + 11.0; var a0 := PI * 0.42; var a1 := -PI * 0.42; var f := func(t: float) -> float: return lerpf(a0, a1, clampf(t / tot, 0.0, 1.0))
+	var near := out - r * 0.76 - 6.0; var sz := Vector2(r * 0.76 + 16.0, r * 1.94 + 12.0); if absi(run.sim.tick - meter_tick) > 12: meter_side = _beside(o, near, sz)
+	meter_tick = run.sim.tick; var q := meter_side; var c := o + Vector2(q * (out - r), 0); meter_box = Rect2(o + Vector2(near if q > 0.0 else -near - sz.x, -sz.y * 0.5), sz)
+	var arc := func(w: float, col: Color, from: float, to: float) -> void: Ink.ring(self, c, r, w, col, from if q > 0.0 else PI - to, to if q > 0.0 else PI - from)
+	arc.call(11.0, Color(Kit.INK, 0.75), a1, a0); arc.call(7.0, Color(Kit.TEAL, 0.9), f.call(id + 4.0), f.call(id - 4.0)); arc.call(11.0, Kit.GOLD, f.call(id + 1.5), f.call(id - 1.5))
+	arc.call(7.0, Color(Kit.MIST, 0.38), f.call(float(Moves.JUMP_T)), f.call(0.0))          # let go in here and it is a fake (CR-068)
+	var t := 0.0 if p.info.get("wait", false) else p.t + run.alpha(); var a: float = f.call(t); var u := Vector2(cos(a) * q, sin(a)); draw_line(c + u * (r - 10), c + u * (r + 10), Color.WHITE, 4.0, true)
 
 ## Close-up of a basket: a slanted frame that shoots in from the left, colour by kind of basket; the net, then the one who scored.
 var close_pts := 2
+## How high the card is. On a screen that is not wide it would reach the board, so the width counts there.
+static func close_h(z: Vector2) -> float: return minf(z.y * 0.40, z.x * 0.20)
 func _close() -> void:
 	var t := view.close_t; if t >= view.CLOSE_LEN or view.orbit >= 0.0 or view.close_k == "warm": return
-	var k := clampf(t / 0.10, 0.0, 1.0) * clampf((view.CLOSE_LEN - t) / 0.14, 0.0, 1.0); k = 1.0 - pow(1.0 - k, 3.0); var s := Kit.safe(self); var h := size.y * 0.40; var w := h * 1.12; var sl := h * 0.16
+	var k := clampf(t / 0.10, 0.0, 1.0) * clampf((view.CLOSE_LEN - t) / 0.14, 0.0, 1.0); k = 1.0 - pow(1.0 - k, 3.0); var s := Kit.safe(self); var h := close_h(size); var w := h * 1.12; var sl := h * 0.16
 	var o := Vector2(s.position.x + 10 - (1.0 - k) * (w + 90.0), s.position.y + 62); var col: Color = {"swish": Kit.TEAL, "three": Kit.GOLD, "rim": Kit.ORANGE, "layup": Color("6c7bd9"), "dunk": Kit.RED}[view.close_k]
 	var f := func(g: float) -> PackedVector2Array: return PackedVector2Array([o + Vector2(sl - g, -g), o + Vector2(w + g * 1.2, -g), o + Vector2(w - sl + g, h + g), o + Vector2(-g * 1.2, h + g)])
 	Ink.plate(self, f.call(9.0), Kit.INK); Ink.plate(self, f.call(5.0), Color.WHITE); Ink.plate(self, f.call(0.0), Color("1a2350").lerp(col, 0.10) if not view.close_man() else Color("1f4f78") if run.sim.players[view.close_who].team == 0 else Color("8a2f35"))          # a grey man has to stand out from it
@@ -312,17 +339,20 @@ func _energy() -> void:
 	Kit.text(self, Tx.s("touch.ult"), c - Vector2(0, 8), 20, Kit.MIST if full or on else Kit.GREY, null, 1, 0, Kit.INK, 70.0); Kit.text(self, ult_key, c + Vector2(0, 17), 17, Kit.GOLD, null, 1, 0, Kit.INK, 70.0)
 
 func _pops() -> void:
-	var y := size.y * 0.235
+	var y := size.y * 0.235; var px := size.x * (0.765 if view == null or view.party == null else 0.90)          # beside the winners, not over an arm (CR-132)
 	if hint != "": y += 40
 	for p in pops:
 		var a := clampf(p.t * 9.0, 0.0, 1.0) * clampf((p.d - p.t) * 5.0, 0.0, 1.0); var z: int = int((50 if p.big else 32) * big_text * (1.0 + 0.35 * maxf(0.0, 1.0 - p.t * 8.0)))
 		# who did it and for which side has to be read in a glance, over any street: solid plates, the side's colour behind the word, the names on dark
-		var w := Kit.width(p.text, z) + z * 1.5; var sz := int(22 * minf(big_text, 1.2)); var sw := Kit.width(p.sub, sz) + 44 if p.sub != "" else 0.0
-		var c := _in(Vector2(size.x * 0.765, y), maxf(w, sw) + 12, 0.5) + Vector2((1.0 - a) * 40, 0); var h := z * (1.24 if p.big else 1.3)
+		var word: String = p.text if p.n < 2 else p.text + " ×%d" % p.n; var w := Kit.width(word, z) + z * 1.5; var sz := int(22 * minf(big_text, 1.2)); var sw := Kit.width(p.sub, sz) + 44 if p.sub != "" else 0.0
+		var h := z * (1.24 if p.big else 1.3); var slide := Vector2((1.0 - a) * 40, 0)
+		if p.has("face"):
+			var all := ClipPlate.loud_size(word, p.sub, z, sz, p.big); var m := _in(Vector2(px, y), all.x + 12, 0.5) + slide; p["box"] = ClipPlate.loud(self, Vector2(m.x - all.x * 0.5, m.y - h * 0.5), p.face, p.them, word, p.sub, p.col, z, sz, p.big, a); y += all.y + 13.0; continue
+		var c := _in(Vector2(px, y), maxf(w, sw) + 12, 0.5) + slide
 		Kit.panel(self, Rect2(c.x - w / 2 + 5, c.y - h / 2 + 5, w, h), Color(Kit.INK, 0.55 * a), 0.3)
 		Kit.panel(self, Rect2(c.x - w / 2, c.y - h / 2, w, h), Color(p.col if p.big else Kit.INK, 0.96 * a if p.big else 0.88 * a), 0.3)
 		if not p.big: Kit.panel(self, Rect2(c.x - w / 2, c.y + h / 2 - 5, w * 0.96, 5), Color(p.col, a), 0.3)
-		Kit.text(self, p.text, c, z, Color(Color.WHITE, a), null, 1, 10 if p.big else 0, Color(Kit.INK, a))
+		Kit.text(self, word, c, z, Color(Color.WHITE, a), null, 1, 10 if p.big else 0, Color(Kit.INK, a))
 		if p.sub != "":
 			var r := Rect2(c.x - sw / 2, c.y + h / 2 + 3, sw, sz * 1.5); Kit.panel(self, r, Color(Kit.INK, 0.88 * a), 0.3); Kit.text(self, p.sub, r.get_center(), sz, Color(Kit.MIST, a))
 		y += h + (sz * 1.5 if p.sub != "" else 0.0) + 16

@@ -14,7 +14,7 @@ func _process(dt: float) -> void:
 	super(dt); other = other + dt if _shows() and main.demo and (main.fb != null) != (main.demo_sport() == "football") else 0.0
 	if other > 0.3: other = 0.0; main._demo()
 	if main.demo and main.world and not main.show_rec: main.world.visible = not (_shows() and drawn())          # nobody sees it behind the drawing
-func _shows() -> bool: return not current in ["none", "title", "clip"]          # pages with the sport of the player behind them
+func _shows() -> bool: return not current in ["none", "title", "clip", "fb_clip"]          # pages with the sport of the player behind them
 func drawn() -> bool: return sport() == "football" and main.fb == null
 func _lobby() -> void:
 	var a := area(); var x := a.position.x + 8; var y := a.position.y; var L: Dictionary = SaveGame.data.last; var rw := clampf(a.size.x * 0.278, 330.0, 400.0); var rx := a.end.x - rw; var fb := sport() == "football"

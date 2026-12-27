@@ -34,6 +34,10 @@ func _go() -> void:
 	main.hud.tags.clear(); main.hud._on({"type": "REJECTED", "who": 0, "why": "NO_DRIBBLE"}); main.hud._tag(1, Tx.s("tag_.call"), Kit.MIST, 1.7); main.hud._tag(2, Tx.s("tag_.screen"), Kit.MIST, 1.7); for i in 3: main.view.chars[i].position = main.view.chars[0].position; await process_frame; await process_frame
 	var r_: Array = main.hud.said.duplicate(); ok(r_.size() == 3 and not r_[0].intersects(r_[1]) and not r_[0].intersects(r_[2]) and not r_[1].intersects(r_[2]), "three men in one place: no word covers another", str(r_))
 	main.hud.tags.clear(); main.hud._on({"type": "REJECTED", "who": 0, "why": "CLEAR"}); ok(main.hud.tags[0].d >= 1.6 and main.hud.tags[0].col != Kit.GREY, "what to do now stays long enough to be read"); main.hud._process(0.5); main.hud._on({"type": "REJECTED", "who": 0, "why": "CLEAR"}); ok(main.hud.tags.size() == 1 and main.hud.tags[0].t > 0.0, "said again it does not jump up once more"); main.hud.tags.clear()
+	# call-outs (CR-126): the same thing twice is one plate that counts, in the colour of the side that did it
+	var h := main.hud; h.pops.clear(); for who: int in [0, 0, 4]: h._on({"type": "ANKLES", "who": who, "on": 3 - who if who < 3 else 0, "down": true})
+	ok(h.pops.size() == 2 and h.pops[0].n == 2 and h.pops[1].n == 1 and h.pops[0].col == Kit.TEAM[0] and h.pops[1].col == Kit.TEAM[1], "two men on the floor by the same hand: one plate, ×2", str(h.pops)); Kit.spy = []; h.queue_redraw(); await process_frame; await process_frame
+	ok((Kit.spy as Array).any(func(q: Variant) -> bool: return "×2" in str(q)), "and it is written there"); Kit.spy = null; h._process(1.05); h._on({"type": "ANKLES", "who": 0, "on": 3, "down": true}); ok(h.pops[-1].n == 1, "long after the first it is news again", str(h.pops)); h.pops.clear()
 	var over := ""; main.set_physics_process(false); main.run.process_mode = Node.PROCESS_MODE_DISABLED; main.input.set_process(false)
 	for sz: Vector2i in [Vector2i(844, 390), Vector2i(1280, 720), Vector2i(1024, 768)]:
 		root.size = sz; await frames(2)

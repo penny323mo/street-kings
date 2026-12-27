@@ -44,13 +44,14 @@ func _seasons(rng: RandomNumberGenerator) -> void:
 		while not FbCareer.d().season.is_empty(): FbCareer.play(FbCareer.d().season, 0, 3, false)
 	ok(FbCareer.d().past.size() == FbCareer.PAST, "C1 twenty seasons are kept", str(FbCareer.d().past.size()))
 func _growth() -> void:
-	fresh(); var c := {"kind": "football", "home": ["bao", "lok", "mika"], "away": ["rocco", "imani", "chiu"], "level": 1}; var before := SaveGame.data.duplicate(true); before.erase("fb"); var body := Career.rated("bao")
+	fresh(); var c := {"kind": "football", "home": ["bao", "lok", "mika"], "away": ["rocco", "imani", "chiu"], "level": 1}; var before := SaveGame.data.duplicate(true); before.erase("fb"); before.erase("cheers"); var body := Career.rated("bao")
 	for i in 40: FbCareer.settle(c, res(2, 1))
 	var s := FbCareer.sheet("bao"); ok(s.earned == FbCareer.GROW_TOTAL and s.points == FbCareer.GROW_TOTAL, "C2 thirty points at most", str(s)); var base: int = FbRoster.FB.bao.pace
 	for i in 12: FbCareer.train("bao", "pace")
 	s = FbCareer.sheet("bao"); ok(s.up.pace == FbCareer.GROW_MAX and s.points == 22 and FbCareer.rated("bao").fb.pace == base + 8, "C2 eight on one rating at most", str(s)); ok(FbRoster.FB.bao.pace == base and FbCareer.rated("mika").fb == FbRoster.FB.mika, "C2 nobody else grows, the table stays")
 	ok(not FbCareer.train("bao", "three") and not FbCareer.train("lok", "pace"), "C2 no foreign rating, no points no growth"); for i in 9: FbCareer.train("bao", "shooting")
-	ok(FbCareer.rated("bao").fb.shooting <= 99, "C2 never above 99", str(FbCareer.rated("bao").fb.shooting)); var now := SaveGame.data.duplicate(true); now.erase("fb"); ok(same(before, now) and same(body, Career.rated("bao")), "C2 basketball is as it was"); FbCareer.reset("bao"); ok(FbCareer.sheet("bao").points == 30 and FbCareer.sheet("bao").up.is_empty(), "C2 all points come back")
+	ok(FbCareer.rated("bao").fb.shooting <= 99, "C2 never above 99", str(FbCareer.rated("bao").fb.shooting)); var now := SaveGame.data.duplicate(true); now.erase("fb"); var ch: Dictionary = now.cheers; now.erase("cheers"); ok(same(before, now) and same(body, Career.rated("bao")), "C2 basketball is as it was")
+	ok(ch.use.is_empty() and ch.got.size() == 3 and c.away.all(func(x: String) -> bool: return ch.got.has(x)), "C2 what both sports share: the cheers of the three he has beaten, nothing else (CR-131)", str(ch)); FbCareer.reset("bao"); ok(FbCareer.sheet("bao").points == 30 and FbCareer.sheet("bao").up.is_empty(), "C2 all points come back")
 	var kept: Dictionary = SaveGame.data.fb.duplicate(true); Career.train("bao", "three"); SaveGame.data.totals.games += 5; SaveGame.data.chars["bao"] = {"points": 3, "earned": 5, "up": {"dunk": 2}}; ok(same(kept, SaveGame.data.fb), "C2 and basketball leaves football alone")
 func _save(rng: RandomNumberGenerator) -> void:
 	# a save from before football
