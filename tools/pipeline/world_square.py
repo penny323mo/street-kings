@@ -16,7 +16,7 @@ def shade(m, x, z, rx, rz=None, deep=.42, base=BRICK, n=18, y=-.012, mat=TILE):
 def waves(m, x0, z0, x1, z1, wide=1.15, bend=.34, n=8):
     """The pavement of the old squares: stripes of black stone in white, each a wave from one edge of the band to the other."""
     X = np.linspace(x0, x1, max(2, round((x1 - x0) / 6)) + 1); e = .17
-    for a, b in zip(X, X[1:]): flat(m, [(a, z0), (b, z0), (b, z1), (a, z1)], 0., CREAM)
+    for a, b in zip(X, X[1:]): flat(m, [(a, z0 + e / 2), (b, z0 + e / 2), (b, z1 - e / 2), (a, z1 - e / 2)], 0., CREAM)          # the white ends under the black border: with the same edge its rim, 5 mm lower, shone out as a dashed line
     for a, b in zip(X, X[1:]): flat(m, [(a, z0), (b, z0), (b, z0 + e), (a, z0 + e)], .005, BLACK); flat(m, [(a, z1 - e), (b, z1 - e), (b, z1), (a, z1)], .005, BLACK)
     Z = np.linspace(z0 + e, z1 - e, n + 1); s = lambda z: bend * np.sin((z - z0 - e) / (z1 - z0 - 2 * e) * 2 * np.pi); k = int((x1 - x0) / wide); d = (x1 - x0) / k
     for i in range(k):

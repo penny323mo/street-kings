@@ -173,6 +173,7 @@ func _live() -> void:
 	_separate()
 	if phase != Phase.LIVE: _loose_physics(); return
 	BallPlay.update(self)
+	for p in players: if (tick + p.id) % 2 == 0 and p.data.has("arts"): Arts.watch(self, p)
 	if contest: contest.tick(self); return
 	if phase == Phase.LIVE: Hype.decided(self)
 	if phase == Phase.LIVE: _clocks()
@@ -309,6 +310,8 @@ func _lane(from: Vector2, h: PlayerSim) -> bool:
 func receiver() -> int:
 	if phase != Phase.LIVE: return handler(next_offense if phase == Phase.DEAD else offense).id if tossed else picker
 	return int(passing.get("to", -1)) if bstate == B.PASS else -1
+## A pass is in the air to this man, and he will have it in his hands on the floor.
+func coming(i: int) -> bool: return phase == Phase.LIVE and bstate == B.PASS and passing.get("to", -1) == i and passing.get("kind", 0) != 3
 ## The man who starts turns to the ball when he is nearly there, or when it is in the air; he does not run on with his back to it.
 func _await(p: PlayerSim, h: PlayerSim, want: Vector2, look: float, turn: float) -> void:
 	if p != h or owner == h.id or not tossed and (owner < 0 or p.pos.distance_to(check_spot(p)) > 1.5): p.motor(want, look, turn); return

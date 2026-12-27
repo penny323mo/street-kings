@@ -17,6 +17,7 @@
 - **全項目合計最多同時 4 個 Godot 進程**，不是每個 Agent 各 4 個。不得以拆分 worker、subagent 或 shell 繞過。有資源壓力時降至 1–2 個。
 - `tools/gate_install.sh` 把以上規則裝在 Godot 前面，自動排隊；開工先執行 `tools/gate_install.sh --check`。不得直接執行 `real/` 內的 Godot。
 - **2026-12-26 至 28，每日澳門時間 15:00 至翌日 06:00：** 禁止大型批量模擬、大型並行回歸、重型效能壓測、大量 Playwright session（只可一次一個）。程式、SPEC、review、輕量單元測試、美術、文件照常。
+- **自動化測試必須靜音（Owner 指令，2026-12-27，所有 session、Agent、subagent）：** Godot 只經閘執行，閘自動加 `--audio-driver Dummy`；Chrome／Chromium 必須有 `--mute-audio`；Playwright（尤其 WebKit）只可經 `tests/silent.cjs` 載入，repo 以外的臨時 script 一樣。要聽聲音，只分析輸出的檔案，不播放。不改部機的音量；玩家的正式版照常有聲。`tests/gate.py` 會檢查。
 - 不得停止或干擾其他項目的進程。閘內量度的速度（ms、fps）屬低優先次序下的數值，不可當作效能結果。
 
 ## 永遠不可
