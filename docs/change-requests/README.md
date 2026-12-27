@@ -178,6 +178,6 @@ R1 原文保存在 commit `736e7ed`。以下同樣全部 **PROPOSED**。
 | CR-165 | [對戰卡上每個人的臉都看得見](CR-165-EVERY-FACE.md)（狀態：已上線，1.1.0-alpha.52） | 對戰卡的站位，兩種運動 | 身形、文字、鏡頭 | 無 | `tests/versus.gd` |
 | CR-166 | [地區聯賽頁一眼看到由第一區打到第四區](CR-166-FOUR-DISTRICTS.md)（狀態：已上線，1.1.0-alpha.53） | 足球地區聯賽的開季頁 | 賽制、開放條件、獎勵 | 無 | `tests/pages.gd` |
 | CR-167 | [場地相片清楚一倍](CR-167-SHARP-PLACES.md)（狀態：已上線，1.1.0-alpha.53） | 所有用到場地相片的頁面 | 場地、排位、第一次下載的上限 | 無 | `tests/faces.gd`、`tests/packs.py`、`tests/assets.py` |
-| CR-168 | [一對一是兩個人面對面](CR-168-FACE-TO-FACE.md)（狀態：進行中） | 足球「一對一」的揀人頁 | 規則、難度、能力數字、電腦打法 | 無 | `tests/pages.gd` |
-| CR-169 | [約戰頁見到對手三個人企在自己的場](CR-169-THE-POSTER.md)（狀態：進行中） | 足球「約戰」頁 | 陣容、規則、難度、星星、開放條件 | 無 | `tests/pages.gd`、`tests/fb_called.gd` |
-| CR-170 | [貼身時，字不遮住另一個人](CR-170-WORDS-OFF-THE-OTHER-MAN.md)（狀態：進行中） | 足球比賽中人旁邊彈出的字 | 字的內容、出現的時間 | 無 | `tests/fb_words.gd` CR-086 |
+| CR-168 | [一對一是兩個人面對面](CR-168-FACE-TO-FACE.md)（狀態：已上線，1.1.0-alpha.54） | 足球「一對一」的揀人頁 | 規則、難度、能力數字、電腦打法 | 無 | `tests/pages.gd` |
+| CR-169 | [約戰頁見到對手三個人企在自己的場](CR-169-THE-POSTER.md)（狀態：已上線，1.1.0-alpha.54） | 足球「約戰」頁 | 陣容、規則、難度、星星、開放條件 | 無 | `tests/pages.gd`、`tests/fb_called.gd` |
+| CR-170 | [貼身時，字不遮住另一個人](CR-170-WORDS-OFF-THE-OTHER-MAN.md)（狀態：已上線，1.1.0-alpha.54） | 足球比賽中人旁邊彈出的字 | 字的內容、出現的時間 | 無 | `tests/fb_words.gd` CR-086 |
