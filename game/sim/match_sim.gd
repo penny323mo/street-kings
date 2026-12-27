@@ -419,7 +419,7 @@ func _separate() -> void:
 				if a.y > 0.25 or b.y > 0.25: need -= 0.05       # in the air only the bodies themselves meet, not the arms held out for room
 				var l := d.length()
 				if l >= need: continue
-				if Ult.on(a, "sky") and a.act == PlayerSim.Act.DUNK and a.y > 0.25 or Ult.on(b, "sky") and b.act == PlayerSim.Act.DUNK and b.y > 0.25: continue          # over everybody
+				if a.act == PlayerSim.Act.DUNK and a.y > 0.25 and (Ult.on(a, "sky") or Arts.doing(a, "poster")) or b.act == PlayerSim.Act.DUNK and b.y > 0.25 and (Ult.on(b, "sky") or Arts.doing(b, "poster")): continue          # over everybody
 				var nrm := d / l if l > 1e-4 else Vector2.RIGHT
 				var wa: float = a.mass * (0.6 + a.data.strength / 125.0) * (1.6 if a.screening or a.stance else 1.0)
 				var wb: float = b.mass * (0.6 + b.data.strength / 125.0) * (1.6 if b.screening or b.stance else 1.0)

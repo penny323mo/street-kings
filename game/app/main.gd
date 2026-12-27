@@ -124,6 +124,9 @@ func start_match(c: Dictionary) -> void:
 	var cards: Array = c.get("run", {}).get("cards", []); var add: int = c.get("boost", 0)
 	var home: Array = c.home.map(func(i: String) -> Dictionary: return Roster.by_id(i) if c.kind == "quick" and L.std else Career.rated(i, cards)); var away: Array = c.away.map(Roster.by_id)
 	if add > 0: away = away.map(Career.boosted.bind(add))
+	if not c.kind in ["tutorial", "shootout"]:          # skills (CR-141): one's own as they are chosen, the others with their first three, the easiest opponents with none
+		home = home.map(func(x: Dictionary) -> Dictionary: var y := x.duplicate(); y["arts"] = SkillBook.give(x.id, c.kind == "quick" and L.std); return y)
+		if c.level > 0: away = away.map(func(x: Dictionary) -> Dictionary: var y := x.duplicate(); y["arts"] = Arts.plain(x); return y)
 	_build(home, away, levels, int(c.get("seed", randi())), opts, c.get("court", "macau"))
 	if AutoQuality.capped() and not cap_told: cap_told = true; screens.toast(Tx.s("fps.tip", [roundi(AutoQuality.cap())]), 6.0)
 	tape = Tape.new(); run.happened.connect(func(e: Dictionary) -> void: tape.note(e, run.sim)); input.me = run.sim.players[0]; input.drop(); input.reset_clock()
@@ -180,6 +183,7 @@ func _physics_process(_d: float) -> void:
 	var up := Moves.oop_man(s, me) if s.owner == 0 and s.cleared and not me.busy() else -1; var aim := me.intent.move; touch.oop = up >= 0 and (aim.length() < 0.3 or Moves.pick_receiver(s, me, aim) == up)
 	touch.put = me.act == PlayerSim.Act.REBOUND and me.air and s.owner < 0 and s.offense == me.team and s.cleared and me.pos.length() < 1.6
 	input.pick = run.picking(); touch.pick = input.pick
+	touch.arts = Arts.now(s, me); touch.carry = me.data.arts.keys().map(func(a: String) -> Array: return [a, Arts.rested(s, me, a)]) if me.data.has("arts") else []; hud.arts = touch.arts; hud.carry = touch.carry
 	touch.mode = role(s); touch.look.best = Advice.best(s, me, touch)
 	input.man = s.players[run.ai.minds[0].man] if touch.mode == "def" and s.phase == MatchSim.Phase.LIVE and not run.ai.minds.is_empty() else null; input.on_ball = input.man != null and s.owner == input.man.id
 	if tips != null: _teach(_d / maxf(Engine.time_scale, 0.05))
@@ -188,6 +192,7 @@ func _teach(dt: float) -> void:
 	if touch.mode == "ball" and s.cleared:
 		if me.energy >= Ult.FULL and me.ult == 0 and not tips.knows("ult"): b = "ult"
 		elif b == "": b = "free"
+	if not touch.arts.is_empty() and not tips.knows("art"): b = "art"
 	tips.step(dt, touch.mode, b, s.phase == MatchSim.Phase.LIVE and not touch.quiet and not UltNow.on(s, me) and UltNow.foe(s, me) == null)
 ## What the buttons are for. A ball in the air is a pass only while it is one: the memory of the last pass (MatchSim.passing) outlives the catch and took the JUMP button away after a catch and shoot (CR-025).
 ## Between two plays they say what comes next, whoever picks the ball up (CR-111).

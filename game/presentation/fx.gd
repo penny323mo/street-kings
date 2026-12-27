@@ -115,6 +115,16 @@ func ult_fx(at: Vector3, kind: String) -> void:
 	for i in 14: var a := TAU * i / 14.0; if sin(a + lens) < 0.25: fire(f + Vector3(cos(a) * 0.75, 0.35, sin(a) * 0.75), c, 0.62, 0.75, Vector3(cos(a) * 0.4, 1.8, sin(a) * 0.4), 0.0, 0.03 * (i % 5))
 	ring(f, c, Ult.QUAKE_R if kind == "quake" else 3.2); ring(f, Color.WHITE, 1.8); rays(f + Vector3(0, 1.1, 0), 30, 0.9, 1.0, 11.0, 0.046, [c, Color.WHITE], 0.55); floor_light(f, Color(c, 0.95), 4.2, 1.3); dust(f, 12, 4.0, 0.36); paint(f, c, 1.7, false, 2.0)
 	if kind == "quake": dust(f, 18, 6.0, 0.55); ring(f, Kit.ORANGE, 3.0)
+## A skill goes off (CR-141): gold for one's own side, red for theirs. Smaller than a signature move, larger than an ordinary one.
+func art_fx(at: Vector3, a: String, own: bool, team: Color) -> void:
+	var c := Kit.GOLD if own else Kit.RED; var f := Vector3(at.x, 0.03, at.z); var mid := at + Vector3(0, 1.1, 0)
+	pop.add(Pop.K.SHOCK, f, 0.25, 2.3, 0.46, Color(c, 0.95), Vector3.ZERO, 0.0, true); floor_light(f, Color(c, 0.9), 2.2, 0.62); beam(f, Color(c, 0.85), 0.62, 3.8, 0.46); glow(mid, 1.5, Color(c, 0.8), 0.34)
+	rays(mid, 18, 0.65, 0.50, 7.0, 0.042, [c, Color.WHITE, team], 0.30); bolts(mid, 4, 1.25, c, 0.28)
+	if a in ["corner", "catch", "glass", "space"]: ribbon(Color(c, 0.85), 0.15, 30, 1.6); hot = maxf(hot, 0.7)
+	elif a in ["needle", "kick"]: ribbon(Color(c, 0.85), 0.13, 20, 0.7); lines_to(mid, 0.4, 0.24, c)
+	elif a in ["wall", "box"]: pop.add(Pop.K.SHOCK, f, 0.5, 3.2, 0.55, Color(c, 0.8), Vector3.ZERO, 0.0, true); dust(at, 10, 2.8, 0.30)
+	else: slash(mid, 1.4, c, false, 0.34); lines_to(mid, 0.5, 0.30, c)
+	if own: quiet(NIGHT, 0.40, 0.20, 0.34)
 func aura(at: Vector3, kind: String) -> void:                # a signature move is running: he burns in its colour
 	var a := randf() * TAU; var c: Color = ULT_COL[kind]; line(at + Vector3(cos(a) * 0.48, 0.15, sin(a) * 0.48), Vector3(0, 0.26, 0), Vector3(0, randf_range(1.6, 3.4), 0), 0.026, c, 0.55)
 	var b := randf() * TAU; fire(at + Vector3(cos(b) * 0.34, randf_range(0.20, 0.55), sin(b) * 0.34 - 0.10), Color(c, 0.80), randf_range(0.30, 0.46), 0.42, Vector3(0, 1.7, 0)); if randf() < 0.18: floor_light(at, Color(c, 0.55), 1.5, 0.40)
@@ -195,6 +205,7 @@ func event(e: Dictionary, sim: MatchSim) -> void:
 			quiet(Color(0.62, 0.24, 0.12), 0.74, 0.70, 0.6); confetti(RIM, 40); lines_to(at + Vector3(0, 1.2, 0), 0.7, 0.6, Kit.GOLD)
 		"STOP_POINT": halo(at + Vector3(0, 1.4, 0), Kit.GOLD, 1.5, 0.38); rays(at + Vector3(0, 1.4, 0), 14, 0.6, 0.42, 5.6, 0.036, [Kit.GOLD, Color.WHITE], 0.26)
 		"CLUTCH": slash(b, 1.0, team, false, 0.38); rays(b, 14, 0.3, 0.36, 5.0, 0.030, [team, Color.WHITE], 0.24)
+		"ART": art_fx(at, e.art, who != null and who.team == 0, team)
 		"EURO": dust(at, 8, 2.6, 0.28); slash(at, 1.2, Color(team.lerp(Color.WHITE, 0.4), 0.8), true, 0.36)
 		"ULT": ult_fx(at, e.kind); lines_to(at + Vector3(0, 1.2, 0), 0.7, 0.5, (ULT_COL[e.kind] as Color).lerp(Color.WHITE, 0.4))
 

@@ -2,7 +2,7 @@ class_name BbTips
 extends Tips
 ## The lessons of a basketball match (CR-102). "free": he has the ball and nothing else stands out; "ult": his energy is full.
 const ALL := [
-	{"id": "ult", "role": "ball", "b": "ult", "icon": "ult", "ev": ["ULT"]},
+	{"id": "ult", "role": "ball", "b": "ult", "icon": "ult", "ev": ["ULT"]}, {"id": "art", "role": "ball", "b": "art", "icon": "ult", "ev": ["ART"]}, {"id": "art_def", "role": "def", "b": "art", "icon": "ult", "ev": ["ART"]},
 	{"id": "shoot", "role": "ball", "b": "shoot", "icon": "shoot", "ev": ["SHOT"]}, {"id": "pass", "role": "ball", "b": "pass", "icon": "pass", "ev": ["PASS"]}, {"id": "skill", "role": "ball", "b": "skill", "icon": "skill", "ev": ["MOVE"]},
 	{"id": "dunk", "role": "ball", "b": "free", "icon": "sprint", "ev": ["DRIVE", "DUNK"]}, {"id": "screen", "role": "ball", "b": "free", "icon": "screen", "after": "dunk"}, {"id": "fake", "role": "ball", "b": "shoot", "icon": "shoot", "after": "shoot", "ev": ["PUMP"]},
 	{"id": "guard", "role": "def", "b": "skill", "icon": "guard"}, {"id": "block", "role": "def", "b": "skill", "icon": "block", "after": "guard"}, {"id": "steal", "role": "def", "b": "skill", "icon": "steal", "after": "block"}, {"id": "board", "role": "def", "b": "skill", "icon": "board", "after": "steal"},
@@ -15,7 +15,9 @@ static func by_id(i: String) -> Dictionary:
 	for x: Dictionary in ALL: if x.id == i: return x
 	return {}
 static func _name(device: String, icon: String, i: String) -> String: return Tx.s("touch." + icon) if device == "touch" else (PAD[i] if device == "pad" else OS.get_keycode_string(PlayerInput.binds[KEY[i]][0]))
-static func words(i: String, device: String) -> String: return Tx.s("bt." + i, [_name(device, by_id(i).icon, i), _name(device, "dunk", "shoot")])
+static func words(i: String, device: String) -> String:
+	if i in ["art", "art_def"]: return Tx.s("bt." + i)          # whichever button it is, it is the gold one
+	return Tx.s("bt." + i, [_name(device, by_id(i).icon, i), _name(device, "dunk", "shoot")])
 ## A thing that happened on the court; the player is number 0.
 func heard(e: Dictionary) -> void:
 	if e.get("who", -1) != 0: return
