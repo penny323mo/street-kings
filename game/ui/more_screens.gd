@@ -102,10 +102,24 @@ func _s_chars() -> void:
 	btn(Tx.s("chars.reset"), Vector2(x, y + 400), func() -> void: Career.reset(who); go("chars"), Vector2(180, 48)).fsize = 19
 	var ids_ := Roster.LIST.map(func(c: Dictionary) -> String: return c.id).filter(func(c: String) -> bool: return c != who); add(BondRow.with(ids_, ids_.map(func(c: String) -> int: return Career.chem(who, c))), Vector2(x + 190, y + 399)); lab(Tx.s("chars.chem"), Vector2(x + 524, y + 402), 17, Kit.MIST, null, minf(a.end.x - x - 530.0, 300.0)); y += 14
 	var open := Career.BALLS.filter(func(b: Dictionary) -> bool: return Career.stars() >= b.need); var ids := open.map(func(b: Dictionary) -> String: return b.id)
-	pick(Tx.s("chars.ball"), x, y + 464, open.map(func(b: Dictionary) -> String: return Tx.s("ball." + b.id)), maxi(ids.find(SaveGame.data.settings.ball), 0), func(i: int) -> void: SaveGame.data.settings.ball = ids[i]; main.view.ball_skin(ids[i]); SaveGame.store(), 300)
-	btn(Tx.s("wear.title"), Vector2(x + 320, y + 464), func() -> void: go("wear"), Vector2(200, 50), "", Kit.TEAL).fsize = 21
+	pick(Tx.s("chars.ball"), x, y + 464, open.map(func(b: Dictionary) -> String: return Tx.s("ball." + b.id)), maxi(ids.find(SaveGame.data.settings.ball), 0), func(i: int) -> void: SaveGame.data.settings.ball = ids[i]; main.view.ball_skin(ids[i]); SaveGame.store(), 270)
+	btn(Tx.s("arts.title"), Vector2(x + 282, y + 464), func() -> void: back_to = "chars"; go("arts"), Vector2(176, 50), "", Kit.ORANGE).fsize = 23
+	btn(Tx.s("wear.title"), Vector2(x + 466, y + 464), func() -> void: go("wear"), Vector2(168, 50), "", Kit.TEAL).fsize = 20
 	_top_of(who, false)
-	btn(Tx.s("cheer.title"), Vector2(x + 530, y + 464), go.bind("cheers"), Vector2(200, 50), "", Kit.TEAL).fsize = 21
+	btn(Tx.s("cheer.title"), Vector2(x + 642, y + 464), go.bind("cheers"), Vector2(174, 50), "", Kit.TEAL).fsize = 20
+
+## Which three of his five skills he takes into a match (CR-141).
+var back_to := "chars"                    # the page the skills were opened from
+func _s_arts() -> void:
+	var fb := _on_pitch(); head(Tx.s("arts.title")); var a := area(); if who == "": who = SaveGame.data.last.me
+	var side := 300.0; var x := a.position.x + side + 10.0; var y := a.position.y + 78.0; var w := minf(a.end.x - x, 1080.0); char_view = CharView.new(Vector2(side, 560)); char_view.football = fb; add(char_view, Vector2(a.position.x + 2, size.y - 572)); char_view.size = Vector2(side, 560); char_view.show_char(who)
+	var ppl := people(); var cw := minf(136.0, w / ppl.size())
+	for i in ppl.size(): var c: Dictionary = ppl[i]; var b := btn(Roster.title(c.id), Vector2(x + i * cw, y), func() -> void: who = c.id; go("arts"), Vector2(cw - 2, 50)); b.face = c.id; b.fsize = 18; b.on = c.id == who; if b.on: first = b
+	lab(Tx.s("arts.about"), Vector2(x, y + 58), 19, Kit.MIST, null, w); y += 92.0; var step := minf((a.end.y - y) / 5.0, 118.0); var row: Array[ArtCard] = []; var mine := SkillBook.on(who, fb)
+	for q: String in SkillBook.pool(who, fb): var c := ArtCard.of(who, q, q in mine, func() -> void: _art(row, q), Vector2(w, step - 9.0)); c.focus_entered.connect(func() -> void: main.sound.play("ui", 0.25)); row.append(c); add(c, Vector2(x, y + step * (row.size() - 1)))
+func _art(row: Array[ArtCard], a: String) -> void:
+	if not SkillBook.turn(who, a): main.sound.play("ui_back", 0.5); toast(Tx.s("arts.need", [SkillBook.need(who, a)]) if SkillBook.need(who, a) > 0 else Tx.s("arts.full")); return
+	main.sound.play("ui_ok", 0.6); var now := SkillBook.on(who, SkillBook.foot(a)); for c in row: c.on = c.art in now; c.queue_redraw()
 
 ## Accessories (CR-059): what the character wears in every match, on the map and in the street.
 func _on_pitch() -> bool: return false     # FbScreens knows

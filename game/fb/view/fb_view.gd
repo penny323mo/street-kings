@@ -63,6 +63,7 @@ func _event(e: Dictionary) -> void:
 			if e.get("ok", false): cam.shake = maxf(cam.shake, 0.05); run.hold = maxi(run.hold, 3); _taken(int(e.get("on", -1)), id, b)
 		"STEAL": _taken(int(e.get("from", -1)), id, b)          # also a ball that is only picked off his foot
 		"INTERCEPT": won_by = id; won_for = 0.0; lost_by = -1
+		"ART": run.hold = maxi(run.hold, 2)          # a skill goes off (CR-142)
 		"ULT": cam.shake = maxf(cam.shake, 0.08); if id >= 0: chars[id].expression(1)
 		"GOAL":
 			cam.shake = 0.26; cam.push_in(Vector3(b.x, 0.9, b.z * 0.6), 1.0); run.hold = maxi(run.hold, 5); goal_t = 0.0; goal_team = int(e.team); scorer = id if not e.get("own", false) else -1

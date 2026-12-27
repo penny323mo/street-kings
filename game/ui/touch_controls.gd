@@ -116,7 +116,8 @@ func _notification(w: int) -> void:
 func let_go() -> void: held.clear(); fresh.clear(); stick_id = NONE; stick_v = Vector2.ZERO; pass_pulse = 0
 func _process(dt: float) -> void:
 	for k in flash: flash[k] = maxf(0.0, flash[k] - dt * 4.0)
-	look.step(dt, NAMES, mode); queue_redraw()
+	look.step(dt, NAMES, mode); look.turn(dt, arts)
+	queue_redraw()
 
 var behind := {}                           # button -> 0..1: somebody stands behind it, so one looks through it (CR-042)
 func see(cam: Camera3D, chars: Array, dt: float) -> void:
@@ -135,6 +136,8 @@ var put := false                          # the jump would end in a tip-in: pres
 var euro := false                          # SKILL is a euro step right now
 var energy := 0.0                          # 0..1
 var ult_left := 0.0                        # 0..1 of the running signature move
+var arts := {}                             # button -> skill that this press would be (Arts.now)
+var carry: Array = []                      # [skill, how far it has rested] of everything he has with him
 const LOW := Color("2b3550")                # the buttons that are neither shot nor pass
 var look := TouchLook.new()
 const FINISH := {"shot": "shoot", "layup": "layup", "dunk": "dunk", "clutch": "clutch", "step": "step"}
@@ -156,6 +159,8 @@ func _draw() -> void:
 		elif t == "board" and put: t = "put"
 		if k == "ult": TouchLook.ult(self, u, s[k][0], s[k][1], Tx.s("touch.ult"), energy, ult_left, on("ult"), mode == "ball", alpha, _veil("ult")); continue
 		var c: Vector2 = s[k][0]; var r: float = s[k][1]; var p := on(k) or owner_input != null and owner_input.waits(k); var col := (Kit.RED if t in ["dunk", "clutch"] else Kit.ORANGE) if k == "shoot" else (Kit.GOLD.darkened(0.2) if t == "oop" else Kit.TEAL if k == "pass" else LOW)
-		TouchLook.button(self, u, c, r, t, Tx.s("touch." + t), col, look.lit(k), p, alpha, _veil(k))
+		var q := look.gold(k)
+		if q[1] > 0.35: TouchLook.art(self, u, c, r, q[0], Tx.s("art." + q[0]), q[1], p, alpha, _veil(k))
+		else: TouchLook.button(self, u, c, r, t, Tx.s("touch." + t), col, look.lit(k), p, alpha, _veil(k))
 		if flash.get(k, 0.0) > 0.0: Ink.ring(self, c, r + (1.0 - flash[k]) * 4.0 * u, 0.5 * u, Color(Kit.GOLD, flash[k]))
-	Kit.flush(self)
+	look.carried(self, u, s, carry, Arts.ALL, Arts.DEFENCE, mode in ["def", "loose"], flip, alpha); Kit.flush(self)

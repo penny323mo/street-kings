@@ -43,6 +43,7 @@ part whodidit "$G" --headless --path game -s ../tests/who_did_it.gd
 part fxbig "$G" --headless --path game -s ../tests/fx_big.gd
 part bestone "$G" --headless --path game -s ../tests/best_one.gd
 part tops "$G" --headless --path game -s ../tests/tops.gd
+part skills "$G" --headless --path game -s ../tests/skills.gd
 part music "$G" --headless --path game -s ../tests/music.gd
 part photo "$G" --path game --fixed-fps 60 --resolution 844x390 -s ../tests/photo.gd
 part fbreel    "$G" --headless --path game -s ../tests/fb_reel.gd
@@ -54,6 +55,7 @@ part fbcheers36 "$G" --headless --path game -s ../tests/fb_anim.gd -- scenes=res
 part fbstyles  "$G" --headless --path game -s ../tests/fb_moments.gd -- styles
 part ultsound  "$G" --headless --path game -s ../tests/ult_sound.gd
 part bbtips    "$G" --headless --path game -s ../tests/bb_tips.gd
+part fbarts    "$G" --headless --path game -s ../tests/fb_arts.gd
 part fbtips    "$G" --headless --path game -s ../tests/fb_tips.gd
 part fbnow     "$G" --headless --path game -s ../tests/fb_now.gd
 part fbcalled  "$G" --headless --path game -s ../tests/fb_called.gd
@@ -86,8 +88,8 @@ part lighter   "$G" --headless --path game -s ../tests/lighter.gd
 part worldflow "$G" --headless --path game -s ../tests/world_flow.gd
 part worldmap "$G" --headless --path game -s ../tests/world_map.gd
 part places  "$G" --headless --path game -s ../tests/world_places.gd
-for n in walk street journey ride; do part world_$n "$G" --headless --path game -s ../tests/world_$n.gd; done
-for n in tapseac saivan areia guia southshore taipa kuniam; do part ground_$n "$G" --headless --path game -s ../tests/world_grounds.gd -- $n; done
+for n in walk street journey ride shaders; do part world_$n "$G" --headless --path game -s ../tests/world_$n.gd; done
+for n in tapseac saivan areia guia southshore taipa kuniam coloane; do part ground_$n "$G" --headless --path game -s ../tests/world_grounds.gd -- $n; done
 part worldtxt "$G" --headless --path game -s ../tests/world_text.gd
 part arms "$G" --headless --path game -s ../tests/arms.gd
 part ball_body "$G" --headless --path game -s ../tests/ball_body.gd

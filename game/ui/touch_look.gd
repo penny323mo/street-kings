@@ -11,11 +11,25 @@ var since := 0.0
 var of := ""
 ## mode: what the buttons mean; when that changes, what was lit before says nothing any more
 func step(dt: float, names: Array, mode := "") -> void:
-	kept -= dt; since += dt; if mode != of: of = mode; shown = best; next = best; kept = HOLD
+	kept -= dt; since += dt; if mode != of: of = mode; shown = best; next = best; kept = HOLD; turned.clear()          # nor does a gold button of a moment ago
 	if best != next: next = best; since = 0.0
 	if next != shown and (next == "shoot" or kept <= 0.0 and since >= SURE): shown = next; kept = HOLD
 	for k: String in names: glow[k] = move_toward(glow.get(k, 0.0), 1.0 if k == shown else 0.0, dt * 8.0)
 func lit(k: String) -> float: return glow.get(k, 0.0)
+var turned := {}                             # button -> [skill, 0..1]: how far it has turned to gold (CR-141)
+## arts: {button: skill that this press would be}.
+func turn(dt: float, arts: Dictionary) -> void:
+	for k: String in ["shoot", "pass", "skill"]:
+		var q: Array = turned.get_or_add(k, ["", 0.0]); if arts.has(k): q[0] = arts[k]
+		q[1] = move_toward(q[1], float(arts.has(k)), dt * (9.0 if arts.has(k) else 6.0))
+func gold(k: String) -> Array: return turned.get(k, ["", 0.0])
+## Small marks on the rim of the button they belong to: what he has with him, and how long it still rests. Only those that count now, attack or defence. c: the sheet of buttons, FbTouch or TouchControls; all: {skill: button}.
+func carried(c: Control, u: float, s: Dictionary, carry: Array, all: Dictionary, defence: Array, def: bool, flip: bool, alpha: float) -> void:
+	var here := {}
+	for q: Array in carry:
+		var k: String = all[q[0]]; if defence.has(q[0]) != def or c.label(k) == "" or gold(k)[1] > 0.35: continue
+		var i: int = here.get(k, 0); here[k] = i + 1; var a: float = {"shoot": PI * 0.5 - 0.42 + 0.44 * i, "pass": PI * 0.5 + 0.85 + 0.55 * i, "skill": PI + 0.05 + 0.55 * i}[k]; if flip: a = PI - a
+		ArtGlyph.badge(c, q[0], s[k][0] + Vector2.from_angle(a) * s[k][1] * 1.02, 2.35 * u, q[1], 0.0, minf(1.0, alpha / 0.55) * c._veil(k))
 
 ## u: a hundredth of the height of the screen. veil: somebody stands behind it. alpha: what the player has chosen in the settings.
 static func button(c: CanvasItem, u: float, at: Vector2, r: float, pic: String, word: String, col: Color, light: float, press: bool, alpha: float, veil := 1.0, foot := false) -> void:
@@ -29,6 +43,11 @@ static func shell(c: CanvasItem, u: float, at: Vector2, r: float, col: Color, li
 	Ink.disc(c, at, r, Color(Kit.INK, minf(1.0, 0.52 * a) * veil)); Ink.disc(c, at, r * 0.90, Color(col.lerp(Kit.INK, 0.42 * (1.0 - light)), minf(1.0, (0.48 + 0.46 * maxf(light, float(press))) * a) * veil))
 	Ink.ring(c, at, r, (0.45 + 0.35 * light) * u, Color(Kit.MIST.lerp(Kit.GOLD, maxf(light, float(press))), minf(1.0, 0.85 * a)))
 	return r
+## A skill waits under the button (CR-141): the whole button is gold, with the picture and the name of the skill. k: 0..1, how far it has turned.
+static func art(c: CanvasItem, u: float, at: Vector2, r: float, a: String, word: String, k: float, press: bool, alpha: float, veil := 1.0) -> void:
+	var beat := 0.5 + 0.5 * sin(Time.get_ticks_msec() * 0.010); r *= (0.93 if press else 1.0) * lerpf(1.0, 1.10, k); var b := minf(1.0, alpha / 0.55); var in_ := Color("2a1c02")
+	Ink.ring(c, at, r + (1.2 + 1.8 * beat) * u, 0.7 * u, Color(Kit.GOLD, (0.85 - 0.55 * beat) * k)); Ink.disc(c, at, r, Color(in_, minf(1.0, b + 0.2))); Ink.disc(c, at, r * 0.93, Color(Kit.GOLD, minf(1.0, b + 0.35) * maxf(veil, 0.80)))
+	Ink.ring(c, at, r * 0.86, 0.35 * u, Color(in_, 0.55)); ArtGlyph.draw(c, a, at + Vector2(0, -0.20) * r, r * 0.44, in_, Kit.GOLD); Kit.text(c, word, at + Vector2(0, 0.50) * r, maxi(18, int(r * 0.33)), in_, null, 1, 0, in_, r * 1.72)
 static func name_(c: CanvasItem, word: String, at: Vector2, r: float, ink: Color) -> void: Kit.text(c, word, at + Vector2(0, 0.56) * r, maxi(18, int(r * 0.32)), ink, null, 1, 5, Color(Kit.INK, 0.85), r * 1.62)
 ## The signature move: a ring that fills with energy, bright when it is ready, and runs down while the move lasts.
 static func ult(c: CanvasItem, u: float, at: Vector2, r: float, word: String, energy: float, left: float, press: bool, call_: bool, alpha: float, veil := 1.0) -> void:

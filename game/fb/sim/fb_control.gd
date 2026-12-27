@@ -52,6 +52,7 @@ static func dribble(m: FbSim, p: FbPlayer) -> void:
 		if change:                                             # another way or another pace: the next touch comes sooner, if a foot gets there
 			nt.asked = go; nt.sprint = p.it.sprint; nt.dir = go
 			if left > FbPlayer.LEAD + 2: _plan(m, p, go, FbPlayer.LEAD, left - 1, true)
+		elif p.zip > 0 and left > FbPlayer.LEAD + 2 and m.tick % 3 == 0: _plan(m, p, go, FbPlayer.LEAD, left - 1, true)          # he does not wait for his stride: at the ball as soon as his legs get him there
 	_follow(m, p, sv)
 
 static func _plan(m: FbSim, p: FbPlayer, go: Vector2, k0: int, k1: int, keep := false) -> void:
@@ -68,7 +69,7 @@ static func _follow(m: FbSim, p: FbPlayer, sv: Vector2) -> void:
 		var b := m.ball_at(m.tick + 14); p.want = (Vector2(b.x, b.z) - p.pos).normalized() * p.vmax * (1.0 if p.it.sprint else 0.85); p.look = FbPitch.yaw(p.want); return
 	var left: int = p.spot.tick - m.tick + 1; var at: Vector2 = p.spot.p; p.look = FbPitch.yaw(p.spot.u); p.want = sv
 	var q: Vector2 = p.foresee(sv, left)[0]; var e := at - q; var s := left * FbPitch.TICK
-	if e.length() < 0.25: p.pull = p.push(p.vel, sv) / FbPitch.TICK + e * 2.0 / (s * s)
+	if e.length() < (0.25 if p.zip <= 0 else 2.0): p.pull = p.push(p.vel, sv) / FbPitch.TICK + e * 2.0 / (s * s)
 	else: p.pull = p.pull_to(at, left)
 	p.pulled = true
 

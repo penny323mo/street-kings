@@ -18,7 +18,7 @@ func _shows() -> bool: return not current in ["none", "title", "clip", "fb_clip"
 func drawn() -> bool: return sport() == "football" and main.fb == null
 func _lobby() -> void:
 	var a := area(); var x := a.position.x + 8; var y := a.position.y; var L: Dictionary = SaveGame.data.last; var rw := clampf(a.size.x * 0.278, 330.0, 400.0); var rx := a.end.x - rw; var fb := sport() == "football"
-	centre = (x + 348.0 + rx) / 2.0
+	centre = (x + 348.0 + rx) / 2.0; Faces.ahead(people().map(func(c: Dictionary) -> String: return c.id))
 	var hw := minf(rx - x - 348.0 + 60.0, 520.0); char_view = _hero(Vector2(hw, size.y)); add(char_view, Vector2(centre - hw / 2.0, 0)); char_view.size = Vector2(hw, size.y); char_view.show_char(L.me)
 	var tabs := _sports()
 	for i in tabs.size(): var t: Array = tabs[i]; var b := _icon(t[0], t[1], Vector2(x + i * 238, y), t[2], Vector2(232, 58), "", "", SPORT[t[3]] if t[3] == sport() else Kit.INK); b.fsize = 23; b.on = t[3] == sport()
@@ -35,6 +35,7 @@ func _lobby() -> void:
 	# what comes next, and the match
 	var stars := "★ %d" % _stars(); lab(stars, Vector2(a.end.x - 18 - Kit.width(stars, 30), a.position.y + 6), 30, Kit.GOLD, Kit.bold)
 	var g := _aim(); var card := GoalCard.of(g, func() -> void: main.sound.play("ui_ok", 0.6); _follow(g), Vector2(rw, 172)); add(card, Vector2(rx, a.position.y + 62)); card.size = Vector2(rw, 172)
+	var k := _icon("bolt", Tx.s("arts.title"), Vector2(rx, a.end.y - 292), _open_arts, Vector2(rw, 66), Tx.s("lobby.arts")); k.fsize = 23; k.arts = SkillBook.on(L.me, fb)
 	var s: Array = _setup(); var e := _icon("gear", s[0], Vector2(rx, a.end.y - 218), s[2], Vector2(rw, 66), s[1]); e.fsize = 23
 	var p := _icon("foot" if fb else "ball", Tx.s("lobby.play"), Vector2(rx, a.end.y - 142), s[3], Vector2(rw, 138), s[4], "", SPORT[sport()]); p.big = true; p.fsize = 58; first = p
 
@@ -42,6 +43,7 @@ func _follow(g: Dictionary) -> void:
 	if g.go == "tutorial": tutorial()
 	else: go(g.go, g.get("ctx"))
 # ---- what differs between the sports: FbScreens has its own ----
+func _open_arts() -> void: who = SaveGame.data.last.me; back_to = "menu"; go("arts")
 func _hero(sz: Vector2) -> CharView: return HeroView.new(sz)
 func _good_at(id: String) -> String: return Roster.tag(id)
 func _sports() -> Array: return [["ball", Tx.s("lobby.basket"), func() -> void: SaveGame.data.last.sport = "basketball"; go("menu"), "basketball"]]
