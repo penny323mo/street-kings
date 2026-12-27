@@ -18,7 +18,7 @@ func _shows() -> bool: return not current in ["none", "title", "clip", "fb_clip"
 func drawn() -> bool: return sport() == "football" and main.fb == null
 func _lobby() -> void:
 	var a := area(); var x := a.position.x + 8; var y := a.position.y; var L: Dictionary = SaveGame.data.last; var rw := clampf(a.size.x * 0.278, 330.0, 400.0); var rx := a.end.x - rw; var fb := sport() == "football"
-	centre = (x + 348.0 + rx) / 2.0
+	centre = (x + 348.0 + rx) / 2.0; Faces.ahead(people().map(func(c: Dictionary) -> String: return c.id))
 	var hw := minf(rx - x - 348.0 + 60.0, 520.0); char_view = _hero(Vector2(hw, size.y)); add(char_view, Vector2(centre - hw / 2.0, 0)); char_view.size = Vector2(hw, size.y); char_view.show_char(L.me)
 	var tabs := _sports()
 	for i in tabs.size(): var t: Array = tabs[i]; var b := _icon(t[0], t[1], Vector2(x + i * 238, y), t[2], Vector2(232, 58), "", "", SPORT[t[3]] if t[3] == sport() else Kit.INK); b.fsize = 23; b.on = t[3] == sport()

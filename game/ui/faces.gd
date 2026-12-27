@@ -12,8 +12,18 @@ static func of(id: String, them := false) -> Texture2D:
 	var k := key(id, them); if pics.has(k): return pics[k]
 	if not busy.has(k) and not asked.any(func(q: Array) -> bool: return q[0] == k): asked.append([k, id, them])
 	return null
-func _exit_tree() -> void: pics.clear(); asked.clear(); busy.clear()
-func _process(_dt: float) -> void:
+## Faces the next page will want. They are taken one by one while the first page stands there, so that no page opens with empty plates; an open page always goes first.
+static var later: Array[Array] = []
+const PAUSE := 0.25                          # s between two of them: each costs the work of a part of one picture
+const FIRST := ["menu", "fb_hub"]
+var rest := 1.0
+static func ahead(ids: Array) -> void: later.assign(ids.map(func(id: String) -> Array: return [id, false]) + ids.map(func(id: String) -> Array: return [id, true]))
+func _exit_tree() -> void: pics.clear(); asked.clear(); busy.clear(); later.clear()
+func _process(dt: float) -> void:
+	if asked.is_empty():
+		if later.is_empty() or not get_parent().get("current") in FIRST: rest = 1.0; return
+		rest -= dt; if rest > 0.0: return
+		rest = PAUSE; var n: Array = later.pop_front(); of(n[0], n[1])
 	if asked.is_empty(): return
 	var q: Array = asked.pop_front(); if DisplayServer.get_name() == "headless": pics[q[0]] = PlaceholderTexture2D.new(); made += 1; return
 	_take(q[0], q[1], q[2])                 # one for each frame of the screen
