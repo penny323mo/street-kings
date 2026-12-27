@@ -76,6 +76,7 @@ var counts := false                          # it is not only getting ready: his
 var shot := false                            # and the ball is on its way
 var without := false                         # his own man is left out for the goal; it stays with that until it no longer counts
 var left := false                            # he was: when the ball is lost the picture hurries back to him, the player has to run at once
+var bare := false                            # ball and own man are so far apart that the picture would be half empty with both clear of the thumbs
 var room_for := false                        # ball, own man and goal are all three in the free part from somewhere
 static func corners(x: float) -> Array[Vector3]: return [Vector3(x, 0, -FbPitch.POST_Z), Vector3(x, 0, FbPitch.POST_Z), Vector3(x, FbPitch.BAR_Y, -FbPitch.POST_Z), Vector3(x, FbPitch.BAR_Y, FbPitch.POST_Z)]
 ## The free part of the picture as rectangles [x from, x to, y from, y to], -1..1 from the middle, y up. What is inside one of them is clear of the thumbs.
@@ -174,7 +175,12 @@ func step(ball: Vector3, ball_v: Vector3, me: Vector3, me_v: Vector3, seen: Arra
 		var both: Array = [[ball, ball + bv], [me, me + Vector3.UP * TALL, me + mv, me + mv + Vector3.UP * TALL]] if own else [[ball, ball + bv]]
 		var got := _frame(want, far_, asp, both)
 		if not got[2] and own: var mid := _keep((ball + me) * 0.5 + Vector3(0, 0.6, 0), FARTHEST, asp); var both_ends := absf((me - ball).dot(b.x)) < FARTHEST * th * asp * 1.90; got = _frame(mid if both_ends else want, FARTHEST if both_ends else far_, asp, [[ball, ball + bv]])          # the two do not fit: the ball stays. As long as both are in the picture from as far as it goes it remains there, or it would go in and out from tick to tick; further apart than that the overlay shows where his man is
-		fits = got[2]; var there := false; room_for = false
+		fits = got[2]
+		if own and fits:          # clear of the thumbs, both of them, but over half a picture of nothing: then only the ball has to be, and he stands near the edge (CR-152)
+			var o_ := outside(got[0], got[1], b, th); bare = o_ > (BARE if bare else BARE + 0.06)
+			if bare: got = _frame(want, FARTHEST, asp, [[ball, ball + bv]]); fits = false
+		else: bare = false
+		var there := false; room_for = false
 		if mouth.is_empty(): without = false
 		else:
 			var all := both.duplicate(); all[0] = (both[0] as Array) + (mouth as Array); var wide := asp > 1.7; var far_off := own and Vector2(me.x - ball.x, me.z - ball.z).length() > ALONE

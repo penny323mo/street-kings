@@ -9,6 +9,7 @@ extends SceneTree
 ##   C6 at the far touchline and in its corner he is as easy to see as elsewhere (CR-123): with the ball at his foot and the others in front of him he is 21 % of the height on a telephone, 18 % on a tablet, and the middle of him is between 35 % and 55 % from the top
 ##   C7 and the ball that crosses the pitch at 16 m/s does not jerk the picture: 24 m/s at most as in C3, no change of that faster than 900 m/s2 (0 to 15 m/s in one picture), it turns by 20 degrees a second at most, and his head never gets under the scoreboard
 ##   C8 with the ball in a near corner the picture moves over and not down: the ground outside the near touchline fills more than 35 % of the height in 1 % of the live ticks at most, and never more than 50 % (CR-152)
+##   C9 the moment this was found at: the ball in the near corner under the buttons, his man 16 m away. No more than 40 % of the height is outside, the ball is clear of the thumbs and his man is in the picture
 const SIZES := [Vector2(844, 390), Vector2(932, 430)]
 var bad := 0
 func ok(c: bool, n: String, s: String) -> void: print("%s %s  %s" % ["PASS" if c else "FAIL", n, s]); bad += int(not c)
@@ -66,6 +67,7 @@ func _go() -> void:
 			ok(much <= n * 0.01 and outside[-1] <= 0.5, "C8 the picture is not half empty", "%s: more than 35 %% of the height outside in %.2f %% of the ticks; median %.0f %%, most %.0f %%" % [t, 100.0 * much / maxi(n, 1), outside[outside.size() / 2] * 100.0, outside[-1] * 100.0])
 			if why: print("     lost: ", lost)
 	for z: Vector2 in [Vector2(844, 390), Vector2(1024, 768)]: for side: float in [1.0, -1.0]: _far(z, side)
+	for side: float in [1.0, -1.0]: _corner(side)
 	print("fb_cam: %d failed" % bad); quit(1 if bad else 0)
 
 ## How much of the height, counted from the lower edge in the middle of the picture, is ground outside the near touchline.
@@ -85,6 +87,14 @@ static func _him(cam: Camera3D, man: Vector3, asp: float) -> Array[Vector2]:
 	var th := tan(deg_to_rad(FbCamera.FOV * 0.5)); var o := cam.transform.affine_inverse(); var out: Array[Vector2] = []
 	for q: Vector3 in [man, man + Vector3.UP * FbCamera.TALL]: var l := o * q; out.append(Vector2(l.x / (-l.z * th * asp), l.y / (-l.z * th)))
 	return out
+## The ball in the near corner under the buttons, his man far away (CR-152).
+func _corner(side: float) -> void:
+	var asp := 844.0 / 390.0; var th := tan(deg_to_rad(FbCamera.FOV * 0.5)); var o := _place(Vector2(844, 390), side); var run: FbRunner = o[0]; var view: FbView = o[1]; var k := 0
+	for q: Vector2 in [Vector2(-3.4, 3.4), Vector2(11.4, 5.7), Vector2(3.8, -2.6), Vector2(12.2, 5.4), Vector2(9.4, 4.2), Vector2(10.3, 2.4)]: _put(run, view, k, Vector2(q.x * side, q.y)); k += 1
+	run.sim.owner = 3; run.sim.last_touch = 3; run.sim.ball.pos = Vector3(12.6 * side, FbPitch.R, 5.8); run.sim.ball.vel = Vector3.ZERO
+	for i in 360: view._camera(run.sim, run.sim.ball.pos, 1.0 / 60.0)
+	var e := empty(view.cam.transform, th); var l := view.cam.transform.affine_inverse() * run.sim.ball.pos; var b := Vector2(l.x / (-l.z * th * asp), l.y / (-l.z * th)); var h := _him(view.cam, view.chars[0].position, asp)
+	ok(e <= 0.40 and FbCamera.clear(b, 1.0, side) and absf(h[0].x) < 1.0 and absf(h[1].x) < 1.0 and absf(h[0].y) < 1.0 and absf(h[1].y) < 1.0, "C9 the ball in the corner, his man far away", "buttons %s: %.0f %% outside, the ball at %.2f, %.2f, his man at %.2f, %.2f" % ["right" if side > 0.0 else "left", e * 100.0, b.x, b.y, h[0].x, h[0].y]); _done(run, view)
 func _far(z: Vector2, side: float) -> void:
 	var asp := z.x / z.y; var t := "%dx%d buttons %s" % [z.x, z.y, "right" if side > 0.0 else "left"]; var least := 0.21 if asp > 1.7 else 0.18; var said := []; var good := true
 	for me: Vector2 in [Vector2(-3, -7), Vector2(-6, -7), Vector2(-12, -6.8)]:
