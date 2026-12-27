@@ -97,12 +97,14 @@ func drive(a: String, m: MatchSim, its: Array, sd: int, i: int, st: Dictionary) 
 ## Plays it out, against somebody who does what he can: a man in the way goes up for the ball, a man under the ring jumps for it as well. The seed moves people a little and changes when they press.
 func play(a: String, with_: bool, sd: int) -> Dictionary:
 	var x := scene(a, with_, sd); var m: MatchSim = x[0]; var its: Array = x[1]; var me := m.players[0]; var o := m.players[3]
-	var r := {"art": 0, "post": false, "caught": false, "feed": 0.0, "slow": 0, "got": false, "block": false, "in": false, "ready": false, "push": 0.0, "c": 0.0}; var from := o.pos.length(); var st := {}
+	var r := {"art": 0, "post": false, "caught": false, "feed": 0.0, "slow": 0, "got": false, "block": false, "in": false, "ready": false, "push": 0.0, "c": 0.0, "named": false, "kept": false}; var from := o.pos.length(); var st := {}
 	for i in 200:
-		drive(a, m, its, sd, i, st)
+		drive(a, m, its, sd, i, st); var b: String = Arts.ALL[a]
+		var down: bool = its[0].shoot and not me.prev_shoot if b == "shoot" else its[0].pass_ball and not me.prev_pass if b == "pass" else its[0].skill != 0 and me.prev_skill == 0
+		if down and not r.named and Arts.now(m, me).get(b, "") == a: r.named = true
 		m.step(its); r.slow = maxi(r.slow, me.slow if a == "wall" else o.slow); r.push = maxf(r.push, from - o.pos.length()); r.ready = r.ready or me.ready > 0; r.post = r.post or me.act == Act.POST
 		for e: Dictionary in m.events:
-			if e.type == "ART" and e.who == 0: r.art += 1; ok(e.art == a, "K2 the right skill " + a, str(e))
+			if e.type == "ART" and e.who == 0: r.art += 1; r.kept = r.named; ok(e.art == a, "K2 the right skill " + a, str(e))
 			if e.type == "CATCH": r.feed = maxf(r.feed, m.players[e.who].feed); r.caught = true
 			if e.type in ["GAIN", "STEAL"] and e.who == 0: r.got = true
 			if e.type in ["SHOT", "DUNK"] and e.who == 0: r.c = e.get("c", 0.0)
@@ -117,20 +119,21 @@ func _go() -> void:
 	ok(S.keys().size() == Arts.ALL.size() and Arts.ALL.keys().all(func(a: String) -> bool: return S.has(a)), "every skill is tried"); for id: String in Arts.OF: ok(Arts.OF[id].size() == 5 and Arts.OF[id].all(func(a: String) -> bool: return Arts.ALL.has(a)), "five for " + id)
 	ok(Arts.ALL.keys().all(func(a: String) -> bool: return Arts.OF.values().any(func(l: Array) -> bool: return a in l)), "no skill without an owner")
 	for a: String in all: _one(a)
-	if only.is_empty(): _same(); _book()
+	if only.is_empty() or "same" in only: _same()
+	if only.is_empty() or "book" in only: _book()
 	if only.is_empty() or "page" in only: await _page()
 	print("skills: %d checks, %d failed" % [n, bad]); quit(int(bad > 0))
 func _one(a: String) -> void:
 	var b: String = Arts.ALL[a]; var x := scene(a, true, 7); var m: MatchSim = x[0]; var me := m.players[0]; ok(Arts.now(m, me) == {b: a}, "K2 %s lights %s" % [a, b], str(Arts.now(m, me), " ", me.pos, " d ", me.pos.length(), " fin ", Moves.finish_kind(m, me, 0.12), " state ", m.bstate, " lane ", Moves._lane(m, me, me.pos)))
 	var y := scene(a, true, 7, S[a].away); ok(Arts.now(y[0], y[0].players[0]) == {}, "K2 %s: elsewhere the button stays as it is" % a, str(Arts.now(y[0], y[0].players[0]))); var z := scene(a, false, 7); ok(Arts.now(z[0], z[0].players[0]) == {}, "K2 %s: without it nothing" % a)
 	me.rest[a] = m.tick + 30; ok(Arts.now(m, me) == {} and Arts.rested(m, me, a) > 0.9 and Arts.rested(m, me, a) < 1.0, "K2 %s rests" % a, str(Arts.rested(m, me, a))); me.rest.erase(a)
-	var tot := [{}, {}]; const MANY := 40; var went := 0
+	var tot := [{}, {}]; const MANY := 40; var went := 0; var named := 0; var kept := 0
 	for sd in MANY:
 		for w in 2:
-			var r := play(a, w == 1, 100 + sd); if w == 1: went += int(r.art > 0); ok(r.art <= 1, "K2 %s goes off once and rests" % a, str(r.art))
+			var r := play(a, w == 1, 100 + sd); if w == 1: went += int(r.art > 0); named += int(r.named); kept += int(r.kept); ok(r.art <= 1, "K2 %s goes off once and rests" % a, str(r.art))
 			else: ok(r.art == 0, "K1 %s: nobody uses what he has not got" % a)
 			var t: Dictionary = tot[w]
-			for k: String in r: if k != "art": t[k] = t.get(k, 0) + int(r[k]) if r[k] is bool else t.get(k, 0.0) + float(r[k]) / MANY
+			for k: String in r: if not k in ["art", "named", "kept"]: t[k] = t.get(k, 0) + int(r[k]) if r[k] is bool else t.get(k, 0.0) + float(r[k]) / MANY
 	var A: Dictionary = tot[0]; var Z: Dictionary = tot[1]; var better := false
 	match a:
 		"corner", "catch", "glass", "space", "teardrop", "power", "poster": better = Z.in > A.in and Z.in < MANY
@@ -141,7 +144,8 @@ func _one(a: String) -> void:
 		"pick", "lane", "box": better = Z.got > A.got and Z.got < MANY
 		"wall": better = Z.ready > A.ready and Z.slow < A.slow
 		"chase", "roof": better = Z.block > A.block and Z.block < MANY
-	print("%-9s went off %d/%d   without %s   with %s" % [a, went, MANY, _short(A), _short(Z)]); ok(went >= {"lane": 4, "wall": 8, "chase": 8, "box": 12}.get(a, MANY * 0.7), "K2 %s goes off when it is pressed" % a, "%d of %d" % [went, MANY]); ok(better, "K3 %s does something and is no promise" % a, "%s | %s" % [_short(A), _short(Z)])
+	print("%-9s named %d, kept %d" % [a, named, kept])
+	print("%-9s went off %d/%d   without %s   with %s" % [a, went, MANY, _short(A), _short(Z)]); ok(went >= {"lane": 4, "wall": 8, "chase": 8, "box": 12}.get(a, MANY * 0.7), "K2 %s goes off when it is pressed" % a, "%d of %d" % [went, MANY]); ok(named == kept and (named >= MANY * 0.7 or a in ["lane", "wall"]), "G1 %s: what the button names is what the press does" % a, "%d of %d" % [kept, named]); ok(better, "K3 %s does something and is no promise" % a, "%s | %s" % [_short(A), _short(Z)])
 func _short(d: Dictionary) -> String:
 	var o := PackedStringArray()
 	for k: String in d:
