@@ -10,7 +10,7 @@ SRC = [('fb/', 'Football pitches: tools/pipeline/fb_areia.py, fb_tapseac.py, fb_
        ('ui/places_fine.jpg', 'tools/pipeline/places.gd and places.py: the same pictures, larger', 'own work'),
        ('ui/places.jpg', 'tools/pipeline/places.gd and places.py: pictures of the courts taken in the game itself', 'own work'),
        ('anim/', 'CMU Graphics Lab Motion Capture Database, retargeted by tools/pipeline/bake_anim.py', 'CMU mocap terms: free use, no resale of the data itself; credit shown in the game'),
-       ('audio/', 'Synthesised by tools/pipeline/audio.py', OWN), ('chars/wear.bin', 'tools/pipeline/wear.py: bands made around the six bodies, places along arm and leg', OWN), ('chars/', 'Blender Studio Human Base Meshes v1.4.1 body topology, reshaped, dressed and painted by tools/pipeline/build_chars.py', 'CC0 1.0 (base); project-owned (the rest)'),
+       ('audio/fb_', 'Synthesised by tools/pipeline/fb_audio.py', OWN), ('audio/', 'Synthesised by tools/pipeline/audio.py', OWN), ('chars/wear.bin', 'tools/pipeline/wear.py: bands made around the six bodies, places along arm and leg', OWN), ('chars/', 'Blender Studio Human Base Meshes v1.4.1 body topology, reshaped, dressed and painted by tools/pipeline/build_chars.py', 'CC0 1.0 (base); project-owned (the rest)'),
        ('env/', 'Built by tools/pipeline/env.py, env_themes.py and court_tex.py', OWN), ('fonts/num', 'Anton / Barlow Condensed (Google Fonts), subset', 'SIL OFL 1.1'), ('licences.txt', 'Written for this project; quotes the licences', 'As quoted'), ('fonts/', 'Noto Sans TC (Google Fonts), subset', 'SIL OFL 1.1')]
 bad = []
 def ok(c, m):

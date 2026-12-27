@@ -4,7 +4,7 @@ extends Node
 ## The songs (CR-135, tools/pipeline/music.py) and how loud each is, in dB. That of the menu comes with the page, the two of the matches in a pack of their own.
 const SONG := {"menu": -9.0, "game": -15.0, "football": -15.0}
 const HUSH := 16.0                          # so much quieter is the song while the ending is played
-const NAMES := ["bounce0", "bounce1", "bounce2", "rim0", "rim1", "board", "swish", "net", "layin", "ult", "full", "boom", "dunk", "squeak0", "squeak1", "squeak2", "squeak3", "step", "swat", "whoosh", "catch", "fence", "buzzer", "whistle", "tick", "perfect", "ui", "ui_ok", "ui_back", "cheer", "ooh", "shutter"]
+const NAMES := ["bounce0", "bounce1", "bounce2", "rim0", "rim1", "board", "swish", "net", "layin", "ult", "full", "boom", "dunk", "squeak0", "squeak1", "squeak2", "squeak3", "step", "swat", "whoosh", "catch", "fence", "buzzer", "whistle", "tick", "perfect", "ui", "ui_ok", "ui_back", "cheer", "ooh", "shutter", "fb_kick", "fb_strike", "fb_bounce", "fb_wall", "fb_post", "fb_net", "fb_slide"]
 ## What a signature move sounds like when it opens, in both sports: samples that are there already, laid over each other (name, volume, pitch, wait in s), so that one hears which it is (CR-128).
 const ULT := {
 	"phantom": [["whoosh", 0.80, 1.00, 0.00], ["whoosh", 0.70, 1.35, 0.09], ["whoosh", 0.65, 1.80, 0.18], ["whoosh", 0.60, 2.30, 0.27], ["ult", 0.55, 1.25, 0.05]],
@@ -28,6 +28,7 @@ var ending_ := AudioStreamPlayer.new()
 var ending_in := -1.0
 var hush := 0.0
 var run: MatchRunner
+var close_ := SoClose.new()                 # a shot that comes out of the ring again
 var last_tick := 13
 var last_sec := 99
 var squeak_t := 0.0
@@ -70,9 +71,10 @@ func ambience(on: bool) -> void:
 	if on: var w: AudioStreamOggVorbis = bank.amb; w.loop = true; amb.stream = w; amb.volume_db = -20.0; amb.play()
 	else: amb.stop()
 
-func bind(r: MatchRunner) -> void: run = r; later.clear(); last_tick = 13; last_sec = 99; vel_was = {}; r.happened.connect(_on)
+func bind(r: MatchRunner) -> void: run = r; later.clear(); last_tick = 13; last_sec = 99; vel_was = {}; close_ = SoClose.new(); r.happened.connect(_on)
 func _on(e: Dictionary) -> void:
-	var v: float = e.get("v", 1.0)
+	var v: float = e.get("v", 1.0); if close_.lucky(e): play("ooh", 0.45, 1.15)
+	if close_.hear(e): play("ooh", 0.60, 0.84)          # a groan: lower and slower than the ooh of a great play
 	match e.type:
 		"BOUNCE": play("bounce%d" % (randi() % 3), clampf(v / 6.0, 0.05, 0.75), randf_range(0.95, 1.05))
 		"RIM": play("rim%d" % (randi() % 2), clampf(v / 5.0, 0.1, 0.8), randf_range(0.96, 1.04))
