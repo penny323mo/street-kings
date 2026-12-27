@@ -34,8 +34,3 @@ static func board(c: CanvasItem, r: Rect2, us: int, them_: int, time_: String, b
 		Kit.text(c, str([us, them_][i]), q.get_center(), int(h * 0.68), Color(Color.WHITE, a), Kit.num)
 		if ball == i: Ink.disc(c, Vector2(q.position.x + (h * 0.20 if i == 0 else side - h * 0.10), r.position.y + h * 0.16), h * 0.13, Color(Kit.INK, a)); Ink.disc(c, Vector2(q.position.x + (h * 0.20 if i == 0 else side - h * 0.10), r.position.y + h * 0.16), h * 0.095, Color(Kit.ORANGE, a))
 	Kit.panel(c, Rect2(r.position.x + side, r.position.y - h * 0.05, m, h * 1.10), Color(Kit.MIST, a), 0.25); Kit.text(c, time_, Vector2(r.position.x + w * 0.5, r.get_center().y), int(h * 0.50), Color(Kit.INK, a), Kit.num, 1, 0, Kit.INK, m - h * 0.35)
-## The place it is played at: its picture (PlaceCard.ORDER) with its name.
-static func where(pic: String, name_: String) -> Control:
-	assert(pic in PlaceCard.ORDER); var c := Control.new(); c.set_meta("place", pic); c.mouse_filter = MOUSE_FILTER_IGNORE; c.size = Vector2(228, 118); c.draw.connect(func() -> void:
-		var r := Rect2(Vector2.ZERO, c.size); PlaceCard.picture(c, r, pic); PlaceCard.shade(c, r, 52.0); Kit.text(c, name_, Vector2(14, 98), 19, Kit.MIST, null, 0, 3, Kit.INK, 196.0); Kit.frame(c, r, Color(Kit.MIST, 0.55), 2.0, PlaceCard.CUT))
-	return c

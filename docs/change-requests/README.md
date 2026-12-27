@@ -176,9 +176,11 @@ R1 原文保存在 commit `736e7ed`。以下同樣全部 **PROPOSED**。
 | CR-163 | [進攻時限不再像分數](CR-163-WHOSE-TIME-IT-IS.md)（狀態：已上線，1.1.0-alpha.52） | 籃球比賽中的分數牌 | 時限秒數、規則、籃板計時牌 | 無 | `tests/dial.gd` |
 | CR-164 | [入球之後分數牌不再消失](CR-164-THE-POINTS-STAY.md)（狀態：已上線，1.1.0-alpha.52） | 籃球入球小圖出現時的分數牌 | 小圖、提示的內容 | 無 | `tests/dial.gd`（D5） |
 | CR-165 | [對戰卡上每個人的臉都看得見](CR-165-EVERY-FACE.md)（狀態：已上線，1.1.0-alpha.52） | 對戰卡的站位，兩種運動 | 身形、文字、鏡頭 | 無 | `tests/versus.gd` |
-| CR-166 | [地區聯賽頁一眼看到由第一區打到第四區](CR-166-FOUR-DISTRICTS.md)（狀態：進行中） | 足球地區聯賽的開季頁 | 賽制、開放條件、獎勵 | 無 | `tests/pages.gd` |
-| CR-167 | [場地相片清楚一倍](CR-167-SHARP-PLACES.md)（狀態：進行中） | 所有用到場地相片的頁面 | 場地、排位、第一次下載的上限 | 無 | `tests/faces.gd`、`tests/packs.py`、`tests/assets.py` |
-| CR-168 | [一對一是兩個人面對面](CR-168-FACE-TO-FACE.md)（狀態：進行中） | 足球「一對一」的揀人頁 | 規則、難度、能力數字、電腦打法 | 無 | `tests/pages.gd` |
+| CR-166 | [地區聯賽頁一眼看到由第一區打到第四區](CR-166-FOUR-DISTRICTS.md)（狀態：已上線，1.1.0-alpha.53） | 足球地區聯賽的開季頁 | 賽制、開放條件、獎勵 | 無 | `tests/pages.gd` |
+| CR-167 | [場地相片清楚一倍](CR-167-SHARP-PLACES.md)（狀態：已上線，1.1.0-alpha.53） | 所有用到場地相片的頁面 | 場地、排位、第一次下載的上限 | 無 | `tests/faces.gd`、`tests/packs.py`、`tests/assets.py` |
+| CR-168 | [一對一是兩個人面對面](CR-168-FACE-TO-FACE.md)（狀態：已上線，1.1.0-alpha.54） | 足球「一對一」的揀人頁 | 規則、難度、能力數字、電腦打法 | 無 | `tests/pages.gd` |
+| CR-169 | [約戰頁見到對手三個人企在自己的場](CR-169-THE-POSTER.md)（狀態：已上線，1.1.0-alpha.54） | 足球「約戰」頁 | 陣容、規則、難度、星星、開放條件 | 無 | `tests/pages.gd`、`tests/fb_called.gd` |
+| CR-170 | [貼身時，字不遮住另一個人](CR-170-WORDS-OFF-THE-OTHER-MAN.md)（狀態：已上線，1.1.0-alpha.54） | 足球比賽中人旁邊彈出的字 | 字的內容、出現的時間 | 無 | `tests/fb_words.gd` CR-086 |
 | CR-171 | [五個籃球直接揀](CR-171-FIVE-BALLS.md)（狀態：進行中） | 籃球「角色」頁的籃球外觀 | 解鎖條件、波的大小和物理 | 無 | `tests/pages.gd` |
 | CR-172 | [挑戰頁寫明自己差幾多](CR-172-HOW-NEAR.md)（狀態：進行中） | 籃球和足球的「挑戰」頁、存檔多一欄 | 挑戰的條件和獎勵 | 舊存檔照用 | `tests/pages.gd`、`tests/app_defects.gd`、`tests/fb_career.gd` |
 | CR-173 | [足球快速比賽：一行人，大球場相](CR-173-ONE-ROW.md)（狀態：進行中） | 足球「快速比賽」頁的版面 | 選項和規則 | 無 | `tests/pages.gd`、`tests/settings.gd` |

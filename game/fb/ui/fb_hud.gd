@@ -165,13 +165,13 @@ func _beside(p: Dictionary, b: Vector2, full: Array) -> Vector2:
 	var i: int = p.who; var up := 0.08; if i == run.human or i == view.receiver(): up = maxf(up, view.anims[i].gp[4].y + 0.66 - view.chars[i].position.y - view.chars[i].height)          # the arrow over him
 	var me := _body(i); var m := _body(i, up); var room := Kit.safe(self); room = room.grow_individual(-b.x / 2, -b.y / 2, -b.x / 2, -b.y / 2); var x := m.get_center().x; var top := m.position.y - b.y / 2 - 3.0; var best := Vector2.ZERO; var least := INF; var at := 0; var soon := _soon(i)
 	var l := [Vector2(x, top), Vector2(x + b.x * 0.2, top), Vector2(x - b.x * 0.2, top), Vector2(x + b.x * 0.4, top), Vector2(x - b.x * 0.4, top)]; for y: float in [me.position.y + b.y * 0.1, me.position.y + b.y * 0.5, me.end.y - b.y * 0.5]: l.append(Vector2(me.end.x + b.x / 2 + 7.0, y)); l.append(Vector2(me.position.x - b.x / 2 - 7.0, y))
-	l.append(Vector2(x, me.end.y + b.y / 2 + 14.0))
+	l.append(Vector2(x, me.end.y + b.y / 2 + 14.0)); l.append(Vector2(x, top - 32.0)); l.append(Vector2(me.end.x + b.x / 2 + 7.0, me.position.y - b.y * 0.3)); l.append(Vector2(me.position.x - b.x / 2 - 7.0, me.position.y - b.y * 0.3))          # the last three: when somebody stands close to him (CR-170)
 	for n in l.size():
 		var q: Vector2 = (l[n] as Vector2).clamp(room.position, room.end); var r := Rect2(q - b / 2, b); var cost := n * 0.03 - (0.35 if n == int(p.get("n", -1)) else 0.0) + q.distance_to(me.get_center()) / 400.0
 		for f: Array in full: var o := r.grow(3.0).intersection(f[0]); if o.has_area(): cost += f[1] * (0.12 + o.get_area() / (b.x * b.y))
 		for f: Rect2 in soon: var o := r.intersection(f); if o.has_area(): cost += 2.4 * o.get_area() / (b.x * b.y) + 0.08
 		if cost < least: least = cost; best = q; at = n
-	var side := func(k: int) -> int: return 0 if k < 5 else 3 if k == 11 else 1 + k % 2
+	var side := func(k: int) -> int: return 0 if k < 5 or k == 12 else 3 if k == 11 else 1 + k % 2
 	var to := best - me.get_center(); var was: int = p.get("n", -1); p["n"] = at
 	if was >= 0 and side.call(was) != side.call(at): p["hop"] = p.t
 	if was < 0 or side.call(was) != side.call(at): p["off"] = to

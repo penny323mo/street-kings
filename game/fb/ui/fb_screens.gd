@@ -105,23 +105,25 @@ var call_id := "quick"
 var call_step := -1                         # of a situation; -1: the next one to be done
 func _s_fb_called() -> void:
 	if not FbCalled.open(call_id): call_id = "quick"                # first of all: what is marked and what is described are the same one
-	var L: Dictionary = SaveGame.data.last; var a := area(); head(FbText.s("hub.called")); _who_view(L.me); var x := a.position.x + 390; var y := a.position.y + 78; var w := minf(a.end.x - x - 10.0, 820.0); var crews := FbCalled.is_crew(call_id)
-	_choose(L.me, Vector2(x, y), row_w(x, w), maxi(people().size(), 6), func(id: String) -> void: L.me = id; go("fb_called")); y += 64
+	var L: Dictionary = SaveGame.data.last; var a := area(); head(FbText.s("hub.called")); _who_view(L.me, 300.0); char_view.yaw = 0.45; var x := a.position.x + 316.0; var y := a.position.y + 78; var crews := FbCalled.is_crew(call_id); var d: Dictionary = FbCalled.by_id(call_id)
+	_choose(L.me, Vector2(x, y), row_w(x, 0.0), maxi(people().size(), 6), func(id: String) -> void: L.me = id; go("fb_called")); y += 64
+	var w := clampf((a.end.x - x) * 0.42, 390.0, 470.0); var px := x + w + 14.0; var pw := a.end.x - px - 6.0
 	for k in 2: var t := btn(FbText.s(["ca.crews", "ca.sits"][k]), Vector2(x + k * w / 2.0, y), func() -> void: call_id = [FbCalled.CREWS, FbCalled.sits()][k][0].id; call_step = -1; go("fb_called"), Vector2(w / 2.0 - 8, 48)); t.on = crews == (k == 0); t.fsize = 23
-	y += 58; var i := 0
-	for d: Dictionary in FbCalled.CREWS if crews else FbCalled.sits():
-		var ok := FbCalled.open(d.id); var b := MomentTile.of(FbText.s("ca." + d.id), (Tx.s("level." + str(d.lv)) if ok else FbText.s("ca.locked")) if crews else "", FbCalled.stars(d.id), func() -> void: main.sound.play("ui_ok", 0.6); call_id = d.id; call_step = -1; go("fb_called"))
-		if crews: b.who = FbCalled.crew(d.id, L.me)
-		else: var g: Array = d.start.get("score", [0, 0]); b.home = g[0]; b.away = g[1]; b.time = MomentTile.clock(d.time); b.first = int(d.start.get("first", -1))
-		_tile(b, Vector2(x + (i % 2) * w / 2.0, y + (i / 2) * 76), Vector2(w / 2.0 - 8, 70))
-		b.disabled = not ok; b.focus_mode = FOCUS_ALL if ok else FOCUS_NONE; b.on = d.id == call_id; i += 1
-	y += 236
+	var ty := y + 58.0; var i := 0
+	for q: Dictionary in FbCalled.CREWS if crews else FbCalled.sits():
+		var ok := FbCalled.open(q.id); var b := MomentTile.of(FbText.s("ca." + q.id), (Tx.s("level." + str(q.lv)) if ok else FbText.s("ca.locked")) if crews else "", FbCalled.stars(q.id), func() -> void: main.sound.play("ui_ok", 0.6); call_id = q.id; call_step = -1; go("fb_called"))
+		if crews: b.who = FbCalled.crew(q.id, L.me)
+		else: var g: Array = q.start.get("score", [0, 0]); b.home = g[0]; b.away = g[1]; b.time = MomentTile.clock(q.time); b.first = int(q.start.get("first", -1))
+		_tile(b, Vector2(x, ty + i * 78.0), Vector2(w - 8.0, 70)); b.disabled = not ok; b.focus_mode = FOCUS_ALL if ok else FOCUS_NONE; b.on = q.id == call_id; i += 1
+	# what one is called out to: they stand on their own ground, or the board as it is when one comes on (CR-169)
 	var step := call_step if call_step >= 0 and FbCalled.open(call_id, call_step) else mini(FbCalled.stars(call_id), 2)
-	if crews: var c := FbCalled.crew(call_id, L.me); lab(FbText.s("lg.versus", [Career.names(c)]), Vector2(x, y), 21, Kit.GOLD, Kit.bold); add(MomentTile.where("fb_" + FbCalled.by_id(call_id).pitch, Places.title(FbCalled.by_id(call_id).pitch)), Vector2(x + w - 236.0, y + 2)); y += 34
-	else:
-		for k in 3: var ok := FbCalled.open(call_id, k); var b := btn(FbText.s("ca.step", [k + 1, Tx.s("level." + str(FbCalled.STEPS[k]))]), Vector2(x + k * 172.0, y), func() -> void: call_step = k; go("fb_called"), Vector2(166, 46)); b.fsize = 19; b.on = k == step; b.disabled = not ok; b.focus_mode = FOCUS_ALL if ok else FOCUS_NONE
-		y += 56
-	lab(FbText.s("ca_t." + call_id), Vector2(x, y), 20, Color.WHITE, null, w - 310.0); y += 68; lab(FbText.s("ca_s." + (FbCalled.by_id(call_id).third if crews else "sit")), Vector2(x, y), 18, Kit.MIST, null, w - 310.0)
+	var rule := lab(FbText.s("ca_t." + call_id), Vector2.ZERO, 21, Color.WHITE, null, pw - 8.0); var stars_ := lab(FbText.s("ca_s." + (d.third if crews else "sit")), Vector2.ZERO, 18, Kit.GOLD if crews else Kit.MIST, null, pw - 8.0); var high := [rule.get_line_count() * 35.0, stars_.get_line_count() * 30.0]
+	var ph := clampf(a.end.y - 100.0 - y - high[0] - high[1] - (0.0 if crews else 52.0), 230.0, 420.0)          # the words take what they need, the picture has the rest
+	add(CalledPoster.of(call_id, FbCalled.crew(call_id, L.me) if crews else [], "fb_" + (str(d.pitch) if crews else _pitch()), Vector2(pw, ph)), Vector2(px, y)); y += ph + 10.0
+	if not crews:
+		for k in 3: var ok := FbCalled.open(call_id, k); var sw := minf((pw + 6.0) / 3.0, 190.0); var b := btn(FbText.s("ca.step", [k + 1, Tx.s("level." + str(FbCalled.STEPS[k]))]), Vector2(px + k * sw, y), func() -> void: call_step = k; go("fb_called"), Vector2(sw - 6.0, 46)); b.fsize = 19; b.on = k == step; b.disabled = not ok; b.focus_mode = FOCUS_ALL if ok else FOCUS_NONE
+		y += 52
+	rule.position = Vector2(px + 4.0, y); stars_.position = Vector2(px + 4.0, y + high[0])
 	first = btn(FbText.s("setup.start"), Vector2(a.end.x - 300, a.end.y - 78), func() -> void: SaveGame.store(); _call(call_id, step), Vector2(300, 76), "", Kit.TEAL); first.fsize = 32
 func _call(id: String, step: int) -> void:
 	var c := FbCalled.cfg(id, SaveGame.data.last.me, step); if not c.has("pitch"): c["pitch"] = _pitch()
