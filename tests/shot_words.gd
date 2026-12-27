@@ -1,6 +1,6 @@
 extends SceneTree
 ## CR-120: the bar of a shot and the word about it stand beside him, never under the buttons or the stick. godot --headless --path game -s ../tests/shot_words.gd ; exit 1 on failure.
-## W1 the bar, W2 the word, from everywhere on the court, for both hands, also while the camera is still on its way, three screens, both languages in turn. W3 each thing that is said fits on its plate. W4 the check can fail: on the right of him there would be a button in some of these places.
+## W1 the bar, W2 the word, from everywhere on the court, for both hands, also while the camera is still on its way, three screens, both languages in turn. W3 each thing that is said fits on its plate. W5 (CR-156) while the picture moves on and he comes to the buttons, the word goes out of their way and does not jump. W4 the check can fail: on the right of him there would be a button in some of these places.
 var fails := 0; var done := 0
 func ok(c: bool, m: String, d := "") -> void: done += 1; if not c: fails += 1; print("FAIL %s  %s" % [m, d])
 func _initialize() -> void: _go.call_deferred()
@@ -25,4 +25,24 @@ func _go() -> void:
 						ok(not under(plate, keep) and Kit.safe(hud).grow(1.0).encloses(plate), "W2 the word: " + here, "%s %s %s" % [lang, t, plate]); var mine := said.filter(func(d: Dictionary) -> bool: return plate.grow(-2.0).has_point(d.r.get_center()))
 						ok(mine.size() >= (1 if t[0] != 1 else 2) and mine.all(func(d: Dictionary) -> bool: return plate.encloses(d.r.grow_individual(0, -6, 0, -6)) and d.size >= Kit.SMALL), "W3 it fits: " + here, "%s %s" % [plate, mine.map(func(d: Dictionary) -> String: return "%s %s" % [d.s, d.r])])
 				hud.timing = {}
+	await _moving(hud, v, touch, p)
 	ok(left > 0 and right > left and would == left and words_left > 0, "W4 left only where the right has no room", "%d left, %d right, %d without room, %d words left" % [left, right, would, words_left]); print("shot_words: %d checks, %d failed; bar left %d, right %d; words left %d of %d" % [done, fails, left, right, words_left, n]); quit(1 if fails else 0)
+## CR-156: 1.1 s of a word, the camera goes sideways and he comes from the middle to the buttons (or, for the left hand, to the other side).
+func _moving(hud: Hud, v: MatchView, touch: TouchControls, p: PlayerSim) -> void:
+	var old := 0; var pictures := 0; Tx.set_lang("zh")
+	for sz: Array in [[Vector2i(1558, 720), 54.0], [Vector2i(1280, 720), -1.0], [Vector2i(1280, 960), -1.0]]:
+		root.size = sz[0]; Kit.side = sz[1]; await process_frame
+		for flip: bool in [false, true]:
+			for deep: float in [3.0, 5.5, 7.5]:
+				touch.flip = flip; p.pos = Vector2(0, deep); v.chars[0].position = Vector3(0, 0, deep); for i in 40: v._camera(Vector3(0, 1.9, deep), 1.0 / 12.0)
+				hud.size = hud.get_viewport_rect().size; var keep := touch.taken(); var home := v.cam.position; var wide := hud.size.x; hud.timing = {"t": 0.0, "tc": 1, "ms": 20.0, "c": 0.9, "far": false, "weak": false}
+				var hid := 0; var jump := 0.0; var last := Vector2.INF; var side := 0.0; var per := absf(v.cam.unproject_position(v.chars[0].position + Vector3(1, 0, 0)).x - v.cam.unproject_position(v.chars[0].position).x); var far := wide * 0.30 / per
+				for i in 60:
+					hud.timing.t = 0.05 + i / 60.0; v.cam.position = home + v.cam.global_basis.x * far * smoothstep(0.0, 1.0, i / 59.0) * (1.0 if flip else -1.0); hud.said.clear(); hud.queue_redraw(); await process_frame
+					var plate: Rect2 = hud.said[-1]; var foot := v.cam.unproject_position(v.chars[0].position); pictures += 1; hid += int(under(plate, keep) or not Kit.safe(hud).grow(1.0).encloses(plate))
+					if last != Vector2.INF: jump = maxf(jump, (plate.position - foot).distance_to(last))
+					last = plate.position - foot; var tall := foot.y - v.cam.unproject_position(v.chars[0].position + Vector3(0, v.chars[0].height, 0)).y; var near := 26.0 + tall * 0.22; var o := foot - Vector2(0, tall * 0.78 + 14.0)
+					if i == 0: side = hud._beside(o, near, plate.size)
+					old += int(under(Rect2(o.x + near if side > 0.0 else o.x - near - plate.size.x, o.y - plate.size.y * 0.5, plate.size.x, plate.size.y), keep))
+				ok(hid == 0, "W5 the word stays in sight: %s%s from %.1f m" % [sz[0], " left-handed" if flip else "", deep], "hidden in %d of 60 pictures" % hid); ok(jump < 90.0, "W5 it slides: %s%s from %.1f m" % [sz[0], " left-handed" if flip else "", deep], "%.0f points in one picture" % jump)
+	hud.timing = {}; ok(old > 60, "W5 can fail", "chosen once, as before, it is under a button in %d of %d pictures" % [old, pictures]); print("W5: chosen once it would be hidden in %d of %d pictures" % [old, pictures])

@@ -262,19 +262,34 @@ func _markers() -> void:
 		if not v.has_point(f): var q := f.clamp(v.position, v.end); Ink.disc(self, q, 15, Kit.INK); Ink.disc(self, q, 11, Kit.GOLD)
 	_ball_way(cam); said.clear(); for t in tags: _plate(t, cam)
 	if not timing.is_empty() and show_timing: _shot_word(cam)
-## How the shot was let go, and what else was against it: on a plate beside him, where no finger lies (CR-120).
+## How the shot was let go, and what else was against it: on a plate beside him, where no finger lies (CR-120), and it stays clear of them while the camera goes to the ring (CR-156).
 func _shot_word(cam: Camera3D) -> void:
 	var ch: Node3D = view.chars[run.human]; var foot := cam.unproject_position(ch.position); var tall := foot.y - cam.unproject_position(ch.position + Vector3(0, ch.height, 0)).y; var tc: int = timing.tc; var why := PackedStringArray()
 	var s: String = [Tx.s("shot.perfect"), Tx.s("shot.good"), Tx.s("shot.early") if timing.ms < 0 else Tx.s("shot.late")][tc]; var c: Color = [Kit.GOLD, Kit.TEAL, Color("ff8a78")][tc]
 	if tc == 1 and absf(timing.ms) > 2: why.append(Tx.s("shot.bit_early") if timing.ms < 0 else Tx.s("shot.bit_late"))
 	if timing.c > 0.3 or timing.far or timing.weak: why.append(Tx.s("shot.contest") if timing.c > 0.3 else (Tx.s("shot.weak") if timing.weak else Tx.s("shot.far")))
 	var f := int((27 if tc == 0 else 23) * big_text); var g := int(17 * big_text); var more := Tx.s("gap").join(why); var h := (40.0 if more == "" else 62.0) * big_text; var w := maxf(Kit.width(s, f), Kit.width(more, g, Kit.body)) + 42.0; var near := 26.0 + tall * 0.22; var o := foot - Vector2(0, tall * 0.78)
-	if not timing.has("side"): timing.side = _beside(o - Vector2(0, 14), near, Vector2(w, h + 28.0))
-	var a := minf(1.0, (1.1 - timing.t) * 4.0); var k := minf(1.0, 0.3 + timing.t * 10.0); var r := Rect2(_in(Vector2(o.x + near if timing.side > 0.0 else o.x - near - w, 0), w, 0.0).x, o.y - h * 0.5 - 26.0 * timing.t, w, h)
+	var at := _word_at(o, near, Vector2(w, h), foot.y - tall)
+	var a := minf(1.0, (1.1 - timing.t) * 4.0); var k := minf(1.0, 0.3 + timing.t * 10.0); var r := Rect2(at, Vector2(w, h))
 	for i in said.size(): for q in said: if r.intersects(q): r.position.y = q.position.y - h - 4.0
 	said.append(r); var b := Rect2(r.position.x, r.get_center().y - h * 0.5 * k, w, h * k); Kit.panel(self, b, Color(Kit.INK, 0.86 * a), 0.2); Kit.panel(self, Rect2(b.position, Vector2(11, b.size.y)), Color(c, a), 0.2)
 	if k < 0.8: return
 	Kit.text(self, s, Vector2(r.position.x + 24.0, r.position.y + (h * 0.5 if more == "" else 20.0 * big_text)), f, Color(c if tc != 1 else Kit.MIST, a), null, 0); if more != "": Kit.text(self, more, Vector2(r.position.x + 24.0, r.position.y + 45.0 * big_text), g, Color(Kit.MIST, 0.85 * a), Kit.body, 0)
+## Where that plate stands: on his right, on his left or over his head, wherever there is room now. It begins where there will still be room when the picture has moved on, and it slides from one place to the next.
+const PAN := 150.0                           # so far the picture goes sideways while the word is read
+const NEAR := 24.0                           # a button nearer than this will soon be over it
+func _word_at(o: Vector2, near: float, sz: Vector2, head: float) -> Vector2:
+	var up := 26.0 * float(timing.t); var spot := func(k: int) -> Vector2: return _in(Vector2(o.x + near, 0), sz.x, 0.0) * Vector2(1, 0) + Vector2(0, o.y - sz.y * 0.5 - up) if k == 1 else (_in(Vector2(o.x - near - sz.x, 0), sz.x, 0.0) * Vector2(1, 0) + Vector2(0, o.y - sz.y * 0.5 - up) if k == -1 else _in(Vector2(o.x - sz.x * 0.5, 0), sz.x, 0.0) * Vector2(1, 0) + Vector2(0, head - sz.y - 34.0))
+	var free := func(k: int, more: float) -> bool: return _room(Rect2(spot.call(k), sz).grow_individual(more, 0.0, more, 0.0))
+	if not timing.has("side"):
+		timing.side = 1
+		for more: float in [0.0, PAN]: for k: int in [0, -1, 1]: if free.call(k, more): timing.side = k          # the last one that fits is the best one
+	elif not free.call(timing.side, NEAR):          # a button comes close: go while there is time to slide, but only to a place that is better
+		var least := 0.0 if not free.call(timing.side, 0.0) else NEAR + 16.0; var to: int = timing.side
+		for more: float in [least, 60.0]: for k: int in [0, -1, 1]: if k != timing.side and free.call(k, more): to = k
+		timing.side = to
+	var gone: float = timing.t - timing.get("was", timing.t); timing.was = timing.t; var want: Vector2 = spot.call(timing.side) - o
+	timing.off = want if not timing.has("off") else (timing.off as Vector2).lerp(want, 1.0 - exp(-14.0 * gone)); return o + (timing.off as Vector2)
 ## Is there room for this: inside the picture and under no finger?
 func _room(r: Rect2) -> bool: return Kit.safe(self).encloses(r) and taken().all(func(q: Array) -> bool: return (q[0] as Vector2).clamp(r.position, r.end).distance_to(q[0]) >= q[1])
 ## Which side of him has room for something that begins `near` beside him: 1 right, -1 left. Right, when it makes no difference.
