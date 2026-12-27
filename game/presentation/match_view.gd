@@ -206,10 +206,10 @@ func _process(dt: float) -> void:
 	var near := [bp, v if sim.owner < 0 else Vector3.ZERO]; if racks: near = racks.step(a, dt, bp, near[1]); ball_shadow.visible = ball.visible
 	hoop.step(near[0], near[1], dt); hoop.show_time(sim.shot_clock, sim.use_shot_clock, sim.clock, dt)
 	aura_t += dt; close_t += dt; _close_step(dt)
-	_camera(bp, dt); for i in lods.size(): lods[i].step(2.5 if i == close_who and close_man() else cam.position.distance_to(chars[i].position + Vector3.UP))
-	warming -= 1
+	_camera(bp, dt); warming -= 1
 	if warming == 6 and close_who < 0: close_who = 0; close_k = "warm"; close_t = 0.0; _to_man(); _close_step(0.0)          # a man is drawn there once as well, unseen
 	elif warming == 1 and close_k == "warm": _leave(); _net_shot(); close_t = 9.0; close_k = ""
+	for i in lods.size(): lods[i].step(2.5 if i == close_who and close_man() else cam.position.distance_to(chars[i].position + Vector3.UP))          # after the warming, so that the close-up has the full body from its first picture
 	if close_t > CLOSE_LEN and warming <= 0 and close.render_target_update_mode != SubViewport.UPDATE_DISABLED: close.render_target_update_mode = SubViewport.UPDATE_DISABLED
 	if aura_t > 0.035:
 		aura_t = 0.0
