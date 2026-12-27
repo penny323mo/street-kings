@@ -96,6 +96,7 @@ part ball_body "$G" --headless --path game -s ../tests/ball_body.gd
 part early "$G" --headless --path game -s ../tests/early.gd
 part calls "$G" --headless --path game -s ../tests/calls.gd
 part hero_pad "$G" --headless --path game -s ../tests/hero_pad.gd
+part plates "$G" --headless --path game --fixed-fps 60 -s ../tests/plates.gd
 part hands_feet "$G" --headless --path game -s ../tests/hands_feet.gd
 part dribble_hand "$G" --headless --path game -s ../tests/dribble_hand.gd
 part bbhalf "$G" --headless --path game -s ../tests/bb_half.gd
