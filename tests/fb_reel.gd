@@ -66,7 +66,10 @@ func _go() -> void:
 				ok(v.chars.all(func(c: CharModel) -> bool: return c.visible == (Vector2(c.position.x - v.cam.position.x, c.position.z - v.cam.position.z).length() > FbMoments.CLOSE)), "R3 nobody fills the picture")
 				there = there or absf(m.tape.ball(m.now).x) > FbPitch.HALF_L; if m.now >= m.till: await process_frame
 			ok(ends[0] == 1, "R6 it ends by itself, once", str(ends[0])); ok(there, "R3 the ball is behind the line"); ok(f * DT > 1.2 and f * DT < 7.0, "R3 its length", "%.1f s" % (f * DT)); ok(hit > 5 and worst < 0.015 and man < 0.015, "R2 as it was drawn", "ball %.3f m, men %.3f m in %d pictures" % [worst, man, hit]); most = [maxf(most[0], worst), maxf(most[1], man)]
-		m.leave(v); v.draw(DT); ok(state(run.sim) == before and m.tape == own and m.s == FbMoments.S.NONE and v.fx.visible, "R2 the match is as it was"); ok(is_equal_approx(v.cam.fov, FbCamera.FOV) and v.chars.all(func(c: CharModel) -> bool: return c.visible), "R2 the match camera has its angle back, and everybody is there", str(v.cam.fov))
+		m.leave(v); v.draw(DT); ok(state(run.sim) == before and m.tape == own and m.s == FbMoments.S.NONE and v.fx.visible, "R2 the match is as it was")
+		var P := v.party; ok(P != null and v.gathered() and is_equal_approx(v.cam.fov, MatchView.FOV) and range(v.chars.size()).all(func(i: int) -> bool: return v.chars[i].visible == P.seen(v, i)), "R2 the picture is that of the winners again (CR-133)", str(v.cam.fov))
+		v.party = null; m.play(v, l[0], func() -> void: pass); v.draw(DT); m.leave(v); v.draw(DT)          # and where nobody has gathered
+		ok(is_equal_approx(v.cam.fov, FbCamera.FOV) and v.chars.all(func(c: CharModel) -> bool: return c.visible), "R2 the match camera has its angle back, and everybody is there", str(v.cam.fov)); v.party = P
 		# the page
 		v.set_process(true); fb.set_process(true); fb.over_t = 4.1; await frames(6); ok(main.screens.current == "fb_results", "R6 the result", main.screens.current); await press(Tx.s("clips.title")); ok(main.screens.current == "fb_clip" and int(main.screens.ctx.i) == 0, "R6 the reel opens", main.screens.current)
 		ok(plate() != null and plate().c.score == l[0].score and plate().c.team == int(l[0].team), "R4 the plate says who and how it stood")
