@@ -1,5 +1,11 @@
 # 工作交接
 
+## 2026-12-28 06:00 — 現在的情況
+- **已上線：`1.1.0-alpha.63`**，main `09d0282`，build `c6e02e14b0748db2`。內容：賽後頁贏方做玩家選的慶祝動作，兩種運動用同一套字（CR-189）；觀眾撐玩家那一邊（CR-190）。
+- **測試：** win_view 157、crowd_side 44、pages 2,675、flow 100、fb_flow 118、fb_own_cheer 44、photo 242、so_close 12、ult_sound 110、fb_sound 59、app_defects 810、world_flow 63、world_grounds 塔石 276 和黑沙環 500、l10n 中英文各 1,016，全部 0 失敗；gdcheck PASS；packs 0 失敗（19.3／15.5 MB）；試建置觸控試玩四次 0 錯誤；沒有跑完整測試套件。
+- **上線後核對：** 三個網址都是 alpha.63；線上觸控試玩兩次（籃球比賽、足球比賽），0 錯誤；GitHub Pages 的第一次載入用了約 25 秒（新版剛發布），Vercel 約 8 秒。**未在 iPhone 上量度。Owner 未確認。**
+- **等 Owner 意見（不阻塞）：** 籃球真實大小；足球大小（圖：A 1.54、B 1.2、C 真實；線上是 1.45）；「要球」／「叫波」的反應；首頁掃動；技能掣是否易按；新 logo；足球和拍球的新聲音（對比錄音已於 2026-12-28 04:11 傳給 Owner）。
+
 ## 2026-12-28 05:38 — 現在的情況
 - **已上線：`1.1.0-alpha.62`**，main `60609c0`，build `4ade4958f6188642`。內容：足球主頁的角色踩住波等開波（CR-187）；選單、對陣卡和賽後頁的角色放鬆企，籃球頁攬住波（CR-188）。
 - **測試：** poser 180、fb_rest 48、fb_flow 118、hero_pad 132、fb_own_cheer 44、versus 225（heads 160）、pages 2,675、flow 94、faces 152、app_defects 812，全部 0 失敗；gdcheck PASS；packs 0 失敗（19.3／15.5 MB）；試建置觸控試玩四次 0 錯誤；沒有跑完整測試套件。
