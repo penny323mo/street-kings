@@ -260,7 +260,7 @@ func _markers() -> void:
 	if run.human >= 0:                                    # own player outside the picture
 		var f := cam.unproject_position(view.chars[run.human].position + Vector3(0, 1, 0)); var v := get_viewport_rect().grow(-30)
 		if not v.has_point(f): var q := f.clamp(v.position, v.end); Ink.disc(self, q, 15, Kit.INK); Ink.disc(self, q, 11, Kit.GOLD)
-	said.clear(); for t in tags: _plate(t, cam)
+	_ball_way(cam); said.clear(); for t in tags: _plate(t, cam)
 	if not timing.is_empty() and show_timing: _shot_word(cam)
 ## How the shot was let go, and what else was against it: on a plate beside him, where no finger lies (CR-120).
 func _shot_word(cam: Camera3D) -> void:
@@ -282,10 +282,39 @@ func _beside(o: Vector2, near: float, sz: Vector2) -> float: return -1.0 if not 
 ## Keeps a text of width w inside the safe area. k: how much of it lies left of the point.
 ## A word over somebody's head, on a plate of its own: the crowd behind is as light as the letters (CR-104).
 var said: Array[Rect2] = []                 # where these plates lie, so that none covers another
+## Where the ball is in the picture and where it will be: [centre, radius] now and up to 0.3 s ahead. The names of a block, a board and a bank come up over a head, just where the ball is then (CR-149).
+var ball_way: Array = []
+var ball_was := Vector3.INF
+func _ball_way(cam: Camera3D) -> void:
+	var b := view.ball.global_position; var dt := maxf(get_process_delta_time(), 0.001); var v := (b - ball_was) / dt if ball_was != Vector3.INF and ball_was.distance_to(b) < 1.0 else Vector3.ZERO; ball_was = b; ball_way.clear()
+	for i in 4:
+		var q := b + v * 0.1 * i; q.y = maxf(q.y - (5.0 * pow(0.1 * i, 2.0) if v.y != 0.0 else 0.0), Court.R)
+		if cam.is_position_behind(q): return
+		var c := cam.unproject_position(q); ball_way.append([c, cam.unproject_position(q + cam.global_basis.x * Court.R).distance_to(c) + 4.0])
+## How much of the way of the ball this rectangle leaves free: 0 it lies on the ball now, 4 it is never in the way.
+func _off_ball(r: Rect2) -> int:
+	for i in ball_way.size(): if (ball_way[i][0] as Vector2).clamp(r.position, r.end).distance_to(ball_way[i][0]) < ball_way[i][1]: return i
+	return 4
+## Over his head, or beside him if the ball comes there: 0 over, 1 right, -1 left. It slides, and it does not come back.
+func _aside(t: Dictionary, over: Vector2, ch: Node3D, cam: Camera3D, sz: Vector2) -> Vector2:
+	var o := cam.unproject_position(ch.position + Vector3(0, ch.height * 0.62, 0)); var near := 26.0 + (cam.unproject_position(ch.position) - over).length() * 0.16 + sz.x * 0.5
+	var at := func(k: int) -> Vector2: return over if k == 0 else _in(o + Vector2(near * k, 0), sz.x, 0.5)
+	var free := func(k: int) -> int: return _off_ball(Rect2(at.call(k) - sz * 0.5, sz))
+	var k: int = t.get("side", 0)
+	if t.t > 0.7 and free.call(k) < 4: t.d = minf(t.d, t.t + 0.2)          # it has been read: it goes instead of moving
+	elif free.call(k) < (4 if t.t < 0.12 else 3) and t.get("moves", 0) < 2:
+		var best: int = free.call(k); var to := k; var away_ := -1 if not ball_way.is_empty() and ball_way[0][0].x > o.x else 1
+		for q: int in [away_, -away_]:
+			var f: int = free.call(q)
+			if q != k and f > best and _room(Rect2(at.call(q) - sz * 0.5, sz)): best = f; to = q
+		if to != k: t["from"] = t.get("shown", over) - at.call(to) if t.has("shown") else Vector2.ZERO; t["side"] = to; t["moves"] = t.get("moves", 0) + 1; k = to
+	var left: Vector2 = t.get("from", Vector2.ZERO); var dt := get_process_delta_time(); t["from"] = left.move_toward(Vector2.ZERO, clampf(left.length() * (1.0 - exp(-dt * 16.0)), 60.0 * dt, 1700.0 * dt)); t["shown"] = at.call(k) + t["from"]; return t["shown"]
 func _plate(t: Dictionary, cam: Camera3D) -> void:
 	var ch: Node3D = view.chars[t.id]; var art: bool = t.has("art"); var f := int((25 if art else 19) * big_text); var h := (44.0 if art else 32.0) * big_text; var w := Kit.width(t.text, f) + 34.0 + (h if art else 0.0); var a := minf(1.0, (t.d - t.t) * 5.0); var k := minf(1.0, t.t * 10.0)
-	var at := _in(cam.unproject_position(ch.position + Vector3(0, ch.height + 0.36 + minf(t.t, 0.5) * 0.24, 0)), w, 0.5); var r := Rect2(at - Vector2(w, h) * 0.5, Vector2(w, h)); var c: Color = t.col
+	var at := _in(cam.unproject_position(ch.position + Vector3(0, ch.height + 0.36 + minf(t.t, 0.5) * 0.24, 0)), w, 0.5); at = _aside(t, at, ch, cam, Vector2(w, h)); var r := Rect2(at - Vector2(w, h) * 0.5, Vector2(w, h)); var c: Color = t.col
+	var low := r.position.y
 	for i in said.size(): for q in said: if r.intersects(q): r.position.y = q.position.y - h - 4.0
+	t["up"] = maxf(low - r.position.y, t.get("up", 0.0) * exp(-get_process_delta_time() * 14.0)); r.position.y = low - t.up          # the one below is gone: it sinks, it does not drop
 	said.append(r); r = Rect2(r.position.x, r.get_center().y - h * 0.5 * k, w, h * k)
 	Kit.panel(self, r, Color(Kit.INK, 0.86 * a), 0.25); Kit.panel(self, Rect2(r.position, Vector2(12, r.size.y)), Color(c, a), 0.25)
 	if art:

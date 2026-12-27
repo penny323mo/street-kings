@@ -23,7 +23,7 @@ static func ready(m: MatchSim, p: PlayerSim, a: String) -> bool: return p.data.h
 ## 0..1: how far it has rested.
 static func rested(m: MatchSim, p: PlayerSim, a: String) -> float: return 1.0 - clampf((p.rest.get(a, 0) - m.tick) / float(REST[p.data.arts[a]]), 0.0, 1.0)
 ## A thumb comes later than the eye: a press up to a third of a second after the situation was last there still counts, as long as it can be done at all. The button and the press ask the same question, so the name is what the press does.
-const HOLD := 20                             # ticks
+const HOLD := 32                             # ticks
 static func watch(m: MatchSim, p: PlayerSim) -> void: for a: String in p.data.arts: if ready(m, p, a) and fits(m, p, a): p.lit[a] = m.tick + HOLD
 static func can(m: MatchSim, p: PlayerSim, a: String) -> bool: return ready(m, p, a) and (m.tick <= p.lit.get(a, -1) and possible(m, p, a) or fits(m, p, a))
 static func use(m: MatchSim, p: PlayerSim, a: String, on := -1) -> void:
@@ -87,7 +87,7 @@ static func fits(m: MatchSim, p: PlayerSim, a: String) -> bool:
 			if not _mine(m, p) or d < 2.3 or d > 5.0 or Moves.finish_kind(m, p, 0.12) != "layup": return false
 			var w := Finish._wall(m, p); return w != null and w.reach > p.reach + 0.04
 		"power":
-			if not _mine(m, p) or d < 0.9 or Moves.finish_kind(m, p, 0.12) != "layup": return false
+			if not _mine(m, p) or d < 0.9 or d > NEAR or Moves.finish_kind(m, p, 0.12) != "layup": return false
 			var w := Finish._wall(m, p); return w != null and w.pos.distance_to(p.pos) < 1.8
 		"poster": return _mine(m, p) and over(m, p, p.pos)
 		"needle", "kick":
@@ -133,7 +133,7 @@ static func possible(m: MatchSim, p: PlayerSim, a: String) -> bool:
 			if a == "kick": return m.cleared and d < 4.8 and q.pos.length() > 4.7 and _near(m, p, 2.3) != null
 			for o in m.opp_team(p.team): if _off_line(p.pos, q.pos, o.pos) < 1.4: return true
 			return false
-		"first": return _mine(m, p) and d > 2.4 and p.act in [Act.NONE, Act.CATCH] and _dribbles(m) and m.tick - p.chain_at > Moves.CHAIN_GAP and p.intent.move.length() > 0.35 and _ahead(m, p, 3.1) != null
+		"first": return _mine(m, p) and d > 2.4 and p.act in [Act.NONE, Act.CATCH] and _dribbles(m) and m.tick - p.chain_at > Moves.CHAIN_GAP and _ahead(m, p, 3.1) != null          # without the stick he goes for the ring (CR-150)
 		"bully":
 			if not _mine(m, p) or d < 1.2 or d > 6.0 or not _dribbles(m) or p.act != Act.NONE: return false
 			var o := _ahead(m, p, 2.0); return o != null and o.mass <= p.mass + 4.0
@@ -146,6 +146,13 @@ static func possible(m: MatchSim, p: PlayerSim, a: String) -> bool:
 		"chase": return h != null and not p.air and l > 0.5 and l < 2.9 and d > h.pos.length() and h.pos.length() < 5.0
 		"roof": return h != null and not p.air and d < 2.9 and h.pos.length() < 4.2 and l < 2.8
 		"box": return m.owner < 0 and not p.air and (m.bstate == B.REBOUND or m.bstate == B.SHOT and m.free_age > 20) and d < 4.0
+	return false
+## The button has just said that SHOOT is a skill of a lay-up: as long as he still goes in, it does not turn back into a jumper (CR-150).
+const NEAR := 4.8
+static func goes(m: MatchSim, p: PlayerSim) -> bool:
+	if not p.data.has("arts") or p.pos.length() > NEAR + 0.3 or p.pos.y < -0.25 or p.stamina <= 12.0: return false
+	var u := -p.pos.normalized(); if p.vel.dot(u) < 0.8 and p.intent.move.dot(u) < 0.35: return false
+	for a: String in ["teardrop", "power"]: if ready(m, p, a) and (m.tick <= p.lit.get(a, -1) or p.info.get("wish", "") == a): return true
 	return false
 ## A lay-up: he is asked for one already, or SHOOT would be one.
 static func _goes_in(m: MatchSim, p: PlayerSim) -> bool: return p.info.get("fin", "") == "layup" or Moves.finish_kind(m, p, 0.12) == "layup"
