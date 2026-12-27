@@ -84,10 +84,11 @@ func _balls(at: String) -> void:
 ## CR-172: a goal that is still open says how near one has come; the best match counts, and it goes when the goal is reached.
 func _near(at: String) -> void:
 	SaveGame.data.challenges = {}; SaveGame.data.near = {}; SaveGame.data.fb = FbCareer.FRESH.duplicate(true); var keep := SaveGame.data.duplicate(true); var run := MatchRunner.new(); root.add_child(run); run.set_physics_process(false); var six := Roster.LIST.duplicate(); run.start(six.slice(0, 3), six.slice(3, 6), [2, 2, 2, 2, 2, 2], 5); var m := run.sim; var c := {"kind": "quick", "home": ["lok", "mika", "bao"], "away": ["rocco", "imani", "chiu"], "level": 2}
-	m.winner = 1; m.score = [5, 9]; m.stats[0].merge({"tpm": 2, "ast": 4, "pts": 6}, true); Career.settle(c, m); ok(SaveGame.data.near == {"tri3": 2, "ast5": 4, "pts11": 6} and SaveGame.data.challenges.is_empty(), "%s: a match that falls short is remembered" % at, str(SaveGame.data.near))
-	m.stats[0].merge({"tpm": 1, "ast": 0, "pts": 9}, true); Career.settle(c, m); ok(SaveGame.data.near == {"tri3": 2, "ast5": 4, "pts11": 9}, "%s: only the best of each" % at, str(SaveGame.data.near))
+	m.winner = 1; m.score = [5, 9]; m.stats[0].merge({"tpm": 2, "ast": 4, "pts": 6}, true); await _close(Career.settle(c, m), Career.CHALLENGES[1], 4, at); ok(SaveGame.data.near == {"tri3": 2, "ast5": 4, "pts11": 6} and SaveGame.data.challenges.is_empty(), "%s: a match that falls short is remembered" % at, str(SaveGame.data.near))
+	m.stats[0].merge({"tpm": 1, "ast": 0, "pts": 9}, true); await _close(Career.settle(c, m), Career.CHALLENGES[7], 9, at); ok(SaveGame.data.near == {"tri3": 2, "ast5": 4, "pts11": 9}, "%s: only the best of each" % at, str(SaveGame.data.near))
 	m.winner = 0; m.score = [9, 5]; m.stats[0].merge({"tpm": 3, "tov": 1}, true); Career.settle(c, m); var N: Dictionary = SaveGame.data.near; ok(SaveGame.data.challenges.keys() == ["tri3"] and not N.has("tri3") and N.lead8 == 4 and not N.has("l4") and not N.has("htc5") and not N.has("clean"), "%s: reached, and gone from the list" % at, str(N))
-	FbCareer.settle({"kind": "football", "home": ["lok"], "level": 2}, {"score": [2, 1], "won": true, "mvp": 1, "kept": [600, 400], "gold": false, "stats": [{"goals": 2, "assists": 0, "completed": 9, "nutmegs": 1}]}); var F: Dictionary = FbCareer.d().near; ok(F == {"hat": 2, "pass10": 9, "lead3": 1} and FbCareer.d().feats.keys() == ["meg"], "%s: football keeps its own" % at, str(F))
+	m.stats[0].merge({"pts": 6}, true); ok(Career.settle(c, m).all(func(l: Array) -> bool: return l.size() == 2), "%s: half way is not nearly" % at)
+	var foot := FbCareer.settle({"kind": "football", "home": ["lok"], "level": 2}, {"score": [2, 1], "won": true, "mvp": 1, "kept": [600, 400], "gold": false, "stats": [{"goals": 2, "assists": 0, "completed": 9, "nutmegs": 1}]}); await _close(foot, FbCareer.FEATS[7], 9, at, true); var F: Dictionary = FbCareer.d().near; ok(F == {"hat": 2, "pass10": 9, "lead3": 1} and FbCareer.d().feats.keys() == ["meg"], "%s: football keeps its own" % at, str(F))
 	for q: Array in [["challenges", Career.CHALLENGES, SaveGame.data.near], ["fb_feats", FbCareer.FEATS, F]]:
 		main.screens.go(q[0]); await frames(); var l := of(Badge); var right := true; var fits := true
 		for i in l.size():
@@ -95,6 +96,15 @@ func _near(at: String) -> void:
 			fits = fits and w.all(func(d: Dictionary) -> bool: return d.size >= Kit.SMALL and (d.max <= 0.0 or d.r.size.x <= d.max + 0.5)) and w.all(func(d: Dictionary) -> bool: return w.filter(func(e: Dictionary) -> bool: return e.r.intersects(d.r.grow(-3.0))).size() == 1)
 		ok(l.size() == 12 and right, "%s: %s say how near" % [at, q[0]]); ok(fits, "%s: %s, all words fit and stand apart" % [at, q[0]])
 	run.free(); SaveGame.data = keep
+## CR-176: the page after a match says which open goal was nearly reached: one line, the last, in another colour, whatever else there is to say.
+func _close(l: Array, x: Dictionary, v: int, at: String, foot := false) -> void:
+	var near := l.filter(func(q: Array) -> bool: return q.size() > 2); var name_ := FbText.s("feat." + x.id) if foot else Career.challenge_title(x); ok(near.size() == 1 and near[0][1].begins_with("%s %d/%d" % [name_, v, x.n]), "%s: nearly reached: %s" % [at, x.id], str(near)); if near.is_empty(): return
+	var ids := Roster.LIST.map(func(q: Dictionary) -> String: return q.id); var zero := ids.map(func(_q: String) -> Dictionary: return {"pts": 9, "fgm": 4, "fga": 9, "tpm": 1, "tpa": 3, "reb": 2, "ast": 4, "stl": 1, "blk": 1, "tov": 1, "goals": 2, "assists": 1, "shots": 5, "on_target": 3, "passes": 12, "completed": 9, "tackles": 2, "dribbles": 3})
+	for more: int in [0, 5]:
+		var lines: Array = [near[0]] + range(more).map(func(i: int) -> Array: return [Tx.s("line.chem"), "%d" % i]); var r := {"cfg": {"kind": "football", "sport": "football", "home": ids.slice(0, 3), "away": ids.slice(3, 6), "level": 1, "pitch": "areia"} if foot else {"kind": "quick", "home": ids.slice(0, 3), "away": ids.slice(3, 6), "level": 1, "court": "macau"}, "won": true, "score": [5, 3], "stats": zero, "ids": ids, "teams": [0, 0, 0, 1, 1, 1], "mvp": 0, "why": "TARGET", "rec": null, "lines": lines, "tape": []}
+		Kit.spy = []; main.screens.go("fb_results" if foot else "results", r); await frames(3); var said_: Array = Kit.spy.filter(func(q: Dictionary) -> bool: return is_instance_valid(q.c) and q.c is Control); Kit.spy = null; var here := "%s: %s with %d other lines" % [at, x.id, more]
+		var head_ := said_.filter(func(q: Dictionary) -> bool: return q.s == Tx.s("line.near")); var body := said_.filter(func(q: Dictionary) -> bool: return q.s == near[0][1]); ok(not head_.is_empty() and not body.is_empty() and body[0].size >= 15, "%s: it is there" % here, str(body)); if head_.is_empty(): continue
+		var y: float = head_[0].c.position.y; ok(said_.filter(func(q: Dictionary) -> bool: return q.s == Tx.s("line.chem")).all(func(q: Dictionary) -> bool: return q.c.position.y < y - 20.0), "%s: the last of them" % here); var low := of(SlantButton).filter(func(b: SlantButton) -> bool: return b.position.x < 700.0 and b.position.y > 200.0).map(func(b: SlantButton) -> float: return b.position.y); ok(low.all(func(q: float) -> bool: return y + 28.0 < q), "%s: above the buttons" % here, "%.0f, %s" % [y, low])
 ## CR-173: the football quick match: everybody in one row, a big picture of the pitch, nothing on anything.
 func _setup(at: String) -> void:
 	for own: bool in [false, true]:
@@ -112,13 +122,14 @@ func _wide(at: String) -> void:
 	var was: Dictionary = SaveGame.data.mine
 	for own: bool in [false, true]:
 		SaveGame.data.mine = {"made": true} if own else SaveGame.DEFAULTS.mine.duplicate(true)
-		for id: String in ["chars", "fb_chars", "fb_train", "arts", "cheers", "wear", "world"]:
+		for id: String in ["chars", "fb_chars", "fb_train", "arts", "cheers", "wear", "world", "clutch"]:
 			main.screens.who = "lok"; main.screens.go(id); await frames(3); var here := "%s: %s, %d players" % [at, id, 7 if own else 6]; var page: Rect2 = main.screens.area().grow(2.0)
 			var l := of(SlantButton); var r := l.map(func(c: Control) -> Rect2: return Rect2(c.position, c.size)); var low: float = l.map(func(c: Control) -> float: return c.position.y).max()
 			var far: float = r.filter(func(q: Rect2) -> bool: return q.position.y > 140.0).map(func(q: Rect2) -> float: return q.end.x).max(); ok(far > page.end.x - 20.0 and low < page.end.y, "%s: as wide as the page" % here, "%.0f of %.0f" % [far, page.end.x])
 			var bad := []; for i in r.size(): for k in i: if r[i].grow(-2.0).intersects(r[k]): bad.append([l[i].get("label"), l[k].get("label")])
 			ok(bad.is_empty() and r.all(func(q: Rect2) -> bool: return page.encloses(q)), "%s: nothing lies on anything" % here, str(bad))
 			var small := []; for b: Control in l: if b is AbilityButton or b is DrillTile: for d: Dictionary in await words(b): if d.size < 16 or (d.max > 0.0 and d.r.size.x > d.max + 0.5) or d.size < d.want: small.append("%s %d/%d" % [d.s, d.size, d.want])
+			if id == "clutch": ok(of(MomentTile).size() == 6 and of(MomentTile).map(func(b: MomentTile) -> float: return b.position.x + b.size.x).max() > page.end.x - 20.0, "%s: the six moments reach the edge" % here)
 			for s: PlaceStrip in of(PlaceStrip): var q := Rect2(s.position, s.size); ok(page.encloses(q) and q.end.x > page.end.x - 20.0 and not r.any(func(o: Rect2) -> bool: return o.intersects(q)) and range(8).all(func(i: int) -> bool: return s.cell(i).size.x > 200.0 and s.cell(i).size.y > 88.0), "%s: the places are big and clear of all buttons" % here, "%s %s" % [q, s.cell(0).size])
 			ok(small.is_empty() and of(DrillTile).all(func(b: DrillTile) -> bool: return b.fits()), "%s: every word at its full size" % here, str(small))
 	SaveGame.data.mine = was

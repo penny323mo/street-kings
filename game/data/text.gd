@@ -354,6 +354,8 @@ const TABLE := {
 	"line.unmet": ["未達成", "not done"],
 	"line.challenge": ["挑戰完成", "Challenge"],
 	"line.challenge_d": ["{0}：{1}", "{0}: {1}"],
+	"line.near": ["就快做到", "So close"],
+	"line.near_d": ["{0} {1}/{2}：{3}", "{0} {1}/{2}: {3}"],
 	"line.court": ["解鎖球場", "New court"],
 	"line.ball": ["解鎖籃球", "New ball"],
 	# records
