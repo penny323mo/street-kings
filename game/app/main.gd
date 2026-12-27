@@ -65,7 +65,7 @@ func _clear() -> void:
 	Engine.time_scale = 1.0; slow_t = 0.0
 	if versus: versus.queue_free(); versus = null; get_tree().paused = false
 	if world: Keep.world(world); world.queue_free(); world = null
-	run = null; view = null; coach = null; map = null; street = null; fb = null; sound.run = null; tips = null; hud.tips = null; hud.run = null; hud.pops.clear(); hud.tags.clear(); hud.timing = {}; hud.hint = ""; over_t = -1.0
+	run = null; view = null; coach = null; map = null; street = null; fb = null; studio = null; sound.run = null; tips = null; hud.tips = null; hud.run = null; hud.pops.clear(); hud.tags.clear(); hud.timing = {}; hud.hint = ""; over_t = -1.0
 
 func _build(home: Array, away: Array, levels: Array, seed_: int, opts: Dictionary, court: String) -> void:
 	_clear()
@@ -266,5 +266,23 @@ func _show_tick() -> void:
 	if not run.running: _next_clip()
 func end_highlights() -> void:
 	Engine.time_scale = 1.0; show_rec = null; _demo(); screens.go(show_ret, show_back)
+# ---------------------------------------------------------------- the photo of one's own side (CR-136)
+var studio: Studio
+var aside: Array = []                       # what of the match is hidden while the picture is taken
+## r: what the page of the results has shown. The court of the match serves if it still stands; behind a replay stands another one, then it is built again.
+func open_photo(r: Dictionary) -> void:
+	var c: Dictionary = r.cfg; var foot: bool = c.get("sport", "") == "football"; var v: Node3D = fb.view if fb else view; var stands := not demo and v != null; aside = []
+	if stands:
+		v.set_process(false); aside = v.get_children().filter(func(n: Node) -> bool: return n is Node3D and n.visible and not n is Hoop)
+		for n: Node3D in aside: n.visible = false
+	else: _clear(); world = Node3D.new(); add_child(world); move_child(world, 0)
+	demo = false; hud.visible = false; touch.visible = false; studio = Studio.new(); world.add_child(studio); studio.setup(Studio.crew(r), foot, c.get("pitch", "areia") if foot else c.get("court", "macau"), SaveGame.data.settings.ball, stands); screens.go("photo", r)
+func close_photo(r: Dictionary) -> void:
+	var v: Node3D = fb.view if fb else view
+	if v != null:
+		studio.queue_free(); studio = null; v.set_process(true); v.cam.current = true
+		for n: Node3D in aside: n.visible = true
+	else: _demo()
+	aside = []; screens.go("fb_results" if r.cfg.get("sport", "") == "football" else "results", r)
 func to_menu() -> void:
 	on_foot = ""; paused = false; get_tree().paused = false; _demo(); screens.go("menu")

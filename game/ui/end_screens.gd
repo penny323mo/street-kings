@@ -29,6 +29,35 @@ func _the_best(r: Dictionary, at: Rect2, foot: bool) -> void:
 	var m := int(r.mvp); var them: bool = r.teams[m] != 0; var sz := Vector2(at.size.x, at.size.y * 1.45 + 29.0); char_view = CharView.new(sz); char_view.football = foot
 	var win := Control.new(); win.clip_contents = true; win.mouse_filter = MOUSE_FILTER_IGNORE; add(win, at.position); win.size = at.size; win.add_child(char_view); char_view.size = sz; char_view.show_char(r.ids[m], r.won != them)
 	if them: char_view.model.dress(1); char_view.model.grey(true)
+	if r.won: var b := _icon("camera", "", at.end - Vector2(76.0, 66.0), main.open_photo.bind(r), Vector2(72, 62)); b.tooltip_text = Tx.s("res.photo")
+# ---- the photo (CR-136) ----
+var frame: PhotoFrame
+var shooting := false
+func _s_photo() -> void:
+	var r: Dictionary = ctx; var c: Dictionary = r.cfg; var foot: bool = c.get("sport", "") == "football"; var a := area(); var st := main.studio; shooting = false
+	var pad := Control.new(); pad.size = size; pad.gui_input.connect(func(e: InputEvent) -> void: if e is InputEventScreenDrag or e is InputEventMouseMotion and e.button_mask & MOUSE_BUTTON_MASK_LEFT: st.drag(e.relative / size.y)); add(pad, Vector2.ZERO)
+	frame = PhotoFrame.of(st.party.who.map(Roster.title), FbStage.title(c.get("pitch", "areia"), "en" if Tx.en() else "zh") if foot else Tx.s("court." + c.get("court", "macau")), r.score); frame.size = size; add(frame, Vector2.ZERO)
+	var x := a.position.x + 6.0; var y := size.y * 0.5 - 132.0; var said := func(b: ModeButton, k: String) -> void: b.sub = k; b.queue_redraw()
+	var way := func() -> String: return Tx.s("photo.own") if st.style == "" else Tx.s("cheer." + st.style)
+	var l := _icon("rings", Tx.s("photo.lens"), Vector2(x, y), func() -> void: pass, Vector2(214, 70), Tx.s("photo.lens_%d" % st.lens)); l.pressed.connect(func() -> void: st.next_lens(); said.call(l, Tx.s("photo.lens_%d" % st.lens)))
+	var m := _icon("star", Tx.s("photo.style"), Vector2(x, y + 78.0), func() -> void: pass, Vector2(214, 70), way.call()); m.pressed.connect(func() -> void: st.next_style(); said.call(m, way.call()))
+	if st.chars.size() > 1: _icon("versus", Tx.s("photo.place"), Vector2(x, y + 156.0), st.next_place, Vector2(214, 70), Tx.s("photo.place_sub"))
+	btn(Tx.s("back"), Vector2(a.end.x - 156.0, a.position.y + 8.0), back, Vector2(150, 56)).fsize = 22
+	var p := _icon("camera", Tx.s("photo.take"), Vector2(a.end.x - 236.0, size.y * 0.5 - 60.0), _shoot, Vector2(230, 112), "", "", Kit.ORANGE); p.big = true; p.fsize = 38; first = p
+	var hint := lab(Tx.s("photo.hint"), Vector2(x + 8.0, a.position.y + 18.0), 20, Kit.MIST, Kit.bold); hint.add_theme_constant_override("outline_size", 8); hint.add_theme_color_override("font_outline_color", Color(Kit.INK, 0.9))
+## The buttons go, the picture is drawn as finely as it can be, and comes back as it was.
+func _shoot() -> void:
+	if shooting: return
+	shooting = true; main.sound.play("shutter", 0.9); toast_l.t = toast_l.len; var vp := get_viewport(); var was := [vp.scaling_3d_scale, vp.msaa_3d]; var away := box.get_children().filter(func(n: Node) -> bool: return n != frame and n is CanvasItem and n.visible)
+	for n: CanvasItem in away: n.visible = false
+	vp.scaling_3d_scale = maxf(was[0], 1.0); vp.msaa_3d = Viewport.MSAA_4X; for i in 2: await RenderingServer.frame_post_draw
+	var im := vp.get_texture().get_image(); vp.scaling_3d_scale = was[0]; vp.msaa_3d = was[1]; shooting = false
+	if current != "photo" or main.studio == null: return
+	for n: CanvasItem in away: n.visible = true
+	frame.shot(); if im == null: return
+	var c: Dictionary = ctx.cfg; var at := Photos.give(im, Photos.name_of(c.get("pitch", "areia") if c.get("sport", "") == "football" else c.get("court", "macau")))
+	if at == "-": toast(Tx.s("photo.not"))
+	elif at != "": toast(Tx.s("photo.kept", [at.get_file()]))
 
 func _s_results() -> void:
 	var r: Dictionary = ctx; var c: Dictionary = r.cfg; var home := ["home", Tx.s("main_menu"), main.to_menu]; var small := [home]

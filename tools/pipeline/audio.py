@@ -42,5 +42,7 @@ save('ui', np.sin(2 * np.pi * 660 * t_(.06)) * np.exp(-t_(.06) * 50) + bp(nz(.06
 save('cheer', crowd(2.6, lambda u: np.interp(u, [0, .06, .35, 1], [0, 1, .8, 0]))); save('ooh', crowd(1.3, lambda u: np.interp(u, [0, .2, .5, 1], [0, 1, .7, 0])) * 1)
 def loop(x, k=.5): n = int(k * SR); a = x[:n] * np.sqrt(np.linspace(0, 1, n)) + x[-n:] * np.sqrt(np.linspace(1, 0, n)); return np.concatenate([a, x[n:-n]])
 d = 12.5; t = t_(d); amb = lp(nz(d), 300) * 2.2 + bp(nz(d), 250, 900) * (.5 + .3 * np.sin(2 * np.pi * t / 5)) + bp(nz(d), 3800, 5200) * .10 * (np.sin(2 * np.pi * 17 * t) > .2) * (np.sin(2 * np.pi * t / 3.1) > 0); save('amb', loop(amb), .5)
+# A camera (CR-136): the mirror goes up, a breath, and it comes down again.
+r = np.random.default_rng(136); t = t_(.24); save('shutter', sum(a * (bp(nz(.24), 1800, 7500) * np.exp(-np.abs(t - c) * k) + .5 * np.sin(2 * np.pi * 310 * t) * np.exp(-np.maximum(t - c, 0) * 90) * (t > c)) for c, a, k in ((.012, .8, 260), (.105, 1.0, 190), (.122, .5, 320))), .7)
 
 print(sum(os.path.getsize(O + f) for f in os.listdir(O) if not f.endswith('.import')) // 1024, 'KB')
