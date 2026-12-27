@@ -33,7 +33,7 @@ func _go() -> void:
 	ok(FbArts.plain(FbRoster.by_id("lok")) == {"burst": 0, "nutmeg": 0, "chain": 0}, "the first three, without stars", str(FbArts.plain(FbRoster.by_id("lok"))))
 	for a: String in FbArts.ALL: if part.call(a): _one(a)
 	if part.call("cannon"): _stride(); _kick_off()
-	if part.call("sweep"): _in_that_tick()
+	if part.call("sweep"): _in_that_tick(); _thumb()
 	if part.call("same"): _same()
 	if part.call("computer"): _computer()
 	print("fb_skills: %d checks, %d failed" % [n, bad]); quit(1 if bad else 0)
@@ -178,6 +178,23 @@ func _in_that_tick() -> void:
 			m.step(its)
 			if now_: gold += 1; slides += int(me.act == A.SLIDE); went += int(me.act == A.SLIDE and me.used.get("sweep", 0) == 1 and FbArts.doing(me, "sweep")); break
 	print("sweep pressed in the tick in which he begins his shot: %d, slides %d, went off %d" % [gold, slides, went]); ok(gold >= 10 and went == gold, "S2 the sweep stays a sweep when he begins his shot in that tick", "%d of %d" % [went, gold])
+## The golden PASS on the screen of a phone while nobody has the ball: it sweeps, and the same press does not call for the ball. Without the gold it calls, as always.
+func _thumb() -> void:
+	var gold := 0; var went := 0; var called := 0; var usual := 0; var f := FbInput.new(); var t := FbTouch.new(); root.add_child(t); root.add_child(f); f.set_process(false); t.set_process(false); f.touch = t; t.visible = true
+	for i in 20:
+		for with_: bool in [true, false]:
+			var m := stage("sweep", with_, 100 + i); var me := m.players[0]; m.owner = -1; m.last_touch = 1; m.passing = {}; m.ball.place(me.pos + Vector2(2.1, 0.5).rotated(i * 0.05)); m.ball.vel = Vector3(-0.4, 0, 0.2); m.players[1].pos += Vector2(6, 5); m.fresh(); f.sim = m; f.q.clear(); t.held = {}; t.fresh = {}; t.gone = {}; var it: FbIntent = its[0]
+			for j in 6:
+				for x: FbIntent in its: x.clear()
+				m.step(its); if m.owner < 0 and FbArts.now(m, me).get("pass", "") == "sweep": break
+			if m.owner >= 0 or with_ and FbArts.now(m, me).get("pass", "") != "sweep": continue
+			t.held = {1: {"b": "pass", "o": Vector2.ZERO, "d": Vector2.ZERO, "mode": "loose"}}; t.fresh = {"pass": true}; f.fill(it)
+			if not with_: usual += int(it.pass_ball and not it.slide); continue
+			gold += 1; called += int(it.pass_ball); m.step(its); went += int(me.act == A.SLIDE and FbArts.doing(me, "sweep"))
+			for j in 4: f.fill(it); called += int(it.pass_ball); m.step(its)
+			t.held = {}; f.fill(it); t.held = {2: {"b": "pass", "o": Vector2.ZERO, "d": Vector2.ZERO, "mode": "loose"}}; t.fresh = {"pass": true}; f.fill(it); ok(it.pass_ball or it.slide, "S2 the next press counts again")
+	t.queue_free(); f.queue_free(); print("a thumb on the golden sweep, nobody has the ball: %d, went off %d, called as well %d; without the skill it calls %d" % [gold, went, called, usual])
+	ok(gold >= 10 and went == gold and called == 0, "S2 the golden button sweeps on a phone as well", "%d of %d, called %d" % [went, gold, called]); ok(usual >= 10, "S2 without the gold the button calls for the ball", str(usual))
 func _short(d: Dictionary) -> String:
 	var o := PackedStringArray()
 	for k: String in d: if not k in ["art", "named", "said", "late", "since", "before"] and float(d[k]) > 0.005: o.append("%s %s" % [k, str(d[k]) if d[k] is int else "%.2f" % d[k]])

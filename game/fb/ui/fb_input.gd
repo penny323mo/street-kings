@@ -59,6 +59,7 @@ const FLICK := 4.0                           # units of the screen
 const FAKE := 7.0                            # further, so that a thumb that only slips a little still shoots (CR-075)
 var faked := false                           # once for each time SHOOT is pressed
 var last_pass := FbIntent.PassKind.GROUND
+var swept := false                           # the press on PASS that became a sweep, until the thumb is up
 func fill(it: FbIntent) -> void:
 	var m := Vector2(float(down("right")) - float(down("left")), float(down("down")) - float(down("up"))); var j := Vector2(Input.get_joy_axis(0, JOY_AXIS_LEFT_X), Input.get_joy_axis(0, JOY_AXIS_LEFT_Y))
 	if j.length() > 0.18: m = j * clampf((j.length() - 0.18) / 0.72, 0.0, 1.0) / j.length()
@@ -72,8 +73,12 @@ func fill(it: FbIntent) -> void:
 	var shoot := down("shoot") or pad(JOY_BUTTON_X) or q.has("shoot") or T and (touch.on("shoot") or touch.fresh.has("shoot"))
 	if def: it.tackle = q.has("shoot") or T and touch.fresh.has("shoot"); it.slide = q.has("call") or T and touch.fresh.has("pass")
 	else:
-		it.shoot = shoot; it.slide = q.has("call") and mode != "ball"
-		var pass_ := down("pass") or down("lob") or down("bounce") or A or q.has("pass") or q.has("lob") or q.has("bounce") or T and (touch.on("pass") or touch.fresh.has("pass")); it.pass_ball = pass_
+		var sweep: bool = mode != "ball" and T and touch.fresh.has("pass") and FbArts.now(sim, sim.players[me]).get("pass", "") == "sweep"          # a loose ball: the golden button says sweep, so it sweeps and does not call for the ball (CR-142)
+		it.shoot = shoot; it.slide = q.has("call") and mode != "ball" or sweep
+		var pass_ := down("pass") or down("lob") or down("bounce") or A or q.has("pass") or q.has("lob") or q.has("bounce") or T and (touch.on("pass") or touch.fresh.has("pass")); if sweep: swept = true
+		if not (T and touch.on("pass")) and not sweep: swept = false
+		if swept: pass_ = false          # the same press is not a call as well
+		it.pass_ball = pass_
 		if pass_:
 			var sw := touch.swipe("pass").y if T else 0.0
 			last_pass = FbIntent.PassKind.LOFTED if down("lob") or A and pad(JOY_BUTTON_LEFT_SHOULDER) or sw < -FLICK else (FbIntent.PassKind.THROUGH if down("bounce") or A and pad(JOY_BUTTON_RIGHT_SHOULDER) or sw > FLICK else FbIntent.PassKind.GROUND)
