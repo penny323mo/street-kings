@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-28 06:00 UTC+8",
+ "updated": "2026-12-28 06:44 UTC+8",
  "phase": 7,
  "first_commit": "2026-12-22T07:13:01+08:00",
  "requirements": {
@@ -17,11 +17,11 @@
  "built_awaiting_people_or_device": 24,
  "partly_met": 22,
  "open": 1,
- "task": "alpha.63 已上線（贏方的慶祝動作、觀眾撐主隊）",
+ "task": "alpha.64 已上線（全場最佳的人說話、日光下慶祝）",
  "next": "繼續試玩和看畫面，揀下一個要改善的細節",
  "blockers": "iPhone 真機；Xcode；真人測試",
- "reported": "2026-12-28 06:00",
- "next_report": "2026-12-28 06:30",
- "build": "v1.1.0-alpha.63",
- "commit": "09d0282"
+ "reported": "2026-12-28 06:44",
+ "next_report": "2026-12-28 07:14",
+ "build": "v1.1.0-alpha.64",
+ "commit": "e8c3be2"
 }
