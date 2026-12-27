@@ -3,6 +3,7 @@ extends SceneTree
 ##   godot --headless --path game -s ../tests/who_did_it.gd
 ##   R1 football: the plate of the replays with how the goal was scored, his name and who helped     R2 basketball: his face before a block and a man sent to the floor; with a basket the close-up shows him, and once is enough
 ##   R3 the other side is grey     R4 inside the safe area, in football no further than 36 % of the width     R5 the faces are taken before the match     R6 gone when the match goes on     R7 the close-up card is no wider than 23 % of the screen
+##   CR-138: C1 the close-up shows from its first picture whose basket it is     C2 what flies round the ring and off a block has the colour of the side that did it
 var bad := 0
 var n := 0
 var main: Main
@@ -16,9 +17,23 @@ func said(c: CanvasItem, s: String) -> bool: return (Kit.spy as Array).any(func(
 func _go() -> void:
 	SaveGame.path = "user://test_who_did_it.json"; SaveGame.data = SaveGame.DEFAULTS.duplicate(true); SaveGame.data.flags.tutorial = true; Versus.off = true
 	main = Main.new(); root.add_child(main); await frames(6)
-	await _football(); await _basketball()
+	await _football(); await _basketball(); await _sparks()
 	for sh: Array in SHAPES: var z := Vector2(sh[0]); ok(Hud.close_h(z) * 1.12 <= z.x * 0.23 and Hud.close_h(z) >= 240.0, "R7 the close-up card leaves the board free and stays large enough", str(z, " ", Hud.close_h(z)))
+	for kind: String in ["swish", "three", "rim", "layup", "dunk"]:
+		for man: bool in [false, true]:
+			var us := Hud.card_cols(kind, man, false); var them := Hud.card_cols(kind, man, true)
+			ok(us[0].b > us[0].r and them[0].r > them[0].b * 2.0, "C1 %s: ours on blue, theirs on red" % kind, str(us[0], them[0])); ok(not _red(us[1]) and _red(them[1]), "C1 %s: the lines" % kind, str(us[1], them[1]))
 	print("who_did_it: %d checks, %d failed" % [n, bad]); quit(1 if bad else 0)
+func _sparks() -> void:
+	var ids := Roster.LIST.map(func(c: Dictionary) -> String: return c.id); main.start_match({"kind": "quick", "home": ids.slice(0, 3), "away": ids.slice(3, 6), "level": 3, "court": "macau", "seed": 21, "first": 0, "rules": RuleSet.make("street")}); await frames(4); main.run.running = false
+	var fx: Fx = main.view.fx; var teal := func(c: Color) -> bool: return absf(c.h - Kit.TEAL.h) < 0.03 and c.s > 0.5
+	for who: int in [1, 4]:
+		for e: Dictionary in [{"type": "BASKET", "kind": PlayerSim.Act.LAYUP, "pts": 2, "assist": -1, "swish": false}, {"type": "BLOCK", "st": "swat"}, {"type": "BLOCK", "st": "pin"}, {"type": "BLOCK", "st": "grab"}]:
+			e.who = who; e.team = int(who > 2); Pop.spy = []; fx.event(e, main.run.sim); var c: Array = Pop.spy; Pop.spy = null; var own: bool = who < 3
+			ok(c.any(teal if own else _red) and not c.any(_red if own else teal), "C2 %s %s by %s" % [e.type, e.get("st", ""), "us" if own else "them"], str(c.filter(func(q: Color) -> bool: return _red(q) or teal.call(q)).size(), " of ", c.size()))
+	main.to_menu(); await frames()
+## Red as the other side is: hue within 20 degrees of it. Orange and gold are not.
+func _red(c: Color) -> bool: return minf(absf(c.h), 1.0 - absf(c.h)) < 20.0 / 360.0 and c.s > 0.3
 func _faces(ps: Array, what: String) -> void:
 	for i in 12: await process_frame
 	for p: Variant in ps: ok(Faces.pics.has(Faces.key(p.data.id, p.team == 1)), "R5 %s: the face of %s" % [what, p.data.id])

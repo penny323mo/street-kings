@@ -66,8 +66,8 @@ func swish_fx(three: bool) -> void:                          # nothing but net: 
 	ring(RIM, Color.WHITE, 0.62); ring(RIM + Vector3(0, -0.42, 0), Kit.GOLD, 0.42); burst(RIM + Vector3(0, -0.45, 0), Color.WHITE, 14, 2.2, 0.035, -0.6, 0.55); glow(RIM, 0.9, Color(1, 0.9, 0.6, 0.7), 0.35)
 	if three: ring(RIM, Kit.GOLD, 1.35); rays(RIM + Vector3(0, -0.1, 0), 16, 0.45, 0.22, 4.5, 0.020, [Kit.GOLD, Color.WHITE], 0.32); confetti(RIM)
 func rim_fx() -> void: burst(RIM, Kit.ORANGE, 14, 3.0, 0.05, 0.5, 0.4); ring(RIM, Kit.ORANGE, 0.55)
-func layup_fx(fancy: bool) -> void:                          # soft: ribbons that turn round the ring with the ball and fall with it
-	var c := Kit.GOLD if fancy else Kit.TEAL
+func layup_fx(fancy: bool, side: Color) -> void:                          # soft: ribbons that turn round the ring with the ball and fall with it
+	var c := Kit.GOLD if fancy else side
 	for i in 30 if fancy else 20:
 		var a := TAU * i / 12.0; var q := Vector3(cos(a), 0, sin(a)); var tan_ := Vector3(-q.z, -0.22, q.x); line(RIM + q * (0.36 + 0.12 * (i % 2)) + Vector3(0, 0.16 - 0.022 * i, 0), tan_ * 0.17, tan_ * 2.4 + q * 0.7, 0.030, c if i % 2 else Color.WHITE, 0.46, i * 0.011)
 	ring(RIM, c, 0.72); halo(RIM + Vector3(0, 0.05, 0), Color(c, 0.9), 0.75, 0.30, 0.4); burst(RIM + Vector3(0, -0.3, 0), c, 12, 2.0, 0.055, 0.2, 0.5); glow(RIM, 0.7, Color(c, 0.55), 0.3)
@@ -115,9 +115,9 @@ func event(e: Dictionary, sim: MatchSim) -> void:
 		"BLOCK":                                             # the loudest thing a defender can do
 			var st: String = e.get("st", "swat")
 			if st == "pin":                                  # slammed against the glass
-				var g := Vector3(b.x, b.y, Court.BOARD_Z + 0.03); bang(g, 0.85, Color.WHITE, 0.36); halo(g, Kit.TEAL, 1.25, 0.34); rays(g, 22, 0.25, 0.34, 6.0, 0.028, [Color.WHITE, Kit.TEAL, Kit.MIST], 0.30); burst(g, Color.WHITE, 16, 4.2, 0.06); tr_left = 0.0; lines_to(g, 0.55, 0.26); return
-			if st == "grab": pop.add(Pop.K.RING, b, 1.10, 0.16, 0.30, Kit.RED); bang(b, 0.52, Kit.GOLD, 0.28); rays(b, 14, 0.6, 0.30, -3.4, 0.026, [Color.WHITE, Kit.RED], 0.24); tr_left = 0.0; lines_to(b, 0.45, 0.22); return          # everything goes into the hands
-			bang(b, 0.72, Kit.RED, 0.34); rays(b, 18, 0.25, 0.32, 6.5, 0.028, [Color.WHITE, Kit.RED, Kit.GOLD], 0.26); halo(b, Color.WHITE, 1.15, 0.30); burst(b, Kit.GOLD, 12, 5.0, 0.06); ribbon(Color(1.0, 0.30, 0.22, 0.7), 0.12, 18, 0.7); lines_to(b, 0.50, 0.24)
+				var g := Vector3(b.x, b.y, Court.BOARD_Z + 0.03); bang(g, 0.85, Color.WHITE, 0.36); halo(g, team, 1.25, 0.34); rays(g, 22, 0.25, 0.34, 6.0, 0.028, [Color.WHITE, team, Kit.MIST], 0.30); burst(g, Color.WHITE, 16, 4.2, 0.06); tr_left = 0.0; lines_to(g, 0.55, 0.26); return
+			if st == "grab": pop.add(Pop.K.RING, b, 1.10, 0.16, 0.30, team); bang(b, 0.52, Kit.GOLD, 0.28); rays(b, 14, 0.6, 0.30, -3.4, 0.026, [Color.WHITE, team], 0.24); tr_left = 0.0; lines_to(b, 0.45, 0.22); return          # everything goes into the hands
+			bang(b, 0.72, team, 0.34); rays(b, 18, 0.25, 0.32, 6.5, 0.028, [Color.WHITE, team, Kit.GOLD], 0.26); halo(b, Color.WHITE, 1.15, 0.30); burst(b, Kit.GOLD, 12, 5.0, 0.06); ribbon(Color(team, 0.7), 0.12, 18, 0.7); lines_to(b, 0.50, 0.24)
 		"STEAL": slash(b, 0.62, team, false, 0.30); slash(b, 0.44, Color.WHITE, false, 0.24); burst(b, Kit.MIST, 9, 3.4, 0.05); dust(at, 4, 1.6, 0.18)
 		"DEFLECT": pop.add(Pop.K.GLINT, b, 0.10, 0.36, 0.20, Color.WHITE, Vector3.ZERO, 0.0, false, 0.0); burst(b, Kit.MIST, 7, 3.0, 0.05); tr_left = 0.0
 		"GAIN":
@@ -143,7 +143,7 @@ func event(e: Dictionary, sim: MatchSim) -> void:
 				if e.swish: swish_fx(false)
 				else: rim_fx()
 			elif e.has("loose") or e.get("kind", 0) == PlayerSim.Act.DUNK: pass
-			elif e.get("kind", 0) == PlayerSim.Act.LAYUP: layup_fx(e.get("clutch", false))
+			elif e.get("kind", 0) == PlayerSim.Act.LAYUP: layup_fx(e.get("clutch", false), team)
 			elif e.swish: swish_fx(Hype.is_three(e))
 			else: rim_fx(); if Hype.is_three(e): confetti(RIM)
 		"BUMP", "SHOVE":

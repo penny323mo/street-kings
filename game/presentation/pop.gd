@@ -8,6 +8,7 @@ var h := 0
 const SHADER := preload("res://shaders/pop.gdshader")      # stays loaded as long as the program runs
 var next := 0
 var now := 0.0
+static var spy: Variant = null                            # an array while a test looks at the colours
 var born := 0                                             # how many so far; tests count with it
 var last := {}                                            # kind -> how many
 var mat := ShaderMaterial.new()
@@ -18,6 +19,7 @@ func _init() -> void:
 	mat.shader = SHADER; material_override = mat; cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; custom_aabb = AABB(Vector3(-40, -2, -40), Vector3(80, 30, 80)); layers = 3
 func _put(k: int, at: Vector3, v: Vector3, b: Vector3, life: float, w: float, c: Color, wait: float, heavy := 0.0, flat := false) -> void:
 	multimesh.set_instance_transform(next, Transform3D(Basis(v, b, Vector3(now + wait, life, w)), at)); multimesh.set_instance_color(next, c); multimesh.set_instance_custom_data(next, Color(k, randf(), heavy, 1.0 if flat else 0.0))
+	if spy != null: spy.append(c)
 	next = (next + 1) % N; born += 1; last[k] = last.get(k, 0) + 1; ends = maxf(ends, now + wait + life)
 func streak(at: Vector3, half: Vector3, v: Vector3, w: float, c: Color, life: float, wait := 0.0) -> void: _put(K.STREAK, at, v, half, life, w, c, wait)
 ## A streak for this frame only.
