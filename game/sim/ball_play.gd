@@ -235,14 +235,14 @@ static func release_shot(m: MatchSim, p: PlayerSim, ms: float) -> void:
 	var c := contest(m, p)
 	if kind == Act.SHOT and Ult.on(p, "rain") and absf(ms) <= Shooting.PERFECT_MS * 2.0: ms = 0.0
 	elif kind == Act.SHOT and p.mark > 0 and absf(ms) <= Shooting.PERFECT_MS * 1.7: ms = 0.0
-	c *= (0.35 if Ult.on(p, "rain") and kind == Act.SHOT else 1.0) * (0.5 if p.mark > 0 else 1.0) * (0.4 if Ult.on(p, "bull") else 1.0) * (0.5 if Ult.on(p, "phantom") else 1.0) * (0.45 if p.info.has("ct") else 1.0)
+	c *= (0.35 if Ult.on(p, "rain") and kind == Act.SHOT else 1.0) * (0.5 if p.mark > 0 else 1.0) * (0.4 if Ult.on(p, "bull") else 1.0) * (0.5 if Ult.on(p, "phantom") else 1.0) * (0.45 if p.info.has("ct") else 1.0) * Arts.aim(p, 0)
 	var three := Court.is_three(p.info.get("feet", p.pos)); var rate: float = p.data.three if three else p.data.mid
 	var feel: Array = Finish.FEEL.get(p.info.get("st", "overhand"), [1.0, 1.0]) if kind == Act.LAYUP and p.act == Act.LAYUP else [1.0, 1.0]; if kind == Act.LAYUP: c *= feel[1]
-	var tc := Shooting.timing_class(ms, Shooting.window(rate, c, d)) if kind == Act.SHOT else Shooting.timing_class(ms)
+	var tc := Shooting.timing_class(ms, Shooting.window(rate, c, d) * Arts.aim(p, 1)) if kind == Act.SHOT else Shooting.timing_class(ms)
 	var target := Vector3(0, Court.HOOP_Y, 0)
 	var v: Vector3; var sg: float
 	if kind == Act.LAYUP:
-		sg = 0.054 * feel[0] * Shooting.skill((p.data.layup + p.data.rebound) * 0.5 if p.info.has("put") else p.data.layup) * [0.85, 1.0, 1.35][tc] * (1.0 + lerpf(4.4, 2.8, clampf((p.data.control - 60) / 25.0, 0.0, 1.0)) * c) * (1.0 + 0.35 * p.tired()) * (1.0 + 0.12 * maxf(0.0, d - 1.2)) * (1.12 if p.info.has("ct") else 1.0) * steady(p.fed(m.tick), c)
+		sg = 0.054 * feel[0] * Shooting.skill((p.data.layup + p.data.rebound) * 0.5 if p.info.has("put") else p.data.layup) * [0.85, 1.0, 1.35][tc] * (1.0 + lerpf(4.4, 2.8, clampf((p.data.control - 60) / 25.0, 0.0, 1.0)) * c) * (1.0 + 0.35 * p.tired()) * (1.0 + 0.12 * maxf(0.0, d - 1.2)) * (1.12 if p.info.has("ct") else 1.0) * steady(p.fed(m.tick), c) * Arts.aim(p, 2)
 		target = Shooting.apply_error(from, target, sg * Shooting.trunc_gauss(m.rng), sg * 0.8 * Shooting.trunc_gauss(m.rng))
 		var st: String = "put" if p.act == Act.DUNK or p.info.has("put") else p.info.get("st", "overhand"); v = Vector3.ZERO
 		if st in GLASS and Court.flat(from).length() < 1.5 and absf(from.x) > 0.40 * Court.flat(from).length() and from.z > 0.10: v = Shooting.bank(from, target)
@@ -252,16 +252,17 @@ static func release_shot(m: MatchSim, p: PlayerSim, ms: float) -> void:
 			v = Court.up((out - Court.flat(from)) * Court.G / vy, vy)
 	else:
 		var r := rate
-		sg = Shooting.sigma(minf(d, 6.9) if Ult.on(p, "rain") else d, tc, c) * Shooting.under(r, c) * steady(p.fed(m.tick), c)
+		sg = Shooting.sigma(minf(d, 6.9) if Ult.on(p, "rain") else d, tc, c) * Shooting.under(r, c) * steady(p.fed(m.tick), c) * Arts.aim(p, 2)
 		if tc == 0: sg *= (1.0 + 0.25 * (1.0 - p.balance)) * (1.0 + 0.35 * p.tired())          # good timing carries the body along
 		else: sg *= (1.0 + 0.5 * (1.0 - p.balance)) * minf(1.5, 1.0 + 0.07 * p.vel.length()) * (1.0 + 0.35 * p.tired())
 		sg = minf(sg, Shooting.sigma_cap(d))
 		target = Shooting.apply_error(from, target, Shooting.bias(ms, d, c) + sg * Shooting.trunc_gauss(m.rng), Shooting.side(sg, tc, c) * Shooting.trunc_gauss(m.rng))
-		v = Shooting.launch(from, target, 4.0)
+		v = Shooting.bank(from, target, 0.44, 24, Shooting.BACK_SHOT) if Arts.doing(p, "glass") else Vector3.ZERO
+		if v == Vector3.ZERO: v = Shooting.launch(from, target, 4.0)
 	set_free(m, B.SHOT, v)
 	m.ball.rot = Shooting.back(v, Shooting.BACK_SHOT if kind == Act.SHOT else Shooting.BACK_LAY)
 	m.last_touch = p.id
-	m.shot = {"by": p.id, "pts": 3 if three else 2, "rim": false, "kind": kind, "rate": rate if kind == Act.SHOT else 99.0, "c": c, "ms": ms, "tc": tc, "d": d, "tick": m.tick, "assist": p.info.get("assist", -1), "poss": m.possession, "sure": Ult.unstoppable(p), "ult": Ult.kind(p) if p.ult > 0 else "", "oop": p.info.has("oop"), "put": p.info.has("put"), "clutch": p.info.has("ct"), "st": p.info.get("st", ""), "ctk": p.info.get("ctk", -1)}
+	m.shot = {"by": p.id, "pts": 3 if three else 2, "rim": false, "kind": kind, "rate": rate if kind == Act.SHOT else 99.0, "c": c, "ms": ms, "tc": tc, "d": d, "tick": m.tick, "assist": p.info.get("assist", -1), "poss": m.possession, "sure": Ult.unstoppable(p), "ult": Ult.kind(p) if p.ult > 0 else "", "oop": p.info.has("oop"), "put": p.info.has("put"), "clutch": p.info.has("ct"), "st": p.info.get("st", ""), "ctk": p.info.get("ctk", -1)}; if p.info.has("art"): m.shot["art"] = p.info.art
 	if kind == Act.SHOT: p.mark = 0; if Ult.on(p, "rain") or m.n < 2 and Ult.on(p, "gift"): Ult.end(m, p)
 	m.fumble_lock[p.id] = m.tick + 24
 	if p.info.has("foul"): m.shot["foul"] = p.info.foul
@@ -274,7 +275,7 @@ static func release_dunk(m: MatchSim, p: PlayerSim) -> void:
 	set_free(m, B.SHOT, Vector3(0, -6.0, 0))
 	m.ball.gate.arm_dunk(m.ball.pos)
 	m.last_touch = p.id
-	m.shot = {"by": p.id, "pts": 2, "rim": false, "kind": Act.DUNK, "c": contest(m, p), "ms": 0.0, "tc": 1, "d": 0.4, "tick": m.tick, "assist": p.info.get("assist", -1), "poss": m.possession, "oop": p.info.has("oop"), "put": p.info.has("put"), "st": p.info.get("st", ""), "ult": Ult.kind(p) if p.ult > 0 else ""}
+	m.shot = {"by": p.id, "pts": 2, "rim": false, "kind": Act.DUNK, "c": contest(m, p), "ms": 0.0, "tc": 1, "d": 0.4, "tick": m.tick, "assist": p.info.get("assist", -1), "poss": m.possession, "oop": p.info.has("oop"), "put": p.info.has("put"), "st": p.info.get("st", ""), "ult": Ult.kind(p) if p.ult > 0 else ""}; if p.info.has("art"): m.shot["art"] = p.info.art
 	if Ult.on(p, "sky"): Ult.end(m, p)
 	m.stats[p.id].fga += 1
 	m.emit("DUNK", p.id, m.shot.duplicate())
@@ -286,15 +287,15 @@ static func release_pass(m: MatchSim, p: PlayerSim) -> void:
 		if Ult.on(p, "gift"): Ult.end(m, p)
 		m.last_touch = p.id; m.fumble_lock[p.id] = m.tick + 15; m.emit("PASS", p.id, {"to": to.id, "kind": 3, "st": "oop"}); return
 	if kind == 3: kind = 1
-	var from := m.ball.pos
+	var art := Arts.passing(m, p, to); var from := m.ball.pos
 	var tt := 0.3
 	var aim := to.pos
 	for _i in 3:
 		var l := Vector2(from.x, from.z).distance_to(aim)
-		tt = 0.62 + 0.045 * l if kind == 1 else maxf(0.18, l / (9.4 if kind == 2 else 11.5))
+		tt = 0.62 + 0.045 * l if kind == 1 else maxf(0.18, l / (9.4 if kind == 2 else 13.2 if art == "needle" else 11.5))
 		aim = to.pos + to.vel * minf(tt, 0.7) * 0.85
 	aim = Court.clamp_in(aim, 0.35)
-	var spread: float = 0.05 * Shooting.skill(p.data.passing) * (1.0 + contest(m, p)) * Passing.FEEL[st][0]
+	var spread: float = 0.05 * Shooting.skill(p.data.passing) * (1.0 + contest(m, p)) * Passing.FEEL[st][0] * (0.5 if art == "needle" else 1.0)
 	aim += Vector2(m.rng.randfn(), m.rng.randfn()) * spread
 	var v: Vector3
 	if kind == 2:                       # floor point at 60 % of the way
@@ -304,7 +305,7 @@ static func release_pass(m: MatchSim, p: PlayerSim) -> void:
 	else: v = Shooting.timed(from, Vector3(aim.x, minf(to.reach - 0.15, 2.3) if kind == 1 else to.data.height * 0.68, aim.y), tt)
 	set_free(m, B.PASS, v)
 	m.ball.rot = Shooting.back(v, -0.68 * Vector2(v.x, v.z).length() / Court.R if kind == 2 else 12.0)          # a bounce pass is rolled off the fingers, so that the floor does not hold it up
-	m.passing = {"by": p.id, "to": to.id, "aim": aim, "T": int(tt * 60.0), "kind": kind, "tick": m.tick, "sure": Ult.on(p, "gift"), "st": st}
+	m.passing = {"by": p.id, "to": to.id, "aim": aim, "T": int(tt * 60.0), "kind": kind, "tick": m.tick, "sure": Ult.on(p, "gift"), "st": st}; if art != "": m.passing["art"] = art; Arts.use(m, p, art, to.id)
 	if Ult.on(p, "gift"): Ult.end(m, p)
 	m.last_touch = p.id
 	m.fumble_lock[p.id] = m.tick + 15
@@ -390,7 +391,8 @@ static func _count(m: MatchSim, s: Dictionary) -> void:
 	if s.assist >= 0: m.stats[s.assist].ast += 1
 	if s.has("foul"): m.fouls[m.players[s.foul].team] += 1; m.emit("AND_ONE", by, {"by": s.foul})
 	var worth := Hype.points(m, s); Hype.basket(m, s)
-	m.scored(worth + (1 if s.has("foul") else 0), by, {"three": s.pts == 3, "style": m.house == "flash" and Hype.stylish(m, s), "swish": not s.rim, "kind": s.kind, "and1": int(s.has("foul")), "assist": s.assist, "d": s.d, "tc": s.tc, "c": s.c, "clutch": s.get("clutch", false), "st": s.get("st", ""), "oop": s.get("oop", false), "put": s.get("put", false)})
+	var e := {"three": s.pts == 3, "style": m.house == "flash" and Hype.stylish(m, s), "swish": not s.rim, "kind": s.kind, "and1": int(s.has("foul")), "assist": s.assist, "d": s.d, "tc": s.tc, "c": s.c, "clutch": s.get("clutch", false), "st": s.get("st", ""), "oop": s.get("oop", false), "put": s.get("put", false)}; if s.has("art"): e["art"] = s.art
+	m.scored(worth + (1 if s.has("foul") else 0), by, e)
 
 ## A shooting foul waits for the result: a miss gives the ball back, a make adds one point.
 static func resolve_foul(m: MatchSim) -> bool:
@@ -415,7 +417,7 @@ static func _blocks(m: MatchSim, at: Vector3, v: Vector3) -> bool:
 	for o in m.opp_team(m.players[m.shot.by].team):
 		if not (o.act == Act.BLOCK and o.air or o.hands_up): continue
 		var h := o.hand_up()
-		var rr: float = (0.135 + 0.07 * (o.data.block - 40) / 50.0 if o.act == Act.BLOCK else 0.12) * m.players[m.shot.by].slip * _beaten(m, o, m.shot.get("ctk", -1))
+		var rr: float = (0.135 + 0.07 * (o.data.block - 40) / 50.0 if o.act == Act.BLOCK else 0.12) * m.players[m.shot.by].slip * _beaten(m, o, m.shot.get("ctk", -1)) * Arts.arm(o)
 		var d := h.distance_to(at) / rr
 		if d < near: near = d; best = o
 	if best == null: return false
@@ -438,7 +440,8 @@ static func _do_block(m: MatchSim, o: PlayerSim, on: int, held := false) -> void
 	set_free(m, B.BLOCKED, Vector3(side.x * 0.3, clampf((maxf(at.y, 3.06) - at.y) / tb + 0.5 * Court.G * tb, 0.0, 3.0), -4.6) if st == "pin" else Vector3(v.x, m.rng.randf_range(0.2, 2.2), v.y))
 	if o.act == Act.BLOCK: o.info["st"] = st; o.info["hit"] = o.t
 	if st != "grab": m.fumble_lock[o.id] = m.tick + 16          # the hand that has just hit it cannot also catch it
-	m.emit("BLOCK", o.id, {"on": on, "st": st}); Hype.add(m, o, st); Hype.stop(m, o)
+	var e := {"on": on, "st": st}; if o.info.has("art"): e["art"] = o.info.art
+	m.emit("BLOCK", o.id, e); Hype.add(m, o, st); Hype.stop(m, o)
 	if m.shot_pending: m.violation("SHOT_CLOCK"); return
 	if st == "grab" and not m.clock_pending: gain(m, o, "BLOCK")
 
@@ -448,9 +451,9 @@ static func _beaten(m: MatchSim, o: PlayerSim, ctk: int) -> float: return 0.42 i
 static func strip_check(m: MatchSim, p: PlayerSim) -> bool:
 	for o in m.opp_team(p.team):
 		if o.act != Act.BLOCK or not o.air or Ult.unstoppable(p) or p.info.has("ct") and p.t < p.info.ct + 9: continue
-		var rr: float = (0.115 + 0.07 * (o.data.block - 40) / 50.0) * p.slip * _beaten(m, o, p.info.get("ctk", -1))
+		var rr: float = (0.115 + 0.07 * (o.data.block - 40) / 50.0) * p.slip * _beaten(m, o, p.info.get("ctk", -1)) * Arts.arm(o) * (0.75 if Arts.doing(p, "power") else 1.0)
 		if o.hand_up().distance_to(m.ball.pos) < rr:
-			if p.act == Act.DUNK and m.rng.randf() < 0.30 + 0.006 * (p.data.strength + p.data.dunk - o.data.block - o.data.strength * 0.5): continue
+			if p.act == Act.DUNK and m.rng.randf() < (0.40 if Arts.doing(p, "poster") else 0.30) + 0.006 * (p.data.strength + p.data.dunk - o.data.block - o.data.strength * 0.5): continue
 			m.fumble_lock[p.id] = m.tick + 30; p.info["lost"] = true
 			m.stats[p.id].fga += 1
 			_do_block(m, o, p.id, true)
@@ -477,17 +480,19 @@ static func _pass_flight(m: MatchSim, start: Vector3) -> void:
 	if q.kind == 3:
 		if m.free_age == q.T and Passing.caught(m, to): got = 0.0
 	elif f.distance_to(to.pos) < 0.62 and bp.y < to.reach + to.y + 0.1 and m.free_age > 3: got = _entry(start, bp, to.pos, 0.62, to.reach + to.y + 0.1)
-	var team := m.players[q.by].team; var slip: int = slip_pass(m.players[q.by]) + Passing.FEEL[q.get("st", "chest")][1] + (3 if q.kind == 3 else 0); var best: PlayerSim = null; var br := 0.0; var bu := got
+	var team := m.players[q.by].team; var slip: int = slip_pass(m.players[q.by]) + Passing.FEEL[q.get("st", "chest")][1] + (3 if q.kind == 3 else 0); var best: PlayerSim = null; var br := 0.0; var bu := got; var read := false
 	for o in m.opp_team(team):
 		if q.get("sure", false): break
 		if m.free_age <= slip and o.act != Act.STEAL and o.pos.distance_to(m.players[q.by].pos) < CLOSE: continue
 		if m.fumble_lock.get(o.id, 0) > m.tick or o.air and o.act != Act.BLOCK or o.act in [Act.STUMBLE, Act.FALL]: continue
 		var alert: bool = o.intent.alert or o.act == Act.STEAL or m.free_age > (24 if q.get("st", "") == "nolook" else 17)
 		var rr: float = (0.50 + 0.22 * (o.data.steal - 40) / 50.0) if alert else 0.36
+		if q.get("art", "") == "needle": rr *= 0.55
+		var far := rr; if o.stance and Arts.ready(m, o, "lane"): rr += 0.24
 		if f.distance_to(o.pos) > rr or bp.y > o.reach + o.y: continue
 		var u := _entry(start, bp, o.pos, rr, o.reach + o.y)
 		if u < bu or best == null and u <= bu + 6e-5:          # the same microsecond is the same moment
-			best = o; br = rr; bu = u
+			best = o; br = rr; bu = u; read = rr > far and f.distance_to(o.pos) > far
 	if best == null and got <= 1.0:
 		var assist: int = q.by
 		give(m, to)
@@ -495,13 +500,14 @@ static func _pass_flight(m: MatchSim, start: Vector3) -> void:
 		var tk := Passing.take(to, bp)
 		if to.act == Act.NONE: to.start(Act.CATCH)          # a player still landing keeps the data of that action
 		if to.act == Act.CATCH: to.info["st"] = tk; to.info["s"] = 1.0 if (f - to.pos).dot(to.right()) >= 0.0 else -1.0
-		to.info["assist"] = assist; to.feed = clampf((m.players[assist].data.passing - 70) / 25.0, 0.0, 1.0); to.feed_to = m.tick + FEED_T
+		to.info["assist"] = assist; to.feed = clampf((m.players[assist].data.passing - 70) / 25.0, 0.0, 1.0); to.feed_to = m.tick + FEED_T; if q.get("art", "") == "kick": to.feed = 1.5; to.feed_to += 40          # steadier than the best ordinary pass makes him
 		if q.get("sure", false): to.mark = 180; m.emit("MARKED", to.id, {"by": assist})
 		m.passing = {"last": assist, "to_": to.id, "at": m.tick}
 		m.emit("CATCH", to.id, {"from": assist, "feed": to.feed, "st": tk})
 		return
 	if best != null:
-		if f.distance_to(best.pos) < br * 0.62 or best.act == Act.STEAL:
+		if read: Arts.use(m, best, "lane", q.by)
+		if f.distance_to(best.pos) < br * 0.62 or best.act == Act.STEAL or read:
 			m.stats[best.id].stl += 1; m.stats[q.by].tov += 1; Ult.gain(m, best, 22.0); Hype.lost(m, m.players[q.by].team); Hype.add(m, best, "steal"); Hype.stop(m, best)
 			gain(m, best, "INTERCEPT"); return
 		m.last_touch = best.id
@@ -529,7 +535,7 @@ static func _claims(m: MatchSim) -> void:
 	var best: PlayerSim = null; var bs := 1e9
 	for p in m.players:
 		if not can_reach(m, p): continue
-		var s: float = Court.flat(m.ball.pos).distance_to(p.pos) - 0.12 * (p.y + p.reach - 2.5) - 0.0035 * (p.data.rebound if m.ball.pos.y > 1.6 else p.data.steal) + m.rng.randf() * 0.12
+		var s: float = Court.flat(m.ball.pos).distance_to(p.pos) - 0.12 * (p.y + p.reach - 2.5) - 0.0035 * (p.data.rebound if m.ball.pos.y > 1.6 else p.data.steal) + m.rng.randf() * 0.12 - (0.24 if Arts.doing(p, "box") else 0.0)
 		if s < bs: bs = s; best = p
 	if best == null: return
 	if resolve_foul(m): return

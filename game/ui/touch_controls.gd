@@ -116,7 +116,18 @@ func _notification(w: int) -> void:
 func let_go() -> void: held.clear(); fresh.clear(); stick_id = NONE; stick_v = Vector2.ZERO; pass_pulse = 0
 func _process(dt: float) -> void:
 	for k in flash: flash[k] = maxf(0.0, flash[k] - dt * 4.0)
-	look.step(dt, NAMES, mode); queue_redraw()
+	look.step(dt, NAMES, mode)
+	for k: String in ["shoot", "pass", "skill"]:
+		var q: Array = turned.get_or_add(k, ["", 0.0]); if arts.has(k): q[0] = arts[k]
+		q[1] = move_toward(q[1], float(arts.has(k)), dt * (9.0 if arts.has(k) else 6.0))
+	queue_redraw()
+## Small marks on the rim of the button they belong to: what he has with him, and how long it still rests. Only those that count now, attack or defence.
+func _carried(u: float, s: Dictionary) -> void:
+	var here := {}; var def := mode in ["def", "loose"]
+	for q: Array in carry:
+		var k: String = Arts.ALL[q[0]]; if Arts.DEFENCE.has(q[0]) != def or label(k) == "" or turned.get(k, ["", 0.0])[1] > 0.35: continue
+		var i: int = here.get(k, 0); here[k] = i + 1; var a: float = {"shoot": PI * 0.5 - 0.42 + 0.44 * i, "pass": PI * 0.5 + 0.85 + 0.55 * i, "skill": PI + 0.05 + 0.55 * i}[k]; if flip: a = PI - a
+		var c: Vector2 = s[k][0] + Vector2.from_angle(a) * s[k][1] * 1.02; ArtGlyph.badge(self, q[0], c, 2.35 * u, q[1], 0.0, minf(1.0, alpha / 0.55) * _veil(k))
 
 var behind := {}                           # button -> 0..1: somebody stands behind it, so one looks through it (CR-042)
 func see(cam: Camera3D, chars: Array, dt: float) -> void:
@@ -135,6 +146,9 @@ var put := false                          # the jump would end in a tip-in: pres
 var euro := false                          # SKILL is a euro step right now
 var energy := 0.0                          # 0..1
 var ult_left := 0.0                        # 0..1 of the running signature move
+var arts := {}                             # button -> skill that this press would be (Arts.now)
+var carry: Array = []                      # [skill, how far it has rested] of everything he has with him
+var turned := {}                           # button -> [skill, 0..1]: how far it has turned to gold
 const LOW := Color("2b3550")                # the buttons that are neither shot nor pass
 var look := TouchLook.new()
 const FINISH := {"shot": "shoot", "layup": "layup", "dunk": "dunk", "clutch": "clutch", "step": "step"}
@@ -156,6 +170,8 @@ func _draw() -> void:
 		elif t == "board" and put: t = "put"
 		if k == "ult": TouchLook.ult(self, u, s[k][0], s[k][1], Tx.s("touch.ult"), energy, ult_left, on("ult"), mode == "ball", alpha, _veil("ult")); continue
 		var c: Vector2 = s[k][0]; var r: float = s[k][1]; var p := on(k) or owner_input != null and owner_input.waits(k); var col := (Kit.RED if t in ["dunk", "clutch"] else Kit.ORANGE) if k == "shoot" else (Kit.GOLD.darkened(0.2) if t == "oop" else Kit.TEAL if k == "pass" else LOW)
-		TouchLook.button(self, u, c, r, t, Tx.s("touch." + t), col, look.lit(k), p, alpha, _veil(k))
+		var q: Array = turned.get(k, ["", 0.0])
+		if q[1] > 0.35: TouchLook.art(self, u, c, r, q[0], Tx.s("art." + q[0]), q[1], p, alpha, _veil(k))
+		else: TouchLook.button(self, u, c, r, t, Tx.s("touch." + t), col, look.lit(k), p, alpha, _veil(k))
 		if flash.get(k, 0.0) > 0.0: Ink.ring(self, c, r + (1.0 - flash[k]) * 4.0 * u, 0.5 * u, Color(Kit.GOLD, flash[k]))
-	Kit.flush(self)
+	_carried(u, s); Kit.flush(self)

@@ -92,6 +92,7 @@ func _on(e: Dictionary) -> void:
 		"STEAL", "DEFLECT": play("swat", 0.5, 1.3)
 		"SHOVE": play("boom", 0.22 + 0.2 * e.k, 1.7)
 		"ANKLES": play("ooh", 0.8)
+		"ART": play("boom", 0.40, 1.55); play("whoosh", 0.6, 0.85); if run.sim.players[e.who].team == 0: play("perfect", 0.34, 1.25)          # a skill goes off (CR-141)
 		"FOOLED": play("ooh", 0.45, 1.12)
 		"FIRE": play("cheer", 1.0, 0.95); play("ooh", 0.8); play("boom", 0.8, 1.2)
 		"STOP_POINT": play("tick", 0.5, 1.6)
