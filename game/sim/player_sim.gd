@@ -54,6 +54,8 @@ var stance := false
 var screening := false
 var screen_set := 0
 var calling := 0                   # ticks left of a visible call for the ball
+var called := 0                    # the tick this call began: pressing again goes on with the same one (CR-146)
+var refuses := 0                   # ticks left of shaking his head: "there is a man in the way" (CR-146)
 # input state
 var intent := Intent.new()
 var prev_shoot := false
