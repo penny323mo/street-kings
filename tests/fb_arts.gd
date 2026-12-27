@@ -56,6 +56,13 @@ func _match() -> void:
 	while not m.live(): await physics_frame
 	var a: String = me.data.arts.keys()[0]; FbArts.use(m, me, a, 3); for i in 4: await physics_frame
 	await frames(); ok(f.hud.tags.filter(func(t: Dictionary) -> bool: return t.who == 0 and t.text == Tx.s("art." + a)).size() == 1, "S6 its name over his head, once", str(f.hud.tags)); ok(f.touch.carry[0][1] < 0.1 and f.touch.carry[1][1] == 1.0, "S5 what rests is seen", str(f.touch.carry)); ok(f.tips.knows("art"), "S8 who has used one is not told about it any more")
+	ok(f.view.ults.shine.has(0) or f.view.ults.lit.get(0, "") == "art", "S6 his edge shines", str(f.view.ults.lit)); f.hud._on({"type": "GOAL", "team": 0, "id": 0, "assist": 1, "art": "cannon"}); ok(f.hud.pops[-1].text == Tx.s("pop.art", [Tx.s("art.cannon")]) and f.hud.tags.is_empty(), "S6 a goal by a skill says which one", str(f.hud.pops))
+	f.hud._on({"type": "GOAL", "team": 1, "id": 0, "own": true, "art": "cannon"}); ok(f.hud.pops[-1].text == FbText.s("goal.own"), "S6 but not an own goal"); f.hud.pops.clear()
+	for lang: String in Tx.LANGS:
+		Tx.set_lang(lang); for q: String in FbArts.SHOTS + ["nutmeg"]:
+			var size := func(z: int) -> float: return ClipPlate.loud_size(Tx.s("pop.art", [Tx.s("art." + q)]), FbText.s("assist", ["橘 美嘉", "橘 美嘉"]), z, 24, true).x
+			var wide: float = size.call(64); ok(wide < f.hud.size.x - 300.0 and size.call(86) < f.hud.size.x, "S6 the plate of a goal fits: %s %s" % [q, lang], "%.0f of %.0f" % [wide, f.hud.size.x])
+	Tx.set_lang("zh")
 	# the button: gold with its name while the moment lasts, then again what it was
 	f.set_process(false); f.run.set_physics_process(false); f.input.set_process(false); f.input.set_physics_process(false); f.touch.visible = true; f.touch.mode = "ball"
 	for k: String in ["shoot", "pass", "skill"]:

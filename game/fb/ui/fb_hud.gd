@@ -44,7 +44,7 @@ func _on(e: Dictionary) -> void:
 	match e.type as String:
 		"GOAL":
 			bump[e.team] = 1.0; var own: bool = e.get("own", false); var a: int = e.get("assist", -1); pops.clear(); tags.clear()          # nothing else matters now
-			pop(FbText.s("goal.own" if own else "goal"), FbText.s("assist", [_who(id), _who(a)]) if a >= 0 and not own else _who(id), Kit.TEAM[e.team], true, 2.8); pops[-1]["goal"] = true; pops[-1]["id"] = id
+			pop(FbText.s("goal.own") if own else (Tx.s("pop.art", [Tx.s("art." + e.art)]) if e.get("art", "") != "" else FbText.s("goal")), FbText.s("assist", [_who(id), _who(a)]) if a >= 0 and not own else _who(id), Kit.TEAM[e.team], true, 2.8); pops[-1]["goal"] = true; pops[-1]["id"] = id
 		"KICKOFF": pop(FbText.s("kickoff"), "", Kit.GOLD, false, 0.9)
 		"ART": tag(Tx.s("art." + e.art), Kit.GOLD if run.sim.players[id].team == 0 else Kit.RED, id, 1.3)          # a skill goes off (CR-142); what comes of it takes its place, one word over one head
 		"NUTMEG": tag(FbText.s("nutmeg"), Kit.GOLD, id, 1.3)
