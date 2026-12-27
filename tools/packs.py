@@ -4,7 +4,7 @@ usage: tools/packs.py FULL.pck OUTDIR   writes OUTDIR/index.pck and OUTDIR/<cour
 import hashlib, os, re, struct, sys
 LATER = ('music', 'fb_kit', 'fb_tapseac', 'fb_areia', 'street_tapseac', 'harbor', 'kuniam', 'rooftop', 'coloane', 'fb_southshore', 'fb_taipa')          # game/app/packs.gd has the same list; Tap Seac's basketball court ("macau") always comes with the game
 GROUND = {'deck': 'harbor', 'pavers': 'kuniam', 'tiles': 'rooftop', 'bricks': 'coloane'}          # the paving round a court, "ground" in stage.gd
-WALK = {'areia': 'fb_areia', 'southshore': 'fb_southshore', 'taipa': 'fb_taipa', 'kuniam': 'kuniam', 'saivan': 'harbor', 'guia': 'rooftop'}          # what one sees there on foot comes with the place, Packs.of_street
+WALK = {'areia': 'fb_areia', 'southshore': 'fb_southshore', 'taipa': 'fb_taipa', 'kuniam': 'kuniam', 'coloane': 'coloane', 'saivan': 'harbor', 'guia': 'rooftop'}          # what one sees there on foot comes with the place, Packs.of_street
 SHOPS = ('fb_taipa',)          # places whose street has a picture of its shops (tools/pipeline/world_arcade.py): two files more
 def on_foot(path):
     """the place one walks in whose file this is: what stands there, and what gives way in front of him"""
