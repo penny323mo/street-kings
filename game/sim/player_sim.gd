@@ -78,6 +78,7 @@ var feed_to := -1
 var last_pass := ""                # the same for the way he passes (Passing)
 var last_fin := ""                 # his last finish at the rim: the next one is another (Finish)
 var rest := {}                      # skill -> tick from which it can be used again (Arts)
+var lit := {}                       # skill -> last tick on which a press still is that skill
 var used := {}                      # skill -> times in this match
 var broke := -9999                 # tick of the last time he was shaken off
 var stumbled := -9999              # possession id of the last stumble suffered
