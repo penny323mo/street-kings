@@ -123,6 +123,14 @@ func _ball_look() -> void:
 	var t := ShaderMaterial.new(); t.shader = preload("res://fb/view/fb_ball_through.gdshader"); t.render_priority = 2; t.set_shader_parameter("gap", 0.22); var q := QuadMesh.new(); q.size = Vector2(0.5, 0.5); ball_through.mesh = q; ball_through.material_override = t; ball_through.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; ball.add_child(ball_through)
 	for x: ShaderMaterial in [m, dark, pale, t]: x.set_shader_parameter("grow", BALL_GROW); x.set_shader_parameter("from_to", BALL_FROM_TO); x.set_shader_parameter("radius", Court.R)
 	t.set_shader_parameter("edge", Color("fff3d6")); t.set_shader_parameter("inside", 0.80); t.set_shader_parameter("fill", Color("db4d12").lightened(0.12))
+## Can anything stand between the camera and the ball? Only then the disc is drawn at all.
+func _behind(b: Vector3) -> bool:
+	if b.z < Court.BOARD_Z + 0.5: return true
+	var from := Vector2(cam.position.x, cam.position.z); var way := Vector2(b.x, b.z) - from; var l := maxf(way.length(), 0.01); way /= l
+	for c in chars:
+		var d := Vector2(c.position.x, c.position.z) - from; var k := d.dot(way)
+		if k > 0.0 and k < l + 0.05 and absf(way.cross(d)) < 0.75: return true
+	return false
 func ball_skin(id: String) -> void:
 	for b: Dictionary in Career.BALLS: if b.id == id: var m: ShaderMaterial = ball.material_override; m.set_shader_parameter("base", Color(b.a)); m.set_shader_parameter("line", Color(b.b)); ball_through.material_override.set_shader_parameter("fill", Color(b.a).lightened(0.12)); if racks: racks.wear(Color(b.a), Color(b.b))
 
@@ -212,6 +220,7 @@ func _process(dt: float) -> void:
 	for i in ringed(): marks.put(FbMarks.K.TEAM, chars[i].position, 0.48, Color(FbMarks.TEAM_COL[0], 0.85 * rings[i].scale.x), 0.0, 0.0, FbMarks.EDGE[0])
 	marks.end()
 	ball.position = bp
+	if party == null: ball_through.visible = warming > 0 or racks != null or _behind(bp)          # while the picture is still covered everything is drawn once
 	var v := sim.ball.vel; var w := sim.ball.rot
 	if sim.owner < 0:
 		if w.length() > 0.1: ball_rot = (Basis(w.normalized(), minf(w.length(), 45.0) * dt) * ball_rot).orthonormalized()
