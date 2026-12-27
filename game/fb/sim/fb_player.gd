@@ -22,6 +22,8 @@ var energy := 0.0                            # 0..100, fills the signature move
 var ult := 0                                 # ticks left of it
 var stamina := 1.0
 var stats := {}
+var rest := {}                               # skill (FbArts) -> tick from which it can be used again
+var used := {}                               # skill -> how often in this match
 const LEAD := 12                             # ticks a dribble touch is known ahead
 const HIT_MIN := {Act.PASS: 8, Act.SHOT: 12, Act.CHIP: 12, Act.BACKHEEL: 8, Act.VOLLEY: 10, Act.HEADER: 10, Act.BICYCLE: 18, Act.TRAP: 6}          # ticks from the start of an act to the contact, at least
 ## Where the ball is to the body when the foot meets it: along the run and to the side of that foot, metres [least, most].
