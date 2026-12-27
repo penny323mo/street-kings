@@ -28,6 +28,7 @@ class Mind:
 	var sees := {}                      # opponent id -> [act, tick first seen]
 	var man := -1
 	var stays := false                  # leaves the board to the others for this shot (plan_shot: which one)
+	var told := -1                      # the call of the player (PlayerSim.called) he has already shaken his head at
 	var saw := 0                        # when he will have noticed a team-mate on his way up to the ring; 0 = there is none
 	var tip := false                    # this time he keeps the button down and touches the miss back in
 	var plan_shot := -1

@@ -2,6 +2,7 @@
 """The one deployment path (docs/20): packs ../builds/site as a prebuilt Vercel output and, only with --deploy, uploads it as a protected preview. Nothing runs by itself and no token is stored here.
 usage: tools/preview.py [--deploy] [--first]   --first: only while the project has no deployment, use the Production target that Vercel insists on (Owner's request of 2026-12-22, KI-19)"""
 import json, os, re, shutil, subprocess, sys, urllib.error, urllib.request
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import packs
 R = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); B = os.path.abspath(os.environ.get('SK_BUILDS', R + '/../builds')); S = B + '/site'; D = B + '/deploy'; SCOPE = 'penny323s-projects'; PROJECT = 'street-kings'
 OPEN = True      # the Owner chose no sign-in for this project on 2026-12-22; False brings back every check that a sign-in is needed
 V = os.environ.get('VERCEL') or shutil.which('vercel') or os.path.expanduser('~/.npm/_npx/69f9afb961c37556/node_modules/.bin/vercel')
@@ -9,7 +10,7 @@ def vc(*a): return subprocess.run([V, *a, '--scope', SCOPE], cwd=D, capture_outp
 v = json.load(open(S + '/version.json'))
 if '-dirty' in v['sha']: sys.exit('preview: this build came from uncommitted files; commit, then run tools/build.py web')
 shutil.rmtree(D, ignore_errors=True); out = D + '/.vercel/output'; os.makedirs(out + '/static/b'); os.makedirs(D + '/web')     # the CLI insists that the project's root directory, web/, exists
-for n in ('index.html', '404.html', 'version.json'): shutil.copy(f'{S}/{n}', out + '/static/')
+for n in ('index.html', '404.html', 'version.json') + packs.HOME: shutil.copy(f'{S}/{n}', out + '/static/')
 shutil.copytree(S + v['path'].rstrip('/'), out + '/static' + v['path'].rstrip('/'))
 heads = json.load(open(R + '/web/vercel.json'))['headers']
 json.dump({'version': 3, 'routes': [{'src': '^' + h['source'].replace('/(.*)/(.*)', '/([^/]*)/(.*)') + '$', 'headers': {x['key']: x['value'] for x in h['headers']}, 'continue': True} for h in heads] + [{'handle': 'filesystem'}, {'src': '/.*', 'dest': '/404.html', 'status': 404}]}, open(out + '/config.json', 'w'), indent=1)

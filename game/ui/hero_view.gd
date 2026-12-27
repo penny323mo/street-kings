@@ -7,6 +7,8 @@ var ball := MeshInstance3D.new()
 var rot := Basis.IDENTITY
 var face := 0.0
 var turn := 0
+var asked := false                          # somebody has touched him: he shows something now (CR-148)
+func show_off() -> void: asked = true
 var rig := Node3D.new()                     # camera and lights go round with him: the figure itself has to stay where the match has it
 func _init(sz := Vector2(420, 640)) -> void:
 	super(sz); var s := SphereMesh.new(); s.radius = Court.R; s.height = Court.R * 2.0; ball.mesh = s; var m := ShaderMaterial.new(); m.shader = preload("res://shaders/ball.gdshader"); ball.material_override = m; holder.add_child(ball)
@@ -23,7 +25,7 @@ func _play(i: String) -> void:
 	run.human_input = func(it: Intent) -> void:
 		var n := sim.tick % 210
 		if sim.bstate == MatchSim.B.HELD and n < 30: it.move = Vector2.from_angle(sim.tick * 0.02) * 0.3
-		if n == 120 and sim.bstate == MatchSim.B.DRIBBLE: it.skill = MOVES[turn % MOVES.size()]; turn += 1
+		if (n == 120 or asked) and sim.bstate == MatchSim.B.DRIBBLE and not sim.players[0].busy(): asked = false; it.skill = MOVES[turn % MOVES.size()]; turn += 1
 var left_over := 0.0
 func _process(dt: float) -> void:
 	if model == null or run == null: return

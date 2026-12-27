@@ -906,14 +906,14 @@
   "licence": "SIL OFL 1.1"
  },
  "icon.png": {
-  "size": 210815,
-  "sha256": "bfe6bb0ad84991269803bb5278a4474b663b8cce640d3ca8e53dbfbae535deea",
-  "source": "tools/pipeline/icon.py: own character, drawn wall and fence",
+  "size": 214734,
+  "sha256": "869c9105dba47e35a74d58665c5f1d379b5859f12f2774143b1867e75d12556e",
+  "source": "tools/pipeline/icon.py: own drawing, a basketball with a crown, sprayed paint and a fence",
   "licence": "own work"
  },
  "icon_web.png": {
-  "size": 10568,
-  "sha256": "603af8a6e7e13b0b6947c634a001aa4a7b483b7c4ccbcc5bf1aff625f0ca00c6",
+  "size": 9290,
+  "sha256": "6d307849d357003e49aa6c5419fa1f99790adacdc3dce78b76755bcc00959e74",
   "source": "tools/pipeline/icon.py: icon.png, smaller",
   "licence": "own work"
  },

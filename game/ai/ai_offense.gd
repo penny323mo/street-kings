@@ -37,6 +37,7 @@ static func _on_ball(m: MatchSim, p: PlayerSim) -> PlayerSim:
 static func _handler(ai: AIDirector, m: MatchSim, q: AIDirector.Mind, p: PlayerSim, it: Intent) -> void:
 	if _finish_plan(ai, m, q, p, it): return
 	var d := p.pos.length()
+	if _called(ai, m, q, p) and _finish_plan(ai, m, q, p, it): return
 	if not m.cleared:
 		var out := p.pos.normalized() if d > 0.5 else Vector2(0, 1)
 		out = (out + Vector2(0, 0.55)).normalized()
@@ -77,14 +78,39 @@ static func _handler(ai: AIDirector, m: MatchSim, q: AIDirector.Mind, p: PlayerS
 		_:
 			ai.steer(p, it, q.goal, false, 0.3); ai.avoid(m, p, it)
 
+const HEARS := 12                                    # ticks: a shout from somebody he plays with, at any level; nobody reacts faster than 200 ms
+## The player, when he calls for the ball and the man who has it has had the time to hear it (CR-146).
+static func _crier(m: MatchSim, q: AIDirector.Mind, p: PlayerSim) -> PlayerSim:
+	if m.human_id < 0 or m.human_id == p.id: return null
+	var me := m.players[m.human_id]
+	return me if me.team == p.team and me.calling > 0 and m.tick - me.called >= HEARS else null
+
+const GETS_THERE := 0.65                             # a ball that arrives that often is thrown when the player asks for it; after a "no" the way has to be clearly better, or he would say no and throw it in one breath
+## He throws it if it can get there, flat or high. If not he shakes his head, once for each call, and goes where there is a way (docs/01 §5). True: he passes now.
+static func _called(ai: AIDirector, m: MatchSim, q: AIDirector.Mind, p: PlayerSim) -> bool:
+	var me := _crier(m, q, p)
+	if me == null or p.busy() or left(m, q) < 1.2: return false
+	var d := p.pos.length(); var flat := ai.pass_safety(m, p, me); var lob := ai.pass_safety(m, p, me, 1) - 0.05; var kind := int(lob > flat + 0.08)
+	if d < 4.5 and m.cleared:                        # nearly there himself, with nobody left to stop him or a clearly better shot than mine
+		if q.plan.k == "drive": var l := _lane(ai, m, p, q.plan.side); if l.beat > 0.85 and l.help < 0.25: return false
+		var at := AIDirector.catch_point(p, me, kind); var wait := AIDirector.WINDUP + AIDirector.flight(p.pos.distance_to(at), kind)
+		if d < 3.2 and ai.shot_value(m, q, p, p.pos, AIDirector.guarded_in(m, p, p.pos)) > ai.shot_value(m, ai.minds[me.id], me, at, AIDirector.guarded_in(m, me, at, wait), true, wait) + 0.10: return false
+	if maxf(flat, lob) > GETS_THERE + (0.12 if q.told == me.called else 0.0): q.plan = {"k": "pass", "to": me.id, "kind": kind, "t0": m.tick}; return true
+	if q.told != me.called: q.told = me.called; p.refuses = 40; m.emit("NO_LANE", p.id)
+	if q.plan.k == "hold":                           # a step to the side the man in the way is not on
+		var u := (me.pos - p.pos).normalized(); var side := Vector2(-u.y, u.x); var near := 9.0; var on := 0.0
+		for o in m.opp_team(p.team):
+			var r := o.pos - p.pos; var off := absf(r.dot(side))
+			if r.dot(u) > 0.2 and r.dot(u) < p.pos.distance_to(me.pos) and off < near: near = off; on = r.dot(side)
+		q.goal = Court.clamp_in(p.pos + side * (-1.6 if on > 0.0 else 1.6), 0.6)
+	return false
+
 ## Ahead, and the match is over before the shot clock is: nobody can make him shoot. He stays outside, goes where there is room, and gives the ball on when somebody comes too near (CR-084).
 static func _keep(ai: AIDirector, m: MatchSim, q: AIDirector.Mind, p: PlayerSim, it: Intent) -> void:
 	var room := ai.open_dist(m, p)
 	if p.pos.length() < 2.2 and room > 1.8 and not p.busy(): _shoot_plan(ai, m, q); return          # nobody there at all: two more points
 	if m.tick >= q.next or q.plan.k != "keep":
 		q.next = m.tick + int(q.L.think); q.plan = {"k": "keep"}; var best := -1e9
-		if m.human_id >= 0 and m.human_id != p.id and not p.busy():          # the player calls for the ball: he gets it, if it can get there
-			var me := m.players[m.human_id]; if me.team == p.team and me.calling > 0 and ai.pass_safety(m, p, me) > 0.6: q.plan = {"k": "pass", "to": me.id, "kind": 0, "t0": m.tick}; return
 		if room < (1.7 if m.bstate == B.DRIBBLE else 2.4) and not p.busy():
 			var to := -1; var good := 0.85
 			for t in m.mates(p): var safe := ai.pass_safety(m, p, t); if safe > good and ai.open_dist(m, t) > room + 0.6: good = safe; to = t.id
@@ -126,7 +152,7 @@ static func _finish_plan(ai: AIDirector, m: MatchSim, q: AIDirector.Mind, p: Pla
 			it.skill = q.plan.skill if p.act == Act.NONE and m.tick == q.plan.t0 else 0
 			it.move = q.plan.dir; it.sprint = true
 			if m.tick - q.plan.t0 > 4 and (not p.busy() or q.plan.left > 0 and Moves.move_done(p, 1.0)):
-				if q.plan.left > 0 and p.stamina > 30.0 and left(m, q) > 4.0 and (ai.deep < 0 or m.tick - ai.deep < 42): var n: int = q.plan.left - 1; _dribble_move(ai, m, q, p); q.plan.t0 = m.tick; q.plan.left = n; it.skill = q.plan.skill; it.move = q.plan.dir; return true
+				if q.plan.left > 0 and _crier(m, q, p) == null and p.stamina > 30.0 and left(m, q) > 4.0 and (ai.deep < 0 or m.tick - ai.deep < 42): var n: int = q.plan.left - 1; _dribble_move(ai, m, q, p); q.plan.t0 = m.tick; q.plan.left = n; it.skill = q.plan.skill; it.move = q.plan.dir; return true
 				q.plan = {"k": "hold"}; q.next = m.tick; return false
 			return true
 		"pump":

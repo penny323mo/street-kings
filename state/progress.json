@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-27 17:58 UTC+8",
+ "updated": "2026-12-27 20:28 UTC+8",
  "phase": 7,
  "first_commit": "2026-12-22T07:13:01+08:00",
  "requirements": {
@@ -17,11 +17,11 @@
  "built_awaiting_people_or_device": 24,
  "partly_met": 22,
  "open": 1,
- "task": "alpha.39 已上線（球未到手可以按投籃、足球小了一點）",
- "next": "fb/arts：足球的金色按鈕和電腦使用技能",
+ "task": "alpha.43 已上線（主畫面 logo）",
+ "next": "fb/arts：改頭上的字的位置令 fb_words 通過，然後合併足球的金色按鈕、電腦使用技能和兩個修正",
  "blockers": "iPhone 真機；Xcode；真人測試",
- "reported": "2026-12-27 17:58",
- "next_report": "2026-12-27 18:28",
- "build": "v1.1.0-alpha.39",
- "commit": "7df9614"
+ "reported": "2026-12-27 20:28",
+ "next_report": "2026-12-27 20:58",
+ "build": "v1.1.0-alpha.43",
+ "commit": "fd97caa"
 }

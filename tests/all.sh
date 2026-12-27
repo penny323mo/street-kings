@@ -94,6 +94,10 @@ part worldtxt "$G" --headless --path game -s ../tests/world_text.gd
 part arms "$G" --headless --path game -s ../tests/arms.gd
 part ball_body "$G" --headless --path game -s ../tests/ball_body.gd
 part early "$G" --headless --path game -s ../tests/early.gd
+part calls "$G" --headless --path game -s ../tests/calls.gd
+part hero_pad "$G" --headless --path game -s ../tests/hero_pad.gd
+part plates "$G" --headless --path game --fixed-fps 60 -s ../tests/plates.gd
+part gold "$G" --headless --path game -s ../tests/gold.gd
 part hands_feet "$G" --headless --path game -s ../tests/hands_feet.gd
 part dribble_hand "$G" --headless --path game -s ../tests/dribble_hand.gd
 part bbhalf "$G" --headless --path game -s ../tests/bb_half.gd
@@ -141,6 +145,7 @@ wait
 # measures how smoothly the bar moves: on its own, or it measures the other tests
 [ -d "$SITE/b" ] && part loader node tests/loader.mjs
 [ -d "$SITE/b" ] && part packs python3 tests/packs.py
+[ -d "$SITE/b" ] && part home_icon python3 tests/home_icon.py
 wait
 if [ "$1" = "--long" ]; then
   part mutants python3 tests/mutants.py; wait; part accept_big python3 tests/accept.py; wait; part ladder python3 tests/ai_ladder.py matches=1600; wait; part ladder11 python3 tests/ai_ladder.py matches=1600 near target=11; wait; part acceptai python3 tests/accept_ai.py matches=1400; wait; part balance python3 tests/balance.py matches=350; wait

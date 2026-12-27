@@ -40,11 +40,12 @@ def web(info):
     for n, x in packs.split(whole).items(): open(f'{tmp}/{n}.pck', 'wb').write(x)
     told = f'"index.pck":{len(whole)}'; assert h.count(told) == 1; h = h.replace(told, f'"index.pck":{os.path.getsize(tmp + "/index.pck")}')
     for n in ('cover_dunk.webp', 'cover_shot.webp'): shutil.copy(f'{R}/web/{n}', f'{tmp}/{n}')          # CR-087 FS-02: the figures of the loading page
+    for n, i in (('apple-touch-icon', 180), ('icon', 48)): shutil.copy(f'{R}/web/icon-{i}.png', f'{tmp}/index.{n}.png')          # CR-151: the engine blows up its 128 px one, which is not sharp on a home screen
     open(tmp + '/index.html', 'w', encoding='utf8').write(h.replace('__VERSION__', VERSION)); parts(tmp); files, dg = digest(tmp); site = B + '/site'; dst = f'{site}/b/{dg[:16]}'
     json.dump(dict(files=files, artifact_digest=dg), open(tmp + '/manifest.json', 'w')); 
     if not os.path.isdir(dst): shutil.copytree(tmp, dst)
     assert digest(dst)[1] == dg, 'copy differs'
-    for n in ('index.html', '404.html', 'vercel.json'): shutil.copy(f'{R}/web/{n}', f'{site}/{n}')
+    for n in ('index.html', '404.html', 'vercel.json') + packs.HOME: shutil.copy(f'{R}/web/{n}', f'{site}/{n}')
     keep = sorted(os.listdir(site + '/b'), key=lambda n: os.path.getmtime(f'{site}/b/{n}'))
     for n in keep[:-3]: shutil.rmtree(f'{site}/b/{n}')                    # old builds of this output folder only
     json.dump(dict(info, build_uid=str(uuid.uuid4()), built_at=datetime.datetime.now(datetime.timezone.utc).isoformat(timespec='seconds'), artifact_digest=dg, path=f'/b/{dg[:16]}/'), open(site + '/version.json', 'w'), indent=1); print('web', dg[:16], sum(x['size'] for x in files) // 10 ** 6, 'MB raw')

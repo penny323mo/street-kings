@@ -34,7 +34,9 @@ static func control(m: MatchSim, p: PlayerSim) -> void:
 		elif skill: r = {"k": "skill", "act": SKILL_ACT.get(skill, -1)}
 		if shoot_down and pass_down or skill and (shoot_down or pass_down): reject(m, p, "SAME_TICK")      # one button at a time: SHOOT, PASS, SKILL
 	elif attacking:
-		if pass_down: p.calling = 70; m.emit("CALL", p.id)
+		if pass_down:
+			if p.calling <= 0: p.called = m.tick
+			p.calling = 70; m.emit("CALL", p.id)
 	else:
 		if shoot_down: r = {"k": "jump"}
 		elif pass_down and m.free: m.fetch = true; m.emit("FETCH", p.id)
@@ -104,8 +106,9 @@ static func _begin(m: MatchSim, p: PlayerSim, r: Dictionary) -> void:
 			var a: int = r.act; var spot := a < 0; var n: int = 0 if r.get("then", false) else p.chain if m.tick - p.chain_at <= CHAIN_GAP and p.chain < 4 else 0; var sig := n >= 2
 			if sig: a = p.signature()[n - 2]; spot = false       # third and fourth move of a chain: the character's own (CR-021)
 			elif spot: a = Act.LEGS if n == 1 and p.chain_last != Act.LEGS else Act.CROSS
-			var art := Arts.asked(m, p, ["space"] if r.get("then", false) else ["bully", "first"], r.get("wish", "")); if art == "bully": a = Act.POST; spot = false; sig = false
-			p.start(a, {"wait": true, "k": r.k, "at": m.tick, "new": true, "stick": p.intent.move, "place": spot, "sig": sig, "then": r.get("then", false)}); if art != "": p.info["art"] = art
+			var art := Arts.asked(m, p, ["space"] if r.get("then", false) else ["bully", "first"], r.get("wish", "")); var alone: bool = art == "first" and p.intent.move.length() <= 0.35; if art == "bully": a = Act.POST; spot = false; sig = false
+			if alone: spot = false          # the thumb has left the stick: the step goes for the ring, not on the spot (CR-150)
+			p.start(a, {"wait": true, "k": r.k, "at": m.tick, "new": true, "stick": p.intent.move, "place": spot, "sig": sig, "then": r.get("then", false)}); if art != "": p.info["art"] = art; p.info["alone"] = alone
 		"jump":
 			if has: reject(m, p, "HAS_BALL"); return
 			var loose: bool = m.owner < 0 and m.bstate in [B.REBOUND, B.LOOSE] or m.bstate == B.SHOT and m.free_age > 20
@@ -114,7 +117,8 @@ static func _begin(m: MatchSim, p: PlayerSim, r: Dictionary) -> void:
 			if not loose: _fooled(m, p)
 		"steal":
 			if has: reject(m, p, "HAS_BALL"); return
-			p.start(Act.STEAL, {"wish": r.get("wish", "")}); m.emit("STARTED", p.id, {"what": r.k})
+			var grab: bool = m.owner >= 0 and Arts.asked(m, p, ["pick"], r.get("wish", "")) != ""; p.start(Act.STEAL); m.emit("STARTED", p.id, {"what": r.k})
+			if grab: p.info["art"] = "pick"; Arts.use(m, p, "pick", m.owner)          # the button said so: it counts from here, whether the hand gets there or not (CR-150)
 
 ## A team-mate who is on his way up to the ring with nobody there in time, or -1: PASS means a high one for him to finish.
 static func oop_man(m: MatchSim, p: PlayerSim) -> int:
@@ -268,7 +272,8 @@ static func sprinting(m: MatchSim, p: PlayerSim) -> bool: return p.intent.sprint
 
 ## What SHOOT would do right now: "shot", "layup" or "dunk". The button on the screen shows the same answer.
 ## ahead: seconds of running the ball still needs to come back to the hand.
-static func finish_kind(m: MatchSim, p: PlayerSim, ahead := 0.0) -> String:
+static func finish_kind(m: MatchSim, p: PlayerSim, ahead := 0.0) -> String: var k := _kind(m, p, ahead); return "layup" if k == "shot" and Arts.goes(m, p) else k
+static func _kind(m: MatchSim, p: PlayerSim, ahead: float) -> String:
 	var at := p.pos + p.vel * ahead; if at.dot(p.pos) <= 0.0 or at.length() < 0.8: at = p.pos
 	var to := -at; var d := to.length(); var u := to.normalized()
 	var drive := p.vel.dot(u); var push := p.intent.move.dot(u); var pushing := push > 0.35
@@ -508,8 +513,8 @@ static func _dribble_move(m: MatchSim, p: PlayerSim) -> void:
 	var f0: float = p.info.f0; var fw := Court.dir(f0); var rt := Vector2(-fw.y, fw.x)
 	var side: float = p.info.side
 	var active: bool = p.t > tm[0] and p.t <= tm[0] + tm[1]
-	var want := p.intent.move * p.top_speed(true); var look := f0; var push := p.acc
-	var lift := clampf(p.intent.move.dot(fw), 0.0, 1.0)
+	var stick := p.intent.move if not p.info.get("alone", false) or p.intent.move.length() > 0.35 else -p.pos.normalized(); var want := stick * p.top_speed(true); var look := f0; var push := p.acc
+	var lift := clampf(stick.dot(fw), 0.0, 1.0)
 	if p.t == tm[0] + 1: _punish(m, p, fw, rt * side)
 	if active and p.info.get("place", false): push = 13.0; want = rt * side * 1.2 + p.intent.move * 1.4; look = Court.yaw(-p.pos)
 	elif active:
@@ -601,13 +606,13 @@ const FALL_BIG := 0.075; const FALL_EVEN := 0.01          # a man on the floor i
 
 static func _steal(m: MatchSim, p: PlayerSim) -> void:
 	var tm: Array = PlayerSim.TIMING[Act.STEAL]
-	p.motor(p.intent.move * p.vmax * 0.5, Court.yaw(Court.flat(m.ball.pos) - p.pos))
+	var art := Arts.doing(p, "pick"); var way := Court.flat(m.ball.pos) - p.pos; p.motor(way.limit_length(1.0) * p.vmax * 0.6 if art and way.length() > 0.45 else p.intent.move * p.vmax * 0.5, Court.yaw(way))
 	if p.t <= tm[0] or p.t > tm[0] + tm[1] or p.info.has("tried") or m.owner < 0: return
 	var o := m.players[m.owner]
 	if o.team == p.team or o.y > 0.25: return
 	var near := p.hand(false).distance_to(m.ball.pos)
 	var skill: float = (p.data.steal - 60) / 40.0
-	if near > 0.62 + 0.12 * skill: return
+	if near > 0.62 + 0.12 * skill + (0.20 if art else 0.0): return
 	p.info["tried"] = true
 	var chance := 0.10
 	if m.bstate == B.DRIBBLE: chance = 0.49 if m.db.air else 0.20
@@ -616,7 +621,7 @@ static func _steal(m: MatchSim, p: PlayerSim) -> void:
 	var behind := to_me.dot(o.fwd()) < -0.2
 	var ball_side := (Court.flat(m.ball.pos) - o.pos).dot(to_me)
 	if ball_side < 0.05: chance *= 0.35                    # the body shields the ball
-	var art := Arts.asked(m, p, ["pick"], p.info.get("wish", "")) != ""; if art: Arts.use(m, p, "pick", o.id); chance += 0.18
+	if art: chance += 0.18
 	if m.rng.randf() < clampf(chance, 0.03, 0.75):
 		m.stats[p.id].stl += 1; m.stats[o.id].tov += 1; Ult.gain(m, p, 22.0); Hype.lost(m, o.team); Hype.add(m, p, "steal"); Hype.stop(m, p)
 		m.emit("STEAL", p.id, {"on": o.id})
