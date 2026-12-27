@@ -251,6 +251,7 @@ func _screens() -> void:
 				for m in [1, 2, 3]: SaveGame.data.last.mode = m; SaveGame.data.last.me = "imani" if m < 3 else "lok"; SaveGame.data.last.mates = [[], ["mika"], ["mika", "rocco"]][m - 1]; SaveGame.data.last.court = "harbor" if full else "macau"; SaveGame.data.last.def = 2; SaveGame.data.settings.level = 2; SaveGame.data.last.std = true; await open("setup", null, "setup %d%s" % [m, at])
 				for k in 12: SaveGame.data.mine = {"made": true, "body": Roster.LIST[k % 6].id, "style": k % 5, "traits": [["deep", "mid", "rim", "glue"], ["eyes", "lock", "thief", "tower"], ["glass", "bolt"]][k % 3], "kit": k % 7, "name": k}; await open("mine", null, "mine %d%s" % [k, at])
 				for x: Array in [["quick", 1, true], ["quick", 2, false], ["career", 3, true], ["htc", 3, true], ["htc", 3, false], ["world", 3, true], ["world", 3, false]]: await open("results", result(x[0], x[1], x[2]), "results %s%s" % [x, at])
+				for k in [1, 3]: main.open_photo(result("quick", k, true)); await frames(2); await check("photo %d%s" % [k, at], main.screens); main.screens.back(); await frames(2)
 				for i in 7: var fr := findings(); await open("tape", {"tape": [fr[i], fr[(i + 1) % 7], fr[(i + 2) % 7]], "cfg": {}, "rec": null}, "breakdown %d%s" % [i, at])
 				for k in 7: await open("card", {"streak": k + 1, "me": "me", "mates": ["mika", "rocco"], "cards": cards.slice(0, k), "seed": k}, "card %d%s" % [k, at])
 				await open("card", {"streak": 88, "me": "lok", "mates": ["mika", "rocco"], "cards": cards, "seed": 1}, "last card" + at)

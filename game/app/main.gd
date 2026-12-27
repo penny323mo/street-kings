@@ -281,7 +281,7 @@ func close_photo(r: Dictionary) -> void:
 	var v: Node3D = fb.view if fb else view
 	if v != null:
 		studio.queue_free(); studio = null; v.set_process(true); v.cam.current = true
-		for n: Node3D in aside: n.visible = true
+		for n: Variant in aside: if is_instance_valid(n): n.visible = true          # a spark may be gone by now
 	else: _demo()
 	aside = []; screens.go("fb_results" if r.cfg.get("sport", "") == "football" else "results", r)
 func to_menu() -> void:
