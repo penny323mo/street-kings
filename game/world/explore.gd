@@ -161,7 +161,8 @@ static func _one(id: String, m: Mesh) -> Mesh:
 	for k in Mesh.ARRAY_MAX: if not k in [Mesh.ARRAY_VERTEX, Mesh.ARRAY_NORMAL, Mesh.ARRAY_BONES, Mesh.ARRAY_WEIGHTS, Mesh.ARRAY_INDEX]: out[k] = null
 	var one := ArrayMesh.new(); one.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, out, [], {}, how); _shades[id] = one; return one
 func _crew_step(dt: float) -> void:
-	thin.step(view.cam.position, view.chars[0].position); peep.step(dt, view.cam, view.chars[0].position, view.talk_yaw != INF or view.beside != INF)
+	if not photo.shooting: thin.step(view.cam.position, view.chars[0].position)
+	peep.step(dt, view.cam, view.chars[0].position, view.talk_yaw != INF or view.beside != INF or photo.on)          # no hole on a photo: its camera stands where he can be seen
 	for g: Dictionary in gangs + kings: _gang_step(g, dt)
 	var plain: bool = AutoQuality.rung < 3 or gangs.any(func(g: Dictionary) -> bool: return g.fine); stage.simple(plain or me().pos.y > 24.0); scene.lod.step(view.cam.position, plain); if scene.blocks != null: scene.blocks.step(view.cam.position)
 	var off := view.cam.position.distance_to(view.hoop.global_position); var casts := off < 13.0          # with somebody close by the crowd at the court is the plain one

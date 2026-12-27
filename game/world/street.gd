@@ -112,9 +112,9 @@ func room(p: Vector3, most: float) -> float:
 	for q: Array in rnd: if q[2] > 0.14: var l := maxf(Vector2(p.x - q[0], p.z - q[1]).length() - q[2], 0.0); if l < d: d = minf(d, Vector2(l, maxf(p.y - q[3], 0.0)).length())
 	return d
 ## How far one can see from a towards b, 0..1, before a wall is nearer than r. Only walls count: a post between him and the camera passes by, a camera that jumps for it is worse.
-func sight(a: Vector3, b: Vector3, r: float) -> float:
+func sight(a: Vector3, b: Vector3, r: float, among: Array = walls) -> float:
 	var best := 1.0; var d := b - a; var x0 := minf(a.x, b.x) - r; var x1 := maxf(a.x, b.x) + r; var z0 := minf(a.z, b.z) - r; var z1 := maxf(a.z, b.z) + r
-	for q: Array in walls:
+	for q: Array in among:
 		if q[0] > x1 or q[2] < x0 or q[1] > z1 or q[3] < z0: continue
 		var t0 := 0.0; var t1 := best; var hit := true; var gap := maxf(Vector2(maxf(maxf(q[0] - a.x, a.x - q[2]), 0.0), maxf(maxf(q[1] - a.z, a.z - q[3]), 0.0)).length(), maxf(q[4] - a.y, a.y - q[5])); var w := r if gap <= 0.0 else minf(r, gap - 0.004)          # an eye that push() keeps off a corner by r is nearer than r to both walls: it still stands outside
 		for k in 3:
