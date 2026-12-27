@@ -3,6 +3,7 @@ extends ClutchScreens
 ## The first page (CR-087): the player's own character in the middle, both sports one press away, what comes next, and one big button that starts a match.
 ## FbScreens puts the football half in: the same page with other modes.
 var centre := 0.0                          # where the character stands
+var slide := 0                              # the side the next one comes from
 const SPORT := {"basketball": Kit.ORANGE, "football": Kit.TEAL}
 
 func fb_on() -> bool: return false
@@ -20,6 +21,9 @@ func _lobby() -> void:
 	var a := area(); var x := a.position.x + 8; var y := a.position.y; var L: Dictionary = SaveGame.data.last; var rw := clampf(a.size.x * 0.278, 330.0, 400.0); var rx := a.end.x - rw; var fb := sport() == "football"
 	centre = (x + 348.0 + rx) / 2.0; Faces.ahead(people().map(func(c: Dictionary) -> String: return c.id))
 	var hw := minf(rx - x - 348.0 + 60.0, 520.0); char_view = _hero(Vector2(hw, size.y)); add(char_view, Vector2(centre - hw / 2.0, 0)); char_view.size = Vector2(hw, size.y); char_view.show_char(L.me)
+	var ppl := people().map(func(c: Dictionary) -> String: return c.id); var at := maxi(ppl.find(L.me), 0); var pick := func(side: int) -> void: L.me = ppl[posmod(at + side, ppl.size())]; slide = side; go(current)
+	var pad := HeroPad.over(char_view, false, Rect2(x + 348.0, 0, rx - x - 348.0, size.y), slide); slide = 0; add(pad, pad.position)          # below everything else on the page (CR-148)
+	pad.swiped.connect(func(side: int) -> void: main.sound.play("ui_ok", 0.4); pick.call(side)); pad.tapped.connect((char_view as HeroView).show_off)
 	var tabs := _sports()
 	for i in tabs.size(): var t: Array = tabs[i]; var b := _icon(t[0], t[1], Vector2(x + i * 238, y), t[2], Vector2(232, 58), "", "", SPORT[t[3]] if t[3] == sport() else Kit.INK); b.fsize = 23; b.on = t[3] == sport()
 	y += 74
@@ -28,8 +32,8 @@ func _lobby() -> void:
 	for i in small.size(): var s: Array = small[i]; var b := _icon(s[0], s[1], Vector2(x + (i % per) * sw, y + (i / per) * 66), s[2], Vector2(sw - 2.0, 60)); b.fsize = 18
 	var v := version(); lab(v, Vector2(x + 4, a.end.y - 21), Kit.fit(v, 15, 330.0, Kit.body), Kit.GREY)
 	# who it is, and the way to the others
-	var ppl := people().map(func(c: Dictionary) -> String: return c.id); var at := maxi(ppl.find(L.me), 0); var ny := a.end.y - 66.0
-	for side: int in [-1, 1]: var b := btn("◀" if side < 0 else "▶", Vector2(centre + side * 158.0 - 29.0, ny), func() -> void: L.me = ppl[posmod(at + side, ppl.size())]; go(current), Vector2(58, 58)); b.fsize = 24
+	var ny := a.end.y - 66.0
+	for side: int in [-1, 1]: var b := btn("◀" if side < 0 else "▶", Vector2(centre + side * 158.0 - 29.0, ny), pick.bind(side), Vector2(58, 58)); b.fsize = 24
 	var d := Roster.by_id(L.me); var plate := Control.new(); plate.mouse_filter = MOUSE_FILTER_IGNORE; add(plate, Vector2(centre - 122.0, ny)); plate.draw.connect(func() -> void:
 		Kit.panel(plate, Rect2(0, 0, 244, 58), Color(Kit.INK, 0.9)); Kit.text(plate, Roster.title(L.me), Vector2(122, 21), 25, Kit.GOLD, null, 1, 0, Kit.INK, 210); Kit.text(plate, _good_at(d.id), Vector2(122, 44), 16, Kit.MIST, Kit.body, 1, 0, Kit.INK, 214))
 	# what comes next, and the match
