@@ -113,6 +113,7 @@ func _process(dt: float) -> void:
 	pops = pops.filter(func(p: Dictionary) -> bool: return p.t < p.d)
 	for t in tags: t.t += dt
 	tags = tags.filter(func(t: Dictionary) -> bool: return t.t < t.d)
+	dial_t += dt
 	for i in 2: bump[i] = maxf(0.0, bump[i] - dt * 2.0)
 	if not cut.is_empty(): cut.t += dt; if cut.t >= cut.d: cut = {}
 	_stuck(dt)
@@ -166,9 +167,10 @@ func _score() -> void:
 		if tip != "" and tip_t < 12.0:
 			var a := clampf(tip_t * 4.0, 0.0, 1.0) * clampf((12.0 - tip_t) * 2.0, 0.0, 1.0); var q := corner_box(tip); var w := q.size.x
 			Kit.panel(self, q, Color(Kit.INK, 0.86 * a), 0.18); Kit.text(self, tip, q.get_center(), 20, Color(Kit.MIST, a), null, 1, 0, Kit.INK, w - 40.0)
-	lesson = Rect2(); if training or view != null and view.close_t < view.CLOSE_LEN and view.close_k != "warm": return          # the small picture of the basket stands there: a word over it is read by nobody
+	lesson = Rect2(); if training: return
 	var mine := m.players[0]
-	if UltNow.on(m, mine):          # his signature move runs: what to do with it, and how long it lasts
+	if view != null and view.close_t < view.CLOSE_LEN and view.close_k != "warm": pass          # the small picture of the basket stands there: advice over it is read by nobody. The points stay (CR-164)
+	elif UltNow.on(m, mine):          # his signature move runs: what to do with it, and how long it lasts
 		var k0 := UltNow.what(m, mine); var say := UltNow.words(k0, device); var from := Kit.safe(self).position.x + 8.0; lesson = Rect2(from, y + 60, minf(Tips.wide(say), c - 40.0 - from), 48); UltNow.plate(self, lesson, say, k0, mine.ult / float(Ult.TICKS[Ult.kind(mine)]))
 	elif UltNow.foe(m, mine) != null:          # an opponent's: how one defends against it
 		var o := UltNow.foe(m, mine); var k0 := UltNow.what(m, o); var say := Tx.s("foe." + k0, [Roster.title(o.data.id)]); var from := Kit.safe(self).position.x + 8.0; lesson = Rect2(from, y + 60, minf(Tips.wide(say), c - 40.0 - from), 48); UltNow.plate(self, lesson, say, k0, o.ult / float(Ult.TICKS[Ult.kind(o)]), false, true)
@@ -190,9 +192,22 @@ func _score() -> void:
 	Kit.text(self, Tx.s("hud.overtime") if m.overtime else clock_text(m.clock), k.get_center() + Vector2(0, -7), (int(36 + 8 * beat) if rush else 32) if not m.overtime else 24, on, Kit.num if not m.overtime else Kit.bold)
 	Kit.text(self, Tx.s("rule." + ("ot." + m.over_kind)) if m.overtime else Tx.s("first_to", [m.target]) if m.target > 0 else Tx.s("hud.timed"), k.get_center() + Vector2(0, 18), 12, Color(on, 0.7))
 	if m.house != "": var hc := Rect2(c + 164, y + 54, 104, 24); Kit.panel(self, hc, Kit.GOLD, 0.25); Kit.text(self, Tx.s("house." + m.house), hc.get_center(), 16, Kit.INK, null, 1, 0, Kit.INK, 96.0)
-	if m.use_shot_clock and m.phase == MatchSim.Phase.LIVE:
-		var sc := m.shot_clock; var hot := sc <= 4.0; var q := Rect2(c + 276, y, 56, 50); Kit.panel(self, q, Kit.RED if hot else Color(Kit.INK, 0.85), 0.25)
-		Kit.text(self, str(ceili(sc)), q.get_center(), 30 if not hot else 36, Color.WHITE, Kit.num)
+	dial = {}; if m.use_shot_clock and m.phase == MatchSim.Phase.LIVE: _dial(m, y)
+
+## How long those who attack may still take: a dial in their colour at their end of the board. A bare number beside the name of the opponents was read as points (CR-163).
+const DIAL := 27.0
+const LATE := 4.0                            # s: from here on it is red
+var dial := {}                               # what was drawn: {at, side, hot, part}
+var dial_side := -1
+var dial_t := 0.0                            # s since it went over to the other end
+static func dial_at(wide: float, y: float, team: int) -> Vector2: return Vector2(wide * 0.5 + (-304.0 if team == 0 else 304.0), y + 25.0)
+func _dial(m: MatchSim, y: float) -> void:
+	var sc := m.shot_clock; var hot := sc <= LATE; var part := clampf(sc / maxf(m.shot_len, 0.1), 0.0, 1.0)
+	if m.offense != dial_side: dial_side = m.offense; dial_t = 0.0
+	var at := dial_at(size.x, y, dial_side); var r := DIAL * (1.0 + 0.22 * exp(-dial_t * 9.0) * (1.0 - calm())); dial = {"at": at, "side": dial_side, "hot": hot, "part": part}
+	Ink.disc(self, at, r, Kit.RED if hot else Color(Kit.INK, 0.95)); Ink.ring(self, at, r - 4.0, 4.5, Color(1, 1, 1, 0.18))
+	if part > 0.0: Ink.ring(self, at, r - 4.0, 4.5, Color.WHITE if hot else Kit.TEAM[dial_side], -PI * 0.5, -PI * 0.5 + TAU * part)
+	Kit.text(self, str(ceili(sc)), at + Vector2(0, 1), 30 if hot else 26, Color.WHITE, Kit.num)
 
 ## A shooting contest: what is left of the time, my points, the points to beat, and what became of every ball (CR-066).
 func _contest(m: MatchSim, c: float, y: float) -> void:

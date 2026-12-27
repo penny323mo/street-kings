@@ -38,6 +38,7 @@ part fbdrill   "$G" --headless --path game -s ../tests/fb_drill.gd
 part abilities "$G" --headless --path game -s ../tests/abilities.gd
 part streetpad "$G" --headless --path game -s ../tests/street_pad.gd
 part settings  "$G" --headless --path game -s ../tests/settings.gd
+part dial "$G" --headless --path game -s ../tests/dial.gd
 part clipplate "$G" --headless --path game -s ../tests/clip_plate.gd
 part whodidit "$G" --headless --path game -s ../tests/who_did_it.gd
 part fxbig "$G" --headless --path game -s ../tests/fx_big.gd
