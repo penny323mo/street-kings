@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-27 22:46 UTC+8",
+ "updated": "2026-12-27 23:22 UTC+8",
  "phase": 7,
  "first_commit": "2026-12-22T07:13:01+08:00",
  "requirements": {
@@ -17,11 +17,11 @@
  "built_awaiting_people_or_device": 24,
  "partly_met": 22,
  "open": 1,
- "task": "alpha.47 已上線（皇冠跟着人走、提示不說錯）",
+ "task": "alpha.48 已上線（評語和教學的字不擋籃板和按鈕）",
  "next": "繼續試玩和看畫面，揀下一個要改善的細節",
  "blockers": "iPhone 真機；Xcode；真人測試",
- "reported": "2026-12-27 22:46",
- "next_report": "2026-12-27 23:16",
- "build": "v1.1.0-alpha.47",
- "commit": "1f6e8c7"
+ "reported": "2026-12-27 23:22",
+ "next_report": "2026-12-27 23:52",
+ "build": "v1.1.0-alpha.48",
+ "commit": "3b997b7"
 }

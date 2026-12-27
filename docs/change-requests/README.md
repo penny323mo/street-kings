@@ -166,7 +166,7 @@ R1 原文保存在 commit `736e7ed`。以下同樣全部 **PROPOSED**。
 | CR-153 | [足球叫波，一定有回應](CR-153-FOOTBALL-HEARS-A-CALL.md)（狀態：已上線，1.1.0-alpha.46） | 足球隊友、頭上的字、動作 | 禁止冒險傳波：量度後多數傳得到 | 無 | `tests/fb_call.gd`（K4 至 K6） |
 | CR-154 | [皇冠跟着人走](CR-154-THE-CROWN-GOES-WITH-HIM.md)（狀態：已上線，1.1.0-alpha.47） | 兩種運動的特效 | 噴漆、光柱、頭像小窗；玩法 | 無 | `tests/fx_big.gd`（E9） |
 | CR-155 | [提示要是真的](CR-155-A-HINT-THAT-IS-TRUE.md)（狀態：已上線，1.1.0-alpha.47） | 兩種運動的教學提示 | 字句、次數、先後 | 無 | `tests/bb_tips.gd`、`tests/fb_tips.gd` |
-| CR-156 | [投籃評語一直看得見](CR-156-THE-WORD-STAYS-IN-SIGHT.md)（狀態：進行中） | 籃球比賽畫面 | 字句、大小、時間；力度條 | 無 | `tests/shot_words.gd`（W5） |
-| CR-157 | [教學的字不擋籃板](CR-157-THE-COACH-DOES-NOT-HIDE-THE-BASKET.md)（狀態：進行中） | 籃球教學、自由練習 | 字句、步驟；比賽中的提示 | 無 | `tests/shot_words.gd`（W6）、`tests/app_defects.gd` |
+| CR-156 | [投籃評語一直看得見](CR-156-THE-WORD-STAYS-IN-SIGHT.md)（狀態：已上線，1.1.0-alpha.48） | 籃球比賽畫面 | 字句、大小、時間；力度條 | 無 | `tests/shot_words.gd`（W5） |
+| CR-157 | [教學的字不擋籃板](CR-157-THE-COACH-DOES-NOT-HIDE-THE-BASKET.md)（狀態：已上線，1.1.0-alpha.48） | 籃球教學、自由練習 | 字句、步驟；比賽中的提示 | 無 | `tests/shot_words.gd`（W6）、`tests/app_defects.gd` |
 | CR-158 | [地上的噴漆淡走時不變成污漬](CR-158-PAINT-GOES-CLEAN.md)（狀態：進行中） | 兩種運動的特效 shader | 所有特效一齊改：光柱和光暈會突然亮很多 | 無 | `tests/paint_look.gd`（要開視窗） |
 | CR-159 | [對手的好球不用金色](CR-159-GOLD-IS-OURS.md)（狀態：進行中） | 籃球比賽畫面的大字和小字 | 字句、大小、時間；哨子、加時等不屬於任何一隊的字仍是金色 | 無 | `tests/who_did_it.gd`（C3） |
