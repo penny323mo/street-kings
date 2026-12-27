@@ -9,7 +9,10 @@ def nz(d): return r.normal(0, 1, int(d * SR))
 def save(n, x, peak=.85):
     x = np.asarray(x); k = min(200, len(x) // 4); x = x.copy(); x[-k:] *= np.linspace(1, 0, k); x = x / max(np.abs(x).max(), 1e-9) * peak
     with wave.open(O + n + '.wav', 'wb') as w: w.setnchannels(1); w.setsampwidth(2); w.setframerate(SR); w.writeframes((x * 32767).astype('<i2').tobytes())
-def bounce(f, d=.22): t = t_(d); return np.sin(2 * np.pi * (f * t + 18 * (1 - np.exp(-t * 60)) / 60 * 3)) * np.exp(-t * 26) + .55 * np.sin(2 * np.pi * f * 2.3 * t) * np.exp(-t * 45) + lp(nz(d), 1800) * np.exp(-t * 130) * .9
+# The low tone alone (97 % under 300 Hz) was next to nothing on a telephone: it has overtones now, and the air in a ball of 0.12 m rings at 2.08 c / (2 pi r) = 947 Hz (CR-180).
+def bounce(f, d=.22):
+    t = t_(d); low = np.sin(2 * np.pi * (f * t + 18 * (1 - np.exp(-t * 60)) / 60 * 3)) * np.exp(-t * 26); slap = lp(nz(d), 1800) * np.exp(-t * 130) * .9
+    return .72 * np.tanh(2.6 * low) + .50 * np.sin(2 * np.pi * f * 2.3 * t) * np.exp(-t * 45) + bp(slap, 500, 1800) * 2.6 + slap * .5 + .40 * np.sin(2 * np.pi * 947 * t) * np.exp(-t * 34) * np.clip(t / .002, 0, 1) + .22 * np.sin(2 * np.pi * 1510 * t) * np.exp(-t * 52) * np.clip(t / .002, 0, 1)
 def rim(d=.7): t = t_(d); return sum(a * np.sin(2 * np.pi * f * t + p) * np.exp(-t * k) for f, a, k, p in ((612, 1, 9, 0), (988, .7, 12, 1), (1573, .5, 16, 2), (2241, .35, 22, .5), (3120, .2, 30, 1.5))) + bp(nz(d), 800, 5000) * np.exp(-t * 90) * .6
 def hp(x, f): return x - lp(x, f)
 # A clean basket: leather brushes the cords, the hem snaps (a crisp crack), and the cords flap out.

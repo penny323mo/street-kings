@@ -103,25 +103,26 @@ var _full := false
 func _bar(e: float) -> void:
 	if e >= 100.0 and not _full and sound != null: sound.play("full", 0.7)
 	_full = e >= 100.0
-## Sounds of basketball that fit, until football has its own.
+## The ball, the boards, the posts and the net have sounds of their own (CR-180, tools/pipeline/fb_audio.py); crowd, whistle and wire are those of basketball.
 func _hear(e: Dictionary) -> void:
 	if sound == null: return
 	var v := float(e.get("v", 3.0))
 	match e.type as String:
-		"TOUCH": sound.play("catch", 0.13, randf_range(0.62, 0.72))
-		"PASS": sound.play("catch", 0.42, 0.60); sound.play("whoosh", 0.16, 1.2)
-		"SHOT": var k := float(e.get("power", 0.6)); sound.play("boom", 0.30 + 0.45 * k, 1.9 - 0.4 * k); sound.play("whoosh", 0.25 + 0.35 * k, 0.9)
-		"TRAP": sound.play("catch", 0.25, 0.7)
+		"TOUCH": sound.play("fb_kick", 0.20, randf_range(0.86, 0.98))
+		"PASS": sound.play("fb_kick", 0.80, randf_range(0.95, 1.05)); sound.play("whoosh", 0.12, 1.2)
+		"SHOT": var k := float(e.get("power", 0.6)); sound.play("fb_strike", 0.55 + 0.45 * k, 1.12 - 0.14 * k); sound.play("whoosh", 0.12 + 0.25 * k, 0.9)
+		"TRAP": sound.play("fb_kick", 0.34, randf_range(0.76, 0.84))
 		"ULT": sound.ult(String(e.kind)); sound.play("ooh", 0.45)
 		"ART": sound.play("boom", 0.40, 1.55); sound.play("whoosh", 0.6, 0.85); if run.sim.players[e.id].team == 0: sound.play("perfect", 0.34, 1.25)          # a skill goes off (CR-142)
-		"BOUNCE": sound.play("bounce%d" % (randi() % 3), clampf(v / 14.0, 0.0, 0.35), 1.25)
-		"WALL": if v > 1.5: sound.play("fence" if e.get("wire", false) else "board", clampf(v / 16.0, 0.08, 0.8), 0.9)
-		"POST", "BAR": sound.play("rim%d" % (randi() % 2), 0.95, 0.7); sound.play("ooh", 0.8)
-		"NET": sound.play("net", clampf(v / 10.0, 0.2, 1.0), 0.8)
+		"BOUNCE": sound.play("fb_bounce", clampf(v / 9.0, 0.0, 0.65), randf_range(0.95, 1.05))
+		"WALL": if v > 1.5: sound.play("fence" if e.get("wire", false) else "fb_wall", clampf(v / 16.0, 0.08, 0.8) if e.get("wire", false) else clampf(v / 13.0, 0.10, 0.95), randf_range(0.90, 1.0))
+		"POST", "BAR": sound.play("fb_post", 0.85, 1.0 if e.type == "POST" else 0.86); sound.play("ooh", 0.8)
+		"NET": sound.play("fb_net", clampf(v / 10.0, 0.3, 1.0), randf_range(0.95, 1.05))
 		"GOAL": sound.play("cheer", 1.0); sound.play("ooh", 0.5); sound.play("boom", 0.7, 0.8)
 		"NUTMEG", "BEAT": sound.play("ooh", 0.7)
-		"BLOCK": sound.play("swat", 0.5, 0.8); sound.play("ooh", 0.35)
-		"STEAL", "INTERCEPT": sound.play("swat", 0.35, 1.0)
-		"SLIDE": sound.play("squeak%d" % (randi() % 4), 0.4, 0.8)
+		"BLOCK": sound.play("fb_kick", 0.75, 0.76); sound.play("ooh", 0.35)
+		"STEAL", "INTERCEPT": sound.play("fb_kick", 0.50, 1.12)
+		"SLIDE": sound.play("fb_slide", 0.55, randf_range(0.92, 1.08))
+		"MISS_KICK": sound.play("whoosh", 0.40, 1.1)
 		"FOUL", "KICKOFF", "TIME_UP", "NO_GOAL": sound.play("whistle", 0.45)
 		"GAME_OVER": sound.play("buzzer", 0.4); sound.play("cheer", 1.0, 0.92)
