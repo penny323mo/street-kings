@@ -187,3 +187,4 @@ R1 原文保存在 commit `736e7ed`。以下同樣全部 **PROPOSED**。
 | CR-174 | [比分牌的字在手機上看得清](CR-174-READ-THE-BOARD.md)（狀態：進行中） | 兩種運動的比分牌 | 比分牌的大小和位置、規則 | 無 | `tests/dial.gd` D6 |
 | CR-175 | [七頁用盡整頁闊度](CR-175-WHOLE-WIDTH.md)（狀態：進行中） | 角色、足球能力、技巧訓練、技能、造型、慶祝動作、澳門街場 | 數值、訓練內容、獎勵 | 無 | `tests/pages.gd`、`tests/abilities.gd`、`tests/fb_drill.gd` |
 | CR-176 | [完場頁寫明差一點的挑戰](CR-176-NEARLY.md)（狀態：進行中） | 兩種運動的完場頁 | 挑戰的條件、獎勵和存檔 | 無 | `tests/pages.gd` |
+| CR-177 | [「絕殺時刻」用盡整頁闊度](CR-177-CLUTCH-WIDTH.md)（狀態：進行中） | 籃球「絕殺時刻」頁的版面 | 局面、難度和星星 | 無 | `tests/pages.gd` |
