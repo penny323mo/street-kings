@@ -8,20 +8,22 @@ const S_REACH := 1.15                        # and lying on the ground
 static func buttons(m: FbSim, p: FbPlayer) -> void:
 	if p.busy() or m.owner == p.id or m.tick < p.lock or p.out > 0 or p.fooled > 0: return
 	var slide_ := p.it.slide or p.ask.has("slide"); var tackle_ := p.it.tackle or p.ask.has("tackle"); p.ask.erase("slide"); p.ask.erase("tackle")
+	var art := FbArts.pick(m, p, ["shutter", "sweep"] if slide_ else ["hook", "recover"]) if slide_ or tackle_ else ""          # asked before the act begins: after that he is busy
 	if slide_:
 		var c := m.players[m.owner] if m.owner >= 0 else (m.players[m.shot.by] if not m.shot.is_empty() and m.tick - m.shot.tick < 20 else null)
-		if c != null and c.team != p.team and (c.charge > 0.0 or c.act in [A.SHOT, A.CHIP, A.VOLLEY]) and c.pos.distance_to(p.pos) < 5.0 and p.fwd().angle_to(c.pos - p.pos) < 1.4: p.start(A.BLOCK, 28, {"hit": 4, "side": 1.0 if (m.ball.flat() - p.pos).dot(p.right()) > 0.0 else -1.0}); p.stamina = maxf(p.stamina - 0.03, 0.0); return
+		if art == "shutter" or c != null and c.team != p.team and (c.charge > 0.0 or c.act in [A.SHOT, A.CHIP, A.VOLLEY]) and c.pos.distance_to(p.pos) < 5.0 and p.fwd().angle_to(c.pos - p.pos) < 1.4: p.start(A.BLOCK, 28, {"hit": 4, "side": 1.0 if (m.ball.flat() - p.pos).dot(p.right()) > 0.0 else -1.0}); FbArts.goes(m, p, art, c); p.stamina = maxf(p.stamina - 0.03, 0.0); return
 		if p.stamina > 0.12 and m.tick - p.slid > 150:
 			p.slid = m.tick
 			var to := m.ball_at(m.tick + 10); var way := Vector2(to.x, to.z) - p.pos; var d := FbControl.turned(p.fwd(), way if way.length() < 4.0 and p.it.move.length() < 0.3 or (way.length() < 4.0 and absf(p.it.move.angle_to(way)) < 0.9) else (p.it.move if p.it.move.length() > 0.3 else p.fwd()), 1.0)
-			p.start(A.SLIDE, 26, {"dir": d.normalized(), "v": clampf(p.vel.dot(d.normalized()) + 1.6, 3.6, p.vmax + 0.4), "ball": false, "foot": p.foot, "hit": 8, "at": to}); p.stamina = maxf(p.stamina - lerpf(0.20, 0.13, p.r.stamina), 0.0)
+			p.start(A.SLIDE, 26, {"dir": d.normalized(), "v": clampf(p.vel.dot(d.normalized()) + 1.6, 3.6, p.vmax + 0.4), "ball": false, "foot": p.foot, "hit": 8, "at": to}); FbArts.goes(m, p, art); p.stamina = maxf(p.stamina - lerpf(0.20, 0.13, p.r.stamina), 0.0)
 	elif tackle_:
 		var b := m.ball_at(m.tick + 7); var rel := Vector2(b.x, b.z) - p.pos
-		p.start(A.TACKLE, 25, {"foot": 1 if rel.dot(p.right()) > 0.0 else -1, "hit": 7, "at": b, "done": false, "power": 0.0}); p.stamina = maxf(p.stamina - 0.02, 0.0)
+		p.start(A.TACKLE, 25, {"foot": 1 if rel.dot(p.right()) > 0.0 else -1, "hit": 7, "at": b, "done": false, "power": 0.0}); FbArts.goes(m, p, art, m.players[m.owner] if m.owner >= 0 else null); p.stamina = maxf(p.stamina - 0.02, 0.0)
 
 static func tackle(m: FbSim, p: FbPlayer) -> void:
 	var b := m.ball_at(m.tick + maxi(p.info.hit - p.t, 1)); var way := Vector2(b.x, b.z) - p.pos
 	if p.t < p.info.hit: p.info.at = b
+	if FbArts.doing(p, "recover") and p.t <= p.info.hit + 1: FbArts.after(m, p, Vector2(b.x, b.z)); return
 	if p.t <= p.info.hit + 1: p.look = FbPitch.yaw(way); p.want = way.normalized() * clampf((way.length() - 0.55) * 7.0, 0.0, p.vmax * 0.8)
 	else: p.want = p.it.move * p.top() * 0.35
 ## After the ball has moved: is his foot at it?
@@ -31,16 +33,16 @@ static func tackle_hit(m: FbSim, p: FbPlayer) -> void:
 		return
 	if p.fooled > 0: _missed(m, p); return          # his leg went where the ball is not
 	var rel := m.ball.flat() - p.pos; var o: FbPlayer = m.players[m.owner] if m.owner >= 0 and m.players[m.owner].team != p.team else null
-	if rel.length() > T_REACH or m.ball.pos.y > 0.5 or absf(p.fwd().angle_to(rel)) > 1.0 or (m.owner >= 0 and o == null) or (m.only >= 0 and m.only != p.team): return
+	if rel.length() > T_REACH * FbArts.leg(p) or m.ball.pos.y > 0.5 or absf(p.fwd().angle_to(rel)) > 1.0 or (m.owner >= 0 and o == null) or (m.only >= 0 and m.only != p.team): return
 	if not FbControl._clear(m, p, m.ball.flat()):
-		if o != null and p.t == p.info.hit + 2 and m.rng.randf() < 0.25 * (1.0 - o.r.balance): stumble(m, o); foul(m, p, o)          # through the man: he is brought down
+		if o != null and p.t == p.info.hit + 2 and not FbArts.doing(p, "recover") and m.rng.randf() < 0.25 * (1.0 - o.r.balance): stumble(m, o); foul(m, p, o)          # through the man: he is brought down
 		return
 	p.info.done = true; p.info.at = m.ball.pos; var win := 1.0
 	if o != null:
 		var gap := m.ball.flat().distance_to(o.pos); var late: int = o.next_touch.get("tick", m.tick + 20) - m.tick
-		win = 0.42 + 0.44 * (p.r.tackling - 0.60 * o.r.dribbling - 0.40 * o.r.balance) + 0.55 * clampf(gap - 0.48, -0.1, 0.5) + 0.012 * minf(late - 6.0, 14.0) + 0.08 * (p.r.strength - o.r.strength) + FbUlt.tackle(p, o)
+		win = 0.42 + 0.44 * (p.r.tackling - 0.60 * o.r.dribbling - 0.40 * o.r.balance) + 0.55 * clampf(gap - 0.48, -0.1, 0.5) + 0.012 * minf(late - 6.0, 14.0) + 0.08 * (p.r.strength - o.r.strength) + FbUlt.tackle(p, o) + FbArts.tackle(p)
 		if o.it.shield: win -= 0.16 + 0.18 * o.r.strength
-		if o.act == A.SKILL: win += o.info.get("open", -0.25)
+		if o.act == A.SKILL: win += o.info.get("open", -0.25) - (0.30 if FbArts.doing(o, "spin") else 0.0)
 		win = clampf(win - 0.12 * p.tired(), 0.08, 0.90)
 	if m.rng.randf() > win: m.emit("TACKLE", p.id, {"ok": false, "on": o.id}); p.act_len = p.t + 17; p.slow = 14; m.left_behind(p, o); return
 	m.emit("TACKLE", p.id, {"ok": true, "on": o.id if o != null else -1}); p.stats.tackles += int(o != null)
@@ -60,7 +62,7 @@ static func lost(o: FbPlayer) -> void:
 	if o.busy() and o.act != A.TRAP and not (o.info.has("hit") and o.t > o.info.hit and o.act != A.SKILL): o.act_len = mini(o.act_len, o.t + 12); o.info["miss"] = true
 
 static func slide(_m: FbSim, p: FbPlayer) -> void:
-	p.look = FbPitch.yaw(p.info.dir); p.info.v = maxf(p.info.v - (1.5 if p.t < 6 else 11.0) * FbPitch.TICK, 0.0); p.vel = p.info.dir * p.info.v          # he goes where he threw himself
+	p.look = FbPitch.yaw(p.info.dir); p.info.v = maxf(p.info.v - (1.5 if p.t < 6 else (11.0 if not FbArts.doing(p, "sweep") else 7.0)) * FbPitch.TICK, 0.0); p.vel = p.info.dir * p.info.v          # he goes where he threw himself
 static func slide_hit(m: FbSim, p: FbPlayer) -> void:
 	if p.t < 4 or p.t > 24: return
 	var tip: Vector2 = p.pos + p.info.dir * (0.45 + minf(p.t - 4, 4) * (S_REACH - 0.45) / 4.0)
@@ -116,7 +118,7 @@ static func bodies(m: FbSim) -> void:
 		var c := FbPitch.clamp_in(p.pos, p.radius)
 		if c.x != p.pos.x: p.vel.x = 0.0
 		if c.y != p.pos.y: p.vel.y = 0.0
-		p.pos = c; p.vel = p.vel.limit_length(p.vmax * 1.03)          # a push from behind makes nobody faster than his legs
+		p.pos = c; p.vel = p.vel.limit_length(p.vmax * 1.03 * FbArts.stride(p))          # a push from behind makes nobody faster than his legs
 
 ## What the ball can hit of him. Open legs leave a gap a ball fits through, closed ones do not.
 static func parts(p: FbPlayer, out: Array) -> void:
@@ -127,9 +129,10 @@ static func parts(p: FbPlayer, out: Array) -> void:
 	if p.act == A.SLIDE and p.t > 4:
 		for k: float in [-0.35, 0.05, 0.45, 0.85]: out.append(FbBall.Body.new(p.id, p.pos + p.info.dir * k, v, 0.14, 0.0, 0.40 if k < 0.3 else 0.26, 0.25))
 		return
-	if p.act == A.BLOCK and p.t >= 3 and p.t < 20:            # one leg thrown out, on the side the ball is, low; he stands on the other
+	if p.act == A.BLOCK and p.t >= 3 and p.t < (20 if not FbArts.doing(p, "shutter") else FbArts.STAYS):            # one leg thrown out, on the side the ball is, low; he stands on the other
 		var s: float = p.info.get("side", 1.0); out.append(FbBall.Body.new(p.id, p.pos - r * s * 0.13, v, 0.085, p.y, p.y + hip))
 		for k: float in [0.05, 0.28, 0.50]: out.append(FbBall.Body.new(p.id, p.pos + r * s * k, v, 0.13, 0.0, 0.55 if k > 0.3 else 0.9, 0.3))
+		if FbArts.doing(p, "shutter"): for k: float in FbArts.WIDE: out.append(FbBall.Body.new(p.id, p.pos + r * s * k, v, 0.13, 0.0, 0.55, 0.3))
 	else:
 		var w := open_legs(p); for k: float in [-w, w]: out.append(FbBall.Body.new(p.id, p.pos + r * k, v, 0.085, p.y, p.y + hip))
 	out.append(FbBall.Body.new(p.id, p.pos, v, 0.19, p.y + hip, p.y + p.height * 0.84)); out.append(FbBall.Body.new(p.id, p.pos, v, 0.11, p.y + p.height * 0.84, p.y + p.height, 0.35))
