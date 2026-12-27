@@ -68,9 +68,34 @@ func bolts(at: Vector3, n: int, len_: float, c: Color, life := 0.28) -> void:   
 	var cam := get_viewport().get_camera_3d() if is_inside_tree() else null; var x := cam.global_basis.x if cam else Vector3.RIGHT; var y := cam.global_basis.y if cam else Vector3.UP
 	for i in n: var a := TAU * (i + randf() * 0.7) / n; var d := x * cos(a) + y * sin(a); bolt(at + d * 0.12, at + d * len_ * randf_range(0.7, 1.15), c, 0.34 * len_, life * randf_range(0.8, 1.2), 0.03 * (i % 3))
 func floor_light(at: Vector3, c: Color, r: float, life: float) -> void: if on: for k in 2: pop.add(Pop.K.GLOW, Vector3(at.x, 0.022 + 0.002 * k, at.z), r * 0.6, r * (1.25 - 0.5 * k), life, c, Vector3.ZERO, 0.0, true, 0.0)
-## The crown of the street over the head of the man who has just done it.
-func king(p: PlayerSim) -> void: if p: crown(Vector3(p.pos.x, p.y + p.data.height - 1.85, p.pos.y))
-func crown(at: Vector3) -> void: if on: var q := at + Vector3(0, 2.47, 0); pop.add(Pop.K.CROWN, q, 0.06, 0.40, 1.25, Kit.GOLD, Vector3(0, 0.22, 0), 0.0, false, 0.0, 0.10); halo(q, Color(Kit.GOLD, 0.9), 0.95, 0.30)
+## The crown of the street over the head of the man who has just done it. He wears it: it goes with him, and it is there only while one sees his head and no thumb is in the way (CR-154). A crown of its own in the corner of the picture says nothing. Gold for one's own side, red for the others.
+const CROWN_T := 1.25
+const CROWN_R := 0.40                        # m, half of it across
+const CROWN_MOST := 0.062                    # and that share of the height of the picture at the most: over a man near the camera it hid the basket
+var worn: Array = []                         # {id: who, c: its colour, t: for how long, big: of his sport, seen: 0..1, p: the piece once it has been drawn, at: where}
+var thumbs := Callable()                     # gives the buttons and the stick on the screen as [centre, radius], not valid while there are none
+func king(p: PlayerSim) -> void: if p: crown(p.id, p.team == 0)
+func crown(id: int, ours := true) -> void: if on and id >= 0: worn = worn.filter(func(w: Dictionary) -> bool: return w.id != id); worn.append({"id": id, "c": Kit.GOLD if ours else Kit.RED, "t": 0.0, "big": pop.big, "seen": 0.0, "p": []})
+func wear(chars: Array, cam: Camera3D, dt: float) -> void:
+	if worn.is_empty(): return
+	if not on: worn.clear(); return
+	var size_ := cam.get_viewport().get_visible_rect().size; var btn: Array = thumbs.call() if thumbs.is_valid() else []; var up := cam.global_basis.y
+	for w: Dictionary in worn.duplicate():
+		w.t += dt; if w.t >= CROWN_T or w.id >= chars.size(): _off(w); continue
+		var ch: Node3D = chars[w.id]; var tall: float = ch.get("height"); var head := skull(ch, tall); var free := ch.visible and not cam.is_position_behind(head); var px := cam.unproject_position(head).distance_to(cam.unproject_position(head + up)) if free else 1e9
+		var r := minf(CROWN_R * w.big, size_.y * CROWN_MOST / maxf(px, 1.0)); var at := head + Vector3.UP * (tall * 0.12 + 0.05 + r)
+		if free:
+			var c := cam.unproject_position(at); var q := r * px; free = Rect2(Vector2.ZERO, size_).has_point(cam.unproject_position(head)) and Rect2(Vector2.ZERO, size_).grow(-q * 0.6).has_point(c) and btn.all(func(b: Array) -> bool: return c.distance_to(b[0]) > float(b[1]) + q * 0.85)
+		if w.p.is_empty():
+			if not free: continue
+			if w.t > CROWN_T * 0.6: _off(w); continue
+			var was := pop.big; pop.big = w.big; pop.add(Pop.K.CROWN, at, 0.06, 0.40, CROWN_T - w.t, w.c, Vector3(0, 0.12, 0), 0.0, false, 0.0); w.p = pop.newest(); halo(at, Color(w.c as Color, 0.9), r * 2.4 / w.big, 0.30); pop.big = was; w.seen = 1.0
+		w["at"] = at; w.seen = move_toward(w.seen, 1.0 if free else 0.0, dt / 0.12); if not pop.carry(w.p, at, Color(w.c as Color, w.seen), r): _off(w)
+## Where the head really is: he bends and leans, and a crown at the height of a man who stands upright was over somebody else's.
+static func skull(ch: Node3D, tall: float) -> Vector3: return ch.skel.global_transform * ch.skel.get_bone_global_pose(ch.skel.find_bone("head")).origin if ch is CharModel else ch.global_position + Vector3.UP * tall * 0.88
+func _off(w: Dictionary) -> void:
+	worn.erase(w)
+	if not w.p.is_empty(): pop.carry(w.p, Vector3(0, -99, 0), Color(w.c as Color, 0.0))
 ## Paint on the ground in the colour of the side, for the best of what one can do with the crown of the street in it. It dries and goes.
 func paint(at: Vector3, c: Color, r: float, king := false, life := 1.9) -> void:
 	if not on: return

@@ -26,6 +26,9 @@ func _go() -> void:
 	t = FbTips.new({}); run_(t, "def", "shoot", 3.0); ok(t.now.get("id", "") == "tackle", "a word for who defends"); run_(t, "loose", "sprint", 0.4); ok(t.now.is_empty(), "the ball is away, the button has another name: the word goes at once"); t = FbTips.new({}); run_(t, "def", "shoot", 2.6); run_(t, "loose", "", 0.4); ok(not t.told.has("tackle"), "gone before anybody could read it: it was not told", str(t.told))
 	var it := FbIntent.new(); it.shield = true; t.held(it, "ball", 0.0); ok(not t.knows("jockey"), "covering the ball is not following a man"); t.held(it, "def", 0.0); ok(t.knows("jockey"), "following a man is")
 	it = FbIntent.new(); it.skill = FbIntent.Skill.AUTO; t.held(it, "ball", 0.0); ok(not t.knows("fake"), "a move by itself is no fake"); t.held(it, "ball", 0.4); ok(t.knows("fake"), "in the middle of a shot it is")
+	# what it says of the moment has to be so (CR-155)
+	t = FbTips.new({}); t.rest = 0.0; run_(t, "def", "shoot", 2.5); ok(t.now.get("id", "") == "tackle", "close enough: told to tackle"); run_(t, "def", "skill", 0.6); ok(t.now.is_empty() and t.told.get("tackle", 0) == 1, "he is away again: it goes", str(t.now))
+	t = FbTips.new({}); t.rest = 0.0; run_(t, "ball", "shoot", 2.5); run_(t, "ball", "", 1.5); ok(t.now.get("id", "") == "shoot", "how one shoots is true all the time")
 	# the save
 	var who := Roster.LIST.map(func(c: Dictionary) -> String: return c.id); var m := FbCareer.mend({"told": {"shoot": 2, "pass": 99, "nothing": 1, "call": "x"}}, who); ok(int(m.told.get("shoot", 0)) == 2 and not m.told.has("nothing") and not m.told.has("call"), "a broken book is mended", str(m.told)); ok(FbCareer.mend({}, who).told == {}, "a save from before has an empty one")
 	# in a match
