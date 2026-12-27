@@ -150,8 +150,9 @@ func step(intents: Array) -> void:
 	if phase == Phase.LIVE: _watch()
 	for p in players:
 		if not p.data.has("arts"): continue
-		if p.id == human_id: FbArts.watch(self, p, 1)
-		elif (tick + p.id) % 4 == 0: FbArts.watch(self, p, 4)          # nobody reads his buttons: a look every now and then will do
+		if p.id == human_id:          # what is gold in every tick, so that button and press never differ; what is not, in every third, and at once when the ball changes hands or he begins or ends something
+			var now_ := owner * 100 + p.act; FbArts.watch(self, p, 1, tick % 3 != 0 and now_ == p.looked); p.looked = now_
+		elif (tick + p.id) % 8 == 0: FbArts.watch(self, p, 8)          # nobody reads his buttons: a look every now and then will do
 
 ## A press that comes a moment too early, while he is still busy, is not lost.
 func _remember(p: FbPlayer) -> void:

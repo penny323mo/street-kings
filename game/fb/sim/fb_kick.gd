@@ -11,6 +11,8 @@ const FOLLOW := {A.PASS: 9, A.SHOT: 16, A.CHIP: 13, A.VOLLEY: 18, A.HEADER: 12, 
 const EARLY := 0.3                           # what a tap is worth that comes before the ball has left his friend's foot
 ## Buttons. SHOOT fills the bar while it is held and kicks on release, PASS goes at once and gets its weight from how long it is held during the swing.
 static func buttons(m: FbSim, p: FbPlayer) -> void:
+	if not p.it.shoot and p.charge <= 0.0 and p.kick.is_empty() and (not p.it.pass_ball or p.prev_pass):          # nothing pressed, nothing waiting: most men in most ticks. Whether the ball comes to him need not be asked
+		p.off = false; p.charge = 0.0; return
 	var has := m.owner == p.id or m.coming(p) or _near(m, p); var mine := has or p.lit.has("onetouch")          # the button is gold already while his friend swings: the press is his
 	if p.charge > 0.0 and p.it.skill != FbIntent.Skill.NONE and (m.owner == p.id or m.owner < 0): p.charge = 0.0; p.off = true          # SKILL while the bar fills: he only shows the shot, or lets the ball run
 	elif not p.it.shoot: p.off = false
@@ -191,7 +193,7 @@ static func _pass(m: FbSim, p: FbPlayer) -> void:
 ## Off the boards when the straight way is shut and that one is open, or when he points at the boards.
 ## sure: he means the boards, whatever the straight way looks like (FbArts).
 static func bank(m: FbSim, p: FbPlayer, from: Vector2, to: Vector2, stick: Vector2, sure := false) -> Dictionary:
-	var straight := lane(m, p.team, from, to); var best := {}; var score := straight + 0.45 if not sure else 0.2
+	var best := {}; var score := lane(m, p.team, from, to) + 0.45 if not sure else 0.2
 	var w := FbPitch.HALF_W - FbPitch.R
 	for s: float in [-1.0, 1.0]:
 		# the boards give back about 0.6 of the speed across and keep about 0.8 along: the far side counts longer
@@ -199,7 +201,7 @@ static func bank(m: FbSim, p: FbPlayer, from: Vector2, to: Vector2, stick: Vecto
 		var at := Vector2(lerpf(from.x, to.x, a / (a + b)), s * w); if absf(at.x) > FbPitch.HALF_L - 0.5: continue
 		var open := minf(lane(m, p.team, from, at), lane(m, p.team, at, to)); var point := stick.length() > 0.3 and absf(stick.angle_to(at - from)) < 0.25 and absf(stick.angle_to(to - from)) > 0.45
 		var v := open + (0.6 if point else 0.0)
-		if v > score and at.distance_to(from) + at.distance_to(to) < 19.0: score = v; best = {"at": at, "open": open}
+		if v > score and at.distance_to(from) + at.distance_to(to) < 19.0: score = v; best = {"at": at, "open": open, "score": v}
 	return best
 
 # ---- shots ----

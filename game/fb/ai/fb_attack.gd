@@ -56,6 +56,7 @@ static func decide(ai: FbAI, m: FbSim, q: FbAI.Mind, p: FbPlayer) -> void:
 			if fresh and (c.p < 0.75 or at.distance_to(goal) > 6.0 or q.level < 3 and near < 2.5): v = -1.0          # nobody shoots straight from a kick-off unless the way is really open
 			opts.append([v, {"k": "shoot", "aim": c.aim + Vector2(0, rng_n(ai) * float(L.aim) * strays(at.distance_to(goal))), "go": m.tick + hold, "to_tick": m.tick + hold + 30, "curl": 0.0, "p": c.p if round_ <= 0.0 else 0.0, "run": at.distance_to(goal) > 3.5 and near > 0.9}])
 	# pass
+	var passer := float(L.lean) > 0.0 and FbArts.passer(m, p); var top := -INF; for o: Array in opts: top = maxf(top, o[0])
 	for o in m.players:
 		if o.team != t or o.id == p.id or o.out > 0 or o.act in [A.FALL, A.GETUP]: continue
 		for kind: int in [K.GROUND, K.THROUGH, K.LOFTED]:
@@ -63,12 +64,14 @@ static func decide(ai: FbAI, m: FbSim, q: FbAI.Mind, p: FbPlayer) -> void:
 			var ld := FbKick.lead(m, p, o, kind, 0.3); var to: Vector2 = ld.p; var l := to.distance_to(at)
 			if l < 2.2 or l > (21.0 if kind == K.LOFTED else 15.0) or kind == K.LOFTED and l < 5.0: continue
 			if l > 8.0 and o.calling <= 0 and m.tick - ai.free_at[o.id] < int(L.react): continue          # a man far away is not seen the moment he is free: the better the player, the sooner
-			var w := pass_odds(m, p, o, kind, at, q.err * 0.2, ld); var free: float = w.free; var sure: float = w.sure; var own_ := FbArts.pass_for(m, p, o.id, kind, to) if float(L.lean) > 0.0 else ""
-			if own_ != "": sure = lerpf(sure, maxf(sure, {"boards": 0.75, "thread": 0.55}.get(own_, sure)), L.lean)          # what arrives with it and without (tests/fb_skills.gd)
+			var w := pass_odds(m, p, o, kind, at, q.err * 0.2, ld); var free: float = w.free; var sure: float = w.sure
 			var there := FbAI.worth(t, to) + FbAI.value(t, to) * lerpf(-0.25, 0.25, clampf(free / 3.0, 0.0, 1.0)); if to.distance_to(goal) < 9.0: there = maxf(there, 0.75 * FbAI.chance(m, o, to, 0.4, Vector2.ZERO, float(w.s) * 0.5).p)          # a friend free in front of the goal
 			var lost := 0.08 + own * 0.35 + FbAI.value(1 - t, to if kind == K.LOFTED else at.lerp(to, 0.4)) * (1.0 if FbAI.behind(m, p) > 0 else 1.5)          # a ball that is lost far up the pitch costs less than one lost here
 			var v := sure * there - (1.0 - sure) * (lost + (0.5 if fresh else 0.0)) - 0.012
-			if own_ != "": v += 0.05 * float(L.lean)
+			if passer and v + maxf(0.75 - sure, 0.0) * (there + lost) + 0.05 > top - 4.0 * float(L.temp):          # one of his own skills? Asked only for a pass that could still be the best idea
+				var own_ := FbArts.pass_for(m, p, o.id, kind, to)
+				if own_ != "": var more := (maxf(sure, {"boards": 0.75, "thread": 0.55}.get(own_, sure)) - sure) * float(L.lean); v += more * (there + lost + (0.5 if fresh else 0.0)) + 0.05 * float(L.lean); sure += more          # what arrives with it and without (tests/fb_skills.gd)
+			top = maxf(top, v)
 			if FbUlt.ready(o) and o.data.fb.ult in ["quake", "bend", "phantom"] and to.x * FbPitch.ahead(t) > -5.0: v += 0.07 * sure          # everybody sees that his bar is full: give it to him
 			v += 0.03 * float(taste["pass"]) + (0.05 if near < 1.5 else 0.0) + ((0.95 * minf(sure * 1.7, 1.0) * clampf(free, 0.3, 1.0) if o.calling > 0 else 0.04 * clampf(free - 1.0, 0.0, 2.0)) if o.id == ai.human else (0.02 if o.calling > 0 else 0.0)) - (0.05 if m.tick - ai.minds[o.id].gave < 50 and to.x * FbPitch.ahead(t) < at.x * FbPitch.ahead(t) else 0.0)
 			if m.direct == p.id: v += 0.05 * float((to.x - at.x) * FbPitch.ahead(t) < -1.0)          # a kick-off goes back to somebody who has room

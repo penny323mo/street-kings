@@ -50,7 +50,7 @@ static func _own(ai: FbAI, m: FbSim, q: FbAI.Mind, p: FbPlayer, it: FbIntent, c:
 	var L: float = q.L.lean
 	if p.lit.has("shutter") and (c.charge > 0.15 or c.act in [A.SHOT, A.VOLLEY]) and ai.rng.randf() < 0.25 * L: it.slide = true; return true
 	if m.tick - q.tackled < 42 or m.owner < 0: return false
-	if (p.lit.has("hook") or p.lit.has("recover")) and FbControl._clear(m, p, m.ball.flat()) and ai.rng.randf() < 0.10 * L: it.tackle = true; q.tackled = m.tick; return true
+	if (p.lit.has("hook") or p.lit.has("recover")) and ai.rng.randf() < 0.10 * L and FbControl._clear(m, p, m.ball.flat()): it.tackle = true; q.tackled = m.tick; return true
 	if p.lit.has("sweep") and beaten and p.pos.distance_to(m.ball.flat()) < 2.2 and ai.rng.randf() < 0.15 * L: it.slide = true; q.tackled = m.tick; return true
 	return false
 
