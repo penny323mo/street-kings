@@ -159,7 +159,7 @@ func _score() -> void:
 		if tip != "" and tip_t < 12.0:
 			var a := clampf(tip_t * 4.0, 0.0, 1.0) * clampf((12.0 - tip_t) * 2.0, 0.0, 1.0); var w := minf(Kit.width(tip, 20) + 60.0, Kit.safe(self).size.x); var q := Rect2(c - w / 2, y + 56, w, 42)
 			Kit.panel(self, q, Color(Kit.INK, 0.86 * a), 0.18); Kit.text(self, tip, q.get_center(), 20, Color(Kit.MIST, a), null, 1, 0, Kit.INK, w - 40.0)
-	lesson = Rect2(); if training: return
+	lesson = Rect2(); if training or view != null and view.close_t < view.CLOSE_LEN and view.close_k != "warm": return          # the small picture of the basket stands there: a word over it is read by nobody
 	var mine := m.players[0]
 	if UltNow.on(m, mine):          # his signature move runs: what to do with it, and how long it lasts
 		var k0 := UltNow.what(m, mine); var say := UltNow.words(k0, device); var from := Kit.safe(self).position.x + 8.0; lesson = Rect2(from, y + 60, minf(Tips.wide(say), c - 40.0 - from), 48); UltNow.plate(self, lesson, say, k0, mine.ult / float(Ult.TICKS[Ult.kind(mine)]))
