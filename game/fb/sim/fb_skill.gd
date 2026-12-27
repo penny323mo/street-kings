@@ -29,6 +29,9 @@ static func buttons(m: FbSim, p: FbPlayer) -> void:
 	if k == K.NONE: return
 	if fresh and p.off: k = K.FAKE_SHOT
 	var a := FbArts.press(m, p, fresh, k); var link := a == "chain"          # the second move of a chain does not wait
+	if a != "" and (not FbArts.possible(m, p, a) or not link and m.tick - p.skilled < REST and p.kick.is_empty() and p.charge <= 0.0):          # it was pressed when the button lit, and that was a moment before it can be done
+		if fresh: p.ask["skill"] = FbArts.KEEP; p.ask_skill = k
+		return
 	if not link and (m.owner != p.id or p.busy() and not (p.act == A.TRAP and p.t > p.info.hit)):
 		if fresh and (m.owner == p.id or m.coming(p)): p.ask["skill"] = 26 if a == "" else FbArts.KEEP; p.ask_skill = k          # asked for while the ball is still on its way to him
 		return

@@ -32,7 +32,7 @@ func _go() -> void:
 	ok(FbArts.ALL.keys().all(func(a: String) -> bool: return FbArts.OF.values().any(func(l: Array) -> bool: return a in l)), "no skill without an owner"); ok(FbArts.DEFENCE.all(func(a: String) -> bool: return FbArts.ALL.has(a)), "the skills of the defence are skills")
 	ok(FbArts.plain(FbRoster.by_id("lok")) == {"burst": 0, "nutmeg": 0, "chain": 0}, "the first three, without stars", str(FbArts.plain(FbRoster.by_id("lok"))))
 	for a: String in FbArts.ALL: if part.call(a): _one(a)
-	if part.call("cannon"): _stride()
+	if part.call("cannon"): _stride(); _kick_off()
 	if part.call("sweep"): _in_that_tick()
 	if part.call("same"): _same()
 	if part.call("computer"): _computer()
@@ -45,7 +45,7 @@ func stage(a: String, with_: bool, seed_: int, at := Vector2.INF) -> FbSim:
 		var to: Vector2 = all[i][1]; if i == q.us.size() and seed_ >= 100: to += Vector2.from_angle(seed_ * 2.4) * (0.02 + 0.006 * (seed_ % 20)) + (q.get("spread", Vector2.ZERO) as Vector2) * Vector2(fmod(seed_ * 0.618, 1.0) * 2.0 - 1.0, fmod(seed_ * 0.382 + 0.5, 1.0) * 2.0 - 1.0)          # nobody stands quite where the table says
 		if i == 0 and at != Vector2.INF: to = at
 		var v: Vector2 = all[i][2]; var look := v if v != Vector2.ZERO else ((all[ball][1] as Vector2) - to if i != ball else (Vector2(13, 0) if i < q.us.size() else Vector2(-13, 0)) - to); put(m, i, to, look, v)
-	give(m, ball); return m
+	give(m, ball); m.players[0].lit.clear(); return m          # he was put here from the kick-off: no light comes with him (as in FbSim._line_up)
 ## What everybody holds in tick j. press: 0 presses his button since so many ticks, -1 not yet.
 func hold(a: String, m: FbSim, j: int, press: int, sd_: int) -> void:
 	var q: Dictionary = S[a]; var me := m.players[0]; var it: FbIntent = its[0]; var down: bool = press >= 0 and press < q.hold; var o := m.players[q.us.size()]; var oi: FbIntent = its[q.us.size()]; for x: FbIntent in its: x.clear()
@@ -69,11 +69,14 @@ func hold(a: String, m: FbSim, j: int, press: int, sd_: int) -> void:
 		"shutter": oi.move = (FbPitch.goal(1) - o.pos).normalized() * 0.3; oi.aim = FbPitch.goal(1) + Vector2(0, [-0.8, 0.0, 0.8][sd_ % 3]) - o.pos; oi.shoot = j < 16; it.slide = down
 		"anchor": oi.move = Vector2.LEFT; oi.skill = FbIntent.Skill.BODY_FEINT if j >= 6 + sd_ % 8 and j < 9 + sd_ % 8 else FbIntent.Skill.NONE; it.shield = press >= 0
 ## Plays it out: he presses when the situation is there, up to `late` ticks after it; without the skill at the same moment.
-func play(a: String, with_: bool, s: int) -> Dictionary:
-	var m := stage(a, with_, 100 + s); var q: Dictionary = S[a]; var me := m.players[0]; var foe: int = q.us.size(); var r := {"art": 0, "named": 0, "said": 0, "late": 0, "in": 0, "v": 0.0, "stray": 0.0, "got": 0, "lost": 0, "blocked": 0, "fooled": 0, "through": 0, "moves": 0, "run": 0.0, "foul": 0, "up": 0.0}
+## first: he presses in the tick in which the button turns gold, whether the situation is there or only on its way.
+func play(a: String, with_: bool, s: int, first := -1) -> Dictionary:          # first: 0 waits for the gold, more: the tick in which it came (for the play without the skill)
+	var m := stage(a, with_, 100 + s); var q: Dictionary = S[a]; var me := m.players[0]; var foe: int = q.us.size(); var r := {"art": 0, "named": 0, "said": 0, "late": 0, "in": 0, "v": 0.0, "stray": 0.0, "got": 0, "lost": 0, "blocked": 0, "fooled": 0, "through": 0, "moves": 0, "run": 0.0, "foul": 0, "up": 0.0, "since": -1, "before": 0}
 	var b: String = FbArts.ALL[a]; var since := -1; var seen := 0; var last := -1; var from := Vector2.INF; var t0 := -1
 	for j in 150:
-		if since < 0 and j > 0:          # every other time he presses up to eight ticks after it has begun, else up to a quarter of a second after it has gone
+		if first >= 0:
+			if since < 0 and j > 0 and (j == first or first == 0 and FbArts.now(m, me).get(b, "") == a): since = j; r.since = j; r.before = int(not FbArts.fits(m, me, a))
+		elif since < 0 and j > 0:          # every other time he presses up to eight ticks after it has begun, else up to a quarter of a second after it has gone
 			if FbArts.fits(m, me, a) and (a != "chain" or j > 4): seen += 1; last = j
 			if (s % 2 == 0 or a in ONLY) and seen == 1: since = j + (s / 2) % (9 if a != "anchor" else 4)
 			elif s % 2 == 1 and last >= 0 and (j - last == 1 + (s / 2) % FbArts.HOLD or seen > 40): since = j; r.late = int(j > last)
@@ -129,6 +132,15 @@ func _one(a: String) -> void:
 		"sweep": better = Z.got > X.got and Z.up < X.up - 8.0
 		"shutter": better = Z.blocked > X.blocked + MANY * 0.1 and Z.blocked < MANY
 		"anchor": better = Z.fooled < X.fooled
+	var fast := [0, 0, 0, 0]; var E := [{}, {}]          # pressed at the first gold: plays, of these before the situation was there, named, went off
+	for i in 40:
+		var y1 := play(a, true, i, 0); if y1.since < 0: continue
+		var y0 := play(a, false, i, y1.since); fast[0] += 1; fast[1] += y1.before; fast[2] += y1.named; fast[3] += int(y1.art > 0)
+		if y1.before == 1:
+			for w in 2: for k: String in y1: E[w][k] = E[w].get(k, 0) + [y0, y1][w][k]
+	if fast[1] > 0: for w in 2: for k: String in ["v", "stray", "run", "up"]: E[w][k] /= float(fast[1])
+	print("%-9s pressed at the first gold %d, %d of them before the situation was there, named %d, went off %d   those before it: without %s   with %s" % ([a] + fast + [_short(E[0]), _short(E[1])]))
+	ok(fast[0] >= 30 and fast[2] == fast[0] and fast[3] >= fast[2] * 0.9, "S2 %s: pressed as soon as it is gold, it goes off" % a, str(fast))
 	print("%-9s pressed soon %d, named %d, went off %d; pressed up to a quarter of a second after it was over %d, still named %d, went off %d   without %s   with %s" % ([a] + early + late + [_short(X), _short(Z)]))
 	ok(went == MANY and early[1] >= early[0] * 0.85 and early[2] >= early[1] * 0.9, "S2 %s goes off when it is pressed" % a, str(early)); ok(late[2] >= late[1] * 0.9 and (not a in GOES or late[2] > 0), "S2 %s: a thumb that is late" % a, str(late)); ok(better, "S3 %s does something and is no promise, %d pairs" % [a, went], "%s | %s" % [_short(X), _short(Z)])
 ## At a sprint the ball is a stride ahead of him when he lets go of the bar: the shot comes later, and it is still the one the button named.
@@ -144,6 +156,17 @@ func _stride() -> void:
 			if j == 18 + s: free = named and me.act == A.NONE and not me.kick.is_empty(); ahead += int(free)
 			if free and not m.shot.is_empty(): shots += 1; went += me.used.get("cannon", 0); break
 	print("cannon let go with the ball a stride ahead: %d, shots %d, went off %d" % [ahead, shots, went]); ok(ahead >= 8 and shots >= 5 and went == shots, "S2 a shot that waits for his foot keeps its name", "%d of %d" % [went, shots])
+## No goal counts straight from the kick-off: the button must not call for a shot there, though he stands thirteen metres from the goal.
+func _kick_off() -> void:
+	var gold := 0; var looked := 0
+	for i in 3:
+		var home: Array = ["bao", "lok", "mika"].map(func(x: String) -> Dictionary: var d := man(x); d["arts"] = {"cannon": 0, "swerve": 0, "calm": 0}; return d)
+		var m := FbSim.new(); m.setup(home, ["rocco", "imani", "chiu"].map(func(x: String) -> Dictionary: return man(x)), 40 + i, {"human": i, "first": 0}); its.clear(); for p in m.players: its.append(FbIntent.new())
+		while not m.live(): m.step(its)
+		for j in 90:
+			if m.direct < 0: break
+			var p := m.players[m.direct]; looked += 1; gold += int(FbArts.now(m, p).has("shoot")); m.step(its)
+	print("kick-off: looked at %d ticks, a shot was gold in %d" % [looked, gold]); ok(looked > 60 and gold == 0, "S2 no shot is gold at the kick-off", "%d of %d ticks" % [gold, looked])
 ## The man with the ball lifts his foot for a shot in the very tick in which the sweep is pressed (he comes first in the row): the button said sweep, so it is a slide and not a block.
 func _in_that_tick() -> void:
 	var gold := 0; var slides := 0; var went := 0
@@ -157,7 +180,7 @@ func _in_that_tick() -> void:
 	print("sweep pressed in the tick in which he begins his shot: %d, slides %d, went off %d" % [gold, slides, went]); ok(gold >= 10 and went == gold, "S2 the sweep stays a sweep when he begins his shot in that tick", "%d of %d" % [went, gold])
 func _short(d: Dictionary) -> String:
 	var o := PackedStringArray()
-	for k: String in d: if not k in ["art", "named", "said", "late"] and float(d[k]) > 0.005: o.append("%s %s" % [k, str(d[k]) if d[k] is int else "%.2f" % d[k]])
+	for k: String in d: if not k in ["art", "named", "said", "late", "since", "before"] and float(d[k]) > 0.005: o.append("%s %s" % [k, str(d[k]) if d[k] is int else "%.2f" % d[k]])
 	return ", ".join(o)
 
 ## A match of the computer. arts: none, empty, tired (everybody has his, but they never get ready), own. The intents are written down as the match goes.
@@ -170,12 +193,12 @@ func match_(arts: String, seed_: int, secs: float) -> Dictionary:
 	if arts == "tired": for p in m.players: for a: String in FbArts.ALL: p.rest[a] = 1 << 30
 	for i in int(secs * 60.0):
 		ai.think(m, its); if arts == "own": rec.append(its.map(func(x: FbIntent) -> FbIntent: var y := FbIntent.new(); y.copy_from(x); return y))
-		if arts == "tired": for p in m.players: for a: String in FbArts.ALL: FbArts.fits(m, p, a); FbArts.possible(m, p, a)
+		if arts == "tired": for p in m.players: for a: String in FbArts.ALL: FbArts.looks(m, p, a); FbArts.possible(m, p, a)
 		m.step(its); h.append(look(m) if arts == "own" else body(m))
 		if arts == "own" and m.live():          # a name on a button: the situation is there, or was a quarter of a second ago at most
 			for p: FbPlayer in [m.players[m.human_id]]:
 				for a: String in p.data.arts:
-					var k := "%d %s" % [p.id, a]; if FbArts.fits(m, p, a): there[k] = m.tick
+					var k := "%d %s" % [p.id, a]; if FbArts.looks(m, p, a, name_.get(k, false)) > 0: there[k] = m.tick          # or on its way
 					var on: bool = FbArts.now(m, p).values().has(a); if on: ok(m.tick - there.get(k, -999) < FbArts.HOLD or p.mark == a, "S2 the name goes with the situation", k)
 					if on: names[a] = [names.get(a, [0, 0])[0] + 1, names.get(a, [0, 0])[1] + int(not name_.get(k, false))]
 					name_[k] = on

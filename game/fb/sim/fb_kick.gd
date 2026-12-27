@@ -8,16 +8,17 @@ const WILD := [5.0, 1.6]                     # degrees a shot strays, worst and 
 const TURN := 2.05                           # rad: a kick further round than this goes with the heel
 const FOLLOW := {A.PASS: 9, A.SHOT: 16, A.CHIP: 13, A.VOLLEY: 18, A.HEADER: 12, A.BICYCLE: 40, A.BACKHEEL: 9}
 
+const EARLY := 0.3                           # what a tap is worth that comes before the ball has left his friend's foot
 ## Buttons. SHOOT fills the bar while it is held and kicks on release, PASS goes at once and gets its weight from how long it is held during the swing.
 static func buttons(m: FbSim, p: FbPlayer) -> void:
-	var mine := m.owner == p.id or m.coming(p) or _near(m, p)
+	var has := m.owner == p.id or m.coming(p) or _near(m, p); var mine := has or p.lit.has("onetouch")          # the button is gold already while his friend swings: the press is his
 	if p.charge > 0.0 and p.it.skill != FbIntent.Skill.NONE and (m.owner == p.id or m.owner < 0): p.charge = 0.0; p.off = true          # SKILL while the bar fills: he only shows the shot, or lets the ball run
 	elif not p.it.shoot: p.off = false
 	if p.off: pass
-	elif p.it.shoot and mine: p.charge = minf(p.charge + 1.0 / FULL, 1.2)
+	elif p.it.shoot and mine: p.charge = minf(p.charge + 1.0 / FULL, 1.2) if has else 0.001          # the bar waits until the ball is on its way: who holds on until it is there would send it over the bar
 	elif p.it.shoot and p.charge > 0.0 and m.owner >= 0 and m.players[m.owner].team != p.team: p.charge = 0.0          # it was taken off him
 	elif not p.it.shoot:
-		if p.charge > 0.0 and mine: p.kick = {"k": "shot", "power": p.charge, "left": 46, "curl": p.it.curl, "chip": p.it.chip, "aim": p.it.way(), "art": p.mark}
+		if p.charge > 0.0 and mine: p.kick = {"k": "shot", "power": p.charge if has else EARLY, "left": 46, "curl": p.it.curl, "chip": p.it.chip, "aim": p.it.way(), "art": p.mark}
 		p.charge = 0.0
 	if p.charge > 0.0: FbArts.aims(m, p)
 	if p.it.pass_ball and not p.prev_pass:
@@ -26,7 +27,7 @@ static func buttons(m: FbSim, p: FbPlayer) -> void:
 	if p.kick.is_empty(): return
 	p.kick.left -= 1
 	if p.kick.left <= 0 or not mine: p.kick = {}; return
-	if p.act == A.NONE or (p.act == A.TRAP and p.t > p.info.hit): begin(m, p)
+	if has and (p.act == A.NONE or (p.act == A.TRAP and p.t > p.info.hit)): begin(m, p)
 
 ## A free ball close by: whoever asks for it may strike it first time.
 static func _near(m: FbSim, p: FbPlayer) -> bool: var b := m.ball_at(m.tick + 14); return m.owner < 0 and p.out <= 0 and m.tick >= p.lock and m.passing.is_empty() and p.pos.distance_to(Vector2(b.x, b.z)) < 3.4
@@ -198,7 +199,7 @@ static func bank(m: FbSim, p: FbPlayer, from: Vector2, to: Vector2, stick: Vecto
 		var at := Vector2(lerpf(from.x, to.x, a / (a + b)), s * w); if absf(at.x) > FbPitch.HALF_L - 0.5: continue
 		var open := minf(lane(m, p.team, from, at), lane(m, p.team, at, to)); var point := stick.length() > 0.3 and absf(stick.angle_to(at - from)) < 0.25 and absf(stick.angle_to(to - from)) > 0.45
 		var v := open + (0.6 if point else 0.0)
-		if v > score and at.distance_to(from) + at.distance_to(to) < 19.0: score = v; best = {"at": at}
+		if v > score and at.distance_to(from) + at.distance_to(to) < 19.0: score = v; best = {"at": at, "open": open}
 	return best
 
 # ---- shots ----
