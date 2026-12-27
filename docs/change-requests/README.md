@@ -171,5 +171,5 @@ R1 原文保存在 commit `736e7ed`。以下同樣全部 **PROPOSED**。
 | CR-158 | [地上的噴漆淡走時不變成污漬](CR-158-PAINT-GOES-CLEAN.md)（狀態：已上線，1.1.0-alpha.49） | 兩種運動的特效 shader | 所有特效一齊改：光柱和光暈會突然亮很多 | 無 | `tests/paint_look.gd`（要開視窗） |
 | CR-159 | [對手的好球不用金色](CR-159-GOLD-IS-OURS.md)（狀態：已上線，1.1.0-alpha.49） | 籃球比賽畫面的大字和小字 | 字句、大小、時間；哨子、加時等不屬於任何一隊的字仍是金色 | 無 | `tests/who_did_it.gd`（C3） |
 | CR-160 | [重播一定是同一場波](CR-160-THE-SAME-MATCH.md)（狀態：已上線，1.1.0-alpha.50） | 籃球「最後一球」和精華重播、輸入記錄 | 比賽、電腦的決定、鏡頭走法；足球 | 無 | `tests/arc.gd`（B4、B5）、`tests/ult_now.gd`（U6） |
-| CR-161 | [對戰卡不切走任何人的頭頂](CR-161-NO-HEAD-CUT-OFF.md)（狀態：進行中） | 比賽前的對戰卡，兩種運動 | 身形、站位、文字 | 無 | `tests/versus.gd` |
-| CR-162 | [入球特寫要看得見那一下](CR-162-SEE-HIM-DO-IT.md)（狀態：進行中） | 足球入球之後的短重播 | 普通射門的重播、慶祝、比賽規則 | 無 | `tests/fb_moments.gd`（G11） |
+| CR-161 | [對戰卡不切走任何人的頭頂](CR-161-NO-HEAD-CUT-OFF.md)（狀態：已上線，1.1.0-alpha.51） | 比賽前的對戰卡，兩種運動 | 身形、站位、文字 | 無 | `tests/versus.gd` |
+| CR-162 | [入球特寫要看得見那一下](CR-162-SEE-HIM-DO-IT.md)（狀態：已上線，1.1.0-alpha.51） | 足球入球之後的短重播 | 普通射門的重播、慶祝、比賽規則 | 無 | `tests/fb_moments.gd`（G11） |
