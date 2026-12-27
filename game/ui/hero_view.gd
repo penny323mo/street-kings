@@ -3,16 +3,16 @@ extends CharView
 ## The character of the first page, with a ball (CR-087): he really plays, a match with nobody else in it, so he dribbles and shows a move from time to time exactly as on the court.
 const MOVES := [Intent.Skill.CROSS, Intent.Skill.HESI, Intent.Skill.INOUT, Intent.Skill.BEHIND]
 var run: MatchRunner
-var ball := MeshInstance3D.new()
+var ball: MeshInstance3D
 var rot := Basis.IDENTITY
 var face := 0.0
 var turn := 0
 var asked := false                          # somebody has touched him: he shows something now (CR-148)
 func show_off() -> void: asked = true
+func _mover(_celebrate: bool) -> Animator: return Animator.new(model)          # he plays
 var rig := Node3D.new()                     # camera and lights go round with him: the figure itself has to stay where the match has it
 func _init(sz := Vector2(420, 640)) -> void:
-	super(sz); var s := SphereMesh.new(); s.radius = Court.R; s.height = Court.R * 2.0; ball.mesh = s; var m := ShaderMaterial.new(); m.shader = preload("res://shaders/ball.gdshader"); ball.material_override = m; holder.add_child(ball)
-	for b: Dictionary in Career.BALLS: if b.id == SaveGame.data.settings.ball: m.set_shader_parameter("base", Color(b.a)); m.set_shader_parameter("line", Color(b.b))
+	super(sz); ball = basketball(); holder.add_child(ball)
 	for q: Array in [[Vector3(-20, -150, 0), 0.55, "bfe4ff"], [Vector3(20, 200, 0), 0.25, "ffd9b0"]]: var l := DirectionalLight3D.new(); l.rotation_degrees = q[0]; l.light_energy = q[1]; l.light_color = Color(q[2]); vp.add_child(l)          # light from behind draws his outline on the coloured band
 	for q in vp.get_children(): if q != holder: vp.remove_child(q); rig.add_child(q)
 	vp.add_child(rig)

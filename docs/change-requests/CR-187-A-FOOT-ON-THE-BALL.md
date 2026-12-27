@@ -21,4 +21,4 @@
 
 ## 結果
 
-AUTOMATED_VERIFIED（作者自檢）：fb_rest 48、hero_pad 132、fb_flow 118、fb_own_cheer 44、team_kits、`fb_anim`（預設場景和 36 個慶祝組合），全部 0 失敗；gdcheck PASS。六個角色的圖片已看過。沒有這次的膝頭修正時，`fb_rest` 會有 4 項失敗。`pages` 未跑，下一次改動後一併跑。真機未試。
+AUTOMATED_VERIFIED（作者自檢）：fb_rest 48、hero_pad 132、fb_flow 118、fb_own_cheer 44、team_kits、`fb_anim`（預設場景和 36 個慶祝組合），全部 0 失敗；gdcheck PASS。六個角色的圖片已看過。沒有這次的膝頭修正時，`fb_rest` 會有 4 項失敗。`pages` 2,675 項在 CR-188 之後一併跑，0 失敗。真機未試。
