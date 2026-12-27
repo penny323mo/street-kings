@@ -117,11 +117,13 @@ static func settle(c: Dictionary, r: Dictionary) -> Array:
 		else: out.append([FbText.s("lg.title"), FbText.s("line.rank", [table(se).find(0) + 1, int(se.rows[0].pts)])])
 		if w.opened >= 0: out.append([FbText.s("line.open"), district(w.opened)])
 	out += _learn(c, r)
+	var close := {}
 	for x in FEATS:
 		if d().feats.has(x.id): continue
 		var v: int = {"clean": int(r.won and r.score[1] == 0), "lead": r.score[0] - r.score[1], "level": int(c.get("level", 0)) if r.won else 0, "champ": int(champ)}.get(x.k, int(st.get(x.k, 0)))
-		if v < x.n: Career.keep_near(d().near, x, v); continue
+		if v < x.n: Career.keep_near(d().near, x, v); close = Career.closer(close, x, v); continue
 		d().feats[x.id] = 1; d().near.erase(x.id); out.append([FbText.s("line.feat"), FbText.s("feat." + x.id)])
+	if not close.is_empty(): out.append(Career.close_line(FbText.s("feat." + close.x.id), FbText.s("feat_d." + close.x.id), close))
 	var gain := earn(id, 2 if r.won else 1)
 	if gain > 0: out.append([FbText.s("line.points", [gain]), FbText.s("line.points_d", [Roster.title(id)])])
 	return out

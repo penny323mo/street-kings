@@ -186,3 +186,4 @@ R1 原文保存在 commit `736e7ed`。以下同樣全部 **PROPOSED**。
 | CR-173 | [足球快速比賽：一行人，大球場相](CR-173-ONE-ROW.md)（狀態：已上線，1.1.0-alpha.55） | 足球「快速比賽」頁的版面 | 選項和規則 | 無 | `tests/pages.gd`、`tests/settings.gd` |
 | CR-174 | [比分牌的字在手機上看得清](CR-174-READ-THE-BOARD.md)（狀態：進行中） | 兩種運動的比分牌 | 比分牌的大小和位置、規則 | 無 | `tests/dial.gd` D6 |
 | CR-175 | [七頁用盡整頁闊度](CR-175-WHOLE-WIDTH.md)（狀態：進行中） | 角色、足球能力、技巧訓練、技能、造型、慶祝動作、澳門街場 | 數值、訓練內容、獎勵 | 無 | `tests/pages.gd`、`tests/abilities.gd`、`tests/fb_drill.gd` |
+| CR-176 | [完場頁寫明差一點的挑戰](CR-176-NEARLY.md)（狀態：進行中） | 兩種運動的完場頁 | 挑戰的條件、獎勵和存檔 | 無 | `tests/pages.gd` |

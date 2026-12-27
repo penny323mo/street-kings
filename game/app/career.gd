@@ -97,10 +97,12 @@ static func settle(cfg: Dictionary, s: MatchSim) -> Array:           # lines sho
 		if won: n = 1 + int(hit) + int(s.score[0] - s.score[1] >= CLEAR_WIN)
 		var old := int(d().career.get(str(cfg.stage), 0)); d().career[str(cfg.stage)] = maxi(old, n)
 		out.append(["★".repeat(n) + "☆".repeat(3 - n), Tx.s("line.stage", [goal_text(cfg.stage), Tx.s("line.met") if hit else Tx.s("line.unmet"), CLEAR_WIN])])
+	var close := {}
 	for x in CHALLENGES:
 		if d().challenges.has(x.id): continue
 		if _met(x.k, x.n, st, s, cfg): d().challenges[x.id] = 1; d().near.erase(x.id); out.append([Tx.s("line.challenge"), Tx.s("line.challenge_d", [challenge_title(x), challenge_text(x)])])
-		else: keep_near(d().near, x, _got(x.k, st, s, cfg))
+		else: var v := _got(x.k, st, s, cfg); keep_near(d().near, x, v); close = closer(close, x, v)
+	if not close.is_empty(): out.append(close_line(challenge_title(close.x), challenge_text(close.x), close))
 	var now := stars()
 	for k: String in COURT_NEED: if before < COURT_NEED[k] and now >= COURT_NEED[k]: out.append([Tx.s("line.court"), Tx.s("court." + k)])
 	for b in BALLS: if before < b.need and now >= b.need: out.append([Tx.s("line.ball"), Tx.s("ball." + b.id)])
@@ -108,6 +110,12 @@ static func settle(cfg: Dictionary, s: MatchSim) -> Array:           # lines sho
 
 ## The nearest one has come to a goal that is still open (CR-172): kept as long as it is the best.
 static func keep_near(all_: Dictionary, x: Dictionary, v: int) -> void: if counted(x) and v > int(all_.get(x.id, 0)): all_[x.id] = mini(v, x.n - 1)
+## The open goal this match came nearest to (CR-176): only one that was one short, or three fifths of the way; of two alike the first in the list.
+static func closer(best: Dictionary, x: Dictionary, v: int) -> Dictionary:
+	if not counted(x) or v < 1 or (x.n - v > 1 and v < x.n * 0.6): return best
+	return {"x": x, "v": v} if best.is_empty() or float(v) / x.n > float(best.v) / best.x.n else best
+## Its line after the match. The third word tells the page that nothing has been won here.
+static func close_line(name_: String, what: String, c: Dictionary) -> Array: return [Tx.s("line.near"), Tx.s("line.near_d", [name_, c.v, c.x.n, what]), "near"]
 ## Goals one can be half way to. Not those that are met or not: a clean match, a level.
 static func counted(x: Dictionary) -> bool: return x.n > 1 and x.k != "level"
 ## What a file may say about it: of a goal that is known and still open, and always short of it.
