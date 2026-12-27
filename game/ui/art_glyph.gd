@@ -4,6 +4,8 @@ static func draw(c: CanvasItem, a: String, o: Vector2, r: float, col: Color, bac
 	var p := func(x: float, y: float) -> Vector2: return o + Vector2(x, y) * r
 	var man := func(x: float, y: float, s: float) -> void: Glyph.draw(c, "man", p.call(x, y), r * s, col, back)
 	var ball := func(x: float, y: float, s: float) -> void: TouchGlyph._ball(c, o, r, x, y, s, col, back, false)
+	var ftb := func(x: float, y: float, s: float) -> void: TouchGlyph._ball(c, o, r, x, y, s, col, back, true)
+	var goal := func(x: float, y: float, s: float) -> void: for q: Array in [[-0.95, 0.60, -0.95, -0.60], [-0.95, -0.60, 0.95, -0.60], [0.95, -0.60, 0.95, 0.60]]: Glyph.bar(c, p.call(x + q[0] * s, y + q[1] * s), p.call(x + q[2] * s, y + q[3] * s), 0.17 * r, col)
 	match a:
 		"corner":                                  # the floor from above, a man's mark in the corner
 			for q: Array in [[-0.95, -0.80, 0.95, -0.80], [-0.95, -0.80, -0.95, 0.85], [0.95, -0.80, 0.95, 0.85]]: Glyph.bar(c, p.call(q[0], q[1]), p.call(q[2], q[3]), 0.15 * r, col)
@@ -30,6 +32,23 @@ static func draw(c: CanvasItem, a: String, o: Vector2, r: float, col: Color, bac
 		"chase": TouchGlyph._hand(c, o, r, 0.40, 0.10, 0.80, col); for i in 3: Glyph.bar(c, p.call(-1.0, -0.50 + 0.46 * i), p.call(-0.42 - 0.10 * i, -0.50 + 0.46 * i), 0.16 * r, col)
 		"roof": TouchGlyph._hoop(c, o, r, 0.0, 0.16, 1.02, col); Glyph.bar(c, p.call(-0.82, -0.28), p.call(0.0, -0.88), 0.22 * r, col); Glyph.bar(c, p.call(0.82, -0.28), p.call(0.0, -0.88), 0.22 * r, col)
 		"box": man.call(0.0, 0.24, 0.78); for z: float in [-1.0, 1.0]: Glyph.arrow(c, o, r, Vector2(0.42 * z, 0.20), Vector2(1.0 * z, 0.20), col, 0.18); ball.call(0.0, -0.72, 0.28)
+		# ---- street football (CR-142) ----
+		"cannon": ftb.call(0.42, 0.0, 0.52); for i in 3: Glyph.bar(c, p.call(-1.0 + 0.10 * absf(i - 1.0), -0.40 + 0.40 * i), p.call(-0.26, -0.40 + 0.40 * i), 0.18 * r, col)
+		"calm": goal.call(0.0, -0.30, 0.95); ftb.call(0.0, 0.62, 0.36)
+		"onetouch": TouchGlyph._shoe(c, o, r, -0.30, 0.20, 0.66, col, back); ftb.call(0.66, 0.44, 0.32); Glyph.draw(c, "bolt", p.call(0.50, -0.50), r * 0.56, col, back)
+		"swerve": man.call(-0.12, 0.10, 0.62); Ink.ring(c, p.call(-0.12, 0.62), 1.12 * r, 0.17 * r, col, -PI * 0.92, -PI * 0.22); ftb.call(0.70, -0.14, 0.34)
+		"thread": man.call(0.0, -0.64, 0.40); man.call(0.0, 0.68, 0.40); ftb.call(-0.72, 0.02, 0.32); Glyph.arrow(c, o, r, Vector2(-0.28, 0.02), Vector2(0.98, 0.02), col, 0.18)
+		"boards": Glyph.bar(c, p.call(-0.95, -0.84), p.call(0.95, -0.84), 0.24 * r, col); Glyph.path(c, o, r, [Vector2(-0.52, 0.34), Vector2(0.0, -0.56)], 0.17, col); Glyph.arrow(c, o, r, Vector2(0.0, -0.56), Vector2(0.62, 0.62), col, 0.17); ftb.call(-0.66, 0.62, 0.32)
+		"givego": man.call(-0.56, 0.10, 0.74); Glyph.arrow(c, o, r, Vector2(-0.06, -0.52), Vector2(0.95, -0.52), col, 0.18); Glyph.arrow(c, o, r, Vector2(-0.06, 0.42), Vector2(0.80, 0.42), col, 0.18); ftb.call(0.42, -0.02, 0.22)
+		"burst": TouchGlyph._shoe(c, o, r, 0.02, 0.16, 0.66, col, back); ftb.call(0.78, 0.44, 0.24); for i in 3: Glyph.bar(c, p.call(-1.0, -0.30 + 0.32 * i), p.call(-0.70, -0.30 + 0.32 * i), 0.14 * r, col)
+		"nutmeg": ftb.call(0.0, 0.62, 0.30); for z: float in [-1.0, 1.0]: Glyph.path(c, o, r, [Vector2(0.14 * z, -0.84), Vector2(0.44 * z, 0.0), Vector2(0.62 * z, 0.86)], 0.26, col)
+		"chain": for i in 2: Ink.ring(c, p.call(-0.42 + 0.84 * i, 0.0), 0.50 * r, 0.20 * r, col); Glyph.bar(c, p.call(-0.26, 0.0), p.call(0.26, 0.0), 0.20 * r, col)
+		"spin": Ink.ring(c, o, 0.78 * r, 0.19 * r, col, -PI * 0.35, PI * 1.25); Glyph.arrow(c, o, r, Vector2(-0.60, -0.40), Vector2(-0.18, -0.86), col, 0.17); ftb.call(0.0, 0.0, 0.36)
+		"hook": Ink.ring(c, p.call(0.02, -0.02), 0.62 * r, 0.21 * r, col, -PI * 0.10, PI * 0.95); Glyph.bar(c, p.call(0.62, -0.10), p.call(0.62, -0.92), 0.21 * r, col); ftb.call(-0.02, -0.02, 0.28)
+		"recover": man.call(-0.30, 0.0, 0.74); ftb.call(0.70, 0.52, 0.30); for i in 3: Glyph.bar(c, p.call(-1.0, -0.36 + 0.36 * i), p.call(-0.78, -0.36 + 0.36 * i), 0.13 * r, col)
+		"sweep": TouchGlyph._shoe(c, o, r, -0.10, 0.30, 0.66, col, back); ftb.call(0.74, 0.36, 0.28); Glyph.bar(c, p.call(-0.95, 0.86), p.call(0.95, 0.86), 0.15 * r, col)
+		"shutter": goal.call(0.0, -0.06, 1.05); for i in 3: Glyph.bar(c, p.call(-0.66, -0.36 + 0.36 * i), p.call(0.66, -0.36 + 0.36 * i), 0.19 * r, col)
+		"anchor": Ink.ring(c, p.call(0.0, -0.72), 0.20 * r, 0.13 * r, col); Glyph.bar(c, p.call(0.0, -0.52), p.call(0.0, 0.82), 0.19 * r, col); Glyph.bar(c, p.call(-0.42, -0.30), p.call(0.42, -0.30), 0.17 * r, col); Ink.ring(c, p.call(0.0, 0.06), 0.78 * r, 0.19 * r, col, PI * 0.10, PI * 0.90)
 ## A skill as a badge: a hexagon that fills while it rests. light: 0..1, the moment to use it is now.
 static func badge(c: CanvasItem, a: String, o: Vector2, r: float, rest: float, light := 0.0, alpha := 1.0) -> void:
 	var on := rest >= 1.0; var col := Kit.GOLD if on else Kit.GREY; var in_ := Kit.INK.lerp(Color("4a3a12"), 0.75 if on else 0.0).lerp(Kit.GOLD, light)
