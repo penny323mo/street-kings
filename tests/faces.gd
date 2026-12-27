@@ -49,6 +49,10 @@ func _go() -> void:
 	Versus.off = false
 	# places (CR-096)
 	ok(PlaceCard.ORDER == Stage.COURTS.keys() + FbStage.PITCHES.keys().map(func(k: String) -> String: return "fb_" + k) or PlaceCard.ORDER.size() == Stage.COURTS.size() + FbStage.PITCHES.size() and Stage.COURTS.keys().all(func(k: String) -> bool: return k in PlaceCard.ORDER) and FbStage.PITCHES.keys().all(func(k: String) -> bool: return "fb_" + k in PlaceCard.ORDER), "every court and every pitch has its picture")
+	var small := PlaceCard.TEX.get_size(); var old: Texture2D = PlaceCard.fine; PlaceCard.fine = null; Packs.gone = {"pictures": 0.4}; ok(PlaceCard.sheet() == PlaceCard.TEX, "the small pictures until the sharp ones are here (CR-167)"); Packs.gone = {}; var big := PlaceCard.sheet(); ok(big != PlaceCard.TEX and big.get_size() == small * 2.0 and PlaceCard.sheet() == big, "then the sharp ones, in the same places", "%s %s" % [small, big.get_size()])
+	var a_ := PlaceCard.TEX.get_image(); var b_ := big.get_image(); for im: Image in [a_, b_]: im.decompress(); im.convert(Image.FORMAT_RGB8); im.resize(96, 54, Image.INTERPOLATE_LANCZOS)
+	var off := 0.0; for y in 54: for x in 96: var u := a_.get_pixel(x, y); var v := b_.get_pixel(x, y); off += absf(u.get_luminance() - v.get_luminance())
+	ok(off / 5184.0 < 0.03, "the same nine pictures", "%.3f" % (off / 5184.0)); if old != null: PlaceCard.fine = old
 	var cards := func() -> Array: return main.screens.box.get_children().filter(func(q: Node) -> bool: return q is PlaceCard)
 	SaveGame.data.career = {}; SaveGame.data.challenges = {}; SaveGame.data.last.court = "macau"; main.screens.go("setup"); await frames(3); var one: PlaceCard = cards.call()[0]
 	ok(one.id == "macau" and one.n == 1 and one.all == Stage.COURTS.size() and one.note.contains(str(Career.COURT_NEED.harbor)), "a new player: one court, and what opens the next", one.note); one.pressed.emit(); ok(one.id == "macau" and SaveGame.data.last.court == "macau", "a press does not leave the only court")
