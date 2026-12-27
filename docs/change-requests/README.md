@@ -173,8 +173,8 @@ R1 原文保存在 commit `736e7ed`。以下同樣全部 **PROPOSED**。
 | CR-160 | [重播一定是同一場波](CR-160-THE-SAME-MATCH.md)（狀態：已上線，1.1.0-alpha.50） | 籃球「最後一球」和精華重播、輸入記錄 | 比賽、電腦的決定、鏡頭走法；足球 | 無 | `tests/arc.gd`（B4、B5）、`tests/ult_now.gd`（U6） |
 | CR-161 | [對戰卡不切走任何人的頭頂](CR-161-NO-HEAD-CUT-OFF.md)（狀態：已上線，1.1.0-alpha.51） | 比賽前的對戰卡，兩種運動 | 身形、站位、文字 | 無 | `tests/versus.gd` |
 | CR-162 | [入球特寫要看得見那一下](CR-162-SEE-HIM-DO-IT.md)（狀態：已上線，1.1.0-alpha.51） | 足球入球之後的短重播 | 普通射門的重播、慶祝、比賽規則 | 無 | `tests/fb_moments.gd`（G11） |
-| CR-163 | [進攻時限不再像分數](CR-163-WHOSE-TIME-IT-IS.md)（狀態：進行中） | 籃球比賽中的分數牌 | 時限秒數、規則、籃板計時牌 | 無 | `tests/dial.gd` |
-| CR-164 | [入球之後分數牌不再消失](CR-164-THE-POINTS-STAY.md)（狀態：進行中） | 籃球入球小圖出現時的分數牌 | 小圖、提示的內容 | 無 | `tests/dial.gd`（D5） |
-| CR-165 | [對戰卡上每個人的臉都看得見](CR-165-EVERY-FACE.md)（狀態：進行中） | 對戰卡的站位，兩種運動 | 身形、文字、鏡頭 | 無 | `tests/versus.gd` |
+| CR-163 | [進攻時限不再像分數](CR-163-WHOSE-TIME-IT-IS.md)（狀態：已上線，1.1.0-alpha.52） | 籃球比賽中的分數牌 | 時限秒數、規則、籃板計時牌 | 無 | `tests/dial.gd` |
+| CR-164 | [入球之後分數牌不再消失](CR-164-THE-POINTS-STAY.md)（狀態：已上線，1.1.0-alpha.52） | 籃球入球小圖出現時的分數牌 | 小圖、提示的內容 | 無 | `tests/dial.gd`（D5） |
+| CR-165 | [對戰卡上每個人的臉都看得見](CR-165-EVERY-FACE.md)（狀態：已上線，1.1.0-alpha.52） | 對戰卡的站位，兩種運動 | 身形、文字、鏡頭 | 無 | `tests/versus.gd` |
 | CR-166 | [地區聯賽頁一眼看到由第一區打到第四區](CR-166-FOUR-DISTRICTS.md)（狀態：進行中） | 足球地區聯賽的開季頁 | 賽制、開放條件、獎勵 | 無 | `tests/pages.gd` |
 | CR-167 | [場地相片清楚一倍](CR-167-SHARP-PLACES.md)（狀態：進行中） | 所有用到場地相片的頁面 | 場地、排位、第一次下載的上限 | 無 | `tests/faces.gd`、`tests/packs.py`、`tests/assets.py` |
