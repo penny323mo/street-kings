@@ -185,4 +185,4 @@ R1 原文保存在 commit `736e7ed`。以下同樣全部 **PROPOSED**。
 | CR-172 | [挑戰頁寫明自己差幾多](CR-172-HOW-NEAR.md)（狀態：進行中） | 籃球和足球的「挑戰」頁、存檔多一欄 | 挑戰的條件和獎勵 | 舊存檔照用 | `tests/pages.gd`、`tests/app_defects.gd`、`tests/fb_career.gd` |
 | CR-173 | [足球快速比賽：一行人，大球場相](CR-173-ONE-ROW.md)（狀態：進行中） | 足球「快速比賽」頁的版面 | 選項和規則 | 無 | `tests/pages.gd`、`tests/settings.gd` |
 | CR-174 | [比分牌的字在手機上看得清](CR-174-READ-THE-BOARD.md)（狀態：進行中） | 兩種運動的比分牌 | 比分牌的大小和位置、規則 | 無 | `tests/dial.gd` D6 |
-| CR-175 | [能力頁和訓練頁用盡整頁闊度](CR-175-WHOLE-WIDTH.md)（狀態：進行中） | 籃球「角色」、足球「能力」、足球「技巧訓練」 | 數值、訓練內容、獎勵 | 無 | `tests/pages.gd`、`tests/abilities.gd`、`tests/fb_drill.gd` |
+| CR-175 | [球員的六頁用盡整頁闊度](CR-175-WHOLE-WIDTH.md)（狀態：進行中） | 角色、足球能力、技巧訓練、技能、造型、慶祝動作 | 數值、訓練內容、獎勵 | 無 | `tests/pages.gd`、`tests/abilities.gd`、`tests/fb_drill.gd` |

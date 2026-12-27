@@ -112,7 +112,7 @@ func _wide(at: String) -> void:
 	var was: Dictionary = SaveGame.data.mine
 	for own: bool in [false, true]:
 		SaveGame.data.mine = {"made": true} if own else SaveGame.DEFAULTS.mine.duplicate(true)
-		for id: String in ["chars", "fb_chars", "fb_train"]:
+		for id: String in ["chars", "fb_chars", "fb_train", "arts", "cheers", "wear"]:
 			main.screens.who = "lok"; main.screens.go(id); await frames(3); var here := "%s: %s, %d players" % [at, id, 7 if own else 6]; var page: Rect2 = main.screens.area().grow(2.0)
 			var l := of(SlantButton); var r := l.map(func(c: Control) -> Rect2: return Rect2(c.position, c.size)); var low: float = l.map(func(c: Control) -> float: return c.position.y).max()
 			var far: float = r.filter(func(q: Rect2) -> bool: return q.position.y > 140.0).map(func(q: Rect2) -> float: return q.end.x).max(); ok(far > page.end.x - 20.0 and low < page.end.y, "%s: as wide as the page" % here, "%.0f of %.0f" % [far, page.end.x])

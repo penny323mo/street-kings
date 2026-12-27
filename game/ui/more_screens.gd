@@ -116,8 +116,8 @@ func _s_chars() -> void:
 var back_to := "chars"                    # the page the skills were opened from
 func _s_arts() -> void:
 	var fb := _on_pitch(); head(Tx.s("arts.title")); var a := area(); if who == "": who = SaveGame.data.last.me
-	var side := 300.0; var x := a.position.x + side + 10.0; var y := a.position.y + 78.0; var w := minf(a.end.x - x, 1080.0); char_view = CharView.new(Vector2(side, 560)); char_view.football = fb; add(char_view, Vector2(a.position.x + 2, size.y - 572)); char_view.size = Vector2(side, 560); char_view.show_char(who)
-	var ppl := people(); var cw := minf(136.0, w / ppl.size())
+	var side := 300.0; var x := a.position.x + side + 10.0; var y := a.position.y + 78.0; var w := a.end.x - x; char_view = CharView.new(Vector2(side, 560)); char_view.football = fb; add(char_view, Vector2(a.position.x + 2, size.y - 572)); char_view.size = Vector2(side, 560); char_view.show_char(who)
+	var ppl := people(); var cw := w / maxi(ppl.size(), 6)
 	for i in ppl.size(): var c: Dictionary = ppl[i]; var b := btn(Roster.title(c.id), Vector2(x + i * cw, y), func() -> void: who = c.id; go("arts"), Vector2(cw - 2, 50)); b.face = c.id; b.fsize = 18; b.on = c.id == who; if b.on: first = b
 	lab(Tx.s("arts.about"), Vector2(x, y + 58), 19, Kit.MIST, null, w); y += 92.0; var step := minf((a.end.y - y) / 5.0, 118.0); var row: Array[ArtCard] = []; var mine := SkillBook.on(who, fb)
 	for q: String in SkillBook.pool(who, fb): var c := ArtCard.of(who, q, q in mine, func() -> void: _art(row, q), Vector2(w, step - 9.0)); c.focus_entered.connect(func() -> void: main.sound.play("ui", 0.25)); row.append(c); add(c, Vector2(x, y + step * (row.size() - 1)))
@@ -133,30 +133,30 @@ func _top_of(id: String, foot: bool) -> void:
 ## What each of them does after a goal and after a win (CR-131). One that is not learnt yet can be looked at, not chosen.
 func _s_cheers() -> void:
 	head(Tx.s("cheer.title")); var a := area(); if who == "": who = SaveGame.data.last.me
-	var x := a.position.x + 390; var y := a.position.y + 78; var w := minf(a.end.x - x, 820.0); var v := FbCheerView.new(Vector2(370, 600)); v.football = _on_pitch(); v.style = Cheers.of(who); char_view = v; add(v, Vector2(a.position.x + 6, size.y - 612)); v.size = Vector2(370, 600); v.show_char(who)
-	var ppl := people(); var cw := minf(136.0, w / ppl.size())
+	var x := a.position.x + 390; var y := a.position.y + 78; var w := a.end.x - x; var v := FbCheerView.new(Vector2(370, 600)); v.football = _on_pitch(); v.style = Cheers.of(who); char_view = v; add(v, Vector2(a.position.x + 6, size.y - 612)); v.size = Vector2(370, 600); v.show_char(who)
+	var ppl := people(); var cw := w / maxi(ppl.size(), 6)          # the whole width of the page (CR-175)
 	for i in ppl.size(): var c: Dictionary = ppl[i]; var b := btn(Roster.title(c.id), Vector2(x + i * cw, y), func() -> void: who = c.id; go("cheers"), Vector2(cw - 6, 50)); b.face = c.id; b.fsize = 19; b.on = c.id == who; if b.on: first = b
-	lab(Tx.s("cheer.about"), Vector2(x, y + 62), 19, Kit.MIST, null, w); y += 136; var row: Array[SlantButton] = []
+	lab(Tx.s("cheer.about"), Vector2(x, y + 62), 19, Kit.MIST, null, w); y += 116; var row: Array[SlantButton] = []; var step := minf((a.end.y - y) / 3.0, 132.0)
 	for i in FbCheer.ALL.size():
 		var c: String = FbCheer.ALL[i]; var ok := Cheers.knows(who, c); var note := Tx.s("cheer.mine") if c == FbCheer.own(who) else (Tx.s("cheer.from", [Roster.title(c)]) if ok else Tx.s("cheer.beat", [Roster.title(c)]))
-		var b := btn(Tx.s("cheer." + c), Vector2(x + (i % 2) * w / 2.0, y + (i / 2) * 96), func() -> void: _cheer(v, row, i), Vector2(w / 2.0 - 8, 86), note); b.face = c; b.them = not ok; b.fsize = 25; b.on = c == v.style; row.append(b)
+		var b := btn(Tx.s("cheer." + c), Vector2(x + (i % 2) * w / 2.0, y + (i / 2) * step), func() -> void: _cheer(v, row, i), Vector2(w / 2.0 - 8, step - 10.0), note); b.face = c; b.them = not ok; b.fsize = 28; b.on = c == v.style; row.append(b)
 func _cheer(v: FbCheerView, row: Array[SlantButton], i: int) -> void:
 	v.show_cheer(FbCheer.ALL[i]); if not Cheers.choose(who, FbCheer.ALL[i]): toast(row[i].sub); return
 	for o in row: o.on = o == row[i]; o.queue_redraw()
 func _s_wear() -> void:
 	head(Tx.s("wear.title")); var a := area(); if who == "": who = SaveGame.data.last.me
 	var x := a.position.x + 390; var y := a.position.y + 78; var w := Wear.of(who); if not Wear.open(w.col): w.col = 0
-	char_view = CharView.new(Vector2(370, 600)); char_view.football = _on_pitch(); add(char_view, Vector2(a.position.x + 6, size.y - 612)); char_view.size = Vector2(370, 600); char_view.show_char(who); var ppl := people(); var cw := minf(136.0, (a.end.x - x) / ppl.size())
+	char_view = CharView.new(Vector2(370, 600)); char_view.football = _on_pitch(); add(char_view, Vector2(a.position.x + 6, size.y - 612)); char_view.size = Vector2(370, 600); char_view.show_char(who); var ppl := people(); var cw := (a.end.x - x) / maxi(ppl.size(), 6)
 	for i in ppl.size(): var c: Dictionary = ppl[i]; var b := btn(Roster.title(c.id), Vector2(x + i * cw, y), func() -> void: who = c.id; go("wear"), Vector2(cw - 6, 50)); b.face = c.id; b.fsize = 19; b.on = c.id == who; if b.on: first = b
-	lab(Tx.s("wear.about"), Vector2(x, y + 62), 20); y += 108
-	var lw := 108.0 if Tx.en() else 86.0; var rw := minf(a.end.x - x, 816.0) - lw          # everything there is to wear, side by side (CR-101)
+	lab(Tx.s("wear.about"), Vector2(x, y + 62), 20); y += 108; var step := clampf((a.end.y - y) / 5.0, 62.0, 88.0)          # five rows
+	var lw := 108.0 if Tx.en() else 86.0; var rw := a.end.x - x - lw - 6.0; var sw := clampf((rw - 150.0) / Wear.COLOURS.size(), 60.0, 96.0)          # everything there is to wear, side by side (CR-101)
 	for k: String in Wear.SLOTS:
-		lab(Tx.s("wear." + k), Vector2(x + 4, y + 12), 20); var r := SetRow.of(SetRow.Kind.PICK, Wear.SLOTS[k].map(func(o: String) -> String: return Tx.s("wear." + o)), w[k], func(i: int) -> void: main.sound.play("ui_ok", 0.6); _dress(w, k, i)); r.fsize = 19; add(r, Vector2(x + lw, y)); r.size = Vector2(rw, 52.0); r.focus_entered.connect(func() -> void: main.sound.play("ui", 0.25)); y += 62
-	lab(Tx.s("wear.col"), Vector2(x + 4, y + 10), 20); var name_ := lab(Tx.s("dye." + Wear.COLOURS[w.col][0]), Vector2(x + 108 + 8 * 68, y + 10), 20); var row: Array[Swatch] = []
+		lab(Tx.s("wear." + k), Vector2(x + 4, y + step * 0.5 - 19.0), 22); var r := SetRow.of(SetRow.Kind.PICK, Wear.SLOTS[k].map(func(o: String) -> String: return Tx.s("wear." + o)), w[k], func(i: int) -> void: main.sound.play("ui_ok", 0.6); _dress(w, k, i)); r.fsize = 21; add(r, Vector2(x + lw, y)); r.size = Vector2(rw, step - 10.0); r.focus_entered.connect(func() -> void: main.sound.play("ui", 0.25)); y += step
+	lab(Tx.s("wear.col"), Vector2(x + 4, y + step * 0.5 - 19.0), 22); var name_ := lab(Tx.s("dye." + Wear.COLOURS[w.col][0]), Vector2(x + lw + 16.0 + Wear.COLOURS.size() * sw, y + step * 0.5 - 19.0), 22); var row: Array[Swatch] = []
 	for i in Wear.COLOURS.size():
-		var c: Array = Wear.COLOURS[i]; var b := Swatch.new(); b.tint = c[1]; b.trim = c[2]; b.on = i == w.col; b.need = 0 if Wear.open(i) else int(c[3]); b.disabled = b.need > 0; b.label = Tx.s("dye." + c[0]); b.custom_minimum_size = Vector2(66, 54); b.size = Vector2(66, 54); row.append(b); add(b, Vector2(x + (108.0 if Tx.en() else 86.0) + i * 68, y))
+		var c: Array = Wear.COLOURS[i]; var b := Swatch.new(); b.tint = c[1]; b.trim = c[2]; b.on = i == w.col; b.need = 0 if Wear.open(i) else int(c[3]); b.disabled = b.need > 0; b.label = Tx.s("dye." + c[0]); b.custom_minimum_size = Vector2(sw - 4.0, step - 10.0); b.size = Vector2(sw - 4.0, step - 10.0); row.append(b); add(b, Vector2(x + lw + i * sw, y))
 		b.pressed.connect(func() -> void: _dress(w, "col", i); name_.text = b.label; for o in row: o.on = o == b; o.queue_redraw())
-	y += 74; btn(Tx.s("wear.turn"), Vector2(x, y), func() -> void: char_view.yaw += PI, Vector2(226, 54)).fsize = 20; btn(Tx.s("wear.off"), Vector2(x + 236, y), func() -> void: SaveGame.data.wear.erase(who); SaveGame.store(); go("wear"), Vector2(226, 54)).fsize = 20
+	y += step + 6.0; btn(Tx.s("wear.turn"), Vector2(x + lw, y), func() -> void: char_view.yaw += PI, Vector2(226, 54)).fsize = 20; btn(Tx.s("wear.off"), Vector2(x + lw + 236, y), func() -> void: SaveGame.data.wear.erase(who); SaveGame.store(); go("wear"), Vector2(226, 54)).fsize = 20
 func _dress(w: Dictionary, k: String, v: int) -> void:
 	w[k] = v; SaveGame.data.wear[who] = w
 	if Wear.bare(w) and w.col == 0: SaveGame.data.wear.erase(who)
