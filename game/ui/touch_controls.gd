@@ -10,10 +10,11 @@ var held := {}                             # finger -> {"b": name, "o": start, "
 var size_k := 1.0
 var alpha := 0.55
 var flip := false
-var mode := "off":                         # ball = attacking with the ball, mate, def, loose: decides the labels
+var mode := "off":                         # ball = attacking with the ball, coming = it is on its way to me, mate, def, loose: decides the labels
 	set(v):
 		if v == mode: return
-		mode = v; pass_pulse = 0                  # a button means something else now: what was pressed before belongs to the old meaning
+		var on_time := mode == "coming" and v == "ball"; mode = v; pass_pulse = 0                  # a button means something else now: what was pressed before belongs to the old meaning
+		if on_time: return          # SHOOT and SKILL meant the same already (CR-144); a held CALL was never a pass
 		for f in held: held[f].ball = false
 var flash := {}
 var pass_kind := 0
@@ -23,6 +24,8 @@ var pick := false                          # a team-mate sets a screen for me: t
 var solo := false                          # nobody to pass to or to call: those buttons are not there
 var fetch := false                         # he walks to a ball that lies there: only running makes sense (CR-099)
 var bare := false                          # a shooting contest: only SHOOT and SPRINT (CR-066)
+## Was this pressed as a man with the ball presses it? While it is on its way SHOOT and SKILL count, the third button still calls for it.
+func _as_mine(b: String) -> bool: return mode == "ball" or mode == "coming" and b != "pass"
 ## The word on a button now, "" = the button is not there.
 func label(k: String) -> String:
 	if bare: return k if k in ["shoot", "sprint"] else ""
@@ -65,7 +68,7 @@ func _input(e: InputEvent) -> void:
 				var d: float = p.distance_to(s[k][0]) / s[k][1]
 				if d < 1.35 and d < bd: bd = d; best = k
 			if best != "":
-				held[e.index] = {"b": best, "o": p, "used": false, "ball": mode == "ball", "age": 0}; flash[best] = 1.0; fresh[best] = true
+				held[e.index] = {"b": best, "o": p, "used": false, "ball": _as_mine(best), "age": 0}; flash[best] = 1.0; fresh[best] = true
 				if best == "pass": pass_pulse = 0
 		else:
 			if e.index == stick_id: stick_id = NONE; stick_v = Vector2.ZERO
@@ -86,7 +89,7 @@ func _input(e: InputEvent) -> void:
 		elif held.has(e.index) and held[e.index].b == "sprint":              # the thumb rolls from SPRINT onto another button without leaving the glass
 			var s := spots()
 			for k: String in ["shoot", "pass", "skill"]:
-				if not ((solo or court or bare) and label(k) == "") and e.position.distance_to(s[k][0]) < s[k][1] * 0.9: held[e.index] = {"b": k, "o": e.position, "used": k == "skill", "ball": mode == "ball", "age": 0}; if k == "skill" and mode == "ball": owner_input._flick(stick_v)
+				if not ((solo or court or bare) and label(k) == "") and e.position.distance_to(s[k][0]) < s[k][1] * 0.9: held[e.index] = {"b": k, "o": e.position, "used": k == "skill", "ball": _as_mine(k), "age": 0}; if k == "skill" and _as_mine(k): owner_input._flick(stick_v)
 				if held[e.index].b == k: flash[k] = 1.0; fresh[k] = true; break
 var owner_input: PlayerInput
 
@@ -100,7 +103,7 @@ func fill(it: Intent, m: Vector2, inp: PlayerInput) -> Vector2:
 	if steering() and stick_v.length() > 0.10: m = stick_v * minf(1.0, stick_v.length() / 0.80) / stick_v.length()
 	it.shoot = it.shoot or on("shoot") or fresh.has("shoot"); it.sprint = it.sprint or on("sprint"); it.call_screen = it.call_screen or on("call") and not pick
 	if pick: it.screen_go = 1 if fresh.has("call") else (2 if fresh.has("pop") else it.screen_go)
-	if mode != "ball": it.guard = it.guard or on("skill")
+	if not _as_mine("skill"): it.guard = it.guard or on("skill")
 	it.ult = it.ult or on("ult") or fresh.has("ult")
 	for f in held:                                        # a held SKILL does not wait for the finger to leave: after 5 ticks without a swipe it is a tap
 		var h: Dictionary = held[f]; h.age = h.get("age", 0) + 1
@@ -141,7 +144,7 @@ var carry: Array = []                      # [skill, how far it has rested] of e
 const LOW := Color("2b3550")                # the buttons that are neither shot nor pass
 var look := TouchLook.new()
 const FINISH := {"shot": "shoot", "layup": "layup", "dunk": "dunk", "clutch": "clutch", "step": "step"}
-const LABEL := {"ball": ["shoot", "pass", "skill", "sprint", "screen", "ult"], "mate": ["", "call", "set", "sprint", "", "ult"], "def": ["block", "steal", "guard", "sprint", "", "ult"], "loose": ["board", "tip", "box", "sprint", "", "ult"]}      # touch.* in text.gd
+const LABEL := {"ball": ["shoot", "pass", "skill", "sprint", "screen", "ult"], "coming": ["shoot", "call", "skill", "sprint", "", "ult"], "mate": ["", "call", "set", "sprint", "", "ult"], "def": ["block", "steal", "guard", "sprint", "", "ult"], "loose": ["board", "tip", "box", "sprint", "", "ult"]}      # touch.* in text.gd
 func _draw() -> void:
 	if quiet: return
 	var u := unit(); var s := spots(); var w := get_viewport_rect().size
@@ -157,7 +160,7 @@ func _draw() -> void:
 		elif t == "skill" and euro: t = "euro"
 		elif t == "pass" and oop: t = "oop"
 		elif t == "board" and put: t = "put"
-		if k == "ult": TouchLook.ult(self, u, s[k][0], s[k][1], Tx.s("touch.ult"), energy, ult_left, on("ult"), mode == "ball", alpha, _veil("ult")); continue
+		if k == "ult": TouchLook.ult(self, u, s[k][0], s[k][1], Tx.s("touch.ult"), energy, ult_left, on("ult"), mode in ["ball", "coming"], alpha, _veil("ult")); continue
 		var c: Vector2 = s[k][0]; var r: float = s[k][1]; var p := on(k) or owner_input != null and owner_input.waits(k); var col := (Kit.RED if t in ["dunk", "clutch"] else Kit.ORANGE) if k == "shoot" else (Kit.GOLD.darkened(0.2) if t == "oop" else Kit.TEAL if k == "pass" else LOW)
 		var q := look.gold(k)
 		if q[1] > 0.35: TouchLook.art(self, u, c, r, q[0], Tx.s("art." + q[0]), q[1], p, alpha, _veil(k))
