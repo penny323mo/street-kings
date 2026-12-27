@@ -4,7 +4,7 @@ extends Node
 ## The songs (CR-135, tools/pipeline/music.py) and how loud each is, in dB. That of the menu comes with the page, the two of the matches in a pack of their own.
 const SONG := {"menu": -9.0, "game": -15.0, "football": -15.0}
 const HUSH := 16.0                          # so much quieter is the song while the ending is played
-const NAMES := ["bounce0", "bounce1", "bounce2", "rim0", "rim1", "board", "swish", "net", "layin", "ult", "full", "boom", "dunk", "squeak0", "squeak1", "squeak2", "squeak3", "step", "swat", "whoosh", "catch", "fence", "buzzer", "whistle", "tick", "perfect", "ui", "ui_ok", "ui_back", "cheer", "ooh", "amb", "shutter"]
+const NAMES := ["bounce0", "bounce1", "bounce2", "rim0", "rim1", "board", "swish", "net", "layin", "ult", "full", "boom", "dunk", "squeak0", "squeak1", "squeak2", "squeak3", "step", "swat", "whoosh", "catch", "fence", "buzzer", "whistle", "tick", "perfect", "ui", "ui_ok", "ui_back", "cheer", "ooh", "shutter"]
 ## What a signature move sounds like when it opens, in both sports: samples that are there already, laid over each other (name, volume, pitch, wait in s), so that one hears which it is (CR-128).
 const ULT := {
 	"phantom": [["whoosh", 0.80, 1.00, 0.00], ["whoosh", 0.70, 1.35, 0.09], ["whoosh", 0.65, 1.80, 0.18], ["whoosh", 0.60, 2.30, 0.27], ["ult", 0.55, 1.25, 0.05]],
@@ -38,6 +38,7 @@ func _ready() -> void:
 	for b: String in ["Music", "SFX"]:
 		if AudioServer.get_bus_index(b) < 0: AudioServer.add_bus(); AudioServer.set_bus_name(AudioServer.bus_count - 1, b)
 	for n: String in NAMES: bank[n] = load("res://assets/audio/%s.wav" % n)
+	bank["amb"] = load("res://assets/audio/amb.ogg")          # twelve seconds of people: as a wave it was the largest file of all
 	for i in 12: var v := AudioStreamPlayer.new(); v.bus = "SFX"; add_child(v); voices.append(v)
 	music.bus = "Music"; ending_.bus = "Music"; amb.bus = "SFX"; add_child(music); add_child(ending_); add_child(amb)
 static func level(bus: String, v: float) -> void: var i := AudioServer.get_bus_index(bus); AudioServer.set_bus_volume_db(i, linear_to_db(maxf(v, 0.0001))); AudioServer.set_bus_mute(i, v <= 0.001)
@@ -66,7 +67,7 @@ func _mix(dt: float) -> void:
 	hush = maxf(hush - dt, 0.0); if song == "": return
 	music.volume_db = move_toward(music.volume_db, float(SONG[song]) + (5.0 if tense and song != "menu" else 0.0) - (HUSH if hush > 0.0 else 0.0), dt * (60.0 if hush > 0.0 else 6.0))
 func ambience(on: bool) -> void:
-	if on: var w: AudioStreamWAV = bank.amb; w.loop_mode = AudioStreamWAV.LOOP_FORWARD; w.loop_end = int(w.get_length() * w.mix_rate); amb.stream = w; amb.volume_db = -20.0; amb.play()
+	if on: var w: AudioStreamOggVorbis = bank.amb; w.loop = true; amb.stream = w; amb.volume_db = -20.0; amb.play()
 	else: amb.stop()
 
 func bind(r: MatchRunner) -> void: run = r; later.clear(); last_tick = 13; last_sec = 99; vel_was = {}; r.happened.connect(_on)

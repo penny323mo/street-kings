@@ -22,6 +22,8 @@ const BACK_Z := 17.5
 var show := 99.0                                          # seconds since the last fireworks over the lake
 var party := true                                          # the switch for effects
 var spots: Array = []                                      # heads of the crowd: a phone flashes there after a great play
+var dark := Fx.CALM
+var flat: Array[StandardMaterial3D] = []      # signs and fence: plain materials, they are told by hand when the place goes dark (CR-140)
 var burning := {}                            # teams that are on fire: nobody sits down (Hype)
 
 static func _mesh(path: String) -> Dictionary: return Stg.open(path)
@@ -58,8 +60,8 @@ func build(id := "macau") -> Stage:
 		else: people = q; fine = m.crowd
 	if m.has("water"): _inst(m.water, _sm("water", {"pano": g.pano} if not C.has("sea") else {"pano": g.pano, "deep": C.sea, "day": 1.0}))
 	_inst(m.paving, _sm("ground", g.merged({"tex": load("res://assets/env/%s.jpg" % C.ground), "gloss": C.gloss * 0.6, "wet": C.wet, "calm": 0.8, "flare": C.get("flare", 1.0)})))
-	var sg := StandardMaterial3D.new(); sg.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; sg.albedo_texture = load("res://assets/env/%s_signs.png" % id); sg.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR; _inst(m.signs, sg)
-	if m.has("fence"): var fe := StandardMaterial3D.new(); fe.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; fe.albedo_texture = chain(); fe.albedo_color.a = C.net; fe.vertex_color_use_as_albedo = true; fe.vertex_color_is_srgb = true; fe.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; fe.cull_mode = BaseMaterial3D.CULL_DISABLED; _inst(m.fence, fe)
+	var sg := StandardMaterial3D.new(); sg.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; sg.albedo_texture = load("res://assets/env/%s_signs.png" % id); sg.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR; _inst(m.signs, sg); flat = [sg]
+	if m.has("fence"): var fe := StandardMaterial3D.new(); fe.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; fe.albedo_texture = chain(); fe.albedo_color.a = C.net; fe.vertex_color_use_as_albedo = true; fe.vertex_color_is_srgb = true; fe.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; fe.cull_mode = BaseMaterial3D.CULL_DISABLED; _inst(m.fence, fe); flat.append(fe)
 	return self
 ## Below the standard level everybody is drawn with half of the triangles (CR-034, CR-035): at 560 lines nobody can tell. That mesh is only built on a device that needs it.
 func simple(on: bool) -> void:
@@ -82,8 +84,12 @@ func event(e: Dictionary) -> void:
 		"FIRE_END": burning.erase(e.team)
 	if v > 0.0: cheer(v)
 	if v >= 0.9 and party and show > 2.6: show = 0.0
+func dim() -> void:
+	if Fx.dark == dark: return
+	dark = Fx.dark; for f in flat: f.albedo_color = Color(lerpf(1.0, dark.x, dark.w), lerpf(1.0, dark.y, dark.w), lerpf(1.0, dark.z, dark.w), f.albedo_color.a)
 func _process(dt: float) -> void:
 	beat = maxf(beat * exp(-dt * 0.75), 0.0 if burning.is_empty() else 0.55); clock += dt; show += dt
 	if crowd_mat == null: return
+	dim()
 	var cam := get_viewport().get_camera_3d(); back.visible = cam != null and cam.global_position.z < BACK_Z
 	crowd_mat.set_shader_parameter("beat", beat); crowd_mat.set_shader_parameter("idle", clock); live_mat.set_shader_parameter("now", clock); live_mat.set_shader_parameter("gust", beat); live_mat.set_shader_parameter("show", show)

@@ -297,16 +297,19 @@ func _meter(p: PlayerSim, ch: Vector3, k: float) -> void:
 	arc.call(7.0, Color(Kit.MIST, 0.38), f.call(float(Moves.JUMP_T)), f.call(0.0))          # let go in here and it is a fake (CR-068)
 	var t := 0.0 if p.info.get("wait", false) else p.t + run.alpha(); var a: float = f.call(t); var u := Vector2(cos(a) * q, sin(a)); draw_line(c + u * (r - 10), c + u * (r + 10), Color.WHITE, 4.0, true)
 
-## Close-up of a basket: a slanted frame that shoots in from the left, colour by kind of basket; the net, then the one who scored.
+## Close-up of a basket: a slanted frame that shoots in from the left; the net, then the one who scored. Whose basket it is shows from its first picture (CR-138): ours on blue, in a colour by kind of basket that is never red; theirs on red.
+static func card_cols(kind: String, man: bool, foe: bool) -> Array:          # [the ground, the speed lines]
+	if foe: return [Color("8a2f35") if man else Color("5a1a26"), Color("ff8d78")]          # a grey man has to stand out from it
+	var col: Color = {"swish": Kit.TEAL, "three": Kit.GOLD, "rim": Kit.ORANGE, "layup": Color("6c7bd9"), "dunk": Kit.GOLD}[kind]; return [Color("1f4f78") if man else Color("1a2350").lerp(col, 0.10), col]
 var close_pts := 2
 ## How high the card is. On a screen that is not wide it would reach the board, so the width counts there.
 static func close_h(z: Vector2) -> float: return minf(z.y * 0.40, z.x * 0.20)
 func _close() -> void:
 	var t := view.close_t; if t >= view.CLOSE_LEN or view.orbit >= 0.0 or view.close_k == "warm": return
 	var k := clampf(t / 0.10, 0.0, 1.0) * clampf((view.CLOSE_LEN - t) / 0.14, 0.0, 1.0); k = 1.0 - pow(1.0 - k, 3.0); var s := Kit.safe(self); var h := close_h(size); var w := h * 1.12; var sl := h * 0.16
-	var o := Vector2(s.position.x + 10 - (1.0 - k) * (w + 90.0), s.position.y + 62); var col: Color = {"swish": Kit.TEAL, "three": Kit.GOLD, "rim": Kit.ORANGE, "layup": Color("6c7bd9"), "dunk": Kit.RED}[view.close_k]
+	var o := Vector2(s.position.x + 10 - (1.0 - k) * (w + 90.0), s.position.y + 62); var cols := card_cols(view.close_k, view.close_man(), view.close_who >= 0 and run.sim.players[view.close_who].team != 0); var col: Color = cols[1]
 	var f := func(g: float) -> PackedVector2Array: return PackedVector2Array([o + Vector2(sl - g, -g), o + Vector2(w + g * 1.2, -g), o + Vector2(w - sl + g, h + g), o + Vector2(-g * 1.2, h + g)])
-	Ink.plate(self, f.call(9.0), Kit.INK); Ink.plate(self, f.call(5.0), Color.WHITE); Ink.plate(self, f.call(0.0), Color("1a2350").lerp(col, 0.10) if not view.close_man() else Color("1f4f78") if run.sim.players[view.close_who].team == 0 else Color("8a2f35"))          # a grey man has to stand out from it
+	Ink.plate(self, f.call(9.0), Kit.INK); Ink.plate(self, f.call(5.0), Color.WHITE); Ink.plate(self, f.call(0.0), cols[0])
 	var c := o + Vector2(w * 0.5, h * 0.40)
 	for i in 18:                                           # speed lines behind the net, cut off at the frame
 		var a := TAU * i / 18.0 + t * 0.25; var d := Vector2(cos(a), sin(a)); var far := minf((h * 0.60 if d.y > 0.0 else h * 0.40) / maxf(absf(d.y), 0.001), (w * 0.5 - sl) / maxf(absf(d.x), 0.001)) * 0.98; var n := d.orthogonal() * h * 0.028

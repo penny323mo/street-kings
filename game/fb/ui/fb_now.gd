@@ -1,16 +1,18 @@
 class_name FbNow
 ## What a signature move of football is good for, said while it runs, and how one defends against one: a picture, one line, and the time that is left (CR-127); the same as UltNow in basketball (CR-125). Not a lesson: it is the state of the match, so it is there every time.
 ## Every line is true in the rules (FbUlt, FbSkill.odds, FbDuel.tackle_hit and slide_hit, FbKick._strain). Where a move is of no use there is no line.
-const SAY := {          # the picture, the key, the button of a pad. win: iron without the ball; air: sky without the ball
-	"phantom": ["skill", "skill", "B"], "bend": ["shoot", "shoot", "X"], "iron": ["shield", "guard", "LT"], "win": ["tackle", "shoot", "X"], "sky": ["sprint", "sprint", "RT"], "air": ["first", "shoot", "X"], "tide": ["pass", "pass", "A"], "quake": ["shoot", "shoot", "X"]}
-const FOE := {"phantom": ["jockey", "guard", "LT"], "bend": ["tackle", "shoot", "X"], "iron": ["slide", "call", "Y"], "sky": ["sprint", "sprint", "RT"], "tide": ["jockey", "guard", "LT"], "quake": ["tackle", "shoot", "X"]}
-const LIT := {"phantom": "skill", "bend": "shoot", "iron": "shield", "win": "shoot", "sky": "sprint", "air": "shoot", "tide": "pass", "quake": "shoot"}          # the place on the glass
-const ANSWER := {"phantom": ["skill"], "bend": ["shoot"], "iron": ["pass"], "sky": ["sprint", "shoot"], "tide": ["skill", "sprint", "shoot"], "quake": ["shoot"]}          # the places that go with FOE; the line about the tide names no button
+const SAY := {          # the picture, the key, the button of a pad. win: iron without the ball; air: sky without the ball; lone: tide without a team-mate (KI-100)
+	"phantom": ["skill", "skill", "B"], "bend": ["shoot", "shoot", "X"], "iron": ["shield", "guard", "LT"], "win": ["tackle", "shoot", "X"], "sky": ["sprint", "sprint", "RT"], "air": ["first", "shoot", "X"], "tide": ["pass", "pass", "A"], "lone": ["shoot", "shoot", "X"], "quake": ["shoot", "shoot", "X"]}
+const FOE := {"phantom": ["jockey", "guard", "LT"], "bend": ["tackle", "shoot", "X"], "iron": ["slide", "call", "Y"], "sky": ["sprint", "sprint", "RT"], "tide": ["jockey", "guard", "LT"], "lone": ["jockey", "guard", "LT"], "quake": ["tackle", "shoot", "X"]}
+const LIT := {"lone": "shoot", "phantom": "skill", "bend": "shoot", "iron": "shield", "win": "shoot", "sky": "sprint", "air": "shoot", "tide": "pass", "quake": "shoot"}          # the place on the glass
+const ANSWER := {"phantom": ["skill"], "bend": ["shoot"], "iron": ["pass"], "sky": ["sprint", "shoot"], "tide": ["skill", "sprint", "shoot"], "lone": ["skill", "sprint", "shoot"], "quake": ["shoot"]}          # the places that go with FOE; the lines about the tide name no button
 static func _button(b: Array, device: String) -> String: return FbText.s("b." + b[0]) if device == "touch" else str(b[2]) if device == "pad" else OS.get_keycode_string(PlayerInput.binds[b[1]][0])
 static func words(k: String, device: String) -> String: return FbText.s("now." + k, [_button(SAY[k], device)])
 static func against(k: String, who: String, device: String) -> String: return FbText.s("foe." + k, [who, _button(FOE[k], device)])
 static func _others(m: FbSim, p: FbPlayer) -> bool: return m.players.any(func(q: FbPlayer) -> bool: return q.team != p.team)
-static func _mates(m: FbSim, p: FbPlayer) -> bool: return m.players.any(func(q: FbPlayer) -> bool: return q.team == p.team and q != p)
+static func _mates(m: FbSim, p: FbPlayer) -> bool: return not FbUlt.alone(m, p)
+## Which line his move has against him: that of the move, only the tide of a man alone is another one.
+static func key(m: FbSim, p: FbPlayer) -> String: return "lone" if p.data.fb.ult == "tide" and not _mates(m, p) else str(p.data.fb.ult)
 ## What there is to say about his own move now, a key of SAY; "" = nothing: it does not run, the others have the ball (iron is the one that wins it back), or he has nobody to use it on. passes: an exercise in which nobody shoots.
 static func mine(m: FbSim, p: FbPlayer, passes := false) -> String:
 	if p.ult <= 0 or p.out > 0 or not m.live(): return ""
@@ -19,7 +21,7 @@ static func mine(m: FbSim, p: FbPlayer, passes := false) -> String:
 	if theirs: return ""
 	match k:
 		"phantom": return k if _others(m, p) else ""
-		"tide": return k if _mates(m, p) else ""          # alone he has nobody to pass to
+		"tide": return k if _mates(m, p) else "" if passes else "lone"
 		"sky": return k if role == "ball" else "" if passes or not _mates(m, p) else "air"
 	return "" if passes else k
 ## The opponent there is something to say about while they have the ball, or null. What a dribbler, a passer and a man of iron can do counts while he has it himself; who shoots or jumps can get it next.
@@ -29,7 +31,7 @@ static func foe(m: FbSim, p: FbPlayer) -> FbPlayer:
 	for q in m.players:
 		if q.team == p.team or q.ult <= 0 or q.out > 0: continue
 		var k: String = q.data.fb.ult
-		if q.id == by and (k != "tide" or _mates(m, q)): return q
+		if q.id == by: return q
 		if k in ["bend", "quake", "sky"]: out = q
 	return out
 ## The button that uses the move, or answers theirs, for the light on the buttons; "" = no word on it, "-" = none is lit.
@@ -57,7 +59,7 @@ static func best(m: FbSim, p: FbPlayer, passes := false) -> String:
 ## Whether the light that is usual here (FbInput._usual) goes with the line on the screen: the button of the line, or the shot he can take now, or the tackle at the feet of the one who is only quick. Any other would be a second opinion.
 static func agrees(m: FbSim, p: FbPlayer, lit: String, passes := false) -> bool:
 	var k := mine(m, p, passes); if k != "": return lit in [LIT[k], "shoot"]
-	var o := foe(m, p); return o == null or lit in ANSWER[o.data.fb.ult]
+	var o := foe(m, p); return o == null or lit in ANSWER[key(m, o)]
 ## Where it is drawn: b is 48 high, as a lesson is. An opponent has his face there, grey as in the match; the button is in the words.
 static func plate(c: CanvasItem, b: Rect2, say: String, k: String, who: FbPlayer, against_: bool) -> void:
 	var col: Color = Kit.RED if against_ else FbUlts.COL[who.data.fb.ult]; var left := clampf(who.ult / float(FbUlt.LAST), 0.0, 1.0); var hurry := left < 0.25 and fmod(Time.get_ticks_msec() * 0.004, 1.0) < 0.5; var o := b.position + Vector2(32, 24)

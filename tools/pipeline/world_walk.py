@@ -12,7 +12,8 @@ CAST = {'saivan': [('runner', '#e0a33c', 2, '#2a2b31', '#f4f1ea', ''), ('girl', 
         'guia': [('grandma', '#7c6aa8', 1, '#55594f', '#8d8478', 'market'), ('visitor', '#f4f1ea', 3, '#c4b498', '#456087', 'bag')],
         'southshore': [('runner', '#4c8c86', 2, '#2c3448', '#f4f1ea', ''), ('girl', '#e0a33c', 7, '#5d7192', '#efece4', 'bag')],
         'taipa': [('lass', '#e0a33c', 3, '#5d7192', '#a94a3f', 'pack'), ('mum', '#4c8c86', 7, '#c4b498', '#8d8478', 'market')],
-        'kuniam': [('runner', '#c6545a', 2, '#2c3448', '#f4f1ea', ''), ('teen', '#dfe3e8', 1, '#3e4f70', '#efece4', 'pack')]}
+        'kuniam': [('runner', '#c6545a', 2, '#2c3448', '#f4f1ea', ''), ('teen', '#dfe3e8', 1, '#3e4f70', '#efece4', 'pack')],
+        'coloane': [('elder', '#d7cdb4', 0, '#55594f', '#8d8478', ''), ('mum', '#8fb3cf', 1, '#5d7192', '#8d8478', 'market')]}
 def load(kind, f, P, R):
     """What he carries: (Part, colour) and which limb it hangs on: 0 the body, 1 the right hand."""
     k = f.sp['height'] / 1.7

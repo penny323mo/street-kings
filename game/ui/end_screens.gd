@@ -7,7 +7,10 @@ func _ending(r: Dictionary, word: String, why: String, table: Callable, best: St
 	var a := area(); var rw := clampf(a.size.x * 0.278, 330.0, 400.0); var rx := a.end.x - rw; var won_: bool = r.won; var x := a.position.x + 16; var foot: bool = r.cfg.get("sport", "") == "football"
 	var top := Control.new(); top.mouse_filter = MOUSE_FILTER_IGNORE; add(top, Vector2(x, a.position.y)); var w := Kit.width(word, 58) + 66.0
 	top.draw.connect(func() -> void: Kit.panel(top, Rect2(6, 6, w, 78), Color(0, 0, 0, 0.35)); Kit.panel(top, Rect2(0, 0, w, 78), Kit.GOLD if won_ else Color("5b6478")); Kit.text(top, word, Vector2(w / 2.0, 39), 58, Kit.INK if won_ else Color.WHITE, null, 1); Kit.text(top, "%d – %d" % [r.score[0], r.score[1]], Vector2(w + 26.0, 38), 64, Color.WHITE, Kit.num, 0))
-	lab(why, Vector2(x + w + 40.0 + Kit.width("%d – %d" % [r.score[0], r.score[1]], 64, Kit.num), a.position.y + 30), 20)
+	lab(why, Vector2(x + w + 40.0 + Kit.width("%d – %d" % [r.score[0], r.score[1]], 64, Kit.num), a.position.y + (30 if r.get("tops", []).is_empty() else 20)), 20)
+	if not r.get("tops", []).is_empty():          # he has never done so much in one match (CR-139)
+		var sx_ := x + w + 40.0 + Kit.width("%d – %d" % [r.score[0], r.score[1]], 64, Kit.num); var tp := TopPlate.news(r.tops, rx - sx_ - 16.0); add(tp, Vector2(sx_, a.position.y + (56.0 if why != "" else 24.0)))
+		if not r.has("told"): r["told"] = true; tp.pop(0.5); main.sound.play("perfect", 0.55)
 	var t := Control.new(); t.mouse_filter = MOUSE_FILTER_IGNORE; add(t, Vector2(x, a.position.y + 96)); t.draw.connect(table.bind(t, r))
 	var L: Array = r.lines.slice(0, 4); var y := minf(a.position.y + (446.0 if r.ids.size() > 4 else 350.0), a.end.y - 78.0 - L.size() * LINE)          # what it brought, one after the other
 	for i in L.size():

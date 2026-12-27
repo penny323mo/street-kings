@@ -89,7 +89,7 @@ func _place(s: Rect2, say: String) -> Rect2:
 func _now(s: Rect2) -> bool:
 	if run.human < 0: return false
 	var m := run.sim; var me := m.players[run.human]; var k := FbNow.mine(m, me, run.ai.only_passes); var o: FbPlayer = me if k != "" else FbNow.foe(m, me)
-	if o != null: said = {"k": k if k != "" else o.data.fb.ult, "who": o, "t": STAY}
+	if o != null: said = {"k": k if k != "" else FbNow.key(m, o), "who": o, "t": STAY}
 	elif not said.is_empty() and (said.t <= 0.0 or said.who.ult <= 0 or not m.live() or said.who.team != me.team and m.passing.is_empty() and FbInput.role(m, me.id) != "def"): said = {}          # the last: he has lost the ball, the button of the line is not on the glass any more
 	if said.is_empty(): return false
 	o = said.who; var them := o.team != me.team; var say := FbNow.against(said.k, Roster.title(o.data.id), device) if them else FbNow.words(said.k, device)

@@ -135,12 +135,12 @@ func _event(e: Dictionary) -> void:
 	match e.type:
 		"RACK": racks.hand(e.gold); path.off = Vector3.ZERO; ball_off = Vector3.ZERO
 		"RIM", "BOARD": hoop.hit(e.get("v", 1.0), e.type == "BOARD")
-		"DUNK": hoop.pull(1.0); hoop.splash("dunk", Vector3(0, 0, 1)); shake = 0.24; lean_in(1.0); run.hold = maxi(run.hold, 4)
+		"DUNK": _shine(e.who, Kit.GOLD, 0.9); hoop.pull(1.0); hoop.splash("dunk", Vector3(0, 0, 1)); shake = 0.24; lean_in(1.0); run.hold = maxi(run.hold, 4)
 		"ULT": focus = e.who; run.hold = 40 if run.human == e.who else 26; shake = 0.20 if e.kind == "quake" else 0.05; chars[e.who].expression(1)
-		"ANKLES": shake = maxf(shake, 0.05)
-		"BLOCK": shake = maxf(shake, 0.18 if e.get("st", "") == "pin" else 0.12); run.hold = maxi(run.hold, 4)
+		"ANKLES": _shine(e.who, Kit.GOLD, 0.8); shake = maxf(shake, 0.05)
+		"BLOCK": _shine(e.who, Kit.TEAM[run.sim.players[e.who].team], 0.45); shake = maxf(shake, 0.18 if e.get("st", "") == "pin" else 0.12); run.hold = maxi(run.hold, 4)
 		"CATCH": if e.get("st", "") == "oop": lean_in(0.7); run.hold = maxi(run.hold, 3)          # a breath before the slam
-		"STEAL": shake = maxf(shake, 0.04); run.hold = maxi(run.hold, 2)
+		"STEAL": _shine(e.who, Kit.TEAM[run.sim.players[e.who].team], 0.35); shake = maxf(shake, 0.04); run.hold = maxi(run.hold, 2)
 		"BASKET":
 			var team: int = e.team; last_by = e.who if Replay.decisive(e, run.sim) else -1; hoop.light(Kit.TEAL if team == 0 else Kit.RED)
 			if not e.has("loose"):
@@ -152,6 +152,20 @@ func _event(e: Dictionary) -> void:
 		"CHECK", "LIVE": for c in chars: c.expression(0)
 		"GAME_OVER": orbit_in = maxf(orbit_in, 0.0); for i in chars.size(): chars[i].expression(1 if run.sim.players[i].team == e.winner else 2)
 		"SHOT": chars[e.who].expression(1)
+
+## Who does something great is lit in the colour of his side for a moment, who runs his signature move as long as it lasts (CR-140).
+var lit := {}                                # player -> [colour, seconds left]
+var shines: Array[Color] = []                # what he was told last
+func _shine(id: int, c: Color, secs: float) -> void: if fx.on and id >= 0: lit[id] = [c, secs]
+func _lights(sim: MatchSim, dt: float) -> void:
+	if shines.size() != chars.size(): shines.resize(chars.size()); shines.fill(Color.TRANSPARENT)
+	for i in chars.size():
+		var p: PlayerSim = sim.players[i]; var c := Color.TRANSPARENT
+		if lit.has(i): lit[i][1] -= dt; c = lit[i][0]; if lit[i][1] <= 0.0: lit.erase(i); c = Color.TRANSPARENT
+		if p.ult > 0 and fx.on: c = Fx.ULT_COL[Ult.kind(p)]
+		elif sim.fire[p.team] > 0 and fx.on and c == Color.TRANSPARENT: c = Kit.ORANGE
+		if c == shines[i]: continue
+		shines[i] = c; var plain := c == Color.TRANSPARENT; chars[i].rim(Stage.COURTS[Stage.now].rim if plain else c, 0.75 if plain else 1.9)
 
 ## Who is far from the ball and only runs or stands is worked out in every second picture (CR-082, as in football since CR-078). Never the player's man, who has the ball or who gets it. Men who may wait take turns, so that every picture has as much to do as the next.
 var halves := true                           # tests: false works everybody out in every picture
@@ -216,6 +230,11 @@ func _process(dt: float) -> void:
 		for p in sim.players:
 			if p.ult > 0: fx.aura(chars[p.id].position, Ult.kind(p))
 			elif sim.fire[p.team] > 0 and fx.on: fx.flame(chars[p.id].position)
+		if run.human >= 0 and close_who < 0 and focus < 0:          # the edge of the picture burns for one's own side only
+			var h: PlayerSim = sim.players[run.human]
+			if h.ult > 0: fx.edge.burn(Fx.ULT_COL[Ult.kind(h)])
+			elif sim.fire[h.team] > 0: fx.edge.burn(Kit.ORANGE)
+	_lights(sim, dt)
 	ghosts.on = fx.on; ghosts.follow(sim, chars, dt); ghosts.step(dt); show_ult.close = focus; show_ult.step(sim, chars, bp, dt)
 	fx.bodies(sim, chars, dt); fx.step(bp, cam, dt)
 

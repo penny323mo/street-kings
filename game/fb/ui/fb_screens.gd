@@ -122,6 +122,7 @@ func _s_fb_chars() -> void:
 		var g: String = FbCareer.GROW[i]; var up := int(s.up.get(g, 0)); var b := _ability(AbilityButton.of(FbText.s("grow." + g), d.fb[g], up, s.points, _fb_train.bind(i, g)), Vector2(x + (i % 3) * 272, y + (i / 3) * 66), Vector2(264, 58)); if i == fb_sel: first = b; b.fresh = float(trained); trained = false
 	btn(Tx.s("chars.reset"), Vector2(x, y + 276), func() -> void: FbCareer.reset(who); go("fb_chars"), Vector2(200, 50)).fsize = 19
 	btn(Tx.s("wear.title"), Vector2(x + 272, y + 276), func() -> void: from_fb = true; go("wear"), Vector2(200, 50), "", Kit.TEAL).fsize = 21          # accessories, the same ones as in basketball (CR-059)
+	_top_of(who, true)
 	btn(Tx.s("cheer.title"), Vector2(x + 544, y + 276), func() -> void: from_fb = true; go("cheers"), Vector2(200, 50), "", Kit.TEAL).fsize = 21          # and the cheers (CR-131)
 func _fb_train(i: int, key: String) -> void:
 	fb_sel = i; var s := FbCareer.sheet(who)
@@ -189,7 +190,7 @@ func _fb_table(c: Control, r: Dictionary) -> void:
 		for i in r.ids.size():
 			if r.teams[i] != tm: continue
 			var s: Dictionary = r.stats[i]; Kit.panel(c, Rect2(0, y - 20, x0 + 6 * w + 44, 42), Color(Kit.GOLD if i == 0 else Kit.TEAM[tm], 0.24)); Kit.panel(c, Rect2(0, y - 20, 14, 42), Kit.TEAM[tm]); Kit.text(c, Tx.s("you", [Roster.title(r.ids[i])]) if i == 0 else Roster.title(r.ids[i]), Vector2(24, y), 20, Kit.MIST, null, 0, 0, Kit.INK, x0 - 62.0)
-			for k in ks.size(): Kit.text(c, "%d/%d" % [s.completed, s.passes] if ks[k] == "passes" else str(s[ks[k]]), Vector2(x0 + k * w, y), 25, Color.WHITE, Kit.num)
+			for k in ks.size(): _cell(c, "%d/%d" % [s.completed, s.passes] if ks[k] == "passes" else str(s[ks[k]]), Vector2(x0 + k * w, y), w, i == 0 and _is_top(r, ks[k]))
 			y += 48
 		y += 14
 func back() -> void:

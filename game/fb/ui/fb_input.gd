@@ -68,7 +68,7 @@ func fill(it: FbIntent) -> void:
 	it.move = m.limit_length(1.0)
 	it.sprint = down("sprint") or Input.get_joy_axis(0, JOY_AXIS_TRIGGER_RIGHT) > 0.4 or T and touch.on("sprint")
 	it.shield = down("guard") or Input.get_joy_axis(0, JOY_AXIS_TRIGGER_LEFT) > 0.4 or T and (touch.on("shield") or def and touch.on("skill"))
-	it.ult = down("ult") or pad(JOY_BUTTON_DPAD_UP) or T and (touch.on("ult") or touch.fresh.has("ult"))
+	it.ult = (down("ult") or pad(JOY_BUTTON_DPAD_UP) or T and (touch.on("ult") or touch.fresh.has("ult"))) and not (touch != null and touch.idle)
 	var shoot := down("shoot") or pad(JOY_BUTTON_X) or q.has("shoot") or T and (touch.on("shoot") or touch.fresh.has("shoot"))
 	if def: it.tackle = q.has("shoot") or T and touch.fresh.has("shoot"); it.slide = q.has("call") or T and touch.fresh.has("pass")
 	else:

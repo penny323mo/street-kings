@@ -2,7 +2,10 @@ class_name FbFx
 extends Fx
 ## What football looks like at the moment it happens (FB-CAM-01). The same pieces as in basketball (Pop, ribbon, focus lines), other events.
 const FLOOR_DUST := Color(0.92, 0.88, 0.80, 0.62)
+const FLAMES := 0.72                         # power from which it burns (CR-140)
 const HARD := 0.30                           # power from which a shot leaves a ribbon; most shots of a match have half of the bar (CR-086)
+const COLD := ["TOUCH", "TRAP", "INTERCEPT", "CLEAR", "BLOCK", "NET", "GOAL", "PASS", "KICKOFF", "OUT", "POST", "BAR"]
+const WIDE := 1.5                            # how much larger than on the basketball court, for the camera stands further off (CR-140)
 var slide_t := 0.0
 func dust(at: Vector3, n: int, speed: float, size: float, dir := Vector3.ZERO) -> void:          # the football grounds are none of the three courts Fx knows
 	if not on: return
@@ -12,46 +15,55 @@ func dust(at: Vector3, n: int, speed: float, size: float, dir := Vector3.ZERO) -
 func play(e: Dictionary, sim: FbSim, b: Vector3, chars: Array) -> void:
 	if not on: return
 	var who: int = e.get("id", -1); var man: Vector3 = (chars[who] as Node3D).position if who >= 0 and who < chars.size() else b; var v := sim.ball.vel; var sp := v.length(); var to := v / sp if sp > 0.1 else Vector3.RIGHT
+	if e.type in COLD: hot = 0.0
+	pop.big = WIDE if e.type != "GOAL" else 1.0
 	match e.type as String:
 		"TOUCH": tr_left = minf(tr_left, 0.0)
-		"PASS": dust(b, 2, 0.8, 0.10, to * 0.5); if sp > 9.0: _kick(b, to, 0.25)
+		"PASS": dust(b, 3, 1.0, 0.14, to * 0.5); if sp > 7.0: _kick(b, to, 0.30); ribbon(Color(1, 1, 1, 0.42), 0.085, 14, 1.0)
 		"SHOT":
 			var p := clampf(sp / 26.0, 0.0, 1.0) if not e.has("power") else float(e.power); _kick(b, to, p); dust(Vector3(b.x, 0, b.z), 3 + int(p * 5.0), 1.0 + p * 1.6, 0.13 + p * 0.10, to * 0.6); var bent := absf(sim.ball.spin.y) > 18.0
-			if p > HARD or bent: ribbon(Color(1.0, 0.93, 0.66, 0.62) if not bent else Color(0.55, 0.95, 1.0, 0.62), lerpf(0.075, 0.17, p), 14 + int(p * 7.0), 1.2)
-			if p > 0.5: bang(b - to * 0.08, 0.26 + 0.36 * p, Color(1.0, 0.94, 0.66), 0.16); ring(Vector3(b.x, 0.03, b.z), Color(1, 1, 1, 0.75), 0.45 + 0.85 * p)          # the crack of it, big enough for the match camera
-			if p > 0.8: lines_to(b, 0.35, 0.22)
-		"TRAP": ring(Vector3(b.x, 0.03, b.z), Color(1, 1, 1, 0.55), 0.5); tr_left = 0.0
-		"TACKLE", "SLIDE", "STEAL": if e.get("ok", e.type == "STEAL"): burst(b, Color.WHITE, 8, 2.6, 0.06, 0.5, 0.35); dust(b, 5, 1.6, 0.17)
-		"INTERCEPT", "CLEAR": halo(b, Color(1, 1, 1, 0.8), 0.45); tr_left = 0.0
-		"BLOCK": bang(b, 0.42, Kit.ORANGE); burst(b, Color.WHITE, 8, 3.0, 0.05); tr_left = 0.0
-		"SKILL": slash(Vector3(b.x, 0.05, b.z), 0.55, Color(1, 1, 1, 0.75), true)
-		"BEAT": ring(Vector3(man.x, 0.03, man.z), Kit.GOLD, 0.9); dust(man, 5, 1.8, 0.16)
-		"NUTMEG": ring(Vector3(b.x, 0.03, b.z), Kit.GOLD, 0.9); burst(b, Kit.GOLD, 12, 2.4, 0.06, 0.8)
+			if p > HARD or bent: ribbon(Color(1.0, 0.86, 0.48, 0.80) if not bent else Color(0.55, 0.95, 1.0, 0.80), lerpf(0.13, 0.28, p), 18 + int(p * 12.0), 1.2)
+			if p > 0.5: bang(b - to * 0.08, 0.50 + 0.70 * p, Color(1.0, 0.94, 0.66), 0.20); ring(Vector3(b.x, 0.03, b.z), Color(1, 1, 1, 0.80), 0.8 + 1.7 * p); floor_light(b, Color(Kit.GOLD, 0.75), 1.4 + p, 0.4)          # the crack of it, big enough for the match camera
+			if p > FLAMES: hot = 1.0; lines_to(b, 0.45, 0.26); rays(b, 16, 0.35, 0.6, 9.0, 0.046, [Kit.GOLD, Color.WHITE, Kit.ORANGE], 0.30); quiet(NIGHT, 0.42, 0.22, 0.45)          # a cannon: the ball burns until somebody stops it
+		"TRAP": ring(Vector3(b.x, 0.03, b.z), Color(1, 1, 1, 0.65), 0.85); tr_left = 0.0
+		"TACKLE", "SLIDE", "STEAL": if e.get("ok", e.type == "STEAL"): var c := side(sim, who); burst(b, Color.WHITE, 12, 4.2, 0.085, 0.5, 0.40); dust(b, 7, 2.4, 0.26); bang(b, 0.62, c, 0.26); bolts(b, 4, 1.15, c, 0.26); ring(Vector3(b.x, 0.03, b.z), c, 1.9); glow(b, 1.2, Color(c, 0.8), 0.30); quiet(NIGHT, 0.32, 0.12, 0.30)
+		"INTERCEPT", "CLEAR": halo(b, Color(1, 1, 1, 0.9), 0.95, 0.30); slash(b, 0.95, side(sim, who), false, 0.30); ring(Vector3(b.x, 0.03, b.z), side(sim, who), 1.5); tr_left = 0.0
+		"BLOCK": bang(b, 0.95, Kit.ORANGE, 0.34); burst(b, Color.WHITE, 12, 4.6, 0.085); halo(b, Color.WHITE, 1.6, 0.32); tr_left = 0.0
+		"SKILL": slash(Vector3(b.x, 0.05, b.z), 1.05, Color(side(sim, who).lerp(Color.WHITE, 0.3), 0.85), true, 0.38); dust(b, 3, 1.4, 0.17); ribbon(Color(side(sim, who).lerp(Color.WHITE, 0.3), 0.70), 0.12, 16, 0.45)
+		"BEAT": ring(Vector3(man.x, 0.03, man.z), Kit.GOLD, 1.9); floor_light(man, Color(Kit.GOLD, 0.75), 1.8, 0.5); slash(Vector3(man.x, 0.05, man.z), 1.3, Kit.GOLD, true, 0.42); dust(man, 7, 2.4, 0.24); bolts(man + Vector3(0, 0.8, 0), 5, 1.2, Kit.GOLD, 0.30); beam(man, Color(side(sim, who), 0.75), 0.7, 3.4, 0.45); quiet(NIGHT, 0.34, 0.16, 0.30)
+		"NUTMEG": ring(Vector3(b.x, 0.03, b.z), Kit.GOLD, 2.2); burst(b, Kit.GOLD, 16, 3.8, 0.085, 0.8); beam(Vector3(b.x, 0, b.z), Color(Kit.GOLD, 0.95), 1.2, 4.8, 0.60); paint(Vector3(b.x, 0, b.z), side(sim, who), 1.5, true); crown(man); quiet(NIGHT, 0.55, 0.40)
 		"POST", "BAR":          # it rings: a star where it was hit, and light that runs along the wood both ways
-			bang(b, 0.85, Kit.GOLD, 0.34); rays(b, 16, 0.24, 0.34, 4.2, 0.020, [Color.WHITE, Kit.GOLD], 0.34); tr_left = 0.0; var along := Vector3.UP if e.type == "POST" else Vector3(0, 0, 1)
-			for i in 6: line(b + along * 0.1 * (i - 2.5), along * 0.22, along * (4.5 if i % 2 == 0 else -4.5), 0.022, Color(1.0, 0.93, 0.62, 0.95), 0.30, i / 2 * 0.05)
+			bang(b, 1.5, Kit.GOLD, 0.36); rays(b, 22, 0.40, 0.70, 9.0, 0.045, [Color.WHITE, Kit.GOLD], 0.36); bolts(b, 5, 1.6, Kit.GOLD); glow(b, 1.9, Color(Kit.GOLD, 0.9), 0.36); quiet(NIGHT, 0.55, 0.26); tr_left = 0.0; var along := Vector3.UP if e.type == "POST" else Vector3(0, 0, 1)
+			for i in 6: line(b + along * 0.1 * (i - 2.5), along * 0.34, along * (5.5 if i % 2 == 0 else -5.5), 0.045, Color(1.0, 0.93, 0.62, 0.95), 0.30, i / 2 * 0.05)
 		"WALL": if float(e.get("v", sp)) > 5.0: burst(b, Color(1, 1, 1, 0.9), 5, 1.8, 0.05); dust(b, 2, 1.0, 0.12)
 		"NET": if float(e.get("v", sp)) > 3.0: for i in 10: line(b + Vector3(0, randf_range(-0.2, 0.3), randf_range(-0.3, 0.3)), to * 0.12, to * randf_range(1.0, 3.0) + Vector3(0, randf_range(-0.5, 1.5), 0), 0.010, Color(1, 1, 1, 0.9), 0.30, i % 3 * 0.02)
 		"BOUNCE": if float(e.get("v", 0.0)) > 3.0: dust(b, 3, 0.9, 0.11)
 		"FALL": dust(man, 8, 1.7, 0.22)
 		"STUMBLE": dust(man, 4, 1.4, 0.17)
 		"GOAL": tr_left = 0.0; goal(b, int(e.get("team", 0)))
+	pop.big = 1.0
 func _kick(b: Vector3, to: Vector3, p: float) -> void:          # the crack of a foot on a ball: a star, and short lines the way it goes
 	halo(b, Color(1, 1, 1, 0.55 + 0.4 * p), 0.24 + 0.30 * p, 0.20); if p > 0.45: bang(b - to * 0.05, 0.20 + 0.22 * p, Color(1.0, 0.86, 0.40), 0.20)
 	for i in int(4 + p * 8.0): var o := Vector3(randfn(0, 0.09), randfn(0, 0.09), randfn(0, 0.09)); line(b + o, -to * (0.07 + 0.12 * p), to * (3.0 + 6.0 * p) * randf_range(0.6, 1.1), 0.010, Color(1, 1, 1, 0.85), 0.14 + 0.06 * randf())
 ## Somebody has stopped a shot: a wall of light in the colour of his team, where the ball met him.
 func kept_out(b: Vector3, team: int) -> void:
 	if not on: return
-	var c: Color = FbMarks.TEAM_COL[clampi(team, 0, 1)]; ring(Vector3(b.x, 0.03, b.z), c, 1.5); glow(b, 0.9, Color(c, 0.75), 0.35); rays(b, 14, 0.25, 0.34, 4.5, 0.020, [c, Color.WHITE], 0.34)
+	pop.big = 1.25; var c: Color = FbMarks.TEAM_COL[clampi(team, 0, 1)]; ring(Vector3(b.x, 0.03, b.z), c, 3.0); glow(b, 2.0, Color(c, 0.9), 0.40); rays(b, 22, 0.45, 0.70, 9.5, 0.046, [c, Color.WHITE], 0.36); bang(b, 1.25, c, 0.36); bolts(b, 6, 1.7, c); beam(Vector3(b.x, 0, b.z), Color(c, 0.75), 0.7, 4.4, 0.5); quiet(NIGHT, 0.60, 0.30); pop.big = 1.0
 ## The ball has gone from one man's feet to another's: a stroke that way. Who has it now is told by his own ring (FbView._mark), not by one on the spot where the other still stands.
 func won(b: Vector3, from: Vector3, to: Vector3, team: int) -> void:
 	if not on: return
 	var c: Color = FbMarks.TEAM_COL[clampi(team, 0, 1)]; var d := to - from; d.y = 0.0; d = d.normalized() if d.length() > 0.1 else Vector3.RIGHT
-	for i in 5: line(b + Vector3(0, randf_range(-0.05, 0.12), 0) + d.cross(Vector3.UP) * randf_range(-0.14, 0.14), d * 0.16, d * randf_range(2.4, 4.0), 0.013, Color(c, 0.95), 0.24, i % 2 * 0.02)
+	for i in 5: line(b + Vector3(0, randf_range(-0.05, 0.12), 0) + d.cross(Vector3.UP) * randf_range(-0.20, 0.20), d * 0.30, d * randf_range(3.4, 5.4), 0.030, Color(c, 0.95), 0.24, i % 2 * 0.02)
 func goal(b: Vector3, team: int) -> void:
 	var c: Color = FbMarks.TEAM_COL[clampi(team, 0, 1)]; var g := Vector3(signf(b.x) * FbPitch.HALF_L, 0.03, 0.0); var m := Vector3(signf(b.x) * (FbPitch.HALF_L + 0.3), FbPitch.GOAL_H * 0.6, b.z)
-	rays(m, 26, 0.5, 0.7, 7.5, 0.028, [c, Color.WHITE, Kit.GOLD], 0.5); glow(m, 1.8, Color(c, 0.8), 0.5); ring(g, c, 2.4); burst(m, Color.WHITE, 16, 4.0, 0.07, 0.6, 0.6); lines_to(m, 0.8, 0.45)
-	for z: float in [-1.0, 1.0]: confetti(Vector3(g.x, 0.3, z * (FbPitch.GOAL_W * 0.5 + 0.5)), 26)
+	quiet(NIGHT, 0.80, 0.45, 0.45); var in_ := Vector3(-signf(b.x), 0, 0)
+	rays(m, 34, 0.7, 1.2, 14.0, 0.062, [c, Color.WHITE, Kit.GOLD], 0.5); bang(m, 2.1, Kit.GOLD, 0.40); glow(m, 3.6, Color(c, 0.95), 0.6); halo(m, Color.WHITE, 3.4, 0.42); ring(g + in_ * 1.2, c, 5.0); ring(g + in_ * 1.2, Color.WHITE, 3.2); burst(m, Color.WHITE, 18, 6.0, 0.085, 0.6, 0.7); lines_to(m, 0.9, 0.55, c.lerp(Color.WHITE, 0.6)); bolts(m, 7, 2.6, c, 0.36)
+	floor_light(g + in_ * 1.6, Color(c, 0.95), 5.0, 1.2); paint(g + in_ * 2.4, c, 3.4, true, 2.8)
+	for z: float in [-1.0, 1.0]:
+		var post := Vector3(g.x, 0.0, z * (FbPitch.GOAL_W * 0.5 + 0.15)); beam(post, Color(c.lerp(Color.WHITE, 0.2), 1.0), 1.7, 9.0, 1.1); for i in 9: fire(post + Vector3(randfn(0, 0.12), 0.4, randfn(0, 0.12)), Kit.ORANGE if i % 2 else Kit.GOLD, 0.85, 0.75, Vector3(0, 2.6, 0), 0.0, 0.08 * i)
+		confetti(Vector3(g.x, 0.3, z * (FbPitch.GOAL_W * 0.5 + 0.5)), 30)
+## The colour of the side of a man.
+func side(sim: FbSim, id: int) -> Color: return FbMarks.TEAM_COL[clampi(sim.players[id].team, 0, 1)] if id >= 0 and id < sim.players.size() else Color.WHITE
 
 var men := {}                                # id -> [speed of the last frame, was in the air, highest, wait]
 ## Dust under those who start, cut, sprint, slide and come down.

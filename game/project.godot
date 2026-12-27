@@ -2,7 +2,7 @@ config_version=5
 
 [application]
 config/name="Street Kings"
-config/version="1.1.0-alpha.32"
+config/version="1.1.0-alpha.33"
 config/icon="res://assets/icon.png"
 config/icon.web="res://assets/icon_web.png"
 run/main_scene="res://main.tscn"
@@ -39,4 +39,8 @@ driver/mix_rate.web=44100
 fine={
 "type": "float",
 "value": 1.0
+}
+hush={
+"type": "vec4",
+"value": Vector4(1, 1, 1, 0)
 }

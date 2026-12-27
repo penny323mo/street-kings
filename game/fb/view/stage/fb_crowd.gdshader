@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode unshaded, cull_back, shadows_disabled;
+#include "res://shaders/hush.gdshaderinc"
 // People round a pitch with a sun of its own and air (FbStage "haze"): res://shaders/crowd.gdshader, where the sun is fixed. Keep the two alike.
 // People round the court, drawn like the players: flat light and shade, an ink edge, a painted face. VERTEX is the way they stand or sit, CUSTOM0 the way to their second pose, its w the normal there in three times seven bits.
 // UV.x who (one more when he sits), UV.y height over his own floor in 64ths of a metre and how lively he is. UV2 place in folk.png: faces, and what is printed on the cloth.
@@ -29,5 +30,5 @@ void fragment() {
 	vec4 pic = texture(folk, q); vec3 c = mix(col, pic.rgb, pic.a), n = normalize(nrm); float k = smoothstep(0.02, 0.12, dot(n, key));
 	float f = 1.0 - clamp(dot(normalize(NORMAL), VIEW), 0.0, 1.0);
 	c *= mix(shade * (0.86 + 0.14 * n.y), lit, k); c += rim_col * c * smoothstep(0.55, 0.70, f) * 0.35 * clamp(n.y + 0.3, 0.0, 1.0);
-	ALBEDO = aired(mix(c, vec3(0.012, 0.009, 0.018), smoothstep(0.80, 0.93, f) * 0.75), ray);
+	ALBEDO = aired(mix(c, vec3(0.012, 0.009, 0.018), smoothstep(0.80, 0.93, f) * 0.75), ray); ALBEDO = hushed(ALBEDO);
 }
