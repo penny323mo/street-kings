@@ -3,6 +3,9 @@ class_name FbText
 const TABLE := {
 	"menu": ["街頭足球", "Street Football"], "menu_sub": ["測試版　三對三籠式足球", "Test version: 3 v 3 cage football"],
 	"alpha": ["測試版本", "Test version"],
+	"gk.loud": ["{0}！", "{0}!"],
+	"gk.bicycle": ["倒勾射門", "Overhead kick"], "gk.volley": ["騰空射門", "Volley"], "gk.header": ["頭球", "Header"], "gk.heel": ["後腳跟射門", "Backheel"], "gk.chip": ["挑射", "Chip"],
+	"gk.far": ["遠射", "Long shot"], "gk.assist": ["妙傳入球", "Great assist"], "gk.goal": ["入球", "Goal"], "gk.own": ["烏龍球", "Own goal"],
 	"setup.start": ["開波", "Kick off"], "setup.time": ["時間", "Time"], "setup.goal": ["入球", "Goals"], "setup.goals": ["先入 {0} 球", "First to {0}"], "setup.free": ["只計時間", "Time only"],
 	"b.shoot": ["射門", "SHOOT"], "b.pass": ["傳球", "PASS"], "b.skill": ["花式", "SKILL"], "b.sprint": ["衝刺", "SPRINT"], "b.shield": ["護球", "SHIELD"], "b.ult": ["大招", "ULT"],
 	"b.call": ["叫波", "CALL"], "b.first": ["即射", "FIRST"], "b.tackle": ["搶波", "TACKLE"], "b.slide": ["鏟波", "SLIDE"], "b.jockey": ["盯人", "JOCKEY"], "b.touch": ["即傳", "ONE-TWO"],

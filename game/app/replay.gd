@@ -67,7 +67,7 @@ func note(e: Dictionary, s: MatchSim) -> void:
 		"AND_ONE": v = 3.5; k = "and_one"
 		_: return
 	if e.who == 0: v += 1.5
-	marks.append({"tick": s.tick, "v": v, "k": k, "win": win, "who": e.who})
+	marks.append({"tick": s.tick, "v": v, "k": k, "win": win, "who": e.who, "score": s.score.duplicate()})
 ## The basket that settled the match: by the winners, and without it they had not won yet (CR-029 B3).
 static func decisive(e: Dictionary, s: MatchSim) -> bool: return e.type == "BASKET" and e.who >= 0 and s.phase == MatchSim.Phase.OVER and e.team == s.winner and (s.over_reason != "TIME" or s.score[e.team] - e.pts <= s.score[1 - e.team])
 ## Name of a highlight now, in the language of now. Clips of the breakdown and bundles of earlier versions bring their own words in "t".

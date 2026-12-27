@@ -78,7 +78,7 @@ func _shared(p: FbPlayer, alpha: float) -> float:
 		A.FALL: pup.act = PlayerSim.Act.FALL; x = minf((p.t + alpha) * 30.0 / maxf(p.act_len, 1.0), 30.0)
 		A.GETUP: if down == A.FALL: pup.act = PlayerSim.Act.FALL; x = 30.0 + (p.t + alpha) * 34.0 / maxf(p.act_len, 1.0)
 		A.STUMBLE: pup.act = PlayerSim.Act.STUMBLE; x = p.t + alpha
-		A.CELEBRATE: if p.vel.length() < 1.2 and not FbCheer.STAND.has(p.data.id): pup.act = PlayerSim.Act.CELEBRATE; x = p.t + alpha
+		A.CELEBRATE: if p.vel.length() < 1.2 and not FbCheer.STAND.has(_whose(p)): pup.act = PlayerSim.Act.CELEBRATE; x = p.t + alpha
 	if x < 0.0: pup.t = 0; return alpha
 	pup.t = int(x); return x - pup.t
 
@@ -371,12 +371,14 @@ func _arm(k: int, out: float, fwd: float, elbow: float, turn: float, w: float, h
 ## After a goal. While he runs, chest and arms are those of FbCheer.RUN; when he stops, the whole body does its STAND once.
 var cheer := 0                               # set by the view: 1 he has scored, 2 a friend has
 var cheered := false                         # he has had his moment
+var style := ""                              # whose cheer he does, set by the match; "": his own (CR-131)
+func _whose(p: FbPlayer) -> String: return style if style != "" else FbCheer.own(p.data.id)
 var show_to := INF                           # where he turns for it: to the people who watch, not to the ball in the net
 var stood := 0.0                             # s he has been waiting for his feet
 var cw := 0.0
 var cb: Array = []
 func _cheer(sim: FbSim, p: FbPlayer, pos: Vector3, face: float, dt: float) -> void:
-	var A := FbPlayer.Act; var t := sim.phase_t; var id: String = p.data.id; var party := sim.phase == FbSim.Phase.GOAL and p.out <= 0; if not party: cheered = false
+	var A := FbPlayer.Act; var t := sim.phase_t; var id := _whose(p); var party := sim.phase == FbSim.Phase.GOAL and p.out <= 0; if not party: cheered = false
 	var who := 0 if not party or p.act not in [A.NONE, A.CELEBRATE] else 1 if p.act == A.CELEBRATE else cheer
 	if who != 1 or t <= 40 or t >= 140 or p.vel.length() > 1.5: show_to = INF
 	elif show_to == INF: var l_ := wrapf(face, -PI, PI); show_to = clampf(l_, -0.55, 0.55)          # the camera stands on the side of +z

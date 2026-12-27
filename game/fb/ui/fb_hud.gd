@@ -39,8 +39,8 @@ func _on(e: Dictionary) -> void:
 	var id: int = e.get("id", -1); var col: Color = Kit.TEAM[run.sim.players[id].team] if id >= 0 else Kit.GOLD
 	match e.type as String:
 		"GOAL":
-			bump[e.team] = 1.0; var own: bool = e.get("own", false); var a: int = e.get("assist", -1)
-			pop(FbText.s("goal.own" if own else "goal"), FbText.s("assist", [_who(id), _who(a)]) if a >= 0 and not own else _who(id), Kit.TEAM[e.team], true, 2.8); pops[-1]["goal"] = true
+			bump[e.team] = 1.0; var own: bool = e.get("own", false); var a: int = e.get("assist", -1); pops.clear(); tags.clear()          # nothing else matters now
+			pop(FbText.s("goal.own" if own else "goal"), FbText.s("assist", [_who(id), _who(a)]) if a >= 0 and not own else _who(id), Kit.TEAM[e.team], true, 2.8); pops[-1]["goal"] = true; pops[-1]["id"] = id
 		"KICKOFF": pop(FbText.s("kickoff"), "", Kit.GOLD, false, 0.9)
 		"NUTMEG": tag(FbText.s("nutmeg"), Kit.GOLD, id, 1.3)
 		"POST": pop(FbText.s("post"), "", Kit.ORANGE)
@@ -160,11 +160,18 @@ func _soon(who: int) -> Array[Rect2]:
 		var d := (run.sim.players[i].vel - v) * SOON; var a: Vector2 = view.screen_of(i).at; var to := view.chars[i].position + Vector3(d.x, 0, d.y)
 		if not view.cam.is_position_behind(to): var r := _body(i); r.position += view.cam.unproject_position(to) - a; out.append(r)
 	return out
+## Whose goal it was: over the pitch the moment it falls, and beside him while it is shown again, then with how he scored it (CR-130). There it ends at 36 % of the width.
+func _goal_plate(p: Dictionary, a: float) -> void:
+	var man := run.sim.players[p.id]; var k := 1.0 + 0.35 * maxf(0.0, 1.0 - p.t * 8.0); var s := Kit.safe(self); var how := str(view.moments.kept.get("k", "goal")); var word: String = p.text if not bare or how == "goal" else FbText.s("gk.loud", [FbText.s("gk." + how)]); var z := 64.0; var all := ClipPlate.loud_size(word, p.sub, int(z), 24, true)
+	if bare: var room := size.x * 0.355 - s.position.x - 6.0; z *= minf(1.0, room / all.x)
+	var sz := maxi(int(z * 0.375), Kit.SMALL); all = ClipPlate.loud_size(word, p.sub, int(z), sz, true); var big := int(z * k)
+	var at := Vector2(s.position.x + 6.0, s.end.y - all.y - 26.0) if bare else Vector2((size.x - all.x) * 0.5 + (1.0 - a) * 40.0, size.y * 0.25 - z * 0.62)
+	banner = ClipPlate.loud(self, at, man.data.id, man.team == 1, word, p.sub, p.col, big, sz, true, a)
 func _pops() -> void:
-	var y := size.y * (0.25 if not bare else 0.80); banner = Rect2()
+	var y := size.y * (0.25 if not bare else 0.70); banner = Rect2()
 	for p: Dictionary in pops:
+		if p.get("goal", false): _goal_plate(p, clampf(p.t * 9.0, 0.0, 1.0) * clampf((p.d - p.t) * 5.0, 0.0, 1.0)); y += 130.0 if not bare else 0.0; continue
 		var a := clampf(p.t * 9.0, 0.0, 1.0) * clampf((p.d - p.t) * 5.0, 0.0, 1.0); var z := int((64 if p.big else 30) * (1.0 + 0.35 * maxf(0.0, 1.0 - p.t * 8.0))); var w := Kit.width(p.text, z) + z * 1.5; var h := z * 1.28; var c := Vector2(size.x * 0.5 + (1.0 - a) * 40, y); if bare: c.x = Kit.safe(self).position.x + size.x * 0.03 + maxf(w, Kit.width(p.sub, 22) + 44) * 0.5
-		if p.get("goal", false): banner = Rect2(c.x - w / 2, c.y - h / 2, w, h)
 		Kit.panel(self, Rect2(c.x - w / 2, c.y - h / 2, w, h), Color(p.col if p.big else Kit.INK, 0.94 * a), 0.3); if not p.big: Kit.panel(self, Rect2(c.x - w / 2, c.y + h / 2 - 5, w * 0.96, 5), Color(p.col, a), 0.3)
 		Kit.text(self, p.text, c, z, Color(Color.WHITE, a), null, 1, 10 if p.big else 0, Color(Kit.INK, a))
 		if p.sub != "": var sw := Kit.width(p.sub, 22) + 44; var r := Rect2(c.x - sw / 2, c.y + h / 2 + 3, sw, 33); Kit.panel(self, r, Color(Kit.INK, 0.88 * a), 0.3); Kit.text(self, p.sub, r.get_center(), 22, Color(Kit.MIST, a))

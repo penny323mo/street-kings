@@ -73,7 +73,7 @@ func _build(home: Array, away: Array, levels: Array, seed_: int, opts: Dictionar
 	run = MatchRunner.new(); world.add_child(run)
 	if show_rec: run.start_replay(show_rec, opts.from, opts.to)
 	else: run.start(home, away, levels, seed_, opts)
-	stage = Stage.new().build(court); world.add_child(stage); view = MatchView.new(); world.add_child(view); view.setup(run); view.ball_skin(SaveGame.data.settings.ball); view.shake_scale = SaveGame.data.settings.shake; view.fx.on = SaveGame.data.settings.fx; stage.party = SaveGame.data.settings.fx
+	stage = Stage.new().build(court); world.add_child(stage); view = MatchView.new(); view.parties = not demo; world.add_child(view); view.setup(run); view.ball_skin(SaveGame.data.settings.ball); view.shake_scale = SaveGame.data.settings.shake; view.fx.on = SaveGame.data.settings.fx; stage.party = SaveGame.data.settings.fx
 	run.human_input = input.fill; run.happened.connect(_on)
 
 ## The map of Macau: the character walks from court to court and starts his matches there.
@@ -127,6 +127,7 @@ func start_match(c: Dictionary) -> void:
 	_build(home, away, levels, int(c.get("seed", randi())), opts, c.get("court", "macau"))
 	if AutoQuality.capped() and not cap_told: cap_told = true; screens.toast(Tx.s("fps.tip", [roundi(AutoQuality.cap())]), 6.0)
 	tape = Tape.new(); run.happened.connect(func(e: Dictionary) -> void: tape.note(e, run.sim)); input.me = run.sim.players[0]; input.drop(); input.reset_clock()
+	for p in run.sim.players: Faces.of(p.data.id, p.team == 1)          # taken before the tip-off, not when somebody scores (CR-130)
 	sound.bind(run); sound.play_music("game"); sound.ambience(true)
 	hud.bind(run, view); hud.visible = true; hud.training = c.kind in ["practice", "tutorial", "shootout"]; hud.names = team_names(c)
 	touch.visible = DisplayServer.is_touchscreen_available() or OS.has_feature("mobile"); touch.solo = run.sim.n < 2; touch.court = run.sim.free; touch.bare = run.sim.contest != null
@@ -204,6 +205,7 @@ func _process(dt: float) -> void:
 	if not demo and input.device == "touch" and not touch.visible and screens.current == "none": touch.visible = true          # not behind the table of results
 	elif not demo and input.device != "touch" and touch.visible and not DisplayServer.is_touchscreen_available(): touch.visible = false
 	if run and not demo and touch.visible and not paused: touch.see(view.cam, view.chars, dt)
+	if run and view: touch.modulate.a = 0.0 if view.party else 1.0          # nothing to press while the winners are in the picture (CR-132)
 	if run and run.sim.contest and run.sim.contest.hold and cfg.has("field"): cfg.field.work(5.0 if run.sim.contest.t < Shootout.WAIT - 60 else 9.0); run.sim.contest.hold = not cfg.field.done()          # the others are not ready yet
 	if over_t >= 0.0 and not paused:
 		over_t += dt
@@ -257,7 +259,8 @@ func _next_clip() -> void:
 	show_i += 1
 	if show_i >= show_list.size(): end_highlights(); return
 	var m: Dictionary = show_list[show_i]; demo = true; hud.visible = false; touch.visible = false
-	_build(show_rec.setup.home, show_rec.setup.away, [], 0, {"from": maxi(0, m.tick - 135), "to": m.tick + 62}, cfg.court); view.cine = m.merged({"side": show_rec.best_side(m)}); sound.bind(run); screens.go("clip", {"i": show_i, "n": show_list.size(), "t": Replay.title(m), "name": Roster.title((show_rec.setup.home + show_rec.setup.away)[m.who].id)})
+	_build(show_rec.setup.home, show_rec.setup.away, [], 0, {"from": maxi(0, m.tick - 135), "to": m.tick + 62}, cfg.court); view.cine = m.merged({"side": show_rec.best_side(m)}); sound.bind(run); var ids: Array = show_rec.setup.home + show_rec.setup.away; CharModel.dress_teams(view.chars, run.sim.players, 0)          # who was grey in the match is grey here
+	screens.go("clip", {"i": show_i, "n": show_list.size(), "t": Replay.title(m), "id": ids[m.who].id, "name": Roster.title(ids[m.who].id), "team": int(m.who >= show_rec.setup.home.size()), "score": m.get("score", []), "win": m.get("win", false)})
 func _show_tick() -> void:
 	var m: Dictionary = show_list[show_i]; Engine.time_scale = 0.4 if absi(run.sim.tick - m.tick + 6) < 13 else 1.0
 	if not run.running: _next_clip()
