@@ -92,7 +92,7 @@ def home(m, w, floors, col, kind='door', seed=1, d=5., shut='#3c6f5c', cloth=('#
         for i, (u, v) in enumerate(zip(q, q[1:])): e = .75 if i != 2 else .16; flatq(m, u + .05, v - .05, e, 2.40, .035, np.array([1., .80, .50]) * (.92 if i % 2 else 1.), lit=False); flatq(m, u + .05, v - .05, 1.62, 1.68, .05, wood * 1.2); m.cyl((v, .12, .05), (v, 2.5, .05), .04, .04, wood * 1.25, 6)
         m.rbox((x0 + .08, .70, .02), (x1 - .08, .76, .30), wood * 1.35, .05, 2, lip=.015, under=True)
         for i, x in enumerate(np.linspace(x0 + .34, x1 - .34, max(4, round((x1 - x0) / .42)))): u = .11 + .02 * (i % 2); y = .76 + .24 + .05 * (i % 3); m.cyl((x, .76, .16), (x, y, .16), u, u, h(('#e3b46a', '#d99a55', '#f0dcae', '#c98a4a')[i % 4]), 8); m.cyl((x, y, .16), (x, y + .03, .16), u, u * .72, h('#efe6d2'), 8); m.cyl((x, y + .03, .16), (x, y + .085, .16), u * .74, u * .70, h('#b8433a'), 8); m.cyl((x, y + .085, .16), (x, y + .09, .16), u * .70, .01, h('#b8433a') * 1.1, 8)          # almond biscuits in jars
-        canopy(m, a + .15, b - .15, 3.02, cloth)
+        canopy(m, a + .15, b - .15, 3.02, cloth, .92, .42)          # high and short: the camera walks past under the edge of it
     else:
         for i, x in enumerate(X):
             if (kind == 'shutter' and i) or (kind == 'bars' and i % 2 == 0): c = h('#9aa6a6' if kind == 'shutter' else '#dfe6df'); q = .72
