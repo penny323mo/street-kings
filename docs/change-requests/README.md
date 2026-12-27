@@ -203,5 +203,5 @@ R1 原文保存在 commit `736e7ed`。以下同樣全部 **PROPOSED**。
 | CR-190 | [街坊會撐你](CR-190-THE-STREET-TAKES-SIDES.md)（狀態：已上線，1.1.0-alpha.63） | 觀眾動作和歡呼聲 | 比賽、規則、難度、存檔、素材 | 無 | `tests/crowd_side.gd` |
 | CR-191 | [入波的人在日光下慶祝](CR-191-HE-CHEERS-BY-DAYLIGHT.md)（狀態：已上線，1.1.0-alpha.64） | 足球入波後的重播和慶祝鏡頭 | 比賽、鏡頭位置、重播長度 | 無 | `tests/fb_moments.gd` G12 |
 | CR-192 | [全場最佳的人會說話](CR-192-THE-BEST-MAN-SPEAKS.md)（狀態：已上線，1.1.0-alpha.64） | 兩種運動的賽後頁 | 比賽、獎勵、存檔、素材 | 無 | `tests/quip.gd` |
-| CR-193 | [開場前，對手先開口](CR-193-THE-RIVAL-SPEAKS-FIRST.md)（狀態：進行中） | 開場對陣卡 | 比賽、對陣卡的長度、存檔、素材 | 無 | `tests/versus.gd` |
-| CR-194 | [街頭之路每一關，對手說的都不同](CR-194-WORDS-FOR-EVERY-STAGE.md)（狀態：進行中） | 街頭之路、足球聯賽決賽的開場卡 | 比賽、對陣卡的長度、獎勵、存檔、素材 | 無 | `tests/versus.gd` |
+| CR-193 | [開場前，對手先開口](CR-193-THE-RIVAL-SPEAKS-FIRST.md)（狀態：已上線，1.1.0-alpha.65） | 開場對陣卡 | 比賽、對陣卡的長度、存檔、素材 | 無 | `tests/versus.gd` |
+| CR-194 | [街頭之路每一關，對手說的都不同](CR-194-WORDS-FOR-EVERY-STAGE.md)（狀態：已上線，1.1.0-alpha.65） | 街頭之路、足球聯賽決賽的開場卡 | 比賽、對陣卡的長度、獎勵、存檔、素材 | 無 | `tests/versus.gd` |
