@@ -37,7 +37,7 @@ static func _on_ball(m: MatchSim, p: PlayerSim) -> PlayerSim:
 static func _handler(ai: AIDirector, m: MatchSim, q: AIDirector.Mind, p: PlayerSim, it: Intent) -> void:
 	if _finish_plan(ai, m, q, p, it): return
 	var d := p.pos.length()
-	if _called(ai, m, q, p) and _finish_plan(ai, m, q, p, it): return
+	if _called(ai, m, q, p, it) and _finish_plan(ai, m, q, p, it): return
 	if not m.cleared:
 		var out := p.pos.normalized() if d > 0.5 else Vector2(0, 1)
 		out = (out + Vector2(0, 0.55)).normalized()
@@ -87,7 +87,7 @@ static func _crier(m: MatchSim, q: AIDirector.Mind, p: PlayerSim) -> PlayerSim:
 
 const GETS_THERE := 0.65                             # a ball that arrives that often is thrown when the player asks for it; after a "no" the way has to be clearly better, or he would say no and throw it in one breath
 ## He throws it if it can get there, flat or high. If not he shakes his head, once for each call, and goes where there is a way (docs/01 §5). True: he passes now.
-static func _called(ai: AIDirector, m: MatchSim, q: AIDirector.Mind, p: PlayerSim) -> bool:
+static func _called(ai: AIDirector, m: MatchSim, q: AIDirector.Mind, p: PlayerSim, it: Intent) -> bool:
 	var me := _crier(m, q, p)
 	if me == null or p.busy() or left(m, q) < 1.2: return false
 	var d := p.pos.length(); var flat := ai.pass_safety(m, p, me); var lob := ai.pass_safety(m, p, me, 1) - 0.05; var kind := int(lob > flat + 0.08)
@@ -96,7 +96,7 @@ static func _called(ai: AIDirector, m: MatchSim, q: AIDirector.Mind, p: PlayerSi
 		var at := AIDirector.catch_point(p, me, kind); var wait := AIDirector.WINDUP + AIDirector.flight(p.pos.distance_to(at), kind)
 		if d < 3.2 and ai.shot_value(m, q, p, p.pos, AIDirector.guarded_in(m, p, p.pos)) > ai.shot_value(m, ai.minds[me.id], me, at, AIDirector.guarded_in(m, me, at, wait), true, wait) + 0.10: return false
 	if maxf(flat, lob) > GETS_THERE + (0.12 if q.told == me.called else 0.0): q.plan = {"k": "pass", "to": me.id, "kind": kind, "t0": m.tick}; return true
-	if q.told != me.called: q.told = me.called; p.refuses = 40; m.emit("NO_LANE", p.id)
+	if q.told != me.called: q.told = me.called; it.no = true; m.emit("NO_LANE", p.id)
 	if q.plan.k == "hold":                           # a step to the side the man in the way is not on
 		var u := (me.pos - p.pos).normalized(); var side := Vector2(-u.y, u.x); var near := 9.0; var on := 0.0
 		for o in m.opp_team(p.team):
@@ -327,14 +327,14 @@ static func _off_ball(ai: AIDirector, m: MatchSim, q: AIDirector.Mind, p: Player
 		var u: Vector2 = q.plan.to
 		ai.steer(p, it, u, true); ai.avoid(m, p, it)
 		if p.pos.distance_to(u) < 0.5 or m.tick - q.plan.t0 > 90: q.plan = {"k": "space"}; q.next = m.tick + 20
-		elif p.pos.length() < 3.0: p.calling = maxi(p.calling, 2)
+		elif p.pos.length() < 3.0: AIDirector.raise_hand(p, it, 2)
 		return
 	if m.tick >= q.next:
 		q.next = m.tick + int(q.L.think) * 3 + ai.rng.randi() % 10
-		_space(ai, m, q, p, h)
+		_space(ai, m, q, p, h, it)
 	ai.steer(p, it, q.goal, p.pos.distance_to(q.goal) > 2.5, 0.25); ai.avoid(m, p, it)
 
-static func _space(ai: AIDirector, m: MatchSim, q: AIDirector.Mind, p: PlayerSim, h: PlayerSim) -> void:
+static func _space(ai: AIDirector, m: MatchSim, q: AIDirector.Mind, p: PlayerSim, h: PlayerSim, it: Intent) -> void:
 	# back cut when the defender has lost the man or overplays the pass
 	var g := m.players[q.man]
 	var guard := _on_ball(m, p)
@@ -373,7 +373,7 @@ static func _space(ai: AIDirector, m: MatchSim, q: AIDirector.Mind, p: PlayerSim
 		if q.chem > 0 and h.id == m.human_id and ai.touch >= 0 and place < AIDirector.PLACES - 1: u += 3.0 * AIDirector.TRUST[q.chem] * (ai.expects(ai.touch, place) - 1.0 / AIDirector.PLACES)      # where he usually finds somebody
 		if u > bs: bs = u; best = s
 	q.goal = best
-	if ai.open_dist(m, p) > 2.4 and p.pos.length() < 7.8: p.calling = maxi(p.calling, 20)
+	if ai.open_dist(m, p) > 2.4 and p.pos.length() < 7.8: AIDirector.raise_hand(p, it, 20)
 	if g == null: return
 
 static func _screen(ai: AIDirector, m: MatchSim, q: AIDirector.Mind, p: PlayerSim, it: Intent, pl: Dictionary) -> bool:
@@ -396,7 +396,7 @@ static func _screen(ai: AIDirector, m: MatchSim, q: AIDirector.Mind, p: PlayerSi
 	if pl.get("to_k", -1) != int(pop):                       # one place, chosen when he leaves: worked out anew every tick it ran away from him along the arc (CR-026)
 		pl["to_k"] = int(pop); pl["to"] = Vector2(clampf(p.pos.x, -1.2, 1.2), 1.1) if not pop else Court.dir(clampf(atan2(p.pos.x, p.pos.y) + 0.45 * pl.side, -1.25, 1.25)) * 7.3; pl.roll = m.tick
 	var to: Vector2 = pl.to
-	ai.steer(p, it, to, true); ai.avoid(m, p, it); p.calling = maxi(p.calling, 2)
+	ai.steer(p, it, to, true); ai.avoid(m, p, it); AIDirector.raise_hand(p, it, 2)
 	q.goal = to
 	if p.pos.distance_to(to) < 0.5 or m.tick - pl.roll > 100:
 		ai.play[p.team] = {}

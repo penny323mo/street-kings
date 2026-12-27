@@ -43,6 +43,7 @@ static func _print(c: CanvasItem, t: Array) -> void:
 	c.draw_string(t[0], t[1], t[2], HORIZONTAL_ALIGNMENT_LEFT, -1, t[3], t[6])
 ## Text centred on, or starting at, a point. al: 0 left, 1 centre, 2 right. max_w: room for it, 0 = unlimited.
 static func text(c: CanvasItem, s: String, at: Vector2, size: int, col: Color, f: Font = null, al := 1, edge := 0, edge_col := INK, max_w := 0.0) -> float:
+	if size < 1: return 0.0          # a plate that is closing: nothing to read, and the engine reports an error for a font of no size (CR-160)
 	var ft := f if f != null else bold; var want := size
 	if max_w > 0.0: size = fit(s, size, max_w, ft)
 	var w := ft.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
