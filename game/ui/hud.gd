@@ -22,6 +22,8 @@ var hint_done := 0.0
 static var perf := ""                      # second line of the FPS display, renewed once a second
 static var perf_at := 0
 var fps_on := false
+var arts := {}                              # button -> skill that a press would be now (CR-141)
+var carry: Array = []                       # [skill, how far it has rested]
 var big_text := 1.0
 
 func _ready() -> void:
@@ -43,12 +45,15 @@ func _name(i: int) -> String: return Roster.title(run.sim.players[i].data.id)
 func _by(i: int) -> void: if pops.size(): pops[-1]["face"] = run.sim.players[i].data.id; pops[-1]["them"] = run.sim.players[i].team == 1
 const HELP := 1.7                           # s: a word that says what to do now stays long enough to be read
 func _tag(id: int, text: String, col: Color, dur := 0.9) -> void:
+	if tags.any(func(t: Dictionary) -> bool: return t.id == id and t.has("art") and t.t < 0.7): return          # the name of a skill is read before anything else is said of him
 	var was := tags.filter(func(t: Dictionary) -> bool: return t.id == id and t.text == text); tags = tags.filter(func(t: Dictionary) -> bool: return t.id != id)
 	tags.append({"t": 0.1 if was else 0.0, "d": dur, "id": id, "text": text, "col": col})          # said again: it stays where it is and does not jump up once more
 
 func _on(e: Dictionary) -> void:
+	if e.has("art") and e.type != "ART": tags = tags.filter(func(t: Dictionary) -> bool: return t.get("art", "") != e.art)          # it worked: the large word takes the place of the small one (CR-126)
 	var s := run.sim; var me := run.human
 	match e.type:
+		"ART": tags = tags.filter(func(t: Dictionary) -> bool: return t.id != e.who); _tag(e.who, Tx.s("art." + e.art), Kit.GOLD if s.players[e.who].team == 0 else Kit.RED, 1.3); tags[-1]["art"] = e.art
 		"INSIDE": pop(Tx.s("shoot.inside"), "", Kit.RED, false, 1.1)
 		"BASKET":
 			bump[e.team] = 1.0
@@ -60,6 +65,7 @@ func _on(e: Dictionary) -> void:
 			if e.get("style", false): _tag(e.who, Tx.s("pop.style"), Kit.GOLD)
 			var sub := Tx.s("pop.scorer", [_name(e.who), e.pts]) if e.assist < 0 else Tx.s("pop.assist", [_name(e.who), e.pts, _name(e.assist)])
 			if Replay.decisive(e, s): pops.clear(); pop(Tx.s("pop.killer") if s.score[e.team] - e.pts <= s.score[1 - e.team] + 1 else Tx.s("pop.winner"), sub, Kit.GOLD, true, 3.0)
+			elif e.has("art"): pop(Tx.s("pop.art", [Tx.s("art." + e.art)]), sub, Kit.TEAM[e.team], true, 1.8)          # what everybody will talk about is the skill, not the kind of shot (CR-141)
 			elif e.get("oop", false): pop(Tx.s("pop.oop"), sub, Kit.GOLD, true, 1.8)
 			elif e.get("put", false): pop(Tx.s("pop.put_dunk") if e.kind == PlayerSim.Act.DUNK else Tx.s("pop.tip_in"), sub, Kit.TEAM[e.team], e.kind == PlayerSim.Act.DUNK)
 			elif e.get("st", "") == "hook": pop(Tx.s("pop.hook"), sub, Kit.TEAM[e.team])
@@ -68,7 +74,7 @@ func _on(e: Dictionary) -> void:
 			elif e.kind == PlayerSim.Act.LAYUP: pop(Tx.s("pop.clutch") if e.get("clutch", false) else Tx.s("pop.layup"), sub, Kit.TEAM[e.team])
 			else: pop(Tx.s("pop.swish") if e.swish else Tx.s("pop.basket"), sub, Kit.TEAM[e.team])
 		"SHOT": if e.who == me: timing = {"t": 0.0, "tc": e.tc, "ms": e.ms, "c": e.c, "far": run.sim.shot.get("d", 0.0) > 7.4, "weak": e.tc != 0 and e.get("rate", 99.0) < 65.0}
-		"BLOCK": pop(Tx.s("pop.pin") if e.get("st", "") == "pin" else Tx.s("pop.grab") if e.get("st", "") == "grab" else Tx.s("pop.block"), _name(e.who), Kit.TEAM[s.players[e.who].team], true, 1.1); _by(e.who)
+		"BLOCK": pop(Tx.s("pop.art", [Tx.s("art." + e.art)]) if e.has("art") else Tx.s("pop.pin") if e.get("st", "") == "pin" else Tx.s("pop.grab") if e.get("st", "") == "grab" else Tx.s("pop.block"), _name(e.who), Kit.TEAM[s.players[e.who].team], true, 1.1); _by(e.who)
 		"PUMP": if e.who == me: _tag(me, Tx.s("tag_.fake"), Kit.TEAL)
 		"FOOLED": _tag(e.on, Tx.s("tag_.fooled"), Kit.GOLD if s.players[e.who].team == 0 else Kit.RED)
 		"MOVE": if e.who == me and e.get("chain", 1) >= 2: _tag(me, (Tx.s("tag_.combo", [e.chain]) if not e.get("sig", false) else Tx.s("move." + PlayerSim.Act.keys()[e.act]) + "  " + Tx.s("tag_.combo", [e.chain])), Kit.GOLD)
@@ -129,7 +135,7 @@ static func clock_text(t: float) -> String: return "%d:%02d" % [int(ceilf(t)) / 
 
 func _draw() -> void:
 	if run == null or run.before.is_empty(): return
-	Kit.hold(); _markers(); Kit.flush(self); _close(); Kit.hold(); _energy(); _score(); Kit.flush(self); Kit.hold(); _pops(); Kit.flush(self); _cut()
+	Kit.hold(); _markers(); Kit.flush(self); _close(); Kit.hold(); _energy(); _carried(); _score(); Kit.flush(self); Kit.hold(); _pops(); Kit.flush(self); _cut()
 	var s := Kit.safe(self); var r := pause_rect()
 	Kit.panel(self, r, Color(Kit.INK, 0.75)); for k in 2: Ink.box(self, Rect2(r.get_center() + Vector2(-9 + k * 11, -9), Vector2(6, 18)), Kit.MIST)
 	if hint != "":
@@ -276,12 +282,15 @@ func _beside(o: Vector2, near: float, sz: Vector2) -> float: return -1.0 if not 
 ## A word over somebody's head, on a plate of its own: the crowd behind is as light as the letters (CR-104).
 var said: Array[Rect2] = []                 # where these plates lie, so that none covers another
 func _plate(t: Dictionary, cam: Camera3D) -> void:
-	var ch: Node3D = view.chars[t.id]; var f := int(19 * big_text); var w := Kit.width(t.text, f) + 34.0; var h := 32.0 * big_text; var a := minf(1.0, (t.d - t.t) * 5.0); var k := minf(1.0, t.t * 10.0)
+	var ch: Node3D = view.chars[t.id]; var art: bool = t.has("art"); var f := int((25 if art else 19) * big_text); var h := (44.0 if art else 32.0) * big_text; var w := Kit.width(t.text, f) + 34.0 + (h if art else 0.0); var a := minf(1.0, (t.d - t.t) * 5.0); var k := minf(1.0, t.t * 10.0)
 	var at := _in(cam.unproject_position(ch.position + Vector3(0, ch.height + 0.36 + minf(t.t, 0.5) * 0.24, 0)), w, 0.5); var r := Rect2(at - Vector2(w, h) * 0.5, Vector2(w, h)); var c: Color = t.col
 	for i in said.size(): for q in said: if r.intersects(q): r.position.y = q.position.y - h - 4.0
 	said.append(r); r = Rect2(r.position.x, r.get_center().y - h * 0.5 * k, w, h * k)
 	Kit.panel(self, r, Color(Kit.INK, 0.86 * a), 0.25); Kit.panel(self, Rect2(r.position, Vector2(12, r.size.y)), Color(c, a), 0.25)
-	if k > 0.6: Kit.text(self, t.text, r.get_center() + Vector2(5, 0), f, Color(Kit.MIST.lerp(c, 0.25) if c != Kit.RED else Kit.MIST, a), null, 1, 0)
+	if art:
+		var ink := Color(Kit.INK if c == Kit.GOLD else Kit.MIST, a); Kit.panel(self, r, Color(c, 0.95 * a), 0.25); ArtGlyph.draw(self, t.art, r.position + Vector2(h * 0.62, r.size.y * 0.5), h * 0.36 * k, ink, c)
+		if k > 0.6: Kit.text(self, t.text, r.get_center() + Vector2(h * 0.46, 0), f, ink, null, 1, 0)
+	elif k > 0.6: Kit.text(self, t.text, r.get_center() + Vector2(5, 0), f, Color(Kit.MIST.lerp(c, 0.25) if c != Kit.RED else Kit.MIST, a), null, 1, 0)
 func _in(at: Vector2, w: float, k: float) -> Vector2:
 	var s := Kit.safe(self); return Vector2(clampf(at.x, s.position.x + w * k, maxf(s.position.x + w * k, s.end.x - w * (1.0 - k))), at.y)
 
@@ -341,6 +350,15 @@ func _energy() -> void:
 	if full: Ink.ring(self, c, 50 + 4.0 * sin(Time.get_ticks_msec() * 0.009), 3.0, Color(col, 0.8))
 	Kit.text(self, Tx.s("touch.ult"), c - Vector2(0, 8), 20, Kit.MIST if full or on else Kit.GREY, null, 1, 0, Kit.INK, 70.0); Kit.text(self, ult_key, c + Vector2(0, 17), 17, Kit.GOLD, null, 1, 0, Kit.INK, 70.0)
 
+## The skills beside the energy, for keys and pads: which one, how long it still rests, and the button when it can be used now. On a telephone the buttons themselves show it (TouchControls).
+const KEYS := {"shoot": ["shoot", "X"], "pass": ["pass", "A"], "skill": ["skill", "B"]}
+func _carried() -> void:
+	if ult_key == "" or carry.is_empty() or run.human < 0: return
+	var s := Kit.safe(self); var me := run.sim.players[run.human]; var def := run.sim.offense != me.team
+	for i in carry.size():
+		var a: String = carry[i][0]; var b: String = Arts.ALL[a]; var now: bool = arts.get(b, "") == a; var o := Vector2(s.end.x - 180.0 - 84.0 * (carry.size() - 1 - i), s.end.y - 74.0)
+		ArtGlyph.badge(self, a, o, 34.0, carry[i][1], float(now), 1.0 if Arts.DEFENCE.has(a) == def else 0.45)
+		if now: var k: String = (KEYS[b][1] if device == "pad" else OS.get_keycode_string(PlayerInput.binds["guard" if a in ["lane", "wall"] else KEYS[b][0]][0])) if not (a in ["lane", "wall"] and device == "pad") else "LT"; Kit.text(self, Tx.s("art." + a), o - Vector2(0, 58), 20, Kit.GOLD, null, 1, 5); Kit.text(self, k, o + Vector2(0, 45), 18, Kit.GOLD, null, 1, 5)
 func _pops() -> void:
 	var y := size.y * 0.235; var px := size.x * (0.765 if view == null or view.party == null else 0.90)          # beside the winners, not over an arm (CR-132)
 	if hint != "": y += 40

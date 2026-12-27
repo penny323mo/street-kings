@@ -2,12 +2,13 @@ class_name Records
 ## Turns a finished match into saved totals and the results screen content.
 static func finish(cfg: Dictionary, s: MatchSim, rec: Replay = null) -> Dictionary:
 	var aim := Goals.next()
-	if cfg.kind == "clutch": var c := _sheet(cfg, s, rec, Clutch.settle(cfg, s.winner == 0)); c["goal"] = Goals.moved(aim, Goals.next()); SaveGame.store(); return c          # the last seconds are no whole match: nothing of them is counted (CR-084)
+	if cfg.kind == "clutch": var was := int(Career.sheet(cfg.home[0]).earned); var c := _sheet(cfg, s, rec, Clutch.settle(cfg, s.winner == 0) + SkillBook.note(cfg.home[0], s.players[0].used, was)); c["goal"] = Goals.moved(aim, Goals.next()); SaveGame.store(); return c          # the last seconds are no whole match: nothing of them is counted (CR-084)
 	var st: Dictionary = s.stats[0]; var won := s.winner == 0; var t: Dictionary = SaveGame.data.totals
 	t.games += 1; t.wins += int(won)
 	for k: String in ["pts", "fgm", "fga", "tpm", "tpa", "reb", "ast", "stl", "blk", "tov", "dunk", "perfect"]: t[k] += st[k]
 	t.best_pts = maxi(t.best_pts, st.pts); t.streak = t.streak + 1 if won else 0; t.best_streak = maxi(t.best_streak, t.streak)
-	var got := Career.settle(cfg, s); if won: for l: Array in Cheers.learn(cfg.away, s.stats.slice(cfg.home.size()).map(func(x: Dictionary) -> int: return int(x.pts))): got.insert(mini(1, got.size()), l)          # CR-131
+	var had := int(Career.sheet(cfg.home[0]).earned); var got := Career.settle(cfg, s); if won: for l: Array in Cheers.learn(cfg.away, s.stats.slice(cfg.home.size()).map(func(x: Dictionary) -> int: return int(x.pts))): got.insert(mini(1, got.size()), l)          # CR-131
+	got.append_array(SkillBook.note(cfg.home[0], s.players[0].used, had))          # CR-141
 	var r := _sheet(cfg, s, rec, got); r["tops"] = Tops.note(SaveGame.data.tops, cfg.home[0], st, Tops.BB)
 	if cfg.kind == "world": r["world"] = Journey.settle(Journey.of(SaveGame.data.world, cfg.home[0]), cfg, won, absi(s.score[0] - s.score[1])); r.lines = Career.world_lines(cfg, r.world) + r.lines
 	if cfg.kind == "quick":                       # matches in a row on this level, for the advice on the result screen (CR-029 A7)

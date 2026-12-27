@@ -70,11 +70,11 @@ static func lay(from: Vector3, target: Vector3, over: float) -> Vector3:
 const BACK_SHOT := 14.0; const BACK_LAY := 6.0
 static func back(v: Vector3, s := BACK_SHOT) -> Vector3: var l := Vector2(v.x, v.z).length(); return Vector3(-v.z, 0, v.x) * s / l if l > 0.05 else Vector3.ZERO
 ## Off the glass and in. The rub of the board is part of the plan: it takes speed along the glass and the back spin pulls the ball down (CR-035).
-static func bank(from: Vector3, target: Vector3) -> Vector3:
+static func bank(from: Vector3, target: Vector3, soon := 0.24, many := 14, spin := BACK_LAY) -> Vector3:
 	var zb := Court.BOARD_Z + Court.R; if from.z < zb + 0.35: return Vector3.ZERO
-	for k in 14:
-		var t1 := 0.24 + 0.03 * k; var vz := (zb - from.z) / t1; var t2 := (target.z - zb) / (-vz * Court.E_BOARD); var t := t1 + t2; const K := 1.0 - BallSolver.GRIP
-		var vx := (target.x - from.x) / (t1 + K * t2); var pull := Court.R * BACK_LAY * BallSolver.GRIP * -vz / Vector2(vx, vz).length()
+	for k in many:
+		var t1 := soon + 0.03 * k; var vz := (zb - from.z) / t1; var t2 := (target.z - zb) / (-vz * Court.E_BOARD); var t := t1 + t2; const K := 1.0 - BallSolver.GRIP
+		var vx := (target.x - from.x) / (t1 + K * t2); var pull := Court.R * spin * BallSolver.GRIP * -vz / Vector2(vx, vz).length()
 		var v := Vector3(vx, (target.y - from.y + 0.5 * Court.G * (t1 * t1 + t2 * t2) + (Court.G * t1 * K + pull) * t2) / (t1 + K * t2), vz)
 		var hit := from.y + v.y * t1 - 0.5 * Court.G * t1 * t1; if hit < Court.HOOP_Y + 0.20 or Court.G * t2 + pull - (v.y - Court.G * t1) * K < maxf(1.2, 0.9 * Vector2(v.x * K, vz * Court.E_BOARD).length()): continue
 		if hit > Court.BOARD_Y1 - 0.25 or absf(from.x + v.x * t1) > 0.62: return Vector3.ZERO
