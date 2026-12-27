@@ -30,7 +30,7 @@ func _process(dt: float) -> void:
 func _take(k: String, id: String, them: bool) -> void:
 	for old: String in pics.keys(): if old.begins_with("%s %s " % [id, them]): pics.erase(old)          # he has changed his clothes
 	busy[k] = true; var v := CharView.new(Vector2(SIDE, SIDE)); v.visible = false; add_child(v); v.size = Vector2(SIDE, SIDE); v.set_process(false)
-	v.show_char(id); v.yaw = 0.42; v.model.expression(1)
+	v.bare = true; v.show_char(id); v.yaw = 0.42; v.model.expression(1)
 	if them: v.model.dress(1); v.model.grey(true)
 	v._process(0.4); var sk := v.model.skel; var at := v.model.transform * sk.get_bone_global_pose(sk.find_bone("head")).origin; v.cam.fov = 14; v.cam.position = at + Vector3(0, 0.10, 2.05)          # wherever the pose has put his head
 	v.vp.render_target_update_mode = SubViewport.UPDATE_ONCE; await RenderingServer.frame_post_draw; await RenderingServer.frame_post_draw

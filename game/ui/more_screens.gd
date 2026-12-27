@@ -146,7 +146,7 @@ func _cheer(v: FbCheerView, row: Array[SlantButton], i: int) -> void:
 func _s_wear() -> void:
 	head(Tx.s("wear.title")); var a := area(); if who == "": who = SaveGame.data.last.me
 	var x := a.position.x + 390; var y := a.position.y + 78; var w := Wear.of(who); if not Wear.open(w.col): w.col = 0
-	char_view = CharView.new(Vector2(370, 600)); char_view.football = _on_pitch(); add(char_view, Vector2(a.position.x + 6, size.y - 612)); char_view.size = Vector2(370, 600); char_view.show_char(who); var ppl := people(); var cw := (a.end.x - x) / maxi(ppl.size(), 6)
+	char_view = CharView.new(Vector2(370, 600)); char_view.bare = true; char_view.football = _on_pitch(); add(char_view, Vector2(a.position.x + 6, size.y - 612)); char_view.size = Vector2(370, 600); char_view.show_char(who); var ppl := people(); var cw := (a.end.x - x) / maxi(ppl.size(), 6)
 	for i in ppl.size(): var c: Dictionary = ppl[i]; var b := btn(Roster.title(c.id), Vector2(x + i * cw, y), func() -> void: who = c.id; go("wear"), Vector2(cw - 6, 50)); b.face = c.id; b.fsize = 19; b.on = c.id == who; if b.on: first = b
 	lab(Tx.s("wear.about"), Vector2(x, y + 62), 20); y += 108; var step := clampf((a.end.y - y) / 5.0, 62.0, 88.0)          # five rows
 	var lw := 108.0 if Tx.en() else 86.0; var rw := a.end.x - x - lw - 6.0; var sw := clampf((rw - 150.0) / Wear.COLOURS.size(), 60.0, 96.0)          # everything there is to wear, side by side (CR-101)

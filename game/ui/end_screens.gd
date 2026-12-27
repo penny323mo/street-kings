@@ -30,7 +30,7 @@ func _ending(r: Dictionary, word: String, why: String, table: Callable, best: St
 
 ## The best of the match, from the hips up (CR-134). He has his arms in the air only if his side has won, and one of the others has no colour here either.
 func _the_best(r: Dictionary, at: Rect2, foot: bool) -> void:
-	var m := int(r.mvp); var them: bool = r.teams[m] != 0; var sz := Vector2(at.size.x, at.size.y * 1.45 + 29.0); char_view = CharView.new(sz); char_view.football = foot
+	var m := int(r.mvp); var them: bool = r.teams[m] != 0; var sz := Vector2(at.size.x, at.size.y * 1.45 + 29.0); char_view = CharView.new(sz); char_view.bare = true; char_view.football = foot
 	var win := Control.new(); win.clip_contents = true; win.mouse_filter = MOUSE_FILTER_IGNORE; add(win, at.position); win.size = at.size; win.add_child(char_view); char_view.size = sz; char_view.show_char(r.ids[m], r.won != them)
 	if them: char_view.model.dress(1); char_view.model.grey(true)
 	if r.won: _icon("camera", Tx.s("photo.take"), at.end - Vector2(104.0, 68.0), main.open_photo.bind(r), Vector2(104, 64), "", "", Kit.TEAL.darkened(0.25)).fsize = 18

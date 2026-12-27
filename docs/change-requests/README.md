@@ -197,3 +197,5 @@ R1 原文保存在 commit `736e7ed`。以下同樣全部 **PROPOSED**。
 | CR-184 | [去到足球場，主角穿足球衫](CR-184-DRESSED-FOR-THE-PITCH.md)（狀態：已上線，1.1.0-alpha.60） | 自由漫遊時主角的衣服 | 有籃球場的地點、比賽中的隊衫、下載次序 | 無 | `tests/world_grounds.gd` |
 | CR-185 | [到達球場的第一眼](CR-185-FIRST-STEP.md)（狀態：已上線，1.1.0-alpha.61） | 自由漫遊在黑沙環、氹仔、南岸、觀音像、路環的出場位置 | 由巴士到達、比賽後回到原位、其他地點 | 無 | `tests/world_grounds.gd` |
 | CR-186 | [「我的球員」用盡整頁，特質一眼看到加減](CR-186-OWN-PLAYER-PAGE.md)（狀態：已上線，1.1.0-alpha.61） | 自創球員頁的版面和特質格 | 特質數值、上限、總能力 | 無 | `tests/pages.gd` |
+| CR-187 | [足球主頁的角色踩住波等開波](CR-187-A-FOOT-ON-THE-BALL.md)（狀態：進行中） | 足球主頁的角色動作 | 比賽、規則、存檔 | 無 | `tests/fb_rest.gd` |
+| CR-188 | [選單裏的角色放鬆企，籃球角色攬住波](CR-188-AT-EASE-WITH-THE-BALL.md)（狀態：進行中） | 選單、對陣卡和賽後頁的角色姿勢 | 比賽、規則、存檔 | 無 | `tests/poser.gd` |

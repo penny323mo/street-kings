@@ -99,6 +99,8 @@ part ball_body "$G" --headless --path game -s ../tests/ball_body.gd
 part early "$G" --headless --path game -s ../tests/early.gd
 part calls "$G" --headless --path game -s ../tests/calls.gd
 part hero_pad "$G" --headless --path game -s ../tests/hero_pad.gd
+part fb_rest "$G" --headless --path game --fixed-fps 60 -s ../tests/fb_rest.gd
+part poser "$G" --headless --path game --fixed-fps 60 -s ../tests/poser.gd
 part plates "$G" --headless --path game --fixed-fps 60 -s ../tests/plates.gd
 part gold "$G" --headless --path game -s ../tests/gold.gd
 part hands_feet "$G" --headless --path game -s ../tests/hands_feet.gd
