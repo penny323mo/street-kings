@@ -37,7 +37,7 @@ func show(sim: FbSim, p: FbPlayer, pos: Vector3, look_: float, bp: Vector3, alph
 	var put_ := place_l == Vector3.INF or place_l.distance_to(pos) > 1.0; if put_ and place_l != Vector3.INF: _fresh()
 	root_was = place_l if place_l != Vector3.INF else pos; place_l = pos; var face := look_ + _hips(p, look_, dt); model.rotation.y = face
 	pup.pos = p.pos; pup.y = p.y; pup.vy = p.vy; pup.air = p.air; pup.vel = p.vel; pup.face = face; pup.stance = p.stance; pup.act = PlayerSim.Act.NONE; pup.info = {}
-	ms.tick = sim.tick; ms.offense = p.team; pup.calling = 0; _calls(sim, p, face, dt); var al_ := _shared(p, alpha); now = (sim.tick - 1 + alpha) * FbPitch.TICK; ball = bp; ball_v = sim.ball.vel
+	ms.tick = sim.tick; ms.offense = p.team; pup.calling = 0; pup.refuses = p.refuses; asker = sim.players[p.refuse_to].pos if p.refuses > 0 else Vector2.INF; _calls(sim, p, face, dt); var al_ := _shared(p, alpha); now = (sim.tick - 1 + alpha) * FbPitch.TICK; ball = bp; ball_v = sim.ball.vel
 	for k in 2: var f := 15 if k == 0 else 18; if foot_was[k] != Vector3.INF and dt > 0.0: foot_v[k] = (gp[f] - (foot_was[k] as Vector3)) / dt
 	for k in 2: foot_was[k] = gp[15 if k == 0 else 18] if gp[15] != Vector3.ZERO else Vector3.INF; foot_q[k] = g[15 if k == 0 else 18]
 	_learn(sim, p, pos, face); _cheer(sim, p, pos, face, dt); _mood(sim, p, pos, face, dt)
@@ -83,7 +83,9 @@ func _shared(p: FbPlayer, alpha: float) -> float:
 	pup.t = int(x); return x - pup.t
 
 ## Where he looks: at the ball, but a man who runs with it looks up between two touches.
+var asker := Vector2.INF                     # who has called and gets a no (CR-153)
 func _gaze(p: FbPlayer, pos: Vector3, face: float) -> Vector3:
+	if asker != Vector2.INF and p.act == FbPlayer.Act.NONE: return Vector3(asker.x, 1.6, asker.y)
 	if p.act == FbPlayer.Act.CELEBRATE:          # to the people behind the boards; in a bow to the floor
 		var bow: float = smoothstep(0.30, 0.50, now - plan.T) * smoothstep(1.10, 0.90, now - plan.T) if plan.on and spec.has("bow") else 0.0; return pos + fw3(face) * lerpf(6.0, 0.9, bow) + Vector3.UP * lerpf(1.9, 0.0, bow)
 	if out_s > 0.95 and p.out > 26 and p.vel.length() > 0.6: return pos + fw3(face) * 2.4 + Vector3.UP * 0.2          # sent off for a while: he looks at the floor in front of him

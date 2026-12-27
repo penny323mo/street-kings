@@ -14,6 +14,19 @@ static func ball(ai: FbAI, m: FbSim, q: FbAI.Mind, p: FbPlayer, it: FbIntent) ->
 	if q.plan.k in ["shoot", "pass"] and m.tick >= q.plan.go and _swings(p): q.plan.to_tick = maxi(q.plan.to_tick, m.tick + 2)          # no second thoughts while the ball is a stride ahead of him: the kick would go where the new thought leads
 	if not q.plan.k in ["drive", "shoot", "pass", "hold", "duel"] or m.tick >= q.next and q.plan.k in ["drive", "hold", "none", "duel"] or m.tick >= q.plan.get("to_tick", 0): decide(ai, m, q, p)
 	act(ai, m, q, p, it)
+	_answers(ai, m, q, p)
+const HEARS := 24                            # ticks: he has heard it, has looked, and has had a thought about it
+const NO_WAY := 0.55                         # a pass that arrives less often than that is not one he would play because somebody asks
+## The player calls and the ball does not come: he shakes his head, once for each call, so that one sees that he has heard it (CR-153). As long as that call lasts he plays it to him only when there is a way, or he would say no and pass into the man in one breath.
+static func _answers(ai: FbAI, m: FbSim, q: FbAI.Mind, p: FbPlayer) -> void:
+	if m.tick - q.had > 6: q.got = m.tick
+	q.had = m.tick
+	if ai.human < 0 or ai.human == p.id: return
+	var me: FbPlayer = m.players[ai.human]
+	if me.team != p.team or me.calling <= 0 or me.out > 0 or q.told == me.called or m.tick - maxi(me.called, q.got) < HEARS: return
+	if p.act != A.NONE or not p.kick.is_empty() or not q.plan.k in ["drive", "hold", "duel"]: return          # a pass, a shot, a trick: that is an answer too
+	for kind: int in [K.GROUND, K.LOFTED]: if pass_odds(m, p, me, kind, m.ball.flat(), Vector2.ZERO).sure >= NO_WAY: return
+	q.told = me.called; p.refuses = 40; p.refuse_to = me.id; m.emit("NO_LANE", p.id)
 ## His foot is on its way to the ball: what he has begun he finishes.
 static func _swings(p: FbPlayer) -> bool: return not p.kick.is_empty() or p.act in FbKick.FOLLOW and p.t < p.info.get("hit", -1)
 static func act(ai: FbAI, m: FbSim, q: FbAI.Mind, p: FbPlayer, it: FbIntent) -> void:
@@ -65,6 +78,7 @@ static func decide(ai: FbAI, m: FbSim, q: FbAI.Mind, p: FbPlayer) -> void:
 			if l < 2.2 or l > (21.0 if kind == K.LOFTED else 15.0) or kind == K.LOFTED and l < 5.0: continue
 			if l > 8.0 and o.calling <= 0 and m.tick - ai.free_at[o.id] < int(L.react): continue          # a man far away is not seen the moment he is free: the better the player, the sooner
 			var w := pass_odds(m, p, o, kind, at, q.err * 0.2, ld); var free: float = w.free; var sure: float = w.sure
+			if o.id == ai.human and o.calling > 0 and q.told == o.called and sure < NO_WAY: continue          # he has just said that there is a man in the way
 			var there := FbAI.worth(t, to) + FbAI.value(t, to) * lerpf(-0.25, 0.25, clampf(free / 3.0, 0.0, 1.0)); if to.distance_to(goal) < 9.0: there = maxf(there, 0.75 * FbAI.chance(m, o, to, 0.4, Vector2.ZERO, float(w.s) * 0.5).p)          # a friend free in front of the goal
 			var lost := 0.08 + own * 0.35 + FbAI.value(1 - t, to if kind == K.LOFTED else at.lerp(to, 0.4)) * (1.0 if FbAI.behind(m, p) > 0 else 1.5)          # a ball that is lost far up the pitch costs less than one lost here
 			var v := sure * there - (1.0 - sure) * (lost + (0.5 if fresh else 0.0)) - 0.012

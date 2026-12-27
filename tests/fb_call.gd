@@ -4,10 +4,37 @@ extends SceneTree
 ##   K1 while he calls his raised hand is at least 0.22 of his height away from the middle of his head in the picture, in all eight directions
 ##   K2 it waves: up and down or from side to side by at least 0.10 of his height
 ##   K3 nobody calls while a shot of his team is on its way
+##   K4 a man stays in the way: every call gets an answer. He who has the ball tries it, or he says no: once, however often it is pressed, not sooner than 0.4 s after the call, to who has called; and after a no he does not pass into that man in the same call (CR-153)
+##   K5 the way is free: the ball comes and nobody says no
+##   K6 nobody calls: nobody says no
 var bad := 0
 var why := false
 func ok(c: bool, n: String, s: String) -> void: print("%s %s  %s" % ["PASS" if c else "FAIL", n, s]); bad += int(not c)
 func _initialize() -> void: _go.call_deferred()
+## I (0) call from the side; he (1) has the ball. wall: how far in front of the ball a man stays between us, 0 for nobody.
+func _ask(sd: int, wall: float, taps: Array) -> Dictionary:
+	var L := Roster.LIST; var r := FbRunner.new(); root.add_child(r); r.set_physics_process(false); r.start([L[0], L[3], L[5]], [L[1], L[2], L[4]], [3, 3, 3, 3, 3, 3], sd, {"human": 0, "time": 60.0}); var m := r.sim; var s := 1.0 if sd % 2 == 0 else -1.0
+	var me := Vector2(1.0 + 0.1 * (sd % 7), 4.6 * s); var him := Vector2(-4.0, -1.5 * s); var far := [Vector2(-11, 5.5 * s), Vector2(11, -6), Vector2(12, 0), Vector2(11, 6)]; m.arrange([me, him, far[0], far[1], far[2], far[3]], him + (me - him).normalized() * 0.4, 0); m.began = m.tick - 400
+	var o := {"no": 0, "first": -1, "came": -1, "into": 0, "look": 0.0}; var v := {}
+	for i in 90:
+		r._snap(); r.ai.think(m, r.intents, [0, 2, 3, 4, 5]); for k: int in [0, 2, 3, 4, 5]: (r.intents[k] as FbIntent).clear()
+		(r.intents[0] as FbIntent).pass_ball = i in taps; var q: FbAI.Mind = r.ai.minds[1]
+		if o.no > 0 and m.players[0].calling > 0 and q.plan.k == "pass" and q.plan.to == 0 and q.plan.sure < FbAttack.NO_WAY: o.into += 1
+		m.step(r.intents)
+		if wall > 0.0: var w := m.players[3]; var u := (me - m.ball.flat()).normalized(); w.pos = m.ball.flat() + u * wall; w.vel = m.players[1].vel; w.lock = m.tick + 5
+		for e: Dictionary in m.events: if e.type == "NO_LANE": o.no += 1; if o.first < 0: o.first = i; v = {"id": e.id, "to": m.players[1].refuse_to}
+		m.events.clear(); if o.came < 0 and (m.coming(m.players[0]) or m.owner == 0): o.came = i
+	o["who"] = v; r.free(); return o
+func _answer() -> void:
+	var said := []; var many := []; var into := 0; var soon := 999; var right := 0; var free := 0; var wrong := 0; var quiet := 0; var heard := 0
+	for sd in 20:
+		var a := _ask(100 + sd, 1.3, [10]); said.append(a.no); into += a.into; heard += int(a.no > 0 or a.came >= 0); if a.first >= 0: soon = mini(soon, a.first - 10); right += int(a.who == {"id": 1, "to": 0})
+		var b := _ask(100 + sd, 1.3, [10, 18, 26, 34, 42]); many.append(b.no); into += b.into
+		var c := _ask(100 + sd, 0.0, [10]); free += int(c.came >= 0); wrong += c.no
+		quiet += int(_ask(100 + sd, 1.3, []).no)
+	print("     a man in the way: answered %d of 20, said no %s, pressed five times %s, at least %d ticks after it; free: came %d of 20, said no %d; nobody calls: %d" % [heard, said, many, soon, free, wrong, quiet])
+	ok(heard == 20 and said.count(1) >= 5 and said.max() == 1 and right == said.count(1), "K4 every call gets an answer", "%d of 20, %d times no" % [heard, said.count(1)]); ok(many.max() == 1, "K4 five presses, one answer", str(many)); ok(soon >= 24, "K4 not before he can have thought about it", "%d ticks" % soon); ok(into == 0, "K4 and he does not pass into the man", "%d ticks" % into)
+	ok(free >= 18 and wrong == 0, "K5 a free way: it comes", "%d of 20, %d times no" % [free, wrong]); ok(quiet == 0, "K6 nobody calls, nobody answers", str(quiet))
 static func lift(a: FbAnimator, y: float) -> float: return maxf(a.gp[8].y, a.gp[12].y) - y
 func _go() -> void:
 	why = "why" in OS.get_cmdline_user_args(); var L := Roster.LIST; var near := INF; var least := INF; var worst := ""; var n_ := 0; var after := 0
@@ -26,4 +53,5 @@ func _go() -> void:
 			least = minf(least, span); if why: print("     runs at %d degrees: hand %.2f of his height from his head, waves %.2f" % [k * 45, d, span])
 		v.free(); r.free()
 	ok(n_ == 8 and near >= 0.22, "K1 the hand is not at the head", "%d directions, %.2f of his height at least (%s)" % [n_, near, worst]); ok(least >= 0.10, "K2 it waves", "%.2f of his height at least" % least); ok(after == 0, "K3 not during a shot", "%d pictures" % after)
+	_answer()
 	print("fb_call: %d failed" % bad); quit(1 if bad else 0)
