@@ -6,7 +6,8 @@ const SHOW := 5.0                           # s
 const GAP := 7.0                            # s without a word after each
 const READ := 2.0                           # s: shorter than that and it does not count
 const CALM := 0.25                          # s: the button has been the right one for that long
-var list: Array = []                        # of {id, role, b: the button that is lit, icon, after: what one has to know before}
+const WRONG := 0.4                          # s: what it says of the moment has not been so for that long (CR-155)
+var list: Array = []                        # of {id, role, b: the button that is lit, icon, after: what one has to know before, so: it says how things stand now, "you are open"}
 var told: Dictionary                        # id -> how often, TIMES when done: part of the save
 var skip: Array = []                        # lessons about a button that is not there
 var now := {}                               # the one on the screen
@@ -16,6 +17,7 @@ var good := 0.0                             # s since it was done, while it is s
 var steady := 0.0
 var off := 0.0                              # s since the ball went to somebody else
 var last := ""
+var wrong := 0.0                            # s since it stopped being so
 func knows(i: String) -> bool: return int(told.get(i, 0)) >= TIMES
 func did(i: String) -> void:
 	if not knows(i): told[i] = TIMES
@@ -25,14 +27,15 @@ func step(dt: float, role: String, best: String, live: bool) -> void:
 	if not now.is_empty():
 		t += dt; off = off + dt if role != now.role else 0.0
 		if good > 0.0: good += dt
-		if t < SHOW and good <= 0.9 and (good > 0.0 or live and off < 0.25): return          # the button it speaks of has to be there
+		wrong = wrong + dt if now.has("so") and best != now.b else 0.0
+		if t < SHOW and good <= 0.9 and (good > 0.0 or live and off < 0.25 and (t < READ or wrong < WRONG)): return          # the button it speaks of has to be there
 		rest = GAP
 		if t < READ and good <= 0.0: told[now.id] -= 1; rest = 1.5; if told[now.id] <= 0: told.erase(now.id)          # nobody can have read it: it was not told
 		now = {}; good = 0.0; off = 0.0; return
 	rest -= dt; if rest > 0.0 or not live or best == "" or steady < CALM: return
 	for x: Dictionary in list:
 		if x.role != role or x.b != best or x.id in skip or knows(x.id) or x.has("after") and not knows(x.after): continue
-		now = x; t = 0.0; good = 0.0; told[x.id] = int(told.get(x.id, 0)) + 1; return
+		now = x; t = 0.0; good = 0.0; wrong = 0.0; told[x.id] = int(told.get(x.id, 0)) + 1; return
 ## The plate with the picture of the button. The part of the screen it takes, 48 high.
 func plate(c: CanvasItem, b: Rect2, say: String, foot: bool) -> void:
 	var ok := good > 0.0; var a := clampf(t * 5.0, 0.0, 1.0) * clampf((SHOW - t) * 3.0, 0.0, 1.0); var o := b.position + Vector2(32, 24)
