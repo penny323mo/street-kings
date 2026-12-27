@@ -139,6 +139,7 @@ static func _nearly(m: FbSim, p: FbPlayer, loose := false) -> bool:
 ## In how many of the looks it is there: now, and in 8, 16 and 24 ticks. on: the button is gold already; then the limits are a little wider, so that it does not flicker at the edge of one.
 static func looks(m: FbSim, p: FbPlayer, a: String, on := false, one := {}) -> int:
 	if m.direct == p.id and a in SHOTS: return 0          # straight from the kick-off no goal counts
+	if a in ["cannon", "swerve"] and absf(p.fwd().angle_to(FbPitch.goal(p.team) - p.pos)) > (1.9 if on else 1.6): return 0          # with his back to the goal there is only the heel (FbKick.TURN)
 	if m.owner >= 0:          # who has the ball rules out most of them at once: this is asked in every tick
 		var c := m.players[m.owner]; var ours := c.team == p.team; var mine := m.owner == p.id
 		if ours or c.pos.distance_squared_to(p.pos) > 49.0 if a in DEFENCE else (mine or not ours if a == "onetouch" else not mine): return 0
@@ -159,8 +160,8 @@ static func comes(m: FbSim, p: FbPlayer, a: String, on := false, one := {}) -> i
 		"chain": return 3 * int(links(m, p) and FbSkill.marker(m, p, u, 3.0) != null or mine and p.act == A.SKILL and not doing(p, "chain") and p.stamina >= 0.08 and p.info.plan[-1].t - p.t <= SOON[-1] and FbSkill.marker(m, p, u, 3.0) != null)
 		"recover": return 2 * int(c.pos.distance_to(p.pos) < 3.4 and _behind(p, c, own) and _catch(p, c, _side_of(m, p, c)) < 26)
 		"cannon", "swerve", "calm", "boards", "thread", "givego", "nutmeg", "spin", "burst":
-			if not mine: if _nearly(m, p, a == "calm"): b = p.pos          # where the ball will be then
-			else: return 0
+			if not mine and not _nearly(m, p, a == "calm"): return 0
+			if not mine: b = p.pos          # where the ball will be then
 		"shutter", "anchor": pass
 		_: return 0
 	if a in PASSES:

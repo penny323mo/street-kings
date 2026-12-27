@@ -20,9 +20,10 @@ static func buttons(m: FbSim, p: FbPlayer) -> void:
 	elif p.it.shoot and mine: p.charge = minf(p.charge + 1.0 / FULL, 1.2) if has else 0.001          # the bar waits until the ball is on its way: who holds on until it is there would send it over the bar
 	elif p.it.shoot and p.charge > 0.0 and m.owner >= 0 and m.players[m.owner].team != p.team: p.charge = 0.0          # it was taken off him
 	elif not p.it.shoot:
-		if p.charge > 0.0 and mine: p.kick = {"k": "shot", "power": p.charge if has else EARLY, "left": 46, "curl": p.it.curl, "chip": p.it.chip, "aim": p.it.way(), "art": p.mark}
+		if p.charge > 0.0 and mine: p.kick = {"k": "shot", "power": p.charge if has else EARLY, "left": 46, "curl": p.it.curl, "chip": p.it.chip, "aim": wants(m, p, p.mark), "art": p.mark}
 		p.charge = 0.0
 	if p.charge > 0.0: FbArts.aims(m, p)
+	if p.it.aim == Vector2.ZERO and (p.mark if p.charge > 0.0 else str(p.kick.get("art", ""))) in FbArts.SHOTS: _round(m, p)
 	if p.it.pass_ball and not p.prev_pass:
 		if mine: p.kick = {"k": "pass", "power": 0.0, "left": 40, "kind": p.it.pass_kind, "to": p.it.pass_to, "aim": p.it.way(), "art": FbArts.pick(m, p, FbArts.PASSES)}
 		elif m.owner < 0 or m.players[m.owner].team == p.team: p.calling = 60
@@ -31,13 +32,20 @@ static func buttons(m: FbSim, p: FbPlayer) -> void:
 	if p.kick.left <= 0 or not mine: p.kick = {}; return
 	if has and (p.act == A.NONE or (p.act == A.TRAP and p.t > p.info.hit)): begin(m, p)
 
+## A thumb has pressed a golden SHOOT: he comes round to the goal while he draws back his leg. The stick still leads him, but not further than this from the line to the goal.
+const ROUND := 0.6
+static func _round(m: FbSim, p: FbPlayer) -> void:
+	var to := (FbPitch.goal(p.team) - p.pos).normalized(); var w := p.it.move; var l := w.length()
+	if l > 0.1: p.it.move = FbControl.turned(to, w, ROUND) * maxf(l, 0.5)
+	elif absf(p.fwd().angle_to(to)) > ROUND: p.it.move = to * 0.5
+
 ## A free ball close by: whoever asks for it may strike it first time.
 static func _near(m: FbSim, p: FbPlayer) -> bool: var b := m.ball_at(m.tick + 14); return m.owner < 0 and p.out <= 0 and m.tick >= p.lock and m.passing.is_empty() and p.pos.distance_to(Vector2(b.x, b.z)) < 3.4
 ## He still holds SHOOT and the ball is nearly there: now or never. He strikes it with the power he has, instead of taking it down.
 static func last_call(m: FbSim, p: FbPlayer) -> bool:
 	if not FbControl.open(m, p): return false
 	var f := FbControl.find(m, p, p.it.move, FbPlayer.HIT_MIN[A.TRAP], 14, FbControl.CHEST, true, 0.85); if f.is_empty(): return false
-	p.kick = {"k": "shot", "power": p.charge, "left": 46, "curl": p.it.curl, "chip": p.it.chip, "aim": p.it.way(), "art": p.mark}; p.charge = 0.0; p.off = true; begin(m, p); return p.act != A.NONE
+	p.kick = {"k": "shot", "power": p.charge, "left": 46, "curl": p.it.curl, "chip": p.it.chip, "aim": wants(m, p, p.mark), "art": p.mark}; p.charge = 0.0; p.off = true; begin(m, p); return p.act != A.NONE
 static func aim_of(m: FbSim, p: FbPlayer) -> Vector2:
 	if p.kick.k == "pass":
 		if not p.kick.has("mate"): p.kick["mate"] = choose(m, p, p.kick.aim, p.kick.to, p.kick.kind)
@@ -87,7 +95,7 @@ static func swing(m: FbSim, p: FbPlayer) -> void:
 			var b := m.ball_at(m.tick + i.hit - p.t); i.path = m.path_no; i.at = b; var rel := Vector2(b.x, b.z) - p.pos
 			if rel.length() < 1.2: p.spot.p = FbControl.place_for(b, p.spot.u, i.foot, 0.36, 0.14)
 		if i["pass"] and p.it.pass_ball: i.power = minf(i.power + 0.075, 1.0)
-		elif not i["pass"] and p.t < i.hit - 4 and p.it.way().length() > 0.5: i.aim = p.it.way()          # the last word on the direction, until the leg comes through
+		elif not i["pass"] and p.t < i.hit - 4 and p.it.way().length() > 0.5: i.aim = wants(m, p, i.get("wish", ""))          # the last word on the direction, until the leg comes through
 		var left: int = i.hit - p.t + 1; p.pull = p.pull_to(p.spot.p, left); p.pulled = true; p.look = FbPitch.yaw(p.spot.u)
 		if i.jump > 0.03 and not p.air and left <= int(sqrt(2.0 * i.jump / G) * 60.0): p.vy = sqrt(2.0 * G * i.jump); p.air = true
 		if p.act == A.BICYCLE and p.t == i.hit - 14: p.vy = 2.3; p.air = true
@@ -212,6 +220,15 @@ static func shot_dir(m: FbSim, p: FbPlayer, d: Vector2) -> Vector2:
 	if d.x * FbPitch.ahead(p.team) < 0.15 or x < 0.3: return d
 	var z := from.y + d.y / absf(d.x) * x; var in_ := clampf(z, -FbPitch.GOAL_W * 0.5 + 0.25, FbPitch.GOAL_W * 0.5 - 0.25)
 	var to := (Vector2(g, in_) - from).normalized(); return FbControl.turned(d, to, HELP * clampf((0.55 - absf(d.angle_to(to))) / 0.2, 0.0, 1.0))
+
+## Where a thumb wants the shot. A golden SHOOT is a promise (CR-142): with the stick anywhere towards the goal, or let go, it goes at the goal, at the side he points to. A stick that clearly points elsewhere is obeyed. The computer aims for itself.
+const GOLDEN := 3.2
+static func wants(m: FbSim, p: FbPlayer, art: String) -> Vector2:
+	var w := p.it.way(); if art == "" or p.it.aim != Vector2.ZERO: return w
+	var from := m.ball.flat(); var goal := FbPitch.goal(p.team); var d := w if w.length() > 0.3 else p.fwd(); var half := FbPitch.GOAL_W * 0.5 - 0.25
+	if absf(d.angle_to(goal - from)) > GOLDEN: return w if w.length() > 0.3 else (goal - from).normalized()
+	var z := signf(d.y) * half; if d.x * FbPitch.ahead(p.team) > 0.05: z = clampf(from.y + d.y / absf(d.x) * absf(goal.x - from.x), -half, half)
+	return (Vector2(goal.x, z) - from).normalized()
 
 static func _shot(m: FbSim, p: FbPlayer) -> void:
 	var i := p.info; i.curl = FbUlt.curl(m, p, m.ball.flat(), shot_dir(m, p, i.aim if i.aim.length() > 0.3 else p.fwd()), i.curl); var from := m.ball.pos; var a := p.act; var tech: float = p.r.technique; var power := clampf(i.power, 0.0, 1.2)

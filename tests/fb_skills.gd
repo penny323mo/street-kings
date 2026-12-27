@@ -32,7 +32,7 @@ func _go() -> void:
 	ok(FbArts.ALL.keys().all(func(a: String) -> bool: return FbArts.OF.values().any(func(l: Array) -> bool: return a in l)), "no skill without an owner"); ok(FbArts.DEFENCE.all(func(a: String) -> bool: return FbArts.ALL.has(a)), "the skills of the defence are skills")
 	ok(FbArts.plain(FbRoster.by_id("lok")) == {"burst": 0, "nutmeg": 0, "chain": 0}, "the first three, without stars", str(FbArts.plain(FbRoster.by_id("lok"))))
 	for a: String in FbArts.ALL: if part.call(a): _one(a)
-	if part.call("cannon"): _stride(); _kick_off()
+	if part.call("cannon"): _stride(); _kick_off(); _round()
 	if part.call("sweep"): _in_that_tick(); _thumb()
 	if part.call("same"): _same()
 	if part.call("computer"): _computer()
@@ -178,6 +178,29 @@ func _in_that_tick() -> void:
 			m.step(its)
 			if now_: gold += 1; slides += int(me.act == A.SLIDE); went += int(me.act == A.SLIDE and me.used.get("sweep", 0) == 1 and FbArts.doing(me, "sweep")); break
 	print("sweep pressed in the tick in which he begins his shot: %d, slides %d, went off %d" % [gold, slides, went]); ok(gold >= 10 and went == gold, "S2 the sweep stays a sweep when he begins his shot in that tick", "%d of %d" % [went, gold])
+## A thumb that still points away from the goal when it presses the golden SHOOT: he comes round to the goal while the bar fills, and the shot is the cannon. With his back to the goal the button is not gold.
+func _round() -> void:
+	var gold := 0; var went := 0; var at_goal := 0; var back := 0; var left := 0
+	for i in 20:
+		var m := stage("cannon", true, 100 + i, Vector2(1.5, 1.0 if i % 2 == 0 else -1.0)); var me := m.players[0]; var it: FbIntent = its[0]; m.players[1].pos = Vector2(-8, 6); var to := FbPitch.goal(0) - me.pos; var off := to.normalized().rotated((1.0 if i % 2 == 0 else -1.0) * (1.15 + 0.02 * i))          # 66 to 88 degrees beside it
+		for j in 40:
+			for x: FbIntent in its: x.clear()
+			it.move = to.normalized() * 0.4; m.step(its); if FbArts.now(m, me).get("shoot", "") == "cannon": break
+		if FbArts.now(m, me).get("shoot", "") != "cannon": continue
+		gold += 1; m.events.clear(); var done_ := false
+		for j in 80:
+			for x: FbIntent in its: x.clear()
+			it.move = off * 0.8; it.shoot = j < 14; m.step(its)
+			for e: Dictionary in m.events:
+				if e.type == "ART" and e.id == 0 and e.art == "cannon": went += 1; done_ = true
+				if e.type == "SHOT" and e.id == 0: var g := FbPitch.goal(0) - m.ball.flat(); at_goal += int(absf(rad_to_deg(Vector2(e.dir.x, e.dir.z).angle_to(g))) < 15.0)
+			m.events.clear(); if done_: break
+		m = stage("cannon", true, 200 + i, Vector2(1.5, 0.5)); me = m.players[0]; it = its[0]; m.players[1].pos = Vector2(-8, 6); me.face = FbPitch.yaw(Vector2(-1, 0)); me.look = me.face; me.vel = Vector2(-1.0, 0.0); m.fresh()
+		for j in 30:
+			for x: FbIntent in its: x.clear()
+			it.move = Vector2(-0.5, 0); m.step(its); if absf(me.fwd().angle_to(FbPitch.goal(0) - me.pos)) > 2.1: back += 1; left += int(FbArts.now(m, me).get("shoot", "") == "cannon")
+	print("the golden SHOOT with the stick beside the goal: %d, went off %d, at the goal %d; with his back to it gold in %d of %d ticks" % [gold, went, at_goal, left, back])
+	ok(gold >= 15 and went >= gold * 0.9, "S2 he comes round for a golden shot", "%d of %d" % [went, gold]); ok(at_goal >= went * 0.9, "S2 and it goes at the goal", "%d of %d" % [at_goal, went]); ok(back >= 100 and left == 0, "S2 no gold with his back to the goal", "%d of %d" % [left, back])
 ## The golden PASS on the screen of a phone while nobody has the ball: it sweeps, and the same press does not call for the ball. Without the gold it calls, as always.
 func _thumb() -> void:
 	var gold := 0; var went := 0; var called := 0; var usual := 0; var f := FbInput.new(); var t := FbTouch.new(); root.add_child(t); root.add_child(f); f.set_process(false); t.set_process(false); f.touch = t; t.visible = true
