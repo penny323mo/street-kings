@@ -508,7 +508,7 @@ const TABLE := {
 	"cheer.lok": ["飛翔謝幕", "Fly and bow"], "cheer.mika": ["一箭穿心", "The archer"], "cheer.rocco": ["鐵臂", "Iron arms"], "cheer.imani": ["一飛沖天", "Sky high"], "cheer.chiu": ["再大聲一點", "Louder"], "cheer.bao": ["震地", "Shake the ground"],
 	"photo.take": ["影相", "Shoot"], "photo.lens": ["鏡頭", "Lens"], "photo.lens_0": ["全身", "Everybody"], "photo.lens_1": ["半身", "Close"], "photo.lens_2": ["遠景", "The place"], "photo.style": ["動作", "Pose"], "photo.own": ["各自慶祝", "Each his own"],
 	"photo.place": ["換位", "Swap"], "photo.place_sub": ["誰站中間", "Who is in front"], "photo.hint": ["拖動畫面，繞着他們轉", "Drag to walk round them"], "photo.hold": ["長按相片，可以存到相簿", "Hold the photo to keep it"], "photo.share": ["分享", "Share"], "photo.save": ["下載", "Download"],
-	"photo.kept": ["已存到「圖片」資料夾：{0}", "Kept in Pictures: {0}"], "photo.not": ["相片未能儲存", "The photo could not be saved"], "res.photo": ["影相留念", "Take a photo"],
+	"photo.kept": ["已存到「圖片」資料夾：{0}", "Kept in Pictures: {0}"], "photo.not": ["相片未能儲存", "The photo could not be saved"],
 	"line.cheer": ["學會慶祝動作", "New celebration"], "line.cheer_d": ["{0}：{1}", "{0}: {1}"],
 	"wear.about": ["只改外觀，不影響能力。每個角色各自記住。", "Looks only, no effect on ratings. Kept for each character."],
 	"wear.turn": ["轉身", "Turn round"],

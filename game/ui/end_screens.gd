@@ -29,7 +29,7 @@ func _the_best(r: Dictionary, at: Rect2, foot: bool) -> void:
 	var m := int(r.mvp); var them: bool = r.teams[m] != 0; var sz := Vector2(at.size.x, at.size.y * 1.45 + 29.0); char_view = CharView.new(sz); char_view.football = foot
 	var win := Control.new(); win.clip_contents = true; win.mouse_filter = MOUSE_FILTER_IGNORE; add(win, at.position); win.size = at.size; win.add_child(char_view); char_view.size = sz; char_view.show_char(r.ids[m], r.won != them)
 	if them: char_view.model.dress(1); char_view.model.grey(true)
-	if r.won: var b := _icon("camera", "", at.end - Vector2(76.0, 66.0), main.open_photo.bind(r), Vector2(72, 62)); b.tooltip_text = Tx.s("res.photo")
+	if r.won: _icon("camera", Tx.s("photo.take"), at.end - Vector2(104.0, 68.0), main.open_photo.bind(r), Vector2(104, 64), "", "", Kit.TEAL.darkened(0.25)).fsize = 18
 # ---- the photo (CR-136) ----
 var frame: PhotoFrame
 var shooting := false
