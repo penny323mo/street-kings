@@ -38,6 +38,12 @@ func pop(text: String, sub := "", col := Kit.MIST, big := false, dur := 1.3) -> 
 func tag(text: String, col: Color, who: int, dur := 0.9) -> void:
 	for p: Dictionary in tags: if p.who == who and p.text == text: p.t = minf(p.t, 0.125); p.d = dur; return
 	tags = tags.filter(func(p: Dictionary) -> bool: return p.who != who); tags.append({"t": 0.0, "d": dur, "text": text, "sub": _who(who), "col": col, "who": who}); if tags.size() > 3: tags.pop_front()
+## What came of a skill: the same word stays and gets its mark, not another one over the same head (CR-126, CR-142).
+func _came(e: Dictionary, text: String, col: Color, of: Array) -> void:
+	var id: int = e.id
+	for p: Dictionary in tags:
+		if p.who == id and p.get("art", "") in of and (p.t < 0.7 or p.has("done")): p["done"] = true; p.text = Tx.s("pop.art", [Tx.s("art." + p.art)]); p.col = col; p.d = maxf(p.d, p.t + 0.9); return
+	tag(Tx.s("pop.art", [Tx.s("art." + e.art)]) if e.get("art", "") != "" else text, col, id)
 func _who(i: int) -> String: return Roster.title(run.sim.players[i].data.id) if i >= 0 else ""
 func _on(e: Dictionary) -> void:
 	var id: int = e.get("id", -1); var col: Color = Kit.TEAM[run.sim.players[id].team] if id >= 0 else Kit.GOLD
@@ -46,14 +52,14 @@ func _on(e: Dictionary) -> void:
 			bump[e.team] = 1.0; var own: bool = e.get("own", false); var a: int = e.get("assist", -1); pops.clear(); tags.clear()          # nothing else matters now
 			pop(FbText.s("goal.own") if own else (Tx.s("pop.art", [Tx.s("art." + e.art)]) if e.get("art", "") != "" else FbText.s("goal")), FbText.s("assist", [_who(id), _who(a)]) if a >= 0 and not own else _who(id), Kit.TEAM[e.team], true, 2.8); pops[-1]["goal"] = true; pops[-1]["id"] = id
 		"KICKOFF": pop(FbText.s("kickoff"), "", Kit.GOLD, false, 0.9)
-		"ART": tag(Tx.s("art." + e.art), Kit.GOLD if run.sim.players[id].team == 0 else Kit.RED, id, 1.3)          # a skill goes off (CR-142); what comes of it takes its place, one word over one head
-		"NUTMEG": tag(FbText.s("nutmeg"), Kit.GOLD, id, 1.3)
+		"ART": tag(Tx.s("art." + e.art), Kit.GOLD if run.sim.players[id].team == 0 else Kit.RED, id, 1.3); tags[-1]["art"] = e.art          # a skill goes off (CR-142)
+		"NUTMEG": tag(FbText.s("nutmeg"), Kit.GOLD if run.sim.players[id].team == 0 else Kit.RED, id, 1.3)
 		"POST": pop(FbText.s("post"), "", Kit.ORANGE)
 		"BAR": pop(FbText.s("bar"), "", Kit.ORANGE)
-		"BLOCK": tag(FbText.s("block"), col, id)
-		"STEAL": if run.human in [id, e.get("from", -1)]: tag(FbText.s("steal"), col, id)
-		"INTERCEPT": if id == run.human: tag(FbText.s("cut"), col, id)
-		"BEAT": if id == run.human: tag(FbText.s("beat"), col, id)
+		"BLOCK": _came(e, FbText.s("block"), col, FbArts.DEFENCE)
+		"STEAL": if run.human in [id, e.get("from", -1)]: _came(e, FbText.s("steal"), col, FbArts.DEFENCE)
+		"INTERCEPT": if id == run.human: _came(e, FbText.s("cut"), col, FbArts.DEFENCE)
+		"BEAT": if id == run.human: _came(e, FbText.s("beat"), col, FbArts.MOVES)
 		"FOUL": tag(FbText.s("foul"), Kit.RED, id, 1.3)
 		"NO_GOAL": pop(FbText.s("nogoal"), "", Kit.RED)
 		"GOLDEN": pop(FbText.s("golden"), "", Kit.GOLD, true, 2.0)

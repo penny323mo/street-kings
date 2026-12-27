@@ -57,6 +57,9 @@ func _match() -> void:
 	var a: String = me.data.arts.keys()[0]; FbArts.use(m, me, a, 3); for i in 4: await physics_frame
 	await frames(); ok(f.hud.tags.filter(func(t: Dictionary) -> bool: return t.who == 0 and t.text == Tx.s("art." + a)).size() == 1, "S6 its name over his head, once", str(f.hud.tags)); ok(f.touch.carry[0][1] < 0.1 and f.touch.carry[1][1] == 1.0, "S5 what rests is seen", str(f.touch.carry)); ok(f.tips.knows("art"), "S8 who has used one is not told about it any more")
 	ok(f.view.ults.shine.has(0) or f.view.ults.lit.get(0, "") == "art", "S6 his edge shines", str(f.view.ults.lit)); f.hud._on({"type": "GOAL", "team": 0, "id": 0, "assist": 1, "art": "cannon"}); ok(f.hud.pops[-1].text == Tx.s("pop.art", [Tx.s("art.cannon")]) and f.hud.tags.is_empty(), "S6 a goal by a skill says which one", str(f.hud.pops))
+	var word := func() -> Array: return f.hud.tags.filter(func(t: Dictionary) -> bool: return t.who == 0).map(func(t: Dictionary) -> String: return t.text)
+	f.hud.tags.clear(); f.hud._on({"type": "ART", "id": 0, "art": "hook"}); f.hud._on({"type": "STEAL", "id": 0, "from": 3}); ok(word.call() == [Tx.s("pop.art", [Tx.s("art.hook")])], "S6 it worked: his word stays and gets its mark", str(word.call())); f.hud._on({"type": "FOUL", "id": 0}); ok(word.call() == [FbText.s("foul")], "S6 but a foul is said at once", str(word.call()))
+	f.hud.tags.clear(); f.hud._on({"type": "BLOCK", "id": 0, "art": "shutter"}); ok(word.call() == [Tx.s("pop.art", [Tx.s("art.shutter")])], "S6 a block by a skill says which one"); f.hud._on({"type": "BLOCK", "id": 1}); ok(f.hud.tags[-1].text == FbText.s("block"), "S6 any other block is a block"); f.hud.tags.clear()
 	f.hud._on({"type": "GOAL", "team": 1, "id": 0, "own": true, "art": "cannon"}); ok(f.hud.pops[-1].text == FbText.s("goal.own"), "S6 but not an own goal"); f.hud.pops.clear()
 	for lang: String in Tx.LANGS:
 		Tx.set_lang(lang); for q: String in FbArts.SHOTS + ["nutmeg"]:
