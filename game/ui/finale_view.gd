@@ -29,9 +29,9 @@ func show_all(me: String) -> void:
 	for i in 2: at[by[i]] = TALL[i]; at[by[-1 - i]] = SMALL[i]
 	for i in by.size() - 4: at[by[2 + i]] = REST[i]
 	for i in lot.size():
-		var m := CharModel.new().build(lot[i], true, football); holder.add_child(m); models.append(m); var an := Poser.new(m); an.carries = i == 0 and not football; anims.append(an); var s := MatchSim.new(); s.setup([Roster.by_id(lot[i])], [], 1, {"practice": true}); s.owner = -1; s.bstate = MatchSim.B.DEAD; sims.append(s)
+		var m := CharModel.new().build(lot[i], true, football); holder.add_child(m); models.append(m); var an := Poser.new(m); an.carries = i == 0; an.big = FbPitch.R if football else Court.R; anims.append(an); var s := MatchSim.new(); s.setup([Roster.by_id(lot[i])], [], 1, {"practice": true}); s.owner = -1; s.bstate = MatchSim.B.DEAD; sims.append(s)
 		var p := s.players[0]; m.position = at[lot[i]]; p.pos = Vector2(m.position.x, m.position.z); p.vel = Vector2.ZERO; p.face = -m.position.x * 0.12; m.rotation.y = p.face; tone.append(float(i > 0)); m.dress(int(i > 0)); m.fade(tone[i]); if i == 0: m.expression(1)
-		if an.carries: held = basketball(); holder.add_child(held)
+		if i == 0: held = kicked() if football else basketball(); holder.add_child(held)
 	cam.fov = 22; _frame()
 ## All of them are in it, from side to side; on a narrow screen it goes farther away.
 func _frame() -> void:

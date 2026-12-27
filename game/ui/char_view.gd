@@ -20,9 +20,11 @@ static func basketball() -> MeshInstance3D:
 	var b := MeshInstance3D.new(); var s := SphereMesh.new(); s.radius = Court.R; s.height = Court.R * 2.0; b.mesh = s; var m := ShaderMaterial.new(); m.shader = preload("res://shaders/ball.gdshader"); b.material_override = m
 	for q: Dictionary in Career.BALLS: if q.id == SaveGame.data.settings.ball: m.set_shader_parameter("base", Color(q.a)); m.set_shader_parameter("line", Color(q.b))
 	return b
+## The football of the front page.
+static func kicked() -> MeshInstance3D: var b := FbBallView.new(); b.skin("classic"); return b
 func _mover(celebrate: bool) -> Animator:
 	if celebrate: return Animator.new(model)
-	var q := Poser.new(model); q.carries = not (football or them or bare); return q
+	var q := Poser.new(model); q.carries = not (football or them or bare); q.treads = football and not (them or bare); return q
 func _init(sz := Vector2(420, 640)) -> void:
 	custom_minimum_size = sz; stretch = true; mouse_filter = MOUSE_FILTER_IGNORE
 	vp.own_world_3d = true; vp.transparent_bg = true; vp.msaa_3d = Viewport.MSAA_4X; vp.size = Vector2i(sz); add_child(vp); vp.add_child(holder)
@@ -37,7 +39,7 @@ func show_char(i: String, celebrate := false) -> void:
 	sim = MatchSim.new(); sim.setup([Roster.by_id(i)], [], 1, {"practice": true}); sim.owner = -1; sim.bstate = MatchSim.B.DEAD
 	var p := sim.players[0]; p.pos = Vector2.ZERO; p.vel = Vector2.ZERO; p.face = yaw
 	if held: held.queue_free(); held = null
-	if anim is Poser and (anim as Poser).carries: held = basketball(); holder.add_child(held)
+	if anim is Poser and ((anim as Poser).carries or (anim as Poser).treads): held = basketball() if (anim as Poser).carries else kicked(); holder.add_child(held)
 	if celebrate: p.start(PlayerSim.Act.CELEBRATE, {"len": 100000, "v": 0})
 func _process(dt: float) -> void:
 	if model == null: return

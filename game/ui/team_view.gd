@@ -16,8 +16,8 @@ func _stand_off() -> void:
 func show_team(who: Array, them: bool, foot: bool, turn: float) -> void:
 	sim = MatchSim.new(); sim.setup(who.map(Roster.by_id), [], 1, {"practice": true}); sim.owner = -1; sim.bstate = MatchSim.B.DEAD; yaw = 0.42 * turn; football = foot; var tall := 0.0
 	for i in who.size():
-		var m := CharModel.new().build(who[i], true, foot); holder.add_child(m); models.append(m); var an := Poser.new(m); an.carries = i == 0 and not them and not foot; anims.append(an);          # the first one of his side has the ball (CR-188)
-		if an.carries: held = basketball(); holder.add_child(held)
+		var m := CharModel.new().build(who[i], true, foot); holder.add_child(m); models.append(m); var an := Poser.new(m); an.carries = i == 0 and not them; an.big = FbPitch.R if foot else Court.R; anims.append(an);          # the first one of his side has the ball (CR-188)
+		if i == 0 and not them: held = kicked() if foot else basketball(); holder.add_child(held)
 		m.dress(int(them)); m.grey(them); var at: Vector3 = PLACES[who.size() - 1][i]; at.x *= turn
 		var p := sim.players[i]; p.pos = Vector2(at.x, at.z); p.vel = Vector2.ZERO; p.face = yaw - at.x * 0.25; m.position = at; m.rotation.y = p.face; tall = maxf(tall, Roster.by_id(who[i]).height); tops.append(Vector2(Roster.by_id(who[i]).height * 1.05, at.z))
 	model = models[0]; cam.fov = 22; cam.rotation_degrees.x = -1.5; high = tall; _stand_off()

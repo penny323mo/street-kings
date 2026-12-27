@@ -49,7 +49,7 @@ class Walker extends Animator:             # a man in the street does not follow
 	func _stand(dt: float, w: float) -> void:
 		var h := _habit(); var leg: float = h.leg; rests = rests + dt if w > 0.95 else 0.0; var turn: float = 8.0 / own.beat; var to := leg
 		if leg == 0.0: to = 0.75 * sin(rests * TAU / (turn * 1.6)) * smoothstep(0.5, 2.0, rests)          # on both: he only rocks
-		elif not 1 in h.hands and fmod(rests, turn * 1.7) > turn: to = -leg          # with a hand on the hip he stays on that leg
+		elif not 1 in h.hands and not h.has("stays") and fmod(rests, turn * 1.7) > turn: to = -leg          # with a hand on the hip he stays on that leg
 		over_ = move_toward(over_, to if rests > 0.4 else 0.0, dt * (0.9 if w > 0.95 else 4.0)); var o := smoothstep(0.0, 1.0, absf(over_)) * signf(over_) * w
 		var lean: float = 0.050 + 0.35 * own.sway; var roll_ := 0.075 * o; hips.x += lean * o * model.height / 1.85
 		pose[0] = pose[0] * Quaternion(Vector3.BACK, roll_); pose[1] = Quaternion(Vector3.BACK, -roll_ * 1.1) * pose[1]; pose[2] = Quaternion(Vector3.BACK, -roll_ * 0.35) * pose[2]; pose[4] = pose[4] * Quaternion(Vector3.BACK, roll_ * 0.5)          # that hip is higher, the shoulder above it lower, the head back over the feet
