@@ -75,14 +75,16 @@ static func team_chem(ids: Array) -> int:
 	return roundi(float(s) / (ids.size() - 1))
 
 # ---------------------------------------------------------------- after a match
-static func _met(k: String, n: int, st: Dictionary, s: MatchSim, cfg: Dictionary) -> bool:
+static func _met(k: String, n: int, st: Dictionary, s: MatchSim, cfg: Dictionary) -> bool: return _got(k, st, s, cfg) >= n
+## How far this match came with it, in the unit of its goal.
+static func _got(k: String, st: Dictionary, s: MatchSim, cfg: Dictionary) -> int:
 	match k:
-		"clean": return s.winner == 0 and s.n == 3 and st.tov == 0
-		"lead": return s.score[0] - s.score[1] >= n
-		"level": return s.winner == 0 and int(cfg.level) >= n
-		"streak": return s.winner == 0 and int(cfg.get("run", {}).get("streak", 0)) + 1 >= n
-		"tov": return st.tov <= -n
-	return st.get(k, 0) >= n
+		"clean": return int(s.winner == 0 and s.n == 3 and st.tov == 0)
+		"lead": return s.score[0] - s.score[1]
+		"level": return int(cfg.level) if s.winner == 0 else 0
+		"streak": return int(cfg.run.get("streak", 0)) + 1 if s.winner == 0 and cfg.has("run") else 0
+		"tov": return -int(st.tov)
+	return int(st.get(k, 0))
 static func settle(cfg: Dictionary, s: MatchSim) -> Array:           # lines shown on the results screen
 	var out := []; var st: Dictionary = s.stats[0]; var won := s.winner == 0; var before := stars()
 	var id: String = cfg.home[0]; var c := sheet(id); var gain: int = mini(GROW_TOTAL - c.earned, 2 if won else 1)
@@ -96,12 +98,23 @@ static func settle(cfg: Dictionary, s: MatchSim) -> Array:           # lines sho
 		var old := int(d().career.get(str(cfg.stage), 0)); d().career[str(cfg.stage)] = maxi(old, n)
 		out.append(["★".repeat(n) + "☆".repeat(3 - n), Tx.s("line.stage", [goal_text(cfg.stage), Tx.s("line.met") if hit else Tx.s("line.unmet"), CLEAR_WIN])])
 	for x in CHALLENGES:
-		if not d().challenges.has(x.id) and _met(x.k, x.n, st, s, cfg): d().challenges[x.id] = 1; out.append([Tx.s("line.challenge"), Tx.s("line.challenge_d", [challenge_title(x), challenge_text(x)])])
+		if d().challenges.has(x.id): continue
+		if _met(x.k, x.n, st, s, cfg): d().challenges[x.id] = 1; d().near.erase(x.id); out.append([Tx.s("line.challenge"), Tx.s("line.challenge_d", [challenge_title(x), challenge_text(x)])])
+		else: keep_near(d().near, x, _got(x.k, st, s, cfg))
 	var now := stars()
 	for k: String in COURT_NEED: if before < COURT_NEED[k] and now >= COURT_NEED[k]: out.append([Tx.s("line.court"), Tx.s("court." + k)])
 	for b in BALLS: if before < b.need and now >= b.need: out.append([Tx.s("line.ball"), Tx.s("ball." + b.id)])
 	return out
 
+## The nearest one has come to a goal that is still open (CR-172): kept as long as it is the best.
+static func keep_near(all_: Dictionary, x: Dictionary, v: int) -> void: if counted(x) and v > int(all_.get(x.id, 0)): all_[x.id] = mini(v, x.n - 1)
+## Goals one can be half way to. Not those that are met or not: a clean match, a level.
+static func counted(x: Dictionary) -> bool: return x.n > 1 and x.k != "level"
+## What a file may say about it: of a goal that is known and still open, and always short of it.
+static func mend_near(raw: Variant, goals: Array, done: Dictionary) -> Dictionary:
+	var r := {}
+	if raw is Dictionary: for x: Dictionary in goals: if not done.has(x.id) and counted(x) and SaveGame._in(raw.get(x.id), 1, x.n - 1): r[x.id] = int(raw[x.id])
+	return r
 ## What a match on the map of Macau brought (CR-050).
 static func world_lines(cfg: Dictionary, w: Dictionary) -> Array:
 	var out := []; var j := Journey.of(d().world, cfg.home[0])

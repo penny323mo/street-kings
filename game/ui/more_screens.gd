@@ -167,7 +167,7 @@ func _s_challenges() -> void:
 	head(Tx.s("menu.challenges")); var a := area(); var w := minf((a.size.x - 20) / 3.0, 480.0); var x := a.position.x + (a.size.x - w * 3.0) * 0.5 + 6.0; var step := clampf((a.size.y - 238.0) / 4.0, 100.0, 132.0)
 	lab(Tx.s("chal.hint"), a.position + Vector2(24, 58), 20, Kit.GOLD)
 	for i in Career.CHALLENGES.size():
-		var c: Dictionary = Career.CHALLENGES[i]; var b := Badge.medal(CHAL_ICON[c.k], Career.challenge_title(c), Career.challenge_text(c), SaveGame.data.challenges.has(c.id)); add(b, Vector2(x + (i % 3) * w, a.position.y + 98 + (i / 3) * step)); b.size = Vector2(w - 14, step - 12.0)
+		var c: Dictionary = Career.CHALLENGES[i]; var b := Badge.medal(CHAL_ICON[c.k], Career.challenge_title(c), Career.challenge_text(c), SaveGame.data.challenges.has(c.id)).toward(int(SaveGame.data.near.get(c.id, 0)), c.n if Career.counted(c) else 1); add(b, Vector2(x + (i % 3) * w, a.position.y + 98 + (i / 3) * step)); b.size = Vector2(w - 14, step - 12.0)
 	var t := StarTrack.new(); t.stars = Career.stars(); t.mouse_filter = MOUSE_FILTER_IGNORE; add(t, Vector2(a.position.x + 14, a.end.y - 122.0)); t.size = Vector2(a.size.x - 28.0, 116.0)
 
 func _s_clip() -> void:

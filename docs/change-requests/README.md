@@ -180,3 +180,4 @@ R1 原文保存在 commit `736e7ed`。以下同樣全部 **PROPOSED**。
 | CR-167 | [場地相片清楚一倍](CR-167-SHARP-PLACES.md)（狀態：進行中） | 所有用到場地相片的頁面 | 場地、排位、第一次下載的上限 | 無 | `tests/faces.gd`、`tests/packs.py`、`tests/assets.py` |
 | CR-168 | [一對一是兩個人面對面](CR-168-FACE-TO-FACE.md)（狀態：進行中） | 足球「一對一」的揀人頁 | 規則、難度、能力數字、電腦打法 | 無 | `tests/pages.gd` |
 | CR-171 | [五個籃球直接揀](CR-171-FIVE-BALLS.md)（狀態：進行中） | 籃球「角色」頁的籃球外觀 | 解鎖條件、波的大小和物理 | 無 | `tests/pages.gd` |
+| CR-172 | [挑戰頁寫明自己差幾多](CR-172-HOW-NEAR.md)（狀態：進行中） | 籃球和足球的「挑戰」頁、存檔多一欄 | 挑戰的條件和獎勵 | 舊存檔照用 | `tests/pages.gd`、`tests/app_defects.gd`、`tests/fb_career.gd` |

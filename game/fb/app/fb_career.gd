@@ -13,7 +13,7 @@ const FEATS := [
 	{"id": "hat", "k": "goals", "n": 3}, {"id": "ast3", "k": "assists", "n": 3}, {"id": "meg", "k": "nutmegs", "n": 1}, {"id": "drb5", "k": "dribbles", "n": 5},
 	{"id": "tkl4", "k": "tackles", "n": 4}, {"id": "cut3", "k": "interceptions", "n": 3}, {"id": "blk3", "k": "blocks", "n": 3}, {"id": "pass10", "k": "completed", "n": 10},
 	{"id": "clean", "k": "clean", "n": 1}, {"id": "lead3", "k": "lead", "n": 3}, {"id": "lv4", "k": "level", "n": 4}, {"id": "champ", "k": "champ", "n": 1}]
-const FRESH := {"totals": TOTALS, "chars": {}, "league": {}, "feats": {}, "season": {}, "past": [], "drill": {}, "best": {}, "duel": {}, "called": {}, "told": {}, "tops": {}, "mates": [], "arts": {}, "setup": {"time": 1, "goal": 1, "pitch": 0}}
+const FRESH := {"totals": TOTALS, "chars": {}, "league": {}, "feats": {}, "near": {}, "season": {}, "past": [], "drill": {}, "best": {}, "duel": {}, "called": {}, "told": {}, "tops": {}, "mates": [], "arts": {}, "setup": {"time": 1, "goal": 1, "pitch": 0}}
 
 static func d() -> Dictionary:
 	if not SaveGame.data.fb.has("totals"): SaveGame.data.fb = FRESH.duplicate(true)          # nobody has played football here yet
@@ -120,7 +120,8 @@ static func settle(c: Dictionary, r: Dictionary) -> Array:
 	for x in FEATS:
 		if d().feats.has(x.id): continue
 		var v: int = {"clean": int(r.won and r.score[1] == 0), "lead": r.score[0] - r.score[1], "level": int(c.get("level", 0)) if r.won else 0, "champ": int(champ)}.get(x.k, int(st.get(x.k, 0)))
-		if v >= x.n: d().feats[x.id] = 1; out.append([FbText.s("line.feat"), FbText.s("feat." + x.id)])
+		if v < x.n: Career.keep_near(d().near, x, v); continue
+		d().feats[x.id] = 1; d().near.erase(x.id); out.append([FbText.s("line.feat"), FbText.s("feat." + x.id)])
 	var gain := earn(id, 2 if r.won else 1)
 	if gain > 0: out.append([FbText.s("line.points", [gain]), FbText.s("line.points_d", [Roster.title(id)])])
 	return out
@@ -136,6 +137,7 @@ static func mend(raw: Variant, who: Array) -> Dictionary:
 	if g.get("mates") is Array: for m: Variant in g.mates: if m is String and r.mates.size() < 2 and not m in r.mates and Roster.LIST.any(func(c: Dictionary) -> bool: return c.id == m): r.mates.append(m)
 	if g.get("league") is Dictionary: r.league = SaveGame._known(g.league, func(k: String) -> bool: return k.is_valid_int() and str(int(k)) == k and int(k) in range(DISTRICTS.size()), 0, 3)
 	if g.get("feats") is Dictionary: r.feats = SaveGame._known(g.feats, func(k: String) -> bool: return FEATS.any(func(f: Dictionary) -> bool: return f.id == k), 1, 1)
+	r.near = Career.mend_near(g.get("near"), FEATS, r.feats)
 	if g.get("chars") is Dictionary:
 		for id: Variant in g.chars:
 			var c: Variant = g.chars[id]
