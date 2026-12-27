@@ -69,8 +69,8 @@ func _fb_league(c: Control, se: Dictionary) -> void:
 var rival := "rocco"
 func _pitch() -> String: var keys := FbStage.PITCHES.keys(); return keys[mini(FbCareer.d().setup.pitch, keys.size() - 1)]
 func _s_fb_train() -> void:
-	var L: Dictionary = SaveGame.data.last; var D := FbCareer.d(); var a := area(); head(FbText.s("hub.train")); _who_view(L.me); var x := a.position.x + 390; var y := a.position.y + 78; var w := minf(a.end.x - x - 10.0, 820.0)
-	y += _choose(L.me, Vector2(x, y), row_w(x, w), maxi(people().size(), 6), func(id: String) -> void: L.me = id; go("fb_train")) + 4.0; var h := minf((a.end.y - y - 76.0) / 2.0, 206.0)
+	var L: Dictionary = SaveGame.data.last; var D := FbCareer.d(); var a := area(); head(FbText.s("hub.train")); _who_view(L.me); var x := a.position.x + 390; var y := a.position.y + 78; var w := a.end.x - x
+	y += _choose(L.me, Vector2(x, y), row_w(x, w), maxi(people().size(), 6), func(id: String) -> void: L.me = id; go("fb_train")) + 4.0; var h := minf((a.end.y - y - 54.0) / 2.0, 260.0)          # the whole width of the page (CR-175)
 	for i in FbDrill.LIST.size():
 		var k: Dictionary = FbDrill.LIST[i]; var b := DrillTile.of(k.id, FbText.s("dr." + k.id), FbText.s("dr_d." + k.id), int(D.drill.get(k.id, 0)), k.stars, FbText.s("tr.best", [int(D.best.get(k.id, 0))]), func() -> void: main.sound.play("ui_ok", 0.6); SaveGame.store(); main.start_match(FbDrill.cfg(k.id, L.me, _pitch())))
 		_tile(b, Vector2(x + (i % 2) * w / 2.0, y + (i / 2) * h), Vector2(w / 2.0 - 8, h - 10.0)); if i == 0: first = b
@@ -137,14 +137,14 @@ func _drill_done(r: Dictionary) -> void:
 # ---- growth, feats, records ----
 func _s_fb_chars() -> void:
 	head(FbText.s("hub.chars")); var L: Dictionary = SaveGame.data.last; var a := area(); if who == "": who = L.me
-	var d := FbCareer.rated(who); var s := FbCareer.sheet(who); var x := a.position.x + 350; var y := a.position.y + 78; _who_view(who, 330.0); y += _choose(who, Vector2(x, y), row_w(x, minf(a.end.x - x, 820.0)), maxi(people().size(), 6), func(id: String) -> void: who = id; fb_sel = -1; go("fb_chars"))
-	lab(Tx.s("gap").join([Roster.title(who), FbText.s("role." + d.fb.role)]), Vector2(x, y + 4), 25, Kit.GOLD, Kit.bold); add(GrowthLine.of(s.points, s.earned, FbCareer.GROW_TOTAL, minf(a.end.x - x, 816.0)), Vector2(x, y + 42)); y += 88
+	var d := FbCareer.rated(who); var s := FbCareer.sheet(who); var x := a.position.x + 350; var y := a.position.y + 78; _who_view(who, 330.0); y += _choose(who, Vector2(x, y), row_w(x, a.end.x - x), maxi(people().size(), 6), func(id: String) -> void: who = id; fb_sel = -1; go("fb_chars"))
+	lab(Tx.s("gap").join([Roster.title(who), FbText.s("role." + d.fb.role)]), Vector2(x, y + 4), 25, Kit.GOLD, Kit.bold); add(GrowthLine.of(s.points, s.earned, FbCareer.GROW_TOTAL, a.end.x - x), Vector2(x, y + 42)); y += 88; var gw := a.end.x - x; var gh := minf((a.end.y - y - 58.0) / 4.0, 88.0); var bw := gw / 4.0; var by := y + 4.0 * gh + 8.0          # the whole width of the page (CR-175)
 	for i in FbCareer.GROW.size():
-		var g: String = FbCareer.GROW[i]; var up := int(s.up.get(g, 0)); var b := _ability(AbilityButton.of(FbText.s("grow." + g), d.fb[g], up, s.points, _fb_train.bind(i, g)), Vector2(x + (i % 3) * 272, y + (i / 3) * 66), Vector2(264, 58)); if i == fb_sel: first = b; b.fresh = float(trained); trained = false
-	btn(Tx.s("chars.reset"), Vector2(x, y + 276), func() -> void: FbCareer.reset(who); go("fb_chars"), Vector2(196, 50)).fsize = 19
-	btn(Tx.s("arts.title"), Vector2(x + 206, y + 276), func() -> void: from_fb = true; back_to = "fb_chars"; go("arts"), Vector2(196, 50), "", Kit.ORANGE).fsize = 23          # CR-142
-	btn(Tx.s("wear.title"), Vector2(x + 412, y + 276), func() -> void: from_fb = true; go("wear"), Vector2(196, 50), "", Kit.TEAL).fsize = 21          # accessories, the same ones as in basketball (CR-059)
-	btn(Tx.s("cheer.title"), Vector2(x + 618, y + 276), func() -> void: from_fb = true; go("cheers"), Vector2(196, 50), "", Kit.TEAL).fsize = 21          # and the cheers (CR-131)
+		var g: String = FbCareer.GROW[i]; var up := int(s.up.get(g, 0)); var b := _ability(AbilityButton.of(FbText.s("grow." + g), d.fb[g], up, s.points, _fb_train.bind(i, g)), Vector2(x + (i % 3) * gw / 3.0, y + (i / 3) * gh), Vector2(gw / 3.0 - 8.0, gh - 8.0)); if i == fb_sel: first = b; b.fresh = float(trained); trained = false
+	btn(Tx.s("chars.reset"), Vector2(x, by), func() -> void: FbCareer.reset(who); go("fb_chars"), Vector2(bw - 8.0, 50)).fsize = 19
+	btn(Tx.s("arts.title"), Vector2(x + bw, by), func() -> void: from_fb = true; back_to = "fb_chars"; go("arts"), Vector2(bw - 8.0, 50), "", Kit.ORANGE).fsize = 23          # CR-142
+	btn(Tx.s("wear.title"), Vector2(x + 2.0 * bw, by), func() -> void: from_fb = true; go("wear"), Vector2(bw - 8.0, 50), "", Kit.TEAL).fsize = 21          # accessories, the same ones as in basketball (CR-059)
+	btn(Tx.s("cheer.title"), Vector2(x + 3.0 * bw, by), func() -> void: from_fb = true; go("cheers"), Vector2(bw - 8.0, 50), "", Kit.TEAL).fsize = 21          # and the cheers (CR-131)
 	_top_of(who, true)
 func _fb_train(i: int, key: String) -> void:
 	fb_sel = i; var s := FbCareer.sheet(who)

@@ -122,8 +122,8 @@ func _score() -> void:
 		Kit.text(self, names[t], Vector2(r.get_center().x + sg * 30, r.get_center().y), 20, Kit.MIST, null, 1, 0, Kit.INK, 116.0)
 		Kit.text(self, str(m.score[t]), Vector2(r.get_center().x - sg * 60, r.get_center().y + 1), int(38 + 14 * bump[t]), Kit.GOLD if bump[t] > 0.0 else Color.WHITE, Kit.num)
 	var rush: bool = m.clock <= 10.0 and m.phase != FbSim.Phase.OVER; var k := Rect2(c - 62, y - 4, 124, 58); Kit.panel(self, k, Kit.RED if rush or m.golden else Kit.MIST, 0.25); var on := Color.WHITE if rush or m.golden else Kit.INK
-	Kit.text(self, Hud.clock_text(maxf(m.clock, 0.0)), k.get_center() + Vector2(0, -7), 32, on, Kit.num)
-	Kit.text(self, FbText.s("golden") if m.golden else (FbText.s("first", [target]) if target > 0 else FbText.s("timed")), k.get_center() + Vector2(0, 18), 12, Color(on, 0.7), null, 1, 0, Kit.INK, 104.0)
+	Kit.text(self, Hud.clock_text(maxf(m.clock, 0.0)), k.get_center() + Vector2(0, -8), 32, on, Kit.num)
+	Kit.text(self, FbText.s("golden") if m.golden else (FbText.s("first", [target]) if target > 0 else FbText.s("timed")), k.get_center() + Vector2(0, 17), 17, Color(on, 0.85), null, 1, 0, Kit.INK, 102.0)
 ## A bar over his head while SHOOT is held: gold is full power, red is too much.
 func _power() -> void:
 	if run.human < 0 or not show_power: return
