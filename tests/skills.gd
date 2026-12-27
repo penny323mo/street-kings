@@ -38,6 +38,9 @@ func scene(a: String, with_: bool, sd: int, at := Vector2.INF) -> Array:
 	var mates: Array = Roster.LIST.map(func(c: Dictionary) -> String: return c.id).filter(func(i: String) -> bool: return i != q.who and not i in foes).slice(0, 2)
 	m.setup([man(q.who, {a: 0} if with_ else null)] + mates.map(func(i: String) -> Dictionary: return man(i)), foes.map(func(i: String) -> Dictionary: return man(i)), sd, {"first": 0 if q.ball == 0 else 1, "shot_clock": false, "time": 900.0}); var its := []; for i in 6: its.append(Intent.new())
 	while m.phase != MatchSim.Phase.LIVE: m.step(its)
+	place(a, m, its, sd, at); return [m, its]
+func place(a: String, m: MatchSim, its: Array, sd: int, at := Vector2.INF) -> void:
+	var q: Dictionary = S[a]
 	for i in 6:
 		var p := m.players[i]; p.pos = q.us[i] if i < 3 else q.them[i - 3]; if i == 0 and at != Vector2.INF: p.pos = at
 		elif sd >= 100 and i in q.get("loose", [3]): p.pos += Vector2.from_angle(sd * 2.4) * (0.10 + 0.012 * (sd % 40)) * q.get("off", 1.0)
@@ -52,7 +55,7 @@ func scene(a: String, with_: bool, sd: int, at := Vector2.INF) -> Array:
 		if q.has("run"): m.players[0].vel = -m.players[0].pos.normalized() * q.run
 	else:                                          # a miss that comes down beside the ring
 		m.owner = -1; m.bstate = B.REBOUND; m.free_age = 30; m.ball.pos = Vector3(0.45, 3.5, 0.75); m.ball.vel = Vector3(0.3, 1.6, 0.5); m.last_touch = 1
-	m.events.clear(); _aim(q, m, its); return [m, its]
+	m.events.clear(); _aim(q, m, its)
 ## The sticks as they are held in this situation, without a press.
 func _aim(q: Dictionary, m: MatchSim, its: Array) -> void:
 	var me := m.players[0]; var it: Intent = its[0]
@@ -68,31 +71,35 @@ func press(it: Intent, b: String, down: bool) -> void:
 		"pass": it.pass_ball = down
 		"skill": it.skill = Intent.Skill.CROSS if down else 0
 		"guard": it.guard = true
+## What everybody presses in tick i. st: what this play remembers.
+func drive(a: String, m: MatchSim, its: Array, sd: int, i: int, st: Dictionary) -> void:
+	var q: Dictionary = S[a]; var me := m.players[0]; var foe: PlayerSim = m.players[q.ball] if q.ball > 0 else null
+	if q.ball == 0:
+		if q.press != "shoot" or q.has("in"): press(its[0], q.press, i < 3)
+		else:                                          # a jumper: let go near the right moment, like a man
+			if me.act == Act.SHOT and not me.info.get("wait", false) and me.t + 1 >= Moves.ideal(me) - 4 + sd % 9: st["gone"] = true
+			its[0].shoot = not st.has("gone")
+		if a in ["first", "bully"]: its[0].move = -me.pos.normalized()
+		var up: bool = me.act in [Act.LAYUP, Act.DUNK] and me.t >= 6 + sd % 12 or me.act == Act.SHOT and not me.info.get("wait", false) and me.t >= 10 + sd % 10
+		if up and not st.has("jump"): st["jump"] = i
+		its[3].shoot = i < st.get("jump", -9) + 3; its[3].guard = not up; its[4].guard = true; its[5].guard = true
+	elif q.ball > 0:
+		if a != "wall" or i > 6: press(its[q.ball], q.foe if q.has("foe") else "", i < (3 if a != "wall" else 9))
+		if q.get("foe", "") == "pass": its[q.ball].pass_to = q.foe_to; its[q.ball].move = (m.players[q.foe_to].pos - foe.pos).normalized() * 0.4
+		match a:
+			"wall": its[0].guard = true; its[0].move = (-foe.pos.normalized()).orthogonal() * (0.9 if sd % 2 else -0.9) if i < 16 else Vector2.ZERO; foe.intent.move = -foe.pos.normalized(); its[q.ball].move = -foe.pos.normalized()
+			"chase", "roof":
+				if a == "chase": its[0].move = (foe.pos * 0.6 - me.pos).normalized(); its[0].sprint = true
+				if not st.has("since") and foe.act in [Act.LAYUP, Act.DUNK] and foe.t >= sd % 9: st["since"] = i
+				its[0].shoot = i < st.get("since", -9) + 3
+			_: press(its[0], q.press, i < 3)
+	else: its[0].shoot = i >= 6 + sd % 12 and i < 9 + sd % 12; its[3].shoot = i >= 6 + sd % 7 and i < 9 + sd % 7
 ## Plays it out, against somebody who does what he can: a man in the way goes up for the ball, a man under the ring jumps for it as well. The seed moves people a little and changes when they press.
 func play(a: String, with_: bool, sd: int) -> Dictionary:
-	var q: Dictionary = S[a]; var x := scene(a, with_, sd); var m: MatchSim = x[0]; var its: Array = x[1]; var me := m.players[0]; var o := m.players[3]; var foe: PlayerSim = m.players[q.ball] if q.ball > 0 else null
-	var r := {"art": 0, "post": false, "caught": false, "feed": 0.0, "slow": 0, "got": false, "block": false, "in": false, "ready": false, "push": 0.0, "c": 0.0}; var from := o.pos.length(); var gone := false; var since := -1; var jump := -1
+	var x := scene(a, with_, sd); var m: MatchSim = x[0]; var its: Array = x[1]; var me := m.players[0]; var o := m.players[3]
+	var r := {"art": 0, "post": false, "caught": false, "feed": 0.0, "slow": 0, "got": false, "block": false, "in": false, "ready": false, "push": 0.0, "c": 0.0}; var from := o.pos.length(); var st := {}
 	for i in 200:
-		if q.ball == 0:
-			if q.press != "shoot" or q.has("in"): press(its[0], q.press, i < 3)
-			else:                                          # a jumper: let go near the right moment, like a man
-				if me.act == Act.SHOT and not me.info.get("wait", false) and me.t + 1 >= Moves.ideal(me) - 4 + sd % 9: gone = true
-				its[0].shoot = not gone
-			if a in ["first", "bully"]: its[0].move = -me.pos.normalized()
-			var up: bool = me.act in [Act.LAYUP, Act.DUNK] and me.t >= 6 + sd % 12 or me.act == Act.SHOT and not me.info.get("wait", false) and me.t >= 10 + sd % 10
-			if up and jump < 0: jump = i
-			its[3].shoot = jump >= 0 and i < jump + 3; its[3].guard = not up; its[4].guard = true; its[5].guard = true
-		elif q.ball > 0:
-			if a != "wall" or i > 6: press(its[q.ball], q.foe if q.has("foe") else "", i < (3 if a != "wall" else 9))
-			if q.get("foe", "") == "pass": its[q.ball].pass_to = q.foe_to; its[q.ball].move = (m.players[q.foe_to].pos - foe.pos).normalized() * 0.4
-			match a:
-				"wall": its[0].guard = true; its[0].move = (-foe.pos.normalized()).orthogonal() * (0.9 if sd % 2 else -0.9) if i < 16 else Vector2.ZERO; foe.intent.move = -foe.pos.normalized(); its[q.ball].move = -foe.pos.normalized()
-				"chase", "roof":
-					if a == "chase": its[0].move = (foe.pos * 0.6 - me.pos).normalized(); its[0].sprint = true
-					if since < 0 and foe.act in [Act.LAYUP, Act.DUNK] and foe.t >= sd % 9: since = i
-					its[0].shoot = since >= 0 and i < since + 3
-				_: press(its[0], q.press, i < 3)
-		else: its[0].shoot = i >= 6 + sd % 12 and i < 9 + sd % 12; its[3].shoot = i >= 6 + sd % 7 and i < 9 + sd % 7
+		drive(a, m, its, sd, i, st)
 		m.step(its); r.slow = maxi(r.slow, me.slow if a == "wall" else o.slow); r.push = maxf(r.push, from - o.pos.length()); r.ready = r.ready or me.ready > 0; r.post = r.post or me.act == Act.POST
 		for e: Dictionary in m.events:
 			if e.type == "ART" and e.who == 0: r.art += 1; ok(e.art == a, "K2 the right skill " + a, str(e))
@@ -140,10 +147,14 @@ func _short(d: Dictionary) -> String:
 	for k: String in d:
 		if float(d[k]) > 0.005: o.append("%s %s" % [k, str(d[k]) if d[k] is int else "%.2f" % d[k]])
 	return ", ".join(o)
+## Nothing of an earlier run is read.
+func fresh(at: String) -> void:
+	SaveGame.path = at
+	for x: String in SaveGame.COPIES + [".tmp"]: if FileAccess.file_exists(at + x): DirAccess.remove_absolute(ProjectSettings.globalize_path(at + x))
 func frames(k := 3) -> void: for i in k: await process_frame
 ## The page: five cards, one press takes or leaves a skill, a fourth is refused, one that is not his yet as well. In a match: gold when it is time, the name over the head once, the mark of the rest, nothing at the lowest level for the others.
 func _page() -> void:
-	SaveGame.path = "user://test_skills_page.json"; SaveGame.data = SaveGame.DEFAULTS.duplicate(true); SaveGame.data.flags.tutorial = true; Versus.off = true; var main := Main.new(); root.add_child(main); await frames(); main.set_process(true)
+	fresh("user://test_skills_page.json"); SaveGame.data = SaveGame.DEFAULTS.duplicate(true); SaveGame.data.flags.tutorial = true; Versus.off = true; var main := Main.new(); root.add_child(main); await frames(); main.set_process(true)
 	main.screens.who = "lok"; main.screens.go("chars"); await frames(); var b: Array = main.screens.find_children("*", "Button", true, false).filter(func(x: Node) -> bool: return x is SlantButton and x.label == Tx.s("arts.title")); ok(b.size() == 1, "K7 one button leads there")
 	b[0].pressed.emit(); await frames(); var cards: Array = main.screens.find_children("*", "Button", true, false).filter(func(x: Node) -> bool: return x is ArtCard); ok(main.screens.current == "arts" and cards.map(func(c: ArtCard) -> String: return c.art) == Arts.OF.lok and cards.filter(func(c: ArtCard) -> bool: return c.on).size() == 3, "K7 five cards, three taken")
 	cards[3].pressed.emit(); await frames(); ok(SkillBook.on("lok") == ["first", "needle", "pick"] and main.screens.toast_l.s == Tx.s("arts.need", [4]), "K7 not his yet, and it is said"); Career.put("lok", {"points": 0, "earned": 30, "up": {}}); cards[3].pressed.emit(); await frames(); ok(main.screens.toast_l.s == Tx.s("arts.full"), "K7 a fourth is refused, and it is said")
@@ -153,6 +164,7 @@ func _page() -> void:
 	while s.phase != MatchSim.Phase.LIVE: await physics_frame
 	main.hud.tags.clear(); main.hud.pops.clear(); s.players[0].rest.clear(); Arts.use(s, s.players[0], "first", 3); for i in 3: await physics_frame
 	await frames(); ok(main.hud.tags.filter(func(t: Dictionary) -> bool: return t.id == 0 and t.has("art") and t.text == Tx.s("art.first")).size() == 1, "K6 the name over his head, once", str(main.hud.tags)); main.hud._tag(0, "x", Kit.MIST, 1.0); ok(not main.hud.tags.any(func(t: Dictionary) -> bool: return t.text == "x"), "K6 nothing pushes it away at once")
+	main.hud._on({"type": "BASKET", "team": 0, "who": 0, "pts": 2, "three": false, "swish": false, "kind": PlayerSim.Act.LAYUP, "art": "first", "d": 1.0, "assist": -1}); ok(not main.hud.tags.any(func(t: Dictionary) -> bool: return t.has("art")) and main.hud.pops.any(func(q: Dictionary) -> bool: return q.t == Tx.s("pop.art", [Tx.s("art.first")]) if q.get("t") is String else str(q).contains(Tx.s("art.first"))), "K6 when it has worked there is one word, not two", str(main.hud.pops))
 	ok(main.touch.carry.size() == 3 and main.touch.carry[0][0] == "first" and main.touch.carry[0][1] < 0.1 and main.touch.carry[1][1] == 1.0, "K5 what rests is seen", str(main.touch.carry)); ok(s.players[0].used == {"first": 1}, "K7 counted")
 	cfg.level = 2; main.to_menu(); await frames(); main.start_match(cfg); await frames(); ok(main.run.sim.players[3].data.arts == Arts.plain(Roster.by_id("imani")), "K4 the others have theirs, without stars"); main.to_menu(); await frames(); main.start_match({"kind": "practice", "home": ["lok", "mika"], "away": [], "level": 1, "rules": RuleSet.make("court"), "court": "macau"}); await frames(); ok(main.run.sim.players[0].data.has("arts"), "K7 on the free court one can try them"); main.to_menu(); await frames(); main.queue_free(); await frames()
 ## A whole match of the computer: with an empty list it is the same match as without one; with skills they are used by the rules; a recording of it runs the same way.
@@ -175,7 +187,7 @@ func _same() -> void:
 		var again: MatchSim = r.rec.sim_at(r.tick); ok(again.state_hash() == r.end, "K10 the recording runs the same way, seed %d" % sd)
 	print("computer, 270 s: ", seen); ok(seen.size() >= 8, "K4 the computer uses them without being told", str(seen))
 func _book() -> void:
-	SaveGame.path = "user://test_skills.json"; for x: String in SaveGame.COPIES + [".tmp"]: if FileAccess.file_exists(SaveGame.path + x): DirAccess.remove_absolute(ProjectSettings.globalize_path(SaveGame.path + x))
+	fresh("user://test_skills.json")
 	SaveGame.data = SaveGame.DEFAULTS.duplicate(true); ok(SkillBook.on("lok") == ["first", "needle", "pick"] and SkillBook.give("lok") == {"first": 0, "needle": 0, "pick": 0}, "K7 the first three from the first match"); ok(SkillBook.need("lok", "teardrop") == 4 and SkillBook.need("lok", "kick") == 10, "K7 the others come with matches")
 	ok(not SkillBook.turn("lok", "teardrop"), "K7 not his yet"); Career.put("lok", {"points": 0, "earned": 4, "up": {}}); ok(SkillBook.need("lok", "teardrop") == 0 and not SkillBook.turn("lok", "teardrop"), "K7 three are the most"); ok(SkillBook.turn("lok", "first") and SkillBook.turn("lok", "teardrop") and SkillBook.on("lok") == ["needle", "pick", "teardrop"], "K7 one off, another on", str(SkillBook.on("lok")))
 	ok(SkillBook.note("lok", {"needle": 14}, 4) == [] and SkillBook.note("lok", {"needle": 1}, 4).size() == 1 and SkillBook.give("lok").needle == 1 and SkillBook.give("lok", true).needle == 0, "K7 fifteen times: a second star, which a match on equal terms leaves out"); ok(SkillBook.note("lok", {}, 3).size() == 1, "K7 a new one is told")

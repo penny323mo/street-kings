@@ -50,6 +50,7 @@ func _tag(id: int, text: String, col: Color, dur := 0.9) -> void:
 	tags.append({"t": 0.1 if was else 0.0, "d": dur, "id": id, "text": text, "col": col})          # said again: it stays where it is and does not jump up once more
 
 func _on(e: Dictionary) -> void:
+	if e.has("art") and e.type != "ART": tags = tags.filter(func(t: Dictionary) -> bool: return t.get("art", "") != e.art)          # it worked: the large word takes the place of the small one (CR-126)
 	var s := run.sim; var me := run.human
 	match e.type:
 		"ART": tags = tags.filter(func(t: Dictionary) -> bool: return t.id != e.who); _tag(e.who, Tx.s("art." + e.art), Kit.GOLD if s.players[e.who].team == 0 else Kit.RED, 1.3); tags[-1]["art"] = e.art
