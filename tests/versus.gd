@@ -6,6 +6,36 @@ func _initialize() -> void: _go.call_deferred()
 func frames(n: int) -> void: for i in n: await process_frame
 const B := {"kind": "quick", "home": ["lok", "mika", "bao"], "away": ["imani", "rocco", "chiu"], "level": 2, "mate_level": 2, "court": "macau", "seed": 4}
 const F := {"sport": "football", "kind": "football", "home": ["mika", "lok", "bao"], "away": ["imani", "rocco", "chiu"], "level": 2, "mate_level": 2, "pitch": "areia", "seed": 4}
+## Everybody as the first of his side, in both sports, on a phone and on a square screen: his hair and that of the two behind him is in the picture (CR-161).
+func _heads() -> void:
+	var L: Array = Roster.LIST.map(func(d: Dictionary) -> String: return d.id); var hair := {}; var tops := []
+	for foot: bool in [false, true]:
+		for i in L.size():
+			var ids := [L[i], L[(i + 1) % 6], L[(i + 2) % 6]]; var s := TeamView.new(Vector2(640, 640)); s.show_team(ids, i % 2 == 1, foot, 1.0 if i % 2 == 0 else -1.0); root.add_child(s); var heads := []
+			for k in 3:
+				var b := s.models[k].skel.find_bone("Head"); if b < 0: b = 4
+				if not hair.has(ids[k]): hair[ids[k]] = _above(s.models[k], b)
+				heads.append(b)
+			for shape: Vector2 in [Vector2(779, 720), Vector2(640, 960)]:
+				s.size = shape; var worst := -9.0; var who := ""; var low := 9.0
+				for f in 10:          # three seconds of standing there
+					s.t += 0.28; await process_frame
+					for k in 3:
+						var m := s.models[k]; var at := m.transform * (m.skel.get_bone_global_pose(heads[k]) * Vector3(0, hair[ids[k]], 0)); var l := s.cam.transform.affine_inverse() * at; var up := l.y / (-l.z * tan(deg_to_rad(s.cam.fov * 0.5)))
+						if up > worst: worst = up; who = ids[k]
+						if k == 0: low = minf(low, up)
+				tops.append(worst); ok(worst < 0.985, "a head is cut off: %s first, football %s, %s" % [L[i], foot, shape], "%s ends at %.3f of the upper half" % [who, worst]); ok(low > 0.0, "and the head of the first one is above the middle: %s, football %s, %s" % [L[i], foot, shape], "%.2f" % low)
+			s.free()
+	print("versus heads: the highest at ", tops.map(func(x: float) -> float: return snappedf(x, 0.01)))
+	print("versus heads: hair above the bone of the head ", hair)
+## How far the head with its hair goes on above its bone, as the model was made.
+func _above(m: CharModel, b: int) -> float:
+	var top := -9.0; var rest := m.skel.get_bone_global_rest(b)
+	for c in m.find_children("*", "MeshInstance3D", true, false):
+		var mi := c as MeshInstance3D; if mi.mesh == null or not mi.visible: continue
+		for q in mi.mesh.get_surface_count():
+			var V: PackedVector3Array = mi.mesh.surface_get_arrays(q)[Mesh.ARRAY_VERTEX]; for v in V: top = maxf(top, v.y)
+	return top - rest.origin.y
 func start(c: Dictionary) -> Versus: main.start_match(c.duplicate(true)); return main.versus
 func tick() -> int: return main.fb.run.sim.tick if main.fb else main.run.sim.tick
 ## Until it is gone; how long it stood there by its own clock.
@@ -14,6 +44,7 @@ func over(v: Versus) -> float:
 	while is_instance_valid(v): t = v.t; await process_frame
 	return t
 func _go() -> void:
+	if "heads" in OS.get_cmdline_user_args(): await _heads(); print("versus: %d checks, %d failed" % [done, fails]); quit(1 if fails else 0); return          # only that part
 	SaveGame.path = "user://test_versus.json"; SaveGame.data = SaveGame.DEFAULTS.duplicate(true); SaveGame.data.flags.tutorial = true; main = Main.new(); root.add_child(main); await frames(4)
 	for c: Dictionary in [B, F]:
 		var n := "football" if c.has("sport") else "basketball"; Versus.last = ""; var v := start(c); ok(v != null and paused, "%s: the card is there and the match waits" % n); if v == null: continue
@@ -44,4 +75,4 @@ func _go() -> void:
 					if not room.encloses(seen[a]) or "{" in a or a == "": bad.append(a)
 					for b: String in seen: if b != "VS" and a < b and (seen[a] as Rect2).grow(-2.0).intersects((seen[b] as Rect2).grow(-2.0)): bad.append(a + " on " + b)
 				ok(bad.is_empty() and seen.size() >= c.home.size() * 2 + 3, "the words fit: %s %s %s" % [shape[0], lang, c.kind], str(bad)); v.skip(); await process_frame
-	Kit.side = -1.0; print("versus: %d checks, %d failed" % [done, fails]); quit(1 if fails else 0)
+	Kit.side = -1.0; await _heads(); print("versus: %d checks, %d failed" % [done, fails]); quit(1 if fails else 0)

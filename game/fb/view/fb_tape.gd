@@ -1,7 +1,7 @@
 class_name FbTape
 extends RefCounted
 ## The last seconds of the match as they were drawn: joints, places, ball. A replay puts these pictures back, so the foot is at the ball exactly as it was. Nothing of the simulation is touched or run again.
-const KEEP := 1.9                            # s
+const KEEP := 2.6                            # s
 var shots: Array = []                        # [time, ball, spin, ball speed, [[place, yaw, joints as turned, joints as placed, toes and hair] of every man]]
 var hits: Array = []                         # [time, event]: what happened to the ball meanwhile
 func clear() -> void: shots.clear(); hits.clear(); holes = false
