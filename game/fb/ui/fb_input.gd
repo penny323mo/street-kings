@@ -5,6 +5,7 @@ var touch: FbTouch
 var device := "keys"
 var sim: FbSim
 var me := 0
+var passes := false                          # an exercise in which nobody shoots
 var q := {}                                  # pressed since the last tick, keys and pad
 func _input(e: InputEvent) -> void:
 	if e is InputEventKey:
@@ -30,9 +31,12 @@ static func role(s: FbSim, i: int) -> String:
 	return "loose" if s.players[i].pos.distance_to(FbPitch.flat(s.ball.pos)) < 3.0 else ("mate" if s.last_touch >= 0 and s.players[s.last_touch].team == t else "def")
 
 ## Which button is worth pressing now (CR-087 FS-05): lit, that is all. My side shoots at the goal at +x.
-static func best(s: FbSim, i: int) -> String:
+static func best(s: FbSim, i: int, passes_ := false) -> String:
 	var p := s.players[i]; if not s.live() or p.out > 0 or p.act in [FbPlayer.Act.FALL, FbPlayer.Act.GETUP, FbPlayer.Act.STUMBLE]: return ""
-	var goal := Vector2(FbPitch.HALF_L, 0.0) * (1.0 if p.team == 0 else -1.0); var far := p.pos.distance_to(goal); var o := s.nearest(p, 1 - p.team); var near := o.pos.distance_to(p.pos) if o != null else 99.0; var b := FbPitch.flat(s.ball.pos)
+	var now := FbNow.best(s, p, passes_); if now != "": return now.trim_prefix("-")          # a signature move runs: the button that uses it or answers it (CR-127)
+	now = _usual(s, i); return now if FbNow.agrees(s, p, now, passes_) else ""
+static func _usual(s: FbSim, i: int) -> String:
+	var p := s.players[i]; var goal := Vector2(FbPitch.HALF_L, 0.0) * (1.0 if p.team == 0 else -1.0); var far := p.pos.distance_to(goal); var o := s.nearest(p, 1 - p.team); var near := o.pos.distance_to(p.pos) if o != null else 99.0; var b := FbPitch.flat(s.ball.pos)
 	match role(s, i):
 		"ball":
 			if p.charge > 0.0: return "shoot"
@@ -59,7 +63,7 @@ func fill(it: FbIntent) -> void:
 	var m := Vector2(float(down("right")) - float(down("left")), float(down("down")) - float(down("up"))); var j := Vector2(Input.get_joy_axis(0, JOY_AXIS_LEFT_X), Input.get_joy_axis(0, JOY_AXIS_LEFT_Y))
 	if j.length() > 0.18: m = j * clampf((j.length() - 0.18) / 0.72, 0.0, 1.0) / j.length()
 	var mode := role(sim, me); var def := mode == "def"; var T := touch != null and touch.visible; var A := pad(JOY_BUTTON_A)
-	if T: touch.look.best = best(sim, me)
+	if T: touch.look.best = best(sim, me, passes)
 	if T: touch.mode = mode; if touch.steering() and touch.stick_v.length() > 0.10: m = touch.stick_v * minf(1.0, touch.stick_v.length() / 0.80) / touch.stick_v.length()
 	it.move = m.limit_length(1.0)
 	it.sprint = down("sprint") or Input.get_joy_axis(0, JOY_AXIS_TRIGGER_RIGHT) > 0.4 or T and touch.on("sprint")
