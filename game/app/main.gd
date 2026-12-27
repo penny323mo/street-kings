@@ -172,7 +172,7 @@ func _on(e: Dictionary) -> void:
 func _physics_process(_d: float) -> void:
 	if run == null or demo: return
 	var s := run.sim; if not s.practice and (maxi(s.score[0], s.score[1]) * 2 >= s.target or s.clock < 60.0): run.rec.follow(3, s.tick - 140)          # ready for the replay of the last basket
-	var rx := s.players[0].right().x; input.has_ball = s.owner == 0; input.side_hint = float(s.db.get("hand", 1)) * (1.0 if rx >= 0.0 else -1.0)
+	var rx := s.players[0].right().x; input.has_ball = s.owner == 0; input.coming = s.coming(0); input.side_hint = float(s.db.get("hand", 1)) * (1.0 if rx >= 0.0 else -1.0)
 	var me := s.players[0]; input.ball_dir = me.right() * float(s.db.get("hand", 1)); touch.energy = me.energy / Ult.FULL; touch.ult_left = me.ult / float(Ult.TICKS[Ult.kind(me)])
 	touch.euro = s.owner == 0 and me.act in [PlayerSim.Act.LAYUP, PlayerSim.Act.DUNK] and not me.air and not me.info.has("euro")
 	view.thumb = 0.0 if not touch.visible else (-1.0 if touch.flip else 1.0)
@@ -199,6 +199,7 @@ func _teach(dt: float) -> void:
 static func role(s: MatchSim) -> String:
 	if s.phase in [MatchSim.Phase.DEAD, MatchSim.Phase.CHECK] and not s.practice and s.contest == null:
 		var next := s.next_offense if s.phase == MatchSim.Phase.DEAD else s.offense; return "def" if next != 0 else ("ball" if s.handler(0).id == 0 else "mate")
+	if s.coming(0): return "coming"
 	return "ball" if s.owner == 0 else ("loose" if s.owner < 0 and s.bstate != MatchSim.B.PASS else ("mate" if s.owner >= 0 and s.players[s.owner].team == 0 or s.owner < 0 and s.offense == 0 else "def"))
 
 func _process(dt: float) -> void:
