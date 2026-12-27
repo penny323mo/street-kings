@@ -81,6 +81,7 @@ func _legal(d: Dictionary) -> String:
 		var c: Dictionary = d.chars[id]; var u := 0
 		for k: String in c.up: u += c.up[k]
 		if c.points + u != c.earned or c.earned > 30: return "growth " + id
+	for k: String in d.near: if d.feats.has(k) or not FbCareer.FEATS.any(func(x: Dictionary) -> bool: return x.id == k and d.near[k] is int and d.near[k] >= 1 and d.near[k] < x.n): return "near " + k
 	if d.past.size() > 20: return "past"
 	if d.season.is_empty(): return ""
 	var i := 0

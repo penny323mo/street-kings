@@ -7,7 +7,7 @@ const DEFAULTS := {
 	"last": {"mode": 3, "me": "lok", "mates": [], "court": "macau", "time": 180, "target": 21, "off": 0, "def": 0, "std": false, "house": "", "shot": 12, "keep": false, "margin": 0, "ot": "golden", "sport": "basketball"},
 	"flags": {"tutorial": false, "guard": false},
 	"totals": {"games": 0, "wins": 0, "pts": 0, "fgm": 0, "fga": 0, "tpm": 0, "tpa": 0, "reb": 0, "ast": 0, "stl": 0, "blk": 0, "tov": 0, "dunk": 0, "perfect": 0, "best_pts": 0, "streak": 0, "best_streak": 0, "row_won": 0, "row_lost": 0, "row_level": 0},
-	"chars": {}, "career": {}, "htc": {"best": 0}, "shoot": {"best": 0, "wins": 0, "played": 0, "level": 1}, "chem": {}, "challenges": {}, "clutch": {}, "mine": {}, "wear": {},          # accessories of each character (CR-059)
+	"chars": {}, "career": {}, "htc": {"best": 0}, "shoot": {"best": 0, "wins": 0, "played": 0, "level": 1}, "chem": {}, "challenges": {}, "near": {}, "clutch": {}, "mine": {}, "wear": {},          # accessories of each character (CR-059)
 	"arts": {},                               # the skills everybody takes along and how often he has used them (CR-141): SkillBook
 	"tops": {},                               # the most each of them has done in one match (CR-139): Tops
 	"cheers": {"got": {}, "use": {}},         # and what he does after a goal and a win (CR-131): Cheers
@@ -93,7 +93,7 @@ static func legal(d: Dictionary) -> Dictionary:
 	if not d.fb.is_empty(): d.fb = FbCareer.mend(d.fb, ids.filter(func(i: String) -> bool: return i != MyPlayer.ID or d.mine.get("made", false)))
 	d.told = _known(d.told, func(k: String) -> bool: return not BbTips.by_id(k).is_empty(), 1, Tips.TIMES)
 	d.career = _known(d.career, func(k: String) -> bool: return k.is_valid_int() and str(int(k)) == k and int(k) >= 0 and int(k) < Career.STAGES.size(), 0, 3)
-	d.challenges = _known(d.challenges, func(k: String) -> bool: return Career.CHALLENGES.any(func(c: Dictionary) -> bool: return c.id == k), 1, 1)
+	d.challenges = _known(d.challenges, func(k: String) -> bool: return Career.CHALLENGES.any(func(c: Dictionary) -> bool: return c.id == k), 1, 1); d.near = Career.mend_near(d.near, Career.CHALLENGES, d.challenges)
 	d.clutch = _known(d.clutch, func(k: String) -> bool: return not Clutch.by_id(k).is_empty(), 1, 3)
 	d.chem = _known(d.chem, func(k: String) -> bool: var p := k.split("+"); return p.size() == 2 and p[0] in ids and p[1] in ids and p[0] < p[1], 0, 99)
 	for k: Variant in d.chars.keys():

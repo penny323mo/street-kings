@@ -539,7 +539,6 @@ const TABLE := {
 	"chars.how": ["打完一場：贏 2 點，輸 1 點", "A game brings 2 for a win, 1 for a loss"],
 	"chars.reset": ["重新分配", "Reassign"],
 	"chars.chem": ["默契：一起比賽會提升，隊友反應更快", "Chemistry: grows in games together; team-mates react faster"],
-	"chars.ball": ["籃球", "Ball"],
 	"chars.none": ["沒有訓練點。打完一場比賽就有：贏 2 點，輸 1 點", "No points left. A game brings some: 2 for a win, 1 for a loss"],
 	"chars.top": ["{0}已經練到盡", "{0} is trained as far as it goes"],
 	"wear.title": ["造型", "Look"],
