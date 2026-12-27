@@ -25,6 +25,7 @@ func play(e: Dictionary, sim: FbSim, b: Vector3, chars: Array) -> void:
 			if p > HARD or bent: ribbon(Color(1.0, 0.86, 0.48, 0.80) if not bent else Color(0.55, 0.95, 1.0, 0.80), lerpf(0.13, 0.28, p), 18 + int(p * 12.0), 1.2)
 			if p > 0.5: bang(b - to * 0.08, 0.50 + 0.70 * p, Color(1.0, 0.94, 0.66), 0.20); ring(Vector3(b.x, 0.03, b.z), Color(1, 1, 1, 0.80), 0.8 + 1.7 * p); floor_light(b, Color(Kit.GOLD, 0.75), 1.4 + p, 0.4)          # the crack of it, big enough for the match camera
 			if p > FLAMES: hot = 1.0; lines_to(b, 0.45, 0.26); rays(b, 16, 0.35, 0.6, 9.0, 0.046, [Kit.GOLD, Color.WHITE, Kit.ORANGE], 0.30); quiet(NIGHT, 0.42, 0.22, 0.45)          # a cannon: the ball burns until somebody stops it
+		"ART": art_fx(man, e.art, sim.players[who].team == 0, side(sim, who))          # a skill goes off (CR-142)
 		"TRAP": ring(Vector3(b.x, 0.03, b.z), Color(1, 1, 1, 0.65), 0.85); tr_left = 0.0
 		"TACKLE", "SLIDE", "STEAL": if e.get("ok", e.type == "STEAL"): var c := side(sim, who); burst(b, Color.WHITE, 12, 4.2, 0.085, 0.5, 0.40); dust(b, 7, 2.4, 0.26); bang(b, 0.62, c, 0.26); bolts(b, 4, 1.15, c, 0.26); ring(Vector3(b.x, 0.03, b.z), c, 1.9); glow(b, 1.2, Color(c, 0.8), 0.30); quiet(NIGHT, 0.32, 0.12, 0.30)
 		"INTERCEPT", "CLEAR": halo(b, Color(1, 1, 1, 0.9), 0.95, 0.30); slash(b, 0.95, side(sim, who), false, 0.30); ring(Vector3(b.x, 0.03, b.z), side(sim, who), 1.5); tr_left = 0.0
