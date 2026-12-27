@@ -1,17 +1,13 @@
 shader_type spatial;
 render_mode ambient_light_disabled;
-// The basketball, lit in two tones like the people who play with it (CR-087 FS-04). From far away it is drawn a little bigger, resting on the same spot; in close pictures it has its true size.
+// The basketball, lit in two tones like the people who play with it (CR-087 FS-04). It always has its true size (CR-145).
 uniform vec3 base : source_color = vec3(0.86, 0.30, 0.07);
 uniform vec3 line : source_color = vec3(0.10, 0.05, 0.05);
 uniform vec3 lit : source_color = vec3(1.14, 1.10, 1.02);
 uniform vec3 shade : source_color = vec3(0.72, 0.66, 0.76);
-uniform float grow = 1.0;
-uniform vec2 from_to = vec2(5.5, 10.0);
-uniform float radius = 0.12;
 varying vec3 p;
 void vertex() {
-	p = normalize(VERTEX); float k = IN_SHADOW_PASS ? 1.0 : mix(1.0, grow, smoothstep(from_to.x, from_to.y, length(MODELVIEW_MATRIX[3].xyz)));          // for the sun it always has its true size
-	VERTEX = VERTEX * k + transpose(mat3(MODEL_MATRIX)) * vec3(0.0, radius * (k - 1.0), 0.0);
+	p = normalize(VERTEX);
 }
 float seam(vec3 q) {
 	float a = min(abs(q.x), abs(q.y));

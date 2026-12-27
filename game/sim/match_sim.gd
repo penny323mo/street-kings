@@ -173,6 +173,7 @@ func _live() -> void:
 	_separate()
 	if phase != Phase.LIVE: _loose_physics(); return
 	BallPlay.update(self)
+	for p in players: if (tick + p.id) % 2 == 0 and p.data.has("arts"): Arts.watch(self, p)
 	if contest: contest.tick(self); return
 	if phase == Phase.LIVE: Hype.decided(self)
 	if phase == Phase.LIVE: _clocks()

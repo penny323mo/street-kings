@@ -2,7 +2,7 @@ extends SceneTree
 ## A ball nobody holds does not go through anybody (CR-046). godot --headless --path game -s ../tests/ball_body.gd [-- seed] [list]
 ## The ball as it is drawn against the drawn legs, trunk and head, tick by tick, while nobody holds it; a visit is one ball in one man without a break; 5 matches.
 ## D1 few visits deeper than 6 cm. D2 where it comes off a man there is a man. D3 it is never drawn far from where it is. D4 the throw back to the start does not hold up play.
-## D5 a dunker keeps his head out of the net. D6 nobody stands or walks in a crouch while play is dead.
+## B1 it is as big on the picture as in the simulation. D5 a dunker keeps his head out of the net. D6 nobody stands or walks in a crouch while play is dead.
 const PART := [[13, 14, 0.080, "thigh"], [16, 17, 0.080, "thigh"], [14, 15, 0.055, "shin"], [17, 18, 0.055, "shin"], [0, 3, 0.125, "trunk"], [4, 4, 0.10, "head"]]
 var bad := 0
 func ok(c: bool, what: String, d := "") -> void: print("%s %s  %s" % ["PASS" if c else "FAIL", what, d]); bad += int(not c)
@@ -15,11 +15,17 @@ func near(an: Animator, b: Vector3) -> float:
 		best = minf(best, b.distance_to(c) - q[2] * hs - Court.R)
 	return best
 func _init() -> void: _go.call_deferred()
+## B1 it is drawn as big as it is, from near and from far (CR-145).
+func _true_size(v: MatchView) -> void:
+	var m: ShaderMaterial = v.ball.material_override; var e: ShaderMaterial = m.next_pass; var b: SphereMesh = v.ball.mesh
+	ok(is_equal_approx(b.radius, Court.R) and v.ball.scale.is_equal_approx(Vector3.ONE) and not m.shader.code.contains("grow"), "B1 the ball is as big as it is", str(b.radius))
+	ok(e.get_shader_parameter("grow") == null and e.get_shader_parameter("wide") == null and e.next_pass == null and v.ball_through.material_override.get_shader_parameter("grow") == null, "B1 one thin line round it, and the disc does not grow")
 func _go() -> void:
 	var a_ := OS.get_cmdline_user_args(); var from := int(a_[0]) if a_.size() and a_[0] != "list" else 1; var L := Roster.LIST; var visits := []; var cur := {}; var free := 0; var gaps := []; var hits := []; var ticks := {}; var dead := 0; var live := 0; var checks := 0; var was := 0; var side := []; var dunk := []; var stood := []; var hung := {}
 	for s in 5:
 		var l := L.duplicate(); l.sort_custom(func(x: Dictionary, y: Dictionary) -> bool: return hash([x.id, s + from]) < hash([y.id, s + from]))
 		var run := MatchRunner.new(); root.add_child(run); run.set_physics_process(false); run.start(l.slice(0, 3), l.slice(3, 6), [3, 3, 3, 3, 3, 3], 1700 + s + from); run.fixed_alpha = 1.0; var v := MatchView.new(); root.add_child(v); v.setup(run); v.halves = false; v.set_process(false); cur.clear(); var ev := []; run.happened.connect(func(e: Dictionary) -> void: ev.append(e))
+		if s == 0: _true_size(v)
 		for i in 6000:
 			if run.sim.phase == MatchSim.Phase.OVER: break
 			run.hold = 0; ev.clear(); run.tick(); v._process(1.0 / 60.0); var m := run.sim
