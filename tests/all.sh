@@ -145,6 +145,7 @@ wait
 # measures how smoothly the bar moves: on its own, or it measures the other tests
 [ -d "$SITE/b" ] && part loader node tests/loader.mjs
 [ -d "$SITE/b" ] && part packs python3 tests/packs.py
+[ -d "$SITE/b" ] && part home_icon python3 tests/home_icon.py
 wait
 if [ "$1" = "--long" ]; then
   part mutants python3 tests/mutants.py; wait; part accept_big python3 tests/accept.py; wait; part ladder python3 tests/ai_ladder.py matches=1600; wait; part ladder11 python3 tests/ai_ladder.py matches=1600 near target=11; wait; part acceptai python3 tests/accept_ai.py matches=1400; wait; part balance python3 tests/balance.py matches=350; wait
