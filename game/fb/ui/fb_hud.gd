@@ -60,6 +60,7 @@ func _on(e: Dictionary) -> void:
 		"STEAL": if run.human in [id, e.get("from", -1)]: _came(e, FbText.s("steal"), col, FbArts.DEFENCE)
 		"INTERCEPT": if id == run.human: _came(e, FbText.s("cut"), col, FbArts.DEFENCE)
 		"BEAT": if id == run.human: _came(e, FbText.s("beat"), col, FbArts.MOVES)
+		"NO_LANE": tag(Tx.s("tag_.shut"), Kit.MIST, id)          # he has heard the call, and there is a man in the way (CR-153)
 		"FOUL": tag(FbText.s("foul"), Kit.RED, id, 1.3)
 		"NO_GOAL": pop(FbText.s("nogoal"), "", Kit.RED)
 		"GOLDEN": pop(FbText.s("golden"), "", Kit.GOLD, true, 2.0)

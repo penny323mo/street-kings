@@ -26,7 +26,9 @@ static func buttons(m: FbSim, p: FbPlayer) -> void:
 	if p.it.aim == Vector2.ZERO and (p.mark if p.charge > 0.0 else str(p.kick.get("art", ""))) in FbArts.SHOTS: _round(m, p)
 	if p.it.pass_ball and not p.prev_pass:
 		if mine: p.kick = {"k": "pass", "power": 0.0, "left": 40, "kind": p.it.pass_kind, "to": p.it.pass_to, "aim": p.it.way(), "art": FbArts.pick(m, p, FbArts.PASSES)}
-		elif m.owner < 0 or m.players[m.owner].team == p.team: p.calling = 60
+		elif m.owner < 0 or m.players[m.owner].team == p.team:
+			if p.calling <= 0: p.called = m.tick
+			p.calling = 60
 	if p.kick.is_empty(): return
 	p.kick.left -= 1
 	if p.kick.left <= 0 or not mine: p.kick = {}; return

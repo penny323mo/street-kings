@@ -28,6 +28,9 @@ class Mind:
 	var err := Vector2.ZERO
 	var err_to := 0
 	var tackled := -999
+	var told := -1                           # the call he has said no to (FbPlayer.called), and since when he has the ball
+	var got := -999
+	var had := -999                          # the last tick in which he had it
 	var stood := 0                           # ticks for which the man on the ball in front of him has not moved
 	var first_to := 0                        # tick before which he does not think of a first-time ball again
 	var trick_to := 0                        # tick before which he tries no skill move again: who does one after the other is easy to read
