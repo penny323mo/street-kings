@@ -161,3 +161,4 @@ R1 原文保存在 commit `736e7ed`。以下同樣全部 **PROPOSED**。
 | CR-123 | [足球：球在遠邊線時，看得清自己的人](CR-123-CAMERA-AT-THE-FAR-LINE.md)（狀態：已上線，1.1.0-alpha.31） | 足球鏡頭 | 只行近：站在後面的人會沒有了腳，球在按鈕後面 | 遠邊線時少看到一些離球遠的人 | `tests/fb_cam.gd` |
 | CR-124 | [路環：落車之後可以行入村](CR-124-COLOANE-ON-FOOT.md)（狀態：已上線，1.1.0-alpha.34） | 自由模式多一個地點 | 只留比賽：地圖上的村永遠只是背景 | 新素材不多於 300 KB | `world_grounds.gd coloane` |
 | CR-127 | [足球：開了大招，就說現在做甚麼；對手開了，就說怎樣防](CR-127-FOOTBALL-WHAT-THE-MOVE-IS-GOOD-FOR.md)（狀態：已上線，1.1.0-alpha.32） | 足球比賽畫面、按鈕的亮燈 | 寫在角色頁：比賽中看不到 | 無；規則不變 | `tests/fb_now.gd` |
+| CR-151 | [主畫面的 logo](CR-151-A-LOGO-FOR-THE-HOME-SCREEN.md)（狀態：已實作，1.1.0-alpha.43） | 圖示、入口頁、遊戲頁、打包 | 角色半身像：縮到主畫面大小，面太細 | 舊的主畫面圖示要刪除再加 | `tests/home_icon.py` |
