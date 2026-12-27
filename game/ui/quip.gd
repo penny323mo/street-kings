@@ -1,6 +1,6 @@
 class_name Quip
 extends Control
-## What the best man of the match has to say, in a bubble beside him (CR-192). Everybody talks out of his own life (docs/01A §3): the delivery boy, the photographer, the boxing gym, the long jump, the fishing boat, the building site.
+## What the best man of the match has to say, in a bubble beside him (CR-192), and the first of the others before it (CR-193). Everybody talks out of his own life (docs/01A §3): the delivery boy, the photographer, the boxing gym, the long jump, the fishing boat, the building site.
 const CLOSE := {"basketball": 3, "football": 1}          # that few points between the two sides: a near thing
 const FAR := {"basketball": 8, "football": 3}            # and that many: no question
 const FONT := 26
@@ -18,9 +18,9 @@ static func words(r: Dictionary) -> String:
 	if not r.has("quip"): r["quip"] = key(r.ids[m], r.won == (r.teams[m] == 0), absi(int(r.score[0]) - int(r.score[1])), r.cfg.get("sport", "") == "football", randf())
 	return Tx.s("quip." + r.quip)
 ## room: how wide it may be at most. It takes only what it needs.
-static func of(say: String, room: float) -> Quip:
-	var q := Quip.new(); q.mouse_filter = MOUSE_FILTER_IGNORE; q.ls = split(say, room - 56.0, FONT); var w := 0.0; for l: String in q.ls: w = maxf(w, Kit.width(l, FONT))
-	if w > room - 56.0: q.fs = int(FONT * (room - 56.0) / w); w = room - 56.0
+static func of(say: String, room: float, f := FONT) -> Quip:
+	var q := Quip.new(); q.mouse_filter = MOUSE_FILTER_IGNORE; q.fs = f; q.ls = split(say, room - 56.0, f); var w := 0.0; for l: String in q.ls: w = maxf(w, Kit.width(l, f))
+	if w > room - 56.0: q.fs = int(f * (room - 56.0) / w); w = room - 56.0
 	q.size = Vector2(w + 56.0, 26.0 + q.ls.size() * (q.fs + 8.0)); return q
 ## In two lines if it is long: after a stop when there is one near the middle, else at a space.
 static func split(say: String, room: float, f: int) -> Array:
@@ -28,14 +28,14 @@ static func split(say: String, room: float, f: int) -> Array:
 	var best := [say]; var least := all if all > room else all * 0.94
 	for i in range(2, say.length() - 1):
 		var stop := say[i - 1] in Tx.s("tip.stops") + Tx.s("tip.ends") and (say[i] == " " or not say[i - 1] in ".!?"); if not stop and say[i] != " ": continue
-		var two := [say.left(i).strip_edges(), say.substr(i).strip_edges()]; var w := maxf(Kit.width(two[0], f), Kit.width(two[1], f)) * (1.0 if stop else 1.35); w *= maxf(1.0, w / maxf(room, 1.0)); if two[1].length() < 2 or two[0] == "...": continue
+		var two := [say.left(i).strip_edges(), say.substr(i).strip_edges()]; var w := maxf(Kit.width(two[0], f), Kit.width(two[1], f)) * (1.0 if stop else 1.35); w *= maxf(1.0, w / maxf(room, 1.0)); if two[1].length() < 2 or two[0].strip_edges() in ["...", Tx.s("tip.ends").right(1).repeat(2)]: continue
 		if w < least: least = w; best = two
 	return best
 func pop(wait: float) -> void:
 	pivot_offset = tip.clamp(Vector2.ZERO, size); scale = Vector2(0.3, 0.3); modulate.a = 0.0; var tw := create_tween(); tw.tween_interval(wait); tw.tween_property(self, "modulate:a", 1.0, 0.06); tw.parallel().tween_property(self, "scale", Vector2.ONE, 0.26).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 static func _slab(r: Rect2, cut: float) -> PackedVector2Array: return PackedVector2Array([r.position + Vector2(cut, 0), Vector2(r.end.x + cut * 0.4, r.position.y), r.end - Vector2(cut * 0.4, 0), Vector2(r.position.x - cut * 0.2, r.end.y)])
 func _draw() -> void:
-	var r := Rect2(Vector2.ZERO, size); var side := tip.x > size.x * 0.8 and tip.y < size.y + 60.0; var a := Vector2(size.x - 34.0, size.y * 0.42) if side else Vector2(clampf(tip.x, 40.0, size.x - 60.0), size.y - 6.0); var b := Vector2(size.x - 40.0, size.y - 8.0) if side else a + Vector2(34.0, 0.0); var o := (tip - (a + b) * 0.5).normalized()
+	var r := Rect2(Vector2.ZERO, size); var side := tip.x > size.x * 0.8 and tip.y < size.y + 60.0; var back := tip.x < 0.0 and tip.y < size.y + 60.0; var a := Vector2(size.x - 34.0, size.y * 0.42) if side else Vector2(34.0, size.y * 0.42) if back else Vector2(clampf(tip.x, 40.0, size.x - 60.0), size.y - 6.0); var b := Vector2(size.x - 40.0, size.y - 8.0) if side else Vector2(40.0, size.y - 8.0) if back else a + Vector2(34.0, 0.0); var o := (tip - (a + b) * 0.5).normalized()
 	Ink.plate(self, _slab(Rect2(5, 7, size.x, size.y), 14.0), Color(0, 0, 0, 0.35)); Ink.plate(self, _slab(r.grow(4.0), 14.0), Kit.INK); var n := (b - a).normalized() * 6.0; Ink.tri(self, a - n, b + n, tip + o * 7.0, Kit.INK)
 	Ink.plate(self, _slab(r, 14.0), Color.WHITE); Ink.tri(self, a, b, tip, Color.WHITE)
 	for i in ls.size(): Kit.text(self, ls[i], Vector2(size.x * 0.5, size.y * 0.5 + (i - (ls.size() - 1) * 0.5) * (fs + 8.0)), fs, Kit.INK, null, 1, 0, Kit.INK, size.x - 40.0)

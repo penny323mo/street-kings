@@ -97,8 +97,10 @@ func _stars() -> void:
 	Career.put("bao", {"points": 0, "earned": Career.GROW_TOTAL, "up": {}}); Clutch.settle(Clutch.cfg("last", "bao", 0), true); ok(Career.sheet("bao").points == 0 and Career.sheet("bao").earned == Career.GROW_TOTAL and Clutch.stars("last") == 1, "A6 nobody grows past the limit")
 	# a whole one through the book of results: nothing else moves
 	SaveGame.data = before.duplicate(true); var c := Clutch.cfg("last", "lok", 0); var r := begin(c, 41, 3, -1); while not over(r): r.tick()
-	r.sim.winner = 0; var res := Records.finish(c, r.sim, r.rec); var now := SaveGame.data.duplicate(true); ok(res.won and res.lines.size() == 2 and now.clutch == {"last": 1}, "A6 the result says what it brought", str(res.lines)); r.free()
-	now.erase("clutch"); now.erase("chars"); before.erase("clutch"); before.erase("chars"); ok(same(now, before), "A6 totals, chemistry, challenges, the road, the hold, the shootout and football are as they were")
+	r.sim.winner = 0; var res := Records.finish(c, r.sim, r.rec); var now := SaveGame.data.duplicate(true); ok(res.won and res.lines.size() == 2 and now.clutch == {"last": 1}, "A6 the result says what it brought", str(res.lines)); var used: Dictionary = r.sim.players[0].used.duplicate(); r.free()
+	ok(same(now.arts, {"lok": {"n": used}}), "A6 the skills he has used are counted, as after every match (CR-141), and nothing else in that book", "%s, used %s" % [now.arts, used])
+	for b: String in ["clutch", "chars", "arts"]: now.erase(b); before.erase(b)
+	ok(same(now, before), "A6 totals, chemistry, challenges, the road, the hold, the shootout and football are as they were")
 
 func _saves() -> void:
 	SaveGame.data = SaveGame.DEFAULTS.duplicate(true); SaveGame.data.clutch = {"last": 3, "three": 1}; var a: Dictionary = SaveGame.decode(SaveGame.encode(SaveGame.data)).data; var b: Dictionary = SaveGame.decode(SaveGame.encode(a)).data; ok(a.clutch == {"last": 3, "three": 1} and same(a, b), "A7 saving again and again changes nothing", str(a.clutch))
