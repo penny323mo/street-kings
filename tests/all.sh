@@ -87,8 +87,8 @@ part lighter   "$G" --headless --path game -s ../tests/lighter.gd
 part worldflow "$G" --headless --path game -s ../tests/world_flow.gd
 part worldmap "$G" --headless --path game -s ../tests/world_map.gd
 part places  "$G" --headless --path game -s ../tests/world_places.gd
-for n in walk street journey ride; do part world_$n "$G" --headless --path game -s ../tests/world_$n.gd; done
-for n in tapseac saivan areia guia southshore taipa kuniam; do part ground_$n "$G" --headless --path game -s ../tests/world_grounds.gd -- $n; done
+for n in walk street journey ride shaders; do part world_$n "$G" --headless --path game -s ../tests/world_$n.gd; done
+for n in tapseac saivan areia guia southshore taipa kuniam coloane; do part ground_$n "$G" --headless --path game -s ../tests/world_grounds.gd -- $n; done
 part worldtxt "$G" --headless --path game -s ../tests/world_text.gd
 part arms "$G" --headless --path game -s ../tests/arms.gd
 part ball_body "$G" --headless --path game -s ../tests/ball_body.gd

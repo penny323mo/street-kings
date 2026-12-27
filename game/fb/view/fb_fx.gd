@@ -56,7 +56,7 @@ func won(b: Vector3, from: Vector3, to: Vector3, team: int) -> void:
 	for i in 5: line(b + Vector3(0, randf_range(-0.05, 0.12), 0) + d.cross(Vector3.UP) * randf_range(-0.20, 0.20), d * 0.30, d * randf_range(3.4, 5.4), 0.030, Color(c, 0.95), 0.24, i % 2 * 0.02)
 func goal(b: Vector3, team: int) -> void:
 	var c: Color = FbMarks.TEAM_COL[clampi(team, 0, 1)]; var g := Vector3(signf(b.x) * FbPitch.HALF_L, 0.03, 0.0); var m := Vector3(signf(b.x) * (FbPitch.HALF_L + 0.3), FbPitch.GOAL_H * 0.6, b.z)
-	quiet(NIGHT, 0.80, 0.80, 0.70); var in_ := Vector3(-signf(b.x), 0, 0)
+	quiet(NIGHT, 0.80, 0.45, 0.45); var in_ := Vector3(-signf(b.x), 0, 0)
 	rays(m, 34, 0.7, 1.2, 14.0, 0.062, [c, Color.WHITE, Kit.GOLD], 0.5); bang(m, 2.1, Kit.GOLD, 0.40); glow(m, 3.6, Color(c, 0.95), 0.6); halo(m, Color.WHITE, 3.4, 0.42); ring(g + in_ * 1.2, c, 5.0); ring(g + in_ * 1.2, Color.WHITE, 3.2); burst(m, Color.WHITE, 18, 6.0, 0.085, 0.6, 0.7); lines_to(m, 0.9, 0.55, c.lerp(Color.WHITE, 0.6)); bolts(m, 7, 2.6, c, 0.36)
 	floor_light(g + in_ * 1.6, Color(c, 0.95), 5.0, 1.2); paint(g + in_ * 2.4, c, 3.4, true, 2.8)
 	for z: float in [-1.0, 1.0]:
