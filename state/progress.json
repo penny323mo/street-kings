@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-28 04:47 UTC+8",
+ "updated": "2026-12-28 05:04 UTC+8",
  "phase": 7,
  "first_commit": "2026-12-22T07:13:01+08:00",
  "requirements": {
@@ -17,11 +17,11 @@
  "built_awaiting_people_or_device": 24,
  "partly_met": 22,
  "open": 1,
- "task": "alpha.60 已上線（足球衫、提示牌讓開）",
+ "task": "alpha.61 已上線（到達球場的第一眼、我的球員頁）",
  "next": "繼續試玩和看畫面，揀下一個要改善的細節",
  "blockers": "iPhone 真機；Xcode；真人測試",
- "reported": "2026-12-28 04:47",
- "next_report": "2026-12-28 05:17",
- "build": "v1.1.0-alpha.60",
- "commit": "8fc1aef"
+ "reported": "2026-12-28 05:04",
+ "next_report": "2026-12-28 05:34",
+ "build": "v1.1.0-alpha.61",
+ "commit": "1fcde76"
 }
