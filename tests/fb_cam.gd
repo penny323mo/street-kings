@@ -8,6 +8,7 @@ extends SceneTree
 ##   C5 after a goal the scorer is in the picture from head to foot, from the goal to the end of his celebration, in 95 % of the ticks
 ##   C6 at the far touchline and in its corner he is as easy to see as elsewhere (CR-123): with the ball at his foot and the others in front of him he is 21 % of the height on a telephone, 18 % on a tablet, and the middle of him is between 35 % and 55 % from the top
 ##   C7 and the ball that crosses the pitch at 16 m/s does not jerk the picture: 24 m/s at most as in C3, no change of that faster than 900 m/s2 (0 to 15 m/s in one picture), it turns by 20 degrees a second at most, and his head never gets under the scoreboard
+##   C8 with the ball in a near corner the picture moves over and not down: the ground outside the near touchline fills more than 35 % of the height in 1 % of the live ticks at most, and never more than 50 % (CR-152)
 const SIZES := [Vector2(844, 390), Vector2(932, 430)]
 var bad := 0
 func ok(c: bool, n: String, s: String) -> void: print("%s %s  %s" % ["PASS" if c else "FAIL", n, s]); bad += int(not c)
@@ -25,7 +26,7 @@ func _go() -> void:
 	var L := Roster.LIST
 	for z: Vector2 in SIZES:
 		for side: float in [1.0, -1.0]:
-			var cheers := 0; var hero := 0; var n := 0; var both := 0; var ball_in := 0; var man_in := 0; var fast := 0.0; var right := 1.0; var tall := PackedFloat32Array(); var far_ := PackedFloat32Array(); var lost := {}; var asp := z.x / z.y; var th := tan(deg_to_rad(FbCamera.FOV * 0.5))
+			var cheers := 0; var hero := 0; var n := 0; var both := 0; var ball_in := 0; var man_in := 0; var fast := 0.0; var right := 1.0; var tall := PackedFloat32Array(); var far_ := PackedFloat32Array(); var lost := {}; var outside := PackedFloat32Array(); var asp := z.x / z.y; var th := tan(deg_to_rad(FbCamera.FOV * 0.5))
 			for m in matches:
 				var run: Node = load("res://fb/app/fb_runner.gd").new(); root.add_child(run); run.set_physics_process(false); run.fixed_alpha = 1.0; run.start([L[0], L[3], L[5]], [L[1], L[2], L[4]], [3, 3, 3, 3, 3, 3], sd + m, {"time": secs})
 				var view := FbView.new(); view.run = run; view.thumb = side; view.size_ = z; root.add_child(view); view.add_child(view.cam); view.set_process(false)
@@ -50,6 +51,7 @@ func _go() -> void:
 					var man: Vector3 = view.chars[0].position; var pts: Array[Vector2] = []
 					for q: Vector3 in [bp, man, man + Vector3.UP * FbCamera.TALL]: var l := c.affine_inverse() * q; pts.append(Vector2(l.x / (-l.z * th * asp), l.y / (-l.z * th)) if l.z < -0.1 else Vector2(9, 9))
 					n += 1; var b_ok := FbCamera.clear(pts[0], 1.0, side); var m_ok := FbCamera.clear(pts[1], 1.0, side) and FbCamera.clear(pts[2], 1.0, side); both += int(b_ok and m_ok); man_in += int(m_ok); ball_in += int(absf(pts[0].x) < 1.0 and absf(pts[0].y) < 1.0)
+					outside.append(empty(c, th))
 					tall.append((pts[2].y - pts[1].y) * 0.5); far_.append(view.cam.dist)
 					if not (b_ok and m_ok): var k := "%s%s, %s, %d m apart" % ["ball " if not b_ok else "", "man" if not m_ok else "", "no room for both" if not view.cam.fits else "late", int(Vector2(man.x - bp.x, man.z - bp.z).length() / 5.0) * 5]; lost[k] = int(lost.get(k, 0)) + 1
 				for c in view.chars: c.free()
@@ -60,10 +62,15 @@ func _go() -> void:
 			ok(right > 0.9 and fast <= 24.0, "C3 no flip, no jump", "%s: right side %.2f at least, %.1f m/s at most" % [t, right, fast])
 			ok(tall[tall.size() / 2] >= 0.17 and tall[tall.size() / 2] <= 0.27, "C4 how tall he is", "%s: median %.1f %% of the height, worst twentieth %.1f %%; camera %.1f m, at most %.1f" % [t, tall[tall.size() / 2] * 100.0, tall[tall.size() / 20] * 100.0, far_[far_.size() / 2], far_[-1]])
 			ok(cheers > 0 and hero >= cheers * 0.95, "C5 the scorer is in the picture when he has scored", "%s: %.1f %% of %d ticks" % [t, 100.0 * hero / maxi(cheers, 1), cheers])
+			outside.sort(); var much := 0; for v in outside: much += int(v > 0.35)
+			ok(much <= n * 0.01 and outside[-1] <= 0.5, "C8 the picture is not half empty", "%s: more than 35 %% of the height outside in %.2f %% of the ticks; median %.0f %%, most %.0f %%" % [t, 100.0 * much / maxi(n, 1), outside[outside.size() / 2] * 100.0, outside[-1] * 100.0])
 			if why: print("     lost: ", lost)
 	for z: Vector2 in [Vector2(844, 390), Vector2(1024, 768)]: for side: float in [1.0, -1.0]: _far(z, side)
 	print("fb_cam: %d failed" % bad); quit(1 if bad else 0)
 
+## How much of the height, counted from the lower edge in the middle of the picture, is ground outside the near touchline.
+func empty(c: Transform3D, th: float) -> float:
+	var f := -c.basis.z; var k := (c.origin.y) / maxf(-f.y, 0.01); var x := c.origin.x + f.x * k; var l := c.affine_inverse() * Vector3(x, 0, FbPitch.HALF_W); return clampf((l.y / (-l.z * th) + 1.0) * 0.5, 0.0, 1.0) if l.z < -0.1 else 0.0
 ## A match that stands still: the men are where the test puts them.
 func _place(z: Vector2, side: float) -> Array:
 	var L := Roster.LIST; var run := FbRunner.new(); root.add_child(run); run.set_physics_process(false); run.fixed_alpha = 1.0; run.start([L[0], L[3], L[5]], [L[1], L[2], L[4]], [3, 3, 3, 3, 3, 3], 3, {"time": 60.0}); run.sim.phase = FbSim.Phase.LIVE; run.human = 0

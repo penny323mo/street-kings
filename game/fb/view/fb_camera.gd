@@ -103,11 +103,14 @@ func _frame(want: Vector3, d0: float, asp: float, groups: Array, most := FARTHES
 					var r: Array = rs[i if k == 0 else j]
 					for q: Vector3 in seen[k]: var h := maxf(d + q.z, 2.0) * th; x0 = maxf(x0, q.x - r[1] * h * asp); x1 = minf(x1, q.x - r[0] * h * asp); y0 = maxf(y0, q.y - r[3] * h); y1 = minf(y1, q.y - r[2] * h)
 				if x0 > x1 or y0 > y1: continue
-				var s := Vector2(clampf(0.0, x0, x1), clampf(0.0, y0, y1)); var c := s.length() + (d - d0) * BACK - (0.6 if Vector2i(i, j) == last[mem] else 0.0)
+				var s := Vector2(clampf(0.0, x0, x1), clampf(0.0, y0, y1)); var c := s.length() + (d - d0) * BACK - (0.6 if Vector2i(i, j) == last[mem] else 0.0); c += maxf(outside(want + b.x * s.x + b.y * s.y, d, b, th) - BARE, 0.0) * BARE_COST
 				if c < best: best = c; out = [want + b.x * s.x + b.y * s.y, d, true]; pick = Vector2i(i, j)
 		d += 0.5
 	if out[2]: last[mem] = pick
 	return out
+const BARE := 0.30                           # so much of the height, from the lower edge up, may be ground outside the near touchline (CR-152)
+const BARE_COST := 150.0                      # m for all of it: with the ball in a near corner, under the buttons, it moves over to the side and not down, where there is nothing to see
+static func outside(place: Vector3, d: float, b: Basis, th: float) -> float: var q := Vector3(place.x, 0.0, FbPitch.HALF_W) - place; return clampf((q.dot(b.y) / (maxf(d - q.dot(b.z), 2.0) * th) + 1.0) * 0.5, 0.0, 1.0)
 ## None of these places is under a thumb or out of the picture as it is now: the corners of the goal he plays at, his own man from head to foot.
 func _open(l: Array[Vector3], asp: float, th: float) -> bool:
 	var o := basis_of(yaw, pitch)
@@ -184,7 +187,7 @@ func step(ball: Vector3, ball_v: Vector3, me: Vector3, me_v: Vector3, seen: Arra
 						var way: Array = (both[0] as Array).duplicate(); for c in mouth: way.append(Vector3(lerpf(ball.x, c.x, k), c.y, c.z))
 						g = _frame(there_, NEAR + 1.5, asp, [way], FARTHEST, 1); if g[2]: break
 			if without: left = true
-			there = g[2]; if there: over = (g[0] as Vector3) - (got[0] as Vector3); over_d = (g[1] as float) - (got[1] as float)
+			there = g[2] and (counts or outside(g[0], g[1], b, th) < BARE + 0.05); if there: over = (g[0] as Vector3) - (got[0] as Vector3); over_d = (g[1] as float) - (got[1] as float)
 		aimed = move_toward(aimed, 1.0 if there else 0.0, dt * ((15.0 if counts else 4.0) if there else 15.0 if left else 1.6)); left = left and aimed > 0.0; var e := smoothstep(0.0, 1.0, aimed); want = got[0] + over * e; far_ = got[1] + over_d * e
 		var must: Array = [ball, ball + bv]; must.append_array(both[1] if own and fits and not without else []); must.append_array(mouth if there else []); var low := _under(want, far_, asp, men, must); want = low[0]; far_ = low[1]
 	else: aimed = 0.0; without = false
