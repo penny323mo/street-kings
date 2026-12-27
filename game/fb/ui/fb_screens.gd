@@ -37,12 +37,14 @@ func _s_fb_league() -> void:
 	if se.is_empty(): _new_season()
 	else: _season(se)
 func _new_season() -> void:
-	var L: Dictionary = SaveGame.data.last; var D := FbCareer.d(); var a := area(); head(FbText.s("hub.league")); _who_view(L.me); var x := a.position.x + 390; var y := a.position.y + 78; var w := minf(a.end.x - x - 10.0, 820.0)
-	if district < 0 or not FbCareer.open_district(district): district = range(FbCareer.DISTRICTS.size()).filter(FbCareer.open_district)[-1]
-	lab(FbText.s("lg.about"), Vector2(x, y), 19, Kit.MIST, null, w); y += 84
-	for i in FbCareer.DISTRICTS.size():
-		var ok := FbCareer.open_district(i); var b := btn(FbCareer.district(i), Vector2(x + (i % 2) * w / 2.0, y + (i / 2) * 84), func() -> void: district = i; go("fb_league"), Vector2(w / 2.0 - 8, 76), star_text(int(D.league.get(str(i), 0))) + Tx.s("gap") + FbText.s("lg.level", [Tx.s("level." + str(FbCareer.DISTRICTS[i].lv))]) if ok else FbText.s("lg.locked")); b.fsize = 22; b.place = "fb_" + FbCareer.DISTRICTS[i].pitch; b.disabled = not ok; b.focus_mode = FOCUS_ALL if ok else FOCUS_NONE; b.on = ok and i == district
-	y += 178; lab(FbText.s("lg.who"), Vector2(x, y), 22, Kit.GOLD, Kit.bold); y += 38; _choose(L.me, Vector2(x, y), w, 4, func(id: String) -> void: L.me = id; go("fb_league"))
+	var L: Dictionary = SaveGame.data.last; var D := FbCareer.d(); var a := area(); head(FbText.s("hub.league")); _who_view(L.me, 330.0); var x := a.position.x + 350.0; var y := a.position.y + 70.0; var w := a.end.x - x - 6.0; var all := FbCareer.DISTRICTS.size()
+	if district < 0 or not FbCareer.open_district(district): district = range(all).filter(FbCareer.open_district)[-1]
+	var about := lab(FbText.s("lg.about"), Vector2(x, y), 20, Kit.MIST, null, w); y += about.get_line_count() * 28.0 + 14.0
+	var ppl := people().size(); var per := ppl if w / ppl >= 137.0 else ceili(ppl / 2.0); var low := a.end.y - 78.0 - 16.0 - ceili(float(ppl) / per) * 60.0 - 36.0; var gap := 16.0; var cw := (w - gap * (all - 1)) / all; var ch := clampf(low - y - 14.0, 190.0, 330.0)
+	for i in all:          # the four pitches from the first to the last (CR-166)
+		var o: Dictionary = FbCareer.DISTRICTS[i]; var ok := FbCareer.open_district(i); var b := DistrictCard.new(); b.n = i + 1; b.label = FbCareer.district(i); b.place = "fb_" + str(o.pitch); b.level = FbText.s("lg.level", [Tx.s("level." + str(o.lv))]); b.stars = int(D.league.get(str(i), 0)); b.shut = "" if ok else FbText.s("lg.locked"); b.last = i == all - 1; b.fsize = 24
+		b.disabled = not ok; b.focus_mode = FOCUS_ALL if ok else FOCUS_NONE; b.on = ok and i == district; b.custom_minimum_size = Vector2(cw, ch); b.pressed.connect(func() -> void: main.sound.play("ui_ok", 0.6); district = i; go("fb_league")); add(b, Vector2(x + i * (cw + gap), y)); b.size = Vector2(cw, ch)
+	y += ch + 14.0; lab(FbText.s("lg.who"), Vector2(x, y), 22, Kit.GOLD, Kit.bold); y += 36.0; _choose(L.me, Vector2(x, y), w, per, func(id: String) -> void: L.me = id; go("fb_league"))
 	btn(FbText.s("lg.start"), Vector2(a.end.x - 300, a.end.y - 78), func() -> void: D.season = FbCareer.new_season(district, L.me); SaveGame.store(); go("fb_league"), Vector2(300, 76), "", Kit.TEAL).fsize = 30
 func _season(se: Dictionary) -> void:
 	var a := area(); var final_ := int(se.round) == FbCareer.FINAL; head(FbCareer.district(se.d) + Tx.s("gap") + (FbText.s("lg.final") if final_ else FbText.s("lg.next", [int(se.round) + 1]))); _who_view(se.me, 330.0); var x := a.position.x + 350; var y := a.position.y + 90

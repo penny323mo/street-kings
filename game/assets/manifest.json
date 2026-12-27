@@ -930,9 +930,15 @@
   "licence": "own work"
  },
  "ui/places.jpg": {
-  "size": 79477,
-  "sha256": "c042ce5be15ddff56f7bdf1140ea449db3f4aaf1cd9825fa585a6ad4b13d7d4d",
+  "size": 79167,
+  "sha256": "9aceb7e27f7d4a7fde3fc750dfd4fb3ba7e40f68b7f5c9777ef582250ba83390",
   "source": "tools/pipeline/places.gd and places.py: pictures of the courts taken in the game itself",
+  "licence": "own work"
+ },
+ "ui/places_fine.jpg": {
+  "size": 439964,
+  "sha256": "efb5222e9cc2fe2ef5861069b65d37e5287d41f724e723b24bb7664116c4b445",
+  "source": "tools/pipeline/places.gd and places.py: the same pictures, larger",
   "licence": "own work"
  },
  "world/bus.stg": {
