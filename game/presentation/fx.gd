@@ -131,7 +131,7 @@ func event(e: Dictionary, sim: MatchSim) -> void:
 			else:
 				var v: float = e.get("v", 1.0); if v > 1.2: pop.add(Pop.K.SHOCK, Vector3(b.x, 0.025, b.z), 0.10, clampf(0.16 + v * 0.055, 0.2, 0.62), 0.32, Color(1, 1, 1, clampf(v * 0.10, 0.2, 0.65)), Vector3.ZERO, 0.0, true); if v > 3.0: dust(b, 3, 1.2, 0.14)
 		"MOVE":
-			var k: int = e.get("chain", 1); var c: Color = [Color.WHITE, Kit.MIST, Kit.TEAL, Kit.GOLD][clampi(k - 1, 0, 3)]; var hand := float(sim.db.get("hand", 1)); slash(at + Vector3(0, 0.02, 0), 0.62 + 0.10 * k, Color(c, 0.80), true, 0.34, who.face + PI * 0.5 * hand); dust(at, 3 + k, 1.6, 0.17); ribbon(Color(c, 0.62), 0.085, 14, 0.42)
+			var k: int = e.get("chain", 1); var c: Color = [Color.WHITE, Kit.MIST, team, Kit.GOLD][clampi(k - 1, 0, 3)]; var hand := float(sim.db.get("hand", 1)); slash(at + Vector3(0, 0.02, 0), 0.62 + 0.10 * k, Color(c, 0.80), true, 0.34, who.face + PI * 0.5 * hand); dust(at, 3 + k, 1.6, 0.17); ribbon(Color(c, 0.62), 0.085, 14, 0.42)
 			if k >= 2: ring(at, c, 0.45 + 0.15 * k)
 			if e.get("sig", false): rays(at + Vector3(0, 1.0, 0), 14, 0.5, 0.26, 3.6, 0.022, [c, Color.WHITE], 0.26); glow(at + Vector3(0, 0.9, 0), 0.9, Color(c, 0.6), 0.3)
 		"PUTBACK": halo(b, Kit.ORANGE, 0.55, 0.24); rays(b, 10, 0.16, 0.22, 3.4, 0.02, [Kit.ORANGE, Color.WHITE], 0.22); ribbon(Color(Kit.ORANGE, 0.6), 0.09, 12, 0.8)
@@ -157,7 +157,7 @@ func event(e: Dictionary, sim: MatchSim) -> void:
 			for p in sim.players: if p.team == e.team: var q := Vector3(p.pos.x, 0.03, p.pos.y); ring(q, Kit.ORANGE, 1.3); rays(q + Vector3(0, 1.0, 0), 14, 0.4, 0.34, 4.2, 0.026, [Kit.GOLD, Kit.ORANGE, Color.WHITE], 0.36); burst(q + Vector3(0, 0.4, 0), Kit.GOLD, 10, 3.4, 0.06, 0.9, 0.7)
 			confetti(RIM, 40); lines_to(at + Vector3(0, 1.2, 0), 0.6, 0.5, Kit.GOLD)
 		"STOP_POINT": halo(at + Vector3(0, 1.4, 0), Kit.GOLD, 0.8, 0.34); rays(at + Vector3(0, 1.4, 0), 10, 0.35, 0.22, 3.0, 0.02, [Kit.GOLD, Color.WHITE], 0.26)
-		"CLUTCH": slash(b, 0.55, Kit.TEAL, false, 0.34); rays(b, 10, 0.16, 0.16, 2.4, 0.016, [Kit.TEAL, Color.WHITE], 0.24)
+		"CLUTCH": slash(b, 0.55, team, false, 0.34); rays(b, 10, 0.16, 0.16, 2.4, 0.016, [team, Color.WHITE], 0.24)
 		"EURO": dust(at, 7, 2.2, 0.20); slash(at, 0.7, Color(1, 1, 1, 0.7), true, 0.3)
 		"ULT": ult_fx(at, e.kind); lines_to(at + Vector3(0, 1.2, 0), 0.7, 0.5, (ULT_COL[e.kind] as Color).lerp(Color.WHITE, 0.4))
 

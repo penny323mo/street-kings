@@ -28,7 +28,7 @@ func _sparks() -> void:
 	var ids := Roster.LIST.map(func(c: Dictionary) -> String: return c.id); main.start_match({"kind": "quick", "home": ids.slice(0, 3), "away": ids.slice(3, 6), "level": 3, "court": "macau", "seed": 21, "first": 0, "rules": RuleSet.make("street")}); await frames(4); main.run.running = false
 	var fx: Fx = main.view.fx; var teal := func(c: Color) -> bool: return absf(c.h - Kit.TEAL.h) < 0.03 and c.s > 0.5
 	for who: int in [1, 4]:
-		for e: Dictionary in [{"type": "BASKET", "kind": PlayerSim.Act.LAYUP, "pts": 2, "assist": -1, "swish": false}, {"type": "BLOCK", "st": "swat"}, {"type": "BLOCK", "st": "pin"}, {"type": "BLOCK", "st": "grab"}]:
+		for e: Dictionary in [{"type": "BASKET", "kind": PlayerSim.Act.LAYUP, "pts": 2, "assist": -1, "swish": false}, {"type": "BLOCK", "st": "swat"}, {"type": "BLOCK", "st": "pin"}, {"type": "BLOCK", "st": "grab"}, {"type": "CLUTCH"}, {"type": "MOVE", "chain": 3, "kind": PlayerSim.Act.CROSS}]:
 			e.who = who; e.team = int(who > 2); Pop.spy = []; fx.event(e, main.run.sim); var c: Array = Pop.spy; Pop.spy = null; var own: bool = who < 3
 			ok(c.any(teal if own else _red) and not c.any(_red if own else teal), "C2 %s %s by %s" % [e.type, e.get("st", ""), "us" if own else "them"], str(c.filter(func(q: Color) -> bool: return _red(q) or teal.call(q)).size(), " of ", c.size()))
 	main.to_menu(); await frames()
