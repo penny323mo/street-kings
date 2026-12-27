@@ -4,7 +4,8 @@ extends RefCounted
 ## Events (type, id, tick and what is named): KICKOFF, TOUCH foot, TRAP foot ok, PASS to kind foot bank, SHOT kind power foot on v curl, GOAL team by assist own, POST, BAR, NET v, WALL v, BOUNCE v,
 ## TACKLE ok on, SLIDE ok, STEAL from, INTERCEPT, BLOCK, CLEAR (off his own line), SKILL skill side, BEAT on, NUTMEG on, STUMBLE, FALL, FOUL on, ULT, GOLDEN, TIME_UP, GAME_OVER winner reason,
 ## SKILL on: the man it is meant for or -1; FOOLED by skill: he has gone the wrong way;
-## MISS_KICK foot (he swings and the ball is not there), NO_GOAL (straight from the kick-off), FREED (a ball that was stuck is put back)
+## MISS_KICK foot (he swings and the ball is not there), NO_GOAL (straight from the kick-off), FREED (a ball that was stuck is put back),
+## ART art on: a skill goes off (FbArts, CR-142); GOAL and BLOCK carry art when they come out of one
 enum Phase { KICKOFF, LIVE, GOAL, OVER }
 const A := FbPlayer.Act
 const WAIT := 50                             # ticks everybody stands before a kick-off
