@@ -148,7 +148,7 @@ func event(e: Dictionary, sim: MatchSim) -> void:
 			ribbon(Color(team.lerp(Color.WHITE, 0.45), 0.72), 0.15 if e.kind == 1 else 0.13, 22 if e.kind == 1 else 16, 2.0)
 		"CATCH":
 			if e.get("st", "") == "oop": pop.add(Pop.K.RING, b, 0.95, 0.18, 0.24, Kit.GOLD); bang(b, 0.44, Color.WHITE, 0.22); rays(b, 14, 0.22, 0.30, 4.6, 0.024, [Kit.GOLD, Color.WHITE, team], 0.28); glow(b, 0.9, Color(1.0, 0.84, 0.4, 0.8), 0.3); ribbon(Color(Kit.GOLD, 0.7), 0.10, 16, 0.5); return
-			var good: bool = e.get("feed", 0.0) > 0.55; var c := Kit.GOLD if good else Color.WHITE; tr_left = 0.0; pop.add(Pop.K.GLINT, b, 0.16, 0.50, 0.22, c, Vector3.ZERO, 0.0, false, 0.0); halo(b, Color(c, 0.9), 0.70 if good else 0.46, 0.24, 0.5)
+			var good: bool = e.get("feed", 0.0) > 0.55; var c := Kit.GOLD if good else Color.WHITE; tr_left = 0.0; pop.add(Pop.K.GLINT, b + Vector3(0.10, 0.15, 0.0), 0.06, 0.26 if good else 0.17, 0.20, c, Vector3.ZERO, 0.0, false, 0.0); halo(b, Color(c, 0.9), 0.62 if good else 0.36, 0.22, 0.5)          # on the edge of the ball: a big star in the middle hid the ball and his face just when he had to be seen (CR-147)
 			var d := bv.normalized(); for i in 5: line(b - d * 0.25 + Vector3(randf_range(-0.12, 0.12), randf_range(-0.12, 0.12), 0), d * 0.16, -d * 1.2, 0.012, Color(c, 0.8), 0.18)
 		"SHOT":
 			hot = 1.0 if e.tc == 0 else 0.0; if e.kind == PlayerSim.Act.DUNK: return
