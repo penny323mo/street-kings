@@ -48,6 +48,11 @@ func play(n: String, vol := 1.0, pitch := 1.0) -> void:
 	if vol < 0.02: return
 	for v in voices:
 		if not v.playing: v.stream = bank[n]; v.volume_db = linear_to_db(vol); v.pitch_scale = pitch; v.play(); return
+## The people round the court. foe: the others are glad, so it is a few who shout, and the rest groans (CR-190).
+const FEW := 0.42                            # how loud those few are,
+const GROAN := 0.62                          # and the groan, both as parts of the cheer there would be for one's own side
+func joy(vol: float, foe: bool, pitch := 1.0) -> void:
+	play("cheer", vol * (FEW if foe else 1.0), pitch); if foe: play("ooh", vol * GROAN, 0.80)
 func ult(kind: String) -> void:
 	for s: Array in ULT.get(kind, [["ult", 1.0, 1.0, 0.0]]):
 		if s[3] <= 0.0: play(s[0], s[1], s[2])
@@ -73,7 +78,7 @@ func ambience(on: bool) -> void:
 
 func bind(r: MatchRunner) -> void: run = r; later.clear(); last_tick = 13; last_sec = 99; vel_was = {}; close_ = SoClose.new(); r.happened.connect(_on)
 func _on(e: Dictionary) -> void:
-	var v: float = e.get("v", 1.0); if close_.lucky(e): play("ooh", 0.45, 1.15)
+	var foe := run != null and Stage.whose(e, run.sim, run.human >= 0) == 1; var v: float = e.get("v", 1.0); if close_.lucky(e): play("ooh", 0.45, 1.15)
 	if close_.hear(e): play("ooh", 0.60, 0.84)          # a groan: lower and slower than the ooh of a great play
 	match e.type:
 		"BOUNCE": play("bounce%d" % (randi() % 3), clampf(v / 6.0, 0.05, 0.75), randf_range(0.95, 1.05))
@@ -85,18 +90,18 @@ func _on(e: Dictionary) -> void:
 		"PASS": play("whoosh", 0.5 if e.get("st", "") in ["behind", "nolook", "oop"] else 0.35, {"over": 1.0, "oop": 0.85, "behind": 1.45, "nolook": 1.4}.get(e.get("st", ""), 1.2))
 		"PUTBACK": play("swat", 0.35, 1.5)
 		"SHOT": play("whoosh", 0.22); if e.tc == 0 and e.who == run.human: play("perfect", 0.5)
-		"DUNK": play("dunk", 1.0); play("boom", 0.9); play("cheer", 0.7)
+		"DUNK": play("dunk", 1.0); play("boom", 0.9); joy(0.7, foe)
 		"BASKET":
 			if e.get("kind", 0) == PlayerSim.Act.LAYUP: play("layin", 0.95, randf_range(0.97, 1.04))
 			elif e.get("kind", 0) != PlayerSim.Act.DUNK: play("swish" if e.swish else "net", 1.0, randf_range(0.98, 1.03)); if e.swish and Hype.is_three(e): play("perfect", 0.35)
-			play("cheer", 0.55 if Hype.is_three(e) and e.get("gold", true) else 0.32 if not e.has("contest") else 0.16, randf_range(0.95, 1.05))
+			if not foe or e.get("kind", 0) != PlayerSim.Act.DUNK: joy(0.55 if Hype.is_three(e) and e.get("gold", true) else 0.32 if not e.has("contest") else 0.16, foe, randf_range(0.95, 1.05))
 		"BLOCK": play("catch" if e.get("st", "") == "grab" else "swat", 0.9); play("ooh", 0.5); if e.get("st", "") == "pin": play("board", 1.0, 0.85); play("boom", 0.6)
 		"STEAL", "DEFLECT": play("swat", 0.5, 1.3)
 		"SHOVE": play("boom", 0.22 + 0.2 * e.k, 1.7)
 		"ANKLES": play("ooh", 0.8)
 		"ART": play("boom", 0.40, 1.55); play("whoosh", 0.6, 0.85); if run.sim.players[e.who].team == 0: play("perfect", 0.34, 1.25)          # a skill goes off (CR-141)
 		"FOOLED": play("ooh", 0.45, 1.12)
-		"FIRE": play("cheer", 1.0, 0.95); play("ooh", 0.8); play("boom", 0.8, 1.2)
+		"FIRE": joy(1.0, foe, 0.95); play("ooh", 0.8); play("boom", 0.8, 1.2)
 		"STOP_POINT": play("tick", 0.5, 1.6)
 		"BODY": play("catch", clampf(v / 12.0, 0.08, 0.4), 0.7)          # a loose ball against a body: dull
 		"BUMP": if v > 3.0: play("step", clampf(v / 9.0, 0.1, 0.6), 0.7)
@@ -105,7 +110,7 @@ func _on(e: Dictionary) -> void:
 		"ULT": ult(e.kind); play("ooh", 0.45)
 		"ENERGY_FULL": if e.who == run.human: play("full", 0.7)
 		"FOUL", "OUT", "VIOLATION": play("whistle", 0.45)
-		"HORN", "GAME_OVER": play("buzzer", 0.5); if e.type == "GAME_OVER": play("cheer", 1.0, 0.92)
+		"HORN", "GAME_OVER": play("buzzer", 0.5); if e.type == "GAME_OVER": joy(1.0, foe, 0.92)
 		"COUNT": play("tick", 0.7, 0.9)
 		"GO": play("whistle", 0.45)
 		"RACK": play("catch", 0.35, 1.1)

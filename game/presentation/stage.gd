@@ -24,7 +24,9 @@ var party := true                                          # the switch for effe
 var spots: Array = []                                      # heads of the crowd: a phone flashes there after a great play
 var dark := Fx.CALM
 var flat: Array[StandardMaterial3D] = []      # signs and fence: plain materials, they are told by hand when the place goes dark (CR-140)
-var burning := {}                            # teams that are on fire: nobody sits down (Hype)
+var burning := {}                            # teams that are on fire, and whose moment that is: nobody sits down (Hype)
+var foe := 0.0                                            # 1: the others are glad (CR-190)
+var want := 0.0
 
 static func _mesh(path: String) -> Dictionary: return Stg.open(path)
 static func _sm(path: String, p := {}) -> ShaderMaterial:
@@ -68,10 +70,26 @@ func simple(on: bool) -> void:
 	if on and coarse == null and not crowd_ix.is_empty():
 		var a := fine.surface_get_arrays(0); a[Mesh.ARRAY_INDEX] = crowd_ix; coarse = ArrayMesh.new(); coarse.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a, [], {}, Stg.FLAGS_PEOPLE)
 	if people: people.mesh = coarse if on and coarse != null else fine
-func cheer(v: float) -> void: beat = maxf(beat, v)
+## side 1: it is the others who are glad (CR-190). What is louder than the last thing says whose moment it is.
+func cheer(v: float, side := 0) -> void:
+	if v >= beat: want = float(side); if beat < 0.2: foe = want
+	beat = maxf(beat, v)
+## Whose moment it is. Only points and the match divide the people round a court: a block or a man on the floor is a good thing to see, whoever does it. me: somebody plays for side 0.
+static func whose(e: Dictionary, sim: RefCounted, me: bool) -> int:
+	if not me: return 0
+	match e.type:
+		"BASKET", "GOAL", "FIRE": return int(e.team == 1)
+		"MATCH_POINT": return int(e.team == 1 and not e.both)
+		"DUNK": return int(sim.players[e.who].team == 1)
+		"GAME_OVER": return int(e.winner == 1)
+	return 0
+## The people for one frame.
+func _people(dt: float) -> void:
+	if not burning.is_empty() and beat <= 0.56: want = float(burning.values().min())
+	foe = move_toward(foe, want, dt * 6.0); if crowd_mat: crowd_mat.set_shader_parameter("beat", beat); crowd_mat.set_shader_parameter("idle", clock); crowd_mat.set_shader_parameter("foe", foe)
 var close_ := SoClose.new()
 ## What happened on the court, for the people round it. A great moment by the lake is answered over the water.
-func event(e: Dictionary) -> void:
+func event(e: Dictionary, side := 0) -> void:
 	var v := 0.60 if close_.hear(e) else 0.0
 	match e.type:
 		"BASKET": v = (0.9 if e.gold else 0.3) if e.has("contest") else 1.0 if e.get("kind", 0) == PlayerSim.Act.DUNK or Hype.is_three(e) else 0.5
@@ -81,10 +99,10 @@ func event(e: Dictionary) -> void:
 		"DUNK", "MATCH_POINT": v = 0.9
 		"STEAL", "FOOLED": v = 0.35
 		"ULT": v = 0.45
-		"FIRE": v = 1.0; burning[e.team] = true
+		"FIRE": v = 1.0; burning[e.team] = side
 		"FIRE_END": burning.erase(e.team)
-	if v > 0.0: cheer(v)
-	if v >= 0.9 and party and show > 2.6: show = 0.0
+	if v > 0.0: cheer(v, side)
+	if v >= 0.9 and side == 0 and party and show > 2.6: show = 0.0
 func dim() -> void:
 	if Fx.dark == dark: return
 	dark = Fx.dark; for f in flat: f.albedo_color = Color(lerpf(1.0, dark.x, dark.w), lerpf(1.0, dark.y, dark.w), lerpf(1.0, dark.z, dark.w), f.albedo_color.a)
@@ -93,4 +111,4 @@ func _process(dt: float) -> void:
 	if crowd_mat == null: return
 	dim()
 	var cam := get_viewport().get_camera_3d(); back.visible = cam != null and cam.global_position.z < BACK_Z
-	crowd_mat.set_shader_parameter("beat", beat); crowd_mat.set_shader_parameter("idle", clock); live_mat.set_shader_parameter("now", clock); live_mat.set_shader_parameter("gust", beat); live_mat.set_shader_parameter("show", show)
+	_people(dt); live_mat.set_shader_parameter("now", clock); live_mat.set_shader_parameter("gust", beat); live_mat.set_shader_parameter("show", show)

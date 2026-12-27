@@ -77,7 +77,7 @@ func _place(id: String, C: Dictionary, base: Dictionary, pano: Texture2D) -> voi
 ## Where the ball is and how fast it flies: call it every frame of the picture, also in slow motion and in replays.
 func ball_at(pos: Vector3, vel: Vector3) -> void: _ball = pos; _bv = vel; _fed = true
 ## What happened in the match. Reads the place from "at" (or "pos") and the speed from "v"; without a place it takes where the ball is.
-func event(e: Dictionary) -> void:
+func event(e: Dictionary, side := 0) -> void:
 	var at: Vector3 = _where(e); var v := float(e.get("v", _bv.length())); var up := 0.0; var g: FbGoal = goals[0] if at.x < 0.0 else goals[1]
 	match e.get("type", ""):
 		"WALL": cage.strike(at, v)
@@ -90,8 +90,8 @@ func event(e: Dictionary) -> void:
 		"BLOCK", "BEAT": up = 0.5
 		"SKILL", "STEAL", "INTERCEPT", "SLIDE": up = 0.3
 		"ULT": up = 0.45
-	if up > 0.0: cheer(up)
-	if up >= 0.9 and party and show > 2.6: show = 0.0
+	if up > 0.0: cheer(up, side)
+	if up >= 0.9 and side == 0 and party and show > 2.6: show = 0.0
 func _where(e: Dictionary) -> Vector3:
 	var p: Variant = e.get("at", e.get("pos", null)); if p is Vector3: return p
 	if p is Vector2: return Vector3(p.x, _ball.y, p.y)
@@ -101,5 +101,5 @@ func _process(dt: float) -> void:
 	dim(); if cage: cage.step(dt, cam)
 	if _fed: for g in goals: g.step(_ball, _bv, dt)
 	if back: back.visible = cam != null and cam.global_position.z < BACK_Z
-	if crowd_mat: crowd_mat.set_shader_parameter("beat", beat); crowd_mat.set_shader_parameter("idle", clock)
+	_people(dt)
 	if live_mat: live_mat.set_shader_parameter("now", clock); live_mat.set_shader_parameter("gust", beat); live_mat.set_shader_parameter("show", show)

@@ -200,3 +200,4 @@ R1 原文保存在 commit `736e7ed`。以下同樣全部 **PROPOSED**。
 | CR-187 | [足球主頁的角色踩住波等開波](CR-187-A-FOOT-ON-THE-BALL.md)（狀態：進行中） | 足球主頁的角色動作 | 比賽、規則、存檔 | 無 | `tests/fb_rest.gd` |
 | CR-188 | [選單裏的角色放鬆企，籃球角色攬住波](CR-188-AT-EASE-WITH-THE-BALL.md)（狀態：進行中） | 選單、對陣卡和賽後頁的角色姿勢 | 比賽、規則、存檔 | 無 | `tests/poser.gd` |
 | CR-189 | [贏了之後，角色做自己的慶祝動作](CR-189-THE-WINNERS-OWN-CHEER.md)（狀態：進行中） | 賽後頁和完結頁的角色、兩種運動的用字 | 比賽、紀錄、獎勵、存檔 | 無 | `tests/win_view.gd` |
+| CR-190 | [街坊會撐你](CR-190-THE-STREET-TAKES-SIDES.md)（狀態：進行中） | 觀眾動作和歡呼聲 | 比賽、規則、難度、存檔、素材 | 無 | `tests/crowd_side.gd` |

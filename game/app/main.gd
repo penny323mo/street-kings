@@ -165,7 +165,7 @@ static func team_names(c: Dictionary) -> Array:
 
 func _on(e: Dictionary) -> void:
 	if tips != null: tips.heard(e)
-	stage.event(e); if stage.beat > 0.75 and e.type in ["BASKET", "BLOCK", "ANKLES", "GAME_OVER"]: view.fx.flashes(stage.spots, 12)
+	var side := Stage.whose(e, run.sim, run.human >= 0); stage.event(e, side); if side == 0 and stage.beat > 0.75 and e.type in ["BASKET", "BLOCK", "ANKLES", "GAME_OVER"]: view.fx.flashes(stage.spots, 12)
 	if e.type == "GAME_OVER" and not demo: over_t = 0.0; over_at = run.sim.tick; sound.ending(run.sim.winner == 0)
 	elif e.type == "SHOOTOUT" and not demo: over_t = 1.0          # nothing to look at but the number
 	if not demo and Replay.decisive(e, run.sim): slow_t = 0.9; Engine.time_scale = 0.35; view.orbit_in = 0.4

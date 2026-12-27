@@ -102,6 +102,7 @@ part hero_pad "$G" --headless --path game -s ../tests/hero_pad.gd
 part fb_rest "$G" --headless --path game --fixed-fps 60 -s ../tests/fb_rest.gd
 part poser "$G" --headless --path game --fixed-fps 60 -s ../tests/poser.gd
 part win_view "$G" --headless --path game --fixed-fps 60 -s ../tests/win_view.gd
+part crowd_side "$G" --headless --path game --fixed-fps 60 -s ../tests/crowd_side.gd
 part plates "$G" --headless --path game --fixed-fps 60 -s ../tests/plates.gd
 part gold "$G" --headless --path game -s ../tests/gold.gd
 part hands_feet "$G" --headless --path game -s ../tests/hands_feet.gd
