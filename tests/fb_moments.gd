@@ -56,7 +56,7 @@ func _go() -> void:
 		elif x == "styles": _styles(); print("fb_moments: %d failed" % bad); quit(1 if bad else 0); return          # only the cheers of others (CR-131)
 		elif x == "screen": await _screen(); quit(1 if bad else 0); return          # only the match screen
 	for s: String in seeds: _match_of(int(s))
-	_seen("goals of the matches", goals.size()); _goals(); _plays(); _skip(int(seeds[0])); _last(int(seeds[0])); _training(int(seeds[0])); _tricks()
+	_seen("goals of the matches", goals.size()); ok(night > 0.5 and shade < 0.02, "G12 he cheers by daylight", "the net %.2f dark, his cheer %.2f" % [night, shade]); _goals(); _plays(); _skip(int(seeds[0])); _last(int(seeds[0])); _training(int(seeds[0])); _tricks()
 	if cheers: _cheers()
 	await _screen()
 	print("fb_moments: %d failed" % bad); quit(1 if bad else 0)
@@ -120,6 +120,7 @@ static func _drawn(live: Dictionary, v: FbView) -> void:
 		var t: float = T[-1 if late <= 0.0 else -2][0]; if not live.has(t): live[t] = {}
 		live[t][i] = [foot(v.chars[i], 0), foot(v.chars[i], 1)]
 var sd_ := 0
+var night := 0.0; var shade := 0.0           # how dark the place is while the ball is in the net, and while the man is shown (CR-191)
 func _goal(show: Show, name_: String, T: int) -> void:
 	var m := show.view.moments; var live := {}; var kinds: Array = []; var secs := 0.0; var began := INF; var ended := -INF; var cm := -1.0; var guard := 0
 	while show.run.sim.phase != FbSim.Phase.GOAL and guard < 400:
@@ -135,6 +136,8 @@ func _goal(show: Show, name_: String, T: int) -> void:
 			m.tape.put(near, show.view.chars); cm = 0.0
 			for c: int in live[near]: for k in 2: cm = maxf(cm, 100.0 * foot(show.view.chars[c], k).distance_to(live[near][c][k]))
 		var n0 := m.now if m.s == FbMoments.S.TOUCH else INF; show.frame(); if m.s == FbMoments.S.CHEER: _see(show, name_)
+		if m.s == FbMoments.S.NET: night = maxf(night, Fx.dark.w)
+		if m.s == FbMoments.S.CHEER and kinds[-1][0] == m.s and kinds[-1][1] > 0.2: shade = maxf(shade, Fx.dark.w)
 		if m.s == FbMoments.S.TOUCH and n0 <= m.touch_t and m.now > m.touch_t: var q := show.on_screen(show.view.ball_at); var hid := _before(show.view, show.view.ball_at, m.man); touches.append([name_, absf(q.x) < 0.95 and absf(q.y) < 0.95 and not hid, hid])
 	goals.append([name_, kinds, secs, began <= m.touch_t - 0.05 or began <= m.line_t - FbMoments.AGAIN * 1.40, ended >= m.line_t + 0.2, cm, T, sd_])
 	if why: print("     %s: %.2f s, %s" % [name_, secs, str(kinds.map(func(k: Array) -> String: return "%s %.2f" % [FbMoments.S.keys()[k[0]], k[1]]))])
