@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-27 23:49 UTC+8",
+ "updated": "2026-12-28 01:00 UTC+8",
  "phase": 7,
  "first_commit": "2026-12-22T07:13:01+08:00",
  "requirements": {
@@ -17,11 +17,11 @@
  "built_awaiting_people_or_device": 24,
  "partly_met": 22,
  "open": 1,
- "task": "alpha.49 已上線（噴漆乾淨淡走；金色只給自己隊）",
+ "task": "alpha.50 已上線（重播一定是同一場波）",
  "next": "繼續試玩和看畫面，揀下一個要改善的細節",
  "blockers": "iPhone 真機；Xcode；真人測試",
- "reported": "2026-12-27 23:49",
- "next_report": "2026-12-27 00:19",
- "build": "v1.1.0-alpha.49",
- "commit": "3a0c517"
+ "reported": "2026-12-28 01:00",
+ "next_report": "2026-12-28 01:30",
+ "build": "v1.1.0-alpha.50",
+ "commit": "eaa718b"
 }
