@@ -101,8 +101,12 @@ func _s_chars() -> void:
 		var b := _ability(AbilityButton.of(Tx.s("rate." + g), d[g], up, s.points, _train.bind(i, g)), p, Vector2(264, 54)); if i == sel: first = b; b.fresh = float(trained); trained = false
 	btn(Tx.s("chars.reset"), Vector2(x, y + 400), func() -> void: Career.reset(who); go("chars"), Vector2(180, 48)).fsize = 19
 	var ids_ := Roster.LIST.map(func(c: Dictionary) -> String: return c.id).filter(func(c: String) -> bool: return c != who); add(BondRow.with(ids_, ids_.map(func(c: String) -> int: return Career.chem(who, c))), Vector2(x + 190, y + 399)); lab(Tx.s("chars.chem"), Vector2(x + 524, y + 402), 17, Kit.MIST, null, minf(a.end.x - x - 530.0, 300.0)); y += 14
-	var open := Career.BALLS.filter(func(b: Dictionary) -> bool: return Career.stars() >= b.need); var ids := open.map(func(b: Dictionary) -> String: return b.id)
-	pick(Tx.s("chars.ball"), x, y + 464, open.map(func(b: Dictionary) -> String: return Tx.s("ball." + b.id)), maxi(ids.find(SaveGame.data.settings.ball), 0), func(i: int) -> void: SaveGame.data.settings.ball = ids[i]; main.view.ball_skin(ids[i]); SaveGame.store(), 270)
+	var balls: Array[BallButton] = []          # all five of them, not one name after the other (CR-171)
+	for i in Career.BALLS.size():
+		var id_: String = Career.BALLS[i].id; var b := BallButton.of(Career.BALLS[i], id_ == SaveGame.data.settings.ball, Career.stars(), func() -> void:
+			SaveGame.data.settings.ball = id_; main.view.ball_skin(id_); SaveGame.store(); main.sound.play("ui_ok", 0.5)
+			for q in balls: q.on = q.look.id == id_; q.queue_redraw())
+		b.custom_minimum_size = Vector2(50, 50); balls.append(b); add(b, Vector2(x + i * 54.0, y + 464)); b.size = Vector2(50, 50)
 	btn(Tx.s("arts.title"), Vector2(x + 282, y + 464), func() -> void: back_to = "chars"; go("arts"), Vector2(176, 50), "", Kit.ORANGE).fsize = 23
 	btn(Tx.s("wear.title"), Vector2(x + 466, y + 464), func() -> void: go("wear"), Vector2(168, 50), "", Kit.TEAL).fsize = 20
 	_top_of(who, false)
