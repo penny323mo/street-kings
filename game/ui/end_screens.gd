@@ -20,7 +20,7 @@ func _ending(r: Dictionary, word: String, why: String, table: Callable, best: St
 		l.modulate.a = 0.0; var tw := l.create_tween(); tw.tween_interval(0.35 + i * 0.22); tw.tween_property(l, "modulate:a", 1.0, 0.16)
 	var goal: Dictionary = r.get("goal", {}); var card := 164.0 if not goal.is_empty() else 0.0; var ph := 128.0
 	if best != "":
-		var ch := a.size.y - ph - card - 24.0; _the_best(r, Rect2(rx, a.position.y + 30, rw, ch - 20.0), foot)
+		var ch := a.size.y - ph - card - 24.0; _the_best(r, Rect2(rx, a.position.y + 30, rw, ch - 20.0), foot); _says(Quip.words(r), Rect2(rx, a.position.y + 30, rw, ch - 20.0), x + 756.0)
 		var bw := minf(Kit.width(best, 22) + 40.0, rw); var b := Control.new(); b.mouse_filter = MOUSE_FILTER_IGNORE; add(b, Vector2(rx + (rw - bw) / 2.0, a.position.y)); b.draw.connect(func() -> void: Kit.panel(b, Rect2(0, 0, bw, 34), Color(Kit.INK, 0.9)); Kit.text(b, best, Vector2(bw / 2.0, 17), 22, Kit.GOLD, null, 1, 0, Kit.INK, bw - 26.0))
 	if card > 0.0:
 		var g: Dictionary = goal.get("then", goal); var c := GoalCard.of(goal, func() -> void: main.sound.play("ui_ok", 0.6); main.to_menu(); _follow(g), Vector2(rw, card)); add(c, Vector2(rx, a.end.y - ph - card - 16.0)); c.size = Vector2(rw, card)
@@ -39,6 +39,17 @@ func _the_best(r: Dictionary, at: Rect2, foot: bool) -> void:
 	var win := Control.new(); win.clip_contents = true; win.mouse_filter = MOUSE_FILTER_IGNORE; add(win, at.position); win.size = at.size; win.add_child(char_view); char_view.size = sz; char_view.show_char(r.ids[m])
 	if them: char_view.model.dress(1); char_view.model.grey(true)
 	if r.won: _icon("camera", Tx.s("photo.take"), at.end - Vector2(104.0, 68.0), main.open_photo.bind(r), Vector2(104, 64), "", "", Kit.TEAL.darkened(0.25)).fsize = 18
+## He says something (CR-192): between the table and him when there is room, else over his head. left: where the table ends.
+func _says(say: String, at: Rect2, left: float) -> void:
+	if say == "": return
+	var gap := at.position.x + 84.0 - left - 18.0; var over := gap < 250.0; var q := Quip.of(say, at.size.x - 20.0 if over else gap); var cx := at.get_center().x; var top_y := at.position.y + _seen(1.0)
+	if over:
+		q.position = Vector2(cx - q.size.x * 0.5, maxf(at.position.y + 10.0, top_y - q.size.y - 30.0)); if top_y - q.position.y - q.size.y < 13.0: q.free(); return          # no room over his head
+		q.tip = Vector2(cx - 6.0, top_y - 7.0) - q.position
+	else: q.position = Vector2(at.position.x + 84.0 - q.size.x, maxf(at.position.y + 62.0, top_y - q.size.y - 6.0)); q.tip = Vector2(cx - 74.0, minf(top_y + 14.0, at.position.y + _seen(0.93))) - q.position
+	add(q, q.position); q.pop(0.9)
+## Where that part of his height is in his window, from its upper edge.
+func _seen(part: float) -> float: return char_view.cam.unproject_position(Vector3(0, float(Roster.by_id(char_view.id).height) * part + (0.05 if part == 1.0 else 0.0), 0)).y * char_view.size.y / float(char_view.vp.size.y)
 # ---- the photo (CR-136) ----
 var frame: PhotoFrame
 var shooting := false

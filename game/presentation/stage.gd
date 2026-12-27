@@ -81,7 +81,7 @@ static func whose(e: Dictionary, sim: RefCounted, me: bool) -> int:
 		"BASKET", "GOAL", "FIRE": return int(e.team == 1)
 		"MATCH_POINT": return int(e.team == 1 and not e.both)
 		"DUNK": return int(sim.players[e.who].team == 1)
-		"GAME_OVER": return int(e.winner == 1)
+		"GAME_OVER": return int(e.get("winner", 0) == 1)
 	return 0
 ## The people for one frame.
 func _people(dt: float) -> void:

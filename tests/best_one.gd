@@ -5,6 +5,7 @@ var bad := 0; var n := 0
 func ok(c: bool, t: String, s := "") -> void: n += 1; bad += int(not c); if not c: print("FAIL %s  %s" % [t, s])
 func _initialize() -> void: _go.call_deferred()
 func _grey(m: ShaderMaterial) -> bool: var x: Variant = m.get_shader_parameter("grey"); return x != null and float(x) > 0.5
+func _cheers(v: CharView) -> bool: return (v as WinView).game.sim.players[0].act == FbPlayer.Act.CELEBRATE if v is WinView else v.sim != null and v.sim.players[0].act == PlayerSim.Act.CELEBRATE
 func frames(k := 3) -> void: for i in k: await process_frame
 func _go() -> void:
 	SaveGame.path = "user://test_best_one.json"; SaveGame.data = SaveGame.DEFAULTS.duplicate(true); SaveGame.data.flags.tutorial = true; Versus.off = true; var main := Main.new(); root.add_child(main); await frames(6); var L := Roster.LIST.map(func(c: Dictionary) -> String: return c.id)
@@ -22,6 +23,10 @@ func _go() -> void:
 				var r: Dictionary = main.screens.ctx; r.mvp = m; main.screens.go(page, r); await frames(2); var v: CharView = main.screens.char_view; var them := m > 2; var what := "%s, %s, %s" % [page, "won" if won else "lost", L[m]]
 				ok(v != null and v.id == L[m] and v.football == foot, "it is he " + what); if v == null: continue
 				ok(_grey(v.model.body_mat) == them and _grey(v.model.face_mat) == them, "R1 colour " + what); ok((v.model.body_mat.get_shader_parameter("atlas") as Texture2D).resource_path.contains("_away") == them, "R1 clothes " + what, (v.model.body_mat.get_shader_parameter("atlas") as Texture2D).resource_path)
-				ok(v.cheer == (won != them) and (v.sim.players[0].act == PlayerSim.Act.CELEBRATE) == (won != them), "R2 mood " + what)
+				var glad := won != them; var began := -1          # what he does, in whichever body: since CR-189 the winner cheers in a WinView
+				for i in 40:
+					if _cheers(v): began = i; break
+					v._process(1.0 / 60.0)
+				ok((v is WinView) == glad and (began >= 0 and began < 30 if glad else began < 0 and not v.cheer), "R2 mood " + what, "began at %d" % began)
 			main.to_menu(); await frames()
 	print("best_one: %d checks, %d failed" % [n, bad]); quit(int(bad > 0))
