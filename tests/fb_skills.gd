@@ -33,6 +33,7 @@ func _go() -> void:
 	ok(FbArts.plain(FbRoster.by_id("lok")) == {"burst": 0, "nutmeg": 0, "chain": 0}, "the first three, without stars", str(FbArts.plain(FbRoster.by_id("lok"))))
 	for a: String in FbArts.ALL: if part.call(a): _one(a)
 	if part.call("cannon"): _stride()
+	if part.call("sweep"): _in_that_tick()
 	if part.call("same"): _same()
 	if part.call("computer"): _computer()
 	print("fb_skills: %d checks, %d failed" % [n, bad]); quit(1 if bad else 0)
@@ -143,6 +144,17 @@ func _stride() -> void:
 			if j == 18 + s: free = named and me.act == A.NONE and not me.kick.is_empty(); ahead += int(free)
 			if free and not m.shot.is_empty(): shots += 1; went += me.used.get("cannon", 0); break
 	print("cannon let go with the ball a stride ahead: %d, shots %d, went off %d" % [ahead, shots, went]); ok(ahead >= 8 and shots >= 5 and went == shots, "S2 a shot that waits for his foot keeps its name", "%d of %d" % [went, shots])
+## The man with the ball lifts his foot for a shot in the very tick in which the sweep is pressed (he comes first in the row): the button said sweep, so it is a slide and not a block.
+func _in_that_tick() -> void:
+	var gold := 0; var slides := 0; var went := 0
+	for i in 20:
+		var m := stage("sweep", true, 100 + i); var me := m.players[0]; var o := m.players[1]
+		for j in 120:
+			hold("sweep", m, j, -1, i); var now_: bool = FbArts.now(m, me).get("pass", "") == "sweep" and m.owner == o.id
+			if now_: its[0].slide = true; o.charge = 0.02
+			m.step(its)
+			if now_: gold += 1; slides += int(me.act == A.SLIDE); went += int(me.act == A.SLIDE and me.used.get("sweep", 0) == 1 and FbArts.doing(me, "sweep")); break
+	print("sweep pressed in the tick in which he begins his shot: %d, slides %d, went off %d" % [gold, slides, went]); ok(gold >= 10 and went == gold, "S2 the sweep stays a sweep when he begins his shot in that tick", "%d of %d" % [went, gold])
 func _short(d: Dictionary) -> String:
 	var o := PackedStringArray()
 	for k: String in d: if not k in ["art", "named", "said", "late"] and float(d[k]) > 0.005: o.append("%s %s" % [k, str(d[k]) if d[k] is int else "%.2f" % d[k]])
