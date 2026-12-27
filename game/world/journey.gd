@@ -23,7 +23,8 @@ const TALES := {
 	"lamp": [["guia", "hoi"], ["guia", "look"], ["guia", "hoi"]], "wash": [["guia", "choi"], ["guia", "look"], ["guia", "choi"]], "knows": [["guia", "mei"], ["guia", "hoi"], ["guia", "mei"]],
 	"lake": [["saivan", "ching"], ["saivan", "look"], ["saivan", "ching"]], "late": [["saivan", "tak"], ["saivan", "ching"], ["saivan", "tak"]],
 	"greet": [["kuniam", "yung"], ["kuniam", "look"], ["kuniam", "yung"]], "wind": [["kuniam", "kit"], ["kuniam", "look"], ["kuniam", "kit"]],
-	"slide": [["taipa", "ming"], ["taipa", "look"], ["taipa", "ming"]], "book": [["taipa", "lam"], ["southshore", "kin"], ["taipa", "lam"]], "grass": [["southshore", "sum"], ["southshore", "look"], ["southshore", "sum"]]}
+	"slide": [["taipa", "ming"], ["taipa", "look"], ["taipa", "ming"]], "book": [["taipa", "lam"], ["southshore", "kin"], ["taipa", "lam"]], "grass": [["southshore", "sum"], ["southshore", "look"], ["southshore", "sum"]],
+	"wave": [["coloane", "fong"], ["coloane", "look"], ["coloane", "fong"]], "tide": [["coloane", "wai"], ["coloane", "look"], ["coloane", "wai"]]}
 const TALE := 4
 static var _all: Array[Dictionary] = []
 ## Every story there is: a tale that has begun comes before what somebody has to say of himself.

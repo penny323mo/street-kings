@@ -2,18 +2,19 @@
 Reads the tables of game/assets/world/grounds.json, writes ground_<place>.stg, bus.stg and one picture ground_signs.jpg. Usage: world_ground.py [place ...]"""
 import json, os, sys, numpy as np
 from PIL import Image
-import env as E, world_arcade as Arcade, world_art as A, world_corner as Corner, world_hill as Hill, world_slide as SL, world_square as Q, world_street as W
+import env as E, world_arcade as Arcade, world_art as A, world_corner as Corner, world_hill as Hill, world_slide as SL, world_square as Q, world_street as W, world_village as V_
 from world_lib import Mesh, write, OUT
 from world_bus import bus, display, number
 from tapseac import PLASTER
-MATCH = {'saivan': ('saivan', 'env/harbor'), 'guia': ('guia', 'env/rooftop'), 'areia': ('fb_areia', 'fb/areia'), 'southshore': ('fb_southshore', 'fb/southshore'), 'taipa': ('fb_taipa', 'fb/taipa'), 'kuniam': ('kuniam', 'env/kuniam')}          # generator and file of the place as the match has it
+MATCH = {'saivan': ('saivan', 'env/harbor'), 'guia': ('guia', 'env/rooftop'), 'areia': ('fb_areia', 'fb/areia'), 'southshore': ('fb_southshore', 'fb/southshore'), 'taipa': ('fb_taipa', 'fb/taipa'), 'kuniam': ('kuniam', 'env/kuniam'), 'coloane': ('coloane', 'env/coloane')}          # generator and file of the place as the match has it
 h = E.hexc; L = np.pi / 2; LINE = ['tapseac', 'guia', 'sankio', 'areia', 'patos', 'lammau', 'kuniam', 'southshore', 'saivan', 'taipa', 'coloane', 'hacsa']          # as in places.gd
 def lights():                                                             # the light of every place as its own generator has it; the haze is drawn by the shaders there
     import fb_areia, fb_southshore, fb_taipa, fb_common as C
     calm = lambda b: {**C.light(b), 'haze_k': 0.}
     return {'saivan': dict(sun=E.SUN, light=np.array([.90, .91, .98]), shade=np.array([.32, .37, .55]), haze=h('#1d4468'), haze_d=110, haze_k=0.), 'areia': calm(fb_areia.BASE), 'southshore': calm({**fb_southshore.BASE, **{k: v * .5 + fb_southshore.BASE[k] * .5 for k, v in fb_southshore.DUSK.items()}}), 'taipa': calm(fb_taipa.BASE),
             'kuniam': dict(sun=E.SUN, light=np.array([1.08, 1.04, .96]), shade=np.array([.58, .67, .82]), haze=h('#cfe2ee'), haze_d=110, haze_k=0.),
-            'guia': dict(sun=E.SUN, light=np.array([1.08, 1.04, .96]), shade=np.array([.58, .63, .78]), haze=h('#c9e0ea'), haze_d=110, haze_k=0.)}
+            'guia': dict(sun=E.SUN, light=np.array([1.08, 1.04, .96]), shade=np.array([.58, .63, .78]), haze=h('#c9e0ea'), haze_d=110, haze_k=0.),
+            'coloane': dict(sun=E.SUN, light=np.array([1.16, 1.03, .81]), shade=np.array([.56, .59, .72]), haze=h('#aab4c2'), haze_d=120, haze_k=0.)}
 class Atlas:
     """Pictures side by side, 1024 x 512."""
     def __init__(s): s.im = Image.new('RGB', (1024, 512), '#f4efdf'); s.x = s.y = s.h = 0
@@ -30,8 +31,8 @@ def times():                                                              # a sm
     q = 3; im = Image.new('RGB', (90 * q, 112 * q), '#f4efdf'); d = ImageDraw.Draw(im); d.rectangle([0, 0, 90 * q, 22 * q], fill='#1f5140'); d.text((45 * q, 11 * q), '街場線 33', font=A.font(13 * q, 800), fill='#f4efdf', anchor='mm')
     for i in range(7): d.text((10 * q, (33 + i * 11) * q), '%02d' % (6 + i * 3 % 24), font=A.font(9 * q, 800), fill='#d8503c', anchor='lm'); d.text((30 * q, (33 + i * 11) * q), '00  15  30  45', font=A.font(8 * q, 600), fill='#2b3244', anchor='lm')
     return im.resize((90, 112), Image.LANCZOS)
-def asphalt(m, x0, z0, x1, z1, park=0.):                                  # a road along x with a kerb at both sides and a broken line; laid out in fields so that the air can run over it. park: m for cars that stand, beyond a thin line on the far side
-    c, k = h('#5a5c62'), h('#c8c0ae'); X = np.linspace(x0, x1, int((x1 - x0) / 6) + 1)
+def asphalt(m, x0, z0, x1, z1, park=0., col='#5a5c62'):                                  # a road along x with a kerb at both sides and a broken line; laid out in fields so that the air can run over it. park: m for cars that stand, beyond a thin line on the far side
+    c, k = h(col), h('#c8c0ae'); X = np.linspace(x0, x1, int((x1 - x0) / 6) + 1)
     mid = (z0 + z1) / 2; line = z1; z1 += park
     for a, b in zip(X, X[1:]):
         if park: m.quad((a, .010, line + .05), (b, .010, line + .05), (b, .010, line - .05), (a, .010, line - .05), h('#dcd9cc'))
@@ -138,11 +139,11 @@ def houses(m, L_, th):                                                     # tow
     for i, (x, z, yaw, w, hh) in enumerate(L_): K = F.Kit(th, 60 + i); K.put(F.tower, x, z, yaw, far=True, w=w, hh=hh, col=['#e6dccb', '#d9cbb8', '#cfc6c0'][i % 3], stripe=['#d98f78', '#c9826c', '#9fb3a8'][i % 3], r=K.r); s = K.m['solid'].pack(); m.tri(s['v'], s['n'], s['i'].reshape(-1, 3), s['c'], s['uv'], lit=False)
 def build(only=()):
     T = json.load(open(OUT + 'grounds.json', encoding='utf8')); TH = lights(); at = Atlas(); G = {'bus': at.pic(flag()), 'dusk': at.pic(A.poster('dusk').resize((160, 200), Image.LANCZOS)), 'cat': at.pic(times()), 'line': at.pic(display()), 'plate': at.pic(number())}
-    G['route'] = at.pic(A.route(here=-1).resize((340, 222), Image.LANCZOS)); G |= {k: at.pic(A.route(here=i).crop(HERE(i)).resize((90, 69), Image.LANCZOS)) for k, i in (('here_up', 3), ('here_down', 8))}          # one map for all; the mark lies over it
+    G['route'] = at.pic(A.route(here=-1).resize((340, 222), Image.LANCZOS)); G |= {k: at.pic(A.route(here=i).crop(HERE(i)).resize((90, 69), Image.LANCZOS)) for k, i in (('here_up', 3), ('here_down', 8))}; G['ways'] = V_.boards(at)          # one map for all; the mark lies over it
     at.im.save(OUT + 'ground_signs.jpg', quality=74, optimize=True); print('ground_signs', os.path.getsize(OUT + 'ground_signs.jpg') // 1024, 'KB', at.y + at.h, 'rows')
     for p, th in TH.items():
         if only and p not in only: continue
-        m, S, F, B, X = (Mesh(th) for _ in range(5)); g = G; own = any(q[0] in Arcade.MAKE for q in T[p]['make']); shops = Arcade.pictures(OUT + f'ground_{p}_shops.jpg') if own else {}; more, far = {}, {}
+        m, S, F, B, X = (Mesh(th) for _ in range(5)); g = G; own = any(q[0] in Arcade.MAKE for q in T[p]['make']); shops = Arcade.pictures(OUT + f'ground_{p}_shops.jpg') if own else {}; more, far, many = {}, {}, {}
         for i, q in enumerate(T[p]['make']):
             if q[0] == 'road': asphalt(m, *q[1:])
             elif q[0] in ('rail', 'plant', 'tree', 'young', 'kerb', 'skirt', 'streets', 'ring', 'kite'): continue                 # one piece for all grounds, set down by the game (GroundScene), or made by it (FarSide)
@@ -150,6 +151,7 @@ def build(only=()):
             elif q[0] == 'pave': pave(m, *q[1:])
             elif q[0] == 'poster': poster(S, g['dusk'], *q[1:])
             elif q[0] == 'plate': poster(S, g['bus'], *q[1:], 1.02)
+            elif q[0] == 'finger': V_.finger(m, S, G['ways'], *q[1:])
             elif q[0] == 'stop': stop(m, S, F, g, *q[1:], LINE.index(p))
             elif q[0] == 'wood': wood(m, *q[1:], i + 3)
             elif q[0] == 'land': land(m, *q[1:])
@@ -158,11 +160,16 @@ def build(only=()):
             elif q[0] in Q.MAKE: Q.MAKE[q[0]](m, *q[1:])
             elif q[0] in Arcade.MAKE: Arcade.MAKE[q[0]](X if q[0] in Arcade.ACROSS else m, B, shops, *q[1:])
             elif q[0] in Corner.MAKE: Corner.MAKE[q[0]](m, *q[1:])
+            elif q[0] in V_.MAKE: V_.MAKE[q[0]](m, *q[1:])
+            elif q[0] == 'pots': V_.pots(many, *q[1:])
+            elif q[0] == 'lantern': V_.lamps(many, q[1])
+            elif q[0] == 'lane': Y = Mesh(th); V_.lane(Y, q[1]); far['solid_across9'] = Y.pack()          # its own set of triangles: with his back to it none of it is drawn
             elif q[0] == 'hill': Y = Mesh(th); more['set'] = Hill.rows(Hill.hill(Y)); far = {'solid_across0': Y.pack(), **Hill.pieces(th, Mesh)}
             else: raise ValueError(q[0])
         if 'slide' in T[p]: SL.build(m, T[p]['slide'])
         P = {k: q.pack() for k, q in (('solid', m), ('signs', S), ('signs_own', B), ('fence', F)) if q.v}
         if X.v: P |= Arcade.stretches(X.pack())
+        if many: more['set'] = {**more.get('set', {}), **many}; far |= V_.pieces(many, th, Mesh)
         P |= far
         if 'clear' in T[p]: more['cut'] = clearing(p, T[p])
         old = unseen(p, T[p]); P['solid'] = join(P.get('solid'), SL.clear(old, T[p]['slide']) if 'slide' in T[p] else old)

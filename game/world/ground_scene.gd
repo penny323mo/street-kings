@@ -20,7 +20,7 @@ func build(s: Stage, place: String) -> StreetScene:
 	if FileAccess.file_exists(f):
 		var m := Stage._mesh(f); for k: String in ["solid", "live", "signs", "fence"]: if m.has(k): _add(m[k], {"solid": walls, "live": s.live_mat, "signs": sg, "fence": fe}[k])
 		for k: String in m: if k.begins_with("solid_across"): _add(m[k], walls)          # what stands beyond the road, in stretches: with his back to it none of it is drawn
-		_make_way(s, b, m.head.get("cut", {})); for k: String in m.head.get("set", {}): _many(k, m["solid_one_" + k.get_slice("@", 0)], m.head.set[k], walls)
+		_make_way(s, b, m.head.get("cut", {}), fe); for k: String in m.head.get("set", {}): _many(k, m["solid_one_" + k.get_slice("@", 0)], m.head.set[k], walls)
 		if m.has("signs_own"): var own := sg.duplicate() as StandardMaterial3D; own.albedo_texture = load(DIR + "ground_%s_shops.jpg" % place); _add(m.signs_own, own)          # the shops of this place (tools/pipeline/world_arcade.py)
 		if P.has("line"): line = P.line
 		if P.has("pass"): passers = Passers.put(self, P["pass"], m); if P.has("ride"): passers.drive(self, P.lane, P.ride)
@@ -36,9 +36,9 @@ func build(s: Stage, place: String) -> StreetScene:
 	if s is FbStage and P.has("cage"): GateCage.put_into(s, int(P.gate)); toy = CageBall.make(P.cage); if toy != null: add_child(toy)
 	return self
 ## What the walk has anew is taken out of the place of the match (tools/pipeline/world_ground.py, clearing): it has looked up the runs of triangles, nobody goes through them here.
-func _make_way(s: Stage, fourth: MeshInstance3D, cut: Dictionary) -> void:
+func _make_way(s: Stage, fourth: MeshInstance3D, cut: Dictionary, wire: Material) -> void:
 	for k: String in cut:
-		var n := fourth; if k == "solid": for c in s.get_children(): if c is MeshInstance3D and c != s.back and c.material_override == fourth.material_override: n = c; break
+		var n := fourth; if k in ["solid", "fence"]: for c in s.get_children(): if c is MeshInstance3D and c != s.back and c.material_override == (fourth.material_override if k == "solid" else wire): n = c; break
 		var a := n.mesh.surface_get_arrays(0); var ix: PackedInt32Array = a[Mesh.ARRAY_INDEX]; if ix.size() != int(cut[k][0]): continue          # another file: tests/world_grounds.gd says so
 		var keep := PackedInt32Array(); var at := 0
 		for r: Array in cut[k].slice(1): keep.append_array(ix.slice(at, int(r[0]) * 3)); at = int(r[1]) * 3
