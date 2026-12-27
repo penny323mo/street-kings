@@ -27,7 +27,7 @@ func setup(c: Dictionary, snd: Sound) -> void:
 	add_child(run); run.start(c.home.map(FbCareer.rated), c.away.map(Roster.by_id), lv, int(c.get("seed", randi())), o)
 	stage.build(c.get("pitch", "areia")); add_child(stage); stage.party = S.fx; add_child(view); view.parties = not c.get("kind", "") in ["demo", "drill"]; view.setup(run); _cheers(); view.shake_scale = S.shake; view.fx.on = S.fx; view.moments.heard = _hear
 	var layer := CanvasLayer.new(); layer.layer = 0; add_child(layer); layer.add_child(hud); layer.add_child(touch); add_child(input)
-	hud.bind(run, view); hud.names = [FbText.s("us"), FbText.s("them")]; hud.target = int(c.get("target", 5)); hud.pause_pressed.connect(func() -> void: pause_pressed.emit())
+	hud.touch = touch; hud.bind(run, view); hud.names = [FbText.s("us"), FbText.s("them")]; hud.target = int(c.get("target", 5)); hud.pause_pressed.connect(func() -> void: pause_pressed.emit())
 	for p in run.sim.players: Faces.of(p.data.id, p.team == 1)          # taken before the kick-off, not when somebody scores (CR-130)
 	touch.size_k = S.touch_size; touch.alpha = S.touch_alpha; touch.flip = S.flip; hud.fps_on = S.fps; touch.visible = DisplayServer.is_touchscreen_available() or OS.has_feature("mobile")
 	input.touch = touch; input.sim = run.sim; input.me = maxi(run.human, 0); run.human_input = input.fill; run.happened.connect(_on)
@@ -46,7 +46,7 @@ func setup(c: Dictionary, snd: Sound) -> void:
 
 func _on(e: Dictionary) -> void:
 	stage.event(e); _hear(e); if tips != null: tips.heard(e, run.human)
-	if e.type == "GAME_OVER": over_t = 0.0
+	if e.type == "GAME_OVER": over_t = 0.0; if not demo and cfg.get("kind", "") != "drill" and sound != null: sound.ending(run.sim.winner == 0, 0.9 if run.sim.over_reason != "goals" and run.sim.over_reason != "golden" else 0.5)
 	if e.type == "GOAL": slow = 0.55
 ## A tap, a key or a button ends the replay; it is not a kick as well. This node is the last one, so it hears of it before the buttons do. Pause works all the time.
 class Skip extends Node:
@@ -66,17 +66,18 @@ func _process(dt: float) -> void:
 		bare = not bare; hud.bare = bare; if view.party: hud.pops.clear()          # with the cut "time" has been said
 		touch.modulate.a = 0.0 if bare else 1.0; input.q.clear()          # a thumb that rests on the stick stays there
 	view.thumb = 0.0 if not touch.visible else (-1.0 if touch.flip else 1.0)
-	view.cam.strip = Vector2(hud.lesson.position.x, hud.lesson.end.x) / maxf(hud.size.x, 1.0) * 2.0 - Vector2.ONE if tips != null and not tips.now.is_empty() and hud.lesson.size.x > 0.0 else Vector2.ZERO
+	view.cam.strip = Vector2(hud.lesson.position.x, hud.lesson.end.x) / maxf(hud.size.x, 1.0) * 2.0 - Vector2.ONE if hud.lesson.size.x > 0.0 and (not hud.said.is_empty() or tips != null and not tips.now.is_empty()) else Vector2.ZERO
 	if run.human >= 0:
 		var p := run.sim.players[run.human]; _bar(p.energy); touch.energy = p.energy / 100.0; touch.ult_left = 1.0 if p.ult > 0 else 0.0; touch.charge = p.charge; touch.see(view.cam, view.chars, view.ball_at, dt)
-	if tips != null: _teach(dt)
+	input.passes = run.ai.only_passes; if tips != null: _teach(dt)
+	if sound != null and not demo: sound.tense = run.sim.golden or run.sim.clock < 20.0 and absi(run.sim.score[0] - run.sim.score[1]) <= 1 or run.sim.score.max() == run.sim.target - 1
 	if slow > 0.0: slow -= dt / maxf(Engine.time_scale, 0.05); Engine.time_scale = 0.35 if slow > 0.0 else 1.0
 	if drill != null and drill.over and over_t < 0.0 and hud.visible: over_t = 3.2
 	if over_t >= 0.0: over_t += dt; if over_t > 4.0: over_t = -1.0; hud.visible = false; touch.visible = false; over.emit({} if demo else result())
 func _exit_tree() -> void: Engine.time_scale = 1.0
 func _teach(dt: float) -> void:
 	var s := run.sim; var p := s.players[run.human]; var role := FbInput.role(s, p.id); hud.device = "touch" if touch.visible else input.device;
-	tips.step(dt / maxf(Engine.time_scale, 0.05), role, FbInput.best(s, p.id), s.live() and not bare)
+	tips.step(dt / maxf(Engine.time_scale, 0.05), role, FbInput.best(s, p.id, input.passes), s.live() and not bare and hud.said.is_empty() and FbNow.mine(s, p, input.passes) == "" and FbNow.foe(s, p) == null)          # while a signature move runs that is what is said (CR-127)
 
 ## My side cheers as I have chosen for them, the others as they always do (CR-131).
 func _cheers() -> void:

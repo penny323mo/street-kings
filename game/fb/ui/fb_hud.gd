@@ -5,6 +5,8 @@ signal pause_pressed
 var run: FbRunner
 var view: FbView
 var pops: Array = []                         # {t, d, text, sub, col, big}
+var tags: Array = []                         # {t, d, text, sub, col, who}: a word about what a man did, beside that man
+var touch: FbTouch = null                    # its buttons are kept clear of them
 var bump := [0.0, 0.0]
 var names := ["", ""]
 var tip := ""
@@ -12,6 +14,9 @@ var tip_t := 0.0
 var tips: FbTips = null                     # CR-097
 var device := "touch"
 var lesson := Rect2()                       # where it was drawn last, for tests
+var strip := Rect2()                        # the same of the long line at the start
+var said := {}                              # what is said about a signature move that runs (CR-127): {k: key, who, t: s it still stays}
+const STAY := 0.35                           # s: a pass from man to man does not take it away and bring it back
 var target := 5
 var fps_on := false
 var show_power := true
@@ -27,27 +32,34 @@ var bare := false:                         # a goal is shown again: only the sco
 var banner := Rect2()                       # where it was drawn last, for tests
 func pop(text: String, sub := "", col := Kit.MIST, big := false, dur := 1.3) -> void:
 	pops.append({"t": 0.0, "d": dur, "text": text, "sub": sub, "col": col, "big": big}); if pops.size() > 3: pops.pop_front()
+## A word about a man (CR-086, 11). The tackle and then the first touch: one theft, one word; and one word over one head, the newest.
+func tag(text: String, col: Color, who: int, dur := 0.9) -> void:
+	for p: Dictionary in tags: if p.who == who and p.text == text: p.t = minf(p.t, 0.125); p.d = dur; return
+	tags = tags.filter(func(p: Dictionary) -> bool: return p.who != who); tags.append({"t": 0.0, "d": dur, "text": text, "sub": _who(who), "col": col, "who": who}); if tags.size() > 3: tags.pop_front()
 func _who(i: int) -> String: return Roster.title(run.sim.players[i].data.id) if i >= 0 else ""
 func _on(e: Dictionary) -> void:
 	var id: int = e.get("id", -1); var col: Color = Kit.TEAM[run.sim.players[id].team] if id >= 0 else Kit.GOLD
 	match e.type as String:
 		"GOAL":
-			bump[e.team] = 1.0; var own: bool = e.get("own", false); var a: int = e.get("assist", -1); pops.clear()          # nothing else matters now
+			bump[e.team] = 1.0; var own: bool = e.get("own", false); var a: int = e.get("assist", -1); pops.clear(); tags.clear()          # nothing else matters now
 			pop(FbText.s("goal.own" if own else "goal"), FbText.s("assist", [_who(id), _who(a)]) if a >= 0 and not own else _who(id), Kit.TEAM[e.team], true, 2.8); pops[-1]["goal"] = true; pops[-1]["id"] = id
 		"KICKOFF": pop(FbText.s("kickoff"), "", Kit.GOLD, false, 0.9)
-		"NUTMEG": pop(FbText.s("nutmeg"), _who(id), Kit.GOLD)
+		"NUTMEG": tag(FbText.s("nutmeg"), Kit.GOLD, id, 1.3)
 		"POST": pop(FbText.s("post"), "", Kit.ORANGE)
 		"BAR": pop(FbText.s("bar"), "", Kit.ORANGE)
-		"BLOCK": pop(FbText.s("block"), _who(id), col, false, 0.9)
-		"STEAL": if run.human in [id, e.get("from", -1)]: pop(FbText.s("steal"), _who(id), col, false, 0.9)
-		"INTERCEPT": if id == run.human: pop(FbText.s("cut"), _who(id), col, false, 0.9)
-		"BEAT": if id == run.human: pop(FbText.s("beat"), _who(id), col, false, 0.9)
-		"FOUL": pop(FbText.s("foul"), _who(id), Kit.RED)
+		"BLOCK": tag(FbText.s("block"), col, id)
+		"STEAL": if run.human in [id, e.get("from", -1)]: tag(FbText.s("steal"), col, id)
+		"INTERCEPT": if id == run.human: tag(FbText.s("cut"), col, id)
+		"BEAT": if id == run.human: tag(FbText.s("beat"), col, id)
+		"FOUL": tag(FbText.s("foul"), Kit.RED, id, 1.3)
 		"NO_GOAL": pop(FbText.s("nogoal"), "", Kit.RED)
 		"GOLDEN": pop(FbText.s("golden"), "", Kit.GOLD, true, 2.0)
 		"TIME_UP": pop(FbText.s("time"), "", Kit.MIST)
 func _process(dt: float) -> void:
 	tip_t += dt; for p: Dictionary in pops: p.t += dt
+	for p: Dictionary in tags: p.t += dt
+	if not said.is_empty(): said.t -= dt
+	tags = tags.filter(func(p: Dictionary) -> bool: return p.t < p.d and not bare)          # when a goal is shown again he stands somewhere else
 	pops = pops.filter(func(p: Dictionary) -> bool: return p.t < p.d); for i in 2: bump[i] = maxf(0.0, bump[i] - dt * 2.0)
 	queue_redraw()
 func pause_rect() -> Rect2: var s := Kit.safe(self); return Rect2(s.position, Vector2(52, 44))
@@ -57,19 +69,31 @@ func _input(e: InputEvent) -> void:
 func _draw() -> void:
 	if run == null: return
 	Kit.hold(); _score(); if not bare: _power(); _lost()
-	Kit.flush(self); Kit.hold(); _pops(); Kit.flush(self)
+	Kit.flush(self); Kit.hold(); _tags(); _pops(); Kit.flush(self)
 	if bare: return
 	var s := Kit.safe(self); var r := pause_rect(); Kit.panel(self, r, Color(Kit.INK, 0.75)); for k in 2: Ink.box(self, Rect2(r.get_center() + Vector2(-9 + k * 11, -9), Vector2(6, 18)), Kit.MIST)
-	if fps_on: Hud.speed(self, s.position + Vector2(64, 22 if tips == null or tips.now.is_empty() else 74))          # the work in a picture too: what a player reads out there says where a slow picture comes from
+	if fps_on: Hud.speed(self, s.position + Vector2(64, 22 if said.is_empty() and (tips == null or tips.now.is_empty()) else 74))          # the work in a picture too: what a player reads out there says where a slow picture comes from
+	strip = Rect2(); var now := _now(s)
 	if tip != "" and tip_t < 7.0:
-		var a := clampf(tip_t * 4.0, 0.0, 1.0) * clampf((7.0 - tip_t) * 2.0, 0.0, 1.0); var w := minf(Kit.width(tip, 20) + 60.0, s.size.x); var b := Rect2(size.x / 2 - w / 2, s.position.y + (62 if drill == null else 96), w, 42)
+		var a := clampf(tip_t * 4.0, 0.0, 1.0) * clampf((7.0 - tip_t) * 2.0, 0.0, 1.0); var w := minf(Kit.width(tip, 20) + 60.0, s.size.x); var b := Rect2(size.x / 2 - w / 2, s.position.y + (62 if drill == null else 96), w, 42); strip = b
 		Kit.panel(self, b, Color(Kit.INK, 0.86 * a), 0.18); Kit.panel(self, Rect2(b.position, Vector2(12, 42)), Color(Kit.GOLD, a), 0.18); Kit.text(self, tip, b.get_center() + Vector2(4, 0), 20, Color(Kit.MIST, a), null, 1, 0, Kit.INK, w - 44.0)
-	elif tips != null and not tips.now.is_empty(): _lesson(s)
-	else: lesson = Rect2()
+	elif not now and tips != null and not tips.now.is_empty(): _lesson(s)
+	elif not now: lesson = Rect2()
 ## One thing to try, with the picture of its button. Done: it says so and goes. Beside the scoreboard and no lower (CR-109): the camera keeps the men below that line.
 func _lesson(s: Rect2) -> void:
-	var say := FbTips.words(tips.now.id, device); var from := pause_rect().end.x + 8.0; var room := size.x / 2 - 268.0 - 4.0 - from; var ls := Tips.lines(say, room - 104.0)
-	lesson = Rect2(from, s.position.y + 1.0, minf(room, Tips.wide(say) if ls.size() == 1 else ls.reduce(func(a: float, l: String) -> float: return maxf(a, Kit.width(l, 17)), 0.0) + 104.0), 48); tips.plate(self, lesson, say, true)
+	var say := FbTips.words(tips.now.id, device); lesson = _place(s, say); tips.plate(self, lesson, say, true)
+func _place(s: Rect2, say: String) -> Rect2:
+	var from := pause_rect().end.x + 8.0; var room := size.x / 2 - 268.0 - 4.0 - from; var ls := Tips.lines(say, room - 104.0)
+	return Rect2(from, s.position.y + 1.0, minf(room, Tips.wide(say) if ls.size() == 1 else ls.reduce(func(a: float, l: String) -> float: return maxf(a, Kit.width(l, 17)), 0.0) + 104.0), 48)
+## A signature move runs: what to do with it, or how one defends against it (CR-127). In the place of the lessons, and every time.
+func _now(s: Rect2) -> bool:
+	if run.human < 0: return false
+	var m := run.sim; var me := m.players[run.human]; var k := FbNow.mine(m, me, run.ai.only_passes); var o: FbPlayer = me if k != "" else FbNow.foe(m, me)
+	if o != null: said = {"k": k if k != "" else o.data.fb.ult, "who": o, "t": STAY}
+	elif not said.is_empty() and (said.t <= 0.0 or said.who.ult <= 0 or not m.live() or said.who.team != me.team and m.passing.is_empty() and FbInput.role(m, me.id) != "def"): said = {}          # the last: he has lost the ball, the button of the line is not on the glass any more
+	if said.is_empty(): return false
+	o = said.who; var them := o.team != me.team; var say := FbNow.against(said.k, Roster.title(o.data.id), device) if them else FbNow.words(said.k, device)
+	lesson = _place(s, say); FbNow.plate(self, lesson, say, said.k, o, them); return true
 ## The panel of an exercise: its name, what one has, the time of this try, and a mark for each try.
 func _exercise() -> void:
 	var c := size.x / 2; var y := Kit.safe(self).position.y; var n: int = drill.k.tries; var t := ceili(maxf(drill.left, 0.0) / 60.0); var rush := t <= 3
@@ -105,6 +129,51 @@ func _lost() -> void:
 	var c := size * 0.5; var d := (at - c).normalized() if q.get("front", true) else (c - at).normalized(); if d == Vector2.ZERO: d = Vector2.DOWN
 	var k := minf(box.size.x * 0.5 / maxf(absf(d.x), 0.001), box.size.y * 0.5 / maxf(absf(d.y), 0.001)); var p := box.get_center() + d * k; var n := d.orthogonal()
 	Ink.disc(self, p - d * 6.0, 23.0, Color(Kit.INK, 0.8)); Ink.tri(self, p + d * 15.0, p - d * 12.0 + n * 14.0, p - d * 12.0 - n * 14.0, Kit.GOLD)
+func _tags() -> void:
+	if tags.is_empty() or bare or view == null: return
+	var full := _full()
+	for p: Dictionary in tags:
+		var a := clampf(p.t * 9.0, 0.0, 1.0) * clampf((p.d - p.t) * 5.0, 0.0, 1.0); var z := int(30 * (1.0 + 0.35 * maxf(0.0, 1.0 - p.t * 8.0))); var w := Kit.width(p.text, z) + z * 1.5; var sw := Kit.width(p.sub, 22) + 44.0; var h := z * 1.28
+		var b := Vector2(maxf(Kit.width(p.text, 30) + 45.0, sw), 74.0); var c := _beside(p, b, full); full.append([Rect2(c - b / 2, b), 5.0]); c.y -= 18.0; if p.has("hop"): a *= clampf((p.t - p.hop) * 12.0 + 0.2, 0.0, 1.0)
+		Kit.panel(self, Rect2(c.x - w / 2, c.y - h / 2, w, h), Color(Kit.INK, 0.94 * a), 0.3); Kit.panel(self, Rect2(c.x - w / 2, c.y + h / 2 - 5, w * 0.96, 5), Color(p.col, a), 0.3); Kit.text(self, p.text, c, z, Color(Color.WHITE, a), null, 1, 0, Color(Kit.INK, a))
+		var r := Rect2(c.x - sw / 2, c.y + 22.0, sw, 33); Kit.panel(self, r, Color(Kit.INK, 0.88 * a), 0.3); Kit.text(self, p.sub, r.get_center(), 22, Color(Kit.MIST, a))
+## A man on the screen, 0.6 m wide; up: how much more is his, over his head.
+func _body(i: int, up := 0.0) -> Rect2:
+	var h := view.chars[i].height; var a: Vector2 = view.screen_of(i).at; var b: Vector2 = view.screen_of(i, h).at; var k := absf(a.y - b.y) / h; return Rect2(minf(a.x, b.x) - 0.3 * k, minf(a.y, b.y) - up * k, absf(a.x - b.x) + 0.6 * k, absf(a.y - b.y) + up * k)
+## What a word beside a man must not cover, and how much that matters.
+func _full() -> Array:
+	var c := size.x / 2; var o := [[Rect2(c - 272, 0, 544, Kit.safe(self).position.y + (54 if drill == null else 90)), 6.0], [pause_rect(), 6.0], [lesson, 6.0], [strip, 6.0]]
+	for i in view.chars.size(): o.append([_body(i), 4.0])
+	var b: Vector2 = view.screen_of(-1).at; o.append([Rect2(b, Vector2.ZERO).grow(12.0), 5.0])
+	if run.human >= 0 and run.sim.players[run.human].charge > 0.0: var q: Vector2 = view.screen_of(run.human, run.sim.players[run.human].height + 0.55).at; o.append([Rect2(q.x - 49, q.y - 9, 98, 18), 5.0])
+	if touch != null and touch.visible: var s := touch.spots(); for k: String in s: if touch.label(k) != "": o.append([Rect2(s[k][0], Vector2.ZERO).grow(s[k][1] * 0.95), 6.0])
+	return o
+const SOON := 0.35                           # s: so far ahead it looks who will run through it, a word that changes its place is hard to read
+## The middle of the plate: over his head, a little higher or to a side of it, beside him, or under his feet. It keeps its place while that is good enough and glides along the same side of him; to another side it goes at once and comes up there again: on the way it would cross him.
+func _beside(p: Dictionary, b: Vector2, full: Array) -> Vector2:
+	var i: int = p.who; var up := 0.08; if i == run.human or i == view.receiver(): up = maxf(up, view.anims[i].gp[4].y + 0.66 - view.chars[i].position.y - view.chars[i].height)          # the arrow over him
+	var me := _body(i); var m := _body(i, up); var room := Kit.safe(self); room = room.grow_individual(-b.x / 2, -b.y / 2, -b.x / 2, -b.y / 2); var x := m.get_center().x; var top := m.position.y - b.y / 2 - 3.0; var best := Vector2.ZERO; var least := INF; var at := 0; var soon := _soon(i)
+	var l := [Vector2(x, top), Vector2(x + b.x * 0.2, top), Vector2(x - b.x * 0.2, top), Vector2(x + b.x * 0.4, top), Vector2(x - b.x * 0.4, top)]; for y: float in [me.position.y + b.y * 0.1, me.position.y + b.y * 0.5, me.end.y - b.y * 0.5]: l.append(Vector2(me.end.x + b.x / 2 + 7.0, y)); l.append(Vector2(me.position.x - b.x / 2 - 7.0, y))
+	l.append(Vector2(x, me.end.y + b.y / 2 + 14.0))
+	for n in l.size():
+		var q: Vector2 = (l[n] as Vector2).clamp(room.position, room.end); var r := Rect2(q - b / 2, b); var cost := n * 0.03 - (0.35 if n == int(p.get("n", -1)) else 0.0) + q.distance_to(me.get_center()) / 400.0
+		for f: Array in full: var o := r.grow(3.0).intersection(f[0]); if o.has_area(): cost += f[1] * (0.12 + o.get_area() / (b.x * b.y))
+		for f: Rect2 in soon: var o := r.intersection(f); if o.has_area(): cost += 1.2 * o.get_area() / (b.x * b.y) + 0.05
+		if cost < least: least = cost; best = q; at = n
+	var side := func(k: int) -> int: return 0 if k < 5 else 3 if k == 11 else 1 + k % 2
+	var to := best - me.get_center(); var was: int = p.get("n", -1); p["n"] = at
+	if was >= 0 and side.call(was) != side.call(at): p["hop"] = p.t
+	if was < 0 or side.call(was) != side.call(at): p["off"] = to
+	else: p["off"] = (p.off as Vector2).lerp(to, 1.0 - exp(-14.0 * get_process_delta_time()))
+	return me.get_center() + p.off
+## Where the others will be beside him soon, as he will be then.
+func _soon(who: int) -> Array[Rect2]:
+	var out: Array[Rect2] = []; var v := run.sim.players[who].vel
+	for i in view.chars.size():
+		if i == who: continue
+		var d := (run.sim.players[i].vel - v) * SOON; var a: Vector2 = view.screen_of(i).at; var to := view.chars[i].position + Vector3(d.x, 0, d.y)
+		if not view.cam.is_position_behind(to): var r := _body(i); r.position += view.cam.unproject_position(to) - a; out.append(r)
+	return out
 ## Whose goal it was: over the pitch the moment it falls, and beside him while it is shown again, then with how he scored it (CR-130). There it ends at 36 % of the width.
 func _goal_plate(p: Dictionary, a: float) -> void:
 	var man := run.sim.players[p.id]; var k := 1.0 + 0.35 * maxf(0.0, 1.0 - p.t * 8.0); var s := Kit.safe(self); var how := str(view.moments.kept.get("k", "goal")); var word: String = p.text if not bare or how == "goal" else FbText.s("gk.loud", [FbText.s("gk." + how)]); var z := 64.0; var all := ClipPlate.loud_size(word, p.sub, int(z), 24, true)

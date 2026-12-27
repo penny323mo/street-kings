@@ -88,7 +88,7 @@ func _duels() -> void:
 		ok(r.sim.phase == FbSim.Phase.OVER and r.sim.players.size() == 2, "D5 one against one comes to an end, level %d" % i, str(n)); goals += r.sim.score[0] + r.sim.score[1]; r.free()
 	ok(goals >= 5, "D5 with goals", str(goals)); var D := FbCareer.d(); var t: Dictionary = D.totals.duplicate(); var p: int = FbCareer.sheet("chiu").points
 	var c := {"kind": "duel", "home": ["chiu"], "away": ["rocco"], "level": 2}; var res := {"won": true, "score": [3, 0], "mvp": 0, "kept": [10, 5], "stats": [{"goals": 3}]}
-	ok(FbCareer.settle(c, res).size() == 2 and int(D.duel.rocco) == 3 and FbCareer.sheet("chiu").points == p + 1, "D5 whom one has beaten, and at which level", str(D.duel)); ok(FbCareer.settle(c, res).is_empty() and FbCareer.sheet("chiu").points == p + 1, "D5 once"); res.won = false; c.level = 4; ok(FbCareer.settle(c, res).is_empty() and int(D.duel.rocco) == 3, "D5 not for a defeat"); ok(D.totals == t and D.feats.is_empty(), "D5 the records do not know of it", str(D.feats))
+	var got: Array = FbCareer.settle(c, res); ok(got.size() == 3 and got.filter(func(x: Array) -> bool: return x[0] == Tx.s("line.cheer")).size() == 1 and SaveGame.data.cheers.got.has("rocco"), "D5 what it brought, his cheer among it (CR-131)", str(got)); ok(int(D.duel.rocco) == 3 and FbCareer.sheet("chiu").points == p + 1, "D5 whom one has beaten, and at which level", str(D.duel)); ok(FbCareer.settle(c, res).is_empty() and FbCareer.sheet("chiu").points == p + 1, "D5 once"); res.won = false; c.level = 4; ok(FbCareer.settle(c, res).is_empty() and int(D.duel.rocco) == 3, "D5 not for a defeat"); ok(D.totals == t and D.feats.is_empty(), "D5 the records do not know of it", str(D.feats))
 
 func _better() -> void:
 	for k: Dictionary in FbDrill.LIST:

@@ -1,7 +1,10 @@
 class_name Sound
 extends Node
 ## Sound bank with a small voice pool. Buses: Music, SFX.
-const NAMES := ["bounce0", "bounce1", "bounce2", "rim0", "rim1", "board", "swish", "net", "layin", "ult", "full", "boom", "dunk", "squeak0", "squeak1", "squeak2", "squeak3", "step", "swat", "whoosh", "catch", "fence", "buzzer", "whistle", "tick", "perfect", "ui", "ui_ok", "ui_back", "cheer", "ooh", "amb"]
+## The songs (CR-135, tools/pipeline/music.py) and how loud each is, in dB. That of the menu comes with the page, the two of the matches in a pack of their own.
+const SONG := {"menu": -9.0, "game": -15.0, "football": -15.0}
+const HUSH := 16.0                          # so much quieter is the song while the ending is played
+const NAMES := ["bounce0", "bounce1", "bounce2", "rim0", "rim1", "board", "swish", "net", "layin", "ult", "full", "boom", "dunk", "squeak0", "squeak1", "squeak2", "squeak3", "step", "swat", "whoosh", "catch", "fence", "buzzer", "whistle", "tick", "perfect", "ui", "ui_ok", "ui_back", "cheer", "ooh", "amb", "shutter"]
 ## What a signature move sounds like when it opens, in both sports: samples that are there already, laid over each other (name, volume, pitch, wait in s), so that one hears which it is (CR-128).
 const ULT := {
 	"phantom": [["whoosh", 0.80, 1.00, 0.00], ["whoosh", 0.70, 1.35, 0.09], ["whoosh", 0.65, 1.80, 0.18], ["whoosh", 0.60, 2.30, 0.27], ["ult", 0.55, 1.25, 0.05]],
@@ -18,7 +21,12 @@ var bank := {}
 var voices: Array[AudioStreamPlayer] = []
 var music := AudioStreamPlayer.new()
 var amb := AudioStreamPlayer.new()
-var song := ""
+var song := ""                              # the one that is wanted
+var file := ""                              # the one that is heard: as long as the pack has not come, that of the menu
+var tense := false                          # the match can be over any moment
+var ending_ := AudioStreamPlayer.new()
+var ending_in := -1.0
+var hush := 0.0
 var run: MatchRunner
 var last_tick := 13
 var last_sec := 99
@@ -31,7 +39,7 @@ func _ready() -> void:
 		if AudioServer.get_bus_index(b) < 0: AudioServer.add_bus(); AudioServer.set_bus_name(AudioServer.bus_count - 1, b)
 	for n: String in NAMES: bank[n] = load("res://assets/audio/%s.wav" % n)
 	for i in 12: var v := AudioStreamPlayer.new(); v.bus = "SFX"; add_child(v); voices.append(v)
-	music.bus = "Music"; amb.bus = "SFX"; add_child(music); add_child(amb)
+	music.bus = "Music"; ending_.bus = "Music"; amb.bus = "SFX"; add_child(music); add_child(ending_); add_child(amb)
 static func level(bus: String, v: float) -> void: var i := AudioServer.get_bus_index(bus); AudioServer.set_bus_volume_db(i, linear_to_db(maxf(v, 0.0001))); AudioServer.set_bus_mute(i, v <= 0.001)
 
 func play(n: String, vol := 1.0, pitch := 1.0) -> void:
@@ -46,10 +54,17 @@ func _late(dt: float) -> void:
 	for q: Array in later: q[0] -= dt; if q[0] <= 0.0: play(q[1], q[2], q[3])
 	later = later.filter(func(q: Array) -> bool: return q[0] > 0.0)
 func play_music(n: String) -> void:
-	if song == n: return
-	song = n
-	if n == "": music.stop(); return
-	var s: AudioStreamOggVorbis = load("res://assets/audio/music_%s.ogg" % n); s.loop = true; music.stream = s; music.volume_db = -9.0 if n == "menu" else -15.0; music.play()
+	song = n; tense = false; var f := n if n == "" or n == "menu" or Packs.has("music") else "menu"
+	if f == file: return
+	file = f; music.stop(); if f == "": return
+	var s: AudioStreamOggVorbis = load("res://assets/audio/music_%s.ogg" % f); s.loop = true; music.stream = s; music.volume_db = SONG[n]; music.play()
+## The match is over: a few bars for those who have won or lost, when the winners come before the camera (CR-132, CR-133).
+func ending(won: bool, wait := 0.45) -> void: ending_.stream = load("res://assets/audio/music_%s.ogg" % ("win" if won else "lose")); ending_.volume_db = -7.0 if won else -10.0; ending_in = wait
+func _mix(dt: float) -> void:
+	if ending_in >= 0.0: ending_in -= dt; if ending_in < 0.0: ending_.play(); hush = 3.0
+	if run == null and song == "football": amb.volume_db = move_toward(amb.volume_db, -14.0 if tense else -20.0, dt * 14.0)          # as in basketball, where the match itself says how loud they are
+	hush = maxf(hush - dt, 0.0); if song == "": return
+	music.volume_db = move_toward(music.volume_db, float(SONG[song]) + (5.0 if tense and song != "menu" else 0.0) - (HUSH if hush > 0.0 else 0.0), dt * (60.0 if hush > 0.0 else 6.0))
 func ambience(on: bool) -> void:
 	if on: var w: AudioStreamWAV = bank.amb; w.loop_mode = AudioStreamWAV.LOOP_FORWARD; w.loop_end = int(w.get_length() * w.mix_rate); amb.stream = w; amb.volume_db = -20.0; amb.play()
 	else: amb.stop()
@@ -94,15 +109,15 @@ func _on(e: Dictionary) -> void:
 		"SHOOTOUT": play("cheer", 0.9, 0.95)
 		"MATCH_POINT", "DEUCE": play("ooh", 0.9, 0.9); play("boom", 0.7, 0.7)
 func _process(dt: float) -> void:
+	_mix(dt)
 	if not later.is_empty() and not get_tree().paused: _late(dt)
 	if run == null or not is_instance_valid(run) or not run.running or get_tree().paused: return
 	var c := ceili(run.sim.shot_clock)
 	if run.sim.use_shot_clock and run.sim.phase == MatchSim.Phase.LIVE and c <= 4 and c > 0 and c != last_tick: play("tick", 0.35)
-	var s := run.sim; var sec := ceili(s.clock); var tense := s.overtime or s.match_point(0) or s.match_point(1)
+	var s := run.sim; var sec := ceili(s.clock); tense = s.overtime or s.match_point(0) or s.match_point(1)
 	if s.phase == MatchSim.Phase.LIVE and (not s.practice or s.contest != null) and not s.overtime and sec <= 10 and sec > 0 and sec != last_sec: play("tick", 0.5, 0.75 if sec > 3 else 1.1)          # the last ten seconds
 	last_sec = sec
 	last_tick = c; squeak_t -= dt; amb.volume_db = move_toward(amb.volume_db, -11.0 if s.fire[0] > 0 or s.fire[1] > 0 else -14.0 if tense else -20.0, dt * 14.0)          # the crowd does not sit down while a team burns or can win
-	if song == "game": music.volume_db = move_toward(music.volume_db, -10.0 if tense else -15.0, dt * 6.0)
 	for p in run.sim.players:                              # shoes bite on hard changes of direction
 		var w: Vector2 = vel_was.get(p.id, p.vel); vel_was[p.id] = w.lerp(p.vel, 0.25)
 		if squeak_t <= 0.0 and not p.air and (p.vel - w).length() > 1.5 and p.vel.length() > 1.0: play("squeak%d" % (randi() % 4), 0.16, randf_range(0.85, 1.2)); squeak_t = 0.14
