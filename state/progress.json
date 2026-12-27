@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-27 21:12 UTC+8",
+ "updated": "2026-12-27 21:36 UTC+8",
  "phase": 7,
  "first_commit": "2026-12-22T07:13:01+08:00",
  "requirements": {
@@ -17,11 +17,11 @@
  "built_awaiting_people_or_device": 24,
  "partly_met": 22,
  "open": 1,
- "task": "alpha.44 已上線（足球技能）",
- "next": "足球的波在近角時，鏡頭向旁邊移，不向場外的地面移",
+ "task": "alpha.45 已上線（足球鏡頭）",
+ "next": "繼續試玩和看畫面，揀下一個要改善的細節",
  "blockers": "iPhone 真機；Xcode；真人測試",
- "reported": "2026-12-27 21:12",
- "next_report": "2026-12-27 21:42",
- "build": "v1.1.0-alpha.44",
- "commit": "2d2aabd"
+ "reported": "2026-12-27 21:36",
+ "next_report": "2026-12-27 22:06",
+ "build": "v1.1.0-alpha.45",
+ "commit": "606d6b4"
 }
