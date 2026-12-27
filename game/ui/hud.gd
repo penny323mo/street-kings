@@ -18,6 +18,9 @@ var tip_t := 0.0
 var tips: BbTips = null                     # what the buttons do, one at a time (CR-102)
 var device := "keys"
 var lesson := Rect2()                       # where it was drawn last, for tests
+var shade := Rect2()                        # the part of the picture that a word of advice covers now
+var aside := 0.0                            # 0: it is there, 1: it has stepped back, because a shot flies behind it (CR-183)
+const FAINT := 0.16                         # so much of it is left then
 var hint_done := 0.0
 static var perf := ""                      # second line of the FPS display, renewed once a second
 static var perf_at := 0
@@ -107,8 +110,18 @@ func _on(e: Dictionary) -> void:
 		"NO_LANE": _tag(e.who, Tx.s("tag_.shut"), Kit.MIST)
 		"SCREEN_CALL": _tag(e.who, Tx.s("tag_.screen"), Kit.MIST)
 
+## The board, the ring, the net and the clock over them, on the screen.
+func board_box() -> Rect2:
+	var l: Array[Vector2] = []; for x: float in [-Court.BOARD_HW, Court.BOARD_HW]: for y: float in [Court.BOARD_Y0 - 0.35, Court.BOARD_Y1 + 0.45]: l.append(view.cam.unproject_position(Vector3(x, y, Court.BOARD_Z)))
+	var r := Rect2(l[0], Vector2.ZERO); for p in l: r = r.expand(p)
+	return r
+## Somebody shoots, and the plate lies over the basket: whether it goes in is worth more than any advice.
+func in_the_way() -> bool:
+	if run == null or view == null or view.cam == null or not shade.has_area() or view.cam.is_position_behind(Vector3(0, Court.HOOP_Y, 0)): return false
+	var m := run.sim; var up := m.bstate in [MatchSim.B.SHOT, MatchSim.B.REBOUND, MatchSim.B.SCORING] or m.owner >= 0 and m.players[m.owner].act in [PlayerSim.Act.DUNK, PlayerSim.Act.LAYUP]
+	return up and shade.grow(6.0).intersects(board_box())
 func _process(dt: float) -> void:
-	tip_t += dt
+	tip_t += dt; aside = move_toward(aside, float(in_the_way()), dt * 7.0)
 	for p in pops: p.t += dt
 	pops = pops.filter(func(p: Dictionary) -> bool: return p.t < p.d)
 	for t in tags: t.t += dt
@@ -167,18 +180,19 @@ func _score() -> void:
 		if tip != "" and tip_t < 12.0:
 			var a := clampf(tip_t * 4.0, 0.0, 1.0) * clampf((12.0 - tip_t) * 2.0, 0.0, 1.0); var q := corner_box(tip); var w := q.size.x
 			Kit.panel(self, q, Color(Kit.INK, 0.86 * a), 0.18); Kit.text(self, tip, q.get_center(), 20, Color(Kit.MIST, a), null, 1, 0, Kit.INK, w - 40.0)
-	lesson = Rect2(); if training: return
-	var mine := m.players[0]
+	lesson = Rect2(); shade = Rect2(); if training: return
+	var mine := m.players[0]; var full := lerpf(1.0, FAINT, aside)
 	if view != null and view.close_t < view.CLOSE_LEN and view.close_k != "warm": pass          # the small picture of the basket stands there: advice over it is read by nobody. The points stay (CR-164)
 	elif UltNow.on(m, mine):          # his signature move runs: what to do with it, and how long it lasts
-		var k0 := UltNow.what(m, mine); var say := UltNow.words(k0, device); var from := Kit.safe(self).position.x + 8.0; lesson = Rect2(from, y + 60, minf(Tips.wide(say), c - 40.0 - from), 48); UltNow.plate(self, lesson, say, k0, mine.ult / float(Ult.TICKS[Ult.kind(mine)]))
+		var k0 := UltNow.what(m, mine); var say := UltNow.words(k0, device); var from := Kit.safe(self).position.x + 8.0; lesson = Rect2(from, y + 60, minf(Tips.wide(say), c - 40.0 - from), 48); UltNow.plate(self, lesson, say, k0, mine.ult / float(Ult.TICKS[Ult.kind(mine)]), false, false, full)
 	elif UltNow.foe(m, mine) != null:          # an opponent's: how one defends against it
-		var o := UltNow.foe(m, mine); var k0 := UltNow.what(m, o); var say := Tx.s("foe." + k0, [Roster.title(o.data.id)]); var from := Kit.safe(self).position.x + 8.0; lesson = Rect2(from, y + 60, minf(Tips.wide(say), c - 40.0 - from), 48); UltNow.plate(self, lesson, say, k0, o.ult / float(Ult.TICKS[Ult.kind(o)]), false, true)
+		var o := UltNow.foe(m, mine); var k0 := UltNow.what(m, o); var say := Tx.s("foe." + k0, [Roster.title(o.data.id)]); var from := Kit.safe(self).position.x + 8.0; lesson = Rect2(from, y + 60, minf(Tips.wide(say), c - 40.0 - from), 48); UltNow.plate(self, lesson, say, k0, o.ult / float(Ult.TICKS[Ult.kind(o)]), false, true, full)
 	elif tips != null and not tips.now.is_empty():           # in the free corner, over nobody
-		var say := BbTips.words(tips.now.id, device); var from := Kit.safe(self).position.x + 8.0; lesson = Rect2(from, y + 60, minf(Tips.wide(say), c - 40.0 - from), 48); tips.plate(self, lesson, say, false)
+		var say := BbTips.words(tips.now.id, device); var from := Kit.safe(self).position.x + 8.0; lesson = Rect2(from, y + 60, minf(Tips.wide(say), c - 40.0 - from), 48); tips.plate(self, lesson, say, false, full)
 	elif tip != "" and tip_t < 5.0:                          # a word of advice in the free corner, over nobody
-		var ta := clampf(tip_t * 4.0, 0.0, 1.0) * clampf((5.0 - tip_t) * 2.0, 0.0, 1.0); var tr := corner_box(tip); var tw := tr.size.x
+		var ta := full * clampf(tip_t * 4.0, 0.0, 1.0) * clampf((5.0 - tip_t) * 2.0, 0.0, 1.0); var tr := corner_box(tip); var tw := tr.size.x; shade = tr
 		Kit.panel(self, tr, Color(Kit.INK, 0.90 * ta), 0.18); Kit.panel(self, Rect2(tr.position, Vector2(12, 40)), Color(Kit.GOLD, ta), 0.18); Kit.text(self, tip, tr.get_center() + Vector2(4, 0), 20, Color(Kit.MIST, ta), null, 1, 0, Kit.INK, tw - 36.0)
+	if lesson.has_area(): shade = lesson
 	for t in 2:
 		var sg := -1.0 if t == 0 else 1.0; var r := Rect2(c + (-268.0 if t == 0 else 62.0), y, 206, 50)
 		Kit.panel(self, r, Color(Kit.INK, 0.95), 0.25 * -sg if false else 0.25); Kit.panel(self, Rect2(r.position + Vector2(0 if t == 0 else 196, 0), Vector2(22 if t == 0 else 10, 50)), Kit.TEAM[t], 0.25)

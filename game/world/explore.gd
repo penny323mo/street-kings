@@ -73,7 +73,7 @@ func setup(who_: String, place_: String, spawn := "", progress := {}) -> Explore
 	run = MatchRunner.new(); add_child(run); run.set_physics_process(false)
 	var o := RuleSet.opts(RuleSet.make("court")); o.human = 0; run.start([Career.rated(who)], [], [1], randi(), o); var m := run.sim; var b: Array = street.plan.get("ball", [0.0, -400.0])
 	m.phase = MatchSim.Phase.LIVE; m.cleared = true; m.owner = -1; m.ball.pos = Vector3(b[0], Court.R, b[1]); BallPlay.set_free(m, MatchSim.B.LOOSE, Vector3.ZERO); m.events.clear(); run.human_input = _fill
-	view = StreetView.new(); view.street = street; add_child(view); view.setup(run); view.ball_skin(SaveGame.data.settings.ball); view.shake_scale = SaveGame.data.settings.shake; view.fx.on = SaveGame.data.settings.fx
+	view = StreetView.new(); view.street = street; view.boots = not hoops; add_child(view); view.setup(run); view.ball_skin(SaveGame.data.settings.ball); view.shake_scale = SaveGame.data.settings.shake; view.fx.on = SaveGame.data.settings.fx
 	if not hoops: for n: Node3D in [view.hoop, view.ball, view.ball_shadow]: n.visible = false
 	view.chars[0].rim(_rim(), 0.75); run.happened.connect(func(e: Dictionary) -> void: stage.event(e)); add_child(input); input.enabled = false; input.me = m.players[0]; input.assist = SaveGame.data.settings.assist; input.offset_ms = SaveGame.data.settings.offset_ms
 	for c in view.get_children(): if c is MeshInstance3D and c.scale.x < 0.02: c.visible = false          # the speck that keeps the close-up picture of the matches warm

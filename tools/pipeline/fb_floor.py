@@ -35,7 +35,7 @@ def sunlight(name, wear, trees=0, wire=.20, reach=9., sun=(.585, .616, .527), le
         post = np.clip((.045 - q) / e + .5, 0, 1) * (y < CH) * .6; rail = np.clip((.045 - np.abs(y - CH)) / e + .5, 0, 1) * .34; b = np.maximum(b, np.max([w, net, post, rail], 0) * on * (d < reach))
     b = b * ((ax < HL + GD) & ((ax < HL) | (np.abs(zz) < go)) & (az < HW)); b = 1 - np.clip(b, 0, 1)
     if trees: q = np.exp(-((xx - leaf[0]) / leaf[2]) ** 2 - ((zz - leaf[1]) / leaf[3]) ** 2); lf = np.clip((noise(SH, 1.25, trees, 24) * .42 + q * 2.6 - 1.15) / .22, 0, 1); b *= 1 - soft(Image.fromarray((lf * 255).astype('u1')), 1.8) * leaf[4]          # leaves let it through in spots
-    im = Image.fromarray((np.clip(np.stack([b, wear, 0 * b], -1), 0, 1) * 255).astype('u1')).resize((1024, H // 2), Image.LANCZOS); im.save(OUT + f'sun_{name}.jpg', quality=72, subsampling=0); print('sun', name, os.path.getsize(OUT + f'sun_{name}.jpg') // 1024, 'KB')
+    im = Image.fromarray((np.clip(np.stack([b, wear, 0 * b], -1), 0, 1) * 255).astype('u1')).resize((1024, H // 2), Image.LANCZOS); im.save(OUT + f'sun_{name}.jpg', quality=72, subsampling=0, optimize=True, progressive=True); print('sun', name, os.path.getsize(OUT + f'sun_{name}.jpg') // 1024, 'KB')
 def layers(paint, stack, wear, edge=.35):                            # stack: [(threshold, colour field)] from the top down; every layer has a thickness, so its rim catches a little light
     a = paint; lvl = np.zeros(SH, 'f4')
     for t, w, c in stack: m = step(wear, t, t + w)[..., None]; a = a * (1 - m) + c * m; lvl += m[..., 0]
@@ -57,7 +57,7 @@ def strays(a, zones, bare=None, line=.045):
     return out
 def finish(a, name, q=82, zones=None, bare=None):
     if zones: bad = strays(a, zones, bare); assert np.stack([m for m, _ in zones.values()]).sum(0).max() == 1, 'two zones in one place'; assert not bad, f'floor {name}: paint outside its own shape (where, whose, pixels): {bad}'
-    im = Image.fromarray(np.clip(a, 0, 255).astype('u1')); im.save(OUT + f'floor_{name}.jpg', quality=q); print('floor', name, im.size, os.path.getsize(OUT + f'floor_{name}.jpg') // 1024, 'KB'); return im
+    im = Image.fromarray(np.clip(a, 0, 255).astype('u1')); im.save(OUT + f'floor_{name}.jpg', quality=q, optimize=True, progressive=True); print('floor', name, im.size, os.path.getsize(OUT + f'floor_{name}.jpg') // 1024, 'KB'); return im
 
 def areia():
     """Green ground, a yellow band along the boards, blue before the goals: the paints of the public grounds of Iao Hon and Areia Preta, over the red and the pale green of earlier years."""
@@ -71,9 +71,9 @@ def areia():
     top = top * (1 - ghost[..., None] * .075) + rgb('#d8cf9a') * ghost[..., None] * .075
     fine, mid = noise(SH, 1.35, 9, 14), noise(SH, 1.7, 10, 2); w = .85 * fine + .62 * mid + f * 1.12 + step(band, .30, .04) * .9 * inside; a = layers(top, [(2.02, .07, old), (2.62, .07, red), (3.12, .08, stone)], w)
     a = a * (1 - f[..., None] * .10) + np.array([150, 148, 138], 'f4') * f[..., None] * .10          # and the bright dust of a place where people play every day
-    # repairs: a trench from the left goal to the gutter, squares of a newer green that nobody matched, one bare patch waiting for its paint
+    # repairs: a trench from the left goal to the gutter, squares of a newer green that nobody matched, one of them thin and pale (it was bare concrete until CR-182: in play a grey square looked like a missing picture)
     m = draw(lambda d, P, k: d.polygon([P(-9.8, -HW), P(-9.15, -HW), P(-5.35, HW), P(-6.0, HW)], fill=255)); a = patch(a, m, '#37805c', 11, .6, ground, .22, 3.)
-    for x, z, w_, d_, c, o in ((5.3, -5.2, 2.3, 1.3, '#4a9562', .75), (-5.0, 4.6, 1.5, 1.2, '#3c8259', .7), (8.1, 4.4, 1.2, .9, '#8d897f', .80), (2.0, -6.2, 1.7, .8, '#3a8468', .8)): a = patch(a, square(x, z, w_, d_), c, int(x * 10 + 50), o, ground)
+    for x, z, w_, d_, c, o in ((5.3, -5.2, 2.3, 1.3, '#4a9562', .75), (-5.0, 4.6, 1.5, 1.2, '#3c8259', .7), (8.1, 4.4, 1.2, .9, '#5a8f6d', .70), (2.0, -6.2, 1.7, .8, '#3a8468', .8)): a = patch(a, square(x, z, w_, d_), c, int(x * 10 + 50), o, ground)
     a *= 1 - cracks(12, 6, lambda x, z: abs(x) < HL - .2 and abs(z) < HW - .2)[..., None] * .34; a *= 1 - scuffs(13, 170)[..., None] * .42
     # the gutter along the far boards and the dirt that rain carries there
     gut = (np.abs(zz + HW - .22) < .11) & (ax < HL); slot = (np.sin(xx * 2 * np.pi / .16) > .1) & (np.abs(zz + HW - .22) < .075); a = np.where(gut[..., None], solid('#6d706b', 14), a); a = np.where((slot & gut)[..., None], a * .42, a); wet = np.exp(-((zz + HW - .3) / .55) ** 2) * inside * step(noise(SH, 1.5, 15, 1, .35), -.6, .9); a *= 1 - wet[..., None] * .20

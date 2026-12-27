@@ -24,9 +24,9 @@ static func best(m: MatchSim, p: PlayerSim) -> String:
 		"gift": return "pass"
 	return "sprint"
 ## Where it is drawn: b is 48 high, as a lesson is.
-static func plate(c: CanvasItem, b: Rect2, say: String, kind: String, left: float, foot := false, against := false) -> void:
+static func plate(c: CanvasItem, b: Rect2, say: String, kind: String, left: float, foot := false, against := false, k := 1.0) -> void:
 	var col: Color = Kit.RED if against else Fx.ULT_COL.get(kind, Fx.ULT_COL.gift); var o := b.position + Vector2(32, 24); var hurry := left < 0.25 and fmod(Time.get_ticks_msec() * 0.004, 1.0) < 0.5
-	Kit.panel(c, b, Color(Kit.INK, 0.92), 0.18); Ink.box(c, Rect2(b.position.x + 60.0, b.end.y - 6.0, (b.size.x - 84.0) * clampf(left, 0.0, 1.0), 4.0), Kit.MIST if hurry else col)
-	Ink.disc(c, o, 27.0, Kit.INK); Ink.ring(c, o, 27.0, 3.0, col); TouchGlyph.draw(c, FOE[kind] if against else SAY[kind][0], o, 14.0, Kit.MIST, Kit.INK, foot)
+	Kit.panel(c, b, Color(Kit.INK, 0.92 * k), 0.18); Ink.box(c, Rect2(b.position.x + 60.0, b.end.y - 6.0, (b.size.x - 84.0) * clampf(left, 0.0, 1.0), 4.0), Color(Kit.MIST if hurry else col, k))
+	Ink.disc(c, o, 27.0, Color(Kit.INK, k)); Ink.ring(c, o, 27.0, 3.0, Color(col, k)); TouchGlyph.draw(c, FOE[kind] if against else SAY[kind][0], o, 14.0, Color(Kit.MIST, k), Color(Kit.INK, k), foot)
 	var ls := Tips.lines(say, b.size.x - 92.0); var two := ls.size() > 1
-	for i in ls.size(): Kit.text(c, ls[i], Vector2(b.position.x + 70.0, b.get_center().y - 2.0 + (i * 19.0 - 10.0 if two else 0.0)), 17 if two else 22, col.lerp(Kit.MIST, 0.55), null, 0, 0, Kit.INK, b.size.x - 92.0)
+	for i in ls.size(): Kit.text(c, ls[i], Vector2(b.position.x + 70.0, b.get_center().y - 2.0 + (i * 19.0 - 10.0 if two else 0.0)), 17 if two else 22, Color(col.lerp(Kit.MIST, 0.55), k), null, 0, 0, Kit.INK, b.size.x - 92.0)

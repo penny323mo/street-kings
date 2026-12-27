@@ -54,6 +54,7 @@ static func within(S: Dictionary, x0: float, z0: float, x1: float, z1: float) ->
 	return false
 func _plan() -> void:
 	await make(Journey.fresh("lok")); var st := e.street; var P := st.plan; var people := GroundScene.feet(e.stage); var A: Array = P.area
+	ok(e.view.chars[0].body.ends_with("_fb") == (not e.hoops), "he is dressed for what is played here (CR-184): %s" % e.view.chars[0].body)
 	for s: String in P.spawn: var a: Array = P.spawn[s]; ok(st.free_at(Vector2(a[0], a[1]), Explore.BODY) and e._inside(Vector2(a[0], a[1])), "the spot '%s' lies in something" % s)
 	var bare := Street.new(where); for q: Vector2 in people: bare.add_round(q.x, q.y, 0.26)
 	for g: Dictionary in e.gangs + e.kings: for m: Dictionary in g.men: ok(bare.free_at(m.p.pos, 0.34), "%s stands in something at %s" % [m.p.data.id, m.p.pos])

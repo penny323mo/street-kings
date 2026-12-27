@@ -15,6 +15,21 @@ func run_(t: BbTips, role: String, best: String, sec: float, live := true) -> Ar
 		if id != "" and id != was: got.append(id)
 		was = id
 	return got
+## CR-183: a shot flies and the advice lies over the basket: it steps back, and comes again.
+func _aside(main: Main, cfg: Dictionary) -> void:
+	SaveGame.data.told = {}; cfg.home = ["lok", "imani", "bao"]; cfg.away = ["mika", "rocco", "chiu"]; main.start_match(cfg); await frames(3); await ticks(20); var h: Hud = main.hud; var m := main.run.sim; main.run.set_physics_process(false); main.set_physics_process(false); main.view.set_process(false); h.set_process(false)
+	main.tips.now = BbTips.ALL[3]; main.tips.t = 1.0; var cam := main.view.cam; var on := -1.0; var off := -1.0
+	for i in 60:          # turn the head until the basket is under the plate, and until it is well clear of it
+		cam.look_at_from_position(Vector3(0, 3.2, 9.0), Vector3(-1.0 + i * 0.2, 0.9, 0)); h.queue_redraw(); await process_frame; await process_frame
+		if h.shade.grow(6.0).intersects(h.board_box()): on = i
+		elif on < 0.0: off = i
+	ok(on >= 0.0 and off >= 0.0 and h.shade == h.lesson, "A1 the basket can be under the plate, and beside it", "%s %s" % [on, off]); var got := []
+	for l: Array in [[on, MatchSim.B.SHOT, 1.0], [on, MatchSim.B.DRIBBLE, 0.0], [on, MatchSim.B.REBOUND, 1.0], [off, MatchSim.B.SHOT, 0.0]]:
+		cam.look_at_from_position(Vector3(0, 3.2, 9.0), Vector3(-1.0 + l[0] * 0.2, 0.9, 0)); m.owner = -1; m.bstate = l[1]; for i in 12: h._process(1.0 / 60.0)
+		got.append(h.aside); ok(is_equal_approx(h.aside, l[2]), "A2 state %s, head %s" % [l[1], l[0]], str(h.aside))
+	m.bstate = MatchSim.B.HELD; m.owner = 3; m.players[3].act = PlayerSim.Act.DUNK; cam.look_at_from_position(Vector3(0, 3.2, 9.0), Vector3(-1.0 + on * 0.2, 0.9, 0)); for i in 12: h._process(1.0 / 60.0)
+	ok(h.aside == 1.0, "A3 a dunk too"); main.tips.now = {}; h.queue_redraw(); await process_frame; await process_frame; ok(not h.shade.has_area() and not h.in_the_way(), "A4 no plate, nothing in the way", str(h.shade))
+	main.tips.now = BbTips.ALL[3]; h.queue_redraw(); await process_frame; await process_frame; var had := h.shade.has_area(); h.set_process(true); main.set_physics_process(true); main.to_menu(); await frames(4); ok(had and not h.in_the_way(), "A5 back in the menu with a plate still up: no match is asked")
 func _go() -> void:
 	SaveGame.path = "user://bb_tips.json"; for f: String in ["", ".bak"]: DirAccess.remove_absolute(ProjectSettings.globalize_path(SaveGame.path + f))
 	SaveGame.data = SaveGame.DEFAULTS.duplicate(true); Versus.off = true
@@ -56,4 +71,5 @@ func _go() -> void:
 	ok(over == "", "every lesson fits beside the hoop on every screen, in both languages, for touch, keys and pad", over); Tx.set_lang("zh"); main.set_physics_process(true); main.to_menu(); await frames(3); ok(main.tips == null and main.hud.tips == null, "none in the menu")
 	SaveGame.data.flags.guard = true; SaveGame.data.told = {}; cfg.home = ["lok"]; cfg.away = ["mika"]; main.start_match(cfg); await frames(3); ok(main.tips.knows("guard") and "pass" in main.tips.skip, "who had found the guard button before is not told; alone there is nobody to pass to"); main.to_menu(); await frames(2)
 	main.start_match({"kind": "practice", "home": ["lok", "mika"], "away": [], "level": 1, "rules": RuleSet.make("court"), "court": "macau"}); await frames(3); ok(main.tips == null, "the free court has its own words"); main.to_menu(); await frames(2)
+	await _aside(main, cfg)
 	main.queue_free(); await frames(3); print("bb_tips: %d checks, %d failed" % [done, fails]); quit(1 if fails else 0)
