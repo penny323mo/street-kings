@@ -25,6 +25,7 @@ var rival := ""                            # who says something: the first of th
 var words := ""
 var dare: Quip
 var dare_at := Vector2.ZERO
+const INWARD := 0.012                      # of the width: so much nearer to the middle they stand
 const SAYS := 0.42                         # and when
 ## What he says: on the street road what belongs to that stage, before the final of a district what belongs to that pitch (CR-194), else a word of his own.
 static func said(c: Dictionary) -> String:
@@ -58,14 +59,14 @@ func _process(dt: float) -> void:
 	t += minf(dt, 0.05); if thump == 0 and t >= IN: thump = 1; main.sound.play("ui_ok", 1.0); main.world.visible = true
 	if t >= length - OUT or main.screens.current != "none": _leave()
 	if t >= length: queue_free(); return
-	var w := size.x; var h := size.y; var k := shut(); var vw := w * 0.5
-	for i in 2: var s := sides[i]; var sg := -1.0 if i == 0 else 1.0; s.size = Vector2(vw, h); s.position = Vector2((0.0 if i == 0 else w - vw) + sg * ((1.0 - k) * w * 0.62 + (1.0 - clampf(t / 0.7, 0.0, 1.0)) * 40.0) - sg * w * 0.012, 0)
+	var w := size.x; var h := size.y; var k := shut(); var vw := w * 0.5; var pad := w * INWARD + 2.0          # the picture reaches over the edge of the screen, or an arm would be cut off a finger before it
+	for i in 2: var s := sides[i]; var sg := -1.0 if i == 0 else 1.0; s.beyond = pad; s.size = Vector2(vw + pad * 2.0, h); s.position = Vector2(-pad + (0.0 if i == 0 else w - vw) + sg * ((1.0 - k) * w * 0.62 + (1.0 - clampf(t / 0.7, 0.0, 1.0)) * 40.0) - sg * w * INWARD, 0)
 	if rival != "" and t >= SAYS: _says(w * 0.62 * (1.0 - k))
 	queue_redraw(); front.queue_redraw()
 ## On nobody's head (Quip.beside). It leaves with their slab.
 func _says(go: float) -> void:
 	if dare == null:          # the men are still gliding in: rest is where they stand when they have come
-		var s := sides[1]; var a := Kit.safe(self); var heads_: Array[Rect2] = []; var rest := Vector2(size.x * 0.488, 0.0); var k := s.size.y / float(s.vp.size.y)
+		var s := sides[1]; var a := Kit.safe(self); var heads_: Array[Rect2] = []; var rest := Vector2(size.x * (0.5 - INWARD) - s.beyond, 0.0); var k := s.size.y / float(s.vp.size.y)
 		for i in s.models.size(): var hi := s.cam.unproject_position(s.models[i].position + Vector3(0, s.tops[i].x, 0)) * k + rest; var lo := s.cam.unproject_position(s.models[i].position + Vector3(0, s.tops[i].x * 0.83, 0)) * k + rest; heads_.append(Rect2(hi.x - (lo.y - hi.y) * 0.33, hi.y, (lo.y - hi.y) * 0.66, lo.y - hi.y))
 		var left := size.x * 0.5 + size.y * 0.12 + 10.0; dare = Quip.beside(Tx.s("dare." + words), heads_, 0, Rect2(left, a.position.y, a.end.x - 6.0 - left, a.size.y)); if dare == null: rival = ""; return
 		dare_at = dare.position; add_child(dare); dare.pop(0.0)
