@@ -2,6 +2,7 @@ extends SceneTree
 ## CR-206: hold the pitch. Two goals and the losers go off.   godot --headless --path game -s ../tests/fb_hold.gd [-- part=rules|play|pages|styles] [style=press …]     exit 1 on failure; styles only when asked for, about a minute each
 ##   H1 the steps, the ways of playing, the cards: each does what it says and only to one side     H2 the way through the menu: start, win, card, next team, lose
 ##   H3 leaving and starting again are a defeat     H4 the save     H5 basketball is untouched     H6 the pages on a telephone, 16:9 and a tablet, in both languages
+##   H8 when everything else is done the card on the first page asks for one more team than ever
 ##   H7 a team plays the way that was announced: the same four matches with and without it, counted (SIMULATED, says nothing about who wins)
 var main: Main
 var n := 0; var bad := 0
@@ -17,7 +18,7 @@ func _go() -> void:
 		var only := ""; for x in OS.get_cmdline_user_args(): if x.begins_with("style="): only = x.trim_prefix("style=")
 		var plain := counts(""); for s: Dictionary in FbHold.STYLES: if only in ["", s.id]: _style(s.id, plain, counts(s.id))
 		print("fb_hold: %d checks, %d failed" % [n, bad]); quit(1 if bad else 0); return
-	if part in ["", "rules"]: _rules(); _save()
+	if part in ["", "rules"]: _rules(); _aim(); _save()
 	main = Main.new(); root.add_child(main); await frames(4)
 	if part in ["", "play"]: await _play()
 	if part in ["", "pages"]: await _pages()
@@ -73,6 +74,13 @@ func _style(st: String, p: Dictionary, c: Dictionary) -> void:
 	var v: Array = {"press": [per.call(c, "tackles", "without"), per.call(p, "tackles", "without"), 1.15], "shots": [per.call(c, "far", "with"), per.call(p, "far", "with"), 1.3], "passes": [per.call(c, "passes", "shots"), per.call(p, "passes", "shots"), 1.3],
 		"tricks": [per.call(c, "skills", "with"), per.call(p, "skills", "with"), 1.3], "rush": [6.0 + per.call(c, "wants", "k"), 6.0 + per.call(p, "wants", "k"), 1.25]}[st]
 	print("     %s: %.4f, without it %.4f, that is %.2f times" % [st, v[0], v[1], v[0] / v[1]]); ok(v[0] >= v[1] * v[2], "H7 %s: they play the way it was said" % st, "%s against %s" % [c, p])
+func _aim() -> void:
+	SaveGame.data.fb = FbCareer.FRESH.duplicate(true); var D := FbCareer.d(); ok(FbGoals.next().go == "fb_league", "H8 the league first")
+	for i in FbCareer.DISTRICTS.size(): D.league[str(i)] = 3
+	ok(FbGoals.next().go == "fb_feats", "H8 then the feats")
+	for f: Dictionary in FbCareer.FEATS: D.feats[f.id] = 1
+	D.hold.best = 4; var g := FbGoals.next()
+	ok(g.go == "fb_hold" and g.have == 4 and g.need == 5, "H8 and then one more team than ever", str(g)); SaveGame.data.fb = FbCareer.FRESH.duplicate(true)
 func _save() -> void:
 	SaveGame.data = SaveGame.DEFAULTS.duplicate(true); FbCareer.d().hold.best = 6; var code := SaveGame.encode(SaveGame.data); var back: Dictionary = SaveGame.decode(code).data; ok(int(back.fb.hold.best) == 6 and int(back.htc.best) == 0, "H4 the best goes along in the code", str(back.fb.hold))
 	for x: Variant in [null, 5, [], {}, {"best": -1}, {"best": "9"}, {"best": NAN}, {"best": 1e12}, {"best": []}]: var g := FbCareer.mend({"hold": x}, ["lok"]); ok(g.hold == {"best": 0}, "H4 nonsense is nothing", str(x))
