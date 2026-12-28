@@ -190,7 +190,7 @@ func _call_step(dt: float) -> void:
 		if busy or call_t > CALL[1]: (caller.men[1].p as PlayerSim).finish(); caller = {}; call_t = 0.0
 		return
 	if busy: calls = maxi(calls, 1); call_t = 0.0; return
-	if not gangs.is_empty() and call_t > (CALL[0] if calls == 0 else CALL[2]) and (calls == 0 or d.won.is_empty() and d.lost.is_empty()): caller = _nearest(); call_t = 0.0; calls += 1; (caller.men[1].p as PlayerSim).start(PlayerSim.Act.CELEBRATE); Wx.ping("ui", 0.35)
+	if hail.is_empty() and not gangs.is_empty() and call_t > (CALL[0] if calls == 0 else CALL[2]) and (calls == 0 or d.won.is_empty() and d.lost.is_empty()): caller = _nearest(); call_t = 0.0; calls += 1; (caller.men[1].p as PlayerSim).start(PlayerSim.Act.CELEBRATE); Wx.ping("ui", 0.35)
 ## Where the call is drawn: {at: tip of the bubble, side: -1 or 1 when they stand outside the picture, else 0}. a: the part of the screen that is free.
 func call_spot(a: Rect2) -> Dictionary:
 	var q := middle(caller.men); var w := Vector3(q.x, 2.25, q.y); var s := Vector2.ZERO if view.cam.is_position_behind(w) else view.cam.unproject_position(w); var in_ := a.grow_individual(-150.0, -96.0, -150.0, -a.size.y * 0.3)
@@ -204,6 +204,27 @@ func _draw_call(a: Rect2) -> void:
 	if side == 0: var x := clampf(tip.x, r.position.x + 26.0, r.end.x - 26.0); Ink.tri(over, Vector2(x - 11, r.end.y - 1), Vector2(x + 11, r.end.y - 1), Vector2(tip.x, r.end.y + 15), col)
 	else: var x := r.end.x if side > 0 else r.position.x; Ink.tri(over, Vector2(x - 4 * side, r.position.y + 6), Vector2(x - 4 * side, r.end.y - 6), Vector2(x + 17 * side, tip.y), Color(Kit.GOLD, al))
 	Kit.panel(over, r, col, 0.10); Ink.disc(over, Vector2(r.position.x + 28, r.get_center().y), 15, Color(Kit.INK, al)); icons.append([caller.sport, Vector2(r.position.x + 28, r.get_center().y), 11.0, al]); Kit.text(over, s, Vector2(r.position.x + 28 + (w - 28) / 2, r.get_center().y), 22, Color(Kit.INK, al), null, 1, 0, Kit.INK)
+## The neighbours have heard how his last match went (CR-200). Who has something to say about it says it as he walks by, over his own head, once; whoever has a story for him keeps to that.
+var hail := {}                             # who speaks now: {k, q: the bubble, t: seconds of it, long}
+const HEAR := 7.0                          # m: so near he has to come
+const LOST := 11.0                         # and so far away he does not hear the end
+func _hail_step(dt: float) -> void:
+	if not hail.is_empty():
+		hail.t += dt; if sheet != null or photo.on or hail.t > hail.long or (scene.locals[hail.k].p as Vector2).distance_to(me().pos) > LOST or not _hail_at(): _hush()
+		return
+	if sheet != null or photo.on or with_ball or not caller.is_empty() or clock < ARRIVE or chute != null and chute.busy(): return
+	for k: String in scene.locals:
+		var l: Dictionary = scene.locals[k]; if (l.p as Vector2).distance_to(me().pos) > HEAR or not Folk.sees(l, me().pos) or not Gossip.has(SaveGame.data.gossip, who, k) or not Journey.story(d, place, k).is_empty(): continue
+		var h := Vector3(l.p.x, l.eye, l.p.y); if view.cam.is_position_behind(h) or not Kit.safe(over).grow_individual(-120.0, -150.0, -120.0, -120.0).has_point(view.cam.unproject_position(h)) or street.sight(view.cam.position, h, 0.02) < 0.99 or street.hides(view.cam.position, h): continue
+		var say := _news(k); hail = {"k": k, "q": Quip.of(say, 430.0, 22), "t": 0.0, "long": clampf(1.3 + say.length() * (0.055 if Tx.en() else 0.13), 2.6, 5.2)}; over.add_child(hail.q); _hail_at(); hail.q.pop(0.0); _speak(k, say); Wx.ping("ui", 0.35); return
+## The bubble stays over his head while both of them move. False when the head is out of the picture.
+func _hail_at() -> bool:
+	var l: Dictionary = scene.locals[hail.k]; var h := Vector3(l.p.x, float(l.eye) + 0.30, l.p.y); var a := Kit.safe(over); if view.cam.is_position_behind(h): return false
+	var p := view.cam.unproject_position(h); if not a.has_point(p): return false
+	var q: Quip = hail.q; q.position = Vector2(clampf(p.x - q.size.x * 0.4, a.position.x + 8.0, a.end.x - q.size.x - 8.0), clampf(p.y - q.size.y - 30.0, a.position.y + 70.0, a.end.y - q.size.y)); q.tip = p - q.position; q.queue_redraw(); return true
+func _hush() -> void: var q: Quip = hail.q; hail = {}; var tw := q.create_tween(); tw.tween_property(q, "modulate:a", 0.0, 0.18); tw.tween_callback(q.queue_free)
+func _news(k: String) -> String: var b: Dictionary = SaveGame.data.gossip; var w := Gossip.words(b, who, k); Gossip.told(b, who, k); return Wx.s(w[0], [Roster.title(w[1])])
+func _speak(k: String, say: String) -> void: scene.says = k; scene.says_t = clampf(say.length() * Folk.MOUTH * (0.35 if Tx.en() else 1.0), 0.8, 3.6)
 func _nearest() -> Dictionary: return gangs.reduce(func(a: Dictionary, g: Dictionary) -> Dictionary: return g if a.is_empty() or g.far < a.far else a, {})
 func _crew_far() -> float: var g := _nearest(); return g.get("far", 99.0)
 static func middle(men: Array) -> Vector2: return men.reduce(func(a: Vector2, c: Dictionary) -> Vector2: return a + c.p.pos, Vector2.ZERO) / men.size()
@@ -327,11 +348,14 @@ func meet_king(k: Dictionary) -> void:
 func talk(k: String) -> void:
 	if sheet != null: return
 	talking = k; var s := Journey.story(d, place, k); if k == "cat" and not "cat" in d.seen: s = {"id": "cat"}
+	if s.is_empty() and (hail.get("k", "") == k or Gossip.has(SaveGame.data.gossip, who, k)): words = _news(k); _say(k); return          # what he was saying as one came by, or would have
 	var n := int(chats.get(k, 0)); var due := Journey.asked(d, place, k); var id := "story." + str(s.id) if not s.is_empty() else "story." + due if due != "" and n % 2 == 1 else "say.%s.%d" % [k, (n / 2 if due != "" else n) % (2 if k == "cat" else 3)]          # what he waits for he says every other time
 	if id == chats.get(k + ".", ""): n += 1; id = "say.%s.%d" % [k, n % (2 if k == "cat" else 3)]          # never the same twice running
 	chats[k + "."] = id; if s.is_empty(): chats[k] = n + 1
 	else: gained = Journey.told(d, s.id)
-	view.talk_yaw = _best_yaw([scene.locals[k].p]); words = Wx.s(id); scene.says = k; scene.says_t = clampf(words.length() * Folk.MOUTH * (0.35 if Tx.en() else 1.0), 0.8, 3.6); Wx.ping("ui", 0.5); _sheet([[Wx.s("street.bye"), "", Kit.TEAL.darkened(0.18), close_sheet]])
+	words = Wx.s(id); _say(k)
+func _say(k: String) -> void:
+	view.talk_yaw = _best_yaw([scene.locals[k].p]); _speak(k, words); Wx.ping("ui", 0.5); _sheet([[Wx.s("street.bye"), "", Kit.TEAL.darkened(0.18), close_sheet]])
 var gained := 0                            # reputation what was just said has brought
 ## Where the tale sends him to see for himself: at, where he stands, and to, what he looks at.
 func spot(id: String) -> Dictionary: var a: Array = street.plan.look[id]; var g := scene as GroundScene; var to := g.tales.now(id) if g != null and g.tales != null else Vector3.INF; return {"at": Vector2(a[0], a[1]), "to": to if to != Vector3.INF else Vector3(a[2], a[4], a[3])}
@@ -416,9 +440,9 @@ func _marks() -> void:
 func _process(dt: float) -> void:
 	if view == null: return
 	dt = minf(dt, 0.1); clock += dt; hint_t += dt; if talking != "": view.told_of = spot(eyed).to if talking == "look" else Vector3.INF
-	photo.step(dt); snap.visible = photo.can(); fade = maxf(fade - dt * 3.0, 0.0); pad.modulate.a = 1.0 - fade; _call_step(dt); _crew_step(dt)
+	photo.step(dt); snap.visible = photo.can(); fade = maxf(fade - dt * 3.0, 0.0); pad.modulate.a = 1.0 - fade; _call_step(dt); _hail_step(dt); _crew_step(dt)
 	if scene.birds != null: scene.birds.eye = view.cam.position
-	scene.step(dt, me().pos, me().vel.length(), street); for l: Array in lods: _light(l[0], l[1], l[2]); var p := view.chars[0].position; var ball := run.sim.ball.pos; view.walker().plays = with_ball; view.walker().eye = Vector3.INF if with_ball else _other_eyes() if talking != "" else ball if ball.distance_to(p) < 5.0 else _other_eyes() if _crew_far() < 5.0 else p + Vector3(sin(me().face), 0, cos(me().face)) * 6.0 + Vector3(0, 1.6, 0)
+	scene.step(dt, me().pos, me().vel.length(), street); for l: Array in lods: _light(l[0], l[1], l[2]); var p := view.chars[0].position; var ball := run.sim.ball.pos; view.walker().plays = with_ball; view.walker().eye = Vector3.INF if with_ball else _other_eyes() if talking != "" else Vector3(scene.locals[hail.k].p.x, scene.locals[hail.k].eye, scene.locals[hail.k].p.y) if not hail.is_empty() else ball if ball.distance_to(p) < 5.0 else _other_eyes() if _crew_far() < 5.0 else p + Vector3(sin(me().face), 0, cos(me().face)) * 6.0 + Vector3(0, 1.6, 0)
 	if photo.on: view.walker().eye = view.cam.position
 	var n := near(); pad.word = n.get("word", ""); pad.icon = n.get("icon", ""); pad.thumbs = device == "touch"; pad.key = ({"keys": "F" if with_ball else "Space", "pad": "↓" if with_ball else "A"} as Dictionary).get(device, ""); touch.visible = with_ball and device == "touch"; touch.fetch = going and run.sim.owner < 0
 	var j := Vector2(Input.get_joy_axis(0, JOY_AXIS_RIGHT_X), Input.get_joy_axis(0, JOY_AXIS_RIGHT_Y)); var t := Vector2(float(_key(KEY_E)) - float(_key(KEY_Q)), 0.0); if j.length() > 0.2 and not with_ball: t += j * Vector2(1.0, 0.6)

@@ -92,7 +92,7 @@ func _all() -> void:
 	for l: String in Tx.LANGS:
 		Tx.set_lang(l)
 		for k: String in Wx.TABLE:
-			if not k.begins_with("story.") and not k.begins_with("say."): continue
-			var n := Wx.lines(Wx.s(k), 768, 23).count("\n") + 1; ok(n <= 2, "%s, %s: %d lines" % [l, k, n])
+			if not k.begins_with("story.") and not k.begins_with("say.") and not k.begins_with("news."): continue
+			var n := Wx.lines(Wx.s(k, ["Imani"]), 768, 23).count("\n") + 1; ok(n <= 2, "%s, %s: %d lines" % [l, k, n])
 	Tx.set_lang("zh")
 	ok(Wx.missing.is_empty(), "unknown keys: %s" % [Wx.missing.keys()]); print("world_text: %d words, %d texts measured, %d checks, %d failed" % [Wx.TABLE.size() + Places.LIST.size() * 3, seen, good + bad, bad]); quit(1 if bad else 0)

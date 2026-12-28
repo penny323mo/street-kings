@@ -101,6 +101,10 @@ func between(a: Vector3, b: Vector3) -> bool:
 			var u: float = (from[k] - a[k]) / d[k]; var v: float = (to[k] - a[k]) / d[k]; lo = maxf(lo, minf(u, v)); hi = minf(hi, maxf(u, v))
 		if lo < hi: return true
 	return false
+## The same, and the round things as well: trunks, piers, a round kiosk.
+func hides(a: Vector3, b: Vector3) -> bool:
+	if between(a, b): return true
+	var p := Vector2(a.x, a.z); var q := Vector2(b.x, b.z); return thick.any(func(t: Array) -> bool: var c := Vector2(t[0], t[1]); return c.distance_to(q) > t[2] and Geometry2D.get_closest_point_to_segment(c, p, q).distance_to(c) < t[2])
 ## m from the eye p to the nearest thing with an inside (wall, trunk, pier, bench, floor), at most `most`. A fence and a post are not counted: right before the lens they are only a bar over the picture, and what is nearer than cam.near is not drawn.
 const FENCE := 0.42                        # m: a tall box no thicker than this is wire and pipes
 func room(p: Vector3, most: float) -> float:

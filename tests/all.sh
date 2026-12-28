@@ -145,6 +145,9 @@ part metphone "$G" --headless --path game -s ../tests/versus.gd -- met=phone
 part mettab "$G" --headless --path game -s ../tests/versus.gd -- met=tab
 part metwide "$G" --headless --path game -s ../tests/versus.gd -- met=wide
 part met "$G" --headless --path game -s ../tests/met.gd
+part gossipbook "$G" --headless --path game -s ../tests/gossip.gd -- book
+part gossipphone "$G" --headless --path game -s ../tests/gossip.gd -- phone
+part gossiptab "$G" --headless --path game -s ../tests/gossip.gd -- tab
 part faces "$G" --headless --path game -s ../tests/faces.gd
 for n in 1 2 3 4 5; do part depth$n "$G" --headless --path game -s ../tests/play_depth.gd -- $n; done
 part accsim "$G" --headless --path game -s ../tests/accept_sim.gd -- only=core004,core008,phys005,phys008,phys009,phys010,input004,anim007,anim008,pad,pause,tov,lastfoul
