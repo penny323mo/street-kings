@@ -2,11 +2,12 @@ class_name FbSim
 extends RefCounted
 ## One football match, 60 steps a second, the same result for the same seed and the same intents.
 ## Events (type, id, tick and what is named): KICKOFF, TOUCH foot, TRAP foot ok, PASS to kind foot bank, SHOT kind power foot on v curl, GOAL team by assist own, POST, BAR, NET v, WALL v, BOUNCE v,
-## TACKLE ok on, SLIDE ok, STEAL from, INTERCEPT, BLOCK, CLEAR (off his own line), SKILL skill side, BEAT on, NUTMEG on, STUMBLE, FALL, FOUL on, ULT, GOLDEN, TIME_UP, GAME_OVER winner reason,
+## TACKLE ok on, SLIDE ok, STEAL from, INTERCEPT, BLOCK, CLEAR (off his own line), SKILL skill side, BEAT on, NUTMEG on, STUMBLE, FALL, FOUL on (in a match also kind free or pen, at, n: which of his team), ULT, GOLDEN, TIME_UP, GAME_OVER winner reason,
 ## SKILL on: the man it is meant for or -1; FOOLED by skill: he has gone the wrong way;
 ## MISS_KICK foot (he swings and the ball is not there), NO_GOAL (straight from the kick-off), FREED (a ball that was stuck is put back),
+## SET k at: a dead ball may be taken now, id takes it; PEN_MISS team (FbDead, CR-223),
 ## ART art on: a skill goes off (FbArts, CR-142); GOAL and BLOCK carry art when they come out of one
-enum Phase { KICKOFF, LIVE, GOAL, OVER }
+enum Phase { KICKOFF, LIVE, GOAL, OVER, DEAD }          # DEAD: the whistle has gone for a foul and they take their places
 const A := FbPlayer.Act
 const WAIT := 50                             # ticks everybody stands before a kick-off
 const PARTY := 170                           # ticks after a goal
@@ -34,6 +35,8 @@ var mvp := -1
 var starts := 0                              # the team that kicks off
 var circle := -1                             # at a kick-off: only this team may come near the ball until it is played
 var only := -1; var only_t := 0              # after a foul: only this team may touch the ball, for so many ticks at most
+var dead := {}                               # the free kick, penalty or goal kick that is being taken (FbDead); empty while the ball is in play
+var fouls := [0, 0]                          # of the two teams in this match
 var began := 0                               # tick of the last kick-off
 var hero := -1                               # who scored the goal that is being celebrated, -1 after an own goal
 var played := -999                           # tick at which the ball left the spot: nobody shoots from far away right after that (CR-205)
@@ -104,6 +107,7 @@ func coming(p: FbPlayer) -> bool:
 func touched(p: FbPlayer, foot: int, type := "TOUCH") -> void:
 	if direct >= 0 and direct != p.id: direct = -1
 	if last_touch >= 0 and last_touch != p.id and not shot.is_empty() and players[shot.by].team != p.team and tick - shot.tick > 3: shot["touched"] = true
+	FbDead.played(self, p)
 	last_touch = p.id; p.touched = tick; p.foot_last = foot; p.stats.touches += 1; idle = 0
 	if only == p.team: only = -1
 	if type == "TOUCH": emit("TOUCH", p.id, {"foot": foot})
@@ -142,6 +146,7 @@ func step(intents: Array) -> void:
 	if phase == Phase.KICKOFF and phase_t >= WAIT: phase = Phase.LIVE; phase_t = 0; began = tick; emit("KICKOFF", _kicker().id, {"team": starts})
 	if phase == Phase.GOAL and phase_t < 60 and hero >= 0 and players[hero].act == A.NONE: players[hero].start(A.CELEBRATE, 150 - phase_t)          # who headed it in, volleyed it or used his heel comes down first, and then it is his moment too (CR-204)
 	if phase == Phase.GOAL and phase_t >= PARTY: _after_goal()
+	if not dead.is_empty(): FbDead.step(self)
 	for p in players: _play(p)
 	for p in players:
 		if p.fooled > 0:
@@ -149,7 +154,8 @@ func step(intents: Array) -> void:
 			if p.act in [A.NONE, A.TACKLE, A.BLOCK]: p.want = p.fool * p.vmax * 0.55; p.pulled = false          # the wrong way
 		p.motor()
 	FbDuel.bodies(self)
-	var before := ball.pos; ball.step(FbPitch.TICK, _parts()); _done = tick; _hits(before)
+	if FbDead.waits(self): FbDead.rest(self); _done = tick
+	else: var before := ball.pos; ball.step(FbPitch.TICK, _parts()); _done = tick; _hits(before)
 	for p in _by_reach(): _contact(p)
 	if ball.scored >= 0: _scored(ball.scored)
 	if phase == Phase.LIVE: _watch()
@@ -186,7 +192,11 @@ func _play(p: FbPlayer) -> void:
 			elif p.act == A.SLIDE: p.start(A.GETUP, 30 if not FbArts.doing(p, "sweep") else 14)
 			elif p.act == A.BICYCLE: p.start(A.GETUP, 26)
 			else: p.finish()
-	if phase == Phase.LIVE: FbKick.buttons(self, p); FbDuel.buttons(self, p); FbSkill.buttons(self, p); FbUlt.buttons(self, p)
+	if phase != Phase.LIVE: pass
+	elif dead.is_empty(): FbKick.buttons(self, p); FbDuel.buttons(self, p); FbSkill.buttons(self, p); FbUlt.buttons(self, p)
+	elif FbDead.may(self, p):
+		if FbDead.pen(self, p): FbDead.only_shoots(p)
+		FbKick.buttons(self, p); FbUlt.buttons(self, p)
 	match p.act:
 		A.NONE: _run(p)
 		A.TRAP:
@@ -203,6 +213,11 @@ func _play(p: FbPlayer) -> void:
 		_: p.want = Vector2.ZERO; p.look = p.face
 
 func _run(p: FbPlayer) -> void:
+	if not dead.is_empty():
+		if p.id != dead.by: _walk(p)
+		elif dead.kicked < 0: FbDead.stand(self, p)
+		else: p.want = Vector2.ZERO; p.look = FbPitch.yaw(ball.flat() - p.pos)          # it is one kick: he watches it
+		return
 	if owner == p.id and phase == Phase.LIVE: FbControl.dribble(self, p); return
 	if phase == Phase.LIVE and p.charge > 0.0 and FbKick.last_call(self, p): FbKick.swing(self, p); return
 	if phase == Phase.LIVE and p.kick.is_empty() and FbControl.take(self, p): _meet(p); return
@@ -291,6 +306,7 @@ func _contact(p: FbPlayer) -> void:
 
 # ---- the match ----
 func _watch() -> void:
+	if FbDead.watch(self): return
 	if owner >= 0:
 		var p := players[owner]; p.stats.possession += 1; kept[p.team] += 1
 		if ball.flat().distance_to(p.pos) > 3.2: owner = -1; loose(p, 0)
@@ -342,7 +358,8 @@ func _scored(team: int) -> void:
 		if not made.is_empty() and made.to == by and players[made.by].team == team and tick - made.tick < 420: help = made.by; players[help].stats.assists += 1
 	elif own: players[by].stats.own += 1
 	var more := {"team": team, "by": by, "assist": help, "own": own, "at": ball.pos}; if not own and shot.get("by", -1) == by and shot.has("art"): more["art"] = shot.art
-	score[team] += 1; emit("GOAL", by, more); starts = 1 - team; phase = Phase.GOAL; phase_t = 0; owner = -1; hero = -1 if own else by
+	if dead.get("k", "") == "pen": more["pen"] = true
+	dead = {}; score[team] += 1; emit("GOAL", by, more); starts = 1 - team; phase = Phase.GOAL; phase_t = 0; owner = -1; hero = -1 if own else by
 	for p in players:
 		p.charge = 0.0; p.kick = {}; p.next_touch = {}; p.spot = {}
 		if p.act in [A.NONE, A.TRAP, A.SHOT, A.PASS, A.CHIP] and p.team == team and p.id == by: p.start(A.CELEBRATE, 150)
@@ -361,7 +378,7 @@ func _restart() -> void: phase = Phase.KICKOFF; phase_t = 0; ending = false; _li
 
 ## Everybody at his place, the ball on the spot.
 func _line_up() -> void:
-	owner = -1; last_touch = -1; circle = starts; only = -1; direct = -1; passing = {}; made = {}; shot = {}; facing.clear(); quiet = 0; idle = 0
+	owner = -1; last_touch = -1; circle = starts; only = -1; direct = -1; dead = {}; passing = {}; made = {}; shot = {}; facing.clear(); quiet = 0; idle = 0
 	ball.place(Vector2.ZERO); fresh(); _done = tick
 	for p in players:
 		var i := p.id if p.team == 0 else p.id - n; var s := FbPitch.ahead(p.team); p.finish(); p.next_touch = {}; p.kick = {}; p.charge = 0.0; p.lock = 0; p.aware = 0; p.out = 0; p.slow = 0; p.fooled = 0; p.boost = 0; p.zip = 0; p.mark = ""; p.lit.clear(); p.ask.clear(); p.vel = Vector2.ZERO; p.y = 0.0; p.vy = 0.0; p.air = false; p.wv = 0.0; p.touched = -999; p.it.clear()

@@ -91,9 +91,11 @@ static func fall(m: FbSim, o: FbPlayer) -> void:
 static func _drop(m: FbSim, o: FbPlayer) -> void:
 	o.charge = 0.0; o.kick = {}; o.spot = {}; o.next_touch = {}
 	if m.owner == o.id: m.owner = -1; m.loose(o, 4)
-## Cage rule: play goes on. The man who did it sits out for three seconds, and only the other side may take the ball.
+## In a match: the whistle, and a free kick or a penalty (FbDead, CR-223). In an exercise play goes on: the man who did it sits out for three seconds, and only the other side may take the ball.
 static func foul(m: FbSim, by: FbPlayer, on: FbPlayer) -> void:
-	by.out = 180; by.stats.fouls += 1; m.only = on.team; m.only_t = 240; m.emit("FOUL", by.id, {"on": on.id})
+	if not m.dead.is_empty(): return
+	by.stats.fouls += 1; if not m.free: FbDead.foul(m, by, on); return
+	by.out = 180; m.only = on.team; m.only_t = 240; m.emit("FOUL", by.id, {"on": on.id})
 	if m.owner >= 0 and m.players[m.owner].team == by.team: m.owner = -1; m.loose(by, 0)
 
 ## Bodies take room. Who is heavier and stronger moves less; a hard shoulder can make the other one stumble.
@@ -115,7 +117,7 @@ static func bodies(m: FbSim) -> void:
 	for p in m.players:
 		if p.out <= 0 and m.only >= 0 and p.team != m.only or m.circle >= 0 and p.team != m.circle:          # room for the man who may take it
 			var d := p.pos - m.ball.flat(); if d.length() < FbPitch.CIRCLE and d.length() > 0.01: var o := d.normalized(); p.vel += o * maxf(1.6 - p.vel.dot(o), 0.0) * 0.2          # he walks back
-		var c := FbPitch.clamp_in(p.pos, p.radius)
+		FbDead.keep_off(m, p); var c := FbPitch.clamp_in(p.pos, p.radius)
 		if c.x != p.pos.x: p.vel.x = 0.0
 		if c.y != p.pos.y: p.vel.y = 0.0
 		p.pos = c; p.vel = p.vel.limit_length(p.vmax * 1.03 * FbArts.stride(p))          # a push from behind makes nobody faster than his legs
