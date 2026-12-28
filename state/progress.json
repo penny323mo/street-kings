@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-28 12:06 UTC+8",
+ "updated": "2026-12-28 13:08 UTC+8",
  "phase": 7,
  "first_commit": "2026-12-22T07:13:01+08:00",
  "requirements": {
@@ -17,11 +17,11 @@
  "built_awaiting_people_or_device": 24,
  "partly_met": 22,
  "open": 1,
- "task": "alpha.70 已上線（足球頭槌不再穿過個頭，籃球入波後開波快咗）",
+ "task": "alpha.71 已上線（足球傳中有頭槌和凌空抽，開波後對手不會即刻遠射）",
  "next": "繼續試玩和看畫面，揀下一個要改善的細節",
  "blockers": "iPhone 真機；Xcode；真人測試",
- "reported": "2026-12-28 12:06",
- "next_report": "2026-12-28 12:36",
- "build": "v1.1.0-alpha.70",
- "commit": "ba90211"
+ "reported": "2026-12-28 13:08",
+ "next_report": "2026-12-28 13:38",
+ "build": "v1.1.0-alpha.71",
+ "commit": "19ceeb7"
 }
