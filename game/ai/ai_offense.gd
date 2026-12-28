@@ -67,6 +67,10 @@ static func _handler(ai: AIDirector, m: MatchSim, q: AIDirector.Mind, p: PlayerS
 		if _finish_plan(ai, m, q, p, it): return
 	match q.plan.k:
 		"drive":
+			if m.tick - p.halted == q.react:          # he ran into a man who was set: not the same way again (CR-227)
+				if ai.rng.randf() < 0.35 + float(q.L.craft): _dribble_move(ai, m, q, p)
+				else: q.plan = {"k": "hold"}; q.next = m.tick
+				return
 			var to := -p.pos
 			var side: float = q.plan.side
 			var aim: Vector2 = Vector2(-to.y, to.x).normalized() * side * clampf(d - 1.5, 0.0, 2.2) * 0.34
@@ -196,6 +200,8 @@ static func _picked(m: MatchSim, p: PlayerSim, on: PlayerSim, side: Vector2) -> 
 		if t.screening and d.length() < 1.1 and d.dot(side) > 0.2: return true
 	return false
 
+const SET_COST := 0.6                                # how much a man who stands there already takes from a drive, for one who sees everything; at the lowest level hardly anything (CR-227)
+static func q_craft(ai: AIDirector, p: PlayerSim) -> float: return ai.minds[p.id].L.craft
 static func _lane(ai: AIDirector, m: MatchSim, p: PlayerSim, side: float) -> Dictionary:
 	var to := -p.pos; var d := to.length(); var u := to / maxf(d, 0.01)
 	var on := _on_ball(m, p)
@@ -208,7 +214,7 @@ static func _lane(ai: AIDirector, m: MatchSim, p: PlayerSim, side: float) -> Dic
 			if along < 0.15: beat = 1.0
 			else:
 				var free := -lat + (0.55 if _picked(m, p, o, perp) else 0.0)      # defender leaning to the other side, or held up by a screen
-				beat = clampf(0.34 + 0.55 * free + 0.045 * o.slow + 0.26 * (p.vmax * p.carry - o.vmax * (0.62 + 0.45 * o.shuffle)) + (0.35 if o.act in [Act.STUMBLE, Act.STEAL, Act.BLOCK] else 0.0) + 0.12 * maxf(0.0, rel.length() - 1.6), 0.05, 0.97)
+				beat = clampf(0.34 + 0.55 * free + 0.045 * o.slow + 0.26 * (p.vmax * p.carry - o.vmax * (0.62 + 0.45 * o.shuffle)) + (0.35 if o.act in [Act.STUMBLE, Act.STEAL, Act.BLOCK] else 0.0) + 0.12 * maxf(0.0, rel.length() - 1.6) - (SET_COST * float(q_craft(ai, p)) if Guard.set_(o) and Guard.fan(p, o) > 0.6 else 0.0), 0.05, 0.97)
 		elif along > 0.3:
 			var near_lane := absf(lat - 0.6 * sin(PI * clampf(along / maxf(d, 0.1), 0.0, 1.0)))          # the path bends to the chosen side, so help on that side is nearer
 			var t_help := maxf(0.0, near_lane - 0.6) / 4.5

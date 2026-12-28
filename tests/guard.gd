@@ -46,4 +46,15 @@ func _go() -> void:
 	var w: Array = run_in.call(true); ok(w[0] == 1 and w[1] < 1.6, "a drive stops at a man who guards", str(w)); w = run_in.call(false); ok(w[0] == 0, "and not at one who does not", str(w))
 	# G5 the forearm meets the ball too, the air beside it does not
 	o = scene("mika", "bao").players[1]; o.y = 0.3; o.air = true; var h := o.hand_up(); ok(o.off_arm(h) < 0.001 and o.off_arm(h - Vector3(0, 0.2, 0)) < 0.09 and o.off_arm(h - Vector3(0, 0.7, 0)) > 0.25 and o.off_arm(h + Vector3(0, 0.2, 0)) > 0.19, "hand and forearm, no more")
+	# G6 the computer sees who stands there already, the better it is the more; and does not run into him twice (CR-227)
+	var cost := []
+	for lv: int in [0, 2, 4]:
+		m = scene("lok", "rocco"); p = m.players[0]; o = m.players[1]; var ai := AIDirector.new(); ai.setup(m, [lv, lv], 5); o.set_t = 0; var free: float = AIOffense._lane(ai, m, p, 1.0).beat; o.set_t = Guard.SET_T; cost.append(free - float(AIOffense._lane(ai, m, p, 1.0).beat))
+	ok(cost[0] < 0.06 and cost[1] > cost[0] and cost[2] > cost[1] and cost[2] > 0.12, "a man who is set makes the way worth less to who sees it", str(cost))
+	var twice := 0; var went := 0
+	for k in 12:
+		m = scene("lok", "rocco"); p = m.players[0]; o = m.players[1]; var ai := AIDirector.new(); ai.setup(m, [3, 3], 20 + k); var q := ai.minds[0]; q.plan = {"k": "drive", "side": 1.0, "t0": m.tick}; q.next = m.tick + 999; p.halted = m.tick; its = [Intent.new(), Intent.new()]
+		for i in q.react + 2: m.tick += 1; its[0] = Intent.new(); AIOffense._handler(ai, m, q, p, its[0]); went += int(i < q.react - 1 and q.plan.k != "drive")
+		twice += int(q.plan.k == "drive" and q.plan.t0 < p.halted + 1)
+	ok(twice == 0 and went == 0, "stopped: another way, and not before he can have noticed", "%d of 12 went on, %d too early" % [twice, went])
 	print("guard: %d checks, %d failed" % [n, bad]); quit(int(bad > 0))
