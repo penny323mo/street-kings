@@ -514,7 +514,7 @@ static func _pass_flight(m: MatchSim, start: Vector3) -> void:
 		return
 	if best != null:
 		if read: Arts.use(m, best, "lane", q.by)
-		if f.distance_to(best.pos) < br * 0.62 or best.act == Act.STEAL or read:
+		if f.distance_to(best.pos) < br * 0.62 or best.act == Act.STEAL or read or Ult.on(best, "net"):
 			m.stats[best.id].stl += 1; m.stats[q.by].tov += 1; Ult.gain(m, best, 22.0); Hype.lost(m, m.players[q.by].team); Hype.add(m, best, "steal"); Hype.stop(m, best)
 			gain(m, best, "INTERCEPT"); return
 		m.last_touch = best.id

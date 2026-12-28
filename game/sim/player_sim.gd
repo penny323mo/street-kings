@@ -149,7 +149,7 @@ func top_speed(has_ball: bool) -> float:
 	var k: String = data.get("ult", "") if ult > 0 else ""
 	if stance: v = minf(v, vmax * (maxf(shuffle, 0.90) if k in ["shadow", "glide"] else shuffle))
 	if slow > 0: v *= 0.45
-	v *= {"phantom": 1.20, "bull": 1.12, "sky": 1.06, "shadow": 1.12, "glide": 1.20}.get(k, 1.0) * (1.12 if rush > 0 else 1.0)
+	v *= {"phantom": 1.20, "bull": 1.12, "sky": 1.06, "shadow": 1.12, "glide": 1.11}.get(k, 1.0) * (1.12 if rush > 0 else 1.0)
 	return v
 
 ## CR-035: the legs push hardest from a standstill and have little left near the top speed (0-2-5-10 m take as long as with an even push); a body that turns has to start and stop turning;

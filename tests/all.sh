@@ -14,6 +14,7 @@ python3 tests/gate.py || exit 1
 tools/gdcheck.sh || exit 1
 part unit "$G" --headless --path game -s ../tests/unit.gd
 part guard "$G" --headless --path game -s ../tests/guard.gd
+part six "$G" --headless --fixed-fps 60 --path game -s ../tests/six.gd
 part accept "$G" --headless --path game -s ../tests/accept.gd
 part court "$G" --headless --path game -s ../tests/free_court.gd
 for n in body shots; do part real_$n "$G" --headless --path game -s ../tests/realism.gd -- $n; done

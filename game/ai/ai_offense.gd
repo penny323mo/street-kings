@@ -172,7 +172,7 @@ static func _ult(ai: AIDirector, m: MatchSim, p: PlayerSim) -> bool:
 		"sky": return d < 6.6
 		"gift": return d > 4.0 and d < 7.0 if m.n < 2 else m.mates(p).any(func(t: PlayerSim) -> bool: return ai.open_dist(m, t) > 1.0 and t.pos.length() < 8.0)
 		"quake": return d < 4.5 and gap < Ult.QUAKE_R
-		"still": return m.cleared and d > 2.8 and d < 6.4 and gap < 2.6
+		"still": return m.cleared and d > 2.4 and d < 7.6 and gap < 3.0
 		"comet": return m.cleared and d > 4.0 and d < 9.0
 		"glide": return m.cleared and d < 7.0
 	return false

@@ -35,7 +35,7 @@ static func fire(m: MatchSim, p: PlayerSim) -> void:
 	if k == "gift" and m.n < 2: p.mark = TICKS[k]; m.emit("MARKED", p.id, {"by": p.id})          # nobody to give it to: he keeps it for his own next shot (KI-98)
 	if k == "quake":
 		for o in m.opp_team(p.team): if not o.air and o.pos.distance_to(p.pos) < QUAKE_R: stagger(o)
-	if k == "comet": for q in m.team(p.team): q.rush = TICKS[k]; q.stamina = maxf(q.stamina, 60.0)
+	if k == "comet": for q in [p] + m.mates(p): q.rush = TICKS[k]; q.stamina = maxf(q.stamina, 60.0)
 	if k == "still": for o in m.opp_team(p.team): if not o.air and o.pos.distance_to(p.pos) < NEAR: o.slow = maxi(o.slow, LAG)
 static func stagger(o: PlayerSim) -> void:
 	if o.act in [Act.STUMBLE, Act.FALL]: return
