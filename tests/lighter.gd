@@ -23,7 +23,7 @@ static func on_head(m: Mesh) -> int:
 	return n
 func _initialize() -> void: _go.call_deferred()
 func _go() -> void:
-	SaveGame.path = "user://test_lighter.json"; var ids: Array = Roster.LIST.map(func(d: Dictionary) -> String: return d.id); ids.append(MyPlayer.ID); var none := []; var heads := []; var cost := PackedInt32Array()
+	SaveGame.path = "user://test_lighter.json"; var ids: Array = FbCheer.ALL.duplicate(); ids.append(MyPlayer.ID); var none := []; var heads := []; var cost := PackedInt32Array()
 	for id: String in ids:
 		var c := CharModel.new().build(id); var l := FbLod.new(c)
 		if l.light == null: none.append(id); c.free(); continue
@@ -31,8 +31,8 @@ func _go() -> void:
 		if id != MyPlayer.ID: cost.append(tris(l.light) + tris(l.light, 0) + tris(l.shade.mesh))          # body, outline of the body, shadow
 		c.free()
 	ok(none.is_empty(), "G1 a lighter body for everybody", "%d bodies, missing or out of date %s (tests/fb_make_lods.gd)" % [ids.size(), none]); ok(heads.is_empty(), "G2 heads are complete", str(heads))
-	var six := 0; for n in cost: six += n
-	ok(six < 115000 and cost.size() == 6, "G3 six players", "%d triangles" % six)
+	cost.sort(); var six := 0; for i in 6: six += cost[-1 - i]          # any six may meet: the heaviest of all (CR-225)
+	ok(six < 115000 and cost.size() == FbCheer.ALL.size(), "G3 the six heaviest players", "%d triangles" % six)
 	var run := MatchRunner.new(); root.add_child(run); run.set_physics_process(false); run.start(Roster.LIST.slice(0, 3), Roster.LIST.slice(3, 6), [3, 3, 3, 3, 3, 3], 7); var v := MatchView.new(); root.add_child(v); v.setup(run); v.set_process(false); var wrong := 0; var shown := 0; var seen := [0, 0]
 	for i in 1500:
 		run.tick(); v._process(1.0 / 60.0)

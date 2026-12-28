@@ -232,3 +232,4 @@ R1 原文保存在 commit `736e7ed`。以下同樣全部 **PROPOSED**。
 | CR-219 | [控球練習沒有射門](CR-219-KEEP-BALL-HAS-NO-SHOT.md)（狀態：已上線，1.1.0-alpha.75） | 足球「控球」練習的按鈕 | 其他練習、比賽 | 無 | `tests/fb_lesson.gd` |
 | CR-220 | [等你郁第一下才開始計時](CR-220-THE-CLOCK-WAITS.md)（狀態：進行中） | 足球未取得星的練習 | 有星的練習、比賽 | 無 | `tests/fb_lesson.gd` |
 | CR-221 | [花式和技能不走步](CR-221-NO-TRAVELLING.md)（狀態：進行中） | 籃球持球起步的腳步 | 運球中的花式、收球後的步數 | 無 | `tests/hands_feet.gd`、`tests/move_feet.gd` |
+| CR-225 | [六名新角色的樣貌、球衣和動作](CR-225-SIX-NEW-LOOKS.md)（狀態：進行中） | 六個新身體、兩套球衣、慶祝、站姿、兩個後載的包；全部素材上限 25 → 28.5 MB | 原有六人的檔案、主選單前 19.5 MB 的上限 | 無 | `tests/packs.py`、`tests/assets.py`、`tests/wait_court.gd`、`tests/wear.gd`、`tests/lighter.gd` |
