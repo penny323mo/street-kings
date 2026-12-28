@@ -173,7 +173,10 @@ func _s_mates() -> void:
 		if foot: FbCareer.d().mates = got.duplicate()
 		else: L.mates = got.duplicate()
 		for b: Node in box.get_children(): if b is FaceTile: b.on = b.face in got; b.queue_redraw(), true)
-	for b: Node in box.get_children().slice(from): if b is FaceTile: b.on = b.face in got; if first == null: first = b
+	for b: Node in box.get_children().slice(from):
+		if b is FaceTile:
+			b.on = b.face in got
+			if first == null or b.on and not first.on: first = b
 	btn(Tx.s("mates.done"), Vector2(a.end.x - 300, a.end.y - 78), back, Vector2(300, 76), "", Kit.TEAL).fsize = 32
 ## The place to play at, as a picture (CR-096). ids: all of them; shut: those that are not open yet; note: what opens the next one.
 func place_card(ids: Array, now: String, at: Vector2, sz: Vector2, cb: Callable, name_: Callable, note := "", shut: Array = [], pre := "") -> PlaceCard:

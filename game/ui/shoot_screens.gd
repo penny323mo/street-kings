@@ -24,7 +24,7 @@ func _s_shoot() -> void:
 	head(Tx.s("menu.shoot")); var a := area(); var x := a.position.x + 24; var L: Dictionary = SaveGame.data.last; var B: Dictionary = SaveGame.data.shoot; var y := a.position.y + 84
 	if field == null or field.me != L.me or field.level != int(B.level) or not field.mine.is_empty(): _new_field(L.me)
 	add(PicLine.of([["ball", Tx.s("shoot.five"), Kit.MIST], ["clock", Tx.s("shoot.time", [int(Shootout.SECONDS)]), Kit.MIST], ["ball", Tx.s("shoot.one"), Kit.ORANGE], ["ball", Tx.s("shoot.two"), Kit.GOLD], ["versus", Tx.s("shoot.level"), Kit.MIST]], 690.0), Vector2(x, y)); var bx := x + 642 - 120 - Kit.width(Tx.s("shoot.best"), 22, Kit.body)
-	var ppl := people(); y += 98; var cols := 4 if a.size.x > 1300.0 else 3
+	var ppl := people(); y += 98; var cols := 4 if a.size.x > 1300.0 or ppl.size() > 12 else 3          # five rows would push the board of the others off the page
 	for k in ppl.size(): var c: Dictionary = ppl[k]; var b := btn(Roster.title(c.id), Vector2(x + (k % cols) * 214, y + (k / cols) * 66), func() -> void: L.me = c.id; SaveGame.store(); go("shoot"), Vector2(206, 58), "%s %d" % [Tx.s("rate.three"), c.three]); b.face = c.id; b.on = c.id == L.me; b.fsize = 22; if b.on: first = b
 	y += ceili(ppl.size() / float(cols)) * 66 + 14
 	choose(Tx.s("level"), x, y, Tx.row("level.", range(LEVELS)), int(B.level), func(i: int) -> void: B.level = i; SaveGame.store(); _new_field(L.me), bx - x - 16.0); lab(Tx.s("shoot.best"), Vector2(bx, y + 10), 22); lab(str(int(B.best)), Vector2(x + 642 - 100, y - 10), 52, Kit.GOLD, Kit.num)

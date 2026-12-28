@@ -103,12 +103,13 @@ static func fits(d: Dictionary) -> Array: return FITS.filter(func(f: Dictionary)
 static func cfg(d: Dictionary, place: String, sport: String, king := false) -> Dictionary:
 	var me: String = d.who; var not_me := [me] if me != MyPlayer.ID else [MyPlayer.look()]; var r := Places.rivals(place, sport, not_me); var away: Array = r.team; var level: int = r.level
 	var all: Array = Roster.LIST.map(func(c: Dictionary) -> String: return c.id).filter(func(i: String) -> bool: return not i in not_me)
+	var n := int(d.won.get(key(place, sport), 0)) + int(d.lost.get(key(place, sport), 0)); var turn := Places.ids().find(place) * 3 + n * 5
 	if not king:
 		if not is_king(d, place, sport): level = maxi(level - 1, 0)          # who comes for his crown is as good as the king was
-		var n := int(d.won.get(key(place, sport), 0)) + int(d.lost.get(key(place, sport), 0)); var trio := []
+		var trio := []          # each time other faces: the step has no factor in common with the 165 (or 120) there are
 		for i in all.size(): for j in range(i + 1, all.size()): for k in range(j + 1, all.size()): trio.append([all[i], all[j], all[k]])
-		away = trio[(n * 7 + Places.ids().find(place) * 3) % trio.size()]
-	var home := [me]; for i: String in all: if not i in away and home.size() < 3: home.append(i)
+		away = trio[(n * 47 + Places.ids().find(place) * 31) % trio.size()]
+	var rest := all.filter(func(i: String) -> bool: return not i in away); var home := [me, rest[turn % rest.size()], rest[(turn + 3) % rest.size()]]
 	var c := {"kind": "world", "sport": sport, "place": place, "king": king, "home": home, "away": away.duplicate(), "level": level, "mate_level": AIDirector.mate(level)}
 	if sport == "basketball": c["court"] = Places.ground(place, sport); c["rules"] = RuleSet.make("street", {"target": 15 if king else 11})
 	else: c["pitch"] = Places.ground(place, sport)

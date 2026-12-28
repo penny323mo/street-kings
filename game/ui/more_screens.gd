@@ -11,9 +11,9 @@ var won := {}                              # the results the card screen was ope
 func _s_world() -> void:
 	var W: Dictionary = SaveGame.data.world; var a := area(); head(Tx.s("menu.world")); var me: String = ctx if ctx is String else (W.me if W.me != "" else SaveGame.data.last.me)
 	char_view = CharView.new(Vector2(360, 560)); add(char_view, Vector2(a.position.x + 6, size.y - 580)); char_view.size = Vector2(360, 560); char_view.show_char(me)
-	var x := a.position.x + 390; var y := a.position.y + 84; var ppl := people(); var w := a.end.x - x; var cols := 5 if w > 1000.0 else 4; var cw := w / cols; lab(Tx.s("world.who"), Vector2(x, y), 26, Kit.GOLD, Kit.bold); y += 46
+	var x := a.position.x + 390; var y := a.position.y + 84; var ppl := people(); var w := a.end.x - x; var cols := 5 if w > 1000.0 or ppl.size() > 12 else 4; var cw := w / cols; lab(Tx.s("world.who"), Vector2(x, y), 26, Kit.GOLD, Kit.bold); y += 46
 	for i in ppl.size():
-		var id: String = ppl[i].id; var began: bool = W.by.has(id); var b := btn(Roster.title(id), Vector2(x + (i % cols) * cw, y + (i / cols) * 76), func() -> void: go("world", id), Vector2(cw - 8, 68), Wx.s("city.%d" % Journey.city_rank(W.by[id])) + Tx.s("gap") + Tx.s("world.crowns", [Journey.crowns(W.by[id])]) if began else Tx.s("world.new")); b.fsize = 24; b.face = id; b.on = id == me; if b.on: first = b
+		var id: String = ppl[i].id; var began: bool = W.by.has(id); var b := btn(Roster.title(id), Vector2(x + (i % cols) * cw, y + (i / cols) * 76), func() -> void: go("world", id), Vector2(cw - 8, 68), Wx.s("city.%d" % Journey.city_rank(W.by[id])) + Tx.s("gap") + Tx.s("world.crowns", [Journey.crowns(W.by[id])]) if began else Tx.s("world.new")); b.fsize = 24 if cw > 190.0 else 20; b.face = id; b.on = id == me; if b.on: first = b
 	y += ceili(ppl.size() / float(cols)) * 76 + 10; var d: Dictionary = W.by[me] if W.by.has(me) else Journey.fresh(me); var ids := PlaceStrip.places(); var foot := a.end.y - 94.0
 	lab(Tx.s("world.places", [ids.filter(func(i: String) -> bool: return Journey.is_open(d, i)).size(), ids.size()]), Vector2(x, y), 22, Kit.GOLD, Kit.bold); y += 38
 	var strip := PlaceStrip.new(); strip.d = d; strip.mouse_filter = MOUSE_FILTER_IGNORE; add(strip, Vector2(x, y)); strip.size = Vector2(w - 6.0, minf(foot - y, 380.0))

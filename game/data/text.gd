@@ -145,8 +145,8 @@ const TABLE := {
 	"tag.nuno": ["中距離、後撤步、冷靜", "Mid-range, step-back"],
 	"tag.hoi": ["長臂、斷球、補防", "Long arms, reads passes"],
 	"tag.teo": ["籃板、卡位、撞不開", "Boards, boxes out"],
-	"tag.sena": ["快攻、追封、全能", "Runs, blocks, does it all"],
-	"tag.lou": ["護框、拋投、跑得動", "Rim, floaters, runs"],
+	"tag.sena": ["快攻、彈跳、傳球", "Runs, leaps, passes"],
+	"tag.lou": ["護框、中投、拋投", "Rim, mid-range, floaters"],
 	# ratings; short names are for small buttons
 	"rate.speed": ["速度", "Speed"],
 	"rate.handle": ["運球", "Dribble"],
