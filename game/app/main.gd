@@ -136,7 +136,7 @@ func start_match(c: Dictionary) -> void:
 	for p in run.sim.players: Faces.of(p.data.id, p.team == 1)          # taken before the tip-off, not when somebody scores (CR-130)
 	sound.bind(run); sound.play_music("game"); sound.ambience(true)
 	hud.bind(run, view); hud.visible = true; hud.training = c.kind in ["practice", "tutorial", "shootout"]; hud.names = team_names(c)
-	touch.visible = DisplayServer.is_touchscreen_available() or OS.has_feature("mobile"); touch.solo = run.sim.n < 2; touch.court = run.sim.free; touch.bare = run.sim.contest != null
+	touch.visible = DisplayServer.is_touchscreen_available() or OS.has_feature("mobile"); touch.solo = run.sim.n < 2; touch.court = run.sim.free; touch.bare = run.sim.contest != null; touch.lesson = c.kind == "tutorial"; touch.ask = {}
 	if run.sim.contest: run.sim.contest.hold = not c.field.done(); hud.field = c.field
 	hud.tip = Tx.s("practice.tip." + input.device) if run.sim.free else Tx.s("clu_g." + c.clutch) if c.kind == "clutch" else ""; hud.tip_t = 0.0
 	if not hud.training and not run.sim.free:
@@ -188,6 +188,7 @@ func _physics_process(_d: float) -> void:
 	input.pick = run.picking(); touch.pick = input.pick
 	touch.arts = Arts.now(s, me); touch.carry = me.data.arts.keys().map(func(a: String) -> Array: return [a, Arts.rested(s, me, a)]) if me.data.has("arts") else []; hud.arts = touch.arts; hud.carry = touch.carry
 	touch.mode = role(s); touch.look.best = Advice.best(s, me, touch)
+	if touch.lesson and coach != null: touch.ask = coach.ask() if coach.is_processing() else {}; touch.look.best = touch.asked()
 	input.man = s.players[run.ai.minds[0].man] if touch.mode == "def" and s.phase == MatchSim.Phase.LIVE and not run.ai.minds.is_empty() else null; input.on_ball = input.man != null and s.owner == input.man.id
 	if tips != null: _teach(_d / maxf(Engine.time_scale, 0.05))
 func _teach(dt: float) -> void:

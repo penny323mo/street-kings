@@ -225,3 +225,4 @@ R1 原文保存在 commit `736e7ed`。以下同樣全部 **PROPOSED**。
 | CR-212 | [大廈的球衣畫上一排大廈](CR-212-BAO-SKYLINE.md)（狀態：已上線，1.1.0-alpha.73） | 55 號籃球球衣的圖案 | 其他五人、足球球衣 | 無 | `tests/assets.py` |
 | CR-213 | [衫邊的滾邊不再斷開](CR-213-CLEAN-HEMS.md)（狀態：已上線，1.1.0-alpha.73） | 六人兩套球衣的滾邊升高約 3 毫米 | 貼圖、滾邊闊度、動作 | 無 | `tests/gear.py`、`tests/assets.py` |
 | CR-214 | [平板的賽後頁用足高度](CR-214-TABLET-RESULTS.md)（狀態：已上線，1.1.0-alpha.73） | 平板賽後頁的數據表和得獎行放大 | 手機、數據內容 | 無 | `tests/tall.gd` T5 |
+| CR-215 | [教學指着要按的按鈕](CR-215-THE-LESSON-POINTS.md)（狀態：進行中） | 籃球教學的觸控標示；入樽那步先退出去助跑 | 比賽、練習、入樽條件、鍵盤和手掣 | 無 | `tests/lesson.gd` |

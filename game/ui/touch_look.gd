@@ -48,6 +48,17 @@ static func art(c: CanvasItem, u: float, at: Vector2, r: float, a: String, word:
 	var beat := 0.5 + 0.5 * sin(Time.get_ticks_msec() * 0.010); r *= (0.93 if press else 1.0) * lerpf(1.0, 1.10, k); var b := minf(1.0, alpha / 0.55); var in_ := Color("2a1c02")
 	Ink.ring(c, at, r + (1.2 + 1.8 * beat) * u, 0.7 * u, Color(Kit.GOLD, (0.85 - 0.55 * beat) * k)); Ink.disc(c, at, r, Color(in_, minf(1.0, b + 0.2))); Ink.disc(c, at, r * 0.93, Color(Kit.GOLD, minf(1.0, b + 0.35) * maxf(veil, 0.80)))
 	Ink.ring(c, at, r * 0.86, 0.35 * u, Color(in_, 0.55)); ArtGlyph.draw(c, a, at + Vector2(0, -0.20) * r, r * 0.44, in_, Kit.GOLD); Kit.text(c, word, at + Vector2(0, 0.50) * r, maxi(18, int(r * 0.33)), in_, null, 1, 0, in_, r * 1.72)
+## In the training (CR-215) a ring shows what the thumb does with the button. tap: it falls onto it and springs back; hold: it fills, and bursts when it is time to let go; keep: it stays and breathes. t: seconds.
+static func show_press(c: CanvasItem, u: float, at: Vector2, r: float, how: String, t: float) -> void:
+	if how == "keep": Ink.ring(c, at, r + (2.2 + 0.9 * sin(t * 7.0)) * u, 1.1 * u, Color(Kit.GOLD, 0.95)); return
+	var k := fmod(t, 1.9) / 1.9 if how == "hold" else fmod(t, 1.1) / 1.1; var go := 0.62 if how == "hold" else 0.45; var b := (k - go) / (1.0 - go)
+	if k >= go: Ink.ring(c, at, r + (1.8 + 5.0 * b) * u, 1.2 * u * (1.0 - 0.6 * b), Color(Kit.GOLD, 1.0 - b))
+	elif how == "hold": Ink.ring(c, at, r + 1.8 * u, 1.2 * u, Color(Kit.INK, 0.55)); Ink.ring(c, at, r + 1.8 * u, 1.2 * u, Color(Kit.GOLD, 0.95), -PI / 2, -PI / 2 + TAU * k / go)
+	else: Ink.ring(c, at, r + (1.8 + 8.0 * (1.0 - k / go)) * u, 1.2 * u, Color(Kit.GOLD, 0.25 + 0.7 * k / go))
+## And a thumb of gold what to do with the stick: that way, again and again, or all the way round when any way will do.
+static func show_stick(c: CanvasItem, u: float, o: Vector2, to: Vector2, t: float) -> void:
+	var k := fmod(t, 1.3) / 1.3; var any := to == Vector2.ZERO; var d := Vector2.from_angle(t * 2.4) if any else to; var out := 1.0 if any else smoothstep(0.05, 0.50, k); var a := 1.0 if any else 1.0 - smoothstep(0.80, 1.0, k); var side := d.orthogonal()
+	Ink.ring(c, o, 9.5 * u, 0.9 * u, Color(Kit.GOLD, 0.95)); Ink.disc(c, o + d * 6.0 * u * out, 4.6 * u, Color(Kit.GOLD, 0.88 * a)); Ink.tri(c, o + d * 15.0 * u, o + (d * 11.8 + side * 2.6) * u, o + (d * 11.8 - side * 2.6) * u, Color(Kit.GOLD, 0.95 * a))
 static func name_(c: CanvasItem, word: String, at: Vector2, r: float, ink: Color) -> void: Kit.text(c, word, at + Vector2(0, 0.56) * r, maxi(18, int(r * 0.32)), ink, null, 1, 5, Color(Kit.INK, 0.85), r * 1.62)
 ## The signature move: a ring that fills with energy, bright when it is ready, and runs down while the move lasts.
 static func ult(c: CanvasItem, u: float, at: Vector2, r: float, word: String, energy: float, left: float, press: bool, call_: bool, alpha: float, veil := 1.0) -> void:

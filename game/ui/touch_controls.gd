@@ -24,6 +24,11 @@ var pick := false                          # a team-mate sets a screen for me: t
 var solo := false                          # nobody to pass to or to call: those buttons are not there
 var fetch := false                         # he walks to a ball that lies there: only running makes sense (CR-099)
 var bare := false                          # a shooting contest: only SHOOT and SPRINT (CR-066)
+var lesson := false                        # the training (CR-215): the light is on what the step asks for, not on what would be best in a match
+var ask := {}                              # see Coach.ask
+func asked() -> String: var l: Array = ask.get("on", []).filter(func(k: String) -> bool: return k != "stick"); return "" if l.is_empty() else l[0]
+## The others step back while one is asked for. They still work.
+func back(k: String) -> float: var l: Array = ask.get("on", []); return 1.0 if l.is_empty() or k in l else 0.36
 ## Was this pressed as a man with the ball presses it? While it is on its way SHOOT and SKILL count, the third button still calls for it.
 func _as_mine(b: String) -> bool: return mode == "ball" or mode == "coming" and b != "pass"
 ## The word on a button now, "" = the button is not there.
@@ -149,10 +154,11 @@ func _draw() -> void:
 	if quiet: return
 	var u := unit(); var s := spots(); var w := get_viewport_rect().size
 	var o := stick_o if steering() else rest()
-	var a := alpha * (1.0 if steering() else 0.6)
+	var a := alpha * (1.0 if steering() else 0.6) * back("stick"); var now := Time.get_ticks_msec() * 0.001
 	Kit.hold()
 	Ink.disc(self, o, 9.5 * u, Color(Kit.INK, a * 0.5)); Ink.ring(self, o, 9.5 * u, 0.4 * u, Color(Kit.MIST, a))
 	Ink.disc(self, o + stick_v.limit_length(1.0) * 6.0 * u, 4.6 * u, Color(Kit.MIST, a * 1.1))
+	if "stick" in ask.get("on", []) and not steering(): TouchLook.show_stick(self, u, o, ask.get("to", Vector2.ZERO), now)
 	for k: String in NAMES:
 		var t := label(k)
 		if t == "": continue
@@ -160,10 +166,12 @@ func _draw() -> void:
 		elif t == "skill" and euro: t = "euro"
 		elif t == "pass" and oop: t = "oop"
 		elif t == "board" and put: t = "put"
-		if k == "ult": TouchLook.ult(self, u, s[k][0], s[k][1], Tx.s("touch.ult"), energy, ult_left, on("ult"), mode in ["ball", "coming"], alpha, _veil("ult")); continue
+		if k == "ult": TouchLook.ult(self, u, s[k][0], s[k][1], Tx.s("touch.ult"), energy, ult_left, on("ult"), mode in ["ball", "coming"], alpha * back(k), _veil("ult")); if k == asked() and not on(k): TouchLook.show_press(self, u, s[k][0], s[k][1], ask.how, now)
+		if k == "ult": continue
 		var c: Vector2 = s[k][0]; var r: float = s[k][1]; var p := on(k) or owner_input != null and owner_input.waits(k); var col := (Kit.RED if t in ["dunk", "clutch"] else Kit.ORANGE) if k == "shoot" else (Kit.GOLD.darkened(0.2) if t == "oop" else Kit.TEAL if k == "pass" else LOW)
 		var q := look.gold(k)
 		if q[1] > 0.35: TouchLook.art(self, u, c, r, q[0], Tx.s("art." + q[0]), q[1], p, alpha, _veil(k))
-		else: TouchLook.button(self, u, c, r, t, Tx.s("touch." + t), col, look.lit(k), p, alpha, _veil(k))
+		else: TouchLook.button(self, u, c, r, t, Tx.s("touch." + t), col, look.lit(k), p, alpha * back(k), _veil(k))
+		if k == asked() and not on(k): TouchLook.show_press(self, u, c, r, ask.how, now)
 		if flash.get(k, 0.0) > 0.0: Ink.ring(self, c, r + (1.0 - flash[k]) * 4.0 * u, 0.5 * u, Color(Kit.GOLD, flash[k]))
 	look.carried(self, u, s, carry, Arts.ALL, Arts.DEFENCE, mode in ["def", "loose"], flip, alpha); Kit.flush(self)

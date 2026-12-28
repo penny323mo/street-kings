@@ -891,6 +891,8 @@ const TABLE := {
 	"step.ult_touch": ["能量已滿：持球時按「大招」", "Energy is full: press ULT with the ball"],
 	"step.ult_keys": ["能量已滿：持球時按 O 放大招", "Energy is full: press O with the ball"],
 	"step.ult_pad": ["能量已滿：持球時按十字鍵上放大招", "Energy is full: press D-pad up with the ball"],
+	"step.run_up": ["先退到罰球線後面：入樽要助跑", "Back out past the free-throw line: a dunk needs a run-up"],
+	"step.call_touch": ["按「要球」，隊友就會傳給你", "Press CALL: your teammate gives you the ball"],
 	"step.pass_touch": ["按「傳球」交給隊友", "Press PASS to find your teammate"],
 	"step.pass_keys": ["按 J 傳球給隊友", "Press J to pass to your teammate"],
 	"step.pass_pad": ["按 A 傳球給隊友", "Press A to pass to your teammate"],
