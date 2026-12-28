@@ -60,10 +60,10 @@ static func aim_of(m: FbSim, p: FbPlayer) -> Vector2:
 
 static func begin(m: FbSim, p: FbPlayer) -> void:
 	var aim := aim_of(m, p); var pass_ := p.kick.k == "pass" as bool; var free := m.owner != p.id
-	var best := INF; var pick := {}
+	var best := INF; var pick := {}; var drops: bool = not pass_ and p.height < TALL and m.passing.get("cross", false)          # a small man under a cross lets it drop past his head to where his foot is (CR-204)
 	var k0: int = FbPlayer.HIT_MIN[A.PASS] if pass_ else FbPlayer.HIT_MIN[A.VOLLEY]
 	for k in range(k0, 34):
-		if not pick.is_empty() and k > pick.k + 4: break
+		if not pick.is_empty() and k > pick.k + (10 if drops else 4): break
 		var b := m.ball_at(m.tick + k); var flat := Vector2(b.x, b.z)
 		if flat.distance_to(p.pos) > 0.6 + p.vmax * (k + 1) * FbPitch.TICK: continue
 		var back := absf(p.fwd().angle_to(aim)); var act := A.NONE; var ahead := 0.36; var side := 0.14; var jump := 0.0; var low := 0.0          # low: he would have to stoop, a volley a moment later is better
@@ -81,7 +81,7 @@ static func begin(m: FbSim, p: FbPlayer) -> void:
 				var over := smoothstep(1.1, 2.1, absf(u.angle_to(aim))) if act == A.HEADER else 0.0          # sent on behind him it goes over the top of his head: he stands under it and does not jump as high (CR-202)
 				var at := FbControl.place_for(b, u, f, lerpf(ahead, 0.03, over), side); var e := FbControl.effort(p, at, k + 1)
 				if e > 0.95: continue
-				var c: float = low + e * 0.5 + (k - k0) * 0.055 + absf(u.angle_to(aim if not act in [A.BACKHEEL, A.BICYCLE] else -aim)) * 0.35 + (0.0 if f == p.foot else (0.12 if pass_ else 0.45) * (1.0 - p.r.weak_foot * 0.7))
+				var c: float = low + (0.6 if drops and act == A.HEADER else 0.0) + e * 0.5 + (k - k0) * 0.055 + absf(u.angle_to(aim if not act in [A.BACKHEEL, A.BICYCLE] else -aim)) * 0.35 + (0.0 if f == p.foot else (0.12 if pass_ else 0.45) * (1.0 - p.r.weak_foot * 0.7))
 				if c < best: best = c; pick = {"k": k, "act": act, "foot": f, "p": at, "u": u, "at": b, "jump": maxf(jump - 0.10 * over, 0.0)}
 	if pick.is_empty(): return
 	var i := {"foot": pick.foot, "hit": pick.k, "at": pick.at, "power": p.kick.power, "kind": p.kick.get("kind", 0) if pass_ else 0, "aim": p.kick.aim, "dir": Vector3.ZERO, "pass": pass_, "mate": p.kick.get("mate", -1), "curl": p.kick.get("curl", 0.0), "chip": p.kick.get("chip", false), "via": p.kick.get("via", {}), "first": free, "path": m.path_no, "jump": pick.jump}
@@ -160,24 +160,32 @@ static func lead(m: FbSim, p: FbPlayer, q: FbPlayer, kind: int, weight: float) -
 		var l := (to - from).length(); v = clampf((5.2 + 0.52 * l) * lerpf(0.92, 1.28, weight), 5.5, 16.0); s = _time(l, v) if kind != FbIntent.PassKind.LOFTED else 0.34 + 0.31 * sqrt(l)
 		var run := q.vel * minf(s, 0.9) * 0.9
 		if kind == FbIntent.PassKind.THROUGH: run = q.vel * s * 0.7 + (Vector2(FbPitch.ahead(p.team), 0.0) * 0.9 + (FbPitch.goal(p.team) - q.pos).normalized() * 0.4) * (1.3 + 1.6 * weight)
+		if kind == FbIntent.PassKind.LOFTED and crossing(p.team, from, q.pos): run = (FbPitch.goal(p.team) - Vector2(FbPitch.ahead(p.team) * SPOT, 0.0) - q.pos).limit_length(1.4)          # between him and the goal, so that he attacks it: never back the way he happens to be going
 		to = FbPitch.clamp_in(q.pos + run, 0.7)
 	return {"p": to, "v": v, "s": s}
 static func _time(l: float, v: float) -> float: return l / maxf(v * 0.80 - 0.03 * l * 4.0 * 0.5, 2.0)
 
 ## A high ball has to come down on the man it is for, chest to knee, not two metres in front of him where the first opponent takes it: how fast (along, up), from the flight itself.
 const DROP := 1.0
-static func loft(ball: FbBall, dir: Vector2, l: float, over := 0.0) -> Vector2:          # over: metres to a man right in front of him, 0 = nobody. Then steeper, as far as the net over the cage allows
+## From the side to a friend in front of the goal it comes where he likes it: at the forehead of a tall man, at the hip of a small one, who volleys it (CR-204).
+const CROSS_TO := 6.5                        # m from the goal
+const AWRY := 0.20                           # how much wilder each m/s across makes a kick or a header in the air
+const SPOT := 4.2                            # and this far in front of it he would like to meet it
+static func crossing(team: int, from: Vector2, to: Vector2) -> bool: return to.distance_to(FbPitch.goal(team)) < CROSS_TO and absf(from.y - to.y) > 2.5
+const TALL := 1.86
+static func likes(q: FbPlayer) -> float: return q.height * 0.93 if q.height >= TALL else 0.92
+static func loft(ball: FbBall, dir: Vector2, l: float, over := 0.0, drop := DROP) -> Vector2:          # over: metres to a man right in front of him, 0 = nobody. Then steeper, as far as the net over the cage allows
 	var up_ := deg_to_rad(lerpf(48.0, 31.0, clampf((l - 4.0) / 14.0, 0.0, 1.0))); if over > 0.0: up_ = maxf(up_, minf(atan(2.0 / over), atan(15.5 / maxf(l, 9.0))))
 	l = maxf(l, 2.0); var u := sqrt(l * G / sin(2.0 * up_)); var g := FbBall.new()
 	for i in 4:
 		g.spin = ball.spin; var at := ball.pos; var v := FbPitch.up(dir * u * cos(up_), u * sin(up_))
 		for k in 150:
 			v += (g._air(v) - Vector3(0.0, G, 0.0)) * FbPitch.TICK; at += v * FbPitch.TICK
-			if v.y < 0.0 and at.y < DROP: break
+			if v.y < 0.0 and at.y < drop: break
 		u = minf(u * clampf(sqrt(l / maxf(Vector2(at.x - ball.pos.x, at.z - ball.pos.z).length(), 0.5)), 0.75, 1.3), 19.0)
 	return Vector2(u * cos(up_), u * sin(up_))
 static func _pass(m: FbSim, p: FbPlayer) -> void:
-	var i := p.info; var from := m.ball.flat(); var to := Vector2.ZERO; var v := 9.0; var kind: int = i.kind; var q: FbPlayer = null; var via := {}
+	var i := p.info; var from := m.ball.flat(); var to := Vector2.ZERO; var v := 9.0; var kind: int = i.kind; var q: FbPlayer = null; var via := {}; var cross := false
 	if i.mate >= 0: q = m.players[i.mate]; var a := lead(m, p, q, kind, i.power); to = a.p; v = a.v
 	else: var d: Vector2 = i.aim.normalized() if i.aim.length() > 0.3 else p.fwd(); to = from + d * 9.0; v = lerpf(8.0, 13.0, i.power)
 	if q != null and not i.via.is_empty(): via = bank(m, p, from, to, i.aim); if via.is_empty(): via = i.via
@@ -187,14 +195,15 @@ static func _pass(m: FbSim, p: FbPlayer) -> void:
 	m.ball.spin = Vector3.ZERO
 	if p.act == A.HEADER: m.ball.vel = FbPitch.up(dir.rotated(yaw) * minf(v * 0.8, 9.0) * w, 0.6)
 	elif kind == FbIntent.PassKind.LOFTED:
+		cross = q != null and crossing(p.team, from, to)
 		m.ball.spin = Vector3(dir.y, 0, -dir.x) * -14.0; var over := 0.0
 		for o in m.players:
 			var e := o.pos - from; var on := e.dot(dir); if o.team != p.team and o.out <= 0 and on > 0.5 and on < 4.0 and absf(dir.cross(e)) < 0.6: over = on if over == 0.0 else minf(over, on)
-		var up_ := loft(m.ball, dir, (to - from).length(), over); m.ball.vel = FbPitch.up(dir.rotated(yaw) * up_.x * w, up_.y)
+		var up_ := loft(m.ball, dir, (to - from).length(), over, likes(q) if cross else DROP); m.ball.vel = FbPitch.up(dir.rotated(yaw) * up_.x * w, up_.y)
 	else:
 		if not via.is_empty(): v = clampf(v * 1.25 + 0.8, 7.0, 16.0)
 		m.ball.vel = FbPitch.up(dir.rotated(yaw) * v * w, m.rng.randf_range(0.0, 0.5) if m.ball.pos.y < 0.2 else 0.0); m.ball.spin = FbBall.rolling(dir * v) * 0.35
-	p.stats.passes += 1; m.owner = -1; m.loose(p, 0); m.passing = {"by": p.id, "to": i.mate, "tick": m.tick, "at": to, "bank": not via.is_empty()}; p.lock = m.tick + 16
+	p.stats.passes += 1; m.owner = -1; m.loose(p, 0); m.passing = {"by": p.id, "to": i.mate, "tick": m.tick, "at": to, "bank": not via.is_empty(), "cross": cross}; p.lock = m.tick + 16
 	if q != null: q.aware = m.tick
 	if q != null: for o in m.players: if o.team == p.team and o != q and o != p and o.id != m.human_id: o.aware = m.tick + (110 if kind == FbIntent.PassKind.LOFTED else 60)          # a pass for a friend is his, the third man lets it go through (until somebody touches it)
 	if FbUlt.on(p, "tide") or art in ["thread", "boards"]: FbUlt.late(m, p)
@@ -243,9 +252,10 @@ static func _shot(m: FbSim, p: FbPlayer) -> void:
 	match a:
 		A.CHIP: v = 0.0; high = 1.15; wild *= 0.9
 		A.VOLLEY: v *= 1.05; wild *= lerpf(2.0, 1.35, tech); high = lerpf(0.5, 1.2, power)
-		A.HEADER: v = lerpf(8.5, 13.5, minf(power, 1.0)) * lerpf(0.92, 1.08, p.r.strength); wild *= 1.5; high = 0.5
+		A.HEADER: v = lerpf(8.5, 13.5, minf(power, 1.0)) * lerpf(0.92, 1.08, p.r.strength); wild *= 2.0; high = 0.5
 		A.BICYCLE: v *= 0.92; wild *= lerpf(2.6, 1.5, tech); high = lerpf(0.6, 1.3, power)
 		A.BACKHEEL: v = lerpf(7.5, 11.0, minf(power, 1.0)); wild *= 2.2; high = 0.2
+	if a in [A.VOLLEY, A.HEADER, A.BICYCLE]: wild *= 1.0 + AWRY * m.ball.flat_vel().length()          # a ball that comes fast from the side is hard to turn (CR-204)
 	v *= 1.0 - 0.10 * p.tired(); if i.foot != p.foot and a != A.HEADER: v *= lerpf(0.86, 0.98, p.r.weak_foot)
 	var lone := FbUlt.lone(m, p); wild *= _strain(m, p, d) * FbUlt.stray(p, a, lone) * FbArts.stray(p); v *= FbUlt.force(p, a) * FbArts.force(p)
 	if a in [A.SHOT, A.VOLLEY] and absf(i.curl) > 0.1: spin = Vector3(0, -i.curl * lerpf(30.0, 160.0, p.r.curve) * (1.5 if FbUlt.on(p, "bend") else FbArts.bend(p)), 0); v *= 0.92

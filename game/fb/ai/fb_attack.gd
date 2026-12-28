@@ -57,7 +57,7 @@ static func decide(ai: FbAI, m: FbSim, q: FbAI.Mind, p: FbPlayer) -> void:
 	q.next = m.tick + int(L.think); var late: bool = m.clock < 25.0 and m.score[t] < m.score[1 - t]
 	var danger := 0.08 + own * 0.35 + FbAI.value(1 - t, at) * (1.0 if FbAI.behind(m, p) > 0 else 1.5)          # what it costs to lose the ball here: with nobody behind him in front of his own goal it is a goal
 	# shoot
-	var fresh: bool = m.tick - m.began < 240
+	var fresh := m.opens()
 	var gold := ai.leans(p, FbArts.SHOTS); var round_ := ai.leans(p, ["swerve"]); var far_ := ai.leans(p, ["cannon"])          # a shot that would be a skill of his
 	if m.direct < 0 and at.distance_to(goal) < (17.0 if FbUlt.on(p, "quake") else (13.0 if far_ <= 0.0 else 15.0)) and not ai.only_passes:
 		var full := clampf(0.18 + at.distance_to(goal) * 0.040, 0.26, 0.75); var foes_ := m.players.filter(func(o: FbPlayer) -> bool: return o.team != t and o.out <= 0 and not o.act in [A.FALL, A.GETUP])
@@ -85,6 +85,7 @@ static func decide(ai: FbAI, m: FbSim, q: FbAI.Mind, p: FbPlayer) -> void:
 			if passer and v + maxf(0.75 - sure, 0.0) * (there + lost) + 0.05 > top - 4.0 * float(L.temp):          # one of his own skills? Asked only for a pass that could still be the best idea
 				var own_ := FbArts.pass_for(m, p, o.id, kind, to)
 				if own_ != "": var more := (maxf(sure, {"boards": 0.75, "thread": 0.55}.get(own_, sure)) - sure) * float(L.lean); v += more * (there + lost + (0.5 if fresh else 0.0)) + 0.05 * float(L.lean); sure += more          # what arrives with it and without (tests/fb_skills.gd)
+			if kind == K.LOFTED and FbKick.crossing(t, at, to) and free > 0.7: v += CROSS * sure          # across to the man in front of the goal: he need not take it down (CR-204)
 			top = maxf(top, v)
 			if FbUlt.ready(o) and o.data.fb.ult in ["quake", "bend", "phantom"] and to.x * FbPitch.ahead(t) > -5.0: v += 0.07 * sure          # everybody sees that his bar is full: give it to him
 			v += 0.03 * float(taste["pass"]) + (0.05 if near < 1.5 else 0.0) + ((0.95 * minf(sure * 1.7, 1.0) * clampf(free, 0.3, 1.0) if o.calling > 0 else 0.04 * clampf(free - 1.0, 0.0, 2.0)) if o.id == ai.human else (0.02 if o.calling > 0 else 0.0)) - (0.05 if m.tick - ai.minds[o.id].gave < 50 and to.x * FbPitch.ahead(t) < at.x * FbPitch.ahead(t) else 0.0)
@@ -212,8 +213,9 @@ static func rng_n(ai: FbAI) -> float: return ai.rng.randfn()
 
 # ---- the man the ball comes to ----
 static func meet(ai: FbAI, m: FbSim, q: FbAI.Mind, p: FbPlayer, it: FbIntent) -> void:
-	if q.plan.k in ["shoot", "pass"] and m.tick < q.plan.get("to_tick", 0) and q.plan.get("first", false): act(ai, m, q, p, it); _reach(m, p, it); return
+	if q.plan.k in ["shoot", "pass"] and m.tick < q.plan.get("to_tick", 0) and q.plan.get("first", false): act(ai, m, q, p, it); _reach(m, p, it, q.plan.get("high", FbControl.CHEST)); return
 	if not p.kick.is_empty() or p.act != A.NONE and p.info.has("aim"): it.move = p.info.get("aim", p.kick.get("aim", Vector2.ZERO)); return
+	if _in_the_air(ai, m, q, p, it): return
 	var f := _reach(m, p, it)
 	if f.is_empty(): return
 	# time to think about playing it first time
@@ -222,15 +224,30 @@ static func meet(ai: FbAI, m: FbSim, q: FbAI.Mind, p: FbPlayer, it: FbIntent) ->
 		var gold := ai.leans(p, ["onetouch"])
 		if ai.rng.randf() > maxf(q.L.one, 0.9 * gold): return
 		var at := Vector2(f.at.x, f.at.z); var c := FbAI.chance(m, p, at, 0.55, q.err * 0.3)
-		if at.distance_to(FbPitch.goal(p.team)) < 10.0 and c.p > 0.25 - 0.10 * gold and m.tick - m.began > 240 and not ai.only_passes: q.plan = {"k": "shoot", "aim": c.aim + Vector2(0, rng_n(ai) * float(q.L.aim) * strays(at.distance_to(FbPitch.goal(p.team)))), "from": at, "go": m.tick + clampi(f.k - 13, 3, 15), "to_tick": m.tick + 44, "p": c.p, "first": true}; return
+		if at.distance_to(FbPitch.goal(p.team)) < 10.0 and c.p > 0.25 - 0.10 * gold and not m.opens() and not ai.only_passes: q.plan = {"k": "shoot", "aim": c.aim + Vector2(0, rng_n(ai) * float(q.L.aim) * strays(at.distance_to(FbPitch.goal(p.team)))), "from": at, "go": m.tick + clampi(f.k - 13, 3, 15), "to_tick": m.tick + 44, "p": c.p, "first": true}; return
 		if FbAI.room(m, p.team, at) < 1.6 and not m.passing.is_empty():
 			for o in m.players:
 				if o.team != p.team or o.id == p.id or o.out > 0: continue
 				var to: Vector2 = FbKick.lead(m, p, o, K.GROUND, 0.2).p
 				if to.distance_to(at) > 2.5 and FbKick.lane(m, p.team, at, to) > 0.9 and FbAI.room(m, p.team, to) > 1.5 and FbAI.value(p.team, to) > FbAI.value(p.team, at) - 0.03: q.plan = {"k": "pass", "to": o.id, "kind": K.GROUND, "dir": (to - at).normalized(), "go": m.tick + 4, "to_tick": m.tick + 40, "first": true}; q.gave = m.tick; return
 
-static func _reach(m: FbSim, p: FbPlayer, it: FbIntent) -> Dictionary:
-	var f := FbControl.find(m, p, Vector2.ZERO, 6, 90, FbControl.CHEST, true, 0.8)
+## A lob that comes down in front of the goal: he does not wait until it is down, he meets it in the air, with his head or with his foot (CR-204).
+const CROSS := 0.25                          # how much more a ball across to him is worth than one that has to be taken down first
+const AIR := 7.5                             # m from the goal
+static func _in_the_air(ai: FbAI, m: FbSim, q: FbAI.Mind, p: FbPlayer, it: FbIntent) -> bool:
+	if m.passing.is_empty() or m.ball.pos.y < 0.9 or m.only >= 0 or ai.only_passes or m.tick < q.air_to or m.opens(): return false
+	var high := p.height * 0.93 + 0.30 if p.height >= FbKick.TALL else 1.12; var f := FbControl.find(m, p, Vector2.ZERO, 6, 90, high, true, 0.8)          # a small one lets it drop to where his foot is
+	if f.is_empty() or f.at.y < 0.55: return false
+	var goal := FbPitch.goal(p.team); var at := Vector2(f.at.x, f.at.z); if at.distance_to(goal) > AIR: return false
+	_reach(m, p, it, high); var up := 7 + int(sqrt(2.0 * maxf(f.at.y - p.height * 0.93, 0.0) / FbKick.G) * 60.0) if f.at.y > 1.22 else 11          # ticks for the jump, or for the swing of a leg
+	if f.k > up + (9 if p.height >= FbKick.TALL else 15): return true          # on his way there
+	q.air_to = m.tick + 40
+	if ai.rng.randf() > maxf(q.L.one, 0.70 if m.passing.get("cross", false) else 0.35): return false          # he would rather have it at his feet
+	var c := FbAI.chance(m, p, at, 0.4, q.err * 0.3); if c.p < 0.10: return false
+	q.plan = {"k": "shoot", "aim": c.aim + Vector2(0, rng_n(ai) * float(q.L.aim) * strays(at.distance_to(goal))), "from": at, "go": m.tick + clampi(f.k - up, 2, 16), "to_tick": m.tick + 44, "p": 0.0, "first": true, "high": high}; return true
+
+static func _reach(m: FbSim, p: FbPlayer, it: FbIntent, high := FbControl.CHEST) -> Dictionary:
+	var f := FbControl.find(m, p, Vector2.ZERO, 6, 90, high, true, 0.8)
 	if f.is_empty(): var b := m.ball_at(m.tick + 20); it.move = (Vector2(b.x, b.z) - p.pos).normalized(); it.sprint = true; return f
 	var d: Vector2 = f.p - p.pos; var need := d.length() / clampf(f.k * FbPitch.TICK, 0.05, 0.30 if f.at.y > 0.5 else 9.0); it.move = d.normalized() * clampf(need / (p.vmax * 0.70), 0.0, 1.0) if d.length() > 0.12 else Vector2.ZERO; it.sprint = need > p.vmax * 0.68
 	return f

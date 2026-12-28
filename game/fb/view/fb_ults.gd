@@ -70,7 +70,7 @@ func _sparks(at: Vector3, n: int, up: Vector3) -> void:
 
 ## Once a frame. anims: where feet and head are drawn.
 ## shown: how long this picture is seen, also when the match stands still for a hit (dt 0). To be called after fx.step: a piece that is held for one picture is new in it, a frame later it had lost a third of its light and almost half its length.
-func step(sim: FbSim, chars: Array, anims: Array, b: Vector3, dt: float, shown: float) -> void:
+func step(sim: FbSim, chars: Array, anims: Array, b: Vector3, dt: float, shown: float, close := false) -> void:
 	ghosts.on = fx.on; ghosts.step(dt); if not fx.on or shown <= 0.0: return
 	t += dt; beat += dt; shot_t += dt; var tick := dt > 0.0 and beat > 0.045; if tick: beat = 0.0
 	ours = shot_ours
@@ -88,6 +88,7 @@ func step(sim: FbSim, chars: Array, anims: Array, b: Vector3, dt: float, shown: 
 		if down >= 0: foot[p.id] = down
 		var sole := an.gp[15 if down <= 0 else 18]; sole.y = FLOOR; var v := Vector3(p.vel.x, 0, p.vel.y); var frame := shown * 0.9
 		if tick: var a := randf() * TAU; fx.line(at + Vector3(cos(a) * 0.48, 0.15, sin(a) * 0.48), Vector3(0, 0.17, 0), v * 0.9 + Vector3(0, randf_range(1.6, 3.2), 0), 0.030, col if randf() < 0.7 else two, 0.50); var a2 := randf() * TAU; fx.fire(at + Vector3(cos(a2) * 0.32, randf_range(0.20, 0.55), sin(a2) * 0.32), Color(col, 0.80), randf_range(0.30, 0.46), 0.40, v * 0.5 + Vector3(0, 1.6, 0)); if p.id == mine: fx.edge.burn(col)          # it rises from him as long as it lasts
+		if close: continue          # his own picture after a goal: what is made to be seen from the stand would lie before him like boards (CR-204)
 		match k:
 			"phantom":                             # he is already gone from where you see him
 				if far > GHOST_GAP: turn += 1; ghosts.leave(c, col.lerp(two, 0.65 * float(turn % 2)), GHOST_LIFE, 0.85); last[p.id] = at
