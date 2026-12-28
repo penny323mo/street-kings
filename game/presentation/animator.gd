@@ -200,7 +200,7 @@ func _action(p: PlayerSim, t: float) -> String:
 # ---------------------------------------------------------------- frame
 ## pos is the interpolated root, face the interpolated yaw; ball is the interpolated ball centre.
 func update(m: MatchSim, p: PlayerSim, pos: Vector3, face: float, ball: Vector3, alpha: float, dt: float) -> void:
-	var has: bool = m.owner == p.id
+	var has: bool = m.owner == p.id; keeps_foot = has and m.phase == MatchSim.Phase.LIVE and (m.bstate == MatchSim.B.HELD or m.bstate == MatchSim.B.DRIBBLE and m.db.get("first", false) and not m.db.air) and p.act in [Act.NONE, Act.CATCH, Act.PUMP, Act.PASS]
 	sty = Style.of(p.data.get("look", p.data.id))
 	var t := p.t + alpha; al = alpha
 	var k := _action(p, t) if p.act != Act.NONE else ""
@@ -423,6 +423,7 @@ var air_gap := 0.0
 var fall_step := [false, false]
 var knees_w := 0.0
 var knee := [Vector3.ZERO, Vector3.ZERO]          # the way each knee pointed in the last frame, seen from the hips
+var keeps_foot := false                     # the ball is in his hands and he is not dribbling: one foot has to stay (CR-221)
 var steps := Stepper.new()
 var slide := Slide.new()
 var gait := Gait.new()
@@ -486,7 +487,7 @@ func _feet(p: PlayerSim, pos: Vector3, dt: float) -> void:
 		if gains <= 0.0: shift = (tip * model.hip * 0.9).limit_length(_stop(sp) + 0.08)
 		steps.wide = lerpf(0.13, 0.20, clampf(crouch, 0.0, 1.0)) * model.height / 1.85
 		steps.split = Vector2.ZERO if shift.length() < 0.06 else -shift * (0.30 if gains > 0.0 and own_t > 0.0 else 0.46)          # he starts and stops with one foot further out than the other, not with both together as if he fell over or sat down
-		steps.halt = _stop(sp) + 0.10 if p.act == Act.PUMP else INF
+		steps.halt = _stop(sp) + 0.10 if p.act == Act.PUMP else INF; steps.hold = keeps_foot
 		steps.follow(sole, toes, c_ - shift * (1.0 if gains > 0.0 else 0.75), Vector2(pos.x, pos.z), Vector2(fw.x, fw.z), Vector2(rt.x, rt.z), p.vel, pos.y + model.ankle, dt)
 		for k in 2: sole[k] = steps.at[k]; foot_pin[k] = Vector3.INF; foot_off[k] = Vector3.ZERO; foot_lift[k] = 0.0; foot_cool[k] = 0.0
 	elif steps.on: steps.on = false; was_move = not foot.on

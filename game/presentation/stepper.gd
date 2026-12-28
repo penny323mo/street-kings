@@ -18,6 +18,16 @@ var aloft: Array[float] = [0.0, 0.0]          # s each foot has been off the flo
 var mid := Vector2.INF                       # the point under his mass, seen from the body
 var halt := INF                              # m he still travels before he stands: a step does not go further ahead than that (CR-048)
 
+## He holds the ball and may not walk with it (CR-221): from his first step on the other foot stays where it is, and only turns on its ball. LIFT: so far out of place that a leg could not follow, it goes all the same.
+var hold := false:
+	set(x): if x != hold: hold = x; planted = -1
+var planted := -1
+const LIFT := 2.6
+func _pinned(k: int, e: float) -> bool:
+	if not hold: return false
+	if planted < 0 and not swing[1 - k].is_empty(): planted = k
+	return planted == k and e < LIFT
+
 func begin(l: Vector3, r: Vector3, yl: float, yr: float) -> void: on = true; at = [l, r]; yaw = [yl, yr]; swing = [{}, {}]; mid = Vector2.INF
 
 ## sole, toes: feet and foot directions of the clip. c: the point on the floor his weight falls on. Leaves the ankles in `at`.
@@ -34,7 +44,9 @@ func follow(sole: Array, toes: Array[float], c: Vector2, pos: Vector2, fw: Vecto
 		var other: Dictionary = swing[1 - k]
 		if not swing[k].is_empty() or not other.is_empty() and other.t < other.d * (0.88 if sp < 0.3 and calm > 0.0 else 0.72): continue
 		var e := home[k].distance_to(Vector2(at[k].x, at[k].z)) / (NEAR + sp * STRIDE + calm * 0.07); e = maxf(e, absf(wrapf(toes[k] - yaw[k], -PI, PI)) / (TURN + calm * 0.35)); e = maxf(e, (at[k].y - floor_y) / 0.02)
-		if e > 1.0 and e > most: most = e; pick = k
+		if e > 1.0 and e > most and not _pinned(k, e): most = e; pick = k
+	if hold and planted >= 0 and swing[planted].is_empty(): yaw[planted] = lerp_angle(yaw[planted], toes[planted], 1.0 - exp(-dt * 9.0))
+	if pick >= 0 and hold and planted < 0: planted = 1 - pick
 	if pick >= 0: swing[pick] = {"t": 0.0, "d": lerpf(0.22, 0.14, clampf(maxf(sp / 1.5, (most - 1.1) / 0.9), 0.0, 1.0)), "from": at[pick], "y0": yaw[pick]}
 	for k in 2:
 		var s := swing[k]

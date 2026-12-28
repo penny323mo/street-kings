@@ -23,4 +23,6 @@ func copy_from(o: FbIntent) -> void:
 	move = o.move; aim = o.aim; sprint = o.sprint; shoot = o.shoot; pass_ball = o.pass_ball; pass_kind = o.pass_kind; pass_to = o.pass_to; skill = o.skill
 	shield = o.shield; tackle = o.tackle; slide = o.slide; curl = o.curl; chip = o.chip; ult = o.ult
 func clear() -> void: copy_from(NEUTRAL)
+## Nothing is asked for.
+func still() -> bool: return move == Vector2.ZERO and skill == Skill.NONE and not (sprint or shoot or pass_ball or shield or tackle or slide or ult)
 static var NEUTRAL := FbIntent.new()

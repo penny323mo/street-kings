@@ -34,13 +34,18 @@ func _physics_process(_d: float) -> void:
 		return
 	tick()
 
+var waiting := false                         # an exercise shown to a beginner: nothing moves and no clock runs before he does something (CR-220)
+func _read() -> void:
+	var it: FbIntent = intents[human]; it.clear()
+	if human_input.is_valid(): human_input.call(it)
 func tick() -> void:
-	_snap()
+	_snap(); var began := waiting and sim.owner >= 0          # first the ball is at somebody's foot
+	if began:
+		_read(); if intents[human].still(): return
+		waiting = false          # what he pressed is the first thing that happens
 	if before_tick.is_valid(): before_tick.call()
 	ai.think(sim, intents, [human] if human >= 0 else [])
-	if human >= 0:
-		var it: FbIntent = intents[human]; it.clear()
-		if human_input.is_valid(): human_input.call(it)
+	if human >= 0 and not began: _read()
 	sim.step(intents); ball_now = sim.ball.pos
 	var ev := sim.events.duplicate(); sim.events.clear()
 	for e in ev: happened.emit(e)

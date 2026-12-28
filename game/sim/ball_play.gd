@@ -94,7 +94,7 @@ static func hand_local(p: PlayerSim, hand: int) -> Vector2:          # right, fo
 static func start_dribble(m: MatchSim, p: PlayerSim) -> void:
 	m.bstate = B.DRIBBLE; m.dribble_used = true
 	var hand := hand_for(m, p, int(m.db.get("hand", 1)))          # the first bounce already goes to the right side of him
-	m.db = {"hand": hand, "to": hand, "air": false, "t": 0, "T": 6, "hc": m.ball.pos.y, "vc": 0.0, "h0": dribble_height(m, p)}
+	m.db = {"first": true, "hand": hand, "to": hand, "air": false, "t": 0, "T": 6, "hc": m.ball.pos.y, "vc": 0.0, "h0": dribble_height(m, p)}
 	var at := Court.flat(m.ball.pos) - p.pos; m.db["start"] = Vector2(at.dot(p.right()), at.dot(p.fwd()))      # the ball leaves from where it was held
 	_plan_release(m)
 
@@ -137,6 +137,7 @@ static func in_hand(m: MatchSim) -> bool:
 
 ## For a shot, a pass or a dribble move the hands go to the ball instead of waiting for it to come all the way up: right after the push, or once it has bounced to knee height.
 static func in_reach(m: MatchSim, p: PlayerSim) -> bool:
+	if m.bstate == B.DRIBBLE and m.db.get("first", false) and p.act in [Act.SPIN, Act.BULL] and not m.db.get("hit", false): return false          # from standing with the ball: both feet would have gone before it left his hand (CR-221)
 	if in_hand(m): return true
 	var d := m.db
 	if m.bstate != B.DRIBBLE or d.get("behind", false) and d.t * Court.TICK < d.Tair * 0.82: return false          # behind the back: once it has come round
@@ -179,7 +180,7 @@ static func dribble(m: MatchSim, p: PlayerSim) -> void:
 			loc.y += arc * (-0.72 if d.get("behind", false) else (-0.34 if d.get("legs", false) else 0.16))
 			if d.get("swap", false): loc *= 1.0 - 0.5 * arc          # a spin keeps the ball close to the body
 		if tt >= d.Tair:
-			d.air = false; d.t = 0; d.hand = d.to; d["hit"] = false; d["behind"] = false; d["legs"] = false; d["inout"] = false; d.hc = yb; d.vc = V_CATCH
+			d.erase("first"); d.air = false; d.t = 0; d.hand = d.to; d["hit"] = false; d["behind"] = false; d["legs"] = false; d["inout"] = false; d.hc = yb; d.vc = V_CATCH
 			d.T = 12 if p.vel.length() > 3.0 else 13
 			d.h0 = dribble_height(m, p)
 			if hand_for(m, p, d.hand) != d.hand: d.T = 7; d.h0 *= 0.84          # he only touches it: across at once, and low

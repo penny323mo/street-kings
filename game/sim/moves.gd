@@ -486,7 +486,7 @@ static func _take_low(m: MatchSim, p: PlayerSim) -> void:
 	d.hc = m.ball.pos.y - p.y; d.t = 0; d["start"] = Vector2(at.dot(p.right()), at.dot(p.fwd()))
 
 static func _launch_move(m: MatchSim, p: PlayerSim) -> void:
-	var d := m.db
+	var d := m.db; d.erase("first")
 	if d.get("air", false): _take_low(m, p)
 	var hand: int = d.hand
 	var a: int = p.act; var fresh: bool = m.tick - p.chain_at > CHAIN_GAP

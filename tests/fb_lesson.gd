@@ -1,8 +1,8 @@
 extends SceneTree
-## CR-216, CR-217, CR-219: what a beginner is shown in the football exercises, and a shot without the stick.
+## CR-216, CR-217, CR-219, CR-220: what a beginner is shown in the football exercises, and a shot without the stick.
 ##   F1 somebody who does only what the ring and the thumb of gold show learns everything an exercise teaches   F2 whoever has a star there is shown nothing
 ##   F3 SHOOT without the stick goes at the goal, from every spot, with every character   F4 a stick that points elsewhere is obeyed   F5 what the exercise asks for hides nobody on the pitch
-##   F7 keep-ball cannot shoot (CR-219)
+##   F7 keep-ball cannot shoot (CR-219)   F8 the clock waits for a beginner (CR-220)
 ##   -- part=shot | learn | match: that part alone, so that the three can run at the same time; without it all of it
 ##   F6 in a match the button shows how the lesson on the screen is done, until all is known
 var fails := 0; var done := 0; var main: Main
@@ -19,18 +19,32 @@ func _go() -> void:
 		for id: String in ["finish", "attack", "defend", "keep"]: for k in 3: await _learn(id, 5 + k)
 	FbCareer.d().drill["keep"] = 1; await _open(FbDrill.cfg("keep", "lok", "tapseac").merged({"seed": 5})); await frames(60); ok(main.fb.tips == null and main.fb.touch.ask.is_empty(), "F2 with a star"); FbCareer.d().drill.erase("keep")
 	if part in ["", "match"]: await _match()
-	if part in ["", "shot"]: await _no_shots()
+	if part in ["", "shot"]: await _no_shots(); await _waits()
 	print("fb_lesson: %d checks, %d failed" % [done, fails]); quit(1 if fails else 0)
 func _match() -> void:
 	await _open({"sport": "football", "kind": "quick", "home": ["lok", "mika", "rocco"], "away": ["imani", "chiu", "bao"], "level": 1, "pitch": "tapseac", "seed": 3}); var q := await _watch(60 * 40); ok(q[0] > 0 and q[1] == 0, "F6 in a match the button shows the lesson that is there, and nothing else", str(q))
 	var f := main.fb; for x: Dictionary in FbTips.ALL: f.tips.told[x.id] = Tips.TIMES
 	f.tips.now = {}; q = await _watch(60 * 15); ok(q[0] == 0, "F6 who knows it all sees nothing of it", str(q))
+## CR-220: the clock of an exercise waits for a beginner, who is still reading; his first press counts. Whoever has a star there starts at once.
+func _waits() -> void:
+	for id: String in ["finish", "attack", "defend", "keep"]:
+		await _open(FbDrill.cfg(id, "lok", "tapseac").merged({"seed": 5})); var f := main.fb
+		for i in 10: await physics_frame
+		var full: int = f.drill.left; var said := false; var at: Vector2 = f.run.sim.players[-1].pos; ok(ceili(full / 60.0) == int(f.drill.k.time), "F8 %s: the clock is still full" % id, str(full))
+		for i in 60 * 8: await physics_frame; said = said or not f.tips.now.is_empty()
+		ok(f.drill.left == full and f.drill.marks.is_empty() and f.run.sim.players[-1].pos == at, "F8 %s waits" % id, "%d of %d, %s" % [f.drill.left, full, str(f.drill.marks)]); ok(said or id == "attack", "F8 %s: what to do is there meanwhile" % id)
+		ok(f.touch.mode == ("def" if id == "defend" else "ball"), "F8 %s: the right buttons" % id, f.touch.mode); var b := {"finish": "shoot", "attack": "skill", "defend": "skill", "keep": "pass"}[id] as String
+		touch(2, f.touch.spots()[b][0], true); for i in 14: await physics_frame
+		var p := f.run.sim.players[0]; ok(f.drill.left < full and not f.run.waiting, "F8 %s starts with the first press" % id, str(f.drill.left)); if id == "finish": ok(p.charge > 0.0, "F8 the first press is the shot", str(p.charge))
+		touch(2, f.touch.spots()[b][0], false); main.to_menu(); await frames()
+	FbCareer.d().drill["finish"] = 1; await _open(FbDrill.cfg("finish", "lok", "tapseac").merged({"seed": 5})); for i in 30: await physics_frame
+	ok(main.fb.drill.left < roundi(main.fb.drill.k.time * 60.0), "F8 with a star it starts at once"); FbCareer.d().drill.erase("finish"); main.to_menu(); await frames()
 ## CR-219: keep-ball has no button to shoot, no key does it either, and nothing lights it; to win the ball back there is TACKLE.
 func _no_shots() -> void:
-	await _open(FbDrill.cfg("keep", "lok", "tapseac").merged({"seed": 5})); var f := main.fb; var t := f.touch; await frames(20); var lit := 0; var it := FbIntent.new(); var seen := {}
+	await _open(FbDrill.cfg("keep", "lok", "tapseac").merged({"seed": 5})); var f := main.fb; var t := f.touch; f.run.waiting = false; await frames(20); var lit := 0; var it := FbIntent.new(); var seen := {}
 	for m: String in ["ball", "mate", "loose", "def"]: t.mode = m; seen[m] = t.label("shoot")
 	ok(seen == {"ball": "", "mate": "", "loose": "", "def": "tackle"}, "F7 the button", str(seen)); f.input.q["shoot"] = true; f.input.fill(it); ok(not it.shoot, "F7 a key")
-	for i in 60 * 20: await process_frame; if is_instance_valid(f) and FbInput.role(f.run.sim, 0) != "def" and t.look.best == "shoot": lit += 1
+	for i in 60 * 20: await process_frame; if is_instance_valid(f) and t.mode != "def" and t.look.best == "shoot": lit += 1          # both as the button shows them: the same moment
 	ok(lit == 0 and f.run.sim.players[0].stats.shots == 0, "F7 the light", "%d frames" % lit); await _open(FbDrill.cfg("attack", "lok", "tapseac").merged({"seed": 5})); await frames(20); main.fb.touch.mode = "ball"; ok(main.fb.touch.label("shoot") == "shoot", "F7 it is there in the other exercises"); main.to_menu(); await frames()
 ## Frames with something shown, and how many of them were wrong.
 func _watch(n: int) -> Array:
