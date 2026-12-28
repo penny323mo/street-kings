@@ -36,8 +36,10 @@ func _draw() -> void:
 	var n := Kit.width(number_near, 26, Kit.num) + 12.0 if number_near != "" else 0.0; if n > 0.0: Kit.text(self, number_near, Vector2(size.x - 14.0, size.y * 0.33), 26, Kit.TEAL if share > 0.0 else Color(Kit.MIST, 0.55), Kit.num, 2)
 	Kit.text(self, title, Vector2(x + 4.0, size.y * 0.34), 25, Kit.GOLD if done else Kit.MIST, null, 0, 0, Kit.INK, w - n); Kit.text(self, text, Vector2(x, size.y * 0.69), 18, Color(Kit.MIST, 0.90 if done else 0.80), Kit.body, 0, 0, Kit.INK, minf(w, size.x - x - cut * 0.69))
 func _number(cut: float) -> void:
-	var h := minf(minf(size.y * 0.30, 27.0), size.x * 0.13); var o := Vector2(cut + h + 4.0, size.y * 0.5); var hot := Kit.GOLD if main_one else Kit.TEAL
+	var h := minf(minf(size.y * 0.30, 27.0), size.x * 0.13); var tall := size.y > 120.0; var o := Vector2(cut + h + 4.0, size.y * (0.37 if tall else 0.5)); var hot := Kit.GOLD if main_one else Kit.TEAL
 	if share >= 0.0: Ink.ring(self, o, h, 5.0, Color(Kit.MIST, 0.16)); if share > 0.01: Ink.ring(self, o, h, 5.0, hot, -PI / 2.0, -PI / 2.0 + TAU * minf(share, 1.0))
 	mark(self, icon, o, h * (0.56 if share >= 0.0 else 0.86), hot, Kit.INK, foot)
 	var x := o.x + h + 9.0; var w := size.x - x - cut * 0.4 - 2.0
-	Kit.text(self, number, Vector2(x + 3.0, size.y * 0.36), int(clampf(size.y * 0.46, 34.0, 50.0)), Kit.GOLD if main_one else Color.WHITE, Kit.num, 0, 0, Kit.INK, w); Kit.text(self, title, Vector2(x, size.y * 0.78), 18, Color(Kit.MIST, 0.86), Kit.body, 0, 0, Kit.INK, w)
+	Kit.text(self, number, Vector2(x + 3.0, size.y * 0.36), int(clampf(size.y * 0.46, 34.0, 50.0)), Kit.GOLD if main_one else Color.WHITE, Kit.num, 0, 0, Kit.INK, w)
+	if tall: x = cut * 0.24 + 12.0; w = size.x - x - cut * 0.80 - 6.0          # on a tablet there is height enough for the words to have a line of their own under the picture (CR-210)
+	Kit.text(self, title, Vector2(x, size.y * (0.76 if tall else 0.78)), 20 if tall else 18, Color(Kit.MIST, 0.86), Kit.body, 0, 0, Kit.INK, w)
