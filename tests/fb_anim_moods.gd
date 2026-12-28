@@ -32,8 +32,8 @@ class Out extends FbRunner:
 	var who := 0; var n := 0
 	func begin(w: int) -> void:
 		var L := Roster.LIST.filter(func(x: Dictionary) -> bool: return x.id != WHO[w]); who = (w % 2) * 3; var a := [L[0], L[1]]; var b := [L[2], L[3], L[4]]; var me := Roster.by_id(WHO[w])
-		if who == 0: start([me] + a, b, [3, 3, 3, 3, 3, 3], 11 + w, {})
-		else: start(b, [me] + a, [3, 3, 3, 3, 3, 3], 11 + w, {})
+		if who == 0: start([me] + a, b, [3, 3, 3, 3, 3, 3], 11 + w, {"free": true})          # only an exercise sends anybody out since CR-223
+		else: start(b, [me] + a, [3, 3, 3, 3, 3, 3], 11 + w, {"free": true})
 		while not sim.live(): sim.step(intents)
 		sim.events.clear(); _snap(); _snap()
 	func tick() -> void:

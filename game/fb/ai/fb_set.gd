@@ -3,6 +3,7 @@ extends RefCounted
 ## What the computer does with a dead ball (CR-223): the man who takes it, his friends who offer themselves, the one in the wall, and those behind it.
 const A := FbPlayer.Act
 const K := FbIntent.PassKind
+const WAITS := 22                            # ticks at most until the man in the wall is there
 const SHOOTS := 0.20                         # chance of a shot from which on he takes it himself instead of passing
 
 static func think(ai: FbAI, m: FbSim, intents: Array, skip: Array) -> void:
@@ -14,9 +15,17 @@ static func think(ai: FbAI, m: FbSim, intents: Array, skip: Array) -> void:
 		if d.kicked >= 0 or p.act in [A.FALL, A.GETUP, A.STUMBLE, A.SLIDE] or d.cut >= 0 and m.phase == FbSim.Phase.DEAD: q.plan = {"k": "none"}
 		elif p.id == d.by: _takes(ai, m, q, p, it)
 		elif d.k == "pen": pass
-		else: ai._go(p, it, _place(ai, m, p, wall), 0.25, m.phase == FbSim.Phase.DEAD)
+		else:
+			var to := _place(ai, m, p, wall); var by := _round(m, p, to); ai._go(p, it, by, 0.25, m.phase == FbSim.Phase.DEAD or p.id == wall); if by != to: it.move = (by - p.pos).normalized(); it.sprint = p.stamina > 0.10          # on the way round he runs and does not slow down for every bend
 
 # ---- the others ----
+## The way there of a man who may not go through the ring: along it, if it lies in between. The one in the wall may, as long as the ball is dead, but not over the man on the ground.
+static func _round(m: FbSim, p: FbPlayer, to: Vector2) -> Vector2:
+	if p.team == m.dead.team: return to
+	var c: Vector2 = m.dead.at; var a := p.pos - c; var b := to - c; var r := 1.3 if p.id == m.dead.wall and m.phase == FbSim.Phase.DEAD else FbPitch.CIRCLE + 0.35
+	if a.length() < 0.2 or Geometry2D.get_closest_point_to_segment(c, p.pos, to).distance_to(c) > r - 0.4: return to
+	var turn := a.angle_to(b); var way := func(s: float) -> Vector2: return c + a.normalized().rotated(s * minf(absf(turn) if absf(turn) > 0.1 else 0.6, 0.7)) * r
+	var q: Vector2 = way.call(signf(turn) if turn != 0.0 else 1.0); return q if FbPitch.clamp_in(q, 0.4).distance_to(q) < 0.4 else way.call(-signf(turn) if turn != 0.0 else -1.0)          # not where the boards are
 static func _place(ai: FbAI, m: FbSim, p: FbPlayer, wall: int) -> Vector2:
 	var d: Dictionary = m.dead; var at: Vector2 = d.at; var goal := FbPitch.goal(d.team); var u := (goal - at).normalized(); var side := 1.0 if at.y < 0.0 else -1.0          # where there is more room
 	var men := m.players.filter(func(o: FbPlayer) -> bool: return o.team == p.team and o.id != d.by and o.id != wall and o.id != ai.human); men.sort_custom(func(a: FbPlayer, b: FbPlayer) -> bool: return a.pos.distance_to(goal) < b.pos.distance_to(goal)); var i := men.find(p)
@@ -31,7 +40,9 @@ static func _place(ai: FbAI, m: FbSim, p: FbPlayer, wall: int) -> Vector2:
 static func _takes(ai: FbAI, m: FbSim, q: FbAI.Mind, p: FbPlayer, it: FbIntent) -> void:
 	if m.phase == FbSim.Phase.DEAD: q.plan = {"k": "none"}; return
 	if m.dead.k == "pen": _penalty(ai, m, q, p, it); return
-	if q.plan.k != "set": q.plan = _free(ai, m, q, p)
+	if q.plan.k != "set":
+		var w: int = m.dead.wall; if w >= 0 and m.phase_t < WAITS and m.players[w].pos.distance_to(FbDead.in_line(m)) > 0.5: return          # he lets them take their places, for a moment
+		q.plan = _free(ai, m, q, p)
 	var pl := q.plan; it.move = pl.dir; it.aim = pl.dir
 	if pl.shot: it.shoot = m.tick >= pl.from and m.tick < pl.go; it.curl = pl.curl
 	else: it.pass_ball = m.tick >= pl.go and m.tick < pl.go + 4; it.pass_to = pl.to; it.pass_kind = pl.kind

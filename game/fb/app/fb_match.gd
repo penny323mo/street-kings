@@ -72,7 +72,7 @@ func _process(dt: float) -> void:
 	view.thumb = 0.0 if not touch.visible else (-1.0 if touch.flip else 1.0); view.fx.thumbs = touch.taken if touch.visible else Callable()
 	view.cam.strip = Vector2(hud.lesson.position.x, hud.lesson.end.x) / maxf(hud.size.x, 1.0) * 2.0 - Vector2.ONE if hud.lesson.size.x > 0.0 and (not hud.said.is_empty() or tips != null and not tips.now.is_empty()) else Vector2.ZERO
 	if run.human >= 0:
-		var p := run.sim.players[run.human]; touch.idle = drill != null and FbDrill.idle(drill.k.id, p.data.fb.ult); touch.passes = run.ai.only_passes; if not touch.idle: _bar(p.energy)
+		var p := run.sim.players[run.human]; touch.idle = drill != null and FbDrill.idle(drill.k.id, p.data.fb.ult); touch.passes = run.ai.only_passes; touch.only = FbDead.offers(run.sim, p); if not touch.idle: _bar(p.energy)
 		touch.energy = p.energy / 100.0; touch.ult_left = 1.0 if p.ult > 0 else 0.0; touch.charge = p.charge; touch.arts = FbArts.now(run.sim, p); touch.carry = p.data.arts.keys().map(func(a: String) -> Array: return [a, FbArts.rested(run.sim, p, a)]) if p.data.has("arts") else []; hud.arts = touch.arts; hud.carry = touch.carry; touch.see(view.cam, view.chars, view.ball_at, dt)
 	input.passes = run.ai.only_passes; if tips != null: _teach(dt)
 	if sound != null and not demo: sound.tense = run.sim.golden or run.sim.clock < 20.0 and absi(run.sim.score[0] - run.sim.score[1]) <= 1 or run.sim.score.max() == run.sim.target - 1
@@ -84,7 +84,7 @@ func _teach(dt: float) -> void:
 	var s := run.sim; var p := s.players[run.human]; var role := FbInput.role(s, p.id); hud.device = "touch" if touch.visible else input.device;
 	tips.step(dt / maxf(Engine.time_scale, 0.05), role, "art" if not touch.arts.is_empty() and not tips.knows("art" if role != "def" else "art_def") else FbInput.best(s, p.id, input.passes) if drill == null else FbDrill.best(drill.k.id, s, p.id, input.passes), s.live() and not bare and hud.said.is_empty() and FbNow.mine(s, p, input.passes) == "" and FbNow.foe(s, p) == null)          # while a signature move runs that is what is said (CR-127)
 
-	touch.ask = _ask(p) if not tips.now.is_empty() and tips.good <= 0.0 and tips.now.role == role and tips.now.id in SHOWN and s.live() and not bare else {}          # in a match as well, for as long as the lesson is there (CR-217)
+	touch.ask = _ask(p) if not tips.now.is_empty() and tips.good <= 0.0 and tips.now.role == role and tips.now.id in SHOWN and s.live() and s.dead.is_empty() and not bare else {}          # in a match as well, for as long as the lesson is there (CR-217)
 	if drill != null:
 		if touch.ask.is_empty() and drill.k.id == "attack" and not tips.knows("shoot") and s.live() and s.owner == p.id and FbInput.best(s, p.id) == "": touch.ask = {"to": (FbPitch.goal(p.team) - p.pos).normalized()}          # nobody near and too far to shoot: on with the ball
 		elif touch.ask.is_empty() and drill.k.id == "defend" and not tips.knows("tackle") and s.live() and role == "def" and s.owner >= 0: touch.ask = {"to": (_spot(p, 0.8) - p.pos).normalized()}          # he can stay in front of him: now closer

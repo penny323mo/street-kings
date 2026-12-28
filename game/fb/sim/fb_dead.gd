@@ -9,6 +9,7 @@ const CUT := 50                              # a penalty and a goal kick are far
 const SETTLE := 22                           # ticks after such a cut, for the eye
 const FOUR := 240                            # ticks to take it: the four seconds of futsal
 const LAST := 60                             # and so many more for one who is already drawing back his leg
+const LATE := 40                             # ticks after that in which he cannot take the ball himself: the others start 3 m away
 const LIMIT := 4                             # from this foul of a team in one match on each is a penalty: futsal's sixth in a half of twenty minutes, for matches of two or three
 const FROM_GOAL := 3.0                       # m: no free kick is nearer to a goal than this
 const BEHIND := 0.52                         # m from the ball to where he waits
@@ -82,7 +83,7 @@ static func watch(m: FbSim) -> bool:
 		d.left -= int(m.phase_t > 0); var busy := p.charge > 0.0 or not p.kick.is_empty() or p.act in FbKick.FOLLOW
 		if d.left > 0 or busy and d.left > -LAST: return true
 		if d.k == "pen": _missed(m); return true
-		m.dead = {}; m.only = -1; m.owner = -1; m.direct = -1; m.loose(p, 0); return false          # he has waited too long: it is anybody's
+		m.dead = {}; m.only = -1; m.owner = -1; m.direct = -1; m.loose(p, 0); p.lock = m.tick + LATE; return false          # he has waited too long: it is anybody's, and he is not the first to have it again
 	if d.missed >= 0:
 		if m.tick - d.missed < 45: return true
 		m.dead = {}; if m.clock <= 0.0: m._full_time()
@@ -98,6 +99,12 @@ static func played(m: FbSim, p: FbPlayer) -> void:
 	if m.dead.k == "pen": m.dead.kicked = m.tick
 	else: m.dead = {}
 
+## Which buttons do something for him now, by the names of FbTouch.LABEL; empty: all of them, the ball is in play. What does nothing is not offered, as in CR-219.
+static func offers(m: FbSim, p: FbPlayer) -> Array:
+	if m.dead.is_empty() or m.phase == FbSim.Phase.GOAL or m.phase == FbSim.Phase.OVER: return []
+	if m.dead.k == "pen": return ["shoot"] if p.id == m.dead.by and m.dead.kicked < 0 else ["none"]
+	return ["shoot", "pass", "ult"] if p.id == m.dead.by else ["call", "sprint"]
+
 # ---- the man at the ball ----
 ## Which way he means to kick.
 static func _way(m: FbSim, p: FbPlayer) -> Vector2:
@@ -106,7 +113,7 @@ static func _way(m: FbSim, p: FbPlayer) -> Vector2:
 static func stand(m: FbSim, p: FbPlayer) -> void:
 	var d: Dictionary = m.dead; var u := _way(m, p); var to: Vector2 = d.at - u * BEHIND; var rel: Vector2 = p.pos - d.at
 	if d.cut >= 0 and m.phase == FbSim.Phase.DEAD and m.phase_t < d.cut: p.want = Vector2.ZERO; p.look = p.face; return
-	if rel.length() < 1.2 and rel.dot(u) > -0.15: var s := u.orthogonal() * (1.0 if rel.dot(u.orthogonal()) >= 0.0 else -1.0); to = d.at + s * 0.75 - u * 0.1          # not over the ball
+	if rel.length() < 1.2 and rel.dot(u) > -0.15: var s := u.orthogonal() * (1.0 if rel.dot(u.orthogonal()) >= 0.0 else -1.0); to = d.at + s * 0.75 - u * 0.4          # not over the ball
 	p.want = ((to - p.pos) * 6.0).limit_length(p.vmax * (0.85 if rel.length() > 1.5 else 0.5)); p.look = FbPitch.yaw(u if rel.length() < 1.0 else -rel)
 ## Nerve: the place he aims at swings across the goal and beyond both posts, less for a man who finishes well. He lets go when it is right. z on the goal line, m.
 const SWAY := [2.1, 1.35]; const BEAT := 72.0          # m to either side, worst and best; ticks from one side and back
@@ -126,7 +133,7 @@ static func keep_off(m: FbSim, p: FbPlayer) -> void:
 	if d.k == "pen":
 		var up := FbPitch.ahead(d.team); var most := 0.9 if p.id == d.by else -0.9
 		if p.pos.x * up > most: p.pos.x = most * up; p.vel.x = minf(p.vel.x * up, 0.0) * up
-	elif d.kicked < 0 and p.team != d.team and (m.phase == FbSim.Phase.LIVE or m.phase_t > 24 and not p.act in [A.FALL, A.GETUP, A.SLIDE]):          # also while they take their places: nobody is still in there when it may be taken
+	elif d.kicked < 0 and p.team != d.team and (m.phase == FbSim.Phase.LIVE or m.phase_t > 24 and p.id != d.wall and not p.act in [A.FALL, A.GETUP, A.SLIDE]):          # also while they take their places: nobody is still in there when it may be taken. The one in the wall walks past the ball as long as it is dead: it is often he who has fouled, and round the ring he would come too late
 		var e: Vector2 = p.pos - d.at; var l := e.length(); if l < 0.01 or l >= FbPitch.CIRCLE: return
 		var n := e / l; p.pos += n * minf(FbPitch.CIRCLE - l, 0.07); p.vel -= n * minf(p.vel.dot(n), 0.0)
 static func _put(p: FbPlayer, at: Vector2, look: Vector2) -> void: p.finish(); p.pos = FbPitch.clamp_in(at); p.vel = Vector2.ZERO; p.y = 0.0; p.vy = 0.0; p.air = false; p.wv = 0.0; p.slow = 0; p.face = FbPitch.yaw(look); p.look = p.face

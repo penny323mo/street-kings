@@ -185,8 +185,9 @@ func _s_fb_setup() -> void:
 const RULES := ["foul", "free", "pen", "aim", "cage", "start"]
 func _s_fb_rules() -> void:
 	head(FbText.s("rules")); var a := area(); var w := minf((a.size.x - 24.0) * 0.5, 620.0); var x := a.position.x + (a.size.x - w * 2.0 - 24.0) * 0.5; var h := minf((a.size.y - 100.0) / 3.0, 190.0)
+	var back_ := Control.new(); back_.mouse_filter = MOUSE_FILTER_IGNORE; add(back_, Vector2.ZERO); back_.draw.connect(func() -> void: for i in RULES.size(): var r := Rect2(x - 18.0 + (i % 2) * (w + 24.0), a.position.y + 78.0 + (i / 2) * h, w + 14.0, h - 12.0); Kit.panel(back_, r, Color(Kit.INK, 0.86), 0.06); Kit.panel(back_, Rect2(r.position, Vector2(7.0, r.size.y)), Kit.GOLD, 0.06))
 	for i in RULES.size():
-		var at := Vector2(x + (i % 2) * (w + 24.0), a.position.y + 88.0 + (i / 2) * h); lab(FbText.s("ru." + RULES[i]), at, 26, Kit.GOLD, Kit.bold); lab(FbText.s("ru_d." + RULES[i]), at + Vector2(0, 38), 20, Kit.MIST, Kit.body, w)
+		var at := Vector2(x + (i % 2) * (w + 24.0), a.position.y + 88.0 + (i / 2) * h); lab(FbText.s("ru." + RULES[i]), at, 26, Kit.GOLD, Kit.bold); lab(FbText.s("ru_d." + RULES[i]), at + Vector2(0, 38), 20, Kit.MIST, Kit.body, w - 24.0)
 ## The team of the quick match: who was chosen first, then anybody; the other three are against them.
 func crew() -> Dictionary:
 	var me: String = SaveGame.data.last.me; var rest := others(me); var got: Array = FbCareer.d().mates.filter(func(m: String) -> bool: return m in rest); rest.shuffle(); rest = got + rest.filter(func(m: String) -> bool: return not m in got)

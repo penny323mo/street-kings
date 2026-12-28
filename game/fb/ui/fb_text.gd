@@ -24,7 +24,7 @@ const TABLE := {
 	"ca_s.sit": ["一級一粒星，由第一級打起。成績不計入足球紀錄", "One star per level, starting with the first. Not counted in the records"],
 	"us": ["我方", "Us"], "them": ["對手", "Them"], "golden": ["黃金入球", "Golden goal"], "first": ["先入 {0} 球", "First to {0}"], "timed": ["計時", "Timed"],
 	"goal": ["入波！", "GOAL!"], "goal.own": ["烏龍", "OWN GOAL"], "assist": ["{0}　助攻 {1}", "{0}   assist {1}"], "nutmeg": ["穿襠！", "NUTMEG!"], "post": ["中柱！", "POST!"], "bar": ["中楣！", "BAR!"], "block": ["封波", "BLOCKED"],
-	"steal": ["搶截", "STOLEN"], "cut": ["截波", "CUT OUT"], "foul": ["犯規", "FOUL"], "foul.free": ["犯規·罰球", "FOUL: FREE KICK"], "foul.pen": ["犯規·點球", "FOUL: PENALTY"], "pen.miss": ["射失·龍門球", "MISSED: GOAL KICK"], "nogoal.kick": ["龍門球不可以直接射入", "Not straight from a goal kick"], "nogoal": ["開波不可以直接射入", "Not straight from the kick-off"], "kickoff": ["開波", "KICK OFF"], "time": ["時間到", "TIME"], "beat": ["過了！", "PAST HIM!"],
+	"steal": ["搶截", "STOLEN"], "cut": ["截波", "CUT OUT"], "foul": ["犯規", "FOUL"], "foul.free": ["犯規·罰球", "FOUL: FREE KICK"], "foul.pen": ["犯規·點球", "FOUL: PENALTY"], "pen.how": ["圈變黃色時放手", "Let go while the ring is yellow"], "pen.miss": ["射失·龍門球", "MISSED: GOAL KICK"], "nogoal.kick": ["龍門球不可以直接射入", "Not straight from a goal kick"], "nogoal": ["開波不可以直接射入", "Not straight from the kick-off"], "kickoff": ["開波", "KICK OFF"], "time": ["時間到", "TIME"], "beat": ["過了！", "PAST HIM!"],
 	# CR-223: the rules, one line each: what happens, and what one does then. Checked against FbDead and FbSim
 	"rules": ["足球規則", "Football rules"],
 	"ru.foul": ["犯規", "Fouls"], "ru_d.foul": ["搶波、鏟波時踢不到球，撞跌了對手，就是犯規。比分下面的點是每隊的犯規次數。", "A tackle or a slide that brings a man down and misses the ball. The dots under the score count the fouls of each team."],

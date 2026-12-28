@@ -94,9 +94,9 @@ func _matches() -> void:
 		var sum := []; var seed_ := 90 + line.size()
 		for again in 2:
 			var all := FbRoster.all(); var m := FbSim.new(); var ai := FbAI.new(); m.setup(all.slice(0, z[0]), all.slice(3, 3 + z[1]), seed_, {"time": 60.0, "target": 0}); ai.setup(m, [2, 2, 2, 2, 2, 2], 91); its = []; for p in m.players: its.append(FbIntent.new())
-			var h := 0; var f := 0; var i := 0
+			var h := 0; var f := 0; var i := 0; var due := 300
 			while m.phase != FbSim.Phase.OVER and i < 14000:
-				i += 1; ai.think(m, its); m.step(its); if i % 700 == 300 and m.live() and m.owner >= 0 and m.dead.is_empty(): var on := m.players[m.owner]; FbDuel.foul(m, m.nearest(on, 1 - on.team), on)
+				i += 1; ai.think(m, its); m.step(its); if i >= due and m.live() and m.owner >= 0 and m.dead.is_empty(): due = i + 700; var on := m.players[m.owner]; FbDuel.foul(m, m.nearest(on, 1 - on.team), on)
 				f += int(has(m.events, "FOUL")); m.events.clear(); for p in m.players: h = hash([h, p.pos, p.vel, m.ball.pos])
 			good = good and m.phase == FbSim.Phase.OVER and f >= 3; sum.append(h); if again == 0: line.append("%dv%d: %d fouls, %d ticks" % [z[0], z[1], f, i])
 		good = good and sum[0] == sum[1]

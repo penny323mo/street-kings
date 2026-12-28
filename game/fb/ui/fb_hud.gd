@@ -66,7 +66,9 @@ func _on(e: Dictionary) -> void:
 		"NO_LANE": tag(Tx.s("tag_.shut"), Kit.MIST, id)          # he has heard the call, and there is a man in the way (CR-153)
 		"FOUL":          # one plate: what it was and what comes of it, in the colour of the side that gets it, and who takes it (CR-223). In an exercise there is no kick, only the word
 			if not e.has("kind"): tag(FbText.s("foul"), Kit.RED, id, 1.3)
-			else: tags.clear(); pop(FbText.s("foul." + e.kind), _who(run.sim.dead.get("by", -1)), Kit.TEAM[run.sim.players[e.on].team], false, 1.6); hurt[run.sim.players[id].team] = 1.0
+			else:
+				var by: int = run.sim.dead.get("by", -1); var mine: bool = e.kind == "pen" and by >= 0 and by == run.human; tags.clear(); pops.clear(); pop(FbText.s("foul." + e.kind), FbText.s("pen.how") if mine else _who(by), Kit.TEAM[run.sim.players[e.on].team], false, 2.6 if mine else 1.6)          # his own penalty: how it is done stays until he can do it
+				hurt[run.sim.players[id].team] = 1.0
 		"PEN_MISS": pops.clear(); pop(FbText.s("pen.miss"), "", Kit.TEAM[1 - int(e.team)], false, 1.2)
 		"NO_GOAL": pop(FbText.s("nogoal" if not was_goal_kick else "nogoal.kick"), "", Kit.RED)
 		"GOLDEN": pop(FbText.s("golden"), "", Kit.GOLD, true, 2.0)
@@ -135,7 +137,8 @@ func _score() -> void:
 		var sg := -1.0 if t == 0 else 1.0; var r := Rect2(c + (-268.0 if t == 0 else 62.0), y, 206, 50)
 		Kit.panel(self, r, Color(Kit.INK, 0.95), 0.25); Kit.panel(self, Rect2(r.position + Vector2(0 if t == 0 else 196, 0), Vector2(22 if t == 0 else 10, 50)), Kit.TEAM[t], 0.25)
 		Kit.text(self, names[t], Vector2(r.get_center().x + sg * 30, r.get_center().y), 20, Kit.MIST, null, 1, 0, Kit.INK, 116.0)
-		if not m.free: for f in FbDead.LIMIT: var had: bool = f < m.fouls[t]; var all_: bool = m.fouls[t] >= FbDead.LIMIT - 1; Ink.disc(self, Vector2(r.get_center().x + sg * 30 + (f - (FbDead.LIMIT - 1) * 0.5) * 15.0, r.end.y + 9), (4.2 if had else 2.6) + 4.0 * hurt[t] * float(f == mini(m.fouls[t], FbDead.LIMIT) - 1), (Kit.RED if all_ else Kit.GOLD) if had else Color(Kit.INK, 0.70))          # the fouls of a team: red when the next one is a penalty (CR-223)
+		if not m.free: Kit.panel(self, Rect2(r.get_center().x + sg * 30 - 38, r.end.y + 1, 76, 16), Color(Kit.INK, 0.88), 0.25)
+		if not m.free: for f in FbDead.LIMIT: var had: bool = f < m.fouls[t]; var all_: bool = m.fouls[t] >= FbDead.LIMIT - 1; Ink.disc(self, Vector2(r.get_center().x + sg * 30 + (f - (FbDead.LIMIT - 1) * 0.5) * 15.0, r.end.y + 9), (4.6 if had else 3.0) + 4.0 * hurt[t] * float(f == mini(m.fouls[t], FbDead.LIMIT) - 1), (Kit.RED if all_ else Kit.GOLD) if had else Color(Kit.MIST, 0.45))          # the fouls of a team: red when the next one is a penalty (CR-223)
 		Kit.text(self, str(m.score[t]), Vector2(r.get_center().x - sg * 60, r.get_center().y + 1), int(38 + 14 * bump[t]), Kit.GOLD if bump[t] > 0.0 else Color.WHITE, Kit.num)
 	var rush: bool = m.clock <= 10.0 and m.phase != FbSim.Phase.OVER; var k := Rect2(c - 62, y - 4, 124, 58); Kit.panel(self, k, Kit.RED if rush or m.golden else Kit.MIST, 0.25); var on := Color.WHITE if rush or m.golden else Kit.INK
 	Kit.text(self, Hud.clock_text(maxf(m.clock, 0.0)), k.get_center() + Vector2(0, -8), 32, on, Kit.num)
@@ -152,10 +155,10 @@ func _power() -> void:
 func _count() -> void:
 	var m := run.sim; if not FbDead.waits(m) or not m.live(): return
 	var q: Dictionary = view.screen_of(-1); if not q.inside: return
-	var n := clampi(ceili(m.dead.left / 60.0), 0, 4); var c: Vector2 = q.at + Vector2(44, 6); Ink.disc(self, c, 19.0, Color(Kit.INK, 0.92)); Ink.ring(self, c, 19.0, 3.0, Kit.RED if n <= 1 else Kit.TEAM[m.dead.team], -PI * 0.5, -PI * 0.5 + TAU * fposmod(m.dead.left / 60.0, 1.0)); Kit.text(self, str(n), c + Vector2(0, 1), 27, Color.WHITE, Kit.num)
+	var n := clampi(ceili(m.dead.left / 60.0), 0, 4); var c: Vector2 = q.at + Vector2(44.0 * (1.0 if view.at_pen else FbPitch.ahead(m.dead.team)), 6.0); Ink.disc(self, c, 19.0, Color(Kit.INK, 0.92)); Ink.ring(self, c, 19.0, 3.0, Kit.RED if n <= 1 else Kit.TEAM[m.dead.team], -PI * 0.5, -PI * 0.5 + TAU * fposmod(m.dead.left / 60.0, 1.0)); Kit.text(self, str(n), c + Vector2(0, 1), 27, Color.WHITE, Kit.num)
 ## When my man is out of the picture, an arrow at the edge says where he is.
 func _lost() -> void:
-	if run.human < 0: return
+	if run.human < 0 or view.at_pen: return
 	var q: Dictionary = view.screen_of(run.human, 1.0); var box := Kit.safe(self).grow(-26.0); var at: Vector2 = q.at
 	if q.inside and get_viewport_rect().grow(-6.0).has_point(at): return
 	var c := size * 0.5; var d := (at - c).normalized() if q.get("front", true) else (c - at).normalized(); if d == Vector2.ZERO: d = Vector2.DOWN

@@ -42,7 +42,9 @@ func play(e: Dictionary, sim: FbSim, b: Vector3, chars: Array) -> void:
 		"BOUNCE": if float(e.get("v", 0.0)) > 3.0: dust(b, 3, 0.9, 0.11)
 		"FALL": dust(man, 8, 1.7, 0.22)
 		"FOUL":          # a stamp on the ground where it was: always red, whoever did it (CR-223)
-			if e.has("kind"): var f := Vector3(e.at.x, 0.03, e.at.y); var c := FbMarks.TEAM_COL[1]; ring(f, c, 2.8); ring(f, Color.WHITE, 1.5); paint(f, c, 1.15, false, 1.5); slash(Vector3(f.x, 0.05, f.z), 1.35, c, true, 0.55, 0.6); slash(Vector3(f.x, 0.06, f.z), 1.35, Color.WHITE, true, 0.40, 0.6 + PI * 0.5); floor_light(f, Color(c, 0.85), 2.2, 0.7); bolts(f + Vector3(0, 0.5, 0), 5, 1.2, c, 0.30); quiet(NIGHT, 0.35, 0.18)
+			if e.has("kind"):
+				var f := Vector3(e.at.x, 0.03, e.at.y); var c: Color = FbMarks.TEAM_COL[1]; ring(f, c, 2.0); paint(f, c, 1.15, false, 1.5); floor_light(f, Color(c, 0.85), 2.0, 0.7); bolts(f + Vector3(0, 0.5, 0), 5, 1.2, c, 0.30); quiet(NIGHT, 0.35, 0.18)
+				slash(Vector3(f.x, 0.05, f.z), 0.72, Color.WHITE, true, 0.40, 0.6); beam(Vector3(man.x, 0.0, man.z), Color(c, 0.95), 0.9, 2.7, 0.55); glow(man + Vector3(0, 1.0, 0), 0.8, Color(c, 0.75), 0.45)          # and who did it stands in a red light
 		"SET":
 			if e.k == "pen": var c := side(sim, who); ring(Vector3(b.x, 0.03, b.z), c, 2.0); floor_light(b, Color(c, 0.7), 1.4, 0.6)
 		"STUMBLE": dust(man, 4, 1.4, 0.17)

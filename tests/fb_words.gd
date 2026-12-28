@@ -32,7 +32,7 @@ func _pages() -> void:
 			for lang: String in Tx.LANGS:
 				SaveGame.data = SaveGame.DEFAULTS.duplicate(true); if full: _long()
 				SaveGame.data.settings.lang = lang; SaveGame.data.settings.text = 1.4; main.apply_settings(); var at := " %s %s" % [shape[0], "full" if full else "new"]; main.screens.who = "me" if full else "lok"; main.screens.district = -1; SaveGame.data.last.me = "me" if full else "bao"
-				for s: String in ["menu", "fb_hub", "fb_league", "fb_chars", "fb_feats", "fb_records", "fb_setup", "fb_train", "fb_duel", "fb_hold"]: await open(s, null, s + at)
+				for s: String in ["menu", "fb_hub", "fb_league", "fb_chars", "fb_feats", "fb_records", "fb_setup", "fb_rules", "fb_train", "fb_duel", "fb_hold"]: await open(s, null, s + at)
 				for k in 8: await open("card", {"sport": "football", "streak": k * 11 + 1, "me": "me" if full else "bao", "mates": ["mika", "rocco"], "cards": of(FbHold.CARDS).slice(0, k), "seed": k, "pitch": "areia"}, "card %d%s" % [k, at])          # CR-206
 				main.screens.from_fb = true; var had: String = main.screens.who; for id: String in FbArts.OF: main.screens.who = id; await open("arts", null, "arts " + id + at)
 				main.screens.from_fb = false; main.screens.who = had          # CR-142

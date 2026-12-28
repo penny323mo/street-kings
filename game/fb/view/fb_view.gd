@@ -147,7 +147,7 @@ func _in_picture(q: Vector3) -> bool:
 	var s := size_ if size_ != Vector2.ZERO else get_viewport().get_visible_rect().size; var l := cam.global_transform.affine_inverse() * q; var th := -l.z * tan(deg_to_rad(cam.fov * 0.5)); return l.z < -0.1 and absf(l.y) < th * 0.97 and absf(l.x) < th * 0.97 * s.x / maxf(s.y, 1.0)
 ## Whom a pass of the player's man goes to: the one the simulation would choose for his stick now, or has chosen; -1 when he has no ball to pass.
 func receiver() -> int:
-	var sim: FbSim = run.sim; var me: int = run.human; if me < 0 or sim.phase != FbSim.Phase.LIVE: return -1
+	var sim: FbSim = run.sim; var me: int = run.human; if me < 0 or sim.phase != FbSim.Phase.LIVE or sim.dead.get("k", "") == "pen": return -1
 	var p := sim.players[me]; if sim.passing.get("by", -1) == me: return sim.passing.get("to", -1)
 	if p.info.get("pass", false) and p.act != FbPlayer.Act.NONE and p.t <= int(p.info.get("hit", 0)): return p.info.get("mate", -1)
 	if p.kick.get("k", "") == "pass" and p.kick.has("mate"): return p.kick.mate
