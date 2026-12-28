@@ -169,7 +169,7 @@ func _mark(sim: FbSim, bp: Vector3) -> void:
 		var v := sim.ball.vel
 		if bp.y > 0.9 and v.length() > 1.0: var fall := (v.y + sqrt(maxf(v.y * v.y + 19.62 * (bp.y - FbPitch.R), 0.0))) / 9.81; var l := bp + v * fall; if absf(l.x) < FbPitch.HALF_L and absf(l.z) < FbPitch.HALF_W: marks.put(FbMarks.K.LAND, l, 0.42, Color(1, 1, 1, 0.75), 0.0, 0.0, clampf(fall / 1.2, 0.0, 1.0))
 		if me >= 0 and hint: var h := anims[me].gp[4]; marks.put(FbMarks.K.ARROW, Vector3(h.x, h.y + 0.46 + 0.03 * sin(clock * 5.0), h.z), 0.15, Color(FbMarks.MINE, 1.0))
-	for i in chars.size(): var k := FbUlts.kind(sim.players[i]); if FbUlts.COL.has(k): marks.put(FbMarks.K.TARGET, chars[i].position, 0.84 + 0.04 * sin(clock * 6.0), Color(FbUlts.COL[k], 0.95), 0.0, clock * 2.2)
+	for i in chars.size(): var k := FbUlts.kind(sim.players[i]); if FbUlts.COL.has(k): marks.put(FbMarks.K.TARGET, chars[i].position, 0.84 + 0.04 * sin(clock * 6.0), Color(Fx.tint(FbUlts.COL[k], sim.players[i].team == 0), 0.95), 0.0, clock * 2.2)
 	marks.end()
 
 const BALL_SHADE := 0.45                     # m wider for a ball drawn twice its size

@@ -44,7 +44,7 @@ func follow(sim: MatchSim, chars: Array[CharModel], dt: float) -> void:
 		var c := chars[p.id]; var at := c.global_position; var was: Array = gap.get(p.id, [at + Vector3(9, 0, 0), 0.0]); was[1] += dt; gap[p.id] = was
 		var busy: bool = p.act in [PlayerSim.Act.SHOT, PlayerSim.Act.LAYUP, PlayerSim.Act.DUNK] or p.act in PlayerSim.DRIBBLES          # on the spot the limbs move, not the feet
 		var far := at.distance_to(was[0])          # apart enough to be read as separate figures
-		if far > (0.72 if k == "phantom" else 0.60) or busy and was[1] > 0.12 and far > 0.10 or busy and was[1] > 0.24: n += 1; leave(c, (Fx.ULT_COL[k] as Color).lerp(Color("a06bff"), 0.65 * float(n % 2) if k == "phantom" else 0.0), LIFE[k], 0.95 if k == "phantom" else 0.6); was[0] = at; was[1] = 0.0
+		if far > (0.72 if k == "phantom" else 0.60) or busy and was[1] > 0.12 and far > 0.10 or busy and was[1] > 0.24: n += 1; leave(c, Fx.tint((Fx.ULT_COL[k] as Color).lerp(Color("a06bff"), 0.65 * float(n % 2) if k == "phantom" else 0.0), p.team == 0), LIFE[k], 0.95 if k == "phantom" else 0.6); was[0] = at; was[1] = 0.0
 
 func step(dt: float) -> void:
 	for g: Dictionary in pool:
