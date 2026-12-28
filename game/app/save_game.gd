@@ -93,7 +93,7 @@ static func legal(d: Dictionary) -> Dictionary:
 	var by := {}; for k: Variant in d.world.by: if k in ids and (k != MyPlayer.ID or d.mine.get("made", false)): by[k] = Journey.mend(d.world.by[k], k); by[k].who = k
 	d.world = {"me": d.world.me if by.has(d.world.me) else "", "by": by}
 	if not d.fb.is_empty(): d.fb = FbCareer.mend(d.fb, ids.filter(func(i: String) -> bool: return i != MyPlayer.ID or d.mine.get("made", false)))
-	d.told = _known(d.told, func(k: String) -> bool: return not BbTips.by_id(k).is_empty(), 1, Tips.TIMES)
+	d.told = _known(d.told, func(k: String) -> bool: return k in Explore.WAYS or not BbTips.by_id(k).is_empty(), 1, Tips.TIMES)
 	d.career = _known(d.career, func(k: String) -> bool: return k.is_valid_int() and str(int(k)) == k and int(k) >= 0 and int(k) < Career.STAGES.size(), 0, 3)
 	d.challenges = _known(d.challenges, func(k: String) -> bool: return Career.CHALLENGES.any(func(c: Dictionary) -> bool: return c.id == k), 1, 1); d.near = Career.mend_near(d.near, Career.CHALLENGES, d.challenges)
 	d.clutch = _known(d.clutch, func(k: String) -> bool: return not Clutch.by_id(k).is_empty(), 1, 3)
