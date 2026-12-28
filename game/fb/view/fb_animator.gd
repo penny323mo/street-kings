@@ -304,7 +304,7 @@ func _free(name: String, sim: FbSim, p: FbPlayer, pos: Vector3, face: float) -> 
 		wrong = Vector3(to_.x, 0, to_.y); var a_ := (_drawn(1) - _drawn(0)).dot(wrong); k = (1 if to_.dot(p.right()) > 0.0 else 0) if absf(to_.dot(p.right())) > 0.20 else 1 if a_ < 0.0 else 0; sg = 1.0 if k == 1 else -1.0
 	if name in ["rise", "wake"]: k = plan.kick; sg = 1.0 if k == 1 else -1.0
 	if name == "block": var r := Vector3(-cos(face), 0, sin(face)); k = (1 if float(q.side) > 0.0 else 0) if q.has("side") else 1 if (ball - pos).dot(r) > 0.0 else 0; sg = 1.0 if k == 1 else -1.0          # the leg that stops the ball in the simulation
-	var d := _way(sim, p, pos, face); c_at = q.get("at", ball); c_d = d; c_off = Vector3.ZERO; spec = s; var end: float = s.end; var up := 0.0
+	var d := _way(sim, p, pos, face); c_at = q.get("at", ball); c_d = d; c_off = Vector3.ZERO; spec = s; comes = Vector3.ZERO; var end: float = s.end; var up := 0.0
 	if name == "header": up = sqrt(2.0 * maxf(float(q.get("jump", 0.1)), 0.04) / 9.81); end = up + 0.16
 	plan.begin(now, t, t + end, k, sg); plan.body = s.body; plan.fade = s.fade; plan.floor_ = s.has("floor"); plan.meets = s.get("meets", ""); plan.fw = fw3(face); plan.ax = Vector3(-plan.fw.z, 0, plan.fw.x) * sg; plan.strike = name == "bicycle" or name == "slide"
 	for f in 2:
@@ -469,7 +469,7 @@ var stood_l := [false, false]
 ## The hips are heavy: whatever put them where they are, from one picture to the next they do not go further than a body can. The feet stay where they are.
 var hips_was := Vector3.INF
 func _calm(p: PlayerSim, pos: Vector3, dt: float) -> void:
-	var h := gp[0] - pos; var down_: bool = plan.on and plan.floor_ or p.act == Act.FALL or down != FbPlayer.Act.NONE and act_l == FbPlayer.Act.GETUP; var most := dt * (5.0 if down_ else 2.7)
+	var h := gp[0] - pos; var down_: bool = plan.on and plan.floor_ or p.act == Act.FALL or down != FbPlayer.Act.NONE and act_l == FbPlayer.Act.GETUP; var most := dt * (5.0 if down_ else 3.8 if plan.on and plan.meets == "head" else 2.7)          # a header is thrown with the whole body
 	if hips_was != Vector3.INF and dt > 0.0 and h.distance_to(hips_was) > most:
 		var by := hips_was + (h - hips_was).limit_length(most) - h; var at_: Array[Vector3] = [gp[15], gp[18]]; var q: Array[Quaternion] = [g[15], g[18]]
 		for i in NB: gp[i] += by
@@ -602,15 +602,20 @@ func _planned(p: PlayerSim, pos: Vector3, dt: float) -> void:
 
 ## Head, chest or, over his head, the foot goes to the ball: the whole body moves by what is lacking, and it moves like a body: what one action has asked for is let go of gradually in the next.
 var met := Vector3.ZERO
+var comes := Vector3.ZERO                    # how the ball came to his head
+## Which side of his head the ball meets: the one that has to push it, seen from how it comes and where it goes. One that he only sends on goes over the top (CR-202).
+func _brow() -> Vector3: return (c_d * 9.0 + Vector3.UP * 0.9 - comes).normalized()
 func _meet(k: int, x: float, pos: Vector3, dt: float) -> void:
 	var hs := model.height / 1.85; var c := c_at if x <= 0.0 else ball; var by := Vector3.ZERO; var near := smoothstep(-0.20, -0.02, x) * (1.0 - smoothstep(0.02, 0.18, x))
 	match plan.meets:
-		"head": by = c - (c_d * 0.95 + Vector3.UP * 0.30).normalized() * (0.112 * hs + FbPitch.R) - head_mid()          # the forehead, not the chin
+		"head":
+			if x < -0.012 or comes == Vector3.ZERO: comes = ball_v
+			var n := _brow(); by = c - n * (lerpf(0.112, 0.130, clampf(n.y, 0.0, 1.0)) * hs + FbPitch.R) - head_mid()
 		"chest": var m := gp[2].lerp(gp[3], 0.45); var l := c - m; by = l.normalized() * (l.length() - 0.125 * hs - FbPitch.R)
 		"thigh": var a: int = L_LEG if k == 0 else R_LEG; var l := c - gp[a]; var th := gp[a].distance_to(gp[a + 1]); var r := 0.078 * hs + FbPitch.R; by = l.normalized() * (l.length() - clampf(l.length(), Vector2(th * 0.55, r).length(), Vector2(th * 0.84, r).length()))
 		"foot": near = smoothstep(-0.24, -0.01, x) * (1.0 - smoothstep(0.01, 0.24, x)); var h := gp[13 if k == 0 else 16]; by = c_at + c_off - (Vector3.UP * 0.92 + c_d * 0.36).normalized() * leg_len() * 0.93 - h
-	var over_ := plan.meets == "foot"; by = by.limit_length(0.9 if over_ else 0.34) * near; if pos.y < 0.02 and not over_: by.y = minf(by.y, 0.05)
-	met = met.move_toward(by, dt * (5.0 if over_ else 2.6)); if met.length_squared() > 1e-8: for i in NB: gp[i] += met
+	var over_ := plan.meets == "foot"; var under := maxf(_brow().y, 0.0) if plan.meets == "head" else 0.0; by = by.limit_length(0.9 if over_ else (0.34 + 0.14 * under) * hs * hs) * near; if pos.y < 0.02 and not over_: by.y = minf(by.y, 0.05)
+	met = met.move_toward(by, dt * (5.0 if over_ else (3.4 + 1.0 * under) * hs if plan.meets == "head" else 2.6)); if met.length_squared() > 1e-8: for i in NB: gp[i] += met
 func head_mid() -> Vector3: return gp[4] + g[4] * Vector3(0, 0.095, 0.02) * model.height / 1.85
 ## The thigh takes the ball: it is laid under it, wherever along the thigh that is, and the shin hangs from the knee.
 func _knee_up(k: int, x: float) -> void:
