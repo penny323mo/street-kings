@@ -25,7 +25,7 @@ static func buttons(m: FbSim, p: FbPlayer) -> void:
 		if p.charge > 0.0 and mine: p.kick = {"k": "shot", "power": p.charge if has else EARLY, "left": 46, "curl": p.it.curl, "chip": p.it.chip, "aim": wants(m, p, p.mark), "art": p.mark}
 		p.charge = 0.0
 	if p.charge > 0.0: FbArts.aims(m, p)
-	if not FbDead.pen(m, p) and (p.it.aim == Vector2.ZERO and (p.mark if p.charge > 0.0 else str(p.kick.get("art", ""))) in FbArts.SHOTS or p.it.aim == Vector2.ZERO and p.it.move.length() <= 0.1 and (p.charge > 0.0 or p.kick.get("k", "") == "shot")): _round(m, p)          # nor does he need a skill to turn to the goal when the thumb leaves it to him (CR-216)
+	if not FbDead.pen(m, p) and (FbEase.me(m, p) and p.it.aim == Vector2.ZERO and m.owner == p.id and (p.charge > 0.0 or p.kick.get("k", "") == "shot") or p.it.aim == Vector2.ZERO and (p.mark if p.charge > 0.0 else str(p.kick.get("art", ""))) in FbArts.SHOTS or p.it.aim == Vector2.ZERO and p.it.move.length() <= 0.1 and (p.charge > 0.0 or p.kick.get("k", "") == "shot")): _round(m, p)          # nor does he need a skill to turn to the goal when the thumb leaves it to him (CR-216)
 	if p.it.pass_ball and not p.prev_pass:
 		if mine: p.kick = {"k": "pass", "power": 0.0, "left": 40, "kind": p.it.pass_kind, "to": p.it.pass_to, "aim": p.it.way(), "art": FbArts.pick(m, p, FbArts.PASSES)}
 		elif m.owner < 0 or m.players[m.owner].team == p.team:
@@ -136,8 +136,8 @@ static func choose(m: FbSim, p: FbPlayer, stick: Vector2, to: int, kind: int) ->
 		var d := q.pos - b; var l := d.length(); if l < 1.0: continue
 		var s := 0.0; var near := m.nearest(q, 1 - p.team)
 		if stick.length() > 0.3:
-			var a := absf(stick.angle_to(d)); s -= a * 2.6
-			if a > 1.25: continue
+			var a := absf(stick.angle_to(d)); s -= a * (2.6 if not FbEase.me(m, p) else 2.0)
+			if a > 1.25 and not FbEase.me(m, p): continue          # a pass of a person always finds a friend, the one he points at best (CR-228)
 		else: s -= absf(p.fwd().angle_to(d)) * 0.4 - 0.05 * d.x * FbPitch.ahead(p.team)
 		s += 0.9 * lane(m, p.team, b, q.pos, kind == FbIntent.PassKind.LOFTED) + (0.25 * clampf(near.pos.distance_to(q.pos), 0.0, 3.0) if near != null else 0.75)
 		s += (0.6 if q.calling > 0 else 0.0) - 0.03 * absf(l - 6.0)
@@ -193,7 +193,7 @@ static func _pass(m: FbSim, p: FbPlayer) -> void:
 	if q != null and not i.via.is_empty(): via = bank(m, p, from, to, i.aim); if via.is_empty(): via = i.via
 	var art := FbArts.passing(m, p, not via.is_empty()); var way: Vector2 = via.at if not via.is_empty() else to; if art == "boards": way = FbArts.off_boards(m, p, way, v)
 	var dir := (way - from).normalized(); var skill: float = p.r.passing
-	var wild := lerpf(5.2, 1.3, skill) * _strain(m, p, dir) * (1.35 if p.act == A.BACKHEEL else 1.0) * FbUlt.stray(p, A.PASS) * FbArts.stray(p); v *= FbUlt.force(p, A.PASS) * FbArts.force(p); var yaw := deg_to_rad(m.rng.randfn() * wild); var w := 1.0 + m.rng.randfn() * lerpf(0.09, 0.025, skill)
+	var wild := lerpf(5.2, 1.3, skill) * _strain(m, p, dir) * (1.35 if p.act == A.BACKHEEL else 1.0) * FbUlt.stray(p, A.PASS) * FbArts.stray(p) * FbEase.true_pass(m, p); v *= FbUlt.force(p, A.PASS) * FbArts.force(p); var yaw := deg_to_rad(m.rng.randfn() * wild); var w := 1.0 + m.rng.randfn() * lerpf(0.09, 0.025, skill)
 	m.ball.spin = Vector3.ZERO
 	if p.act == A.HEADER: m.ball.vel = FbPitch.up(dir.rotated(yaw) * minf(v * 0.8, 9.0) * w, 0.6)
 	elif kind == FbIntent.PassKind.LOFTED:
@@ -240,8 +240,9 @@ const GOLDEN := 3.2
 static func wants(m: FbSim, p: FbPlayer, art: String) -> Vector2:
 	if FbDead.pen(m, p): return FbDead.pen_way(m, p)
 	var w := p.it.way(); var from := m.ball.flat(); var goal := FbPitch.goal(p.team); if p.it.aim != Vector2.ZERO: return w
-	if art == "" and (FbEase.on(m, p) <= 0.0 or w.length() > 0.3 and absf(w.angle_to(goal - from)) > 1.3): return w if w.length() > 0.3 else (goal - from).normalized()          # SHOOT without the stick means the goal, not wherever he happens to look (CR-216)
-	var d := w if w.length() > 0.3 else p.fwd(); var half := FbPitch.GOAL_W * 0.5 - 0.25 - (0.35 * FbEase.on(m, p) if art == "" else 0.0)          # with a hand further from the post
+	if FbEase.me(m, p): return FbEase.aim(m, p)
+	if art == "": return w if w.length() > 0.3 else (goal - from).normalized()          # SHOOT without the stick means the goal, not wherever he happens to look (CR-216)
+	var d := w if w.length() > 0.3 else p.fwd(); var half := FbPitch.GOAL_W * 0.5 - 0.25
 	if absf(d.angle_to(goal - from)) > GOLDEN: return w if w.length() > 0.3 else (goal - from).normalized()
 	var z := signf(d.y) * half; if d.x * FbPitch.ahead(p.team) > 0.05: z = clampf(from.y + d.y / absf(d.x) * absf(goal.x - from.x), -half, half)
 	return (Vector2(goal.x, z) - from).normalized()
