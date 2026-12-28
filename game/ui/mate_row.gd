@@ -33,11 +33,12 @@ func take(id: String) -> void:
 	else: taken.append(id); if taken.size() > most: taken.pop_front()
 	label = said(); accessibility_name = Tx.s("setup.mates") + " " + label; queue_redraw(); cb.call(taken.duplicate())
 func _places(h: float, hot: bool) -> void:
-	var arrow := 40.0; var w := (size.x - arrow) / most
+	var arrow := 40.0 if size.x > 320.0 else 24.0; var w := (size.x - arrow) / most; var face := minf(h * 0.95, (w - 6.0) * 0.42); var room := w - 6.0 - face - h * 0.4
+	var names := taken.all(func(q: String) -> bool: return Kit.width(Roster.title(q), Kit.SMALL) <= room)          # no room for one of the names: faces alone, as in the row above
 	for i in most:
-		var r := Rect2(i * w, top(), w - 6.0, h); var id: String = taken[i] if i < taken.size() else ""; Kit.panel(self, Rect2(r.position + Vector2(4, 4), r.size), Color(0, 0, 0, 0.28)); Kit.panel(self, r, Kit.TEAL if id != "" else Color(Kit.INK, 0.94)); var pw := minf(h * 0.95, r.size.x * 0.42) if id != "" else 0.0
+		var r := Rect2(i * w, top(), w - 6.0, h); var id: String = taken[i] if i < taken.size() else ""; Kit.panel(self, Rect2(r.position + Vector2(4, 4), r.size), Color(0, 0, 0, 0.28)); Kit.panel(self, r, Kit.TEAL if id != "" else Color(Kit.INK, 0.94)); var pw := 0.0 if id == "" else (face if names else r.size.x - h * 0.22)
 		if id != "" and not portrait(self, Rect2(r.position, Vector2(pw, h)), id, false): seen = false
-		Kit.text(self, Roster.title(id) if id != "" else Tx.s("setup.auto"), Vector2(r.position.x + pw + (r.size.x - pw) * 0.5 + (h * 0.05 if id != "" else 0.0), r.get_center().y), 21, Kit.MIST if id != "" else Kit.GREY, null, 1, 0, Kit.INK, r.size.x - pw - h * 0.4)
+		if id == "" or names: Kit.text(self, Roster.title(id) if id != "" else Tx.s("setup.auto"), Vector2(r.position.x + pw + (r.size.x - pw) * 0.5 + (h * 0.05 if id != "" else 0.0), r.get_center().y), 21, Kit.MIST if id != "" else Kit.GREY, null, 1, 0, Kit.INK, r.size.x - pw - h * 0.4)
 	Kit.text(self, "▶", Vector2(size.x - arrow * 0.5, top() + h * 0.5), 22, Kit.GOLD, null, 1)
 	if hot: Kit.frame(self, Rect2(0, top(), size.x, h), Kit.ORANGE, 3.0)
 func _draw() -> void:

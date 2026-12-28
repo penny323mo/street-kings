@@ -82,7 +82,7 @@ func _when() -> void:
 	var m := sim(3, 3); var me := m.players[0]; var q := m.players[3]; var r := m.players[4]
 	for c: Dictionary in MEN:          # F3, F4: his own
 		var k: String = c.fb.ult; me.data = c; if FbUlt.side(me) == "def": continue          # below
-		 me.pos = Vector2(FbPitch.HALF_L - 6.0, 0.0); q.pos = me.pos + Vector2(1.0, 0.6); r.pos = Vector2(-4, 0); give(m, 0); me.ult = 0; ok(FbNow.mine(m, me) == "", "F3 %s: said before it runs" % k); me.ult = 100
+		me.pos = Vector2(FbPitch.HALF_L - 6.0, 0.0); q.pos = me.pos + Vector2(1.0, 0.6); r.pos = Vector2(-4, 0); give(m, 0); me.ult = 0; ok(FbNow.mine(m, me) == "", "F3 %s: said before it runs" % k); me.ult = 100
 		ok(FbNow.mine(m, me) == k and FbInput.best(m, 0) == FbNow.LIT[k], "F4 %s: the line speaks of %s, lit is %s" % [k, FbNow.LIT[k], FbInput.best(m, 0)]); m.phase = FbSim.Phase.GOAL; ok(FbNow.mine(m, me) == "", "F3 %s: said while the ball is dead" % k); give(m, 0)
 		if k in ["bend", "quake", "still"]: ok(FbNow.mine(m, me, true) == "" and FbInput.best(m, 0, true) != "shoot", "F3 %s: he is told to shoot where nobody shoots" % k, FbInput.best(m, 0, true))
 		give(m, 4); ok(FbNow.mine(m, me) == ("win" if k == "iron" else "glide" if k == "glide" else ""), "F3 %s: the others have the ball" % k, FbNow.mine(m, me)); me.ult = 0
@@ -95,7 +95,7 @@ func _when() -> void:
 		give(m, 4); ok(FbNow.foe(m, me) == null, "F3 %s of theirs: said while they have the ball themselves" % k); r.ult = 0
 	for c: Dictionary in MEN:          # theirs
 		var k: String = c.fb.ult; r.data = c; if FbUlt.side(r) == "def": continue
-		 r.ult = 100; q.pos = Vector2(-4, 3); r.pos = me.pos + Vector2(1.0, 0.0); give(m, 4); m.ball.pos = Vector3(me.pos.x + 0.9, FbPitch.R, me.pos.y); var lit := FbInput.best(m, 0); ok(FbNow.foe(m, me) == r, "F3 %s of theirs: nothing is said" % k)
+		r.ult = 100; q.pos = Vector2(-4, 3); r.pos = me.pos + Vector2(1.0, 0.0); give(m, 4); m.ball.pos = Vector3(me.pos.x + 0.9, FbPitch.R, me.pos.y); var lit := FbInput.best(m, 0); ok(FbNow.foe(m, me) == r, "F3 %s of theirs: nothing is said" % k)
 		ok(lit == {"phantom": "skill", "iron": "pass", "comet": "skill"}.get(k, "shoot"), "F4 %s of theirs, a metre away: %s is lit" % [k, lit]); r.pos = me.pos + Vector2(2.6, 0.0); give(m, 4); m.ball.pos = Vector3(me.pos.x + 2.6, FbPitch.R, me.pos.y); lit = FbInput.best(m, 0); ok(lit in ["", {"tackle": "shoot", "slide": "pass", "jockey": "skill"}.get(FbNow.FOE[k][0], FbNow.FOE[k][0])], "F4 %s of theirs, further away: the line speaks of %s, %s is lit" % [k, FbNow.FOE[k][0], lit]); give(m, 3); ok((FbNow.foe(m, me) != null) == (k in ["bend", "quake", "sky", "comet", "glide"]), "F3 %s of theirs, another one has the ball" % k); give(m, 0); ok(FbNow.foe(m, me) == null, "F3 %s of theirs: said while we have the ball" % k); r.ult = 0
 	var run := FbRunner.new(); root.add_child(run); run.set_physics_process(false); var L := Roster.LIST; run.start(L.slice(0, 3), L.slice(3, 6), [2, 2, 2, 2, 2, 2], 21, {"time": 300.0, "target": 0}); var g := run.sim; var up := 0; var on := 0; var bad := []
 	for t in 14400:          # F4 in a match, each of the twelve in turn, his own and one of theirs

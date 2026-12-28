@@ -1,7 +1,7 @@
 class_name FbMarks
 extends MultiMeshInstance3D
 ## Shadows and rings on the floor and the arrow over the player's man: one mesh, one draw call (FB-CAM-01). Written anew every frame.
-enum K { SHADOW, TEAM, MINE, TARGET, LAND, ARROW, POINT, FAN, ZONE, AIM }          # ZONE: nobody of the others in here, and how much of the four seconds is left; AIM: where a penalty would go now (CR-223)
+enum K { SHADOW, TEAM, MINE, TARGET, LAND, ARROW, POINT, FAN, ZONE, AIM }          # the numbers are those of fb_mark.gdshader. ZONE: nobody of the others in here, and how much of the four seconds is left; AIM: where a penalty would go now (CR-223)
 const N := 24
 const HIGH := 0.016                          # over the floor, m
 const TEAM_COL := [Color(0.16, 0.86, 0.80), Color(1.0, 0.36, 0.30)]          # Kit.TEAL and Kit.RED, brighter: they lie on a floor in the shade
