@@ -299,7 +299,7 @@ func _fetch() -> void:
 			if p == h and at.distance_to(check_spot(h)) > OWN_FETCH or p.air or p.busy(): continue          # what rolls away behind the man who starts he fetches himself (CR-203)
 			var d := p.pos.distance_to(at) + at.distance_to(check_spot(p)) * 0.8 + (2.0 if matchup(p) == h else 0.0) + (0.0 if p == h else 1.5) - (1.5 if p.id == picker else 0.0) + (0.8 if friends.size() == 2 and p.id in friends else 0.0)          # near the ball, and with little to walk afterwards (before CR-203 that counted too little: one ran after it for ten metres and everybody waited); not the man who has to guard the start; and a throw takes time as well
 			if d < best: best = d; who = p.id
-		if who >= 0: picker = who
+		if who >= 0: picker = who if _in_time(players[who], at) else -1          # it flew into the far corner and nobody would be back in time: somebody at the fence throws it in
 	if picker < 0: return
 	if owner < 0 and not _at_it(players[picker]):          # it comes by somebody else: he takes it, he does not watch it roll away (CR-203)
 		var h := handler(next_offense if phase == Phase.DEAD else offense)
@@ -312,6 +312,10 @@ func _fetch() -> void:
 	elif _at_it(q):
 		owner = picker; last_touch = picker; bstate = B.DEAD; hold_blend = 6; ball.netted = false
 
+## There, throw it, and back near his own place before the check has lasted too long?
+func _in_time(p: PlayerSim, at: Vector2) -> bool:
+	var t := phase_t + (0 if phase == Phase.DEAD else DEAD_TICKS); var run := p.pos.distance_to(at) + maxf(at.distance_to(check_spot(p)) - 2.3, 0.0) * float(p != handler(next_offense if phase == Phase.DEAD else offense))
+	return players.size() < 3 or t + 45.0 + run / (p.vmax * 0.85) * 60.0 < DEAD_TICKS + CHECK_MAX - 10.0
 func _at_it(q: PlayerSim) -> bool: return not q.busy() and not q.air and q.pos.distance_to(Court.flat(ball.pos)) < 0.75 + ball.vel.length() * 0.03 and ball.pos.y > 0.15 and ball.pos.y < q.data.height + 0.25
 ## May he throw it out now? He looks at the man, the man looks his way, and nobody stands in the line (CR-046).
 func _facing(q: PlayerSim, h: PlayerSim) -> bool:
