@@ -2,6 +2,7 @@ class_name StreetCard
 extends SlantButton
 ## A street card to be taken after a win (CR-114): what it does as a picture, how much, its name. Each kind has a colour of its own, so that one knows it again in the row of those one has.
 const LOOK := {"legs": ["slide", "c98a12"], "range": ["rings", "d9621a"], "wall": ["guard", "168a80"], "glass": ["board", "3a62c4"], "silk": ["skill", "8a45bd"], "rim": ["dunk", "bf3530"], "thief": ["steal", "2c8650"]}
+const FOOT := {"dash": ["sprint", "c98a12"], "boot": ["shoot", "bf3530"], "lock": ["guard", "168a80"], "tricks": ["skill", "8a45bd"], "eye": ["pass", "3a62c4"], "body": ["box", "8a5a2c"], "touch": ["foot", "2c8650"]}          # those of football (CR-206)
 const CUT := 0.05
 const HAND := 38.0                          # height of the small ones one has
 var id := "legs"
@@ -10,7 +11,8 @@ var age := 0.0
 var wait := 0.0                             # dealt one after the other
 static func of(card: Dictionary, cb: Callable, n := 0) -> StreetCard:
 	var b := StreetCard.new(); b.id = card.id; b.label = card.t; b.sub = card.d; b.add = card.k.values()[0]; b.wait = 0.08 * n; b.pressed.connect(cb); b.tint = tone(b.id); return b
-static func tone(what: String) -> Color: return Color(LOOK[what][1])
+static func look(what: String) -> Array: return LOOK.get(what, FOOT.get(what))
+static func tone(what: String) -> Color: return Color(look(what)[1])
 func _process(dt: float) -> void: super(dt); if age < 1.0: age += dt; queue_redraw()
 func _draw() -> void:
 	var a := smoothstep(0.0, 1.0, clampf((age - wait) / 0.22, 0.0, 1.0)); draw_set_transform(Vector2(0, 26.0 * (1.0 - a) - 12.0 * k)); var hot := has_focus(); var r := Rect2(Vector2.ZERO, size); var foot := size.y * 0.30; var art := Rect2(8, 8, size.x - 16, size.y - foot - 8.0)
@@ -24,7 +26,7 @@ static func face_of(c: CanvasItem, r: Rect2, what: String, a := 1.0, rays := tru
 	if rays:
 		for i in 10:          # from the middle to the edge of the plate and not beyond
 			var p0 := _rim(r, TAU * (i + 0.02) / 10.0); var p1 := _rim(r, TAU * (i + 0.5) / 10.0); Ink.tri(c, o, p0, p1, Color(col.lightened(0.22), 0.55 * a))
-	var h := r.size.y * 0.29; Badge.mark(c, LOOK[what][0], o + Vector2(3, 4) * h / 30.0, h, Color(col.darkened(0.55), 0.8 * a), Color(col.darkened(0.55), 0.0)); Badge.mark(c, LOOK[what][0], o, h, Color(Color.WHITE, a), Color(col.darkened(0.25), a))
+	var h := r.size.y * 0.29; var pic: String = look(what)[0]; var foot := FOOT.has(what); Badge.mark(c, pic, o + Vector2(3, 4) * h / 30.0, h, Color(col.darkened(0.55), 0.8 * a), Color(col.darkened(0.55), 0.0), foot); Badge.mark(c, pic, o, h, Color(Color.WHITE, a), Color(col.darkened(0.25), a), foot)
 static func _rim(r: Rect2, w: float) -> Vector2: var d := Vector2.from_angle(w); var s := r.size * 0.5 - Vector2(r.size.y * CUT + 1.0, 1.0); return r.get_center() + d * minf(s.x / maxf(absf(d.x), 0.001), s.y / maxf(absf(d.y), 0.001))
 ## Those one has already, small, in the order in which they came.
 static func hand(ids: Array, w: float) -> Control:

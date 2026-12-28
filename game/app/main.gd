@@ -250,7 +250,7 @@ func resume() -> void:
 ## From the pause menu. A hold-the-court run does not survive either way out.
 func restart() -> void:
 	var c := cfg
-	if Records.forfeit(c): c = Career.run_match(Career.new_run(c.run.me, c.run.mates))
+	if Records.forfeit(c): c = Career.run_match(Career.again(c.run))
 	start_match(c)
 func leave() -> void:
 	if cfg.get("kind", "") == "world": open_map(cfg.home[0]); return

@@ -160,7 +160,8 @@ func _jobs(m: FbSim, t: int) -> void:
 	var rest := men.filter(func(p: FbPlayer) -> bool: return p != first)
 	if side == t:                                             # one goes, one stays behind the ball
 		rest.sort_custom(func(a: FbPlayer, b: FbPlayer) -> bool: return _ahead(a, old) > _ahead(b, old))
-		for i in rest.size(): out[rest[i].id] = "run" if i == 0 and rest.size() > 1 else "back"
+		var all_ := not m.opens() and m.ball.flat().x * FbPitch.ahead(t) < 4.0 and rest.any(func(p: FbPlayer) -> bool: return float(p.data.fb.ai.get("break", 0.0)) > 0.5)          # a team that breaks with everybody (CR-206), and leaves its own goal open when it loses the ball
+		for i in rest.size(): out[rest[i].id] = "run" if all_ or i == 0 and rest.size() > 1 else "back"
 		for h in rest:                                        # the one who is free to choose takes what the person leaves open
 			if h.id == human and rest.size() > 1: var o: FbPlayer = rest[1] if rest[0] == h else rest[0]; var up: bool = h.pos.x * FbPitch.ahead(t) > m.ball.flat().x * FbPitch.ahead(t) + 1.0; out[h.id] = "run" if up else "back"; out[o.id] = "back" if up else "run"
 	else:

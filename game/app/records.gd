@@ -30,8 +30,9 @@ static func advice(cfg: Dictionary) -> int:
 	return maxi(lv - 1, 0) if t.row_lost >= 2 else (mini(lv + 1, AIDirector.LEVELS.size() - 1) if t.row_won >= 3 else lv)
 ## Leaving a hold-the-court match, or starting it again, is a defeat: the run ends and nothing is earned.
 static func forfeit(cfg: Dictionary) -> bool:
-	if cfg.get("kind", "") != "htc" or cfg.run.get("over", false): return false
-	cfg.run["over"] = true; SaveGame.data.totals.games += 1; SaveGame.data.totals.streak = 0; SaveGame.store(); return true
+	if not cfg.get("kind", "") in ["htc", "hold"] or cfg.run.get("over", false): return false
+	cfg.run["over"] = true; var foot := FbHold.is_run(cfg.run); var t: Dictionary = FbCareer.d().totals if foot else SaveGame.data.totals          # each sport has a book of its own
+	t.games += 1; t["row" if foot else "streak"] = 0; SaveGame.store(); return true
 static func value(d: Dictionary) -> float: return d.pts + 0.7 * d.reb + 0.9 * d.ast + 1.2 * d.stl + 1.2 * d.blk - 0.7 * d.tov - 0.35 * (d.fga - d.fgm)
 static func mvp(s: MatchSim) -> int:
 	var b := -1

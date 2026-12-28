@@ -13,7 +13,7 @@ const FEATS := [
 	{"id": "hat", "k": "goals", "n": 3}, {"id": "ast3", "k": "assists", "n": 3}, {"id": "meg", "k": "nutmegs", "n": 1}, {"id": "drb5", "k": "dribbles", "n": 5},
 	{"id": "tkl4", "k": "tackles", "n": 4}, {"id": "cut3", "k": "interceptions", "n": 3}, {"id": "blk3", "k": "blocks", "n": 3}, {"id": "pass10", "k": "completed", "n": 10},
 	{"id": "clean", "k": "clean", "n": 1}, {"id": "lead3", "k": "lead", "n": 3}, {"id": "lv4", "k": "level", "n": 4}, {"id": "champ", "k": "champ", "n": 1}]
-const FRESH := {"totals": TOTALS, "chars": {}, "league": {}, "feats": {}, "near": {}, "season": {}, "past": [], "drill": {}, "best": {}, "duel": {}, "called": {}, "told": {}, "tops": {}, "mates": [], "arts": {}, "setup": {"time": 1, "goal": 1, "pitch": 0}}
+const FRESH := {"totals": TOTALS, "chars": {}, "league": {}, "feats": {}, "near": {}, "season": {}, "past": [], "drill": {}, "best": {}, "duel": {}, "called": {}, "told": {}, "tops": {}, "mates": [], "arts": {}, "hold": {"best": 0}, "setup": {"time": 1, "goal": 1, "pitch": 0}}
 
 static func d() -> Dictionary:
 	if not SaveGame.data.fb.has("totals"): SaveGame.data.fb = FRESH.duplicate(true)          # nobody has played football here yet
@@ -111,6 +111,7 @@ static func settle(c: Dictionary, r: Dictionary) -> Array:
 	for k: String in FROM_STATS: t[k] += int(st.get(k, 0))
 	r["tops"] = Tops.note(d().tops, id, st, Tops.FB)          # CR-139
 	var champ := false; if c.get("kind", "") == "crew": out += FbCalled.settle(c, r)
+	if c.get("kind", "") == "hold": out += FbHold.settle(c, r)          # CR-206
 	if c.get("kind", "") == "league" and not d().season.is_empty():
 		var se: Dictionary = d().season; var at: int = se.d; var final_ := int(se.round) == FINAL; var w := play(se, r.score[0], r.score[1], r.get("gold", false)); champ = w.champ
 		if w.over: out.append(["★".repeat(w.stars) + "☆".repeat(3 - w.stars), FbText.s("line.place", [district(at), FbText.s("place.%d" % w.place)])])
@@ -156,6 +157,7 @@ static func mend(raw: Variant, who: Array) -> Dictionary:
 	if g.get("duel") is Dictionary: r.duel = SaveGame._known(g.duel, func(k: String) -> bool: return Roster.LIST.any(func(c: Dictionary) -> bool: return c.id == k), 1, 5)
 	if g.get("called") is Dictionary: r.called = SaveGame._known(g.called, func(k: String) -> bool: return not FbCalled.by_id(k).is_empty(), 1, 3)
 	if g.get("told") is Dictionary: r.told = SaveGame._known(g.told, func(k: String) -> bool: return not FbTips.by_id(k).is_empty(), 1, FbTips.TIMES)
+	if g.get("hold") is Dictionary and SaveGame._in(g.hold.get("best"), 0, 1e6): r.hold.best = int(g.hold.best)
 	r.tops = Tops.mend(g.get("tops"), who, Tops.FB); r.arts = SkillBook.mend(g.get("arts"), who, true); r.season = _season(g.get("season"), who); return r
 ## A season that does not add up is dropped as a whole: half of one cannot be played on.
 static func _season(raw: Variant, who: Array) -> Dictionary:

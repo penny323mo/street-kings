@@ -184,7 +184,7 @@ func tutorial() -> void: main.start_match({"kind": "tutorial", "home": [SaveGame
 
 func _s_pause() -> void:
 	var c := size / 2 + Vector2(-170, -190); mid(Tx.s("pause.title"), c.y - 20, 340, 44, Kit.MIST, Kit.bold); var y := c.y + 56
-	var lose := Tx.s("pause.loses", [main.cfg.run.streak]) if main.cfg.get("kind", "") == "htc" else ""
+	var lose := Tx.s("pause.loses", [main.cfg.run.streak]) if main.cfg.get("kind", "") in ["htc", "hold"] else ""
 	btn(Tx.s("pause.resume"), Vector2(c.x, y), main.resume, Vector2(340, 62), "", Kit.TEAL)
 	btn(Tx.s("pause.restart"), Vector2(c.x, y + 74), main.restart, Vector2(340, 62), lose); btn(Tx.s("menu.settings"), Vector2(c.x, y + 148), func() -> void: go("settings"), Vector2(340, 62)); btn(Tx.s("pause.leave"), Vector2(c.x, y + 222), main.leave, Vector2(340, 62), lose, Kit.RED)
 	lab(FbText.s("tip." + main.input.device) if main.fb else Tx.s("help." + main.input.device), Vector2(size.x / 2 - 580, size.y - 86), 19, Kit.MIST, null, 1160).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER

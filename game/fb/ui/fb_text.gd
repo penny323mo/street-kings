@@ -46,6 +46,14 @@ const TABLE := {
 	"tc.tackle": ["貼近了，按「{0}」", "Close enough: press {0}"], "tc.jockey": ["按住「{0}」，擋在他前面", "Hold {0} to stay in front of him"], "tc.call": ["隊友有球，按「{0}」", "A mate has the ball: press {0}"],
 	"tch.fake": ["按住「{0}」時向下掃：假射", "Swipe down while you hold {0}: a fake"], "tcb.fake": ["蓄力時按「{0}」：假射", "Press {0} while you hold the shot: a fake"],
 	"tch.loft": ["按「{0}」時向上掃：高球", "Swipe up on {0}: a high ball"], "tcb.loft": ["按「{0}」：高球", "Press {0}: a high ball"], "tch.through": ["按「{0}」時向下掃：直線球", "Swipe down on {0}: a through ball"], "tcb.through": ["按「{0}」：直線球", "Press {0}: a through ball"],
+	# CR-206: hold the pitch
+	"line.hold": ["守住了", "Pitch held"], "line.hold_d": ["連勝 {0} 場，個人最高", "{0} in a row, your best"],
+	"scout.press": ["踢法：逼搶。早一點傳球，或者按住「護球」。", "They press. Pass early, or hold SHIELD."], "scout.shots": ["踢法：遠射。站在對手和龍門之間，不要給空位。", "They shoot on sight. Stay between them and the goal."],
+	"scout.passes": ["踢法：傳控。守住接球的人，等機會截波。", "They pass. Mark the receiver and cut it out."], "scout.tricks": ["踢法：花式。不要隨便鏟波，按住「盯人」。", "They dribble. Do not slide: hold JOCKEY."],
+	"scout.rush": ["踢法：快攻。不要全隊壓上，先守住龍門前。", "They break fast. Stay back and guard your goal."],
+	"card_t.dash": ["快腿", "Quick Feet"], "card_t.boot": ["重炮", "Big Boot"], "card_t.lock": ["鎖門", "Lockdown"], "card_t.tricks": ["花招", "Trick Boots"], "card_t.eye": ["全景", "Wide Eyes"], "card_t.body": ["鐵人", "Iron Body"], "card_t.touch": ["貼腳", "Sticky Feet"],
+	"card_d.dash": ["全隊速度、加速 +{0}", "Team speed and burst +{0}"], "card_d.boot": ["全隊射力、把握 +{0}", "Team power, finishing +{0}"], "card_d.lock": ["全隊搶截、截波 +{0}", "Team tackles, cuts +{0}"], "card_d.tricks": ["全隊盤球、花式 +{0}", "Team dribble, skills +{0}"],
+	"card_d.eye": ["全隊傳球、組織 +{0}", "Team pass and vision +{0}"], "card_d.body": ["全隊身體、平衡 +{0}", "Team body, balance +{0}"], "card_d.touch": ["全隊停球、非慣用腳 +{0}", "Team touch, weak foot +{0}"],
 	"tip.touch": ["按住射門蓄力，放手起腳；蓄力時向下掃是假射。傳球向上掃是高球，向下掃是直線", "Hold SHOOT for power, let go to kick, swipe down to fake it. Swipe PASS up to loft, down for a through ball"],
 	"tip.pad": ["X 射門　A 傳球　LB＋A 高傳　RB＋A 直線　B 花式　LT 護球　RT 衝刺　Y 鏟波", "X shoot, A pass, LB+A loft, RB+A through, B skill, LT shield, RT sprint, Y slide"],
 }

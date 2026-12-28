@@ -31,7 +31,7 @@ static func said(c: Dictionary) -> String:
 	if c.get("kind", "") == "career" and c.has("stage"): return "road.%d" % int(c.stage)
 	return "final." + str(c.pitch) if c.get("final", false) else str(c.away[0])
 ## The matches that begin with it: whole ones, against somebody.
-static func wanted(c: Dictionary) -> bool: return not off and not c.away.is_empty() and c.get("kind", "") in ["quick", "career", "world", "htc", "football", "league", "crew", "duel"]
+static func wanted(c: Dictionary) -> bool: return not off and not c.away.is_empty() and c.get("kind", "") in ["quick", "career", "world", "htc", "hold", "football", "league", "crew", "duel"]
 static func open(m: Main, c: Dictionary, heads_: Array, place_: String, rule_: String) -> Versus:
 	var v := Versus.new(); v.main = m; var key := str([c.home, c.away, c.get("sport", "")]); v.length = SHORT if key == last else LONG; last = key; v.heads = heads_; v.place = place_; v.rule = rule_; var foot: bool = c.get("sport", "") == "football"
 	v.tint = Kit.TEAL if foot else Kit.ORANGE; v.king = FinaleView.open(foot); v.set_anchors_preset(PRESET_FULL_RECT); v.process_mode = PROCESS_MODE_ALWAYS; v.mouse_filter = MOUSE_FILTER_STOP

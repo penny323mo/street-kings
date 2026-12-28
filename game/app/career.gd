@@ -33,8 +33,8 @@ static func goal_text(i: int) -> String:
 	var s: Dictionary = STAGES[i]; var g: Array = s.goal; return Tx.s("goal.pts_timed", [g[1], int(s.time / 60.0)]) if g[0] == "pts" and s.has("time") else Tx.s("goal." + g[0], [absi(g[1])])
 static func challenge_title(c: Dictionary) -> String: return Tx.s("chal_t." + c.id)
 static func challenge_text(c: Dictionary) -> String: return Tx.s("chal_d." + c.id, [c.n])
-static func card_title(id: String) -> String: return Tx.s("card_t." + id)
-static func card_text(c: Dictionary) -> String: return Tx.s("card_d." + c.id, [c.k.values()[0]])
+static func card_title(id: String) -> String: return FbText.s("card_t." + id) if FbHold.is_card(id) else Tx.s("card_t." + id)
+static func card_text(c: Dictionary) -> String: return FbText.s("card_d." + c.id, [c.k.values()[0]]) if FbHold.is_card(c.id) else Tx.s("card_d." + c.id, [c.k.values()[0]])
 static func names(ids: Array) -> String: return Tx.s("list").join(ids.map(Roster.title))
 static func stars() -> int:
 	var n := 0
@@ -137,23 +137,28 @@ static func world_lines(cfg: Dictionary, w: Dictionary) -> Array:
 static func hold_level(won: int) -> int: return mini(4, won / 2 + (1 if won > 0 else 0))
 static func hold_boost(won: int) -> int: return maxi(0, won - 7)
 static func new_run(me: String, mates: Array) -> Dictionary: return {"streak": 0, "me": me, "mates": mates, "cards": [], "seed": randi()}
-static func run_match(r: Dictionary) -> Dictionary:
-	var rng := RandomNumberGenerator.new(); rng.seed = int(r.seed) + int(r.streak) * 977
+## The same run from the beginning.
+static func again(r: Dictionary) -> Dictionary: return FbHold.new_run(r.me, r.mates, r.pitch) if FbHold.is_run(r) else new_run(r.me, r.mates)
+static func next_team(r: Dictionary, rng: RandomNumberGenerator) -> Array:
 	var home: Array = [r.me] + r.mates; var away := []
 	for x in Roster.LIST: if not x.id in home: away.append(x.id)
 	if away.size() > home.size() and r.me == MyPlayer.ID: away.erase(MyPlayer.look())          # not against a twin
 	while away.size() > home.size(): away.remove_at(rng.randi() % away.size())
-	var lv := hold_level(int(r.streak)); var open: Array = COURT_NEED.keys().filter(court_open).filter(Packs.has)          # nobody waits for a court between two matches of a run
+	return away
+static func run_match(r: Dictionary) -> Dictionary:
+	if FbHold.is_run(r): return FbHold.run_match(r)
+	var rng := RandomNumberGenerator.new(); rng.seed = int(r.seed) + int(r.streak) * 977; var home: Array = [r.me] + r.mates; var away := next_team(r, rng); var lv := hold_level(int(r.streak)); var open: Array = COURT_NEED.keys().filter(court_open).filter(Packs.has)          # nobody waits for a court between two matches of a run
 	return {"kind": "htc", "run": r, "home": home, "away": away, "level": lv, "mate_level": 3, "boost": hold_boost(int(r.streak)), "rules": RuleSet.make("hold"), "court": open[rng.randi() % open.size()]}
 ## Up to three cards, each with its title t and description d.
 static func offer(r: Dictionary) -> Array:
-	var rng := RandomNumberGenerator.new(); rng.seed = int(r.seed) + int(r.streak) * 31; var l := CARDS.filter(func(c: Dictionary) -> bool: return not c.id in r.cards); var o := []
+	var rng := RandomNumberGenerator.new(); rng.seed = int(r.seed) + int(r.streak) * 31; var l: Array = (FbHold.CARDS if FbHold.is_run(r) else CARDS).filter(func(c: Dictionary) -> bool: return not c.id in r.cards); var o := []
 	while o.size() < 3 and not l.is_empty(): var c: Dictionary = l.pop_at(rng.randi() % l.size()).duplicate(); c.t = card_title(c.id); c.d = card_text(c); o.append(c)
 	return o
 ## What to expect from the next opponents of a run (REQ-CORE-012): one player, the rating that stands out most, and an answer to it. Read from the same line-up and the same
 ## ratings the match will use. A different opponent, with a different kind of strength, is the topic of each match, so the advice changes during a run.
 const SKILL_KIND := {"three": "outside", "mid": "outside", "speed": "drive", "handle": "drive", "layup": "drive", "dunk": "drive", "block": "block", "steal": "hands", "defense": "lock", "rebound": "glass", "passing": "pass"}
 static func scout(r: Dictionary) -> Dictionary:           # {away, level, id, key, value, average, kind}
+	if FbHold.is_run(r): return FbHold.scout(r)
 	var m := run_match(r); var all := []
 	for id: String in m.away:
 		var c := boosted(Roster.by_id(id), m.boost)

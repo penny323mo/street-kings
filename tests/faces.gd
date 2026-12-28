@@ -64,6 +64,6 @@ func _go() -> void:
 	main.screens.go("stage", 5); await frames(3); ok(main.screens.box.get_children().any(func(q: Node) -> bool: return q is PlaceView and q.id == Career.STAGES[5].court), "a stage shows where it is played")
 	# football pages
 	SaveGame.data.last.sport = "football"; Keep.shaders = {}
-	for p: String in ["fb_league", "fb_called", "fb_duel", "fb_train", "fb_setup", "fb_feats", "fb_records", "world", "settings"]: main.screens.go(p); await frames(3); ok(main.fb != null or main.screens.drawn() and not main.world.visible, "%s: no basketball court behind it" % p)
+	for p: String in ["fb_league", "fb_hold", "fb_called", "fb_duel", "fb_train", "fb_setup", "fb_feats", "fb_records", "world", "settings"]: main.screens.go(p); await frames(3); ok(main.fb != null or main.screens.drawn() and not main.world.visible, "%s: no basketball court behind it" % p)
 	SaveGame.data.last.sport = "basketball"; main.screens.go("setup"); await frames(3); ok(main.world.visible and not main.screens.drawn(), "and basketball has its own back")
 	main.queue_free(); await frames(3); ok(Faces.pics.is_empty(), "nothing is held when the menus are gone"); print("faces: %d checks, %d failed" % [done, fails]); quit(1 if fails else 0)

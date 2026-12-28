@@ -36,6 +36,7 @@ func setup(c: Dictionary, snd: Sound) -> void:
 	var last := Skip.new(); last.m = self; add_child(last); view.wants_slow.connect(func(s: float) -> void: slow = maxf(slow, s))
 	if c.has("called"): hud.names = [FbText.s("us"), FbText.s("ca." + c.called)] if c.kind == "crew" else hud.names
 	if c.get("kind", "") == "duel": hud.names = [Roster.title(c.home[0]), Roster.title(c.away[0])]
+	if c.get("kind", "") == "hold": hud.names = [Tx.s("hold.champ"), Tx.s("hold.team", [int(c.run.streak) + 1])]
 	if c.has("called"): hud.tip = FbText.s("ca_t." + c.called)          # what is to be done stands there when it begins
 	if not demo and run.human >= 0 and c.get("kind", "") != "drill":
 		tips = FbTips.new(FbCareer.d().get_or_add("told", {})); hud.tips = tips
@@ -84,7 +85,7 @@ func _teach(dt: float) -> void:
 ## Who plays, and the skills he takes along (CR-142): one's own as they are chosen, the others with their first three, the easiest opponents with none. An exercise asks for something else.
 static func _with(c: Dictionary, side: int) -> Array:
 	return (c.home if side == 0 else c.away).map(func(id: String) -> Dictionary:
-		var x: Dictionary = (FbCareer.rated(id) if side == 0 else Roster.by_id(id)).duplicate()
+		var x: Dictionary = (FbCareer.rated(id) if side == 0 else FbHold.foe(id, c) if c.get("kind", "") == "hold" else Roster.by_id(id)).duplicate(); if side == 0 and c.has("run"): FbHold.helped(x, c.run.cards)
 		if c.get("kind", "") != "drill" and (side == 0 or int(c.level) > 0): x["arts"] = SkillBook.give(id, false, true) if side == 0 else FbArts.plain(x)
 		return x)
 func _cheers() -> void:
