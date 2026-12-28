@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-28 13:45 UTC+8",
+ "updated": "2026-12-28 14:38 UTC+8",
  "phase": 7,
  "first_commit": "2026-12-22T07:13:01+08:00",
  "requirements": {
@@ -17,11 +17,11 @@
  "built_awaiting_people_or_device": 24,
  "partly_met": 22,
  "open": 1,
- "task": "alpha.72 已上線（足球守擂；籃球防守時看得見對手；守擂每隊打法不同）",
+ "task": "alpha.73 已上線（看得見自己的龍門；對手戰績；大廈新球衣；平板頁面）",
  "next": "繼續試玩和看畫面，揀下一個要改善的細節",
  "blockers": "iPhone 真機；Xcode；真人測試",
- "reported": "2026-12-28 13:45",
- "next_report": "2026-12-28 14:15",
- "build": "v1.1.0-alpha.72",
- "commit": "d77a5cc"
+ "reported": "2026-12-28 14:38",
+ "next_report": "2026-12-28 15:08",
+ "build": "v1.1.0-alpha.73",
+ "commit": "1784fd3"
 }

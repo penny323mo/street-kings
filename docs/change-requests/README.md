@@ -219,9 +219,9 @@ R1 原文保存在 commit `736e7ed`。以下同樣全部 **PROPOSED**。
 | CR-206 | [足球守擂，贏了留場](CR-206-WINNERS-STAY-ON.md)（狀態：已上線，1.1.0-alpha.72） | 足球新模式：先入兩球，贏了留場選街頭卡，下一隊換踢法；最高連勝另記 | 籃球守擂、按鍵、素材 | 存檔新增 `fb.hold` | `tests/fb_hold.gd` |
 | CR-207 | [守擂對手的打法跟開場前說的一樣](CR-207-THEY-PLAY-AS-ANNOUNCED.md)（狀態：已上線，1.1.0-alpha.72） | 籃球守擂每隊有自己的打法，跟對戰卡的提示一致 | 文字、素材、其他模式 | 無 | `tests/hold_styles.gd` |
 | CR-208 | [防守時看得見對手](CR-208-SEE-WHOM-YOU-GUARD.md)（狀態：已上線，1.1.0-alpha.72） | 籃球鏡頭防守時照顧對手，空位的人不再在畫面外 | 進攻時的鏡頭、足球 | 無 | `tests/bb_seen.gd` V6 |
-| CR-209 | [守的時候看得見自己的龍門](CR-209-SEE-YOUR-OWN-GOAL.md)（狀態：進行中） | 足球鏡頭在對手攻近時影到整個己方龍門 | 進攻時的鏡頭、籃球 | 無 | `tests/fb_seen.gd` S4 |
-| CR-210 | [平板的頁面用足整個高度](CR-210-TABLET-PAGES.md)（狀態：進行中） | 平板 11 個選單頁向下撐開 | 手機、比賽畫面 | 無 | `tests/tall.gd` |
-| CR-211 | [你對這個對手幾勝幾負](CR-211-HEAD-TO-HEAD.md)（狀態：進行中） | 一對一頁和賽後頁顯示對主要對手的戰績 | 勝負的計算、難度、獎勵 | 無 | `tests/met.gd` M6 |
-| CR-212 | [大廈的球衣畫上一排大廈](CR-212-BAO-SKYLINE.md)（狀態：進行中） | 55 號籃球球衣的圖案 | 其他五人、足球球衣 | 無 | `tests/assets.py` |
-| CR-213 | [衫邊的滾邊不再斷開](CR-213-CLEAN-HEMS.md)（狀態：進行中） | 六人兩套球衣的滾邊升高約 3 毫米 | 貼圖、滾邊闊度、動作 | 無 | `tests/gear.py`、`tests/assets.py` |
-| CR-214 | [平板的賽後頁用足高度](CR-214-TABLET-RESULTS.md)（狀態：進行中） | 平板賽後頁的數據表和得獎行放大 | 手機、數據內容 | 無 | `tests/tall.gd` T5 |
+| CR-209 | [守的時候看得見自己的龍門](CR-209-SEE-YOUR-OWN-GOAL.md)（狀態：已上線，1.1.0-alpha.73） | 足球鏡頭在對手攻近時影到整個己方龍門 | 進攻時的鏡頭、籃球 | 無 | `tests/fb_seen.gd` S4 |
+| CR-210 | [平板的頁面用足整個高度](CR-210-TABLET-PAGES.md)（狀態：已上線，1.1.0-alpha.73） | 平板 11 個選單頁向下撐開 | 手機、比賽畫面 | 無 | `tests/tall.gd` |
+| CR-211 | [你對這個對手幾勝幾負](CR-211-HEAD-TO-HEAD.md)（狀態：已上線，1.1.0-alpha.73） | 一對一頁和賽後頁顯示對主要對手的戰績 | 勝負的計算、難度、獎勵 | 無 | `tests/met.gd` M6 |
+| CR-212 | [大廈的球衣畫上一排大廈](CR-212-BAO-SKYLINE.md)（狀態：已上線，1.1.0-alpha.73） | 55 號籃球球衣的圖案 | 其他五人、足球球衣 | 無 | `tests/assets.py` |
+| CR-213 | [衫邊的滾邊不再斷開](CR-213-CLEAN-HEMS.md)（狀態：已上線，1.1.0-alpha.73） | 六人兩套球衣的滾邊升高約 3 毫米 | 貼圖、滾邊闊度、動作 | 無 | `tests/gear.py`、`tests/assets.py` |
+| CR-214 | [平板的賽後頁用足高度](CR-214-TABLET-RESULTS.md)（狀態：已上線，1.1.0-alpha.73） | 平板賽後頁的數據表和得獎行放大 | 手機、數據內容 | 無 | `tests/tall.gd` T5 |
