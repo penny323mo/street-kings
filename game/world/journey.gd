@@ -54,6 +54,11 @@ static func mend(raw: Variant, who := "lok") -> Dictionary:
 static func of(saved: Dictionary, who: String) -> Dictionary:
 	if not saved.by.has(who): saved.by[who] = fresh(who)
 	return saved.by[who]
+## The packs of those one sees in that street, and of himself: they have to be here before he walks in (CR-225).
+static func folk(d: Dictionary, place: String) -> Array:
+	var all := Places.ready(place); var out := Packs.of_people([d.who], not "basketball" in all); var not_me := [d.who] if d.who != MyPlayer.ID else [MyPlayer.look()]
+	for s: String in all: for p: String in Packs.of_people(cfg(d, place, s).away + [Places.rivals(place, s, not_me).king], s == "football"): if not p in out: out.append(p)
+	return out
 static func key(place: String, sport: String) -> String: return place + "/" + sport
 static func _key_ok(k: String) -> bool: var a := k.split("/"); return a.size() == 2 and Places.has(a[0]) and Places.has_sport(a[0], a[1])
 

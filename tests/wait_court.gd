@@ -41,6 +41,21 @@ func _go() -> void:
 		# a football pitch, and a street that needs two packs
 		main.to_menu(); await process_frame; var f := {"sport": "football", "kind": "football", "home": ["lok", "mika", "rocco"], "away": ["imani", "chiu", "bao"], "level": 2, "mate_level": 2, "pitch": "taipa", "time": 120, "target": 3}
 		main.screens.go("fb_hub"); main.start_match(f); await rest(0.3); ok(main.screens.current == "wait" and main.fb == null and FbStage.title("taipa", lang) in said(), "a missing pitch is waited for", said()); Packs.gone.fb_taipa = 2.0; await rest(); ok(main.fb == null and main.screens.current == "wait", "the pitch is here, the football clothes are not (CR-088)"); Packs.gone.fb_kit = 2.0; await rest(); ok(main.fb != null and main.screens.current == "none", "the football match starts by itself")
+		# CR-225: who came later is waited for as well, and shows himself in a menu when he has come
+		main.to_menu(); await process_frame; Packs.gone["cast"] = 0.4; var q := c.merged({"home": ["hoi", "mika", "rocco"], "court": "macau"}, true); main.screens.go("setup"); main.start_match(q); await rest(0.3)
+		ok(main.screens.current == "wait" and main.screens.ctx.need == ["cast", "macau"] and Roster.title("hoi") in said() and "70" in said(), "somebody who is not here is waited for by name", said()); Packs.gone.cast = -1.0; await rest(); ok(Tx.s("wait.who_bad") in said(), "and it is not the court that could not be had", said())
+		Packs.gone.cast = 2.0; await rest(); ok(not main.demo and main.screens.current == "none", "his match starts by itself"); main.to_menu(); await process_frame
+		ok(Packs.of_match(f.merged({"away": ["imani", "lou", "bao"]}, true)) == ["cast", "cast_fb", "fb_kit", "fb_taipa"] and Packs.of_match(f) == ["fb_kit", "fb_taipa"], "and in football his clothes for it; without him nothing more than before")
+		for foot: bool in [false, true]:
+			var p := "cast_fb" if foot else "cast"; Packs.gone[p] = 0.5; var at: Array[CharView] = [FbHero.new(Vector2(300, 500)) if foot else HeroView.new(Vector2(300, 500)), FbCheerView.new(Vector2(300, 500)), CharView.new(Vector2(300, 500))]
+			for w: CharView in at: w.football = foot; main.add_child(w); w.show_char("mika"); w.show_char("lou")
+			var tv := TeamView.new(Vector2(400, 400)); main.add_child(tv); tv.show_team(["lok", "lou", "teo"], true, foot, 1.0); await rest(0.4)
+			ok(at.all(func(w: CharView) -> bool: return w.model == null and w.late != null and not w.holder.visible) and tv.models.is_empty(), "nobody else stands there meanwhile", str(foot)); at[2].show_char("mika"); ok(at[2].model != null and at[2].late == null and at[2].holder.visible, "somebody who is here is shown at once")
+			if not foot: ok(Faces.of("lou") == null, "no face before he has come")
+			Packs.gone[p] = 2.0; await rest(0.5); ok(at.slice(0, 2).all(func(w: CharView) -> bool: return w.model != null and w.model.body == ("lou_fb" if foot else "lou") and w.late == null and w.holder.visible) and tv.models.size() == 3 and tv.models[2].body == ("teo_fb" if foot else "teo"), "then he stands there, in the right clothes", str(foot))
+			for w: CharView in at: w.queue_free()
+			tv.queue_free(); await process_frame
+		Faces.of("lou"); await rest(0.3); ok(Faces.of("lou") != null, "and his face is taken")
 		main.to_menu(); await process_frame; main.on_foot = ""; main.open_map("lok"); await rest(0.2); m = main.map; m.explore.emit("tapseac", "lok"); await rest(0.3); ok(main.screens.current == "wait" and Places.title("tapseac") in said(), "a missing street is waited for", said())
 		Packs.gone.street_tapseac = 0.5; await rest(); ok(main.street == null and "75" in said(), "of two things one is here and the other half", said()); main.screens.back(); await rest(0.1); ok(main.map == m and m.can_process() and main.on_foot == "", "cancel goes back to the map")
 		m.explore.emit("tapseac", "lok"); await rest(0.2); Packs.gone.street_tapseac = 2.0; await rest(); ok(main.street != null and main.street.can_process() and main.screens.current == "none", "he stands in the street by himself"); main.on_foot = ""; main.to_menu(); await process_frame

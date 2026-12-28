@@ -6,7 +6,7 @@ const TIGHT := {"sleeve": Vector4(0, 1, 0, 0), "sleeves": Vector4(1, 1, 0, 0), "
 ## [id, main colour, trim, stars it takes]
 const COLOURS := [["white", Color("f2efe6"), Color("d8433b"), 0], ["black", Color("23262e"), Color("e9e4d6"), 0], ["red", Color("d8362f"), Color("f6f0e2"), 0], ["blue", Color("2a5fc4"), Color("f6f0e2"), 0], ["orange", Color("f07a1c"), Color("23262e"), 0], ["jade", Color("12a08a"), Color("f3d264"), 12], ["violet", Color("7a49c8"), Color("f3d264"), 24], ["gold", Color("e8b52c"), Color("23262e"), 36]]
 const NONE := {"head": 0, "arm": 0, "leg": 0, "col": 0}
-static var _file := {}
+static var _files := {}          # the older six in one file, those who came later in another, which lies in their pack (CR-225)
 
 static func of(id: String) -> Dictionary: return mend(SaveGame.data.get("wear", {}).get(id))
 static func mend(v: Variant) -> Dictionary:
@@ -16,7 +16,7 @@ static func mend(v: Variant) -> Dictionary:
 static func bare(w: Dictionary) -> bool: return w.head == 0 and w.arm == 0 and w.leg == 0
 static func open(col: int) -> bool: return Career.stars() >= int(COLOURS[col][3])
 
-## Left arm, right arm, left calf, right calf. Mika has a black sleeve of her own on the right arm, so a single one goes on the left.
+## Left arm, right arm, left calf, right calf. Mika has a black sleeve of her own on the right arm, so a single one goes on the left; Ning has one on the left, there it is as always.
 static func tight(id: String, piece: String) -> Vector4: return Vector4(1, 0, 0, 0) if id == "mika" and piece == "sleeve" else TIGHT.get(piece, Vector4.ZERO)
 ## Puts w on a built character; what he wore before comes off. Bands and knot together are one mesh.
 static func put(m: CharModel, w: Dictionary) -> void:
@@ -34,15 +34,14 @@ static func follow(m: CharModel) -> void:
 	var mat := o.get_surface_override_material(0) as ShaderMaterial; mat.next_pass = m.body_mat.next_pass
 	for k: String in ["rim_col", "rim_amount", "grey"]:
 		var v: Variant = m.body_mat.get_shader_parameter(k); if v != null: mat.set_shader_parameter(k, v)
-static func _open() -> void:
-	var b := FileAccess.get_file_as_bytes("res://assets/chars/wear.bin"); assert(b.slice(0, 4).get_string_from_ascii() == "WEA2"); b = b.slice(8).decompress(b.decode_u32(4), FileAccess.COMPRESSION_DEFLATE); var n := b.decode_u32(0); _file = {"head": JSON.parse_string(b.slice(4, 4 + n).get_string_from_utf8()), "b": b, "at": 4 + n}
+static func _open(id: String) -> Dictionary:
+	var p := "res://assets/chars/%s.bin" % ("wear_six" if id in Packs.CAST else "wear"); if _files.has(p): return _files[p]
+	var b := FileAccess.get_file_as_bytes(p); assert(b.slice(0, 4).get_string_from_ascii() == "WEA2"); b = b.slice(8).decompress(b.decode_u32(4), FileAccess.COMPRESSION_DEFLATE); var n := b.decode_u32(0); _files[p] = {"head": JSON.parse_string(b.slice(4, 4 + n).get_string_from_utf8()), "b": b, "at": 4 + n}; return _files[p]
 ## The place along arm and leg of every vertex of a body (UV2).
 static func zone(id: String) -> PackedVector2Array:
-	if _file.is_empty(): _open()
-	var h: Array = _file.head[id].zone; var o: int = _file.at + int(h[0]); var b: PackedByteArray = _file.b; return b.slice(o, o + int(h[1]) * 8).to_vector2_array()
+	var _file := _open(id); var h: Array = _file.head[id].zone; var o: int = _file.at + int(h[0]); var b: PackedByteArray = _file.b; return b.slice(o, o + int(h[1]) * 8).to_vector2_array()
 static func _mesh(id: String, w: Dictionary) -> ArrayMesh:
-	if _file.is_empty(): _open()
-	var v := PackedVector3Array(); var nr := PackedVector3Array(); var uv := PackedVector2Array(); var bo := PackedInt32Array(); var we := PackedFloat32Array(); var ix := PackedInt32Array(); var b: PackedByteArray = _file.b
+	var _file := _open(id); var v := PackedVector3Array(); var nr := PackedVector3Array(); var uv := PackedVector2Array(); var bo := PackedInt32Array(); var we := PackedFloat32Array(); var ix := PackedInt32Array(); var b: PackedByteArray = _file.b
 	for slot: String in SLOTS:
 		for piece: String in PIECES.get(SLOTS[slot][w[slot]], []):
 			var h: Array = _file.head[id][piece]; var o: int = _file.at + int(h[0]); var n := int(h[1]); var base := v.size(); var p := o; var q := p + n * 6; var r := q + n * 3; var s := r + n * 4; var c := s + n * 4; var t := c + n

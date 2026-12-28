@@ -17,7 +17,8 @@ func _init(sz := Vector2(420, 640)) -> void:
 	for q in vp.get_children(): if q != holder: vp.remove_child(q); rig.add_child(q)
 	vp.add_child(rig)
 func show_char(i: String, celebrate := false) -> void:
-	super(i, celebrate); var h: float = Roster.by_id(i).height; cam.position = Vector3(0, h * 0.5 - 0.09, (h * 1.10 + 0.34) / (2.0 * tan(deg_to_rad(cam.fov * 0.5)))); model.expression(1); _play(i)
+	super(i, celebrate); if model == null: return          # he is on his way
+	var h: float = Roster.by_id(i).height; cam.position = Vector3(0, h * 0.5 - 0.09, (h * 1.10 + 0.34) / (2.0 * tan(deg_to_rad(cam.fov * 0.5)))); model.expression(1); _play(i)
 func _play(i: String) -> void:
 	if run: run.queue_free()
 	run = MatchRunner.new(); run.running = false; add_child(run); run.set_physics_process(false); run.start([Roster.by_id(i)], [], [2], 7, RuleSet.opts(RuleSet.make("court")).merged({"human": 0}, true)); sim = run.sim
