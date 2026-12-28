@@ -316,7 +316,7 @@ const TABLE := {
 	"now.net": ["站在傳球線上；「{0}」伸得更遠", "Stand in the passing lane; {0} reaches further"],
 	"now.gate": ["按住「{0}」擋在籃前，沒有人衝得過", "Hold {0} in front of the ring: nobody gets through"],
 	"now.comet": ["{0}：全隊加速，衝向籃框", "{0}: everybody runs, go to the ring"],
-	"now.glide": ["{0}：你現在快過後衛", "{0}: you are quicker than a guard now"],
+	"now.glide": ["{0}：你現在跑得像後衛", "{0}: you run like a guard now"],
 	"foe.phantom": ["{0}：退後三步，別站在他面前", "{0}: three steps back, out of his way"],
 	"foe.rain": ["{0}：貼近他，封阻或抄截", "{0}: stay close, block or steal"],
 	"foe.bull": ["{0}：別擋在他前面，從旁抄截", "{0}: do not stand in his way, steal from the side"],
