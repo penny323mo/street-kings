@@ -91,8 +91,10 @@ func _on(e: Dictionary) -> void:
 		"PUTBACK": play("swat", 0.35, 1.5)
 		"SHOT": play("whoosh", 0.22); if e.tc == 0 and e.who == run.human: play("perfect", 0.5)
 		"DUNK": play("dunk", 1.0); play("boom", 0.9); joy(0.7, foe)
+		"NET": play("net", 1.0)
 		"BASKET":
-			if e.get("kind", 0) == PlayerSim.Act.LAYUP: play("layin", 0.95, randf_range(0.97, 1.04))
+			if e.get("tend", false): pass
+			elif e.get("kind", 0) == PlayerSim.Act.LAYUP: play("layin", 0.95, randf_range(0.97, 1.04))
 			elif e.get("kind", 0) != PlayerSim.Act.DUNK: play("swish" if e.swish else "net", 1.0, randf_range(0.98, 1.03)); if e.swish and Hype.is_three(e): play("perfect", 0.35)
 			if not foe or e.get("kind", 0) != PlayerSim.Act.DUNK: joy(0.55 if Hype.is_three(e) and e.get("gold", true) else 0.32 if not e.has("contest") else 0.16, foe, randf_range(0.95, 1.05))
 		"BLOCK": play("catch" if e.get("st", "") == "grab" else "swat", 0.9); play("ooh", 0.5); if e.get("st", "") == "pin": play("board", 1.0, 0.85); play("boom", 0.6)

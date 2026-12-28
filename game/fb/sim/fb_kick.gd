@@ -78,10 +78,11 @@ static func begin(m: FbSim, p: FbPlayer) -> void:
 		for f: int in ([1, -1] if act != A.HEADER else [p.foot]):
 			for u: Vector2 in [FbControl.turned(p.fwd(), aim, minf(0.9, 0.08 * k)), FbControl.turned(p.fwd(), aim, 0.35), p.fwd()]:
 				if act in [A.BACKHEEL, A.BICYCLE]: u = FbControl.turned(p.fwd(), -aim, 0.5)
-				var at := FbControl.place_for(b, u, f, ahead, side); var e := FbControl.effort(p, at, k + 1)
+				var over := smoothstep(1.1, 2.1, absf(u.angle_to(aim))) if act == A.HEADER else 0.0          # sent on behind him it goes over the top of his head: he stands under it and does not jump as high (CR-202)
+				var at := FbControl.place_for(b, u, f, lerpf(ahead, 0.03, over), side); var e := FbControl.effort(p, at, k + 1)
 				if e > 0.95: continue
 				var c: float = low + e * 0.5 + (k - k0) * 0.055 + absf(u.angle_to(aim if not act in [A.BACKHEEL, A.BICYCLE] else -aim)) * 0.35 + (0.0 if f == p.foot else (0.12 if pass_ else 0.45) * (1.0 - p.r.weak_foot * 0.7))
-				if c < best: best = c; pick = {"k": k, "act": act, "foot": f, "p": at, "u": u, "at": b, "jump": jump}
+				if c < best: best = c; pick = {"k": k, "act": act, "foot": f, "p": at, "u": u, "at": b, "jump": maxf(jump - 0.10 * over, 0.0)}
 	if pick.is_empty(): return
 	var i := {"foot": pick.foot, "hit": pick.k, "at": pick.at, "power": p.kick.power, "kind": p.kick.get("kind", 0) if pass_ else 0, "aim": p.kick.aim, "dir": Vector3.ZERO, "pass": pass_, "mate": p.kick.get("mate", -1), "curl": p.kick.get("curl", 0.0), "chip": p.kick.get("chip", false), "via": p.kick.get("via", {}), "first": free, "path": m.path_no, "jump": pick.jump}
 	var wish := FbArts.meant(m, p, pass_); if wish != "": i["wish"] = wish

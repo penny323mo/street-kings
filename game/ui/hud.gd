@@ -359,6 +359,7 @@ func _aside(t: Dictionary, over: Vector2, ch: Node3D, cam: Camera3D, sz: Vector2
 			var f: int = free.call(q)
 			if q != k and f > best and _room(Rect2(at.call(q) - sz * 0.5, sz)): best = f; to = q
 		if to != k: t["from"] = t.get("shown", over) - at.call(to) if t.has("shown") else Vector2.ZERO; t["side"] = to; t["moves"] = t.get("moves", 0) + 1; k = to
+		elif t.t > 0.4 and free.call(k) == 0: t.d = minf(t.d, t.t + 0.12)          # the ball is behind it and there is room on neither side: it goes at once
 	var left: Vector2 = t.get("from", Vector2.ZERO); var dt := get_process_delta_time(); t["from"] = left.move_toward(Vector2.ZERO, clampf(left.length() * (1.0 - exp(-dt * 16.0)), 60.0 * dt, 1700.0 * dt)); t["shown"] = at.call(k) + t["from"]; return t["shown"]
 func _plate(t: Dictionary, cam: Camera3D) -> void:
 	var ch: Node3D = view.chars[t.id]; var art: bool = t.has("art"); var f := int((25 if art else 19) * big_text); var h := (44.0 if art else 32.0) * big_text; var w := Kit.width(t.text, f) + 34.0 + (h if art else 0.0); var a := minf(1.0, (t.d - t.t) * 5.0); var k := minf(1.0, t.t * 10.0)

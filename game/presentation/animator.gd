@@ -71,6 +71,10 @@ var mv_w := 0.0
 const JOY := 1.7                             # s
 var joy := 0.0
 func rejoice() -> void: joy = JOY
+## A friend comes by and holds out his hand (CR-201): {k: which hand, at: where the palms meet, to: the way to him, w: how far the arm is up, eyes: his face}. Fives sets it.
+var five := {}
+func palm(k: int) -> Vector3: return wrist_at(k) + (ik_f[k] as Vector3) * 0.085 * model.height / 1.85
+func wrist_at(k: int) -> Vector3: return gp[(L_ARM if k == 0 else R_ARM) + 3]
 func _init(m: CharModel) -> void:
 	model = m; ClipLib.ready()
 	for i in m.head.rest.size(): rest.append(Vector3(m.head.rest[i][0], m.head.rest[i][1], m.head.rest[i][2]))
@@ -359,6 +363,7 @@ func _body(m: MatchSim, p: PlayerSim, pos: Vector3, face: float, ball: Vector3, 
 	if p.act == Act.PASS and p.info.get("st", "") == "nolook": var away: float = p.info.get("s", 1.0); target = pos + Vector3(sin(face), 0, cos(face)) * 3.0 + Vector3(cos(face), 0, -sin(face)) * away * 2.4 + Vector3.UP * 1.7          # his eyes sell the other side
 	if m.phase == MatchSim.Phase.OVER: target = pos + Vector3(0, 1.6, 6)
 	if p.refuses > 0 and m.human_id >= 0: var me := m.players[m.human_id]; target = Vector3(me.pos.x, me.y + 1.6, me.pos.y)          # he looks at who has called
+	if not five.is_empty(): target = five.eyes
 	var d := target - pos - Vector3(0, model.height * 0.92, 0)
 	var yaw := clampf(wrapf(atan2(d.x, d.z) - face, -PI, PI), -1.55 if p.air else -1.15, 1.55 if p.air else 1.15); var pitch := clampf(-atan2(d.y, Vector2(d.x, d.z).length()), -0.7, 0.45)
 	nope = 0.0 if p.refuses <= 0 else 0.42 * sin((40.0 - p.refuses + al) / 40.0 * TAU * 2.0) * smoothstep(0.0, 8.0, p.refuses)          # "no": his head goes from side to side twice (CR-146)
@@ -766,6 +771,7 @@ func _arms(m: MatchSim, p: PlayerSim, pos: Vector3, face: float, ball: Vector3, 
 			elif p.act == Act.PASS: var h_ := _pass_hand(p, k, sg, fw, rt); w = h_[0]; n = h_[1]; f = h_[2]
 			elif p.act == Act.CATCH and st == "one" and sg != p.info.get("s", 1.0): w = smoothstep(0.04, 0.20, own_t)          # taken in one hand, the other joins
 			elif ready: n = (-rt * sg * 0.6 + fw * 0.5).normalized(); f = (Vector3.UP + fw * 0.5).normalized()
+		elif not five.is_empty() and five.k == k and p.act in [Act.NONE, Act.LAND]: w = 1.0; c = five.at - five.to * 0.015; n = five.n; f = five.f; fast = 34.0; cr = 0.08
 		elif p.act == Act.FALL: var dn := floored(p, al); w = dn; c = pos - fw * 0.52 + rt * 0.34 * sg + Vector3.UP * 0.06; n = Vector3.DOWN; f = (-fw * 0.4 + rt * sg).normalized(); fast = 14.0; pole[k] = Vector3(0.6, 0.2, -0.8)
 		elif p.act == Act.SHOT and p.info.get("done", false) or p.act == Act.LAND and land_from.get("c", "") == "shot" and p.t < 2:
 			var gone := smoothstep(0.0, 9.0, p.t + al - float(p.info.get("rel", 24)) if p.act == Act.SHOT else 9.0)

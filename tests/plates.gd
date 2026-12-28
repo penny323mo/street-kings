@@ -31,7 +31,9 @@ func _match(seed_: int) -> void:
 		if hud.tags.is_empty() or cam.is_position_behind(b): row = 0; was = {}; continue
 		var c := cam.unproject_position(b); var r := cam.unproject_position(b + cam.global_basis.x * Court.R).distance_to(c)
 		for i in mini(hud.said.size(), hud.tags.size()):
-			var q: Rect2 = hud.said[i]; var t: Dictionary = hud.tags[i]; most = maxi(most, t.get("moves", 0)); hit = hit or c.clamp(q.position, q.end).distance_to(c) < r * 0.6
+			var q: Rect2 = hud.said[i]; var t: Dictionary = hud.tags[i]
+			if not t.has("shown"): continue          # said in this very tick and not drawn yet: the rectangle is still that of the word before
+			most = maxi(most, t.get("moves", 0)); hit = hit or c.clamp(q.position, q.end).distance_to(c) < r * 0.6
 			var ch: Node3D = main.view.chars[t.id]; var over := cam.unproject_position(ch.position + Vector3(0, ch.height + 0.36 + minf(t.t, 0.5) * 0.24, 0)); var key := "%d %s" % [t.id, t.text]
 			if t.t < 0.03: gap.erase(key)
 			gap[key] = minf(gap.get(key, 1e9), c.clamp(over - q.size * 0.5, over + q.size * 0.5).distance_to(c) - r)

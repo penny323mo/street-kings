@@ -150,9 +150,11 @@ func _event(e: Dictionary) -> void:
 		"BLOCK": _shine(e.who, Kit.TEAM[run.sim.players[e.who].team], 0.45); shake = maxf(shake, 0.18 if e.get("st", "") == "pin" else 0.12); run.hold = maxi(run.hold, 4)
 		"CATCH": if e.get("st", "") == "oop": lean_in(0.7); run.hold = maxi(run.hold, 3)          # a breath before the slam
 		"STEAL": _shine(e.who, Kit.TEAM[run.sim.players[e.who].team], 0.35); shake = maxf(shake, 0.04); run.hold = maxi(run.hold, 2)
+		"NET": hoop.splash("layup")
 		"BASKET":
-			var team: int = e.team; last_by = e.who if Replay.decisive(e, run.sim) else -1; hoop.light(Kit.TEAL if team == 0 else Kit.RED)
-			if not e.has("loose"):
+			fives.basket(e); var team: int = e.team; last_by = e.who if Replay.decisive(e, run.sim) else -1; hoop.light(Kit.TEAL if team == 0 else Kit.RED)
+			if e.get("tend", false): anims[e.who].rejoice()          # it counts, but it is still in the air: the net moves when the ball comes (NET)
+			elif not e.has("loose"):
 				var v := run.sim.ball.vel; var lay: bool = e.kind == PlayerSim.Act.LAYUP; hoop.splash("layup" if lay else (("three" if Hype.is_three(e) else "swish") if e.swish else "rim"), Vector3(v.x, 0, v.z) * 0.35)
 				lean_in(0.4 if lay else 0.6); show_close("dunk" if e.kind == PlayerSim.Act.DUNK else "layup" if lay else (("three" if Hype.is_three(e) else "swish") if e.swish else "rim"), e.who); anims[e.who].rejoice()
 			else: hoop.splash("rim")
@@ -163,6 +165,7 @@ func _event(e: Dictionary) -> void:
 		"SHOT": chars[e.who].expression(1)
 
 ## Who does something great is lit in the colour of his side for a moment, who runs his signature move as long as it lasts (CR-140).
+var fives := Fives.new()                     # two of the same side slap hands after their basket (CR-201)
 var lit := {}                                # player -> [colour, seconds left]
 var shines: Array[Color] = []                # what he was told last
 func _shine(id: int, c: Color, secs: float) -> void: if fx.on and id >= 0: lit[id] = [c, secs]
@@ -204,6 +207,7 @@ func _process(dt: float) -> void:
 	if sim.owner >= 0 and sim.bstate != MatchSim.B.DRIBBLE: var gone := run.pos_of(sim.owner, a) - chars[sim.owner].position; need = (anims[sim.owner].joints.beside(bp - gone) + gone - bp).limit_length(0.14)
 	tuck = tuck.lerp(need, 1.0 - exp(-dt * (90.0 if need.length() > tuck.length() else 14.0))); bp += tuck          # out at once, back slowly: the arms go with the ball
 	_who_waits(sim, bp, dt)
+	if party == null and run.hold <= 0: fives.step(sim, run, anims, a, dt)
 	if party: party.step(self, dt)
 	for i in chars.size():
 		if party and i in party.men: continue
