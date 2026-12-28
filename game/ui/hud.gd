@@ -52,7 +52,7 @@ const HELP := 1.7                           # s: a word that says what to do now
 func _tag(id: int, text: String, col: Color, dur := 0.9) -> void:
 	if tags.any(func(t: Dictionary) -> bool: return t.id == id and t.has("art") and t.t < 0.7): return          # the name of a skill is read before anything else is said of him
 	var was := tags.filter(func(t: Dictionary) -> bool: return t.id == id and t.text == text); tags = tags.filter(func(t: Dictionary) -> bool: return t.id != id)
-	tags.append({"t": 0.1 if was else 0.0, "d": dur, "id": id, "text": text, "col": col})          # said again: it stays where it is and does not jump up once more
+	tags.append({"t": 0.1 if was else 0.0, "d": dur, "id": id, "text": text, "col": col}); if was: for k: String in ["side", "moves", "from", "shown", "up"]: if was[0].has(k): tags[-1][k] = was[0][k]          # said again: it stays where it is and does not jump up once more
 
 func _on(e: Dictionary) -> void:
 	if e.has("art") and e.type != "ART": tags = tags.filter(func(t: Dictionary) -> bool: return t.get("art", "") != e.art)          # it worked: the large word takes the place of the small one (CR-126)
@@ -78,6 +78,7 @@ func _on(e: Dictionary) -> void:
 			elif Hype.is_three(e): pop(Tx.s("pop.three"), sub, Kit.TEAM[e.team], true)
 			elif e.kind == PlayerSim.Act.LAYUP: pop(Tx.s("pop.clutch") if e.get("clutch", false) else Tx.s("pop.layup"), sub, Kit.TEAM[e.team])
 			else: pop(Tx.s("pop.swish") if e.swish else Tx.s("pop.basket"), sub, Kit.TEAM[e.team])
+		"SHOT" when e.who != me and me >= 0 and s.players[e.who].team != s.players[me].team and e.c > 0.25 and Guard.fan(s.players[e.who], s.players[me]) > 0.5: _tag(me, Tx.s("tag_.smother") if e.c > 0.6 else Tx.s("tag_.contest"), Kit.GOLD if e.c > 0.6 else Kit.TEAL); tags[-1]["low"] = true          # at his feet, by the fan: over his head the shot flies
 		"SHOT": if e.who == me: timing = {"t": 0.0, "tc": e.tc, "ms": e.ms, "c": e.c, "far": run.sim.shot.get("d", 0.0) > 7.4, "weak": e.tc != 0 and e.get("rate", 99.0) < 65.0}
 		"BLOCK": pop(Tx.s("pop.art", [Tx.s("art." + e.art)]) if e.has("art") else Tx.s("pop.pin") if e.get("st", "") == "pin" else Tx.s("pop.grab") if e.get("st", "") == "grab" else Tx.s("pop.block"), _name(e.who), Kit.TEAM[s.players[e.who].team], true, 1.1); _by(e.who)
 		"PUMP": if e.who == me: _tag(me, Tx.s("tag_.fake"), Kit.TEAL)
@@ -93,7 +94,9 @@ func _on(e: Dictionary) -> void:
 		"MATCH_POINT": pop(Tx.s("pop.point"), Tx.s("pop.point_both") if e.both else Tx.s("pop.point_d", [names[e.team]]), Kit.TEAM[e.team] if not e.both else Kit.ORANGE, true, 2.2)
 		"ANKLES": pop(Tx.s("pop.ankles"), _name(e.who), Kit.TEAM[s.players[e.who].team], true, 1.1); _by(e.who)
 		"AND_ONE": pop(Tx.s("pop.and_one"), Tx.s("plus", [1]), best(s.players[e.who].team), true)
-		"FOUL": pop(Tx.s("pop.foul"), Tx.s("pop.foul_n", [_name(e.who), e.count]), Kit.MIST)
+		"FOUL": pop(Tx.s("pop.foul"), Tx.s("pop.foul_n", [_name(e.who), e.count]), Kit.RED if s.players[e.who].team == 0 else Kit.TEAL); _by(e.who)
+		"CHARGE": pop(Tx.s("pop.charge"), Tx.s("pop.charge_d", [_name(e.on)]), Kit.RED if s.players[e.who].team == 0 else Kit.TEAL, true); _by(e.who)
+		"STOPPED": _tag(e.who, Tx.s("tag_.stopped"), best(s.players[e.who].team))
 		"BONUS": pop(Tx.s("pop.bonus"), Tx.s("pop.bonus_d", [s.foul_limit]), Kit.GOLD)
 		"VIOLATION": pop(Tx.s("pop.clear") if e.get("why", "") == "CLEAR" else Tx.s("pop.violation"), Tx.s("pop.violation_d"), Kit.RED)
 		"OUT": pop(Tx.s("pop.out"), "", Kit.MIST, false, 0.9)
@@ -363,7 +366,9 @@ func _aside(t: Dictionary, over: Vector2, ch: Node3D, cam: Camera3D, sz: Vector2
 	var left: Vector2 = t.get("from", Vector2.ZERO); var dt := get_process_delta_time(); t["from"] = left.move_toward(Vector2.ZERO, clampf(left.length() * (1.0 - exp(-dt * 16.0)), 60.0 * dt, 1700.0 * dt)); t["shown"] = at.call(k) + t["from"]; return t["shown"]
 func _plate(t: Dictionary, cam: Camera3D) -> void:
 	var ch: Node3D = view.chars[t.id]; var art: bool = t.has("art"); var f := int((25 if art else 19) * big_text); var h := (44.0 if art else 32.0) * big_text; var w := Kit.width(t.text, f) + 34.0 + (h if art else 0.0); var a := minf(1.0, (t.d - t.t) * 5.0); var k := minf(1.0, t.t * 10.0)
-	var at := _in(cam.unproject_position(ch.position + Vector3(0, ch.height + 0.36 + minf(t.t, 0.5) * 0.24, 0)), w, 0.5); at = _aside(t, at, ch, cam, Vector2(w, h)); var r := Rect2(at - Vector2(w, h) * 0.5, Vector2(w, h)); var c: Color = t.col
+	var at := _in(cam.unproject_position(ch.position + Vector3(0, ch.height + 0.36 + minf(t.t, 0.5) * 0.24, 0)), w, 0.5); if t.get("low", false): at = _in(cam.unproject_position(ch.position) + Vector2(0, h * 0.9), w, 0.5); t["shown"] = at
+	else: at = _aside(t, at, ch, cam, Vector2(w, h))
+	var r := Rect2(at - Vector2(w, h) * 0.5, Vector2(w, h)); var c: Color = t.col
 	var low := r.position.y
 	for i in said.size(): for q in said: if r.intersects(q): r.position.y = q.position.y - h - 4.0
 	t["up"] = maxf(low - r.position.y, t.get("up", 0.0) * exp(-get_process_delta_time() * 14.0)); r.position.y = low - t.up          # the one below is gone: it sinks, it does not drop

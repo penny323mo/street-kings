@@ -59,7 +59,8 @@ var man: PlayerSim                         # the opponent the controlled player 
 var on_ball := false                       # that man has the ball
 var sliding := false                       # the body follows him by itself at this moment
 var seen: Array = []                       # his last positions and speeds, oldest first
-const SEE := 14                            # ticks from what he does to what the slide answers: no better than a good pair of eyes
+const NEAR_MAN := 3.2; const HELP_ := 0.6
+const SEE := 11                            # ticks from what he does to what the slide answers: no better than a good pair of eyes
 var latch := 0
 var pick := false                          # a team-mate is setting a screen for me: the call button says ROLL, a second one POP
 var call_was := false
@@ -126,6 +127,7 @@ func fill(it: Intent) -> void:
 	_watch()
 	sliding = it.guard and m.length() < 0.15 and man != null
 	if sliding: m = _slide()
+	elif it.guard and man != null and me != null and not it.sprint and me.pos.distance_to(man.pos) < NEAR_MAN: m = m.lerp(_slide(), HELP_ * (0.5 + 0.5 * m.normalized().dot(_slide().normalized())))          # with him the slide helps, against him the thumb decides (CR-222)
 	it.move = m.limit_length(1.0)
 	if skill_q: it.skill = skill_q; skill_q = 0
 	_keep(it)

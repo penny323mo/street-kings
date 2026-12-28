@@ -279,6 +279,11 @@ func foul(by: PlayerSim, on: PlayerSim, _shooting := false) -> void:
 		call_point()
 	dead("FOUL")
 
+## The attack ran a man over (CR-224): it counts as a team foul and the ball goes over. No bonus for it, as in the book.
+func charge(by: PlayerSim, on: PlayerSim) -> void:
+	fouls[by.team] += 1; stats[by.id].tov += 1; Hype.lost(self, by.team); shot = {}
+	emit("CHARGE", by.id, {"on": on.id, "count": fouls[by.team]}); next_offense = on.team; dead("CHARGE")
+
 ## Play has stopped: the nearest man goes for the ball, takes it out of the air or off the floor and throws it out to whoever starts the next attack. It never flies there by itself (CR-038).
 var picker := -1
 var tossed := false
@@ -420,7 +425,7 @@ func _dead() -> void:
 		if p.id == picker and phase == Phase.DEAD and not tossed: _fetch_walk(p); continue
 		if friends.size() == 2 and p.id in friends: _to_friend(p); continue
 		var want := Vector2.ZERO
-		if phase == Phase.DEAD and phase_t > 6: want = _walk_to(p, check_spot(p), p.vmax)
+		if phase == Phase.DEAD and (phase_t > 6 or phase_t > 1 and p == handler(next_offense)): want = _walk_to(p, check_spot(p), p.vmax)
 		_await(p, handler(next_offense), want, Court.yaw(want) if want.length() > 0.5 else p.face, 8.0)
 	_separate()
 	if owner < 0 and not tossed: _loose_physics()
@@ -446,7 +451,7 @@ func _walk_to(p: PlayerSim, to: Vector2, speed: float) -> Vector2:
 	for o in players:                      # round whoever stands in the way, not into him
 		var r := o.pos - p.pos; var along := r.dot(u); var side := u.x * r.y - u.y * r.x
 		if o != p and along > 0.0 and along < minf(1.6, l) and absf(side) < 0.8: u = (u + Vector2(u.y, -u.x) * (1.0 if side >= 0.0 else -1.0) * 0.9 * (1.0 - along / 2.2)).normalized(); break
-	return u * minf(speed, l * 3.5)
+	return u * minf(speed, l * (4.4 if p == handler(next_offense if phase == Phase.DEAD else offense) else 3.5))          # the man everybody waits for brakes late
 
 func _begin_check() -> void:
 	phase = Phase.CHECK; phase_t = 0
@@ -530,6 +535,8 @@ func _separate() -> void:
 					if it == 0: shoved[a.id] = maxf(shoved.get(a.id, PUSH), pa); shoved[b.id] = maxf(shoved.get(b.id, PUSH), pb)
 					if it == 0 and rel > 2.0:
 						emit("BUMP", a.id, {"with": b.id, "v": rel})
+						if a.team != b.team: if owner == a.id: Guard.stop(self, a, b, rel)
+						if a.team != b.team: if owner == b.id: Guard.stop(self, b, a, rel)
 						a.balance = maxf(0.0, a.balance - rel * 0.05); b.balance = maxf(0.0, b.balance - rel * 0.05)
 						if a.screening and b.team != a.team: b.slow = maxi(b.slow, 10)
 						elif b.screening and a.team != b.team: a.slow = maxi(a.slow, 10)

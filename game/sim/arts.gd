@@ -180,6 +180,7 @@ static func arm(o: PlayerSim) -> float: return {"chase": 2.8, "roof": 1.35}.get(
 ## The body of somebody he goes through: aside and a step late.
 static func shove(m: MatchSim, p: PlayerSim, much: float) -> void:
 	var o := Finish._wall(m, p); if o == null or o.air or o.pos.distance_to(p.pos) > 1.9: return
+	if o.pos.distance_to(p.pos) < 1.0 and Guard.charged(m, p, o): Guard.charge(m, p, o); return
 	var k := clampf((p.data.strength - o.data.strength + 55) / 80.0, 0.15, 1.0) * much; o.vel += (o.pos - p.pos).normalized() * 2.6 * k; o.slow = maxi(o.slow, int(16.0 * k)); o.balance = maxf(0.0, o.balance - 0.35 * k); m.emit("SHOVE", p.id, {"on": o.id, "k": k})
 ## He gets in front of the men beside him before he goes up for the ball.
 static func hold_off(m: MatchSim, p: PlayerSim) -> void:

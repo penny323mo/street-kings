@@ -53,6 +53,8 @@ var hands_up := false              # contest stance
 var stance := false
 var screening := false
 var screen_set := 0
+var set_t := 0                      # ticks he has been standing in his stance (Guard)
+var stopped := -999                # tick he last stopped a drive
 var calling := 0                   # ticks left of a visible call for the ball
 var called := 0                    # the tick this call began: pressing again goes on with the same one (CR-146)
 var refuses := 0                   # ticks left of shaking his head: "there is a man in the way" (CR-146)
@@ -134,6 +136,9 @@ const ARM_ROUND := 1.9                      # rad from the way he faces
 const ARM_RATE := 9.0                       # rad/s
 var arm := 0.0
 func swing(look: float) -> void: arm = move_toward(arm, clampf(wrapf(look - face, -PI, PI), -ARM_ROUND, ARM_ROUND), ARM_RATE * Court.TICK) if air else 0.0
+## How far the ball is from the hand or the forearm of a man who reaches up (CR-222). A ball that comes in under the hand hits the arm; until then it went through it.
+const FOREARM := 0.34                       # m, from the middle of the hand down
+func off_arm(at: Vector3) -> float: var h := hand_up(); var s := pos.lerp(Vector2(h.x, h.z), 0.45); return at.distance_to(Geometry3D.get_closest_point_to_segment(at, h, h + (Vector3(s.x, y + shoulder(), s.y) - h).normalized() * FOREARM))
 func hand_up() -> Vector3: var d := Court.dir(face + (arm if air else 0.0)); return Vector3(pos.x + d.x * 0.28, y + reach, pos.y + d.y * 0.28)
 
 func top_speed(has_ball: bool) -> float:

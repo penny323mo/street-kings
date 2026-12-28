@@ -128,6 +128,12 @@ func swish_fx(three: bool, side := Color.WHITE) -> void:                        
 		quiet(NIGHT, 0.62, 0.45); beam(HOME, Color(lit(Kit.GOLD), 1.0), 2.0, 8.0, 0.90); halo(RIM, lit(Kit.GOLD), 2.3, 0.42); bolts(RIM, 5, 2.0, lit(Kit.GOLD), 0.34); ring(RIM, lit(Kit.GOLD), 1.9); rays(RIM + Vector3(0, -0.1, 0), 22, 0.6, 0.55, 9.0, 0.045, [lit(Kit.GOLD), Color.WHITE, side], 0.40); confetti(RIM, 44); paint(Vector3(0, 0, 1.9), side, 2.7, true, 2.4)
 		for i in 10: var a := TAU * i / 10.0; fire(RIM + Vector3(cos(a) * 0.34, 0.10, sin(a) * 0.34), lit(Kit.ORANGE), 0.52, 0.60, Vector3(cos(a) * 0.5, 1.5, sin(a) * 0.5), 0.0, 0.06 * (i % 5))
 func rim_fx(side := Color.WHITE) -> void: burst(RIM, lit(Kit.ORANGE), 14, 3.4, 0.07, 0.5, 0.45); ring(RIM, lit(Kit.ORANGE), 0.9); halo(RIM, Color.WHITE, 1.0, 0.28); beam(HOME, Color(side.lerp(Color.WHITE, 0.25), 0.80), 1.05, 5.4, 0.50); ring(HOME + Vector3(0, 0.03, 0), side, 2.1)
+## Play is stopped here: a cross on the floor, two rings that run out from it, a light over it.
+func whistle(at: Vector3, c: Color) -> void:
+	if not on: return
+	for k in 2: pop.add(Pop.K.SHOCK, Vector3(at.x, 0.03, at.z), 0.12, 1.5 + 1.1 * k, 0.45 + 0.20 * k, Color(c if k == 0 else Color.WHITE, 0.9), Vector3.ZERO, 0.0, true)
+	for t: float in [PI * 0.25, -PI * 0.25]: var d := Vector3(cos(t), 0, sin(t)); line(Vector3(at.x, 0.05, at.z), d * 1.15, Vector3.ZERO, 0.12, c, 0.85)
+	floor_light(at, Color(c, 0.85), 2.4, 0.8); beam(at, Color(c, 0.7), 0.5, 3.2, 0.45); quiet(NIGHT, 0.45, 0.30, 0.45)
 func layup_fx(fancy: bool, side: Color) -> void:                          # soft: ribbons that turn round the ring with the ball and fall with it
 	var c := lit(Kit.GOLD) if fancy else side
 	for i in 30 if fancy else 20:
@@ -227,6 +233,12 @@ func event(e: Dictionary, sim: MatchSim) -> void:
 			elif e.swish: swish_fx(Hype.is_three(e), team)
 			else: rim_fx(team); if Hype.is_three(e): confetti(RIM, 40); paint(Vector3(0, 0, 1.9), team, 2.3, true)
 			if who and Hype.is_three(e) and not e.has("contest") and not e.has("loose"): king(who)
+		"FOUL", "CHARGE":                                    # the whistle: where it happened is stamped on the floor, in the colour of whoever gains by it (CR-224)
+			var o: PlayerSim = sim.players[e.on]; var q := Vector3((who.pos.x + o.pos.x) * 0.5, 0.03, (who.pos.y + o.pos.y) * 0.5); var c := Kit.RED if who.team == 0 else Kit.TEAL; whistle(q, c); bang(q + Vector3(0, 1.15, 0), 1.0, Color.WHITE, 0.30); rays(q + Vector3(0, 1.15, 0), 20, 0.5, 0.6, 7.5, 0.045, [c, Color.WHITE], 0.32)
+			if e.type == "CHARGE": slash(q + Vector3(0, 1.1, 0), 1.3, c, false, 0.36); bolts(q + Vector3(0, 1.1, 0), 5, 1.5, c, 0.30); dust(Vector3(o.pos.x, 0, o.pos.y), 9, 2.6, 0.30)
+		"VIOLATION", "OUT": whistle(Vector3(b.x, 0.03, b.z), Kit.RED if sim.offense == 0 else Kit.TEAL)
+		"GOALTEND": whistle(HOME, team); halo(b, Kit.RED, 1.3, 0.34); bang(b, 0.8, Color.WHITE, 0.28)
+		"STOPPED": var o: PlayerSim = sim.players[e.on]; var q := Vector3((who.pos.x + o.pos.x) * 0.5, 1.0, (who.pos.y + o.pos.y) * 0.5); bang(q, 0.62, team, 0.28); halo(q, Color.WHITE, 0.95, 0.24); slash(Vector3(at.x, 0.04, at.z), 1.1, team, true, 0.34); dust(at, 7, 2.2, 0.24)
 		"BUMP", "SHOVE":
 			var o: PlayerSim = sim.players[e.with if e.has("with") else e.on]; var v: float = e.get("v", 3.0); var m := Vector3((who.pos.x + o.pos.x) * 0.5, 1.10 + (who.y + o.y) * 0.5, (who.pos.y + o.pos.y) * 0.5); if v > 2.6: bang(m, clampf(0.12 + 0.05 * v, 0.2, 0.46), Color(1.0, 0.95, 0.84, 0.92), 0.22); burst(m, Kit.MIST, 5, 2.2, 0.05)
 			dust(Vector3(o.pos.x, 0, o.pos.y), 3, 1.4, 0.15)

@@ -95,6 +95,19 @@ static func blob(r: float, a := 0.42) -> MeshInstance3D:
 	var g := GradientTexture2D.new(); g.width = 64; g.height = 64; g.fill = GradientTexture2D.FILL_RADIAL; g.fill_from = Vector2(0.5, 0.5); g.fill_to = Vector2(1.0, 0.5); var gr := Gradient.new(); gr.set_color(0, Color(0.05, 0.04, 0.10, a)); gr.set_color(1, Color(0.05, 0.04, 0.10, 0)); g.gradient = gr
 	m.albedo_texture = g; var i := MeshInstance3D.new(); i.mesh = q; i.material_override = m; i.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; return i
 
+## The way to the ring in front of the man with the ball (CR-222). In defence: where to stand; it fills when the player stands in it. With the ball: it fills in red while somebody stands in his way.
+var fan_a := 0.0; var fan_s := 0.0; var fan_of := -1
+func _fan(sim: MatchSim, dt: float) -> void:
+	var me := run.human; var show := me >= 0 and sim.phase == MatchSim.Phase.LIVE and sim.owner >= 0 and sim.cleared and not sim.practice and racks == null and party == null and cine.is_empty() and orbit < 0.0
+	if show:
+		var h := sim.players[sim.owner]; var mine := h.team == sim.players[me].team; show = not h.air and h.pos.length() > 1.4 and h.pos.length() < 9.0 and (h.id == me if mine else sim.matchup(sim.players[me]) == h or sim.players[me].pos.distance_to(h.pos) < 3.0)
+		if show:
+			if fan_of != h.id: fan_of = h.id; fan_a = 0.0; fan_s = 0.0
+			fan_s = lerpf(fan_s, Guard.best(sim, h) if mine else Guard.fan(h, sim.players[me]) if Guard.fit(sim.players[me]) else 0.0, 1.0 - exp(-dt * 14.0))
+	fan_a = move_toward(fan_a, 1.0 if show else 0.0, dt * 6.0); if fan_a <= 0.0 or fan_of < 0: return
+	var q := sim.players[fan_of]; var own := q.team == sim.players[me].team; var at := chars[fan_of].position; var to := Court.HOOP - Vector2(at.x, at.z)
+	var now_: bool = not own and fan_s > 0.5 and q.act in [PlayerSim.Act.SHOT, PlayerSim.Act.PUMP, PlayerSim.Act.LAYUP]          # he brings the ball up: gold says that a jump would meet it, and a fake looks the same
+	marks.put(FbMarks.K.FAN, at, Guard.FAR, Color(Kit.RED if own else Kit.GOLD if now_ else FbMarks.TEAM_COL[0], fan_a * (fan_s if own else 1.0)), atan2(to.x, to.y), Guard.HALF, fan_s)
 ## Who has a ring under him: the team-mates of the human player, while the match is seen from its own camera (CR-076).
 func ringed() -> Array[int]:
 	var r: Array[int] = []
@@ -149,6 +162,8 @@ func _event(e: Dictionary) -> void:
 		"ANKLES": _shine(e.who, Fx.tint(Kit.GOLD, run.sim.players[e.who].team == 0), 0.8); shake = maxf(shake, 0.05)
 		"BLOCK": _shine(e.who, Kit.TEAM[run.sim.players[e.who].team], 0.45); shake = maxf(shake, 0.18 if e.get("st", "") == "pin" else 0.12); run.hold = maxi(run.hold, 4)
 		"CATCH": if e.get("st", "") == "oop": lean_in(0.7); run.hold = maxi(run.hold, 3)          # a breath before the slam
+		"FOUL", "CHARGE": _shine(e.who, Kit.RED, 0.8); shake = maxf(shake, 0.10); run.hold = maxi(run.hold, 5); chars[e.who].expression(2)
+		"STOPPED": _shine(e.who, Kit.TEAM[run.sim.players[e.who].team], 0.35); shake = maxf(shake, 0.06); run.hold = maxi(run.hold, 2)
 		"STEAL": _shine(e.who, Kit.TEAM[run.sim.players[e.who].team], 0.35); shake = maxf(shake, 0.04); run.hold = maxi(run.hold, 2)
 		"NET": hoop.splash("layup")
 		"BASKET":
@@ -222,6 +237,7 @@ func _process(dt: float) -> void:
 	if party == null: Animator.make_room(anims, sim.players, dt)
 	marks.begin()
 	for i in ringed(): marks.put(FbMarks.K.TEAM, chars[i].position, 0.48, Color(FbMarks.TEAM_COL[0], 0.85 * rings[i].scale.x), 0.0, 0.0, FbMarks.EDGE[0])
+	_fan(sim, dt)
 	marks.end()
 	ball.position = bp
 	if party == null: ball_through.visible = warming > 0 or racks != null or _behind(bp)          # while the picture is still covered everything is drawn once

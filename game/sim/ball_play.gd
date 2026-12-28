@@ -211,6 +211,7 @@ static func knock_loose(m: MatchSim, by: PlayerSim, v: Vector3, lock := 24) -> v
 	m.shot = {}; m.passing = {}
 	set_free(m, B.LOOSE, v)
 
+const PRESS := 0.18
 static func contest(m: MatchSim, p: PlayerSim) -> float:
 	var hd := (Court.HOOP - p.pos).normalized()
 	var best := 0.0; var second := 0.0
@@ -222,6 +223,7 @@ static func contest(m: MatchSim, p: PlayerSim) -> float:
 		var up: bool = o.hands_up or o.act == Act.BLOCK and o.air
 		var gap: float = (o.y + o.reach) * (1.0 if up else 0.80) - rel_h
 		var c := pow(clampf(1.0 - (l - 0.62) / 1.6, 0.0, 1.0), 1.15) * front * clampf(0.88 + gap * 0.38, 0.2, 1.2) * lerpf(0.82, 1.24, (o.data.defense - 40) / 55.0)
+		c *= 1.0 + PRESS * Guard.fan(p, o)          # right in his way (CR-222)
 		if p.act in [Act.LAYUP, Act.DUNK]: c *= lerpf(1.12, 0.72, clampf((p.mass - o.mass + 20.0) / 60.0, 0.0, 1.0))          # at the rim a big body holds a small defender off
 		if c > best: second = best; best = c
 		else: second = maxf(second, c)
@@ -243,7 +245,7 @@ static func release_shot(m: MatchSim, p: PlayerSim, ms: float) -> void:
 	var target := Vector3(0, Court.HOOP_Y, 0)
 	var v: Vector3; var sg: float
 	if kind == Act.LAYUP:
-		sg = 0.054 * feel[0] * Shooting.skill((p.data.layup + p.data.rebound) * 0.5 if p.info.has("put") else p.data.layup) * [0.85, 1.0, 1.35][tc] * (1.0 + lerpf(4.4, 2.8, clampf((p.data.control - 60) / 25.0, 0.0, 1.0)) * c) * (1.0 + 0.35 * p.tired()) * (1.0 + 0.12 * maxf(0.0, d - 1.2)) * (1.12 if p.info.has("ct") else 1.0) * steady(p.fed(m.tick), c) * Arts.aim(p, 2)
+		sg = 0.054 * feel[0] * Shooting.skill((p.data.layup + p.data.rebound) * 0.5 if p.info.has("put") else p.data.layup) * [0.85, 1.0, 1.35][tc] * (1.0 + lerpf(6.0, 4.0, clampf((p.data.control - 60) / 25.0, 0.0, 1.0)) * c) * (1.0 + 0.35 * p.tired()) * (1.0 + 0.12 * maxf(0.0, d - 1.2)) * (1.12 if p.info.has("ct") else 1.0) * steady(p.fed(m.tick), c) * Arts.aim(p, 2)
 		target = Shooting.apply_error(from, target, sg * Shooting.trunc_gauss(m.rng), sg * 0.8 * Shooting.trunc_gauss(m.rng))
 		var st: String = "put" if p.act == Act.DUNK or p.info.has("put") else p.info.get("st", "overhand"); v = Vector3.ZERO
 		if st in GLASS and Court.flat(from).length() < 1.5 and absf(from.x) > 0.40 * Court.flat(from).length() and from.z > 0.10: v = Shooting.bank(from, target)
@@ -410,6 +412,7 @@ static func protected(p: Vector3, v: Vector3) -> bool:
 		if Vector2(p.x + v.x * t, p.z + v.z * t).length() < Court.RIM_INNER: return true
 	return p.y > Court.HOOP_Y and Vector2(p.x, p.z).length() < Court.RIM_INNER + Court.R
 
+const REACH := 0.28          # a hand that comes from the front meets more of the ball
 static func _blocks(m: MatchSim, at: Vector3, v: Vector3) -> bool:
 	if m.shot.kind == Act.DUNK: return false
 	var bad := protected(at, v)
@@ -418,9 +421,8 @@ static func _blocks(m: MatchSim, at: Vector3, v: Vector3) -> bool:
 	var best: PlayerSim = null; var near := 1.0             # share of the reach of the hand; the closest hand gets it
 	for o in m.opp_team(m.players[m.shot.by].team):
 		if not (o.act == Act.BLOCK and o.air or o.hands_up): continue
-		var h := o.hand_up()
-		var rr: float = (0.135 + 0.07 * (o.data.block - 40) / 50.0 if o.act == Act.BLOCK else 0.12) * m.players[m.shot.by].slip * _beaten(m, o, m.shot.get("ctk", -1)) * Arts.arm(o)
-		var d := h.distance_to(at) / rr
+		var rr: float = (0.135 + 0.07 * (o.data.block - 40) / 50.0 if o.act == Act.BLOCK else 0.12) * m.players[m.shot.by].slip * _beaten(m, o, m.shot.get("ctk", -1)) * Arts.arm(o) * (1.0 + REACH * Guard.fan(m.players[m.shot.by], o))
+		var d := o.off_arm(at) / rr
 		if d < near: near = d; best = o
 	if best == null: return false
 	if bad:
@@ -453,8 +455,8 @@ static func _beaten(m: MatchSim, o: PlayerSim, ctk: int) -> float: return 0.42 i
 static func strip_check(m: MatchSim, p: PlayerSim) -> bool:
 	for o in m.opp_team(p.team):
 		if o.act != Act.BLOCK or not o.air or Ult.unstoppable(p) or p.info.has("ct") and p.t < p.info.ct + 9: continue
-		var rr: float = (0.115 + 0.07 * (o.data.block - 40) / 50.0) * p.slip * _beaten(m, o, p.info.get("ctk", -1)) * Arts.arm(o) * (0.75 if Arts.doing(p, "power") else 1.0)
-		if o.hand_up().distance_to(m.ball.pos) < rr:
+		var rr: float = (0.115 + 0.07 * (o.data.block - 40) / 50.0) * p.slip * _beaten(m, o, p.info.get("ctk", -1)) * Arts.arm(o) * (1.0 + REACH * Guard.fan(p, o)) * (0.75 if Arts.doing(p, "power") else 1.0)
+		if o.off_arm(m.ball.pos) < rr:
 			if p.act == Act.DUNK and m.rng.randf() < (0.40 if Arts.doing(p, "poster") else 0.30) + 0.006 * (p.data.strength + p.data.dunk - o.data.block - o.data.strength * 0.5): continue
 			m.fumble_lock[p.id] = m.tick + 30; p.info["lost"] = true
 			m.stats[p.id].fga += 1

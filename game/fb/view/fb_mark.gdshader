@@ -16,6 +16,10 @@ void fragment() {
 		float ring = band(r, 0.70, 0.055, f); vec2 z = vec2(abs(q.x), q.y - 0.80); float w = fwidth(q.y) + 1e-4; float tip = smoothstep(w, -w, max(z.x * 0.75 + z.y - 0.19, -z.y + z.x * 0.25)); a = max(ring, tip); c = mix(c, vec3(1.0), 0.35 * tip); }
 	else if (kind < 3.5) { float d = abs(fract((g + t) / TAU * 8.0) - 0.5) * 2.0; a = band(r, 0.86, 0.07, f) * smoothstep(0.30, 0.42, d); }
 	else if (kind < 4.5) { float z = band(r, 0.25 + 0.65 * s, 0.05, f); float cr = max(smoothstep(0.045 + f, 0.045, abs(q.x)), smoothstep(0.045 + f, 0.045, abs(q.y))) * smoothstep(0.22, 0.18, r); a = max(z, cr); }
+	else if (kind > 6.5) {                                    // the way to the ring, t rad to either side; s: how well somebody stands in it
+		float w = fwidth(r) + 1e-4; float an = abs(atan(q.x, q.y)); float side_ = (t - an) * r; float in_ = smoothstep(-w, w, side_) * smoothstep(1.0, 1.0 - w * 2.0, r) * smoothstep(0.20, 0.26, r);
+		float edge = max(smoothstep(0.030 + w, 0.030, abs(side_)), smoothstep(0.035 + w, 0.035, abs(r - 0.965))); float bars = 0.75 + 0.25 * step(0.5, fract(r * 5.0));
+		a = in_ * max(edge * mix(0.80, 1.0, s), mix(0.16, 0.62, s) * bars * smoothstep(0.1, 0.9, r)); c = mix(c, vec3(1.0), mix(0.45, 0.65, s) * edge * in_); }
 	else if (kind > 5.5) { float w = fwidth(q.y) + fwidth(q.x) + 1e-4; float head = max(abs(q.x) * 1.5 + q.y - 0.95, 0.30 - q.y), shaft = max(abs(q.x) - 0.09, max(q.y - 0.32, -0.90 - q.y)); float d = min(head, shaft); a = smoothstep(w, -w, d) * smoothstep(-0.95, 0.1, q.y); c = mix(c, vec3(1.0), 0.45 * step(0.25, q.y)); }          // lies on the floor and points along +y of the quad
 	else { float w = fwidth(q.y) + 1e-4; float d = max(abs(q.x) * 0.80 + q.y - 0.62, -q.y - 0.45 + abs(q.x) * 0.22); a = smoothstep(w, -w, d); c = mix(vec3(0.06, 0.06, 0.12), c, smoothstep(-0.10 + w, -0.10 - w, d)); }
 	a *= col.a; if (a < 0.004) discard;
