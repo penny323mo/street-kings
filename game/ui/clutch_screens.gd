@@ -9,7 +9,7 @@ func _s_clutch() -> void:
 	var L: Dictionary = SaveGame.data.last; var a := area(); head(Tx.s("menu.clutch")); var x := a.position.x + 390; var y := a.position.y + 78; var w := a.end.x - x; var sw := minf(w / 3.0, 230.0)          # the whole width of the page (CR-177)
 	char_view = CharView.new(Vector2(360, 560)); add(char_view, Vector2(a.position.x + 6, size.y - 580)); char_view.size = Vector2(360, 560); char_view.show_char(L.me)
 	lab("★ %d/%d" % [Clutch.total(), Clutch.SITS.size() * 3], a.position + Vector2(60.0 + Kit.width(Tx.s("menu.clutch"), 40, Kit.bold), 12), 26, Kit.GOLD, Kit.bold)
-	crew(L.me, Vector2(x, y), row_w(x, w), 52.0, func(id: String) -> void: L.me = id; go("clutch"))
+	who_row(L.me, Vector2(x, y), row_w(x, w), 52.0, func(id: String) -> void: L.me = id; go("clutch"))
 	y += 68
 	for i in Clutch.SITS.size():
 		var d: Dictionary = Clutch.SITS[i]; var b := MomentTile.of(Tx.s("clu." + d.id), "", Clutch.stars(d.id), func() -> void: main.sound.play("ui_ok", 0.6); clu = d.id; clu_step = -1; go("clutch")); b.home = d.start.score[0]; b.away = d.start.score[1]; b.time = _time(d); b.first = int(d.start.first); b.on = d.id == clu; _tile(b, Vector2(x + (i % 2) * w / 2.0, y + (i / 2) * 76), Vector2(w / 2.0 - 8, 70))

@@ -29,7 +29,7 @@ func _small() -> Array: return super() if sport() != "football" else [["man", Fb
 func _setup() -> Array: return super() if sport() != "football" else [FbText.s("hub.quick"), Tx.s("versus", [3]) + Tx.s("gap") + FbStage.title(_pitch(), "en" if Tx.en() else "zh") + Tx.s("gap") + Tx.s("level." + str(SaveGame.data.settings.level)), go.bind("fb_setup"), kick_off, FbText.s("alpha")]
 func _who_view(id: String, w := 360.0) -> void: var a := area(); char_view = CharView.new(Vector2(w, 560)); char_view.football = true; add(char_view, Vector2(a.position.x + 6, size.y - 580)); char_view.size = Vector2(w, 560); char_view.show_char(id)
 ## Everybody one can play as, side by side. Returns the height used.
-func _choose(me: String, at: Vector2, w: float, cb: Callable) -> float: crew(me, at, w, 52.0, cb); return 60.0
+func _choose(me: String, at: Vector2, w: float, cb: Callable) -> float: who_row(me, at, w, 52.0, cb); return 60.0
 # ---- the district league ----
 func _s_fb_league() -> void:
 	sure = false; var se: Dictionary = FbCareer.d().season

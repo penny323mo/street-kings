@@ -182,7 +182,7 @@ func motor(want: Vector2, look: float, turn := 14.0, brake := 11.2) -> void:
 		if boost > 0: boost -= 1
 		if ready > 0: ready -= 1
 		if settle > 0: settle -= 1
-		var a := (brake * cut if braking else acc) * (READY_PUSH if ready > 0 else 1.35 if boost > 0 else 1.0) * (0.35 if slow > 0 else 1.0) * (1.0 - 0.15 * tired()) * ({"phantom": 1.45, "shadow": 1.45, "glide": 1.35}.get(data.get("ult", ""), 1.0) if ult > 0 else 1.0) * (1.20 if rush > 0 else 1.0)
+		var a: float = (brake * cut if braking else acc) * (READY_PUSH if ready > 0 else 1.35 if boost > 0 else 1.0) * (0.35 if slow > 0 else 1.0) * (1.0 - 0.15 * tired()) * ({"phantom": 1.45, "shadow": 1.45, "glide": 1.35}.get(data.get("ult", ""), 1.0) if ult > 0 else 1.0) * (1.20 if rush > 0 else 1.0)
 		if not braking and acc < 12.0:                      # a man who cuts has to stop what he was doing first: no fresh start for him (open looks, CR-023)
 			var on := dv.normalized(); var along := maxf(vel.dot(on), 0.0); var other := clampf((vel - on * along).length() / 2.0, 0.0, 1.0)
 			a *= (1.0 if ready > 0 else lerpf(lerpf(PUSH_0, 1.0, other), PUSH_1, clampf(along / vmax, 0.0, 1.0))) * (0.6 if settle > 0 else 1.0)
