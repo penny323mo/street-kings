@@ -47,6 +47,7 @@ var roles := [{}, {}]                        # per team: id -> role: ball, press
 var side := -1                               # who has the ball: 0, 1 or -1 (nobody)
 var side_at := 0
 var only_passes := false                     # keep-ball in training: nobody shoots (CR-062)
+var within := INF                            # m: nobody shoots from further away; the defending exercise (CR-216)
 var free_at: Array[int] = []                 # id -> the last tick at which an opponent stood near him
 var times := {}                              # id -> ticks he needs to get to the ball
 

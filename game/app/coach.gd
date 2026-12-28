@@ -23,7 +23,7 @@ func ask() -> Dictionary:
 	if t.mode in ["mate", "loose"]: return {"on": ["pass"] if t.label("pass") != "" and t.mode == "mate" else [], "how": "tap"}
 	if t.mode != "ball": return {"on": []}
 	match id:
-		"shot": return {"on": ["shoot"], "how": "hold"}
+		"shot": return {"on": ["shoot"], "how": "hold", "sec": Moves.ideal(p) / 60.0}
 		"move2": return {"on": ["skill"], "how": "tap"}
 		"layup", "dunk":
 			if t.finish == id: return {"on": ["shoot", "stick"], "how": "tap", "to": -p.pos.normalized()}          # the stick stays lit: who lets go of it now stops, and there is no dunk

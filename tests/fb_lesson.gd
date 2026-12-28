@@ -1,0 +1,53 @@
+extends SceneTree
+## CR-216: what a beginner is shown in the football exercises, and a shot without the stick.
+##   F1 somebody who does only what the ring and the thumb of gold show learns everything an exercise teaches   F2 whoever has a star there is shown nothing, nor is anybody in a match
+##   F3 SHOOT without the stick goes at the goal, from every spot, with every character   F4 a stick that points elsewhere is obeyed   F5 what the exercise asks for hides nobody on the pitch
+var fails := 0; var done := 0; var main: Main
+func ok(c: bool, m: String, d := "") -> void: done += 1; if not c: fails += 1; print("FAIL %s  %s" % [m, d])
+func _initialize() -> void: _go.call_deferred()
+func frames(n := 3) -> void: for i in n: await process_frame
+func touch(i: int, at: Vector2, down: bool) -> void: var e := InputEventScreenTouch.new(); e.index = i; e.position = at; e.pressed = down; main.fb.touch._input(e)
+func drag(i: int, at: Vector2) -> void: var e := InputEventScreenDrag.new(); e.index = i; e.position = at; main.fb.touch._input(e)
+func _go() -> void:
+	_still(); Engine.max_fps = 0; SaveGame.path = "user://test_fb_lesson.json"; SaveGame.data = SaveGame.DEFAULTS.duplicate(true); Versus.off = true; main = Main.new(); root.add_child(main); await frames(); root.size = Vector2i(1558, 720); Kit.side = 54.0; await frames()
+	SaveGame.data = SaveGame.DEFAULTS.duplicate(true)
+	for id: String in ["finish", "attack", "defend", "keep"]: for k in 3: await _learn(id, 5 + k)
+	FbCareer.d().drill["keep"] = 1; await _open(FbDrill.cfg("keep", "lok", "tapseac").merged({"seed": 5})); await frames(60); ok(main.fb.tips == null and main.fb.touch.ask.is_empty(), "F2 with a star"); FbCareer.d().drill.erase("keep")
+	await _open({"sport": "football", "kind": "quick", "home": ["lok", "mika", "rocco"], "away": ["imani", "chiu", "bao"], "level": 1, "pitch": "tapseac", "seed": 3}); await frames(200); ok(main.fb.touch.ask.is_empty(), "F2 a match")
+	print("fb_lesson: %d checks, %d failed" % [done, fails]); quit(1 if fails else 0)
+func _open(c: Dictionary) -> void: main.start_match(c); await frames(); main.fb.touch.visible = true; main.fb.input.device = "touch"
+
+func _learn(id: String, k: int) -> void:
+	seed(k); await _open(FbDrill.cfg(id, Roster.LIST[k % 6].id, "tapseac").merged({"seed": k})); var fb := main.fb; var t := fb.touch; var n := 0; var first := -1; var stick := false; var on := ""; var age := 0; var hold := 0; var wait := 0; var bad := 0; var hidden := 0; var all: Array = FbDrill.TEACH[id]
+	while is_instance_valid(fb) and not fb.drill.over and n < 60 * 90 and not all.all(func(x: String) -> bool: return fb.tips.knows(x) and (fb.tips.now.is_empty() or fb.tips.good > 0.0)):
+		await physics_frame; n += 1; wait -= 1; var a := t.ask; var b: String = a.get("b", ""); var s := t.spots()
+		if b != "" and first < 0: first = n
+		if b != "": bad += int(t.label(b) == "")
+		if n % 15 == 0 and fb.hud.strip.size.x > 0.0:          # not one head behind the words
+			for p in fb.run.sim.players: var q: Dictionary = fb.view.screen_of(p.id, p.height); hidden += int(q.inside and fb.hud.strip.has_point(q.at))
+		if a.has("to"):
+			if not stick: touch(1, t.base(), true); stick = true
+			drag(1, t.stick_o + a.to * 8.5 * t.unit())
+		elif stick and on == "": touch(1, t.stick_o, false); stick = false
+		if on != "":
+			age += 1; if age >= hold and not (hold == 999 and b == on): touch(2, s[on][0], false); on = ""; wait = 30
+		elif b != "" and wait <= 0 and (not a.has("to") or a.how == "keep" or fb.run.sim.players[0].it.move.length() > 0.5): on = b; age = 0; hold = {"tap": 4, "hold": roundi(a.sec * 60.0), "keep": 999}[a.how]; touch(2, s[b][0], true)
+	var got := all.filter(func(x: String) -> bool: return fb.tips.knows(x) and int(fb.tips.told.get(x, 0)) >= Tips.TIMES)
+	print("%-7s first after %.1f s, %.0f s in all: %s, score %d of %s" % [id, first / 60.0, n / 60.0, str(fb.tips.told), fb.drill.score, str(fb.drill.marks)])
+	ok(first >= 0 and first < 60 * (3 if id != "attack" else 5), "F1 %s: something is shown soon" % id, str(first)); ok(got.size() == all.size(), "F1 %s: all of it is learnt" % id, str(fb.tips.told)); ok(bad == 0, "F1 %s: only buttons that are there" % id, str(bad)); ok(hidden == 0, "F5 %s" % id, "%d times" % hidden)
+	if stick: touch(1, t.stick_o, false)
+	if on != "": touch(2, t.spots()[on][0], false)
+	main.to_menu(); await frames()
+
+## The finishing exercise with one thumb alone.
+func _still() -> void:
+	for id: String in Roster.LIST.map(func(q: Dictionary) -> String: return q.id):
+		var n := shots(id, func(_p: FbPlayer) -> Vector2: return Vector2.ZERO, 14); ok(n >= 6, "F3 %s" % id, "%d of 8 go in" % n)
+	var away := shots("lok", func(p: FbPlayer) -> Vector2: return (Vector2(p.pos.x, FbPitch.HALF_W) - p.pos).normalized(), 14); ok(away == 0, "F4", "%d of 8 go in" % away)
+func shots(id: String, stick: Callable, hold: int) -> int:
+	var c := FbDrill.cfg("finish", id, "areia"); var r := FbRunner.new(); r.start(c.home.map(Roster.by_id), [], [2], 77, {"free": true, "target": 0, "time": 0.0, "human": 0}); var d := FbDrill.new(); d.begin(r, "finish", 77); var n := 0; var st := {"t": 0}
+	r.human_input = func(it: FbIntent) -> void:
+		it.clear(); if r.sim.owner != 0: st.t = 0; return
+		st.t += 1; it.move = stick.call(r.sim.players[0]); it.shoot = st.t > 30 and st.t < 30 + hold
+	while not d.over and n < 60 * 90: r.tick(); n += 1
+	r.before_tick = Callable(); r.free(); return d.score

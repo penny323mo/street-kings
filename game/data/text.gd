@@ -50,7 +50,7 @@ const TABLE := {
 	"world.crowns": ["皇冠 {0}", "{0} crown|{0} crowns"],
 	"world.about": ["在地圖上走遍澳門的街場。贏了比賽，名聲上升，開放新地點；名聲夠高，場主就會應戰。\n每名角色的進度分開保存。", "Walk from court to court across Macau. Wins raise your name and open new places; with enough of it the king of the court accepts.\nEvery character keeps a journey of their own."],
 	"tip.ends": ["。！？…", ".!?"],
-	"tip.stops": ["，：", ",:"],          # where a long lesson may be broken into two lines
+	"tip.stops": ["，：。", ",:."],          # where a long lesson may be broken into two lines
 	"world.places": ["已開放的街場　{0}/{1}", "Courts open   {0}/{1}"],
 	"world.start": ["出發", "Set out"],
 	"world.go_on": ["繼續", "Continue"],

@@ -31,7 +31,7 @@ func _learn(id: String) -> void:
 		elif stick: touch(1, t.stick_o, false); stick = false
 		wait -= 1
 		if on != "":
-			age += 1; var how: String = t.ask.get("how", "tap"); var out := on != b or how == "tap" and age >= 3 or how == "hold" and age >= 34
+			age += 1; var how: String = t.ask.get("how", "tap"); var out := on != b or how == "tap" and age >= 3 or how == "hold" and age >= roundi(t.ask.sec * 60.0)
 			if out: touch(2, s[on][0], false); wait = 45 if on == b else 12; on = ""          # a fifth of a second from one button to the next
 		elif b != "" and wait <= 0: touch(2, s[b][0], true); on = b; age = 0
 	if stick: touch(1, t.stick_o, false)

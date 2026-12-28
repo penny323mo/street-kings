@@ -65,6 +65,7 @@ func _input(e: InputEvent) -> void:
 				for k: String in ["shoot", "pass", "skill"]: if label(k) != "" and e.position.distance_to(s[k][0]) < s[k][1] * 0.9: held[e.index] = {"b": k, "o": e.position, "d": Vector2.ZERO, "mode": mode}; fresh[k] = true; flash[k] = 1.0; break
 
 var look := TouchLook.new()
+var ask := {}                                # in an exercise (CR-216): {b: the button, how: tap, hold, keep, sec, to: where the stick should point}
 var arts := {}                               # button -> skill that this press would be (FbArts.now)
 var carry: Array = []                        # [skill, how far it has rested] of everything he has with him (CR-142)
 func _veil(k: String) -> float: return 1.0 - 0.72 * smoothstep(0.0, 1.0, float(behind.get(k, 0.0)))
@@ -86,6 +87,7 @@ func _draw() -> void:
 	var u := unit(); var s := spots(); var w := get_viewport_rect().size; var o := base(); var a := alpha * (1.0 if steering() else 0.6)
 	Kit.hold()
 	Ink.disc(self, o, 9.5 * u, Color(Kit.INK, a * 0.5)); Ink.ring(self, o, 9.5 * u, 0.4 * u, Color(Kit.MIST, a)); Ink.disc(self, o + stick_v.limit_length(1.0) * 6.0 * u, 4.6 * u, Color(Kit.MIST, a * 1.1))
+	var now := Time.get_ticks_msec() * 0.001; if ask.has("to") and not steering(): TouchLook.show_stick(self, u, o, ask.to, now)
 	for k: String in NAMES:
 		var t := label(k)
 		if t == "": continue
@@ -96,5 +98,6 @@ func _draw() -> void:
 		if q[1] > 0.35: TouchLook.art(self, u, c, r, q[0], Tx.s("art." + q[0]), q[1], p, alpha, veil)
 		else: TouchLook.button(self, u, c, r, t, FbText.s("b." + t), col, look.lit(k), p, alpha, veil, true)
 		if k == "shoot" and charge > 0.0: Ink.ring(self, c, r + 1.6 * u, 1.3 * u, Kit.RED if charge > 1.0 else Kit.GOLD, -PI / 2, -PI / 2 + TAU * minf(charge, 1.0))
+		if k == ask.get("b", "") and not p: TouchLook.show_press(self, u, c, r, ask.how, now, ask.get("sec", 0.5))
 		if flash.get(k, 0.0) > 0.0: Ink.ring(self, c, r + (1.0 - flash[k]) * 4.0 * u, 0.5 * u, Color(Kit.GOLD, flash[k]))
 	look.carried(self, u, s, carry, FbArts.ALL, FbArts.DEFENCE, mode == "def", flip, alpha); Kit.flush(self)

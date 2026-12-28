@@ -13,6 +13,7 @@ var skip: Array = []                        # lessons about a button that is not
 var now := {}                               # the one on the screen
 var t := 0.0
 var rest := 2.0
+var gap := GAP
 var good := 0.0                             # s since it was done, while it is still there
 var steady := 0.0
 var off := 0.0                              # s since the ball went to somebody else
@@ -29,7 +30,7 @@ func step(dt: float, role: String, best: String, live: bool) -> void:
 		if good > 0.0: good += dt
 		wrong = wrong + dt if now.has("so") and best != now.b else 0.0
 		if t < SHOW and good <= 0.9 and (good > 0.0 or live and off < 0.25 and (t < READ or wrong < WRONG)): return          # the button it speaks of has to be there
-		rest = GAP
+		rest = gap
 		if t < READ and good <= 0.0: told[now.id] -= 1; rest = 1.5; if told[now.id] <= 0: told.erase(now.id)          # nobody can have read it: it was not told
 		now = {}; good = 0.0; off = 0.0; return
 	rest -= dt; if rest > 0.0 or not live or best == "" or steady < CALM: return

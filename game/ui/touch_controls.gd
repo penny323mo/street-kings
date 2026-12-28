@@ -166,12 +166,12 @@ func _draw() -> void:
 		elif t == "skill" and euro: t = "euro"
 		elif t == "pass" and oop: t = "oop"
 		elif t == "board" and put: t = "put"
-		if k == "ult": TouchLook.ult(self, u, s[k][0], s[k][1], Tx.s("touch.ult"), energy, ult_left, on("ult"), mode in ["ball", "coming"], alpha * back(k), _veil("ult")); if k == asked() and not on(k): TouchLook.show_press(self, u, s[k][0], s[k][1], ask.how, now)
+		if k == "ult": TouchLook.ult(self, u, s[k][0], s[k][1], Tx.s("touch.ult"), energy, ult_left, on("ult"), mode in ["ball", "coming"], alpha * back(k), _veil("ult")); if k == asked() and not on(k): TouchLook.show_press(self, u, s[k][0], s[k][1], ask.how, now, ask.get("sec", 0.5))
 		if k == "ult": continue
 		var c: Vector2 = s[k][0]; var r: float = s[k][1]; var p := on(k) or owner_input != null and owner_input.waits(k); var col := (Kit.RED if t in ["dunk", "clutch"] else Kit.ORANGE) if k == "shoot" else (Kit.GOLD.darkened(0.2) if t == "oop" else Kit.TEAL if k == "pass" else LOW)
 		var q := look.gold(k)
 		if q[1] > 0.35: TouchLook.art(self, u, c, r, q[0], Tx.s("art." + q[0]), q[1], p, alpha, _veil(k))
 		else: TouchLook.button(self, u, c, r, t, Tx.s("touch." + t), col, look.lit(k), p, alpha * back(k), _veil(k))
-		if k == asked() and not on(k): TouchLook.show_press(self, u, c, r, ask.how, now)
+		if k == asked() and not on(k): TouchLook.show_press(self, u, c, r, ask.how, now, ask.get("sec", 0.5))
 		if flash.get(k, 0.0) > 0.0: Ink.ring(self, c, r + (1.0 - flash[k]) * 4.0 * u, 0.5 * u, Color(Kit.GOLD, flash[k]))
 	look.carried(self, u, s, carry, Arts.ALL, Arts.DEFENCE, mode in ["def", "loose"], flip, alpha); Kit.flush(self)

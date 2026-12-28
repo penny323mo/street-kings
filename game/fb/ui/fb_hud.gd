@@ -85,11 +85,20 @@ func _draw() -> void:
 	if fps_on: Hud.speed(self, s.position + Vector2(64, 22 if said.is_empty() and (tips == null or tips.now.is_empty()) else 74))          # the work in a picture too: what a player reads out there says where a slow picture comes from
 	if not carry.is_empty() and (touch == null or not touch.visible): Hud.row(self, s.end - Vector2(48, 74), carry, arts, FbArts.ALL, FbArts.DEFENCE, FbInput.role(run.sim, run.human) == "def", ["anchor"], device)
 	strip = Rect2(); var now := _now(s)
-	if tip != "" and tip_t < 7.0:
-		var a := clampf(tip_t * 4.0, 0.0, 1.0) * clampf((7.0 - tip_t) * 2.0, 0.0, 1.0); var w := minf(Kit.width(tip, 20) + 60.0, s.size.x); var b := Rect2(size.x / 2 - w / 2, s.position.y + (62 if drill == null else 96), w, 42); strip = b
+	if drill != null: _task(s)
+	elif tip != "" and tip_t < 7.0:
+		var a := clampf(tip_t * 4.0, 0.0, 1.0) * clampf((7.0 - tip_t) * 2.0, 0.0, 1.0); var w := minf(Kit.width(tip, 20) + 60.0, s.size.x); var b := Rect2(size.x / 2 - w / 2, s.position.y + 62, w, 42); strip = b
 		Kit.panel(self, b, Color(Kit.INK, 0.86 * a), 0.18); Kit.panel(self, Rect2(b.position, Vector2(12, 42)), Color(Kit.GOLD, a), 0.18); Kit.text(self, tip, b.get_center() + Vector2(4, 0), 20, Color(Kit.MIST, a), null, 1, 0, Kit.INK, w - 44.0)
-	elif not now and tips != null and not tips.now.is_empty(): _lesson(s)
-	elif not now: lesson = Rect2()
+	if now or drill == null and strip.size.x > 0.0: pass          # in an exercise what to do and how to do it stand there together (CR-216)
+	elif tips != null and not tips.now.is_empty(): _lesson(s)
+	else: lesson = Rect2()
+## What the exercise asks for: beside the scoreboard, on the side the lessons leave free, and off the pitch, where it hid the men at the far side (CR-216).
+func _task(s: Rect2) -> void:
+	if tip_t >= 7.0: return
+	var from := size.x / 2 + 268.0 + 8.0; var room := s.end.x - from; var ls := Tips.lines(tip, room - 40.0); var px := 22 if ls.size() == 1 else 17; var w := 0.0; for l: String in ls: w = maxf(w, Kit.width(l, px))
+	var a := clampf(tip_t * 4.0, 0.0, 1.0) * clampf((7.0 - tip_t) * 2.0, 0.0, 1.0); strip = Rect2(from, s.position.y + 1.0, minf(room, w + 40.0), 48)
+	Kit.panel(self, strip, Color(Kit.INK, 0.90 * a), 0.18); Kit.panel(self, Rect2(strip.position, Vector2(12, 48)), Color(Kit.GOLD, a), 0.18)
+	for i in ls.size(): Kit.text(self, ls[i], Vector2(from + 24.0, strip.get_center().y + (i * 20.0 - 10.0 if ls.size() > 1 else 0.0)), px, Color(Kit.MIST, a), null, 0, 0, Kit.INK, strip.size.x - 34.0)
 ## One thing to try, with the picture of its button. Done: it says so and goes. Beside the scoreboard and no lower (CR-109): the camera keeps the men below that line.
 func _lesson(s: Rect2) -> void:
 	var say := FbTips.words(tips.now.id, device); lesson = _place(s, say); tips.plate(self, lesson, say, true)

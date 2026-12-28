@@ -59,7 +59,7 @@ static func decide(ai: FbAI, m: FbSim, q: FbAI.Mind, p: FbPlayer) -> void:
 	# shoot
 	var fresh := m.opens()
 	var gold := ai.leans(p, FbArts.SHOTS); var round_ := ai.leans(p, ["swerve"]); var far_ := ai.leans(p, ["cannon"])          # a shot that would be a skill of his
-	if m.direct < 0 and at.distance_to(goal) < (17.0 if FbUlt.on(p, "quake") else (13.0 if far_ <= 0.0 else 15.0)) and not ai.only_passes:
+	if m.direct < 0 and at.distance_to(goal) < (17.0 if FbUlt.on(p, "quake") else (13.0 if far_ <= 0.0 else 15.0)) and not ai.only_passes and at.distance_to(goal) <= ai.within:
 		var full := clampf(0.18 + at.distance_to(goal) * 0.040, 0.26, 0.75); var foes_ := m.players.filter(func(o: FbPlayer) -> bool: return o.team != t and o.out <= 0 and not o.act in [A.FALL, A.GETUP])
 		for pw: float in [full, 0.25] if full > 0.34 and at.distance_to(goal) < 8.0 and near < 2.2 else [full]:          # with a proper swing, or near the goal quickly before the man is there
 			var hold := maxi(int(pw * FbKick.FULL), 6); var c := _strike(m, p, at, goal, pw, hold, q.err * 0.3); var rob := 0.0
@@ -224,7 +224,7 @@ static func meet(ai: FbAI, m: FbSim, q: FbAI.Mind, p: FbPlayer, it: FbIntent) ->
 		var gold := ai.leans(p, ["onetouch"])
 		if ai.rng.randf() > maxf(q.L.one, 0.9 * gold): return
 		var at := Vector2(f.at.x, f.at.z); var c := FbAI.chance(m, p, at, 0.55, q.err * 0.3)
-		if at.distance_to(FbPitch.goal(p.team)) < 10.0 and c.p > 0.25 - 0.10 * gold and not m.opens() and not ai.only_passes: q.plan = {"k": "shoot", "aim": c.aim + Vector2(0, rng_n(ai) * float(q.L.aim) * strays(at.distance_to(FbPitch.goal(p.team)))), "from": at, "go": m.tick + clampi(f.k - 13, 3, 15), "to_tick": m.tick + 44, "p": c.p, "first": true}; return
+		if at.distance_to(FbPitch.goal(p.team)) < 10.0 and c.p > 0.25 - 0.10 * gold and not m.opens() and not ai.only_passes and at.distance_to(FbPitch.goal(p.team)) <= ai.within: q.plan = {"k": "shoot", "aim": c.aim + Vector2(0, rng_n(ai) * float(q.L.aim) * strays(at.distance_to(FbPitch.goal(p.team)))), "from": at, "go": m.tick + clampi(f.k - 13, 3, 15), "to_tick": m.tick + 44, "p": c.p, "first": true}; return
 		if FbAI.room(m, p.team, at) < 1.6 and not m.passing.is_empty():
 			for o in m.players:
 				if o.team != p.team or o.id == p.id or o.out > 0: continue

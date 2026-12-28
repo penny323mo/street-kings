@@ -23,7 +23,7 @@ static func buttons(m: FbSim, p: FbPlayer) -> void:
 		if p.charge > 0.0 and mine: p.kick = {"k": "shot", "power": p.charge if has else EARLY, "left": 46, "curl": p.it.curl, "chip": p.it.chip, "aim": wants(m, p, p.mark), "art": p.mark}
 		p.charge = 0.0
 	if p.charge > 0.0: FbArts.aims(m, p)
-	if p.it.aim == Vector2.ZERO and (p.mark if p.charge > 0.0 else str(p.kick.get("art", ""))) in FbArts.SHOTS: _round(m, p)
+	if p.it.aim == Vector2.ZERO and (p.mark if p.charge > 0.0 else str(p.kick.get("art", ""))) in FbArts.SHOTS or p.it.aim == Vector2.ZERO and p.it.move.length() <= 0.1 and (p.charge > 0.0 or p.kick.get("k", "") == "shot"): _round(m, p)          # nor does he need a skill to turn to the goal when the thumb leaves it to him (CR-216)
 	if p.it.pass_ball and not p.prev_pass:
 		if mine: p.kick = {"k": "pass", "power": 0.0, "left": 40, "kind": p.it.pass_kind, "to": p.it.pass_to, "aim": p.it.way(), "art": FbArts.pick(m, p, FbArts.PASSES)}
 		elif m.owner < 0 or m.players[m.owner].team == p.team:
@@ -236,8 +236,9 @@ static func shot_dir(m: FbSim, p: FbPlayer, d: Vector2) -> Vector2:
 ## Where a thumb wants the shot. A golden SHOOT is a promise (CR-142): with the stick anywhere towards the goal, or let go, it goes at the goal, at the side he points to. A stick that clearly points elsewhere is obeyed. The computer aims for itself.
 const GOLDEN := 3.2
 static func wants(m: FbSim, p: FbPlayer, art: String) -> Vector2:
-	var w := p.it.way(); if art == "" or p.it.aim != Vector2.ZERO: return w
-	var from := m.ball.flat(); var goal := FbPitch.goal(p.team); var d := w if w.length() > 0.3 else p.fwd(); var half := FbPitch.GOAL_W * 0.5 - 0.25
+	var w := p.it.way(); var from := m.ball.flat(); var goal := FbPitch.goal(p.team); if p.it.aim != Vector2.ZERO: return w
+	if art == "": return w if w.length() > 0.3 else (goal - from).normalized()          # SHOOT without the stick means the goal, not wherever he happens to look (CR-216)
+	var d := w if w.length() > 0.3 else p.fwd(); var half := FbPitch.GOAL_W * 0.5 - 0.25
 	if absf(d.angle_to(goal - from)) > GOLDEN: return w if w.length() > 0.3 else (goal - from).normalized()
 	var z := signf(d.y) * half; if d.x * FbPitch.ahead(p.team) > 0.05: z = clampf(from.y + d.y / absf(d.x) * absf(goal.x - from.x), -half, half)
 	return (Vector2(goal.x, z) - from).normalized()

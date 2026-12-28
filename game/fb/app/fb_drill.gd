@@ -9,6 +9,7 @@ const LIST := [
 	{"id": "keep", "tries": 0, "time": 45.0, "home": 3, "away": 2, "stars": [4, 8, 12]}]
 const LEVEL := 2                             # of everybody the computer plays, so that results can be compared
 const GAP := 66                              # ticks from a judgement to the next try
+const CLOSE := 6.0                           # m: from there he shoots in the defending exercise. With an empty goal behind one man he did it from ten, after a second, and nobody had defended anything (CR-216)
 const HELD := 10                             # ticks one has to have the ball before it counts as won
 const FROM := [Vector2(4.6, 0.0), Vector2(5.0, 3.4), Vector2(5.0, -3.4), Vector2(2.4, 0.6), Vector2(5.6, 4.6), Vector2(5.6, -4.6), Vector2(1.6, 2.6), Vector2(1.6, -2.6)]
 var sim: FbSim
@@ -27,6 +28,14 @@ var _done := 0                               # passes of mine that had arrived w
 ## Exercises in which a signature move can do nothing (KI-100): alone before the goal there is nobody to tackle, who only defends does not shoot, and in keeping the ball nobody shoots.
 const IDLE := {"finish": ["iron"], "attack": [], "defend": ["bend", "quake", "tide"], "keep": ["bend", "quake"]}
 static func idle(id: String, ult: String) -> bool: return ult in IDLE[id]
+## What a beginner is shown in an exercise while he does it (CR-216): lessons of FbTips. Whoever has a star there knows it.
+const TEACH := {"finish": ["shoot"], "attack": ["skill", "shoot"], "defend": ["jockey", "tackle"], "keep": ["pass"]}
+static func fresh(id: String) -> bool: return int(FbCareer.d().drill.get(id, 0)) == 0
+## The button that is lit in an exercise: what it is about comes first, not when it is nearly too late.
+static func best(id: String, s: FbSim, i: int, passes_ := false) -> String:
+	var b := FbInput.best(s, i, passes_); if b != "" and b != "sprint" or not s.live(): return b
+	if id == "keep" and s.owner == i: return "pass"
+	return "skill" if id == "defend" and s.owner >= 0 and s.players[s.owner].team != s.players[i].team else b
 static func by_id(id: String) -> Dictionary:
 	for d: Dictionary in LIST: if d.id == id: return d
 	return {}
@@ -39,7 +48,7 @@ static func cfg(id: String, me: String, pitch: String) -> Dictionary:
 
 ## Takes over a runner that has been started with the players of cfg().
 func begin(r: FbRunner, id: String, seed_: int) -> void:
-	sim = r.sim; r.before_tick = step; r.happened.connect(hear); r.ai.only_passes = id == "keep"; k = by_id(id); rng.seed = seed_; left = roundi(k.time * 60.0); _done = sim.players[0].stats.completed; _arrange()
+	sim = r.sim; r.before_tick = step; r.happened.connect(hear); r.ai.only_passes = id == "keep"; r.ai.within = CLOSE if id == "defend" else INF; k = by_id(id); rng.seed = seed_; left = roundi(k.time * 60.0); _done = sim.players[0].stats.completed; _arrange()
 func hear(e: Dictionary) -> void: if e.type == "GOAL": _goal = e.team
 ## Once a tick, before the next one is played.
 func step() -> void:

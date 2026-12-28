@@ -43,7 +43,10 @@ func setup(c: Dictionary, snd: Sound) -> void:
 		run.human_input = func(it: FbIntent) -> void: input.fill(it); tips.held(it, FbInput.role(run.sim, run.human), run.sim.players[run.human].charge)
 		if c.has("called"): tips.rest = 8.0
 	if c.get("kind", "") == "drill":
-		drill = FbDrill.new(); drill.begin(run, c.drill, int(c.get("seed", randi()))); hud.follow(drill); hud.tip = FbText.s("dr_d." + c.drill)
+		input.drill = c.drill; drill = FbDrill.new(); drill.begin(run, c.drill, int(c.get("seed", randi()))); hud.follow(drill); hud.tip = FbText.s("dr_d." + c.drill)
+		if run.human >= 0 and FbDrill.fresh(c.drill):          # a book of its own: what he was told in a match counts for nothing here
+			tips = FbTips.new({}); tips.list = tips.list.filter(func(x: Dictionary) -> bool: return x.id in FbDrill.TEACH[c.drill]); tips.gap = 1.5; tips.rest = 0.4; hud.tips = tips
+			run.human_input = func(it: FbIntent) -> void: input.fill(it); tips.held(it, FbInput.role(run.sim, run.human), run.sim.players[run.human].charge)
 
 func _on(e: Dictionary) -> void:
 	var side := Stage.whose(e, run.sim, run.human >= 0); stage.event(e, side); _hear(e, side == 1); if tips != null: tips.heard(e, run.human)
@@ -79,7 +82,23 @@ func _process(dt: float) -> void:
 func _exit_tree() -> void: Engine.time_scale = 1.0
 func _teach(dt: float) -> void:
 	var s := run.sim; var p := s.players[run.human]; var role := FbInput.role(s, p.id); hud.device = "touch" if touch.visible else input.device;
-	tips.step(dt / maxf(Engine.time_scale, 0.05), role, "art" if not touch.arts.is_empty() and not tips.knows("art" if role != "def" else "art_def") else FbInput.best(s, p.id, input.passes), s.live() and not bare and hud.said.is_empty() and FbNow.mine(s, p, input.passes) == "" and FbNow.foe(s, p) == null)          # while a signature move runs that is what is said (CR-127)
+	tips.step(dt / maxf(Engine.time_scale, 0.05), role, "art" if not touch.arts.is_empty() and not tips.knows("art" if role != "def" else "art_def") else FbInput.best(s, p.id, input.passes) if drill == null else FbDrill.best(drill.k.id, s, p.id, input.passes), s.live() and not bare and hud.said.is_empty() and FbNow.mine(s, p, input.passes) == "" and FbNow.foe(s, p) == null)          # while a signature move runs that is what is said (CR-127)
+
+	if drill != null:
+		touch.ask = _ask(p) if not tips.now.is_empty() and tips.good <= 0.0 else {}
+		if touch.ask.is_empty() and drill.k.id == "attack" and not tips.knows("shoot") and s.live() and s.owner == p.id and FbInput.best(s, p.id) == "": touch.ask = {"to": (FbPitch.goal(p.team) - p.pos).normalized()}          # nobody near and too far to shoot: on with the ball
+		elif touch.ask.is_empty() and drill.k.id == "defend" and not tips.knows("tackle") and s.live() and role == "def" and s.owner >= 0: touch.ask = {"to": (_spot(p, 0.8) - p.pos).normalized()}          # he can stay in front of him: now closer
+## What the thumbs do for the lesson on the screen (CR-216).
+func _ask(p: FbPlayer) -> Dictionary:
+	var id: String = tips.now.id; var r := {"b": tips.now.b, "how": {"shoot": "hold", "jockey": "keep"}.get(id, "tap"), "sec": 0.75 * FbKick.FULL / 60.0}
+	if id == "pass":
+		var far := -INF          # to the mate with the most room
+		for q in run.sim.players: if q.team == p.team and q.id != p.id and q.out <= 0: var o := run.sim.nearest(q, 1 - p.team); var room := o.pos.distance_to(q.pos) if o != null else 99.0; if room > far: far = room; r["to"] = (q.pos - p.pos).normalized()
+	if id == "jockey":
+		var spot := _spot(p, 1.5); if p.pos.distance_to(spot) > 0.5: r["to"] = (spot - p.pos).normalized()
+	return r
+## Between the ball and the goal, that far from the ball.
+func _spot(p: FbPlayer, off: float) -> Vector2: var b := run.sim.ball.flat(); return b + (FbPitch.goal(1 - p.team) - b).normalized() * off
 
 ## My side cheers as I have chosen for them, the others as they always do (CR-131).
 ## Who plays, and the skills he takes along (CR-142): one's own as they are chosen, the others with their first three, the easiest opponents with none. An exercise asks for something else.

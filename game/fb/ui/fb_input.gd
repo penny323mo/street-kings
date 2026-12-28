@@ -6,6 +6,7 @@ var device := "keys"
 var sim: FbSim
 var me := 0
 var passes := false                          # an exercise in which nobody shoots
+var drill := ""                              # the exercise, if it is one (CR-216)
 var q := {}                                  # pressed since the last tick, keys and pad
 func _input(e: InputEvent) -> void:
 	if e is InputEventKey:
@@ -64,7 +65,7 @@ func fill(it: FbIntent) -> void:
 	var m := Vector2(float(down("right")) - float(down("left")), float(down("down")) - float(down("up"))); var j := Vector2(Input.get_joy_axis(0, JOY_AXIS_LEFT_X), Input.get_joy_axis(0, JOY_AXIS_LEFT_Y))
 	if j.length() > 0.18: m = j * clampf((j.length() - 0.18) / 0.72, 0.0, 1.0) / j.length()
 	var mode := role(sim, me); var def := mode == "def"; var T := touch != null and touch.visible; var A := pad(JOY_BUTTON_A)
-	if T: touch.look.best = best(sim, me, passes)
+	if T: touch.look.best = best(sim, me, passes) if drill == "" else FbDrill.best(drill, sim, me, passes)
 	if T: touch.mode = mode; if touch.steering() and touch.stick_v.length() > 0.10: m = touch.stick_v * minf(1.0, touch.stick_v.length() / 0.80) / touch.stick_v.length()
 	it.move = m.limit_length(1.0)
 	it.sprint = down("sprint") or Input.get_joy_axis(0, JOY_AXIS_TRIGGER_RIGHT) > 0.4 or T and touch.on("sprint")
