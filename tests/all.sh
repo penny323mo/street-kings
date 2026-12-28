@@ -139,6 +139,7 @@ part hype "$G" --headless --path game -s ../tests/hype.gd
 part arc "$G" --headless --path game -s ../tests/arc.gd
 part feel "$G" --headless --path game -s ../tests/feel.gd
 part pages "$G" --headless --path game -s ../tests/pages.gd
+part tall "$G" --headless --path game -s ../tests/tall.gd
 part versus "$G" --headless --path game -s ../tests/versus.gd
 part road "$G" --headless --path game -s ../tests/versus.gd -- road
 part metphone "$G" --headless --path game -s ../tests/versus.gd -- met=phone

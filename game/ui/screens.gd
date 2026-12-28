@@ -31,7 +31,7 @@ func go(n: String, c: Variant = null) -> void:
 	current = n; ctx = c; first = null; char_view = null; visible = true; queue_redraw()
 	if n == "none": return
 	size = get_viewport_rect().size; box = Control.new(); box.mouse_filter = MOUSE_FILTER_IGNORE; add_child(box); box.size = size
-	call("_s_" + n)
+	call("_s_" + n); _spread()
 	if char_view and not char_view is HeroView:          # he turns with the finger (CR-148)
 		if not is_nan(seen): char_view.yaw = seen
 		var pad := HeroPad.over(char_view, true, Rect2(char_view.position, char_view.size)); box.add_child(pad); box.move_child(pad, char_view.get_index() + 1)
@@ -51,6 +51,21 @@ func back() -> void:
 
 # ---------------------------------------------------------------- building blocks
 func area() -> Rect2: return Kit.safe(self)
+## A tablet is a third higher than these pages were drawn for: what stands between the head line and what lies at the bottom is spread over the height, or the lower half would be empty (CR-210).
+const TALL := ["records", "chars", "cheers", "wear", "mine", "htc", "fb_hold", "fb_chars", "fb_records", "fb_feats"]
+const SPREAD := 1.45
+func _spread() -> void:
+	var a := area(); if a.size.y <= 800.0 or not current in TALL: return
+	var y0 := a.position.y + 70.0; var end := a.end.y - 12.0; var low := y0; var l: Array[Control] = []
+	for c: Control in box.get_children():
+		if c == char_view or c.position.y < y0: continue
+		if c.position.y > a.end.y - 160.0: end = minf(end, c.position.y - 24.0)
+		else: l.append(c); low = maxf(low, c.position.y + (c.size.y if c.size.y > 0.0 else 150.0))          # a list that only draws has no size
+	var f := clampf((end - y0) / maxf(low - y0, 1.0), 1.0, SPREAD)
+	for c in l:
+		var h := c.size.y; c.position.y = y0 + (c.position.y - y0) * f; var small: bool = c is SlantButton and c.face != "" and c.size.x < 160.0          # a face takes its share of the width by the height: the name beside it would have to shrink
+		if not small and c is Button and not c is BallButton or c is SetRow or c is Badge or c is TraitTile or c is Swatch: c.size.y = h * f
+		else: c.position.y += h * (f - 1.0) * 0.5
 func add(c: Control, at: Vector2) -> Control: c.position = at; box.add_child(c); return c
 func btn(t: String, at: Vector2, cb: Callable, sz := Vector2(320, 60), sub := "", tint := Kit.INK) -> SlantButton:
 	var b := SlantButton.make(t, func() -> void: main.sound.play("ui_ok", 0.6); cb.call(), sz, sub, tint); add(b, at); b.size = sz

@@ -26,15 +26,15 @@ func _draw() -> void:
 	var r := Rect2(Vector2.ZERO, size); var cut := size.y * 0.22
 	Kit.panel(self, Rect2(Vector2(5, 6), size), Color(0, 0, 0, 0.28)); Kit.panel(self, r, Color(Kit.INK if done else Color("1c2338"), 0.94)); if not done: Kit.panel(self, Rect2(0, 0, 7.0 + cut, size.y), Color(Kit.MIST, 0.22))
 	if number != "": _number(cut); return
-	var h := size.y * 0.40; var o := Vector2(cut + h + 6.0, size.y * 0.52); var gold := Kit.GOLD if done else Color("333b56")
+	var h := minf(size.y * 0.40, 50.4); var o := Vector2(minf(cut, 28.0) + h + 6.0, size.y * 0.52); var gold := Kit.GOLD if done else Color("333b56")
 	if done:
 		for s: float in [-1.0, 1.0]: Ink.plate(self, PackedVector2Array([o + Vector2(s * h * 0.20, 0), o + Vector2(s * h * 0.85, 0), o + Vector2(s * h * 0.95, size.y - o.y), o + Vector2(s * h * 0.30, size.y - o.y)]), Kit.RED)
 	Ink.disc(self, o, h, gold); Ink.ring(self, o, h * 0.84, h * 0.07, Color(Kit.INK, 0.45)); mark(self, icon, o, h * 0.54, Kit.INK if done else Color(Kit.MIST, 0.62), gold, foot)
 	if not done and share > 0.0: Ink.ring(self, o, h * 0.95, h * 0.11, Kit.TEAL, -PI / 2.0, -PI / 2.0 + TAU * share)
 	if done: Ink.ring(self, o, h * 0.95, h * 0.09, Color(1, 1, 1, 0.75), PI * 1.05, PI * 1.55)
-	var x := o.x + h + 14.0; var w := size.x - x - cut * 0.6 - 6.0
+	var x := o.x + h + 14.0; var w := size.x - x - minf(cut, 28.0) * 0.6 - 6.0          # a higher one on a tablet (CR-210) leaves the words as much room
 	var n := Kit.width(number_near, 26, Kit.num) + 12.0 if number_near != "" else 0.0; if n > 0.0: Kit.text(self, number_near, Vector2(size.x - 14.0, size.y * 0.33), 26, Kit.TEAL if share > 0.0 else Color(Kit.MIST, 0.55), Kit.num, 2)
-	Kit.text(self, title, Vector2(x + 4.0, size.y * 0.34), 25, Kit.GOLD if done else Kit.MIST, null, 0, 0, Kit.INK, w - n); Kit.text(self, text, Vector2(x, size.y * 0.69), 18, Color(Kit.MIST, 0.90 if done else 0.80), Kit.body, 0, 0, Kit.INK, w)
+	Kit.text(self, title, Vector2(x + 4.0, size.y * 0.34), 25, Kit.GOLD if done else Kit.MIST, null, 0, 0, Kit.INK, w - n); Kit.text(self, text, Vector2(x, size.y * 0.69), 18, Color(Kit.MIST, 0.90 if done else 0.80), Kit.body, 0, 0, Kit.INK, minf(w, size.x - x - cut * 0.69))
 func _number(cut: float) -> void:
 	var h := minf(minf(size.y * 0.30, 27.0), size.x * 0.13); var o := Vector2(cut + h + 4.0, size.y * 0.5); var hot := Kit.GOLD if main_one else Kit.TEAL
 	if share >= 0.0: Ink.ring(self, o, h, 5.0, Color(Kit.MIST, 0.16)); if share > 0.01: Ink.ring(self, o, h, 5.0, hot, -PI / 2.0, -PI / 2.0 + TAU * minf(share, 1.0))
