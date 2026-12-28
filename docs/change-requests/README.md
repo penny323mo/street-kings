@@ -216,6 +216,6 @@ R1 原文保存在 commit `736e7ed`。以下同樣全部 **PROPOSED**。
 | CR-203 | [干擾入球之後，籃網都要攔住個波](CR-203-THE-NET-HOLDS-IT-TOO.md)（狀態：已上線，1.1.0-alpha.70） | 入波之後的籃網、執波的人 | 判決、命中率、足球、素材 | 無 | `tests/after_basket.gd` |
 | CR-204 | [傳中有人頂，有人凌空抽](CR-204-MET-IN-THE-AIR.md)（狀態：已上線，1.1.0-alpha.71） | 足球電腦球員的傳中、頭槌、凌空，等傳中時的站姿 | 按鍵、能力值、籃球、素材 | 無 | `tests/fb_cross.gd` |
 | CR-205 | [足球開波後，電腦不會馬上遠射](CR-205-NO-SHOT-STRAIGHT-FROM-THE-WHISTLE.md)（狀態：已上線，1.1.0-alpha.71） | 足球開波頭四秒的電腦射門 | 玩家射門、技能、難度、籃球 | 無 | `tests/fb_opening.gd` |
-| CR-206 | [足球守擂，贏了留場](CR-206-WINNERS-STAY-ON.md)（狀態：進行中） | 足球新模式：先入兩球，贏了留場選街頭卡，下一隊換踢法；最高連勝另記 | 籃球守擂、按鍵、素材 | 存檔新增 `fb.hold` | `tests/fb_hold.gd` |
-| CR-207 | [守擂對手的打法跟開場前說的一樣](CR-207-THEY-PLAY-AS-ANNOUNCED.md)（狀態：進行中） | 籃球守擂每隊有自己的打法，跟對戰卡的提示一致 | 文字、素材、其他模式 | 無 | `tests/hold_styles.gd` |
-| CR-208 | [防守時看得見對手](CR-208-SEE-WHOM-YOU-GUARD.md)（狀態：進行中） | 籃球鏡頭防守時照顧對手，空位的人不再在畫面外 | 進攻時的鏡頭、足球 | 無 | `tests/bb_seen.gd` V6 |
+| CR-206 | [足球守擂，贏了留場](CR-206-WINNERS-STAY-ON.md)（狀態：已上線，1.1.0-alpha.72） | 足球新模式：先入兩球，贏了留場選街頭卡，下一隊換踢法；最高連勝另記 | 籃球守擂、按鍵、素材 | 存檔新增 `fb.hold` | `tests/fb_hold.gd` |
+| CR-207 | [守擂對手的打法跟開場前說的一樣](CR-207-THEY-PLAY-AS-ANNOUNCED.md)（狀態：已上線，1.1.0-alpha.72） | 籃球守擂每隊有自己的打法，跟對戰卡的提示一致 | 文字、素材、其他模式 | 無 | `tests/hold_styles.gd` |
+| CR-208 | [防守時看得見對手](CR-208-SEE-WHOM-YOU-GUARD.md)（狀態：已上線，1.1.0-alpha.72） | 籃球鏡頭防守時照顧對手，空位的人不再在畫面外 | 進攻時的鏡頭、足球 | 無 | `tests/bb_seen.gd` V6 |
