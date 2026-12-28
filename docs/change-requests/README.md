@@ -221,3 +221,4 @@ R1 原文保存在 commit `736e7ed`。以下同樣全部 **PROPOSED**。
 | CR-208 | [防守時看得見對手](CR-208-SEE-WHOM-YOU-GUARD.md)（狀態：已上線，1.1.0-alpha.72） | 籃球鏡頭防守時照顧對手，空位的人不再在畫面外 | 進攻時的鏡頭、足球 | 無 | `tests/bb_seen.gd` V6 |
 | CR-209 | [守的時候看得見自己的龍門](CR-209-SEE-YOUR-OWN-GOAL.md)（狀態：進行中） | 足球鏡頭在對手攻近時影到整個己方龍門 | 進攻時的鏡頭、籃球 | 無 | `tests/fb_seen.gd` S4 |
 | CR-210 | [平板的頁面用足整個高度](CR-210-TABLET-PAGES.md)（狀態：進行中） | 平板 11 個選單頁向下撐開 | 手機、比賽畫面 | 無 | `tests/tall.gd` |
+| CR-213 | [衫邊的滾邊不再斷開](CR-213-CLEAN-HEMS.md)（狀態：進行中） | 六人兩套球衣的滾邊升高約 3 毫米 | 貼圖、滾邊闊度、動作 | 無 | `tests/gear.py`、`tests/assets.py` |

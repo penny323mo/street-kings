@@ -98,6 +98,6 @@ def roll(q, col, want=lambda c: True, wide=.013, thick=.0085, step=.026):
         if ln < .20 or not want(P.mean(0)): continue
         m = int(np.clip(round(ln / step), 12, 33)); at = np.r_[0, np.cumsum(seg)]; g = np.arange(m) / m * ln; ix = np.arange(len(l) + 1) % len(l); lerp = lambda A: np.stack([np.interp(g, at, A[l][ix, c]) for c in range(A.shape[1])], 1); soft = lambda A: (np.roll(A, 1, 0) + 2 * A + np.roll(A, -1, 0)) / 4
         p = soft(lerp(q.v)); nn = soft(soft(lerp(n))); t = np.roll(p, -1, 0) - np.roll(p, 1, 0); t /= np.linalg.norm(t, axis=1, keepdims=True); nn -= t * (nn * t).sum(1, keepdims=True); nn /= np.linalg.norm(nn, axis=1, keepdims=True); i = np.cross(t, nn); i *= np.sign((i * soft(lerp(inner))).sum(1, keepdims=True).mean()); i = soft(soft(i)); i /= np.linalg.norm(i, axis=1, keepdims=True)          # neighbours lean the same way, so the band cannot fold over itself in a tight corner
-        rows = [p + i * wide + nn * .0026, p - i * .003 + nn * .0055, p - i * .004 - nn * (thick - .005)]; r = grid(np.array(rows), True); want_n = np.concatenate([nn, nn - i, -nn - i]); r = r.flip() if (r.normals() * want_n).sum() < 0 else r
+        rows = [p + i * wide + nn * .0065, p - i * .003 + nn * .0080, p - i * .004 - nn * (thick - .005)]; r = grid(np.array(rows), True); want_n = np.concatenate([nn, nn - i, -nn - i]); r = r.flip() if (r.normals() * want_n).sum() < 0 else r
         r.w = np.tile(soft(lerp(q.w)), (3, 1)); out.append(r.colour(col))
     return out
