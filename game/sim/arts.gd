@@ -9,7 +9,9 @@ const ALL := {"corner": "shoot", "catch": "shoot", "glass": "shoot", "space": "s
 const DEFENCE := ["pick", "lane", "wall", "chase", "roof", "box"]
 ## Five for everybody; the first three are there from the first match.
 const OF := {"lok": ["first", "needle", "pick", "teardrop", "kick"], "mika": ["corner", "catch", "space", "pick", "teardrop"], "rocco": ["power", "wall", "lane", "bully", "pick"],
-	"imani": ["poster", "first", "chase", "box", "catch"], "chiu": ["glass", "needle", "box", "wall", "kick"], "bao": ["roof", "box", "bully", "poster", "power"]}
+	"imani": ["poster", "first", "chase", "box", "catch"], "chiu": ["glass", "needle", "box", "wall", "kick"], "bao": ["roof", "box", "bully", "poster", "power"],
+	"ning": ["wall", "pick", "first", "corner", "lane"], "nuno": ["space", "glass", "catch", "teardrop", "needle"], "hoi": ["lane", "chase", "corner", "catch", "pick"],
+	"teo": ["box", "wall", "power", "roof", "bully"], "sena": ["chase", "first", "kick", "poster", "space"], "lou": ["roof", "teardrop", "glass", "box", "chase"]}
 const SLOTS := 3
 const REST := [840, 720, 600]                # ticks until it can be used again, by stars
 const PAY := 5.0                             # energy for the signature move

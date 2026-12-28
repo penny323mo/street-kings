@@ -106,6 +106,20 @@ func _input(e: InputEvent) -> void:
 func _s_title() -> void: title_t = 0.0
 ## A row with everybody in it may be wider than the rest of its page: seven need more than six.
 func row_w(x: float, w: float) -> float: return maxf(w, minf(area().end.x - x - 10.0, 137.0 * people().size()))
+## Everybody one can play as, in one row (CR-226). Is there no room for all the names, whoever is chosen has his and the others show their faces.
+func crew(me: String, at: Vector2, w: float, high: float, cb: Callable) -> void:
+	var ppl := people(); var n := maxi(ppl.size(), 6); var x := at.x; var wide := w / n >= 130.0; var mine := w / n if wide else clampf(w * 0.15, 136.0, 176.0); var rest := w / n if wide else (w - mine) / (n - 1)
+	for c: Dictionary in ppl:
+		var on_: bool = c.id == me; var cw := mine if on_ else rest; var b := btn(Roster.title(c.id), Vector2(x, at.y), cb.bind(c.id), Vector2(cw - 6.0, high)) if wide or on_ else tile(c.id, Vector2(x, at.y), Vector2(cw - 5.0, high), cb.bind(c.id)); x += cw
+		b.face = c.id; b.fsize = 20; b.on = on_; if on_: first = b
+## The same in several rows of per: faces only, unless there is room for the names.
+func crowd(ids: Array, me: String, at: Vector2, w: float, per: int, high: float, cb: Callable, named := false) -> float:
+	var cw := w / per
+	for i in ids.size(): var b := tile(ids[i], at + Vector2((i % per) * cw, (i / per) * (high + 7.0)), Vector2(cw - 7.0, high), cb.bind(ids[i])); b.named = named; b.on = ids[i] == me; if b.on: first = b
+	return ceilf(float(ids.size()) / per) * (high + 7.0)
+func tile(id: String, at: Vector2, sz: Vector2, cb: Callable) -> FaceTile:
+	var b := FaceTile.new(); b.face = id; b.label = Roster.title(id); b.named = false; b.custom_minimum_size = sz; b.pressed.connect(func() -> void: main.sound.play("ui_ok", 0.6); cb.call()); add(b, at); b.size = sz; b.focus_entered.connect(func() -> void: main.sound.play("ui", 0.25)); return b
+static func ids_of(l: Array) -> Array: return l.map(func(c: Dictionary) -> String: return c.id)
 func people() -> Array: return Roster.LIST + ([MyPlayer.data()] if MyPlayer.made() else [])      # everyone the player can control
 func mates_for(me: String, n: int) -> Dictionary:           # balanced default line-ups by size
 	var who_ := me; if me == MyPlayer.ID: me = MyPlayer.look()
@@ -124,9 +138,7 @@ func _s_setup() -> void:
 	char_view = CharView.new(Vector2(360, 560)); add(char_view, Vector2(a.position.x + 6, size.y - 580)); char_view.size = Vector2(360, 560); char_view.show_char(L.me)
 	var x := a.position.x + 370
 	var rw := clampf(a.end.x - x - 540.0, 290.0, 620.0); var rx := a.end.x - rw          # the choices at the right; the faces have what is left
-	var ppl := people(); var cols := 3 if ppl.size() < 7 else 4; var cw := minf(rx - x - 8.0, 516.0 if cols == 3 else 688.0) / cols; var thin := cw < 162.0
-	for i in ppl.size():
-		var c: Dictionary = ppl[i]; var b := btn(Roster.title(c.id), Vector2(x + (i % cols) * cw, a.position.y + 74 + (i / cols) * 66), func() -> void: L.me = c.id; go("setup"), Vector2(cw - 8, 54) if thin else Vector2(cw - 6, 58), "" if thin else c.pos + " " + Tx.s("meters", ["%.2f" % c.height])); b.fsize = 21; b.face = c.id; b.on = c.id == L.me; if b.on: first = b
+	crowd(ids_of(people()), L.me, Vector2(x, a.position.y + 72), minf(rx - x - 8.0, 760.0), 7 if MyPlayer.made() else 6, 64.0, func(id: String) -> void: L.me = id; go("setup"))
 	var y := a.position.y + 220; lab(Roster.title(d.id) + Tx.s("gap") + "#%d" % d.num, Vector2(x, y), 30, Kit.GOLD, Kit.bold); lab(Roster.tag(d.id), Vector2(x, y + 42), 19)
 	_bars(["speed", "handle", "passing", "mid", "three", "layup", "dunk", "defense", "block", "rebound"].map(func(k: String) -> Array: return [Tx.s("rate." + k), d[k]]), Vector2(x, y + 82))
 	var ry := a.position.y + 74; var three := rw > 460.0          # a telephone is wide enough to show every choice (CR-103)

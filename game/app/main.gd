@@ -176,7 +176,7 @@ func _physics_process(_d: float) -> void:
 	if run == null or demo: return
 	var s := run.sim; if not s.practice and (maxi(s.score[0], s.score[1]) * 2 >= s.target or s.clock < 60.0): run.rec.follow(3, (s.tick if over_at < 0 else over_at) - 140)          # ready for the replay of the last basket. When the match is over the copy waits there: past the place where the replay begins it would be of no use, and the whole match would be worked out again while the picture stands still (CR-160)
 	var rx := s.players[0].right().x; input.has_ball = s.owner == 0; input.coming = s.coming(0); input.side_hint = float(s.db.get("hand", 1)) * (1.0 if rx >= 0.0 else -1.0)
-	var me := s.players[0]; input.ball_dir = me.right() * float(s.db.get("hand", 1)); touch.energy = me.energy / Ult.FULL; touch.ult_left = me.ult / float(Ult.TICKS[Ult.kind(me)])
+	var me := s.players[0]; input.ball_dir = me.right() * float(s.db.get("hand", 1)); touch.energy = me.energy / Ult.FULL; touch.ult_left = me.ult / float(Ult.TICKS[Ult.kind(me)]); touch.ult_side = Ult.side(me)
 	touch.euro = s.owner == 0 and me.act in [PlayerSim.Act.LAYUP, PlayerSim.Act.DUNK] and not me.air and not me.info.has("euro")
 	view.thumb = 0.0 if not touch.visible else (-1.0 if touch.flip else 1.0); view.fx.thumbs = touch.taken if touch.visible else Callable()
 	hud.ult_key = "" if touch.visible else (OS.get_keycode_string(PlayerInput.binds.ult[0]) if input.device != "pad" else "↑"); run.held = input.reset_clock
@@ -194,8 +194,9 @@ func _physics_process(_d: float) -> void:
 func _teach(dt: float) -> void:
 	var s := run.sim; var me := s.players[0]; var b: String = touch.look.best; hud.device = "touch" if touch.visible else input.device; tips.held(me.intent, touch.mode, input.sliding)
 	if touch.mode == "ball" and s.cleared:
-		if me.energy >= Ult.FULL and me.ult == 0 and not tips.knows("ult"): b = "ult"
+		if Ult.ready(s, me) and not tips.knows("ult"): b = "ult"
 		elif b == "": b = "free"
+	if touch.mode == "def" and Ult.ready(s, me) and not tips.knows("ult_def"): b = "ult"
 	if not touch.arts.is_empty() and not tips.knows("art"): b = "art"
 	tips.step(dt, touch.mode, b, s.phase == MatchSim.Phase.LIVE and not touch.quiet and not UltNow.on(s, me) and UltNow.foe(s, me) == null)
 	touch.ask = tips.point(touch.mode, touch.look.best, touch.finish, Moves.ideal(me) / 60.0) if s.phase == MatchSim.Phase.LIVE and not touch.quiet and me.act == PlayerSim.Act.NONE else {}          # and on the button how it is done (CR-217)

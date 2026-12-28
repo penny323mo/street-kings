@@ -172,6 +172,9 @@ static func _ult(ai: AIDirector, m: MatchSim, p: PlayerSim) -> bool:
 		"sky": return d < 6.6
 		"gift": return d > 4.0 and d < 7.0 if m.n < 2 else m.mates(p).any(func(t: PlayerSim) -> bool: return ai.open_dist(m, t) > 1.0 and t.pos.length() < 8.0)
 		"quake": return d < 4.5 and gap < Ult.QUAKE_R
+		"still": return m.cleared and d > 2.8 and d < 6.4 and gap < 2.6
+		"comet": return m.cleared and d > 4.0 and d < 9.0
+		"glide": return m.cleared and d < 7.0
 	return false
 ## On the way up: round the man who stands in the way, down and up again past the one who jumps.
 static func _in_finish(ai: AIDirector, m: MatchSim, q: AIDirector.Mind, p: PlayerSim, it: Intent) -> void:
@@ -224,6 +227,7 @@ static func _drive_value(ai: AIDirector, m: MatchSim, q: AIDirector.Mind, p: Pla
 	if holder: for t in m.mates(p): kick = maxf(kick, ai.shot_value(m, ai.minds[t.id], t, t.pos, 0.10, true) * 0.80)
 	var good := lerpf(rim, maxf(rim, kick), 0.6 * l.help)
 	if p.ult > 0 and Ult.kind(p) in ["bull", "sky", "quake", "phantom"]: good = maxf(good, 1.7); l.beat = maxf(l.beat, 0.85)
+	elif p.ult > 0 and Ult.kind(p) in ["comet", "glide"]: good = maxf(good, 1.35); l.beat = maxf(l.beat, 0.65)
 	if m.n == 1: l.beat = pow(l.beat, 2.2)            # nobody to pass to: set the defender up first
 	return l.beat * good + (1.0 - l.beat) * cv * 0.62 - 0.012 * maxf(0.0, p.pos.length() - 6.5)
 
@@ -239,6 +243,7 @@ static func _decide(ai: AIDirector, m: MatchSim, q: AIDirector.Mind, p: PlayerSi
 	var held := (m.tick - ai.since) / 60.0 if m.n > 1 else 0.0          # how long he has had the ball
 	var deep := (m.tick - ai.deep) / 60.0 if ai.deep >= 0 else 0.0          # how long he has stood under the hoop with it: nothing gets better there, help only closes in
 	var sv := ai.shot_value(m, q, p, p.pos, c)
+	if Ult.on(p, "still"): sv = maxf(sv, Hype.likely(m, Court.is_three(p.pos), false) * lerpf(0.85, 0.55, c))
 	if Ult.on(p, "rain") or p.mark > 0: sv = maxf(sv, Hype.likely(m, Court.is_three(p.pos), false) * lerpf(0.9, 0.6, c))
 	# a foot inside the arc with room: a step back makes the same shot worth three (CR-026)
 	var line := false

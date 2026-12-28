@@ -11,7 +11,7 @@ var won := {}                              # the results the card screen was ope
 func _s_world() -> void:
 	var W: Dictionary = SaveGame.data.world; var a := area(); head(Tx.s("menu.world")); var me: String = ctx if ctx is String else (W.me if W.me != "" else SaveGame.data.last.me)
 	char_view = CharView.new(Vector2(360, 560)); add(char_view, Vector2(a.position.x + 6, size.y - 580)); char_view.size = Vector2(360, 560); char_view.show_char(me)
-	var x := a.position.x + 390; var y := a.position.y + 84; var ppl := people(); var w := a.end.x - x; var cols := 4 if ppl.size() > 6 and w > 1000.0 else 3; var cw := w / cols; lab(Tx.s("world.who"), Vector2(x, y), 26, Kit.GOLD, Kit.bold); y += 46
+	var x := a.position.x + 390; var y := a.position.y + 84; var ppl := people(); var w := a.end.x - x; var cols := 5 if w > 1000.0 else 4; var cw := w / cols; lab(Tx.s("world.who"), Vector2(x, y), 26, Kit.GOLD, Kit.bold); y += 46
 	for i in ppl.size():
 		var id: String = ppl[i].id; var began: bool = W.by.has(id); var b := btn(Roster.title(id), Vector2(x + (i % cols) * cw, y + (i / cols) * 76), func() -> void: go("world", id), Vector2(cw - 8, 68), Wx.s("city.%d" % Journey.city_rank(W.by[id])) + Tx.s("gap") + Tx.s("world.crowns", [Journey.crowns(W.by[id])]) if began else Tx.s("world.new")); b.fsize = 24; b.face = id; b.on = id == me; if b.on: first = b
 	y += ceili(ppl.size() / float(cols)) * 76 + 10; var d: Dictionary = W.by[me] if W.by.has(me) else Journey.fresh(me); var ids := PlaceStrip.places(); var foot := a.end.y - 94.0
@@ -53,8 +53,7 @@ func _s_stage() -> void:
 	if who == "" or who in s.away: who = L.me if not L.me in s.away else _free(s.away)[0]
 	var pw := clampf(w * 0.40, 330.0, 420.0); var h := pw * 0.5; add(PlaceView.of(s.court, Vector2(pw, h)), Vector2(x, y)); var sheet := StageSheet.new(); sheet.stage = i; sheet.won = int(Career.d().career.get(str(i), 0)); add(sheet, Vector2(x + pw + 6.0, y)); sheet.size = Vector2(w - pw - 6.0, h); y += h + 14.0
 	var f := 84.0; var mine := FaceRow.of(_side(i), false, f); mine.named = true; add(mine, Vector2(x + 4.0, y)); var foes := FaceRow.of(s.away, true, f); foes.named = true; var mw: float = s.n * mine.step(); add(foes, Vector2(x + 4.0 + mw + 84.0, y)); lab(Tx.s("vs"), Vector2(x + mw + 18.0, y + 20.0), 38, Kit.GOLD, Kit.num); y += f + 26.0
-	lab(Tx.s("road.pick") if s.n > 1 else Tx.s("road.pick1"), Vector2(x + 4.0, y), 20); y += 32.0; var fr := _free(s.away); var bw := w / 3.0
-	for k in fr.size(): var c := Roster.by_id(fr[k]); var b := btn(Roster.title(c.id), Vector2(x + (k % 3) * bw, y + (k / 3) * 74), func() -> void: who = c.id; go("stage", i), Vector2(bw - 8.0, 66), Roster.tag(c.id)); b.face = c.id; b.on = c.id == who; b.fsize = 22; if b.on: first = b
+	lab(Tx.s("road.pick") if s.n > 1 else Tx.s("road.pick1"), Vector2(x + 4.0, y), 20); y += 32.0; var fr := _free(s.away); crowd(fr, who, Vector2(x, y), w, 6, 88.0, func(id: String) -> void: who = id; go("stage", i), true)
 	var ch := a.size.y - ph - 84.0; char_view = CharView.new(Vector2(rw, ch)); add(char_view, Vector2(rx, a.position.y + 64.0)); char_view.size = Vector2(rw, ch); char_view.show_char(who)
 	var p := _icon("ball", Tx.s("road.go"), Vector2(rx, a.end.y - ph - 4.0), func() -> void: play_stage(i), Vector2(rw, ph), "", "", Kit.ORANGE); p.big = true; p.fsize = 44
 func _free(away: Array) -> Array: return people().map(func(c: Dictionary) -> String: return c.id).filter(func(c: String) -> bool: return not c in away)
@@ -74,9 +73,8 @@ func _hold(foot: bool) -> void:          # the same page for both sports (CR-206
 	head(Tx.s("menu.hold")); var a := area(); var x := a.position.x + 20.0; var L: Dictionary = SaveGame.data.last; var rw := clampf(a.size.x * 0.278, 330.0, 400.0); var rx := a.end.x - rw; var ph := 112.0; var w := rx - x - 24.0; var y := a.position.y + 72.0
 	if next_run.is_empty() or next_run.me != L.me or next_look != MyPlayer.look() or foot != FbHold.is_run(next_run): next_look = MyPlayer.look(); next_run = _new_run(L.me, foot)
 	var rules: Dictionary = {"target": FbHold.TARGET, "time": FbHold.TIME} if foot else RuleSet.make("hold"); var how := PicLine.of([["crown", Tx.s("hold.win"), Kit.GOLD], ["versus", Tx.s("hold.lose"), Kit.TEAM[1]], ["cup", FbText.s("first", [rules.target]) if foot else Tx.s("first_to", [rules.target]), Kit.MIST], ["clock", Tx.s("hold.time", [int(rules.time / 60.0)]), Kit.MIST]], w); add(how, Vector2(x, y)); y += how.size.y + 14.0
-	add(HoldLadder.of(FbHold.best() if foot else int(SaveGame.data.htc.best)), Vector2(x + 4.0, y)); y += 98.0; var ppl := people(); var bw := w / 3.0; var tall := a.size.y > 800.0; var bh := 74.0 if tall else 60.0
-	for k in ppl.size(): var c: Dictionary = ppl[k]; var b := btn(Roster.title(c.id), Vector2(x + (k % 3) * bw, y + (k / 3) * (bh + 7.0)), func() -> void: L.me = c.id; go(current), Vector2(bw - 8.0, bh)); b.face = c.id; b.on = c.id == L.me; b.fsize = 22; if b.on: first = b
-	y += ceilf(ppl.size() / 3.0) * (bh + 7.0) + 9.0; var s := Career.scout(next_run); var f := 108.0 if tall else 92.0
+	add(HoldLadder.of(FbHold.best() if foot else int(SaveGame.data.htc.best)), Vector2(x + 4.0, y)); y += 98.0; var tall := a.size.y > 800.0
+	y += crowd(ids_of(people()), L.me, Vector2(x, y), w, 7 if MyPlayer.made() else 6, 100.0 if tall else 72.0, func(id: String) -> void: L.me = id; go(current)) + 9.0; var s := Career.scout(next_run); var f := 108.0 if tall else 92.0
 	lab(Tx.s("hold.first", [Tx.s("level." + str(s.level))]), Vector2(x + 4.0, y), 20, Kit.GOLD, Kit.bold, w); y += 32.0; var mine := FaceRow.of([L.me] + next_run.mates, false, f); mine.named = true; add(mine, Vector2(x + 4.0, y)); var foes := FaceRow.of(s.away, true, f); foes.named = true; var mw := mine.ids.size() * mine.step(); add(foes, Vector2(x + 4.0 + mw + 76.0, y)); lab(Tx.s("vs"), Vector2(x + mw + 14.0, y + f * 0.5 - 24.0), 36, Kit.GOLD, Kit.num)
 	y += f + 22.0; lab(_watch(s), Vector2(x + 4.0, y), 19, Kit.MIST, null, w); lab(_answer(s), Vector2(x + 4.0, y + 27.0), 19, Kit.MIST, null, w)
 	var ch := a.size.y - ph - 84.0; char_view = CharView.new(Vector2(rw, ch)); char_view.football = foot; add(char_view, Vector2(rx, a.position.y + 64.0)); char_view.size = Vector2(rw, ch); char_view.show_char(L.me)
@@ -99,8 +97,7 @@ func _s_chars() -> void:
 	head(Tx.s("menu.chars")); var L: Dictionary = SaveGame.data.last; var a := area(); if who == "": who = L.me
 	var d := Career.rated(who); var s := Career.sheet(who); var x := a.position.x + 350; var y := a.position.y + 78
 	char_view = CharView.new(Vector2(330, 540)); add(char_view, Vector2(a.position.x + 6, size.y - 556)); char_view.size = Vector2(330, 540); char_view.show_char(who)
-	var ppl := people(); var gw := a.end.x - x; var cw := gw / maxi(ppl.size(), 6)          # the whole width of the page (CR-175)
-	for i in ppl.size(): var c: Dictionary = ppl[i]; var b := btn(Roster.title(c.id), Vector2(x + i * cw, y), func() -> void: who = c.id; go("chars"), Vector2(cw - 6, 50)); b.face = c.id; b.fsize = 19; b.on = c.id == who; if b.on and sel < 0: first = b
+	var gw := a.end.x - x; crew(who, Vector2(x, y), gw, 50.0, func(id: String) -> void: who = id; go("chars"))          # the whole width of the page (CR-175)
 	lab(Tx.s("gap").join([Roster.title(who), "#%d" % d.num, Roster.tag(who)]), Vector2(x, y + 58), 24, Kit.GOLD, Kit.bold); _signature(Tx.s("ult.line", [Tx.s("ult." + d.ult), Tx.s("ult_d." + d.ult)]), Vector2(x, y + 90), gw); add(GrowthLine.of(s.points, s.earned, Career.GROW_TOTAL, gw), Vector2(x, y + 130)); y += 14
 	for i in Career.GROW.size():
 		var g: String = Career.GROW[i]; var up := int(s.up.get(g, 0)); var p := Vector2(x + (i % 3) * gw / 3.0, y + 156 + (i / 3) * 60)
@@ -123,8 +120,7 @@ var back_to := "chars"                    # the page the skills were opened from
 func _s_arts() -> void:
 	var fb := _on_pitch(); head(Tx.s("arts.title")); var a := area(); if who == "": who = SaveGame.data.last.me
 	var side := 300.0; var x := a.position.x + side + 10.0; var y := a.position.y + 78.0; var w := a.end.x - x; char_view = CharView.new(Vector2(side, 560)); char_view.football = fb; add(char_view, Vector2(a.position.x + 2, size.y - 572)); char_view.size = Vector2(side, 560); char_view.show_char(who)
-	var ppl := people(); var cw := w / maxi(ppl.size(), 6)
-	for i in ppl.size(): var c: Dictionary = ppl[i]; var b := btn(Roster.title(c.id), Vector2(x + i * cw, y), func() -> void: who = c.id; go("arts"), Vector2(cw - 2, 50)); b.face = c.id; b.fsize = 18; b.on = c.id == who; if b.on: first = b
+	crew(who, Vector2(x, y), w, 50.0, func(id: String) -> void: who = id; go("arts"))
 	lab(Tx.s("arts.about"), Vector2(x, y + 58), 19, Kit.MIST, null, w); y += 92.0; var step := minf((a.end.y - y) / 5.0, 118.0); var row: Array[ArtCard] = []; var mine := SkillBook.on(who, fb)
 	for q: String in SkillBook.pool(who, fb): var c := ArtCard.of(who, q, q in mine, func() -> void: _art(row, q), Vector2(w, step - 9.0)); c.focus_entered.connect(func() -> void: main.sound.play("ui", 0.25)); row.append(c); add(c, Vector2(x, y + step * (row.size() - 1)))
 func _art(row: Array[ArtCard], a: String) -> void:
@@ -140,9 +136,8 @@ func _top_of(id: String, foot: bool) -> void:
 func _s_cheers() -> void:
 	head(Tx.s("cheer.title")); var a := area(); if who == "": who = SaveGame.data.last.me
 	var x := a.position.x + 390; var y := a.position.y + 78; var w := a.end.x - x; var v := FbCheerView.new(Vector2(370, 600)); v.football = _on_pitch(); v.style = Cheers.of(who); char_view = v; add(v, Vector2(a.position.x + 6, size.y - 612)); v.size = Vector2(370, 600); v.show_char(who)
-	var ppl := people(); var cw := w / maxi(ppl.size(), 6)          # the whole width of the page (CR-175)
-	for i in ppl.size(): var c: Dictionary = ppl[i]; var b := btn(Roster.title(c.id), Vector2(x + i * cw, y), func() -> void: who = c.id; go("cheers"), Vector2(cw - 6, 50)); b.face = c.id; b.fsize = 19; b.on = c.id == who; if b.on: first = b
-	lab(Tx.s("cheer.about"), Vector2(x, y + 62), 19, Kit.MIST, null, w); y += 116; var row: Array[SlantButton] = []; var step := minf((a.end.y - y) / 3.0, 132.0)
+	crew(who, Vector2(x, y), w, 50.0, func(id: String) -> void: who = id; go("cheers"))          # the whole width of the page (CR-175)
+	lab(Tx.s("cheer.about"), Vector2(x, y + 62), 19, Kit.MIST, null, w); y += 104; var row: Array[SlantButton] = []; var step := minf((a.end.y - y) / ceilf(FbCheer.ALL.size() / 2.0), 132.0)
 	for i in FbCheer.ALL.size():
 		var c: String = FbCheer.ALL[i]; var ok := Cheers.knows(who, c); var note := Tx.s("cheer.mine") if c == FbCheer.own(who) else (Tx.s("cheer.from", [Roster.title(c)]) if ok else Tx.s("cheer.beat", [Roster.title(c)]))
 		var b := btn(Tx.s("cheer." + c), Vector2(x + (i % 2) * w / 2.0, y + (i / 2) * step), func() -> void: _cheer(v, row, i), Vector2(w / 2.0 - 8, step - 10.0), note); b.face = c; b.them = not ok; b.fsize = 28; b.on = c == v.style; row.append(b)
@@ -152,8 +147,7 @@ func _cheer(v: FbCheerView, row: Array[SlantButton], i: int) -> void:
 func _s_wear() -> void:
 	head(Tx.s("wear.title")); var a := area(); if who == "": who = SaveGame.data.last.me
 	var x := a.position.x + 390; var y := a.position.y + 78; var w := Wear.of(who); if not Wear.open(w.col): w.col = 0
-	char_view = CharView.new(Vector2(370, 600)); char_view.bare = true; char_view.football = _on_pitch(); add(char_view, Vector2(a.position.x + 6, size.y - 612)); char_view.size = Vector2(370, 600); char_view.show_char(who); var ppl := people(); var cw := (a.end.x - x) / maxi(ppl.size(), 6)
-	for i in ppl.size(): var c: Dictionary = ppl[i]; var b := btn(Roster.title(c.id), Vector2(x + i * cw, y), func() -> void: who = c.id; go("wear"), Vector2(cw - 6, 50)); b.face = c.id; b.fsize = 19; b.on = c.id == who; if b.on: first = b
+	char_view = CharView.new(Vector2(370, 600)); char_view.bare = true; char_view.football = _on_pitch(); add(char_view, Vector2(a.position.x + 6, size.y - 612)); char_view.size = Vector2(370, 600); char_view.show_char(who); crew(who, Vector2(x, y), a.end.x - x, 50.0, func(id: String) -> void: who = id; go("wear"))
 	lab(Tx.s("wear.about"), Vector2(x, y + 62), 20); y += 108; var step := clampf((a.end.y - y) / 5.0, 62.0, 88.0)          # five rows
 	var lw := 108.0 if Tx.en() else 86.0; var rw := a.end.x - x - lw - 6.0; var sw := clampf((rw - 150.0) / Wear.COLOURS.size(), 60.0, 96.0)          # everything there is to wear, side by side (CR-101)
 	for k: String in Wear.SLOTS:

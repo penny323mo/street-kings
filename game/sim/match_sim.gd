@@ -507,8 +507,8 @@ func _separate() -> void:
 				if l >= need: continue
 				if a.act == PlayerSim.Act.DUNK and a.y > 0.25 and (Ult.on(a, "sky") or Arts.doing(a, "poster")) or b.act == PlayerSim.Act.DUNK and b.y > 0.25 and (Ult.on(b, "sky") or Arts.doing(b, "poster")): continue          # over everybody
 				var nrm := d / l if l > 1e-4 else Vector2.RIGHT
-				var wa: float = a.mass * (0.6 + a.data.strength / 125.0) * (1.6 if a.screening or a.stance else 1.0)
-				var wb: float = b.mass * (0.6 + b.data.strength / 125.0) * (1.6 if b.screening or b.stance else 1.0)
+				var wa: float = a.mass * (0.6 + a.data.strength / 125.0) * (1.6 if a.screening or a.stance else 1.0) * (2.5 if Ult.on(a, "gate") else 1.0)
+				var wb: float = b.mass * (0.6 + b.data.strength / 125.0) * (1.6 if b.screening or b.stance else 1.0) * (2.5 if Ult.on(b, "gate") else 1.0)
 				# each gives way by weight, but nobody is shoved along faster than PUSH: what is left over stops the one who runs in
 				if not own.has(i): own[i] = a.vel.length()
 				if not own.has(j): own[j] = b.vel.length()
@@ -517,7 +517,7 @@ func _separate() -> void:
 				elif owner == b.id and a.team != b.team: pa += _power(b, a); wb *= 1.0 + _power(b, a) * 0.5
 				var ra := maxf(0.0, pa * Court.TICK + (a.pos - a.was).dot(nrm)); var rb := maxf(0.0, pb * Court.TICK - (b.pos - b.was).dot(nrm))
 				var ba := Ult.on(a, "bull") and a.team != b.team; var bb := Ult.on(b, "bull") and a.team != b.team
-				if ba != bb:                        # the charging bull keeps his line, whoever is in it goes flying
+				if ba != bb and not Ult.on(b if ba else a, "gate"):                        # the charging bull keeps his line, whoever is in it goes flying
 					var o := b if ba else a; var c := a if ba else b; var out := nrm if ba else -nrm
 					var side := c.vel.normalized().orthogonal(); side *= 1.0 if out.dot(side) >= 0.0 else -1.0          # thrown out of his way to the side, and faster than he comes: pushed ahead of him he would be run through (KI-41)
 					var fly := (out * 0.6 + side * 0.8).normalized() if c.vel.length() > 1.0 else out; var fast := maxf(2.4, c.vel.dot(fly) + 0.8)

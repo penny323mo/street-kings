@@ -34,11 +34,12 @@ static func reaches(m: MatchSim, p: PlayerSim) -> bool:
 
 ## A shoulder into a man who was there first and stands still is a foul of the attack. Not under the ring, and not in a signature move: those are out of the comic.
 static func charged(m: MatchSim, p: PlayerSim, o: PlayerSim) -> bool:
-	return m.owner == p.id and p.ult <= 0 and not m.practice and set_(o) and fan(p, o) > 0.6 and o.pos.length() > SEMI
+	return m.owner == p.id and not Ult.wild(p) and not m.practice and set_(o) and fan(p, o) > 0.6 and o.pos.length() > SEMI
 static func charge(m: MatchSim, p: PlayerSim, o: PlayerSim) -> void:
 	Ult.gain(m, o, PAY_CHARGE); Hype.add(m, o, "steal"); m.charge(p, o)
 
 ## A drive runs into a man who is set: it stops there.
 static func stop(m: MatchSim, p: PlayerSim, o: PlayerSim, v: float) -> void:
-	if v < STOP_V or m.owner != p.id or p.air or p.ult > 0 or p.act == Act.BULL or not o.stance or fan(p, o) < 0.6 or m.tick - o.stopped < STOP_GAP: return
+	var iron := Ult.on(o, "gate")          # nobody runs through the gate, not even the bull
+	if v < (STOP_V * 0.6 if iron else STOP_V) or m.owner != p.id or p.air or not iron and (Ult.wild(p) or p.act == Act.BULL or not o.stance) or fan(p, o) < 0.6 or m.tick - o.stopped < STOP_GAP: return
 	o.stopped = m.tick; p.slow = maxi(p.slow, 12); p.balance = maxf(0.0, p.balance - 0.25); Ult.gain(m, o, PAY); m.emit("STOPPED", o.id, {"on": p.id, "v": v})

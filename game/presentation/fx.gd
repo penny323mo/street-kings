@@ -17,7 +17,8 @@ const REST := 2.2                           # s of ordinary light before a small
 var h_col := Color.WHITE; var h_far := 0.0; var h_hold := 0.0; var h_out := 0.4; var h_t := 99.0
 var edge := EdgeGlow.new()
 const RIM := Vector3(0, Court.HOOP_Y, 0)
-const ULT_COL := {"phantom": Color("7de3ff"), "rain": Color("ffd257"), "bull": Color("ff6a3d"), "sky": Color("b79bff"), "gift": Color("6ff0b4"), "quake": Color("ffa52e")}
+const ULT_COL := {"phantom": Color("7de3ff"), "rain": Color("ffd257"), "bull": Color("ff6a3d"), "sky": Color("b79bff"), "gift": Color("6ff0b4"), "quake": Color("ffa52e"),
+	"shadow": Color("5b86ff"), "still": Color("e2ecff"), "net": Color("2fd3dc"), "gate": Color("c9d64a"), "comet": Color("ff74c4"), "glide": Color("f6e3b4")}
 const DUST := {"macau": Color(0.90, 0.83, 0.74, 0.70), "harbor": Color(0.70, 0.86, 1.0, 0.62), "kuniam": Color(0.86, 0.90, 0.88, 0.66), "rooftop": Color(0.96, 0.87, 0.72, 0.70), "coloane": Color(0.78, 0.82, 0.86, 0.60)}
 
 func _ready() -> void:

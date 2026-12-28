@@ -2,13 +2,13 @@ class_name BbTips
 extends Tips
 ## The lessons of a basketball match (CR-102). "free": he has the ball and nothing else stands out; "ult": his energy is full.
 const ALL := [
-	{"id": "ult", "role": "ball", "b": "ult", "icon": "ult", "ev": ["ULT"]}, {"id": "art", "so": true, "role": "ball", "b": "art", "icon": "ult", "ev": ["ART"]}, {"id": "art_def", "so": true, "role": "def", "b": "art", "icon": "ult", "ev": ["ART"]},
+	{"id": "ult", "role": "ball", "b": "ult", "icon": "ult", "ev": ["ULT"]}, {"id": "ult_def", "so": true, "role": "def", "b": "ult", "icon": "ult", "ev": ["ULT"]}, {"id": "art", "so": true, "role": "ball", "b": "art", "icon": "ult", "ev": ["ART"]}, {"id": "art_def", "so": true, "role": "def", "b": "art", "icon": "ult", "ev": ["ART"]},
 	{"id": "shoot", "role": "ball", "b": "shoot", "icon": "shoot", "ev": ["SHOT"]}, {"id": "pass", "role": "ball", "b": "pass", "icon": "pass", "ev": ["PASS"]}, {"id": "skill", "so": true, "role": "ball", "b": "skill", "icon": "skill", "ev": ["MOVE"]},
 	{"id": "dunk", "role": "ball", "b": "free", "icon": "sprint", "ev": ["DRIVE", "DUNK"]}, {"id": "screen", "role": "ball", "b": "free", "icon": "screen", "after": "dunk"}, {"id": "fake", "role": "ball", "b": "shoot", "icon": "shoot", "after": "shoot", "ev": ["PUMP"]},
 	{"id": "guard", "role": "def", "b": "skill", "icon": "guard"}, {"id": "block", "role": "def", "b": "skill", "icon": "block", "after": "guard"}, {"id": "steal", "role": "def", "b": "skill", "icon": "steal", "after": "block"}, {"id": "board", "role": "def", "b": "skill", "icon": "board", "after": "steal"},
 	{"id": "call", "so": true, "role": "mate", "b": "pass", "icon": "call"}]
-const KEY := {"shoot": "shoot", "fake": "shoot", "pass": "pass", "skill": "skill", "ult": "ult", "dunk": "sprint", "screen": "call", "guard": "guard", "block": "shoot", "steal": "pass", "board": "shoot", "call": "pass"}
-const PAD := {"shoot": "X", "fake": "X", "pass": "A", "skill": "B", "ult": "↑", "dunk": "RT", "screen": "Y", "guard": "LT", "block": "X", "steal": "A", "board": "X", "call": "A"}
+const KEY := {"shoot": "shoot", "fake": "shoot", "pass": "pass", "skill": "skill", "ult": "ult", "ult_def": "ult", "dunk": "sprint", "screen": "call", "guard": "guard", "block": "shoot", "steal": "pass", "board": "shoot", "call": "pass"}
+const PAD := {"shoot": "X", "fake": "X", "pass": "A", "skill": "B", "ult": "↑", "ult_def": "↑", "dunk": "RT", "screen": "Y", "guard": "LT", "block": "X", "steal": "A", "board": "X", "call": "A"}
 const ALONE := ["pass", "screen", "call"]          # one against one has none of these
 func _init(book: Dictionary) -> void: told = book; list = ALL
 static func by_id(i: String) -> Dictionary:
@@ -20,7 +20,7 @@ static func words(i: String, device: String) -> String:
 	return Tx.s("bt." + i, [_name(device, by_id(i).icon, i), _name(device, "dunk", "shoot")])
 ## What the thumb does for the lesson on the screen (CR-217), as in the training: see Coach.ask. best: the button that is worth pressing this moment, finish: what SHOOT would be.
 ## A block and a steal are shown when it is time for them, whatever the plate says, until he has done it once.
-const HAND := {"ult": ["ult", "tap"], "shoot": ["shoot", "hold"], "fake": ["shoot", "tap"], "pass": ["pass", "tap"], "skill": ["skill", "tap"], "screen": ["screen", "tap"], "guard": ["skill", "keep"], "call": ["pass", "tap"], "dunk": ["sprint", "keep"]}
+const HAND := {"ult": ["ult", "tap"], "ult_def": ["ult", "tap"], "shoot": ["shoot", "hold"], "fake": ["shoot", "tap"], "pass": ["pass", "tap"], "skill": ["skill", "tap"], "screen": ["screen", "tap"], "guard": ["skill", "keep"], "call": ["pass", "tap"], "dunk": ["sprint", "keep"]}
 const TIMELY := {"block": "shoot", "steal": "pass"}
 func point(role: String, best: String, finish: String, sec: float) -> Dictionary:
 	if role == "def":

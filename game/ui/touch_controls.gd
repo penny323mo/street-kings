@@ -143,6 +143,7 @@ var oop := false                          # PASS is a high one to a man on his w
 var put := false                          # the jump would end in a tip-in: press again
 var euro := false                          # SKILL is a euro step right now
 var energy := 0.0                          # 0..1
+var ult_side := "off"                      # when it can be used: with the ball, in defence, or both
 var ult_left := 0.0                        # 0..1 of the running signature move
 var arts := {}                             # button -> skill that this press would be (Arts.now)
 var carry: Array = []                      # [skill, how far it has rested] of everything he has with him
@@ -166,7 +167,7 @@ func _draw() -> void:
 		elif t == "skill" and euro: t = "euro"
 		elif t == "pass" and oop: t = "oop"
 		elif t == "board" and put: t = "put"
-		if k == "ult": TouchLook.ult(self, u, s[k][0], s[k][1], Tx.s("touch.ult"), energy, ult_left, on("ult"), mode in ["ball", "coming"], alpha * back(k), _veil("ult")); if k == asked() and not on(k): TouchLook.show_press(self, u, s[k][0], s[k][1], ask.how, now, ask.get("sec", 0.5))
+		if k == "ult": TouchLook.ult(self, u, s[k][0], s[k][1], Tx.s("touch.ult"), energy, ult_left, on("ult"), mode in ["ball", "coming"] and ult_side != "def" or mode == "def" and ult_side != "off", alpha * back(k), _veil("ult")); if k == asked() and not on(k): TouchLook.show_press(self, u, s[k][0], s[k][1], ask.how, now, ask.get("sec", 0.5))
 		if k == "ult": continue
 		var c: Vector2 = s[k][0]; var r: float = s[k][1]; var p := on(k) or owner_input != null and owner_input.waits(k); var col := (Kit.RED if t in ["dunk", "clutch"] else Kit.ORANGE) if k == "shoot" else (Kit.GOLD.darkened(0.2) if t == "oop" else Kit.TEAL if k == "pass" else LOW)
 		var q := look.gold(k)
