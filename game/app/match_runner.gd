@@ -24,6 +24,7 @@ func start(home: Array, away: Array, levels: Array, seed_: int, opts := {}) -> v
 	for p in sim.players: intents.append(Intent.new())
 	for q in ai.minds: if human >= 0 and sim.players[q.id].team == sim.players[human].team: q.chem = opts.get("chem", 0)
 	if opts.has("tactic"): ai.tactic[0] = opts.tactic.duplicate()
+	if opts.has("foe"): ai.tactic[1] = opts.foe.duplicate()          # how the others play (CR-207)
 	rec.begin(home, away, seed_, opts); rec.setup["levels"] = levels.duplicate(); rec.setup["tactics"] = []
 	_snap(); _snap(); running = true
 func start_replay(r: Replay, from: int, to: int) -> void:

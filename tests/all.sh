@@ -152,6 +152,7 @@ part gossiptab "$G" --headless --path game -s ../tests/gossip.gd -- tab
 part fbheads "$G" --headless --path game -s ../tests/fb_heads.gd
 part fbcross "$G" --headless --path game -s ../tests/fb_cross.gd
 part fbopening "$G" --headless --path game -s ../tests/fb_opening.gd
+part holdstyles "$G" --headless --path game -s ../tests/hold_styles.gd
 part fbhold    "$G" --headless --path game -s ../tests/fb_hold.gd
 part fbstyles  "$G" --headless --path game -s ../tests/fb_hold.gd -- part=styles
 part faces "$G" --headless --path game -s ../tests/faces.gd

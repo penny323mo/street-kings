@@ -147,6 +147,17 @@ static func next_team(r: Dictionary, rng: RandomNumberGenerator) -> Array:
 	return away
 static func run_match(r: Dictionary) -> Dictionary:
 	if FbHold.is_run(r): return FbHold.run_match(r)
+	var c := _run_match(r); c.style = scout(r).kind; return c
+## How a team plays that is known for this (CR-207): what the page before the match says is what it does. ai: added to what each of them likes anyway, and one thing
+## nobody does otherwise: wall, he goes up against every shot he can reach; glass is in their ratings alone (two of three go for a rebound anyway, a third changed nothing);
+## tactic: [offence, defence] as in AIDirector.tactic.
+const STYLES := {"outside": {"ai": {"shoot": 0.8}, "tactic": [1, 0]}, "drive": {"ai": {"risk": 1.0}, "tactic": [2, 0]}, "block": {"ai": {"wall": 1.0}, "tactic": [0, 2]}, "hands": {"ai": {"gamble": 1.6}, "tactic": [0, 1]},
+	"lock": {"ai": {}, "tactic": [0, 1]}, "glass": {"ai": {}, "tactic": [0, 0]}, "pass": {"ai": {"pass": 1.2, "discipline": 0.8}, "tactic": [0, 0]}}
+static func styled(d_: Dictionary, kind: String) -> Dictionary:
+	var r := d_.duplicate(true); var add: Dictionary = STYLES[kind].ai
+	for k: String in add: r.ai[k] = float(r.ai.get(k, 0.0)) + float(add[k])
+	return r
+static func _run_match(r: Dictionary) -> Dictionary:
 	var rng := RandomNumberGenerator.new(); rng.seed = int(r.seed) + int(r.streak) * 977; var home: Array = [r.me] + r.mates; var away := next_team(r, rng); var lv := hold_level(int(r.streak)); var open: Array = COURT_NEED.keys().filter(court_open).filter(Packs.has)          # nobody waits for a court between two matches of a run
 	return {"kind": "htc", "run": r, "home": home, "away": away, "level": lv, "mate_level": 3, "boost": hold_boost(int(r.streak)), "rules": RuleSet.make("hold"), "court": open[rng.randi() % open.size()]}
 ## Up to three cards, each with its title t and description d.
@@ -159,7 +170,7 @@ static func offer(r: Dictionary) -> Array:
 const SKILL_KIND := {"three": "outside", "mid": "outside", "speed": "drive", "handle": "drive", "layup": "drive", "dunk": "drive", "block": "block", "steal": "hands", "defense": "lock", "rebound": "glass", "passing": "pass"}
 static func scout(r: Dictionary) -> Dictionary:           # {away, level, id, key, value, average, kind}
 	if FbHold.is_run(r): return FbHold.scout(r)
-	var m := run_match(r); var all := []
+	var m := _run_match(r); var all := []
 	for id: String in m.away:
 		var c := boosted(Roster.by_id(id), m.boost)
 		for k: String in SKILL_KIND: all.append({"id": id, "key": k, "value": c[k], "average": Roster.average(k), "kind": SKILL_KIND[k], "z": (Roster.by_id(id)[k] - Roster.average(k)) / _spread(k)})

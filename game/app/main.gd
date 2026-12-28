@@ -126,6 +126,7 @@ func start_match(c: Dictionary) -> void:
 	var cards: Array = c.get("run", {}).get("cards", []); var add: int = c.get("boost", 0)
 	var home: Array = c.home.map(func(i: String) -> Dictionary: return Roster.by_id(i) if c.kind == "quick" and L.std else Career.rated(i, cards)); var away: Array = c.away.map(Roster.by_id)
 	if add > 0: away = away.map(Career.boosted.bind(add))
+	if c.has("style"): away = away.map(Career.styled.bind(c.style)); opts.foe = Career.STYLES[c.style].tactic.duplicate()          # CR-207
 	if not c.kind in ["tutorial", "shootout"]:          # skills (CR-141): one's own as they are chosen, the others with their first three, the easiest opponents with none
 		home = home.map(func(x: Dictionary) -> Dictionary: var y := x.duplicate(); y["arts"] = SkillBook.give(x.id, c.kind == "quick" and L.std); return y)
 		if c.level > 0: away = away.map(func(x: Dictionary) -> Dictionary: var y := x.duplicate(); y["arts"] = Arts.plain(x); return y)
