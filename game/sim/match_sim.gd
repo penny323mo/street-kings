@@ -285,13 +285,14 @@ var tossed := false
 const THROW := 34                        # ticks after the whistle before he throws: the net and the cheer first
 const PATIENCE := 14                     # ticks of the check for which he waits until nobody stands in the line
 const FETCH_MAX := 45                    # ticks of the check after which he throws, whatever the other one is doing
+const OWN_FETCH := 5.5                   # m from where he starts
 const FETCH_LAST := 110                  # and after which it comes by itself: nobody could get at it
 func _fetch() -> void:
 	if owner < 0 and (picker < 0 and phase_t >= 2 or phase_t % 8 == 7):          # looked at again until somebody has it: the best man may have been in the air
 		var best := 99.0; var h := handler(next_offense if phase == Phase.DEAD else offense); var who := -1; var at := Court.flat(ball.pos + ball.vel * 0.25)
 		for p in players:
-			if p == h or p.air or p.busy(): continue
-			var d := p.pos.distance_to(at) + at.distance_to(check_spot(p)) * 0.5 + (2.0 if matchup(p) == h else 0.0) - (1.5 if p.id == picker else 0.0) + (0.8 if friends.size() == 2 and p.id in friends else 0.0)          # near the ball, and with little to walk afterwards; not the man who has to guard the start
+			if p == h and at.distance_to(check_spot(h)) > OWN_FETCH or p.air or p.busy(): continue          # what rolls away behind the man who starts he fetches himself (CR-203)
+			var d := p.pos.distance_to(at) + at.distance_to(check_spot(p)) * 0.8 + (2.0 if matchup(p) == h else 0.0) + (0.0 if p == h else 1.5) - (1.5 if p.id == picker else 0.0) + (0.8 if friends.size() == 2 and p.id in friends else 0.0)          # near the ball, and with little to walk afterwards (before CR-203 that counted too little: one ran after it for ten metres and everybody waited); not the man who has to guard the start; and a throw takes time as well
 			if d < best: best = d; who = p.id
 		if who >= 0: picker = who
 	if picker < 0: return
@@ -333,6 +334,9 @@ func _bring() -> void:
 	var h := handler(next_offense if phase == Phase.DEAD else offense); var hold := BallPlay.hold_point(h)
 	if not tossed:
 		if tick > 5: _fetch()
+		if owner == h.id and picker == h.id:          # he has it already: nobody has to throw it
+			if hold_blend == 0: tossed = true; possession += 1; bstate = B.HELD; last_touch = h.id
+			return
 		if owner >= 0 and hold_blend == 0 and not h.busy() and not h.air and phase_t + (0 if phase == Phase.DEAD else DEAD_TICKS) >= THROW and _facing(players[owner], h) and (_lane(players[owner].pos, h) or phase == Phase.CHECK and phase_t > PATIENCE) or phase == Phase.CHECK and (picker < 0 and (tick < 5 or players.size() == 1 or phase_t > 30) or owner >= 0 and hold_blend == 0 and phase_t > FETCH_MAX or phase_t > FETCH_LAST):
 			var T := clampi(roundi(ball.pos.distance_to(hold) * 4.4), 14, TOSS)
 			tossed = true; owner = -1; info_toss = {"from": ball.pos, "t": 0, "T": T, "arc": Court.G * T * T / 28800.0}
