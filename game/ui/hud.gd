@@ -108,7 +108,7 @@ func _on(e: Dictionary) -> void:
 		"CLEARED": if e.who == me: _tag(me, Tx.s("tag_.cleared"), Kit.TEAL)
 		"GAIN": if e.change and s.players[e.who].team == 0 and not s.cleared: _tag(e.who, Tx.s("tag_.clear"), Kit.GOLD, HELP)
 		"REJECTED":
-			if e.who == me and not e.why in ["SAME_TICK", "NO_BALL", "HAS_BALL"]: _tag(me, Tx.s("no." + (e.why if e.why in ["CLEAR", "NO_DRIBBLE", "TIRED", "NO_TARGET", "ENERGY"] else "other")), Kit.RED, HELP)
+			if e.who == me and not e.why in ["SAME_TICK", "NO_BALL", "HAS_BALL"]: _tag(me, Tx.s("no." + (e.why if e.why in ["CLEAR", "NO_DRIBBLE", "TIRED", "NO_TARGET", "ENERGY", "THEIR_BALL"] else "other")), Kit.RED, HELP)
 		"CALL": if e.who != me: _tag(e.who, Tx.s("tag_.call"), Kit.MIST)
 		"NO_LANE": _tag(e.who, Tx.s("tag_.shut"), Kit.MIST)
 		"SCREEN_CALL": _tag(e.who, Tx.s("tag_.screen"), Kit.MIST)

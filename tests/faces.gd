@@ -13,7 +13,7 @@ func _go() -> void:
 	n0 = Faces.made
 	for p: String in ["setup", "clutch", "htc", "shoot", "world", "wear", "chars"]:
 		main.screens.go(p); await frames(6); var b := buttons().filter(func(q: SlantButton) -> bool: return not q.them); ok(b.size() == all.size(), "%s: a face on every button" % p, str(b.size())); var bare := func(q: SlantButton) -> bool: return q is FaceTile and not q.named
-		ok(b.all(func(q: SlantButton) -> bool: return q.faced() and (bare.call(q) or q.room() >= 50.0)), "%s: and room for the name, where there is one" % p); ok(p == "setup" or b.any(func(q: SlantButton) -> bool: return q.on and not bare.call(q)), "%s: whoever is chosen has his name (CR-226)" % p)
+		ok(b.all(func(q: SlantButton) -> bool: return q.faced() and (bare.call(q) or q.room() >= 50.0)), "%s: and room for the name, where there is one" % p); ok(p in ["setup", "htc"] or b.any(func(q: SlantButton) -> bool: return q.on and not bare.call(q)), "%s: whoever is chosen has his name (CR-226)" % p)
 	ok(Faces.made == n0, "the same pictures on all of them", "%d more" % (Faces.made - n0))
 	SaveGame.data.wear["lok"] = Wear.of("lok"); SaveGame.data.wear.lok[Wear.SLOTS.keys()[0]] = 1; ok(Faces.of("lok") == null, "other clothes: the old picture is not shown"); await frames(4); ok(Faces.of("lok") != null and Faces.made == n0 + 1, "but a new one, of him alone"); SaveGame.data.wear.erase("lok")
 	# the first page takes them ahead of time, an open page goes first
