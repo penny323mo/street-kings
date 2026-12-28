@@ -32,6 +32,7 @@ static func said(c: Dictionary) -> String:
 	return "final." + str(c.pitch) if c.get("final", false) else str(c.away[0])
 ## The matches that begin with it: whole ones, against somebody.
 static func wanted(c: Dictionary) -> bool: return not off and not c.away.is_empty() and c.get("kind", "") in ["quick", "career", "world", "htc", "hold", "football", "league", "crew", "duel"]
+var record := ""                          # "Against Bao: 3 won, 1 lost" (CR-211)
 static func open(m: Main, c: Dictionary, heads_: Array, place_: String, rule_: String) -> Versus:
 	var v := Versus.new(); v.main = m; var key := str([c.home, c.away, c.get("sport", "")]); v.length = SHORT if key == last else LONG; last = key; v.heads = heads_; v.place = place_; v.rule = rule_; var foot: bool = c.get("sport", "") == "football"
 	v.tint = Kit.TEAL if foot else Kit.ORANGE; v.king = FinaleView.open(foot); v.set_anchors_preset(PRESET_FULL_RECT); v.process_mode = PROCESS_MODE_ALWAYS; v.mouse_filter = MOUSE_FILTER_STOP
@@ -40,7 +41,8 @@ static func open(m: Main, c: Dictionary, heads_: Array, place_: String, rule_: S
 	return v
 ## What the first of the others has to say, and whether there is time for it.
 func _hear(c: Dictionary) -> void:
-	var book: Dictionary = SaveGame.data.met; var id: String = c.away[0]; var n := Met.count(book, id); var k := Met.mood(book, id); var new_ := n != heard; heard = n
+	var book: Dictionary = SaveGame.data.met; var id: String = c.away[0]; var n := Met.count(book, id); if n > 0: record = Tx.s("met.versus", [Roster.title(id), Met.tally(book, id)])
+	var k := Met.mood(book, id); var new_ := n != heard; heard = n
 	if length == LONG: rival = id; words = Met.words(book, id, said(c))
 	elif new_ and k != "": length = AGAIN; rival = id; words = "%s.%s" % [id, k]
 var gone := false
@@ -90,3 +92,5 @@ func _over() -> void:
 	var tw := maxf(Kit.width(place, 32), Kit.width(rule, 19)) + 76.0; var ty := a.end.y - 88.0 + (1.0 - clampf(t / 0.2, 0.0, 1.0) + 1.0 - shut()) * 120.0
 	Kit.panel(front, Rect2(w / 2.0 - tw / 2.0 - d, ty, tw, 78), Color(Kit.INK, 0.92)); Kit.text(front, place, Vector2(w / 2.0 - d + 3.0, ty + 27), 32, Color.WHITE); Kit.text(front, rule, Vector2(w / 2.0 - d - 3.0, ty + 59), 19, Kit.GOLD, Kit.body)
 	if up > 0.0 and shut() > 0.0: var k := (1.0 + 1.6 * (1.0 - up)) * minf(1.0, shut() * 1.4); front.draw_set_transform(Vector2(w / 2.0, h * 0.47), -0.06, Vector2(k, k)); Kit.text(front, Tx.s("vs"), Vector2.ZERO, 170, Color.WHITE, Kit.num, 1, 26, Kit.INK); front.draw_set_transform(Vector2.ZERO)
+	var pop := clampf((t - IN - 0.16) / 0.14, 0.0, 1.0) * minf(1.0, shut() * 1.4)          # and under it how it stands between the two
+	if record != "" and pop > 0.0: var rw := Kit.width(record, 24) + 52.0; front.draw_set_transform(Vector2(w / 2.0 - 8.0, h * 0.47 + 104.0), 0.0, Vector2(pop, pop)); Kit.panel(front, Rect2(-rw / 2.0, -21.0, rw, 42.0), Color(Kit.INK, 0.92)); Kit.text(front, record, Vector2.ZERO, 24, Kit.GOLD, null, 1); front.draw_set_transform(Vector2.ZERO)

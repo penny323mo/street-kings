@@ -8,6 +8,12 @@ static func note(book: Dictionary, away: Array, won: bool, at: String) -> void:
 		if not Roster.LIST.any(func(c: Dictionary) -> bool: return c.id == id): continue
 		var m: Dictionary = book.get(id, {"won": 0, "lost": 0, "row": 0, "at": ""}); var s := 1 if won else -1; var k := "won" if won else "lost"
 		m[k] = mini(int(m[k]) + 1, MOST); m.row = clampi(int(m.row) + s, -MOST, MOST) if signi(int(m.row)) == s else s; m.at = at; book[id] = m
+## How it stands between the two, once they have met: "3 won, 1 lost" (CR-211).
+static func tally(book: Dictionary, id: String) -> String: var m: Dictionary = book.get(id, {}); return Tx.s("met.tally", [int(m.won), int(m.lost)]) if count(book, id) > 0 else ""
+## The same as a line of the results, from the second match on: against the first of the other side, whose card stood before the match.
+static func line(book: Dictionary, cfg: Dictionary) -> Array:
+	var away: Array = cfg.get("away", []); if away.is_empty() or cfg.get("kind", "") in ["clutch", "sit", "drill"] or count(book, away[0]) < 2: return []
+	return [tally(book, away[0]), Tx.s("met.against", [Roster.title(away[0])])]
 static func count(book: Dictionary, id: String) -> int: var m: Dictionary = book.get(id, {}); return int(m.get("won", 0)) + int(m.get("lost", 0))
 ## What he remembers: "" nothing yet or nothing new to say, "l" he lost the last time, "s" again and again, "w" he won, "t" again and again.
 static func mood(book: Dictionary, id: String) -> String:
