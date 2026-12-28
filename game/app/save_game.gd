@@ -9,6 +9,8 @@ const DEFAULTS := {
 	"totals": {"games": 0, "wins": 0, "pts": 0, "fgm": 0, "fga": 0, "tpm": 0, "tpa": 0, "reb": 0, "ast": 0, "stl": 0, "blk": 0, "tov": 0, "dunk": 0, "perfect": 0, "best_pts": 0, "streak": 0, "best_streak": 0, "row_won": 0, "row_lost": 0, "row_level": 0},
 	"chars": {}, "career": {}, "htc": {"best": 0}, "shoot": {"best": 0, "wins": 0, "played": 0, "level": 1}, "chem": {}, "challenges": {}, "near": {}, "clutch": {}, "mine": {}, "wear": {},          # accessories of each character (CR-059)
 	"arts": {},                               # the skills everybody takes along and how often he has used them (CR-141): SkillBook
+	"gossip": {},                             # what the neighbours have heard about each man (CR-200): Gossip
+	"met": {},                                # how it went the last times against each of them (CR-198): Met
 	"tops": {},                               # the most each of them has done in one match (CR-139): Tops
 	"cheers": {"got": {}, "use": {}},         # and what he does after a goal and a win (CR-131): Cheers
 	"told": {},                               # which buttons have been explained (CR-102): BbTips
@@ -73,7 +75,7 @@ static func legal(d: Dictionary) -> Dictionary:
 	for k: Variant in d.mine.keys(): if not kinds.has(k) or not typeof(d.mine[k]) in kinds[k]: d.mine.erase(k)
 	ids.append(MyPlayer.ID)
 	var on := {}; for k: Variant in d.wear: if k in ids: on[k] = Wear.mend(d.wear[k])
-	d.wear = on; d.cheers = Cheers.mend(d.cheers, ids); d.tops = Tops.mend(d.tops, ids, Tops.BB); d.arts = SkillBook.mend(d.arts, ids); var l: Dictionary = d.last; var span := {"mode": [1, 3], "time": [30, 1200], "target": [1, 99], "off": [0, 2], "def": [0, 2]}
+	d.wear = on; d.cheers = Cheers.mend(d.cheers, ids); d.tops = Tops.mend(d.tops, ids, Tops.BB); d.arts = SkillBook.mend(d.arts, ids); d.met = Met.mend(d.met); d.gossip = Gossip.mend(d.gossip, ids); var l: Dictionary = d.last; var span := {"mode": [1, 3], "time": [30, 1200], "target": [1, 99], "off": [0, 2], "def": [0, 2]}
 	for k: String in span: if not _in(l[k], span[k][0], span[k][1]): l[k] = z.last[k]
 	if not l.me in ids or l.me == MyPlayer.ID and not d.mine.get("made", false): l.me = z.last.me
 	if not Career.COURT_NEED.has(l.court): l.court = z.last.court

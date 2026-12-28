@@ -68,6 +68,17 @@ func _dares() -> void:
 			var line := await _card(v, here, away); if line != "": said[ids[i]] = line
 	ok(said.size() == 6 and said.values().size() == 6, "every one of them has his own words", str(said)); var c := B.merged({"home": [ids[0]], "away": [ids[1]]}, true); var one := start(c); await over(one); var two := start(c); while two.t < 0.9: await process_frame
 	ok(two.length == Versus.SHORT and two.dare == null, "the same two again: no time for words"); await over(two)
+## CR-198: what they say when they remember, all of it, in both languages, with three on a side; one screen at a time: met=phone, met=wide, met=tab
+func _met(where: String) -> void:
+	SaveGame.path = "user://test_versus_met_%s.json" % where; SaveGame.data = SaveGame.DEFAULTS.duplicate(true); SaveGame.data.flags.tutorial = true; main = Main.new(); root.add_child(main); await frames(4); var ids: Array = Roster.LIST.map(func(q: Dictionary) -> String: return q.id)
+	for r in 2:
+		root.size = {"phone": Vector2i(1558, 720), "wide": Vector2i(1280, 720), "tab": Vector2i(1280, 960)}[where]; Kit.side = 54.0 if where == "phone" else -1.0; var said := {}
+		for i in 6: for k in 4:
+			var lang: String = Tx.LANGS[r]; SaveGame.data.settings.lang = lang; main.apply_settings(); Versus.last = ""; var row: int = [1, -1, 3, -3][k]; SaveGame.data.met = {ids[i]: {"won": 1, "lost": 1, "row": row, "at": ""}}
+			var away := [ids[i], ids[(i + 2) % 6], ids[(i + 5) % 6]]; var v := start((F if (i + k) % 2 else B).merged({"home": [ids[(i + 1) % 6], ids[(i + 3) % 6], ids[(i + 4) % 6]], "away": away}, true)); var here := "%s %s %s" % [root.size, lang, v.words]; ok(v.words == "%s.%s" % [ids[i], "lwst"[k]], "%s: the right words" % here)
+			Kit.spy = []; Engine.time_scale = 4.0; while v.t < 1.0: await process_frame
+			var line := await _card(v, here, away); if line != "": said[line] = here
+		ok(said.size() == 24, "%s: nobody says what another one says" % root.size, str(said.size()))
 ## The card stands: he says something, on the page, in front of nobody, and nobody else says it. Gives back what he says.
 func _card(v: Versus, here: String, away: Array) -> String:
 	Engine.time_scale = 1.0          # until here it went by faster: what is looked at is where it stands, not how long it takes
@@ -98,6 +109,7 @@ func _road() -> void:
 func _go() -> void:
 	if "heads" in OS.get_cmdline_user_args(): await _heads(); print("versus: %d checks, %d failed" % [done, fails]); quit(1 if fails else 0); return          # only that part
 	if Array(OS.get_cmdline_user_args()).any(func(q: String) -> bool: return q.begins_with("road")): await _road(); print("versus: %d checks, %d failed" % [done, fails]); quit(1 if fails else 0); return
+	for w: String in OS.get_cmdline_user_args(): if w.begins_with("met="): await _met(w.trim_prefix("met=")); print("versus: %d checks, %d failed" % [done, fails]); quit(1 if fails else 0); return
 	if "dares" in OS.get_cmdline_user_args(): await _dares(); print("versus: %d checks, %d failed" % [done, fails]); quit(1 if fails else 0); return
 	SaveGame.path = "user://test_versus.json"; SaveGame.data = SaveGame.DEFAULTS.duplicate(true); SaveGame.data.flags.tutorial = true; main = Main.new(); root.add_child(main); await frames(4)
 	for c: Dictionary in [B, F]:

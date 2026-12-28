@@ -4,7 +4,7 @@ static func finish(cfg: Dictionary, s: MatchSim, rec: Replay = null) -> Dictiona
 	var aim := Goals.next()
 	if cfg.kind == "clutch": var was := int(Career.sheet(cfg.home[0]).earned); var c := _sheet(cfg, s, rec, Clutch.settle(cfg, s.winner == 0) + SkillBook.note(cfg.home[0], s.players[0].used, was)); c["goal"] = Goals.moved(aim, Goals.next()); SaveGame.store(); return c          # the last seconds are no whole match: nothing of them is counted (CR-084)
 	var st: Dictionary = s.stats[0]; var won := s.winner == 0; var t: Dictionary = SaveGame.data.totals
-	t.games += 1; t.wins += int(won)
+	t.games += 1; t.wins += int(won); Met.note(SaveGame.data.met, cfg.away, won, Versus.said(cfg)); Gossip.note(SaveGame.data.gossip, cfg.home[0], cfg.away, won)          # CR-198, CR-200
 	for k: String in ["pts", "fgm", "fga", "tpm", "tpa", "reb", "ast", "stl", "blk", "tov", "dunk", "perfect"]: t[k] += st[k]
 	t.best_pts = maxi(t.best_pts, st.pts); t.streak = t.streak + 1 if won else 0; t.best_streak = maxi(t.best_streak, t.streak)
 	var had := int(Career.sheet(cfg.home[0]).earned); var end_ := FinaleView.open(false); var got := Career.settle(cfg, s); if won: for l: Array in Cheers.learn(cfg.away, s.stats.slice(cfg.home.size()).map(func(x: Dictionary) -> int: return int(x.pts))): got.insert(mini(1, got.size()), l)          # CR-131

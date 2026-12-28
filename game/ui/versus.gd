@@ -3,9 +3,11 @@ extends Control
 ## Who plays with me, who against me, and where (CR-091): two slabs close over the court, stay a moment and open again. The match waits meanwhile and has not lost a tick when it begins.
 const LONG := 2.35
 const SHORT := 1.3
+const AGAIN := 1.9                         # the same sides again, and since the last card a match between them has ended: there is something to say about it (CR-198)
 const IN := 0.24
 const OUT := 0.28
 static var off := false                    # for tests that play a match by hand, tick by tick; tests/versus.gd, tests/flow.gd and tests/web.mjs have the card
+static var heard := 0                      # how many matches with him there had been when the last card was shown
 static var last := ""                      # the sides that were shown last: the same ones again are shown for a shorter time
 var t := 0.0
 var length := LONG
@@ -19,7 +21,7 @@ var king := false                           # he has come to the end of the road
 var main: Main
 var thump := 0
 var front := Control.new()                 # the words, before the men
-var rival := ""                            # who says something: the first of the others (CR-193); not when the same sides meet again: that card is gone too soon
+var rival := ""                            # who says something: the first of the others (CR-193); when the same sides meet again only about the match that has just ended
 var words := ""
 var dare: Quip
 var dare_at := Vector2.ZERO
@@ -34,8 +36,13 @@ static func open(m: Main, c: Dictionary, heads_: Array, place_: String, rule_: S
 	var v := Versus.new(); v.main = m; var key := str([c.home, c.away, c.get("sport", "")]); v.length = SHORT if key == last else LONG; last = key; v.heads = heads_; v.place = place_; v.rule = rule_; var foot: bool = c.get("sport", "") == "football"
 	v.tint = Kit.TEAL if foot else Kit.ORANGE; v.king = FinaleView.open(foot); v.set_anchors_preset(PRESET_FULL_RECT); v.process_mode = PROCESS_MODE_ALWAYS; v.mouse_filter = MOUSE_FILTER_STOP
 	for i in 2: var ids: Array = c.away if i else c.home; v.names[i] = ids.map(Roster.title); var s := TeamView.new(Vector2(640, 640)); s.show_team(ids, i == 1, foot, -1.0 if i else 1.0); v.add_child(s); v.sides.append(s)
-	v.front.set_anchors_preset(PRESET_FULL_RECT); v.front.mouse_filter = MOUSE_FILTER_IGNORE; v.add_child(v.front); v.front.draw.connect(v._over); if v.length == LONG and Roster.LIST.any(func(q: Dictionary) -> bool: return q.id == c.away[0]): v.rival = c.away[0]; v.words = said(c)
+	v.front.set_anchors_preset(PRESET_FULL_RECT); v.front.mouse_filter = MOUSE_FILTER_IGNORE; v.add_child(v.front); v.front.draw.connect(v._over); if Roster.LIST.any(func(q: Dictionary) -> bool: return q.id == c.away[0]): v._hear(c)
 	return v
+## What the first of the others has to say, and whether there is time for it.
+func _hear(c: Dictionary) -> void:
+	var book: Dictionary = SaveGame.data.met; var id: String = c.away[0]; var n := Met.count(book, id); var k := Met.mood(book, id); var new_ := n != heard; heard = n
+	if length == LONG: rival = id; words = Met.words(book, id, said(c))
+	elif new_ and k != "": length = AGAIN; rival = id; words = "%s.%s" % [id, k]
 var gone := false
 func _leave() -> void: if not gone: gone = true; t = maxf(t, length - OUT); mouse_filter = MOUSE_FILTER_IGNORE; if main.versus == self: main.begin()
 func skip() -> void: t = maxf(t, length - OUT)
