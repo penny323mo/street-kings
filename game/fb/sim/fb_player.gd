@@ -20,6 +20,8 @@ var next_touch := {}                         # while he dribbles: foot, tick (of
 var stance := false                          # jockeying
 var energy := 0.0                            # 0..100, fills the signature move
 var ult := 0                                 # ticks left of it
+var rush := 0                                # ticks for which his side runs with a comet (FbUlt)
+var quick := Vector3.ONE                     # what a signature move makes of vmax, acc and cut at the moment; they are multiplied with it
 var stamina := 1.0
 var stats := {}
 var rest := {}                               # skill (FbArts) -> tick from which it can be used again
@@ -152,7 +154,8 @@ func motor() -> void:
 	if boost > 0: boost -= 1
 	if zip > 0: zip -= 1
 	var s := vel.length()
-	if it.sprint and s > vmax * 0.6: stamina = maxf(0.0, stamina - lerpf(0.080, 0.045, r.stamina) * dt)
+	if rush > 0: stamina = minf(1.0, stamina + 0.055 * dt)          # a comet costs nobody breath
+	elif it.sprint and s > vmax * 0.6: stamina = maxf(0.0, stamina - lerpf(0.080, 0.045, r.stamina) * dt)
 	else: stamina = minf(1.0, stamina + (0.10 if s < 0.6 else 0.055) * dt)
 ## The steady push that brings him to a place in so many ticks.
 func pull_to(p: Vector2, ticks: int) -> Vector2:

@@ -2,10 +2,13 @@ class_name FbNow
 ## What a signature move of football is good for, said while it runs, and how one defends against one: a picture, one line, and the time that is left (CR-127); the same as UltNow in basketball (CR-125). Not a lesson: it is the state of the match, so it is there every time.
 ## Every line is true in the rules (FbUlt, FbSkill.odds, FbDuel.tackle_hit and slide_hit, FbKick._strain). Where a move is of no use there is no line.
 const SAY := {          # the picture, the key, the button of a pad. win: iron without the ball; air: sky without the ball; lone: tide without a team-mate (KI-100)
-	"phantom": ["skill", "skill", "B"], "bend": ["shoot", "shoot", "X"], "iron": ["shield", "guard", "LT"], "win": ["tackle", "shoot", "X"], "sky": ["sprint", "sprint", "RT"], "air": ["first", "shoot", "X"], "tide": ["pass", "pass", "A"], "lone": ["shoot", "shoot", "X"], "quake": ["shoot", "shoot", "X"]}
-const FOE := {"phantom": ["jockey", "guard", "LT"], "bend": ["tackle", "shoot", "X"], "iron": ["slide", "call", "Y"], "sky": ["sprint", "sprint", "RT"], "tide": ["jockey", "guard", "LT"], "lone": ["jockey", "guard", "LT"], "quake": ["tackle", "shoot", "X"]}
-const LIT := {"lone": "shoot", "phantom": "skill", "bend": "shoot", "iron": "shield", "win": "shoot", "sky": "sprint", "air": "shoot", "tide": "pass", "quake": "shoot"}          # the place on the glass
-const ANSWER := {"phantom": ["skill"], "bend": ["shoot"], "iron": ["pass"], "sky": ["sprint", "shoot"], "tide": ["skill", "sprint", "shoot"], "lone": ["skill", "sprint", "shoot"], "quake": ["shoot"]}          # the places that go with FOE; the lines about the tide name no button
+	"phantom": ["skill", "skill", "B"], "bend": ["shoot", "shoot", "X"], "iron": ["shield", "guard", "LT"], "win": ["tackle", "shoot", "X"], "sky": ["sprint", "sprint", "RT"], "air": ["first", "shoot", "X"], "tide": ["pass", "pass", "A"], "lone": ["shoot", "shoot", "X"], "quake": ["shoot", "shoot", "X"],
+	"shadow": ["tackle", "shoot", "X"], "net": ["slide", "call", "Y"], "gate": ["jockey", "guard", "LT"], "still": ["shoot", "shoot", "X"], "comet": ["sprint", "sprint", "RT"], "glide": ["sprint", "sprint", "RT"]}          # CR-226: the first three are for the side without the ball
+const FOE := {"phantom": ["jockey", "guard", "LT"], "bend": ["tackle", "shoot", "X"], "iron": ["slide", "call", "Y"], "sky": ["sprint", "sprint", "RT"], "tide": ["jockey", "guard", "LT"], "lone": ["jockey", "guard", "LT"], "quake": ["tackle", "shoot", "X"],
+	"shadow": ["pass", "pass", "A"], "net": ["sprint", "sprint", "RT"], "gate": ["pass", "pass", "A"], "still": ["tackle", "shoot", "X"], "comet": ["jockey", "guard", "LT"], "glide": ["tackle", "shoot", "X"]}
+const LIT := {"lone": "shoot", "phantom": "skill", "bend": "shoot", "iron": "shield", "win": "shoot", "sky": "sprint", "air": "shoot", "tide": "pass", "quake": "shoot", "shadow": "shoot", "net": "pass", "gate": "skill", "still": "shoot", "comet": "sprint", "glide": "sprint"}          # the place on the glass
+const ANSWER := {"phantom": ["skill"], "bend": ["shoot"], "iron": ["pass"], "sky": ["sprint", "shoot"], "tide": ["skill", "sprint", "shoot"], "lone": ["skill", "sprint", "shoot"], "quake": ["shoot"],
+	"shadow": ["pass", "shoot"], "net": ["sprint", "skill", "shoot"], "gate": ["pass", "shoot"], "still": ["shoot"], "comet": ["skill", "sprint", "shoot"], "glide": ["shoot", "sprint", "skill"]}          # the places that go with FOE; the lines about the tide name no button. A shot at an open goal is right against every defender
 static func _button(b: Array, device: String) -> String: return FbText.s("b." + b[0]) if device == "touch" else str(b[2]) if device == "pad" else OS.get_keycode_string(PlayerInput.binds[b[1]][0])
 static func words(k: String, device: String) -> String: return FbText.s("now." + k, [_button(SAY[k], device)])
 static func against(k: String, who: String, device: String) -> String: return FbText.s("foe." + k, [who, _button(FOE[k], device)])
@@ -18,21 +21,26 @@ static func mine(m: FbSim, p: FbPlayer, passes := false) -> String:
 	if p.ult <= 0 or p.out > 0 or not m.live(): return ""
 	var k: String = p.data.fb.ult; var role := FbInput.role(m, p.id); var theirs := role == "def" or role == "loose" and (m.last_touch < 0 or m.players[m.last_touch].team != p.team)
 	if k == "iron": return "" if not _others(m, p) else "win" if theirs else "iron" if role == "ball" else ""
+	var s := FbUlt.side(p); if s == "def": return k if theirs and _others(m, p) else ""
+	if k == "glide": return k          # quick legs are of use at both ends
 	if theirs: return ""
 	match k:
 		"phantom": return k if _others(m, p) else ""
 		"tide": return k if _mates(m, p) else "" if passes else "lone"
 		"sky": return k if role == "ball" else "" if passes or not _mates(m, p) else "air"
-	return "" if passes else k
-## The opponent there is something to say about while they have the ball, or null. What a dribbler, a passer and a man of iron can do counts while he has it himself; who shoots or jumps can get it next.
+	return "" if passes and k != "comet" else k
+## The opponent there is something to say about, or null: one of the defence (FbUlt.SIDE) while we have the ball, the others while they have it. What a dribbler, a passer and a man of iron can do counts while he has it himself; who shoots or jumps can get it next.
 static func foe(m: FbSim, p: FbPlayer) -> FbPlayer:
-	if not m.live() or p.out > 0 or FbInput.role(m, p.id) != "def": return null
+	if not m.live() or p.out > 0: return null
+	var ours := FbInput.role(m, p.id) in ["ball", "mate"]
+	if ours: for q in m.players: if q.team != p.team and q.ult > 0 and FbUlt.side(q) == "def": return q
+	if FbInput.role(m, p.id) != "def": return null
 	var by: int = m.owner if m.owner >= 0 else int(m.passing.get("by", -1)); var out: FbPlayer = null
 	for q in m.players:
-		if q.team == p.team or q.ult <= 0 or q.out > 0: continue
+		if q.team == p.team or q.ult <= 0 or q.out > 0 or FbUlt.side(q) == "def": continue
 		var k: String = q.data.fb.ult
 		if q.id == by: return q
-		if k in ["bend", "quake", "sky"]: out = q
+		if k in ["bend", "quake", "sky", "comet", "glide"]: out = q
 	return out
 ## The button that uses the move, or answers theirs, for the light on the buttons; "" = no word on it, "-" = none is lit.
 static func best(m: FbSim, p: FbPlayer, passes := false) -> String:
@@ -44,16 +52,22 @@ static func best(m: FbSim, p: FbPlayer, passes := false) -> String:
 			"win": good = d < 1.3
 			"iron": good = near < 1.8
 			"air": good = m.ball.pos.y > 0.5 and m.owner < 0
-			"sky": good = true
+			"sky", "comet": good = true
+			"glide": good = has or d > 1.5
+			"shadow": good = d < 1.3
+			"net": good = FbArts.blocks(m, p) != null
+			"gate": good = d < 3.5
 			"phantom": good = has and near < 2.4
 			"tide": good = has
 			_: good = has and p.pos.distance_to(FbPitch.goal(p.team)) < 14.0
 		return LIT[k] if good else ""
-	o = foe(m, p); if o == null or m.owner != o.id: return ""
+	o = foe(m, p); if o != null and FbUlt.side(o) == "def": return "pass" if o.data.fb.ult != "net" and m.owner == p.id and p.charge <= 0.0 and _mates(m, p) and o.pos.distance_to(p.pos) < 2.2 else ""
+	if o == null or m.owner != o.id: return ""
 	match o.data.fb.ult as String:
 		"phantom": return "skill" if d < 3.5 else ""
 		"iron": return "pass" if d < 2.4 else "-"
-		"bend", "quake": return "shoot" if d < 1.3 else "-"
+		"bend", "quake", "still": return "shoot" if d < 1.3 else "-"
+		"comet": return "skill" if d < 3.5 else ""
 		"sky": return "sprint" if d > 1.5 else ""
 	return ""          # near enough it is the tackle anyway
 ## Whether the light that is usual here (FbInput._usual) goes with the line on the screen: the button of the line, or the shot he can take now, or the tackle at the feet of the one who is only quick. Any other would be a second opinion.

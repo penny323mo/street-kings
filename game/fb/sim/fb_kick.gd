@@ -151,7 +151,7 @@ static func lane(m: FbSim, team: int, a: Vector2, b: Vector2, over := false) -> 
 		for i in 3:
 			var t := lerpf(t0, end, i * 0.5); var way := t * v
 			if over and way > 1.8: continue          # over their heads; who is there when it comes down is another question (FbAttack.pass_odds)
-			var s := maxf(t - 0.15, 0.0); out = minf(out, ((o.pos + run * minf(t, 0.55)).distance_to(a + u * way) - 0.55 - minf(4.5 * s * s, 5.0 * s)) / 0.9 + 0.15)
+			var s := maxf(t - 0.15, 0.0); out = minf(out, ((o.pos + run * minf(t, 0.55)).distance_to(a + u * way) - (0.55 if not FbUlt.on(o, "net") else 1.0) - minf(4.5 * s * s, 5.0 * s)) / 0.9 + 0.15)
 	return clampf(out, 0.0, 1.0)
 ## Where to play it for a man who runs, and how long it is on its way.
 static func lead(m: FbSim, p: FbPlayer, q: FbPlayer, kind: int, weight: float) -> Dictionary:
@@ -272,7 +272,7 @@ static func _shot(m: FbSim, p: FbPlayer) -> void:
 	var on := at_goal and m.would_score(p.team); if on: p.stats.on_target += 1; FbUlt.gain(p, 7.0)
 	m.shot = {"by": p.id, "tick": m.tick, "on": on, "from": Vector2(from.x, from.z), "dir": go}
 	if art != "": m.shot["art"] = art
-	if lone: FbUlt.spend(m, p)
+	if lone or FbUlt.on(p, "still") and not FbDead.pen(m, p): FbUlt.spend(m, p)
 	m.emit("SHOT", p.id, {"kind": a, "power": minf(power, 1.0), "foot": i.foot, "on": on, "v": go.length(), "curl": i.curl, "dir": go})
 
 static func _lift(from: Vector3, to: Vector3, far: float, deg: float) -> Vector3:

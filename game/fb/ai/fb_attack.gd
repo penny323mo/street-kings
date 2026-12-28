@@ -87,7 +87,7 @@ static func decide(ai: FbAI, m: FbSim, q: FbAI.Mind, p: FbPlayer) -> void:
 				if own_ != "": var more := (maxf(sure, {"boards": 0.75, "thread": 0.55}.get(own_, sure)) - sure) * float(L.lean); v += more * (there + lost + (0.5 if fresh else 0.0)) + 0.05 * float(L.lean); sure += more          # what arrives with it and without (tests/fb_skills.gd)
 			if kind == K.LOFTED and FbKick.crossing(t, at, to) and free > 0.7: v += CROSS * sure          # across to the man in front of the goal: he need not take it down (CR-204)
 			top = maxf(top, v)
-			if FbUlt.ready(o) and o.data.fb.ult in ["quake", "bend", "phantom"] and to.x * FbPitch.ahead(t) > -5.0: v += 0.07 * sure          # everybody sees that his bar is full: give it to him
+			if FbUlt.ready(o) and o.data.fb.ult in ["quake", "bend", "phantom", "still"] and to.x * FbPitch.ahead(t) > -5.0: v += 0.07 * sure          # everybody sees that his bar is full: give it to him
 			v += 0.03 * float(taste["pass"]) + 0.012 * brk * clampf((to.x - at.x) * FbPitch.ahead(t), -4.0, 8.0) + (0.05 if near < 1.5 else 0.0) + ((0.95 * minf(sure * 1.7, 1.0) * clampf(free, 0.3, 1.0) if o.calling > 0 else 0.04 * clampf(free - 1.0, 0.0, 2.0)) if o.id == ai.human else (0.02 if o.calling > 0 else 0.0)) - (0.05 if m.tick - ai.minds[o.id].gave < 50 and to.x * FbPitch.ahead(t) < at.x * FbPitch.ahead(t) else 0.0)
 			if m.direct == p.id: v += 0.05 * float((to.x - at.x) * FbPitch.ahead(t) < -1.0)          # a kick-off goes back to somebody who has room
 			opts.append([v, {"k": "pass", "sure": sure, "to": o.id, "kind": kind, "dir": (to - at).normalized(), "go": m.tick + (3 if l < 6.0 or kind == K.THROUGH else 10), "to_tick": m.tick + 34}])

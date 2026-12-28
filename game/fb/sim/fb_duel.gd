@@ -103,12 +103,13 @@ static func bodies(m: FbSim) -> void:
 	for i in m.players.size():
 		var a := m.players[i]
 		for j in range(i + 1, m.players.size()):
-			var b := m.players[j]; var d := b.pos - a.pos; var l := d.length(); var need := a.radius + b.radius
+			var b := m.players[j]; var d := b.pos - a.pos; var l := d.length(); var need := a.radius + b.radius + FbUlt.broad(a, b)
 			if l >= need or l < 0.0001 or a.out > 0 or b.out > 0 or absf(a.y - b.y) > 1.0 or a.act in [A.FALL, A.SLIDE] or b.act in [A.FALL, A.SLIDE]: continue
 			var n := d / l; var wa: float = FbUlt.weight(a) * a.mass * (0.7 + 0.6 * a.r.strength) * (1.25 if a.it.shield else 1.0); var wb: float = FbUlt.weight(b) * b.mass * (0.7 + 0.6 * b.r.strength) * (1.25 if b.it.shield else 1.0); var share: float = wb / (wa + wb)
 			a.pos -= n * (need - l) * share; b.pos += n * (need - l) * (1.0 - share); var into := (a.vel - b.vel).dot(n)
 			if into <= 0.0: continue
 			a.vel -= n * into * share * 1.05; b.vel += n * into * (1.0 - share) * 1.05
+			if into > 1.2: FbUlt.stops(m, a, b); FbUlt.stops(m, b, a)
 			if into > 3.8 and a.team != b.team and m.tick - m.bumped > 30:
 				m.bumped = m.tick; var w := b if share < 0.5 else a; var s: float = into * (absf(share - 0.5) * 1.6 + 0.12) * (1.25 - w.r.balance)
 				var ram := a if a.vel.dot(n) > -b.vel.dot(n) else b; ram.slow = maxi(ram.slow, 10)          # who runs into somebody is stopped as well
@@ -134,8 +135,10 @@ static func parts(p: FbPlayer, out: Array) -> void:
 	if p.act == A.BLOCK and p.t >= 3 and p.t < (20 if not FbArts.doing(p, "shutter") else FbArts.STAYS):            # one leg thrown out, on the side the ball is, low; he stands on the other
 		var s: float = p.info.get("side", 1.0); out.append(FbBall.Body.new(p.id, p.pos - r * s * 0.13, v, 0.085, p.y, p.y + hip))
 		for k: float in [0.05, 0.28, 0.50]: out.append(FbBall.Body.new(p.id, p.pos + r * s * k, v, 0.13, 0.0, 0.55 if k > 0.3 else 0.9, 0.3))
+		if FbUlt.on(p, "net") and not FbArts.doing(p, "shutter"): out.append(FbBall.Body.new(p.id, p.pos + r * s * float(FbArts.WIDE[0]), v, 0.13, 0.0, 0.55, 0.3))
 		if FbArts.doing(p, "shutter"): for k: float in FbArts.WIDE: out.append(FbBall.Body.new(p.id, p.pos + r * s * k, v, 0.13, 0.0, 0.55, 0.3))
 	else:
 		var w := open_legs(p); for k: float in [-w, w]: out.append(FbBall.Body.new(p.id, p.pos + r * k, v, 0.085, p.y, p.y + hip))
+		if FbUlt.on(p, "gate"): for k: float in [-0.42, 0.42]: out.append(FbBall.Body.new(p.id, p.pos + r * k, v, 0.11, 0.0, 0.75, 0.3))          # the bars one sees beside him
 	out.append(FbBall.Body.new(p.id, p.pos, v, 0.19, p.y + hip, p.y + p.height * 0.84)); out.append(FbBall.Body.new(p.id, p.pos, v, 0.11, p.y + p.height * 0.84, p.y + p.height, 0.35))
-static func open_legs(p: FbPlayer) -> float: return 0.23 if p.stance and p.act == A.NONE else (0.25 if p.act == A.TACKLE and p.t > 4 else (0.08 if p.vel.length() > 3.2 else 0.13))
+static func open_legs(p: FbPlayer) -> float: return 0.10 if FbUlt.shut(p) else 0.23 if p.stance and p.act == A.NONE else (0.25 if p.act == A.TACKLE and p.t > 4 else (0.08 if p.vel.length() > 3.2 else 0.13))

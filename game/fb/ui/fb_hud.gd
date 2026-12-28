@@ -63,6 +63,8 @@ func _on(e: Dictionary) -> void:
 		"STEAL": if run.human in [id, e.get("from", -1)]: _came(e, FbText.s("steal"), col, FbArts.DEFENCE)
 		"INTERCEPT": if id == run.human: _came(e, FbText.s("cut"), col, FbArts.DEFENCE)
 		"BEAT": if id == run.human: _came(e, FbText.s("beat"), col, FbArts.MOVES)
+		"STOPPED": tag(FbText.s("stopped"), Kit.TEAM[run.sim.players[id].team], id)          # the gate (CR-226)
+		"NOT_NOW": if id == run.human: tag(FbText.s("ult." + str(e.side)), Kit.MIST, id)          # his move is for the other side of the ball
 		"NO_LANE": tag(Tx.s("tag_.shut"), Kit.MIST, id)          # he has heard the call, and there is a man in the way (CR-153)
 		"FOUL":          # one plate: what it was and what comes of it, in the colour of the side that gets it, and who takes it (CR-223). In an exercise there is no kick, only the word
 			if not e.has("kind"): tag(FbText.s("foul"), Kit.RED, id, 1.3)
@@ -118,7 +120,7 @@ func _now(s: Rect2) -> bool:
 	if run.human < 0: return false
 	var m := run.sim; var me := m.players[run.human]; var k := FbNow.mine(m, me, run.ai.only_passes); var o: FbPlayer = me if k != "" else FbNow.foe(m, me)
 	if o != null: said = {"k": k if k != "" else FbNow.key(m, o), "who": o, "t": STAY}
-	elif not said.is_empty() and (said.t <= 0.0 or said.who.ult <= 0 or not m.live() or said.who.team != me.team and m.passing.is_empty() and FbInput.role(m, me.id) != "def"): said = {}          # the last: he has lost the ball, the button of the line is not on the glass any more
+	elif not said.is_empty() and (said.t <= 0.0 or said.who.ult <= 0 or not m.live() or said.who.team != me.team and m.passing.is_empty() and (FbInput.role(m, me.id) == "def") == (FbUlt.side(said.who) == "def")): said = {}          # the last: he has lost the ball, the button of the line is not on the glass any more
 	if said.is_empty(): return false
 	o = said.who; var them := o.team != me.team; var say := FbNow.against(said.k, Roster.title(o.data.id), device) if them else FbNow.words(said.k, device)
 	lesson = _place(s, say); FbNow.plate(self, lesson, say, said.k, o, them); return true

@@ -3,9 +3,9 @@ extends RefCounted
 ## Called out (CR-083): five crews with a ground, rules and a way of playing of their own, and six matches that are taken over half way. Pure data and judging; the match knows only how it starts.
 ## Stars are kept in SaveGame.data.fb.called: {id: 1 to 3}. A crew is a whole match and counts in the records, a situation does not.
 const CREWS := [
-	{"id": "quick", "pitch": "tapseac", "lv": 1, "who": ["imani", "lok", "mika"], "time": 120, "target": 3, "third": "won"},
-	{"id": "gate", "pitch": "areia", "lv": 1, "who": ["rocco", "bao", "chiu"], "time": 180, "target": 2, "third": "clean"},
-	{"id": "guns", "pitch": "southshore", "lv": 2, "who": ["bao", "mika", "rocco"], "time": 120, "target": 3, "third": "two"},
+	{"id": "quick", "pitch": "tapseac", "lv": 1, "who": ["imani", "sena", "ning"], "time": 120, "target": 3, "third": "won"},
+	{"id": "gate", "pitch": "areia", "lv": 1, "who": ["rocco", "teo", "hoi"], "time": 180, "target": 2, "third": "clean"},
+	{"id": "guns", "pitch": "southshore", "lv": 2, "who": ["bao", "nuno", "lou"], "time": 120, "target": 3, "third": "two"},
 	{"id": "weave", "pitch": "taipa", "lv": 3, "who": ["chiu", "mika", "lok"], "time": 180, "target": 3, "third": "kept"},
 	{"id": "crown", "pitch": "tapseac", "lv": 4, "who": ["imani", "chiu", "rocco"], "time": 180, "target": 5, "third": "part"}]
 const SITS := [                             # "waits": measured and not good enough yet (CAL-A6), so it is neither shown nor played; what is saved of it stays

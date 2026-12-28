@@ -129,7 +129,7 @@ func took(p: FbPlayer, ok: bool) -> void:
 func loose(by: FbPlayer, extra: int) -> void:
 	for q in players:
 		if q.id == by.id: continue
-		q.aware = tick + extra + (roundi(lerpf(17.0, 9.0, q.r.interception)) if q.team != by.team else roundi(lerpf(9.0, 4.0, q.r.vision)))
+		q.aware = tick + (3 if q.team != by.team and FbUlt.on(q, "net") else extra + (roundi(lerpf(17.0, 9.0, q.r.interception)) if q.team != by.team else roundi(lerpf(9.0, 4.0, q.r.vision))))
 func left_behind(p: FbPlayer, by: FbPlayer) -> void:
 	if by == null or tick - p.beat < 60: return
 	p.beat = tick; by.stats.dribbles += 1; FbUlt.gain(by, 9.0); emit("BEAT", by.id, {"on": p.id})
@@ -184,7 +184,8 @@ func _play(p: FbPlayer) -> void:
 	if p.out > 0: p.out -= 1
 	if p.calling > 0: p.calling -= 1
 	if p.refuses > 0: p.refuses = p.refuses - 1 if p.act == A.NONE else 0
-	if p.ult > 0 and dead.is_empty(): p.ult -= 1          # a foul takes nothing of it away: it waits with the clock (CR-223)
+	if dead.is_empty(): p.ult = maxi(p.ult - 1, 0); p.rush = maxi(p.rush - 1, 0)          # a foul takes nothing of it away: it waits with the clock (CR-223)
+	FbUlt.legs(p)
 	if p.act != A.NONE:
 		p.t += 1
 		if p.t > p.act_len:
@@ -252,7 +253,7 @@ func _parts() -> Array:
 	var out := []; var far := 1.3 + ball.vel.length() * FbPitch.TICK
 	for p in players:
 		if p.id == owner or p.out > 0 or tick < p.lock and p.id == last_touch or p.pos.distance_to(ball.flat()) > far: continue
-		if p.info.has("hit") and p.t <= p.info.hit and p.info.hit - p.t < 14 and p.act in [A.TRAP, A.PASS, A.SHOT, A.CHIP, A.VOLLEY, A.HEADER, A.BICYCLE, A.BACKHEEL]: continue          # his foot is about to be there
+		if p.info.has("hit") and p.t <= p.info.hit and p.info.hit - p.t < 14 and p.act in [A.TRAP, A.PASS, A.SHOT, A.CHIP, A.VOLLEY, A.HEADER, A.BICYCLE, A.BACKHEEL] and not (FbUlt.on(p, "gate") and last_touch >= 0 and players[last_touch].team != p.team): continue          # his foot is about to be there. A gate is shut for a ball of the others whatever his foot does
 		FbDuel.parts(p, out)
 	return out
 

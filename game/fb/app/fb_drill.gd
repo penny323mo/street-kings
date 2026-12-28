@@ -25,8 +25,8 @@ var _held := [0, 0]
 var _shots := 0
 var _done := 0                               # passes of mine that had arrived when this exercise began
 
-## Exercises in which a signature move can do nothing (KI-100): alone before the goal there is nobody to tackle, who only defends does not shoot, and in keeping the ball nobody shoots.
-const IDLE := {"finish": ["iron"], "attack": [], "defend": ["bend", "quake", "tide"], "keep": ["bend", "quake"]}
+## Exercises in which a signature move can do nothing (KI-100): alone before the goal there is nobody to tackle, who has the ball all the time cannot start a move of the defence (CR-226), who only defends does not shoot, and in keeping the ball nobody shoots.
+const IDLE := {"finish": ["iron", "shadow", "net", "gate"], "attack": ["shadow", "net", "gate"], "defend": ["bend", "quake", "tide", "still", "comet"], "keep": ["bend", "quake", "still"]}
 static func idle(id: String, ult: String) -> bool: return ult in IDLE[id]
 ## What a beginner is shown in an exercise while he does it (CR-216): lessons of FbTips. Whoever has a star there knows it.
 const TEACH := {"finish": ["shoot"], "attack": ["skill", "shoot"], "defend": ["jockey", "tackle"], "keep": ["pass"]}
