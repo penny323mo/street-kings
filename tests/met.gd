@@ -20,8 +20,14 @@ func _go() -> void:
 	ok(Met.words({}, "bao", "road.7") == "road.7", "M2 a stage has its words the first time"); ok(Met.words(after([false], "road.7"), "bao", "road.7") == "bao.w", "M2 lost there, and here again"); ok(Met.words(after([false, false, false], "road.7"), "bao", "road.7") == "bao.t", "M2 lost there three times")
 	ok(Met.words(after([true], "road.7"), "bao", "road.7") == "road.7", "M2 won there: the words of the stage"); ok(Met.words(after([false], "bao"), "bao", "road.7") == "road.7", "M2 lost elsewhere: the words of the stage"); ok(Met.words(after([false], "final.taipa"), "bao", "final.taipa") == "bao.w", "M2 a final the same")
 	for id: String in Roster.LIST.map(func(c: Dictionary) -> String: return c.id): for k: String in ["l", "w", "s", "t"]: for lang: String in Tx.LANGS: Tx.lang = lang; var s := Tx.s("dare.%s.%s" % [id, k]); ok(s != "" and not s.begins_with("dare."), "M1 %s has words for %s" % [id, k], s)
-	Tx.lang = "zh"; await _played(); _saved()
+	Tx.lang = "zh"; _tally(); await _played(); _saved()
 	print("met: %d checks, %d failed" % [n, bad]); quit(int(bad > 0))
+## M6 (CR-211): how it stands between the two, on the page of one against one and on the results.
+func _tally() -> void:
+	var c := {"kind": "quick", "home": ["lok"], "away": ["bao", "mika"]}; ok(Met.tally({}, "bao") == "" and Met.line({}, c).is_empty(), "M6 never met: nothing is said"); ok(Met.tally(after([true]), "bao") == "1 勝 0 負", "M6 after one match", Met.tally(after([true]), "bao")); ok(Met.line(after([true]), c).is_empty(), "M6 the results say it from the second match on")
+	ok(Met.line(after([true, true, false]), c) == ["2 勝 1 負", "對大廈的戰績"], "M6 the line", str(Met.line(after([true, true, false]), c))); ok(Met.line(after([true, true]), c.merged({"away": ["mika", "bao"]}, true)).is_empty(), "M6 only about their captain")
+	for k: String in ["clutch", "sit", "drill"]: ok(Met.line(after([true, true]), c.merged({"kind": k}, true)).is_empty(), "M6 %s is no match" % k)
+	ok(Met.line(after([true, true]), {"kind": "drill"}).is_empty(), "M6 without another side")
 func _played() -> void:
 	main = Main.new(); root.add_child(main); await frames(6); var L := Roster.LIST.map(func(c: Dictionary) -> String: return c.id); var them := L.slice(3, 6); var m: Dictionary
 	for won: bool in [true, false]:

@@ -388,6 +388,7 @@ const TABLE := {
 	"line.chem": ["默契提升", "Chemistry"],
 	"line.chem_d": ["{0} 與 {1} 去到 {2} 級", "{0} and {1} reach level {2}"],
 	"line.stage": ["勝出　{0}（{1}）　贏 {2} 分以上", "Win  ·  {0} ({1})  ·  Win by {2} or more"],
+	"met.tally": ["{0} 勝 {1} 負", "{0} W  {1} L"], "met.versus": ["對{0}：{1}", "Against {0}: {1}"], "met.against": ["對{0}的戰績", "Against {0} so far"],
 	"line.met": ["達成", "done"],
 	"line.unmet": ["未達成", "not done"],
 	"line.challenge": ["挑戰完成", "Challenge"],

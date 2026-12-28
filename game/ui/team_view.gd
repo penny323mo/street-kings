@@ -5,11 +5,12 @@ const PLACES := [[Vector3(0, 0, 0.55)], [Vector3(-0.34, 0, 0.5), Vector3(0.44, 0
 var models: Array[CharModel] = []
 var anims: Array[Animator] = []
 var high := 1.9
+var beyond := 0.0                         # so much of the picture at the left and at the right is only there so that no arm ends in the air: it does not count for how far away they stand
 var tops: Array[Vector2] = []              # of every one of them: where the hair ends, and how far in front he stands
 const EDGE := 0.155                        # how steeply the camera sees upwards, a little less than to the edge of the picture
 ## On a square screen the half of it is narrow: farther away, so that all three are in it, and with their feet still at the lower edge. It rises for a tall man in front: a face counts for more than shoes (CR-161).
 func _stand_off() -> void:
-	var z := 5.6 * clampf(1.05 / maxf(size.x / maxf(size.y, 1.0), 0.1), 1.0, 1.75); var y := high * 0.62 + (z - 5.6) * 0.10
+	var z := 5.6 * clampf(1.05 / maxf((size.x - beyond * 2.0) / maxf(size.y, 1.0), 0.1), 1.0, 1.75); var y := high * 0.62 + (z - 5.6) * 0.10
 	for o in tops: y = maxf(y, o.x - EDGE * (z - o.y))
 	cam.position = Vector3(0, y, z)
 ## who: {id} of the team. them: the other side: dark, without colour. turn: which way they look, 1 to the right.

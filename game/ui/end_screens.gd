@@ -13,7 +13,8 @@ func _ending(r: Dictionary, word: String, why: String, table: Callable, best: St
 		if not r.has("told"): r["told"] = true; tp.pop(0.5); main.sound.play("perfect", 0.55)
 	var t := Control.new(); t.mouse_filter = MOUSE_FILTER_IGNORE; add(t, Vector2(x, a.position.y + 96)); t.draw.connect(table.bind(t, r))
 	var almost := func(l: Array) -> bool: return l.size() > 2          # a goal that was nearly reached has the last line and another colour (CR-176)
-	var L: Array = r.lines.filter(func(l: Array) -> bool: return not almost.call(l)).slice(0, 4) + r.lines.filter(almost).slice(0, 1); var y := minf(a.position.y + (446.0 if r.ids.size() > 4 else 350.0), a.end.y - 78.0 - L.size() * LINE)          # what it brought, one after the other
+	var news: Array = r.lines.filter(func(l: Array) -> bool: return not almost.call(l)); var vs_ := Met.line(SaveGame.data.met, r.cfg); if news.size() < 3 and not vs_.is_empty(): news.append(vs_)          # how it stands against their captain, when there is room (CR-211)
+	var L: Array = news.slice(0, 4) + r.lines.filter(almost).slice(0, 1); var y := minf(a.position.y + (446.0 if r.ids.size() > 4 else 350.0), a.end.y - 78.0 - L.size() * LINE)          # what it brought, one after the other
 	for i in L.size():
 		var l := Control.new(); l.mouse_filter = MOUSE_FILTER_IGNORE; add(l, Vector2(x, y + i * LINE)); var h: String = L[i][0]; var d: String = L[i][1]; var open_: bool = almost.call(L[i]); var hw := maxf(Kit.width(h, 19) + 34.0, 132.0); var room_ := rx - x - hw - 30.0
 		l.draw.connect(func() -> void: Kit.panel(l, Rect2(0, 0, hw, 28), Kit.TEAL if open_ else Kit.GOLD, 0.3); Kit.text(l, h, Vector2(hw / 2.0, 14), 19, Color.WHITE if open_ else Kit.INK, null, 1); Kit.text(l, d, Vector2(hw + 14.0, 14), 19, Kit.MIST, Kit.body, 0, 4, Color(Kit.INK, 0.8), room_))

@@ -51,12 +51,21 @@ def p_chiu(d, im, sp):
     d.rectangle([0, 1024, 2047, 1535], fill='#1b2c4d'); text(d, (512, 400), '30', 290, '#16305c', '#ffffff', 12); text(d, (1536, 380), '30', 380, '#16305c', '#ffffff', 12); text(d, (1536, 130), 'CHIU', 92, '#16305c')
     for o in (0, 1024):
         for k in range(3): y = 1400 + k * 45; d.line([(o + x, y + 14 * math.sin(x / 1023 * math.pi * 8 + k)) for x in range(0, 1024, 12)], fill=['#3f7fd1', '#8fc1e8', '#eef6f8'][k], width=14)
+CITY = [(0, 90, 842), (90, 170, 790), (170, 262, 856), (262, 338, 760), (338, 420, 826), (420, 516, 742), (516, 588, 806), (588, 690, 770), (690, 752, 848), (752, 846, 730), (846, 930, 812), (930, 1024, 866)]          # left, right, roof
 def p_bao(d, im, sp):
+    """He is called after a tall building and draws them: a row of houses stands on the hem, front and back, with a light in some of the windows (CR-212)"""
     a, b, c, g = '#5b45a8', '#ece7dc', '#f2b632', '#33265f'; cells(d, a, a, g)
     for o in (0, 1024):
-        d.rectangle([o + 250, 330, o + 774, 1023], fill=g) if o == 0 else None; d.rectangle([o, 990, o + 1023, 1023], fill=c)
-    d.rectangle([330, 720, 694, 930], fill=a); d.rectangle([330, 720, 694, 740], fill=c); d.rectangle([600, 660, 620, 760], fill=c); d.rectangle([640, 670, 656, 760], fill=b)
-    text(d, (512, 540), '55', 250, b, a, 10); text(d, (1536, 470), '55', 420, b, g, 16); text(d, (1536, 180), 'BAO', 110, c)
+        for k, (x0, x1, y) in enumerate(CITY):
+            d.polygon([(o + x0, y), (o + x1, y), (o + x1, 1000), (o + x0, 1000)], fill=g)
+            if k % 4 == 1: d.polygon([(o + x0 + 14, y - 20), (o + x1 - 14, y - 20), (o + x1 - 14, y + 2), (o + x0 + 14, y + 2)], fill=g)          # a smaller storey on the roof
+            for m, wx in enumerate(range(x0 + 16, x1 - 22, 26)):
+                for n, wy in enumerate(range(y + 22, 960, 38)):
+                    if (k * 5 + m * 3 + n * 7 + m * n) % 4 == 0: d.polygon([(o + wx, wy), (o + wx + 13, wy), (o + wx + 13, wy + 20), (o + wx, wy + 20)], fill=c)
+        t = o + (300 if o == 0 else 226)          # clear of the number. The tower: a thin shaft, a pod and a mast
+        d.polygon([(t - 9, 700), (t + 9, 700), (t + 15, 1000), (t - 15, 1000)], fill=g); d.polygon([(t - 27, 672), (t + 27, 672), (t + 19, 704), (t - 19, 704)], fill=g); d.polygon([(t - 4, 600), (t + 4, 600), (t + 7, 676), (t - 7, 676)], fill=g)
+        d.rectangle([o, 990, o + 1023, 1023], fill=c)
+    text(d, (512, 480), '55', 270, b, g, 10); text(d, (1536, 450), '55', 400, b, g, 16); text(d, (1536, 170), 'BAO', 110, c)
     sides(d, 300, 392, a, c, 20)
 
 # ------------------------------------------------------------- accessories in head units
@@ -114,7 +123,7 @@ SPECS = {
    bands=[('farm', 'L', .84, .96, .008, 'band')], paint=p_chiu,
    pal=dict(tread='#1b2c4d', mark='#1b2c4d', trim='#1b2c4d', trim2='#eef6f8', skin='#d79c6c', sole='#eef6f8', shoe2='#8fc1e8', shoe='#1b2c4d', lace='#eef6f8', sock='#eef6f8', band='#e0a23c', hair='#1d2a3f', hair2='#28405f'),
    face=dict(skin='#d79c6c', eye='#3f7fd1', browc='#1d2a3f', brow=.020, btilt=.002, tilt=.004, eh=.046, ew=.080, mw=.056, iris=.046, by=.090)),
- 'bao': dict(base='male', cover=1.10, height=2.11, span=2.24, head_h=.288, prop=dict(leg=1.04, torso=1.0, arm=1.0, sho=1.24, hip=1.16, neck=0.62, mus=1.10, foot=1.24, hand=1.26, th={'*': 1.30, 'chest': (1.36, 1, 1.36), 'spine': (1.40, 1, 1.50), 'hips': (1.30, 1, 1.38), 'uarm': 1.34, 'farm': 1.28, 'thigh': 1.32, 'shin': 1.24, 'neck': 1.30, 'hand': 1.22}),
+ 'bao': dict(flat=True, base='male', cover=1.10, height=2.11, span=2.24, head_h=.288, prop=dict(leg=1.04, torso=1.0, arm=1.0, sho=1.24, hip=1.16, neck=0.62, mus=1.10, foot=1.24, hand=1.26, th={'*': 1.30, 'chest': (1.36, 1, 1.36), 'spine': (1.40, 1, 1.50), 'hips': (1.30, 1, 1.38), 'uarm': 1.34, 'farm': 1.28, 'thigh': 1.32, 'shin': 1.24, 'neck': 1.30, 'hand': 1.22}),
    head=dict(jaw=1.18, chin=1.4, wide=1.04), hair='swept', headwear=[glasses], tail_y=(.2, 0), short_len=.02, short_loose=.040, sleeve=.10, drop=.055, shirt_len=.080, shirt_loose=.026, sleeve_loose=0, collar=(.100, .060), high=True, sock=.09,
    bands=[('uarm', 'L', .55, .70, .008, 'band'), ('farm', 'R', .70, .96, .009, 'band')], paint=p_bao,
    pal=dict(tread='#33265f', mark='#33265f', trim='#f2b632', trim2='#f2b632', skin='#e8b48e', sole='#ece7dc', shoe2='#f2b632', shoe='#33265f', lace='#ece7dc', sock='#ece7dc', band='#f2b632', hair='#4a3a34', hair2='#4a3a34', metal='#d9c27a'),

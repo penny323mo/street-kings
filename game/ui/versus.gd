@@ -25,6 +25,7 @@ var rival := ""                            # who says something: the first of th
 var words := ""
 var dare: Quip
 var dare_at := Vector2.ZERO
+const INWARD := 0.012                      # of the width: so much nearer to the middle they stand
 const SAYS := 0.42                         # and when
 ## What he says: on the street road what belongs to that stage, before the final of a district what belongs to that pitch (CR-194), else a word of his own.
 static func said(c: Dictionary) -> String:
@@ -32,6 +33,7 @@ static func said(c: Dictionary) -> String:
 	return "final." + str(c.pitch) if c.get("final", false) else str(c.away[0])
 ## The matches that begin with it: whole ones, against somebody.
 static func wanted(c: Dictionary) -> bool: return not off and not c.away.is_empty() and c.get("kind", "") in ["quick", "career", "world", "htc", "hold", "football", "league", "crew", "duel"]
+var record := ""                          # "Against Bao: 3 won, 1 lost" (CR-211)
 static func open(m: Main, c: Dictionary, heads_: Array, place_: String, rule_: String) -> Versus:
 	var v := Versus.new(); v.main = m; var key := str([c.home, c.away, c.get("sport", "")]); v.length = SHORT if key == last else LONG; last = key; v.heads = heads_; v.place = place_; v.rule = rule_; var foot: bool = c.get("sport", "") == "football"
 	v.tint = Kit.TEAL if foot else Kit.ORANGE; v.king = FinaleView.open(foot); v.set_anchors_preset(PRESET_FULL_RECT); v.process_mode = PROCESS_MODE_ALWAYS; v.mouse_filter = MOUSE_FILTER_STOP
@@ -40,7 +42,8 @@ static func open(m: Main, c: Dictionary, heads_: Array, place_: String, rule_: S
 	return v
 ## What the first of the others has to say, and whether there is time for it.
 func _hear(c: Dictionary) -> void:
-	var book: Dictionary = SaveGame.data.met; var id: String = c.away[0]; var n := Met.count(book, id); var k := Met.mood(book, id); var new_ := n != heard; heard = n
+	var book: Dictionary = SaveGame.data.met; var id: String = c.away[0]; var n := Met.count(book, id); if n > 0: record = Tx.s("met.versus", [Roster.title(id), Met.tally(book, id)])
+	var k := Met.mood(book, id); var new_ := n != heard; heard = n
 	if length == LONG: rival = id; words = Met.words(book, id, said(c))
 	elif new_ and k != "": length = AGAIN; rival = id; words = "%s.%s" % [id, k]
 var gone := false
@@ -58,14 +61,14 @@ func _process(dt: float) -> void:
 	t += minf(dt, 0.05); if thump == 0 and t >= IN: thump = 1; main.sound.play("ui_ok", 1.0); main.world.visible = true
 	if t >= length - OUT or main.screens.current != "none": _leave()
 	if t >= length: queue_free(); return
-	var w := size.x; var h := size.y; var k := shut(); var vw := w * 0.5
-	for i in 2: var s := sides[i]; var sg := -1.0 if i == 0 else 1.0; s.size = Vector2(vw, h); s.position = Vector2((0.0 if i == 0 else w - vw) + sg * ((1.0 - k) * w * 0.62 + (1.0 - clampf(t / 0.7, 0.0, 1.0)) * 40.0) - sg * w * 0.012, 0)
+	var w := size.x; var h := size.y; var k := shut(); var vw := w * 0.5; var pad := w * INWARD + 2.0          # the picture reaches over the edge of the screen, or an arm would be cut off a finger before it
+	for i in 2: var s := sides[i]; var sg := -1.0 if i == 0 else 1.0; s.beyond = pad; s.size = Vector2(vw + pad * 2.0, h); s.position = Vector2(-pad + (0.0 if i == 0 else w - vw) + sg * ((1.0 - k) * w * 0.62 + (1.0 - clampf(t / 0.7, 0.0, 1.0)) * 40.0) - sg * w * INWARD, 0)
 	if rival != "" and t >= SAYS: _says(w * 0.62 * (1.0 - k))
 	queue_redraw(); front.queue_redraw()
 ## On nobody's head (Quip.beside). It leaves with their slab.
 func _says(go: float) -> void:
 	if dare == null:          # the men are still gliding in: rest is where they stand when they have come
-		var s := sides[1]; var a := Kit.safe(self); var heads_: Array[Rect2] = []; var rest := Vector2(size.x * 0.488, 0.0); var k := s.size.y / float(s.vp.size.y)
+		var s := sides[1]; var a := Kit.safe(self); var heads_: Array[Rect2] = []; var rest := Vector2(size.x * (0.5 - INWARD) - s.beyond, 0.0); var k := s.size.y / float(s.vp.size.y)
 		for i in s.models.size(): var hi := s.cam.unproject_position(s.models[i].position + Vector3(0, s.tops[i].x, 0)) * k + rest; var lo := s.cam.unproject_position(s.models[i].position + Vector3(0, s.tops[i].x * 0.83, 0)) * k + rest; heads_.append(Rect2(hi.x - (lo.y - hi.y) * 0.33, hi.y, (lo.y - hi.y) * 0.66, lo.y - hi.y))
 		var left := size.x * 0.5 + size.y * 0.12 + 10.0; dare = Quip.beside(Tx.s("dare." + words), heads_, 0, Rect2(left, a.position.y, a.end.x - 6.0 - left, a.size.y)); if dare == null: rival = ""; return
 		dare_at = dare.position; add_child(dare); dare.pop(0.0)
@@ -90,3 +93,5 @@ func _over() -> void:
 	var tw := maxf(Kit.width(place, 32), Kit.width(rule, 19)) + 76.0; var ty := a.end.y - 88.0 + (1.0 - clampf(t / 0.2, 0.0, 1.0) + 1.0 - shut()) * 120.0
 	Kit.panel(front, Rect2(w / 2.0 - tw / 2.0 - d, ty, tw, 78), Color(Kit.INK, 0.92)); Kit.text(front, place, Vector2(w / 2.0 - d + 3.0, ty + 27), 32, Color.WHITE); Kit.text(front, rule, Vector2(w / 2.0 - d - 3.0, ty + 59), 19, Kit.GOLD, Kit.body)
 	if up > 0.0 and shut() > 0.0: var k := (1.0 + 1.6 * (1.0 - up)) * minf(1.0, shut() * 1.4); front.draw_set_transform(Vector2(w / 2.0, h * 0.47), -0.06, Vector2(k, k)); Kit.text(front, Tx.s("vs"), Vector2.ZERO, 170, Color.WHITE, Kit.num, 1, 26, Kit.INK); front.draw_set_transform(Vector2.ZERO)
+	var pop := clampf((t - IN - 0.16) / 0.14, 0.0, 1.0) * minf(1.0, shut() * 1.4)          # and under it how it stands between the two
+	if record != "" and pop > 0.0: var rw := Kit.width(record, 24) + 52.0; front.draw_set_transform(Vector2(w / 2.0 - 8.0, h * 0.47 + 104.0), 0.0, Vector2(pop, pop)); Kit.panel(front, Rect2(-rw / 2.0, -21.0, rw, 42.0), Color(Kit.INK, 0.92)); Kit.text(front, record, Vector2.ZERO, 24, Kit.GOLD, null, 1); front.draw_set_transform(Vector2.ZERO)
