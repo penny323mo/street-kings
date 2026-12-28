@@ -207,7 +207,7 @@ R1 原文保存在 commit `736e7ed`。以下同樣全部 **PROPOSED**。
 | CR-194 | [街頭之路每一關，對手說的都不同](CR-194-WORDS-FOR-EVERY-STAGE.md)（狀態：已上線，1.1.0-alpha.65） | 街頭之路、足球聯賽決賽的開場卡 | 比賽、對陣卡的長度、獎勵、存檔、素材 | 無 | `tests/versus.gd` |
 | CR-195 | [這條街有結局](CR-195-THE-ENDING.md)（狀態：已上線，1.1.0-alpha.66） | 賽後頁、結局頁、街頭之路頁、足球聯賽頁 | 比賽、獎勵、存檔格式、素材 | 無 | `tests/finale.gd` |
 | CR-196 | [足球的頁，腳下有球](CR-196-A-BALL-ON-EVERY-FOOTBALL-PAGE.md)（狀態：已上線，1.1.0-alpha.67） | 足球分頁、對陣卡、結局頁的球員；訓練頁文字 | 比賽、首頁、素材 | 無 | `tests/poser.gd` |
-| CR-197 | [對手的光是紅色，不是金色](CR-197-WHOSE-LIGHT.md)（狀態：進行中） | 兩種運動比賽中的特效光、大招、殘影、輪廓光 | 特效的大小、時間、次數；操作；勝率 | 無 | `tests/whose_light.gd` |
+| CR-197 | [對手的光是紅色，不是金色](CR-197-WHOSE-LIGHT.md)（狀態：已上線，1.1.0-alpha.68） | 兩種運動比賽中的特效光、大招、殘影、輪廓光 | 特效的大小、時間、次數；操作；勝率 | 無 | `tests/whose_light.gd` |
 | CR-198 | [對手記得你](CR-198-THEY-REMEMBER.md)（狀態：進行中） | 開場對陣卡、存檔新增 `met` | 比賽、難度、獎勵、素材、字型 | 無 | `tests/met.gd`、`tests/versus.gd` |
 | CR-199 | [足球畫面下方少些空地](CR-199-LESS-EMPTY-GROUND.md)（狀態：試過，不採用） | 足球鏡頭 | 沒有改動 | 無 | `tests/fb_seen.gd` |
 | CR-200 | [街坊都聽說了你上一場](CR-200-THE-NEIGHBOURS-HAVE-HEARD.md)（狀態：進行中） | 自由模式的街坊對話、存檔新增 `gossip` | 比賽、名聲、故事、素材、字型 | 無 | `tests/gossip.gd` |
