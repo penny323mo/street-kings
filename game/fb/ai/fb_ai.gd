@@ -16,6 +16,7 @@ const LEVELS := [
 
 class Mind:
 	var id := 0
+	var air_to := 0                          # he has made up his mind about a ball in the air until then
 	var level := 2
 	var L: Dictionary
 	var next := 0                            # tick of the next decision
@@ -60,7 +61,7 @@ func think(m: FbSim, intents: Array, skip := []) -> void:
 		for q in minds: if not q.id in skip: intents[q.id].clear(); q.plan = {"k": "none"}; if m.phase == FbSim.Phase.GOAL: _after_goal(m, q, m.players[q.id], intents[q.id])
 		side = -1; return
 	_read(m)
-	var opening := m.tick - m.began < OPENING; if m.tick == m.began + 1: for q in minds: q.sees = m.starts          # whose kick-off it is needs no noticing
+	var opening := m.opens(OPENING); if m.tick == m.began + 1: for q in minds: q.sees = m.starts          # whose kick-off it is needs no noticing
 	var saves := []
 	for q in minds:
 		var p := m.players[q.id]
@@ -106,11 +107,11 @@ func _moment(m: FbSim, p: FbPlayer) -> bool:
 	var mine := m.owner == p.id; var b := m.ball.flat(); var goal := FbPitch.goal(p.team)
 	match p.data.fb.ult as String:
 		"phantom": return mine and room(m, p.team, p.pos) < 3.5 and b.distance_to(goal) < 18.0
-		"bend": return mine and b.distance_to(goal) < 14.0
-		"quake": return mine and b.distance_to(goal) < 19.0          # a cannon needs no way to the goal: from midfield on, through the man who stands there
+		"bend": return mine and b.distance_to(goal) < 14.0 and not m.opens()          # nobody shoots straight from a kick-off (CR-205): what is for a shot waits as well
+		"quake": return mine and b.distance_to(goal) < 19.0 and not m.opens()          # a cannon needs no way to the goal: from midfield on, through the man who stands there
 		"iron": return side == 1 - p.team and p.pos.distance_to(b) < 4.5
 		"sky": return side == p.team and not mine
-		"tide": return mine and (not FbUlt.alone(m, p) or b.distance_to(goal) < 8.0 or minds[p.id].plan.get("k", "") == "shoot")          # alone it is for one shot: when that is near
+		"tide": return mine and (not FbUlt.alone(m, p) or minds[p.id].plan.get("k", "") == "shoot")          # alone it is for one shot: when he has made up his mind to shoot, not while he still has a man to beat
 	return false
 
 ## What can be seen by everybody: who has the ball, how long each man needs to it, and from that the jobs.

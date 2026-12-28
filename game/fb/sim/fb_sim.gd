@@ -35,6 +35,10 @@ var starts := 0                              # the team that kicks off
 var circle := -1                             # at a kick-off: only this team may come near the ball until it is played
 var only := -1; var only_t := 0              # after a foul: only this team may touch the ball, for so many ticks at most
 var began := 0                               # tick of the last kick-off
+var hero := -1                               # who scored the goal that is being celebrated, -1 after an own goal
+var played := -999                           # tick at which the ball left the spot: nobody shoots from far away right after that (CR-205)
+## Is this still the opening of play? Counted from when the ball is played, not from the whistle: who waits with it gets no free shot.
+func opens(ticks := 240) -> bool: return tick - began < ticks or played >= began and tick - played < ticks
 var direct := -1                             # who took the kick-off, until somebody else has touched it: no goal straight from it
 var passing := {}                            # the pass on its way: by, to, tick, at, bank
 var made := {}                               # the last pass that arrived: by, to, tick (assists)
@@ -136,6 +140,7 @@ func step(intents: Array) -> void:
 		if phase == Phase.KICKOFF: p.it.clear()
 		p.guard = false; _remember(p)
 	if phase == Phase.KICKOFF and phase_t >= WAIT: phase = Phase.LIVE; phase_t = 0; began = tick; emit("KICKOFF", _kicker().id, {"team": starts})
+	if phase == Phase.GOAL and phase_t < 60 and hero >= 0 and players[hero].act == A.NONE: players[hero].start(A.CELEBRATE, 150 - phase_t)          # who headed it in, volleyed it or used his heel comes down first, and then it is his moment too (CR-204)
 	if phase == Phase.GOAL and phase_t >= PARTY: _after_goal()
 	for p in players: _play(p)
 	for p in players:
@@ -203,6 +208,7 @@ func _run(p: FbPlayer) -> void:
 	if phase == Phase.LIVE and p.kick.is_empty() and FbControl.take(self, p): _meet(p); return
 	_walk(p)
 	if (p.charge > 0.0 or not p.kick.is_empty()) and coming(p): p.want *= 0.5; p.look = FbPitch.yaw(ball.flat() - p.pos)          # who waits to strike a ball watches it come
+	if not passing.is_empty() and passing.get("cross", false) and passing.to == p.id and p.want.length() < p.vmax * 0.6: p.look = FbPitch.yaw(FbControl.turned(ball.flat() - p.pos, FbPitch.goal(p.team) - p.pos, 1.0))          # half open to the goal, or he could only play it over his own shoulder (CR-204)
 	# a player who lets the stick go while a pass comes to him lets it come, one step towards it; he runs to meet it only if an opponent could be there first
 	if p.it.move.length() < 0.2 and not passing.is_empty() and passing.to == p.id: var f := FbControl.find(self, p, Vector2.ZERO, 6, 80, FbControl.CHEST, true); if not f.is_empty() and f.k > 8: var d: Vector2 = f.p - p.pos; p.want = (d / clampf(f.k * FbPitch.TICK, 0.1, 0.30 if f.at.y > 0.5 else 9.0)).limit_length(p.vmax * 0.95 if f.at.y > 0.5 or _threat(p) else 1.4)          # where a high ball comes down he wants to stand first, before an opponent does
 ## Could an opponent get to the ball before it is with him?
@@ -216,6 +222,7 @@ func _walk(p: FbPlayer) -> void:
 	var to := ball.flat() - p.pos; p.stance = p.it.shield and owner != p.id
 	var d := p.it.move; p.want = d * p.top() * (p.aside(d.normalized()) if d.length() > 0.1 else 1.0)
 	p.look = FbPitch.yaw(d) if d.length() * p.top() > p.vmax * 0.52 and not p.stance else (FbPitch.yaw(to) if to.length() > 0.3 else p.face)
+	if p.act == A.CELEBRATE and d.length() * p.top() <= p.vmax * 0.52: var out_ := Vector2(FbPitch.goal_x(p.team) * 0.72, signf(p.pos.y + 0.01) * 6.6) - p.pos; p.look = FbPitch.yaw(out_) if out_.length() > 1.0 else p.face          # to the people on his side, not to the ball in the net
 ## Runs so that he is there when the ball is.
 func _meet(p: FbPlayer) -> void:
 	var i := p.info
@@ -261,7 +268,7 @@ func _off_body(p: FbPlayer, v: float) -> void:
 	if not passing.is_empty(): passing = {}
 	if direct >= 0 and direct != p.id: direct = -1
 	if shot.get("by", -1) == by: FbUlt.through(self, p, v)
-	last_touch = p.id; idle = 0; circle = -1
+	last_touch = p.id; idle = 0; if circle >= 0: circle = -1; played = tick
 	for q in players: q.aware = maxi(q.aware, tick + 7)
 
 ## At the same tick the ball is his whose foot is nearer; strength and balance decide the rest.
@@ -303,8 +310,8 @@ func _watch() -> void:
 		emit("FREED", -1)
 	if free: return
 	if direct >= 0 and phase_t > 300: direct = -1          # he has gone round everybody on his own: that is no goal from the kick-off any more
-	if circle >= 0 and ball.flat().length() > 1.0: circle = -1          # it is played when it has left the spot, not at the first tap
-	if circle >= 0 and phase_t > 360: circle = -1          # who has the kick-off and does nothing with it loses the right to it
+	if circle >= 0 and ball.flat().length() > 1.0: circle = -1; played = tick          # it is played when it has left the spot, not at the first tap
+	if circle >= 0 and phase_t > 360: circle = -1; played = tick          # who has the kick-off and does nothing with it loses the right to it
 	if circle < 0 and not ending: clock = maxf(clock - FbPitch.TICK, 0.0)
 	if clock <= 0.0:
 		var flying: bool = not shot.is_empty() and tick - shot.tick < 90 and last_touch == shot.by and owner < 0
@@ -335,7 +342,7 @@ func _scored(team: int) -> void:
 		if not made.is_empty() and made.to == by and players[made.by].team == team and tick - made.tick < 420: help = made.by; players[help].stats.assists += 1
 	elif own: players[by].stats.own += 1
 	var more := {"team": team, "by": by, "assist": help, "own": own, "at": ball.pos}; if not own and shot.get("by", -1) == by and shot.has("art"): more["art"] = shot.art
-	score[team] += 1; emit("GOAL", by, more); starts = 1 - team; phase = Phase.GOAL; phase_t = 0; owner = -1
+	score[team] += 1; emit("GOAL", by, more); starts = 1 - team; phase = Phase.GOAL; phase_t = 0; owner = -1; hero = -1 if own else by
 	for p in players:
 		p.charge = 0.0; p.kick = {}; p.next_touch = {}; p.spot = {}
 		if p.act in [A.NONE, A.TRAP, A.SHOT, A.PASS, A.CHIP] and p.team == team and p.id == by: p.start(A.CELEBRATE, 150)
@@ -364,7 +371,7 @@ func _line_up() -> void:
 
 ## Training (CR-062): everybody at a given place, the ball too, and it goes on at once, without a kick-off.
 func arrange(spots: Array, at: Vector2, team: int) -> void:
-	starts = team; _line_up(); ball.place(at); fresh(); circle = -1; direct = -1; phase = Phase.LIVE; phase_t = 0; began = tick - 300; quiet_at = at          # long after an opening: shots are allowed, nobody stays back for it
+	starts = team; _line_up(); ball.place(at); fresh(); circle = -1; direct = -1; phase = Phase.LIVE; phase_t = 0; began = tick - 300; played = began; quiet_at = at          # long after an opening: shots are allowed, nobody stays back for it
 	for p in players: p.pos = spots[p.id]; p.face = FbPitch.yaw((at if p.pos.distance_to(at) > 0.1 else FbPitch.goal(p.team)) - p.pos); p.look = p.face
 
 func _over(why: String) -> void:

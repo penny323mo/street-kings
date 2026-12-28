@@ -214,3 +214,5 @@ R1 原文保存在 commit `736e7ed`。以下同樣全部 **PROPOSED**。
 | CR-201 | [入波後隊友擊掌](CR-201-HANDS-TOGETHER.md)（狀態：進行中） | 籃球死球時兩名隊友的走位、手臂動作、聲音 | 命中、比分、時間、足球、素材 | 無 | `tests/fives.gd` |
 | CR-202 | [足球頭槌：波不再穿過個頭](CR-202-A-HEADER-IS-NOT-A-GHOST.md)（狀態：進行中） | 足球頭槌時頭和身體的位置 | 力量、準繩、籃球、素材 | 無 | `tests/fb_heads.gd` |
 | CR-203 | [干擾入球之後，籃網都要攔住個波](CR-203-THE-NET-HOLDS-IT-TOO.md)（狀態：進行中） | 入波之後的籃網、執波的人 | 判決、命中率、足球、素材 | 無 | `tests/after_basket.gd` |
+| CR-204 | [傳中有人頂，有人凌空抽](CR-204-MET-IN-THE-AIR.md)（狀態：進行中） | 足球電腦球員的傳中、頭槌、凌空，等傳中時的站姿 | 按鍵、能力值、籃球、素材 | 無 | `tests/fb_cross.gd` |
+| CR-205 | [足球開波後，電腦不會馬上遠射](CR-205-NO-SHOT-STRAIGHT-FROM-THE-WHISTLE.md)（狀態：進行中） | 足球開波頭四秒的電腦射門 | 玩家射門、技能、難度、籃球 | 無 | `tests/fb_opening.gd` |
