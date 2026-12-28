@@ -1,5 +1,11 @@
 # 工作交接
 
+## 2026-12-28 12:06 — 現在的情況
+- **已上線：`1.1.0-alpha.70`**，main `ba90211`，build `8aafdc52876aa990`。內容：足球頭槌時波貼住頭，不再穿過（CR-202）；籃球入波後開波快咗，干擾入球之後籃網也會攔住波（CR-203）。入波後擊掌（CR-201）已寫好但關閉，未達自己標準。
+- **測試：** flow、fb_flow、after_basket、met、pages、unit、court_rules、app_defects、plates、ball_body、calm、party、skills、versus、world_street 等全部 0 失敗；plays 在修正之後 0 失敗。
+- **上線後核對：** 三個網址的 version.json 都是 alpha.70；線上版以觸控實玩籃球 51 張圖、足球 50 張圖，0 錯誤（WebKit，AUTOMATED_VERIFIED）。**未在 iPhone 上量度。Owner 未確認。**
+- **等 Owner 意見（不阻塞）：** 籃球真實大小；足球大小（圖：A 1.54、B 1.2、C 真實；線上是 1.45）；「要球」／「叫波」的反應；首頁掃動；技能掣是否易按；新 logo；足球和拍球的新聲音（對比錄音已於 2026-12-28 04:11 傳給 Owner）。
+
 ## 2026-12-28 09:29 — 現在的情況
 - **已上線：`1.1.0-alpha.69`**，main `3a295520e740`，build `33cccd84f60479d9`。內容：對手開場時會提起你們上一場（CR-198）；行街時街坊會說起你上一場贏了或者輸給誰（CR-200）。足球鏡頭的改動試過，不採用（CR-199）。
 - **測試：** gossip 508＋512＋512、met 98、versus（met 三種畫面各 434、dares 380、全部 605）、world_street 3771、world_grounds 八個地方、world_journey、world_text、flow 98、fb_flow 120、pages 2675、l10n 中英各 1016、plates 19，全部 0 失敗；試裝五次觸控試玩 0 錯誤。world_grounds 一次跑完超過 15 分鐘上限（部機當時很忙），餘下的路環和塔石分開補跑。fb_flow 第一次有兩項不合格，改了測試的原因寫在 CR-198。
