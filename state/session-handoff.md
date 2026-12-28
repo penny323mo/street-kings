@@ -5,8 +5,14 @@
 - **測試：** `fb_lesson`、`fb_now`、`fb_drill`、`fb_flow`、`fb_opening`、`fb_tips`、`fb_words` 全部 0 失敗。沒有上線前觸控試玩，沒有跑整套測試，沒有量度效能。
 - **上線後核對：** 三個網址的 version.json 都是新版；沒有另外觸控試玩。**未在 iPhone 上量度。Owner 未確認。**
 - **已在 main、未上線（alpha.76）：** 足球訓練等玩家郁第一下才計時（CR-220）；籃球持球時守住中樞腳，「轉身」「硬撞」先運一下球（CR-221）；籃球防守扇形（CR-222）；足球罰球和點球（CR-223）；進攻犯規，犯規和違例的特效（CR-224）；提示教玩家用扇形，電腦不再死撞企定的人，鈎手不受扇形加成影響（CR-227）。
-- **進行中（2026-12-28 18:15，本機分支，未在 main）：** 角色由六個變十二個。籃球能力、大招、頁面和造型在 `feat/six-players`（worktree `wt-marks`，兩份變更文件也在該分支）。足球的能力、技能和大招在 `feat/six-football`（worktree `wt-fb-sim`，足球 agent）。**足球部分未做好之前不合併到 main**，否則新六人在足球會用阿樂的能力。
-- **下一步：** 合併兩個分支 → 一次試裝和觸控試玩（籃球、足球、自由探索；`fb_mark.gdshader` 改過，一定要在瀏覽器看，KI-101）→ 上線 alpha.76。2026-12-29 06:00 後補跑 `tests/fb_load.gd`（足球六個最重角色的三角形數量，未驗證）。
+- **CHECKPOINT 2026-12-28 19:05，Owner 指示停止：** 工作已停，沒有背景測試或 loop。線上仍是 alpha.75。
+- **十二個角色：已合併成一個分支，未放入 main。** 分支 `feat/six-football`，commit `4292cd4`，已推上 GitHub（worktree `wt-fb-sim`；`wt-fb-kits` 停在同一 commit）。它包含 main `7efbb63`、籃球部分（`feat/six-players` `7d40468`）和足球部分。
+- **未放入 main 的原因：** 在 `4292cd4` 上 `fb_now` 有 1 項失敗：「F4 glide of theirs, further away: the line speaks of tackle, skill is lit」（阿鷺的「鷺步」離得較遠時，提示文字說搶截，亮的是花式掣）。
+- **在 `4292cd4` 上跑過：** gdcheck PASS、`fb_six` 0 失敗、`packs` 0 失敗。試裝觸控試玩（WebKit）籃球、足球、自由探索、角色頁四段 0 錯誤。**試玩圖片未有人看過。**
+- **在 `4292cd4` 上未有結果：** `fb_words`、`fb_arts`、`fb_ults`、`fb_match`、`fb_called`、`fb_flow`、`l10n`、`six`（中途停止）。
+- **只在籃球部分 `61336ee` 加三個小改動上跑過：** `faces`、`six`、`guard`、`bb_tips`、`unit`、`plays`、`fb_restarts`、`wait_court`、`ult_now`、`settings` 0 失敗。`l10n` 兩項失敗（一句英文太闊），已改短，未重跑。`versus` 有 script error：`skill_book.gd:9` 找不到新角色；該分支的 `FbArts.OF` 沒有新六人，合併後已有，估計已解決，**未重跑**。
+- **下一個可執行動作：** 在 `wt-fb-sim` 修正 `fb_now` F4 → 跑 `fb_now fb_words fb_arts fb_ults fb_match fb_called fb_flow l10n six versus` 一次 → 看圖：`/Volumes/Ext/agent-tmp/StreetKings/work/polish/cr226_fb_*.jpg`（六個足球大招）和 `t76_bb`、`t76_fb`、`t76_walk`、`t76_chars` → push main → 重新試裝 → 上線 alpha.76。2026-12-29 06:00 後補跑 `tests/fb_load.gd`（三角形數量，未驗證）。
+- **自用腳本：** 部機在 2026-12-28 約 18:16 重啟，`/private/tmp` 的腳本已失去；已重建於 `/Volumes/Ext/agent-tmp/StreetKings/work/tools/`（`few4.sh`、`push.sh`、`dry.sh`、`trial.sh`、`swipe.cjs`、`finalA76.sh`、`relA.sh`）。上線腳本只核對過語法，**未執行過**。`state76.py` 未重建。
 - **餘下：** 跑動中接球後的起步仍有走步（CR-221）。
 - **Owner 2026-12-28 16:30：** 「不要用大量精力純測試」。只跑直接有關的檢查，一次。
 - **等 Owner 意見（不阻塞）：** 籃球真實大小；足球大小（圖：A 1.54、B 1.2、C 真實；線上是 1.45）；「要球」／「叫波」的反應；首頁掃動；技能掣是否易按；新 logo；足球和拍球的新聲音（對比錄音已於 2026-12-28 04:11 傳給 Owner）。
