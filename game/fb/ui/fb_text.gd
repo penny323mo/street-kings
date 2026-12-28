@@ -29,7 +29,7 @@ const TABLE := {
 	"rules": ["足球規則", "Football rules"],
 	"ru.foul": ["犯規", "Fouls"], "ru_d.foul": ["搶波、鏟波時踢不到球，撞跌了對手，就是犯規。比分下面的點是每隊的犯規次數。", "A tackle or a slide that brings a man down and misses the ball. The dots under the score count the fouls of each team."],
 	"ru.free": ["罰球", "Free kick"], "ru_d.free": ["在犯規的位置開球，對手要離開 3 米。4 秒內要開出，過時就任何人都可以搶。可以直接射入。", "Taken where the foul was, with the others 3 metres away. Take it within 4 seconds or the ball is free for all. You may score directly."],
-	"ru.pen": ["點球", "Penalty"], "ru_d.pen": ["在自己禁區內犯規，或者全隊第 4 次起的每次犯規。在中線射空門，其他人留在球後面。只有一腳，射失就由對方開龍門球。", "For a foul in one's own area, and for every foul of a team from its 4th on. One kick from the halfway line at the empty goal, everybody else behind the ball. A miss is a goal kick."],
+	"ru.pen": ["點球", "Penalty"], "ru_d.pen": ["在自己禁區內犯規，或者全隊第 4 次起每次犯規。在中線射空門，其他人留在球後面。只有一腳，射失就由對方開龍門球。", "For a foul in one's own area, and for every foul of a team from its 4th on. One kick from the halfway line at the empty goal, everybody else behind the ball. A miss is a goal kick."],
 	"ru.aim": ["怎樣射點球", "Taking a penalty"], "ru_d.aim": ["龍門前的圈會左右擺動。按住「射門」蓄力，圈變黃色時放手；推左右可以修正。", "The ring in the goal swings from side to side. Hold SHOOT, let go while it is yellow; the stick moves it a little."],
 	"ru.cage": ["沒有界外球", "No kick-ins"], "ru_d.cage": ["球場四面有圍板和網，球不會出界，所以沒有界外開波，也沒有角球。", "Boards and nets all round: the ball never leaves the pitch, so there are no kick-ins and no corners."],
 	"ru.start": ["開波和龍門球", "Kick-off and goal kick"], "ru_d.start": ["不可以直接射入，要先傳給隊友。沒有龍門員。", "No goal straight from either: somebody else has to touch it first. There are no goalkeepers."],

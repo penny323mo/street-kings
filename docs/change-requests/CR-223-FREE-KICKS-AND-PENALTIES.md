@@ -78,4 +78,17 @@ Owner：「犯規/違例加返特效」「校對下小型足球比賽規則」�
 
 ## 驗收
 
-@RUN@
+2026-12-28 在本機各跑一次：
+
+| 檢查 | 結果 |
+|---|---|
+| `tools/gdcheck.sh` | PASS |
+| `tests/fb_restarts.gd` | 0 項失敗。吹哨到再開球：中位 105 格，最長 134 格（2.2 秒）；24 次有 22 次有人牆 |
+| `tests/fb_play.gd`、`fb_ults.gd`、`fb_arts.gd`、`fb_match.gd`、`fb_flow.gd`、`fb_drill.gd`、`fb_hold.gd`、`fb_free.gd`、`fb_lesson.gd` | 0 項失敗 |
+| `tests/fb_anim_moods.gd`、`fb_cam.gd`、`fb_tips.gd`、`fb_now.gd`、`fb_words.gd` | 0 項失敗 |
+| `tests/fb_called.gd` | **1 項失敗：A8**，五場固定比賽的指紋。不是這個 CR 造成：未改的 `main`（`1cc871c`）得到同樣五個數字，把新的犯規規則關掉也一樣。期望值沒有改 |
+| `python3 tests/docs.py`、`python3 tools/glyphs.py` | 0 個問題，0 個缺字 |
+
+- 圖：犯規的印、等開罰球、人牆、我方和對方的點球、規則頁，由遊戲畫面拍出，作者看過。
+- 沒有跑：`tests/all.sh` 全套、`fb_skill.gd`、`fb_skills.gd`、其他 `fb_anim_*`、瀏覽器版。
+- 跑完之後只改過規則頁一個字（少了「的」，一行不再以逗號開始）。
