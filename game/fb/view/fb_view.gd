@@ -202,7 +202,15 @@ func _camera(sim: FbSim, bp: Vector3, dt: float) -> void:
 	if cam.own: cam.keep.append(man); cam.keep.append(man + Vector3.UP * FbCamera.TALL)
 	if fresh: fresh = false; cam.cut(bp)
 	cam.mouth.clear(); if me >= 0 and _shoots(sim, sim.players[me].team, bp): cam.mouth = FbCamera.corners(FbPitch.goal_x(sim.players[me].team))
+	cam.guard = cam.mouth.is_empty() and me >= 0 and _threatened(sim, sim.players[me].team, bp); if cam.guard: cam.mouth = FbCamera.corners(FbPitch.goal_x(1 - sim.players[me].team))
 	cam.step(bp, sim.ball.vel, man, mv, seen, asp, dt if run.hold <= 0 else dt * 0.25)
+## Nobody stands in the goal, so it is for me to know where it is (CR-209): they have the ball near it, or have shot at it.
+var near_mine := 0
+func _threatened(sim: FbSim, team: int, bp: Vector3) -> bool:
+	if sim.phase != FbSim.Phase.LIVE: near_mine = 0; return false
+	var by: int = sim.owner if sim.owner >= 0 else sim.last_touch; var goal := FbPitch.goal_x(1 - team); var v := sim.ball.vel; var soon := bp + Vector3(v.x, 0, v.z).limit_length(20.0) * 0.5
+	if by >= 0 and sim.players[by].team != team and minf(Vector2(bp.x - goal, bp.z).length(), Vector2(soon.x - goal, soon.z).length()) < FbCamera.MINE: near_mine = sim.tick + 25
+	return sim.tick < near_mine
 ## The goal he plays at has to be seen (CR-086): the ball is near it, whoever has it (who wins it there shoots at once, and the picture cannot be there in no time), or his team has shot from further away, or the ball has just gone in.
 var near_goal := 0                           # tick until which it counts: a ball that goes out of the circle and in again does not move the picture
 static func _aims(p: FbPlayer) -> bool:          # he fills the bar, has let go of the button or swings his leg for a shot, with whatever part of him

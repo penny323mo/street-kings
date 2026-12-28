@@ -4,6 +4,7 @@ extends SceneTree
 ##   Without a seed it plays SEEDS, and S1 to S3 hold for each of them: seed 11 alone said 100 % while others had 75 %. close: with FbAI.apart off, as before CR-086, 7.
 ##   S1 the goal he plays at (both posts and the bar) is in the part of the picture that is free of thumbs while his team has the ball less than 9 m from it or has shot at it
 ##   S2 no button as FbTouch draws it lies on any part of the mouth of the goal then
+##   S4 (CR-209) my own goal, both posts and the bar, is in the picture while the others have the ball less than 9 m from it: 90 % of the time (before: 22 to 58 % on a phone, 5 to 17 % on a tablet)
 ##   S3 the ball is drawn at least 3.6 % of the height wide in the middle of the match (14 of 390 pixels; a ball of its true size: 11)
 const SIZES := [Vector2(844, 390), Vector2(1024, 768)]
 const NEAR := 9.0
@@ -33,7 +34,7 @@ static func buttons(z: Vector2, side: float) -> Array:
 	for b: Array in [[11.5, 16.0, 10.5], [29.6, 11.0, 8.0], [27.0, 30.0, 8.0], [9.5, 37.0, 7.6], [24.0, 47.0, 5.8], [9.5, 54.0, 6.6], [z.x / u - 17.0, 22.0, 9.0]]: var x: float = z.x - b[0] * u; l.append([Vector2(x if side > 0.0 else z.x - x, z.y - b[1] * u), b[2] * u])
 	return l
 func _match(sd: int, secs: float, side: float, SIZE: Vector2) -> void:
-	var circles := buttons(SIZE, side); var free_ := 0; var causes := {}; var from_ := -99
+	var circles := buttons(SIZE, side); var free_ := 0; var causes := {}; var from_ := -99; var near_mine := 0; var mine := 0
 	var L := Roster.LIST; var run := FbRunner.new(); root.add_child(run); run.set_physics_process(false); run.fixed_alpha = 1.0; run.start([L[0], L[3], L[5]], [L[1], L[2], L[4]], [3, 3, 3, 3, 3, 3], sd, {"time": secs}); run.ai.apart = apart
 	var view := FbView.new(); view.run = run; view.thumb = side; view.size_ = SIZE; root.add_child(view); view.add_child(view.cam); view.set_process(false); for p in run.sim.players: view.chars.append(CharModel.new())
 	var th := tan(deg_to_rad(FbCamera.FOV * 0.5)); var asp := SIZE.x / SIZE.y; var n := 0; var seen := 0; var in_ := 0; var shot := [0]; var live := 0; var hid := 0; var px := PackedFloat32Array(); var tall := PackedFloat32Array()
@@ -49,6 +50,8 @@ func _match(sd: int, secs: float, side: float, SIZE: Vector2) -> void:
 		var from := view.cam.position; var hidden := false
 		for i in 6: var q := view.chars[i].position; var d := bp - from; var k := clampf((q - from).dot(Vector3(d.x, 0, d.z)) / Vector3(d.x, 0, d.z).length_squared(), 0.0, 0.985); var w := from + d * k; hidden = hidden or Vector2(w.x - q.x, w.z - q.z).length() < 0.17 and w.y < q.y + 1.75
 		hid += int(hidden)
+		if s.owner >= 0 and s.players[s.owner].team == 1 and bp.distance_to(Vector3(-FbPitch.HALF_L, 0, 0)) < NEAR:
+			near_mine += 1; mine += int(mouth().all(func(q: Vector3) -> bool: var p: Vector2 = at.call(Vector3(-q.x, q.y, q.z)); return absf(p.x) < 1.0 and absf(p.y) < 1.0))
 		if shot[0] > 0 or s.owner >= 0 and s.players[s.owner].team == 0 and bp.distance_to(Vector3(FbPitch.HALF_L, 0, 0)) < NEAR:
 			n += 1; var clear := true; var inside := true
 			for q in mouth(): var p: Vector2 = at.call(q); clear = clear and FbCamera.clear(p, 1.0, side, asp); inside = inside and absf(p.x) < 1.0 and absf(p.y) < 1.0
@@ -62,6 +65,7 @@ func _match(sd: int, secs: float, side: float, SIZE: Vector2) -> void:
 	px.sort(); tall.sort(); var t := "seed %d, %dx%d buttons %s" % [sd, SIZE.x, SIZE.y, "right" if side > 0.0 else "left"]
 	ok(seen >= n * 0.85, "S1 the goal is in the free part", "%s: %.1f %% of %d ticks near it or after a shot (in the picture at all: %.1f %%)" % [t, 100.0 * seen / maxi(n, 1), n, 100.0 * in_ / maxi(n, 1)])
 	ok(free_ >= n * 0.95, "S2 no button lies on the goal", "%s: %.1f %%" % [t, 100.0 * free_ / maxi(n, 1)])
+	ok(mine >= near_mine * 0.90, "S4 my own goal is in the picture", "%s: %.1f %% of %d ticks" % [t, 100.0 * mine / maxi(near_mine, 1), near_mine])
 	ok(px[px.size() / 2] >= SIZE.y * 0.036, "S3 the ball is easy to find", "%s: %.1f of %d pixels wide" % [t, px[px.size() / 2], SIZE.y])
 	print("     %s: %d live ticks; own man %.1f %% of the height; a body stands before the ball in %.1f %%" % [t, live, tall[tall.size() / 2], 100.0 * hid / maxi(live, 1)])
 	if why: print("     why not: ", causes)

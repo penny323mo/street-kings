@@ -219,3 +219,4 @@ R1 原文保存在 commit `736e7ed`。以下同樣全部 **PROPOSED**。
 | CR-206 | [足球守擂，贏了留場](CR-206-WINNERS-STAY-ON.md)（狀態：進行中） | 足球新模式：先入兩球，贏了留場選街頭卡，下一隊換踢法；最高連勝另記 | 籃球守擂、按鍵、素材 | 存檔新增 `fb.hold` | `tests/fb_hold.gd` |
 | CR-207 | [守擂對手的打法跟開場前說的一樣](CR-207-THEY-PLAY-AS-ANNOUNCED.md)（狀態：進行中） | 籃球守擂每隊有自己的打法，跟對戰卡的提示一致 | 文字、素材、其他模式 | 無 | `tests/hold_styles.gd` |
 | CR-208 | [防守時看得見對手](CR-208-SEE-WHOM-YOU-GUARD.md)（狀態：進行中） | 籃球鏡頭防守時照顧對手，空位的人不再在畫面外 | 進攻時的鏡頭、足球 | 無 | `tests/bb_seen.gd` V6 |
+| CR-209 | [守的時候看得見自己的龍門](CR-209-SEE-YOUR-OWN-GOAL.md)（狀態：進行中） | 足球鏡頭在對手攻近時影到整個己方龍門 | 進攻時的鏡頭、籃球 | 無 | `tests/fb_seen.gd` S4 |

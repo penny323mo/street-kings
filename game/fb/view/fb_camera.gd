@@ -50,6 +50,7 @@ static func basis_of(y: float, p := PITCH) -> Basis: return Basis(Vector3.UP, y)
 ## The far touchline (CR-123). It is further away than the near one, and men who stand there are in the upper part of the picture: with one look for the whole pitch they were small, right under the scoreboard, over a lower half of empty ground.
 const FAR_Z := -6.4                          # m: so far out it looks; the touchline is at -7.5
 const FAR_TILT := 0.17                       # rad flatter: the depth of the pitch takes less of the picture and a man more, so he can stand lower without anybody nearer losing his feet
+const NEARER := Vector2(1.6, 0.6); const NEARER_SQ := Vector2(2.6, 0.9)          # how fast it comes in again: the share it catches up in a second, and of ZOOM_V. A tablet has to go back further for the same things, so it comes in sooner, or the ball stays small (CR-209)
 const SQUARER := 1.2                         # m nearer than that on a tablet at any time: the play goes out to the wings more since there are crosses (CR-204), and ball and men became too small
 const FAR_CLOSER := 2.4                      # m it goes back less for the others, on a wide screen; a squarer one has no room for that
 var pitch := PITCH
@@ -68,6 +69,7 @@ var last := [Vector2i.ZERO, Vector2i.ZERO]   # the parts they were in, without a
 const SHOOTS := 14.0                         # m from the goal: from here on the picture gets ready for it
 const COUNTS := 9.5                          # and from here it matters more than his own man who is far behind
 const THEIRS := 9.0                          # and from here while the others have the ball: who wins it this near shoots at once, further out he would only be drawn smaller
+const MINE := 10.0                           # m from my own goal: from here on the others can shoot at it (CR-209)
 const ALONE := 12.0                          # m between ball and own man: about two seconds of running. Nearer than that he can still take part, and only a shot on a tablet leaves him out
 const GOAL_FAR := 17.5                       # it goes back no further than this for the goal; as far as it can on a squarer picture, which is a bigger one as well
 const WING := 4.0                            # m from the middle line: from out here a cross comes next (CR-204), so the goal has to be in the picture even if that is a wider one
@@ -76,6 +78,7 @@ var aimed := 0.0                             # 0..1: how far the picture is the 
 var over := Vector3.ZERO; var over_d := 0.0  # what is different in that one
 var counts := false                          # it is not only getting ready: his team has shot, or has the ball where one shoots
 var shot := false                            # and the ball is on its way
+var guard := false                           # it is my own goal, and they are near it (CR-209): the picture hurries as for a shot, but never leaves my man out
 var without := false                         # his own man is left out for the goal; it stays with that until it no longer counts
 var left := false                            # he was: when the ball is lost the picture hurries back to him, the player has to run at once
 var bare := false                            # ball and own man are so far apart that the picture would be half empty with both clear of the thumbs
@@ -185,7 +188,7 @@ func step(ball: Vector3, ball_v: Vector3, me: Vector3, me_v: Vector3, seen: Arra
 		var there := false; room_for = false
 		if mouth.is_empty(): without = false
 		else:
-			var all := both.duplicate(); all[0] = (both[0] as Array) + (mouth as Array); var wide := asp > 1.7; var wing := counts and absf(ball.z) > WING; var far_off := own and Vector2(me.x - ball.x, me.z - ball.z).length() > ALONE
+			var all := both.duplicate(); all[0] = (both[0] as Array) + (mouth as Array); var wide := asp > 1.7; var wing := (counts or guard) and absf(ball.z) > WING; var far_off := own and Vector2(me.x - ball.x, me.z - ball.z).length() > ALONE
 			var g := _frame(want, far_, asp, all, GOAL_FAR if wide and not shot and not far_off and not wing else FARTHEST + (0.0 if wide or not wing else 3.0), 1) if fits else [want, far_, false]; room_for = g[2]
 			without = counts and own and (without or not g[2] and far_off or not wide and shot and (not g[2] or (g[1] as float) > dist + 2.0))          # he is far behind and all three do not fit from as far back as the camera goes. A tablet is narrower: there a shot is over before the picture has gone back
 			if without:          # his own man is far behind and a team-mate shoots: then the ball and the goal, the overlay shows where his man is
@@ -195,8 +198,8 @@ func step(ball: Vector3, ball_v: Vector3, me: Vector3, me_v: Vector3, seen: Arra
 						var way: Array = (both[0] as Array).duplicate(); for c in mouth: way.append(Vector3(lerpf(ball.x, c.x, k), c.y, c.z))
 						g = _frame(there_, NEAR + 1.5, asp, [way], FARTHEST, 1); if g[2]: break
 			if without: left = true
-			there = g[2] and (counts or outside(g[0], g[1], b, th) < BARE + 0.05); if there: over = (g[0] as Vector3) - (got[0] as Vector3); over_d = (g[1] as float) - (got[1] as float)
-		aimed = move_toward(aimed, 1.0 if there else 0.0, dt * ((15.0 if counts else 4.0) if there else 15.0 if left else 1.6)); left = left and aimed > 0.0; var e := smoothstep(0.0, 1.0, aimed); want = got[0] + over * e; far_ = got[1] + over_d * e
+			there = g[2] and (counts or guard or outside(g[0], g[1], b, th) < BARE + 0.05); if there: over = (g[0] as Vector3) - (got[0] as Vector3); over_d = (g[1] as float) - (got[1] as float)
+		aimed = move_toward(aimed, 1.0 if there else 0.0, dt * ((15.0 if counts or guard else 4.0) if there else 15.0 if left else 1.6)); left = left and aimed > 0.0; var e := smoothstep(0.0, 1.0, aimed); want = got[0] + over * e; far_ = got[1] + over_d * e
 		var must: Array = [ball, ball + bv]; must.append_array(both[1] if own and fits and not without else []); must.append_array(mouth if there else []); var low := _under(want, far_, asp, men, must); want = low[0]; far_ = low[1]
 	else: aimed = 0.0; without = false
 	var kick := push * smoothstep(0.0, 0.50, push_t) * (1.0 - smoothstep(0.75, 1.65, push_t)) * clampf(shake_scale, 0.0, 1.0)
@@ -206,8 +209,8 @@ func step(ball: Vector3, ball_v: Vector3, me: Vector3, me_v: Vector3, seen: Arra
 		var q := (ball - at) * basis_of(yaw, pitch); q.z -= dist; late = move_toward(late, 0.0 if clear(Vector2(q.x / (-q.z * th * asp), q.y / (-q.z * th)), thumbs, buttons, asp) and _open(mouth, asp, th) and (not own or without or not fits or _open([me, me + Vector3.UP * TALL], asp, th)) else 1.0, dt * 8.0)
 	else: late = 0.0
 	var w := lerpf(7.5, W_LATE, late); var a := ((want - at) * w * w - at_v * 2.0 * w).limit_length(lerpf(TOP_A, A_LATE, late)); at_v = (at_v + a * dt).limit_length(lerpf(TOP_V, V_LATE, late)); at += at_v * dt
-	var back := far_ > dist
-	var d := move_toward(dist, lerpf(dist, far_, 1.0 - exp(-dt * (lerpf(6.0, 12.0, late) if back else 1.6))), (lerpf(ZOOM_V * 2.4, ZOOM_LATE, late) if back else ZOOM_V * 0.6) * dt); dist_v = move_toward(dist_v, (d - dist) / dt, ZOOM_A * dt); dist += dist_v * dt; yaw = lerpf(yaw, clampf(-at.x / FbPitch.HALF_L, -1.0, 1.0) * SIDE, 1.0 - exp(-dt * 2.0)); pitch = lerpf(pitch, PITCH - FAR_TILT * far_side(at.z), 1.0 - exp(-dt * 2.0))
+	var back := far_ > dist; var near_ := NEARER if asp > 1.7 else NEARER_SQ
+	var d := move_toward(dist, lerpf(dist, far_, 1.0 - exp(-dt * (lerpf(6.0, 12.0, late) if back else near_.x))), (lerpf(ZOOM_V * 2.4, ZOOM_LATE, late) if back else ZOOM_V * near_.y) * dt); dist_v = move_toward(dist_v, (d - dist) / dt, ZOOM_A * dt); dist += dist_v * dt; yaw = lerpf(yaw, clampf(-at.x / FbPitch.HALF_L, -1.0, 1.0) * SIDE, 1.0 - exp(-dt * 2.0)); pitch = lerpf(pitch, PITCH - FAR_TILT * far_side(at.z), 1.0 - exp(-dt * 2.0))
 	var o := basis_of(yaw, pitch)
 	if hero == Vector3.INF and keep.size() and kick > 0.0:          # a little nearer to what has happened, as long as he sees what he plays with
 		var room := 0.0
