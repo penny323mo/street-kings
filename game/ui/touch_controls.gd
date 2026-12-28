@@ -27,8 +27,8 @@ var bare := false                          # a shooting contest: only SHOOT and 
 var lesson := false                        # the training (CR-215): the light is on what the step asks for, not on what would be best in a match
 var ask := {}                              # see Coach.ask
 func asked() -> String: var l: Array = ask.get("on", []).filter(func(k: String) -> bool: return k != "stick"); return "" if l.is_empty() else l[0]
-## The others step back while one is asked for. They still work.
-func back(k: String) -> float: var l: Array = ask.get("on", []); return 1.0 if l.is_empty() or k in l else 0.36
+## In the training the others step back while one is asked for. They still work.
+func back(k: String) -> float: var l: Array = ask.get("on", []); return 1.0 if l.is_empty() or k in l or not lesson else 0.36
 ## Was this pressed as a man with the ball presses it? While it is on its way SHOOT and SKILL count, the third button still calls for it.
 func _as_mine(b: String) -> bool: return mode == "ball" or mode == "coming" and b != "pass"
 ## The word on a button now, "" = the button is not there.

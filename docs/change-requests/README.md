@@ -227,3 +227,4 @@ R1 原文保存在 commit `736e7ed`。以下同樣全部 **PROPOSED**。
 | CR-214 | [平板的賽後頁用足高度](CR-214-TABLET-RESULTS.md)（狀態：已上線，1.1.0-alpha.73） | 平板賽後頁的數據表和得獎行放大 | 手機、數據內容 | 無 | `tests/tall.gd` T5 |
 | CR-215 | [教學指着要按的按鈕](CR-215-THE-LESSON-POINTS.md)（狀態：進行中） | 籃球教學的觸控標示；入樽那步先退出去助跑 | 比賽、練習、入樽條件、鍵盤和手掣 | 無 | `tests/lesson.gd` |
 | CR-216 | [足球訓練教怎樣做，射門不推桿也向着龍門](CR-216-FOOTBALL-TRAINING-TEACHES.md)（狀態：進行中） | 四個技巧訓練的示範；不推桿的射門方向；示範圈的節奏 | 星的標準、比賽規則、比賽中的電腦 | 無 | `tests/fb_lesson.gd` |
+| CR-217 | [頭幾場比賽，按鈕自己示範怎樣按](CR-217-SHOWN-IN-THE-MATCH.md)（狀態：進行中） | 比賽提示出現時的觸控示範圈 | 提示的文字和次數、比賽、鍵盤和手掣 | 無 | `tests/lesson.gd`、`tests/fb_lesson.gd` |

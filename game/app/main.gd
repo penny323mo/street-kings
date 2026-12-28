@@ -198,6 +198,7 @@ func _teach(dt: float) -> void:
 		elif b == "": b = "free"
 	if not touch.arts.is_empty() and not tips.knows("art"): b = "art"
 	tips.step(dt, touch.mode, b, s.phase == MatchSim.Phase.LIVE and not touch.quiet and not UltNow.on(s, me) and UltNow.foe(s, me) == null)
+	touch.ask = tips.point(touch.mode, touch.look.best, touch.finish, Moves.ideal(me) / 60.0) if s.phase == MatchSim.Phase.LIVE and not touch.quiet and me.act == PlayerSim.Act.NONE else {}          # and on the button how it is done (CR-217)
 ## What the buttons are for. A ball in the air is a pass only while it is one: the memory of the last pass (MatchSim.passing) outlives the catch and took the JUMP button away after a catch and shoot (CR-025).
 ## Between two plays they say what comes next, whoever picks the ball up (CR-111).
 static func role(s: MatchSim) -> String:

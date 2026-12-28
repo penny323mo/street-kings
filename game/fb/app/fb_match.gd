@@ -84,11 +84,12 @@ func _teach(dt: float) -> void:
 	var s := run.sim; var p := s.players[run.human]; var role := FbInput.role(s, p.id); hud.device = "touch" if touch.visible else input.device;
 	tips.step(dt / maxf(Engine.time_scale, 0.05), role, "art" if not touch.arts.is_empty() and not tips.knows("art" if role != "def" else "art_def") else FbInput.best(s, p.id, input.passes) if drill == null else FbDrill.best(drill.k.id, s, p.id, input.passes), s.live() and not bare and hud.said.is_empty() and FbNow.mine(s, p, input.passes) == "" and FbNow.foe(s, p) == null)          # while a signature move runs that is what is said (CR-127)
 
+	touch.ask = _ask(p) if not tips.now.is_empty() and tips.good <= 0.0 and tips.now.role == role and tips.now.id in SHOWN and s.live() and not bare else {}          # in a match as well, for as long as the lesson is there (CR-217)
 	if drill != null:
-		touch.ask = _ask(p) if not tips.now.is_empty() and tips.good <= 0.0 else {}
 		if touch.ask.is_empty() and drill.k.id == "attack" and not tips.knows("shoot") and s.live() and s.owner == p.id and FbInput.best(s, p.id) == "": touch.ask = {"to": (FbPitch.goal(p.team) - p.pos).normalized()}          # nobody near and too far to shoot: on with the ball
 		elif touch.ask.is_empty() and drill.k.id == "defend" and not tips.knows("tackle") and s.live() and role == "def" and s.owner >= 0: touch.ask = {"to": (_spot(p, 0.8) - p.pos).normalized()}          # he can stay in front of him: now closer
-## What the thumbs do for the lesson on the screen (CR-216).
+## What the thumbs do for the lesson on the screen (CR-216). The others are sweeps of the thumb, which a ring cannot show.
+const SHOWN := ["shoot", "pass", "skill", "tackle", "jockey", "call"]
 func _ask(p: FbPlayer) -> Dictionary:
 	var id: String = tips.now.id; var r := {"b": tips.now.b, "how": {"shoot": "hold", "jockey": "keep"}.get(id, "tap"), "sec": 0.75 * FbKick.FULL / 60.0}
 	if id == "pass":

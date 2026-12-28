@@ -1,7 +1,8 @@
 extends SceneTree
 ## CR-215: in the training the light is on the button the step asks for.
 ##   L1 somebody who knows nothing and does only what is lit gets through all the steps, with every character
-##   L2 what is lit is a button that is there, never another one; the others are paler   L3 in a match and in the free practice nothing of it is left
+##   L2 what is lit is a button that is there, never another one; the others are paler   L3 in the free practice nothing of it is left, and a match does not begin with it
+##   L4 (CR-217) in a match the button shows how the lesson on the screen is done, nothing steps back, and who knows it all sees nothing of it   L5 a block and a steal are shown when it is time for them, until they are known
 var fails := 0; var done := 0; var main: Main
 func ok(c: bool, m: String, d := "") -> void: done += 1; if not c: fails += 1; print("FAIL %s  %s" % [m, d])
 func _initialize() -> void: _go.call_deferred()
@@ -13,7 +14,20 @@ func _go() -> void:
 	for id: String in Roster.LIST.map(func(q: Dictionary) -> String: return q.id): await _learn(id)
 	SaveGame.data.last.me = "lok"; main.screens.practice(); main.touch.visible = true; await frames(20); ok(main.touch.ask.is_empty() and main.touch.back("pass") == 1.0, "L3 the free practice")
 	main.start_match({"kind": "quick", "home": ["lok", "mika", "rocco"], "away": ["imani", "chiu", "bao"], "level": 1, "court": "macau", "seed": 3, "first": 0, "rules": RuleSet.make("street")}); main.touch.visible = true; await frames(20); ok(main.touch.ask.is_empty() and not main.touch.lesson, "L3 a match")
+	await _match()
 	print("lesson: %d checks, %d failed" % [done, fails]); quit(1 if fails else 0)
+func _match() -> void:
+	var some := 0; var bad := 0; var t := main.touch
+	for i in 60 * 40:
+		await process_frame; if t.ask.is_empty(): continue
+		var x: Dictionary = main.tips.now; var b := t.asked(); some += 1; bad += int(b == "" or b != "ult" and t.label(b) == "" or t.back("sprint") < 1.0 or t.mode != "def" and (x.is_empty() or b != BbTips.HAND[x.id][0]))
+	ok(some > 0 and bad == 0, "L4 the lesson that is there", "%d frames, %d wrong" % [some, bad]); some = 0
+	for x: Dictionary in BbTips.ALL: main.tips.told[x.id] = Tips.TIMES
+	main.tips.now = {}
+	for i in 60 * 15: await process_frame; some += int(not t.ask.is_empty())
+	ok(some == 0, "L4 who knows it all", str(some))
+	var p := BbTips.new({}); var q := func(role: String, best: String) -> String: return p.point(role, best, "shot", 0.4).get("on", ["-"])[0]
+	ok(q.call("def", "shoot") == "shoot" and q.call("def", "pass") == "pass" and q.call("def", "skill") == "-" and q.call("ball", "shoot") == "-", "L5 when it is time"); p.did("block"); ok(q.call("def", "shoot") == "-" and q.call("def", "pass") == "pass", "L5 done once: no more")
 func _learn(id: String) -> void:
 	SaveGame.data.last.me = id; main.screens.tutorial(); await frames(); var t := main.touch; t.visible = true; main.input.device = "touch"; var co := main.coach; var step := -1; var n := 0; var since := 0; var log := []; var stick := false; var on := ""; var age := 0; var wait := 0; var bad := 0; var pale := 0
 	while main.screens.current != "tutorial_done" and n < 60 * 150:

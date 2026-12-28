@@ -18,6 +18,16 @@ static func _name(device: String, icon: String, i: String) -> String: return Tx.
 static func words(i: String, device: String) -> String:
 	if i in ["art", "art_def"]: return Tx.s("bt." + i)          # whichever button it is, it is the gold one
 	return Tx.s("bt." + i, [_name(device, by_id(i).icon, i), _name(device, "dunk", "shoot")])
+## What the thumb does for the lesson on the screen (CR-217), as in the training: see Coach.ask. best: the button that is worth pressing this moment, finish: what SHOOT would be.
+## A block and a steal are shown when it is time for them, whatever the plate says, until he has done it once.
+const HAND := {"ult": ["ult", "tap"], "shoot": ["shoot", "hold"], "fake": ["shoot", "tap"], "pass": ["pass", "tap"], "skill": ["skill", "tap"], "screen": ["screen", "tap"], "guard": ["skill", "keep"], "call": ["pass", "tap"], "dunk": ["sprint", "keep"]}
+const TIMELY := {"block": "shoot", "steal": "pass"}
+func point(role: String, best: String, finish: String, sec: float) -> Dictionary:
+	if role == "def":
+		for k: String in TIMELY: if best == TIMELY[k] and not (knows(k) and now.get("id", "") != k): return {"on": [best], "how": "tap"}
+	if now.is_empty() or good > 0.0 or now.role != role or not HAND.has(now.id): return {}
+	if now.id == "dunk" and finish in ["layup", "dunk"]: return {"on": ["shoot"], "how": "tap"}
+	var h: Array = HAND[now.id]; return {"on": [h[0]], "how": h[1], "sec": sec}
 ## A thing that happened on the court; the player is number 0.
 func heard(e: Dictionary) -> void:
 	if e.get("who", -1) != 0: return

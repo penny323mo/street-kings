@@ -1,7 +1,8 @@
 extends SceneTree
-## CR-216: what a beginner is shown in the football exercises, and a shot without the stick.
-##   F1 somebody who does only what the ring and the thumb of gold show learns everything an exercise teaches   F2 whoever has a star there is shown nothing, nor is anybody in a match
+## CR-216, CR-217: what a beginner is shown in the football exercises, and a shot without the stick.
+##   F1 somebody who does only what the ring and the thumb of gold show learns everything an exercise teaches   F2 whoever has a star there is shown nothing
 ##   F3 SHOOT without the stick goes at the goal, from every spot, with every character   F4 a stick that points elsewhere is obeyed   F5 what the exercise asks for hides nobody on the pitch
+##   F6 in a match the button shows how the lesson on the screen is done, until all is known
 var fails := 0; var done := 0; var main: Main
 func ok(c: bool, m: String, d := "") -> void: done += 1; if not c: fails += 1; print("FAIL %s  %s" % [m, d])
 func _initialize() -> void: _go.call_deferred()
@@ -13,8 +14,17 @@ func _go() -> void:
 	SaveGame.data = SaveGame.DEFAULTS.duplicate(true)
 	for id: String in ["finish", "attack", "defend", "keep"]: for k in 3: await _learn(id, 5 + k)
 	FbCareer.d().drill["keep"] = 1; await _open(FbDrill.cfg("keep", "lok", "tapseac").merged({"seed": 5})); await frames(60); ok(main.fb.tips == null and main.fb.touch.ask.is_empty(), "F2 with a star"); FbCareer.d().drill.erase("keep")
-	await _open({"sport": "football", "kind": "quick", "home": ["lok", "mika", "rocco"], "away": ["imani", "chiu", "bao"], "level": 1, "pitch": "tapseac", "seed": 3}); await frames(200); ok(main.fb.touch.ask.is_empty(), "F2 a match")
+	await _open({"sport": "football", "kind": "quick", "home": ["lok", "mika", "rocco"], "away": ["imani", "chiu", "bao"], "level": 1, "pitch": "tapseac", "seed": 3}); var q := await _watch(60 * 40); ok(q[0] > 0 and q[1] == 0, "F6 in a match the button shows the lesson that is there, and nothing else", str(q))
+	var f := main.fb; for x: Dictionary in FbTips.ALL: f.tips.told[x.id] = Tips.TIMES
+	f.tips.now = {}; q = await _watch(60 * 15); ok(q[0] == 0, "F6 who knows it all sees nothing of it", str(q))
 	print("fb_lesson: %d checks, %d failed" % [done, fails]); quit(1 if fails else 0)
+## Frames with something shown, and how many of them were wrong.
+func _watch(n: int) -> Array:
+	var some := 0; var bad := 0; var t := main.fb.touch
+	for i in n:
+		await process_frame; if t.ask.is_empty(): continue
+		var x: Dictionary = main.fb.tips.now; some += 1; bad += int(x.is_empty() or x.b != t.ask.get("b", "") or t.label(x.b) == "" or not main.fb.run.sim.live())
+	return [some, bad]
 func _open(c: Dictionary) -> void: main.start_match(c); await frames(); main.fb.touch.visible = true; main.fb.input.device = "touch"
 
 func _learn(id: String, k: int) -> void:
