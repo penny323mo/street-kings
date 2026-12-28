@@ -230,7 +230,7 @@ func dead(_why: String) -> void:
 	phase = Phase.DEAD; phase_t = 0; shot_pending = false; picker = -1; tossed = false
 	if _drop(): pass
 	elif bstate != B.SCORING: bstate = B.DEAD
-	owner = -1; passing = {}; _pick_wings()
+	owner = -1; passing = {}; friends = []; together = 0; _pick_wings()
 	for p in players: p.stance = false; p.hands_up = false; p.screening = false          # nobody guards anybody now: they stand up and walk (CR-046)
 
 ## The holder lets the ball fall when play stops.
@@ -259,7 +259,7 @@ func scored(pts: int, who: int, extra := {}) -> void:
 	if practice: dead("BASKET"); return
 	var why := decided_by(team); if why != "": finish(why); return
 	if clock_pending or last_play: _end_period(); return
-	call_point(); dead("BASKET")
+	call_point(); dead("BASKET"); if who >= 0 and meets: friends = [who]; together = 0; meet_to = 0
 
 ## One more basket of two and this side has won (CR-029 B1). Said once a match for each side.
 func match_point(t: int) -> bool: return target > 0 and not practice and not overtime and phase != Phase.OVER and score[t] > 0 and score[t] >= target - 2 and score[t] + 2 - score[1 - t] >= margin
@@ -290,7 +290,7 @@ func _fetch() -> void:
 		var best := 99.0; var h := handler(next_offense if phase == Phase.DEAD else offense); var who := -1; var at := Court.flat(ball.pos + ball.vel * 0.25)
 		for p in players:
 			if p == h or p.air or p.busy(): continue
-			var d := p.pos.distance_to(at) + at.distance_to(check_spot(p)) * 0.5 + (2.0 if matchup(p) == h else 0.0) - (1.5 if p.id == picker else 0.0)          # near the ball, and with little to walk afterwards; not the man who has to guard the start
+			var d := p.pos.distance_to(at) + at.distance_to(check_spot(p)) * 0.5 + (2.0 if matchup(p) == h else 0.0) - (1.5 if p.id == picker else 0.0) + (3.0 if friends.size() == 2 and p.id in friends else 1.5 if p.id in friends and picker >= 0 and p.id != picker else 0.0)          # near the ball, and with little to walk afterwards; not the man who has to guard the start
 			if d < best: best = d; who = p.id
 		if who >= 0: picker = who
 	if picker < 0: return
@@ -343,12 +343,42 @@ func _fetch_walk(p: PlayerSim) -> void:
 	var at := Court.flat(ball.pos + ball.vel * 0.2); var gap := at - p.pos; var l := gap.length()
 	p.motor(gap / l * minf(p.vmax, maxf(l - 0.40, 0.0) * 6.0) if l > 0.45 else Vector2.ZERO, Court.yaw(gap) if l > 0.05 else p.face, 9.0)
 
+## After their basket the one who has scored and the nearest friend come together, slap hands and run to their places (CR-201). Only while nothing is played, the ball is on its way to the man who starts; who fetches it or waits for it has no time for this.
+const MEET := [8, 76]                    # ticks after the basket: from here on, and no longer than this
+const MEET_LATE := 48                    # who comes down from the ring has this many from there on
+const MEET_FAR := 4.8                    # m: a friend further off cheers from where he is
+const MEET_AT := 1.05                    # m between them when the hands meet
+const MEET_ARMS := 18                    # ticks after the basket: before this no arm goes up
+const MEET_STAY := 25                    # ticks they stand like that
+const MEET_RUN := 5.0                    # m/s at which two who run towards each other come closer: what is too far for the time that is left is not begun
+static var meets := true                 # off: tests that compare
+const MEET_TURN := 0.38                   # rad: each with the right shoulder first; straight on, the arm would have to go across his own chest
+var friends: Array = []                  # [who has scored, his friend]
+var together := 0
+var meet_to := 0
+func _free_now(p: PlayerSim) -> bool: return (p.id != picker or tossed) and p != handler(next_offense) and not p.busy() and not p.air
+func _meet() -> void:
+	var t := phase_t + (0 if phase == Phase.DEAD else DEAD_TICKS); if friends.is_empty() or t < MEET[0]: return
+	var p := players[friends[0]]; if meet_to == 0 and not p.busy() and not p.air: meet_to = maxi(MEET[1], t + MEET_LATE)
+	if meet_to > 0 and t > meet_to or p.id == picker: friends = []; return
+	if friends.size() == 1:
+		if not _free_now(p): return
+		var best := minf(MEET_FAR, MEET_AT + MEET_RUN * (meet_to - MEET_STAY - t) * Court.TICK); var who := -1
+		for q in mates(p):
+			var l := (q.pos + q.vel * 0.35).distance_to(p.pos + p.vel * 0.35); if _free_now(q) and l < best: best = l; who = q.id
+		if who < 0: return
+		friends.append(who)
+	var o := players[friends[1]]; if not _free_now(p) or not _free_now(o): friends = []; return
+	if t >= MEET_ARMS and o.pos.distance_to(p.pos) < MEET_AT + 0.15: together += 1; if together > MEET_STAY: friends = []
+func _to_friend(p: PlayerSim) -> void:
+	var d := players[friends[1] if p.id == friends[0] else friends[0]].pos - p.pos; var l := maxf(d.length(), 0.01); p.motor(d / l * (minf(sqrt((l - MEET_AT) * 5.0), p.vmax * 0.8) if l > MEET_AT else maxf((l - MEET_AT + 0.08) * 5.0, -1.6) if l < MEET_AT - 0.08 else 0.0), Court.yaw(d) + MEET_TURN, 7.0)
 func _dead() -> void:
-	if phase == Phase.DEAD: _bring()
+	if phase == Phase.DEAD: _bring(); _meet()
 	for p in players:
 		if p.act == PlayerSim.Act.CELEBRATE: p.motor(Vector2.ZERO, p.face); p.t += 1; continue
 		if p.busy() or p.air: Moves.update(self, p); continue
 		if p.id == picker and phase == Phase.DEAD and not tossed: _fetch_walk(p); continue
+		if friends.size() == 2 and p.id in friends: _to_friend(p); continue
 		var want := Vector2.ZERO
 		if phase == Phase.DEAD and phase_t > 6: want = _walk_to(p, check_spot(p), p.vmax)
 		_await(p, handler(next_offense), want, Court.yaw(want) if want.length() > 0.5 else p.face, 8.0)
@@ -389,21 +419,23 @@ func _begin_check() -> void:
 func _check() -> void:
 	var h := handler(offense)
 	var ready := phase_t > 32
-	_bring()
+	_bring(); _meet()
 	for p in players:
 		if p.id == picker and not tossed and not p.busy() and not p.air: _fetch_walk(p); ready = false; continue
 		var to := check_spot(p)
 		if p.busy() or p.air: Moves.update(self, p); ready = false; continue
 		var want := _walk_to(p, to, p.vmax)
 		var look := Court.yaw(want) if want.length() > 1.5 else Court.yaw((Court.HOOP if p.team == offense else h.pos) - p.pos)
-		_await(p, h, want, look, 10.0); p.stance = tossed and p.team != offense and p.vel.length() < 1.2          # the ball is on its way to the man who starts: the defence gets down
+		if friends.size() == 2 and p.id in friends: _to_friend(p)
+		else: _await(p, h, want, look, 10.0)
+		p.stance = friends.is_empty() and tossed and p.team != offense and p.vel.length() < 1.2          # the ball is on its way to the man who starts: the defence gets down
 		if p.pos.distance_to(to) > ((1.2 if Court.beyond_arc(p.pos) > 0.2 else 0.3) if p == h else (1.8 if matchup(p) == h else 2.4)): ready = false      # the handler is behind the line; the others come from the basket side and may still be on their last steps
 	_separate()
 	if owner < 0 and not tossed: _loose_physics()
 	if (ready or phase_t > CHECK_MAX) and owner == h.id:
 		if phase_t > CHECK_MAX: emit("CHECK_TIMEOUT")
 		BallPlay.give(self, h)
-		phase = Phase.LIVE; phase_t = 0; cleared = true; shot_clock = shot_len
+		phase = Phase.LIVE; phase_t = 0; friends = []; cleared = true; shot_clock = shot_len
 		emit("LIVE", h.id)
 var info_toss := {}
 
