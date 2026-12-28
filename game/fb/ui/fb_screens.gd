@@ -210,15 +210,15 @@ func _reel(r: Dictionary, i := 0) -> void:
 	go("fb_clip", {"r": r, "i": i, "n": l.size(), "id": id, "name": Roster.title(id), "t": Tx.s("mark.win", [t]) if g.get("win", false) else t, "team": g.team, "score": g.score, "win": g.get("win", false)}); v.moments.play(v, g, _reel.bind(r, i + 1))
 func _s_fb_clip() -> void: _clip(ctx, Tx.s("clips.title"), _reel.bind(ctx.r, int(ctx.i) + 1), _reel.bind(ctx.r, 99))
 func _fb_table(c: Control, r: Dictionary) -> void:
-	var ks := ["goals", "assists", "shots", "on_target", "passes", "tackles", "dribbles"]; var y := 12.0; var w := 82.0; var x0 := 200.0
-	for i in ks.size(): Kit.text(c, FbText.s("c." + ks[i]), Vector2(x0 + i * w, y), 18, Kit.GREY, null, 1, 0, Kit.INK, w - 6.0)
-	y += 34
+	var ks := ["goals", "assists", "shots", "on_target", "passes", "tackles", "dribbles"]; var g := _grown(); var st := _row_step(); var up := 20.0 if st == 48.0 else st * 0.5 - 3.0; var y := 12.0; var w := 82.0 * g; var x0 := 200.0 * g
+	for i in ks.size(): Kit.text(c, FbText.s("c." + ks[i]), Vector2(x0 + i * w, y), int(18.0 * g), Kit.GREY, null, 1, 0, Kit.INK, w - 6.0)
+	y += st - 14.0
 	for tm in 2:
 		for i in r.ids.size():
 			if r.teams[i] != tm: continue
-			var s: Dictionary = r.stats[i]; Kit.panel(c, Rect2(0, y - 20, x0 + 6 * w + 44, 42), Color(Kit.GOLD if i == 0 else Kit.TEAM[tm], 0.24)); Kit.panel(c, Rect2(0, y - 20, 14, 42), Kit.TEAM[tm]); Kit.text(c, Tx.s("you", [Roster.title(r.ids[i])]) if i == 0 else Roster.title(r.ids[i]), Vector2(24, y), 20, Kit.MIST, null, 0, 0, Kit.INK, x0 - 62.0)
+			var s: Dictionary = r.stats[i]; Kit.panel(c, Rect2(0, y - up, x0 + 6 * w + 44, st - 6.0), Color(Kit.GOLD if i == 0 else Kit.TEAM[tm], 0.24)); Kit.panel(c, Rect2(0, y - up, 14, st - 6.0), Kit.TEAM[tm]); Kit.text(c, Tx.s("you", [Roster.title(r.ids[i])]) if i == 0 else Roster.title(r.ids[i]), Vector2(24, y), int(20.0 * g), Kit.MIST, null, 0, 0, Kit.INK, x0 - 62.0)
 			for k in ks.size(): _cell(c, "%d/%d" % [s.completed, s.passes] if ks[k] == "passes" else str(s[ks[k]]), Vector2(x0 + k * w, y), w, i == 0 and _is_top(r, ks[k]))
-			y += 48
+			y += st
 		y += 14
 func back() -> void:
 	match current:

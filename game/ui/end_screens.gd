@@ -14,14 +14,14 @@ func _ending(r: Dictionary, word: String, why: String, table: Callable, best: St
 	var t := Control.new(); t.mouse_filter = MOUSE_FILTER_IGNORE; add(t, Vector2(x, a.position.y + 96)); t.draw.connect(table.bind(t, r))
 	var almost := func(l: Array) -> bool: return l.size() > 2          # a goal that was nearly reached has the last line and another colour (CR-176)
 	var news: Array = r.lines.filter(func(l: Array) -> bool: return not almost.call(l)); var vs_ := Met.line(SaveGame.data.met, r.cfg); if news.size() < 3 and not vs_.is_empty(): news.append(vs_)          # how it stands against their captain, when there is room (CR-211)
-	var L: Array = news.slice(0, 4) + r.lines.filter(almost).slice(0, 1); var y := minf(a.position.y + (446.0 if r.ids.size() > 4 else 350.0), a.end.y - 78.0 - L.size() * LINE)          # what it brought, one after the other
+	var L: Array = news.slice(0, 4) + r.lines.filter(almost).slice(0, 1); var tall := a.size.y > 800.0; var gw := _grown(); var line := 45.0 if tall else LINE; var lh := 38.0 if tall else 28.0; var fs := 23 if tall else 19; var y := minf(a.position.y + (166.0 + 60.0 * r.ids.size() + 28.0 if tall else 446.0 if r.ids.size() > 4 else 350.0), a.end.y - 78.0 - L.size() * line)          # what it brought, one after the other
 	for i in L.size():
-		var l := Control.new(); l.mouse_filter = MOUSE_FILTER_IGNORE; add(l, Vector2(x, y + i * LINE)); var h: String = L[i][0]; var d: String = L[i][1]; var open_: bool = almost.call(L[i]); var hw := maxf(Kit.width(h, 19) + 34.0, 132.0); var room_ := rx - x - hw - 30.0
-		l.draw.connect(func() -> void: Kit.panel(l, Rect2(0, 0, hw, 28), Kit.TEAL if open_ else Kit.GOLD, 0.3); Kit.text(l, h, Vector2(hw / 2.0, 14), 19, Color.WHITE if open_ else Kit.INK, null, 1); Kit.text(l, d, Vector2(hw + 14.0, 14), 19, Kit.MIST, Kit.body, 0, 4, Color(Kit.INK, 0.8), room_))
+		var l := Control.new(); l.mouse_filter = MOUSE_FILTER_IGNORE; add(l, Vector2(x, y + i * line)); var h: String = L[i][0]; var d: String = L[i][1]; var open_: bool = almost.call(L[i]); var hw := maxf(Kit.width(h, fs) + 34.0, 132.0 * gw); var room_ := rx - x - hw - 30.0
+		l.draw.connect(func() -> void: Kit.panel(l, Rect2(0, 0, hw, lh), Kit.TEAL if open_ else Kit.GOLD, 0.3); Kit.text(l, h, Vector2(hw / 2.0, lh * 0.5), fs, Color.WHITE if open_ else Kit.INK, null, 1); Kit.text(l, d, Vector2(hw + 14.0, lh * 0.5), fs, Kit.MIST, Kit.body, 0, 4, Color(Kit.INK, 0.8), room_))
 		l.modulate.a = 0.0; var tw := l.create_tween(); tw.tween_interval(0.35 + i * 0.22); tw.tween_property(l, "modulate:a", 1.0, 0.16)
 	var goal: Dictionary = r.get("goal", {}); var card := 164.0 if not goal.is_empty() else 0.0; var ph := 128.0
 	if best != "":
-		var ch := a.size.y - ph - card - 24.0; _the_best(r, Rect2(rx, a.position.y + 30, rw, ch - 20.0), foot); _says(Quip.words(r), Rect2(rx, a.position.y + 30, rw, ch - 20.0), x + 756.0)
+		var ch := a.size.y - ph - card - 24.0; _the_best(r, Rect2(rx, a.position.y + 30, rw, ch - 20.0), foot); _says(Quip.words(r), Rect2(rx, a.position.y + 30, rw, ch - 20.0), x + 756.0 * gw)
 		var bw := minf(Kit.width(best, 22) + 40.0, rw); var b := Control.new(); b.mouse_filter = MOUSE_FILTER_IGNORE; add(b, Vector2(rx + (rw - bw) / 2.0, a.position.y)); b.draw.connect(func() -> void: Kit.panel(b, Rect2(0, 0, bw, 34), Color(Kit.INK, 0.9)); Kit.text(b, best, Vector2(bw / 2.0, 17), 22, Kit.GOLD, null, 1, 0, Kit.INK, bw - 26.0))
 	if card > 0.0:
 		var g: Dictionary = goal.get("then", goal); var c := GoalCard.of(goal, func() -> void: main.sound.play("ui_ok", 0.6); main.to_menu(); _follow(g), Vector2(rw, card)); add(c, Vector2(rx, a.end.y - ph - card - 16.0)); c.size = Vector2(rw, card)

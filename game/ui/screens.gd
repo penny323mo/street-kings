@@ -204,24 +204,27 @@ func _s_pause() -> void:
 	btn(Tx.s("pause.restart"), Vector2(c.x, y + 74), main.restart, Vector2(340, 62), lose); btn(Tx.s("menu.settings"), Vector2(c.x, y + 148), func() -> void: go("settings"), Vector2(340, 62)); btn(Tx.s("pause.leave"), Vector2(c.x, y + 222), main.leave, Vector2(340, 62), lose, Kit.RED)
 	lab(FbText.s("tip." + main.input.device) if main.fb else Tx.s("help." + main.input.device), Vector2(size.x / 2 - 580, size.y - 86), 19, Kit.MIST, null, 1160).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 
+## The table of a match on a tablet: so much larger are its words, and so high its rows, or the lower half of the page would be empty (CR-214). On a phone 1 and 48.
+func _grown() -> float: var a := area(); return 1.0 if a.size.y <= 800.0 else clampf((a.size.x - clampf(a.size.x * 0.278, 330.0, 400.0) - 50.0) / 756.0, 1.0, 1.16)
+func _row_step() -> float: return 48.0 if area().size.y <= 800.0 else 60.0
 func _table(c: Control, r: Dictionary) -> void:
-	var cols := Tx.row("col.", ["pts", "fg", "tp", "reb", "ast", "stl", "blk", "tov"]); var y := 12.0; var w := 74.0; var x0 := 190.0
-	for i in cols.size(): Kit.text(c, cols[i], Vector2(x0 + i * w, y), 18, Kit.GREY)
-	y += 34
+	var cols := Tx.row("col.", ["pts", "fg", "tp", "reb", "ast", "stl", "blk", "tov"]); var g := _grown(); var st := _row_step(); var up := 20.0 if st == 48.0 else st * 0.5 - 3.0; var y := 12.0; var w := 74.0 * g; var x0 := 190.0 * g
+	for i in cols.size(): Kit.text(c, cols[i], Vector2(x0 + i * w, y), int(18.0 * g), Kit.GREY)
+	y += st - 14.0
 	for tm in 2:
 		for i in r.ids.size():
 			if r.teams[i] != tm: continue
-			var s: Dictionary = r.stats[i]; Kit.panel(c, Rect2(0, y - 20, x0 + 7 * w + 44, 42), Color(Kit.GOLD if i == 0 else Kit.TEAM[tm], 0.24)); Kit.panel(c, Rect2(0, y - 20, 14, 42), Kit.TEAM[tm])
-			Kit.text(c, Tx.s("you", [Roster.title(r.ids[i])]) if i == 0 else Roster.title(r.ids[i]), Vector2(24, y), 20, Kit.MIST, null, 0, 0, Kit.INK, x0 - 62.0); var v := [s.pts, "%d/%d" % [s.fgm, s.fga], "%d/%d" % [s.tpm, s.tpa], s.reb, s.ast, s.stl, s.blk, s.tov]
+			var s: Dictionary = r.stats[i]; Kit.panel(c, Rect2(0, y - up, x0 + 7 * w + 44, st - 6.0), Color(Kit.GOLD if i == 0 else Kit.TEAM[tm], 0.24)); Kit.panel(c, Rect2(0, y - up, 14, st - 6.0), Kit.TEAM[tm])
+			Kit.text(c, Tx.s("you", [Roster.title(r.ids[i])]) if i == 0 else Roster.title(r.ids[i]), Vector2(24, y), int(20.0 * g), Kit.MIST, null, 0, 0, Kit.INK, x0 - 62.0); var v := [s.pts, "%d/%d" % [s.fgm, s.fga], "%d/%d" % [s.tpm, s.tpa], s.reb, s.ast, s.stl, s.blk, s.tov]
 			for k in v.size(): _cell(c, str(v[k]), Vector2(x0 + k * w, y), w, i == 0 and _is_top(r, ["pts", "", "tpm", "reb", "ast", "stl", "blk", ""][k]))
-			y += 48
+			y += st
 		y += 14
 
 ## One number of the table; on gold when he has never done so much in one match before (CR-139).
 func _is_top(r: Dictionary, k: String) -> bool: return r.get("tops", []).any(func(q: Array) -> bool: return q[0] == k)
 func _cell(c: Control, s: String, at: Vector2, w: float, top: bool) -> void:
 	if top: Kit.panel(c, Rect2(at.x - w * 0.5 + 8.0, at.y - 18.0, w - 16.0, 37.0), Kit.GOLD, 0.25)
-	Kit.text(c, s, at, 25, Kit.INK if top else Color.WHITE, Kit.num)
+	Kit.text(c, s, at, int(25.0 * _grown()), Kit.INK if top else Color.WHITE, Kit.num)
 func _s_records() -> void:
 	head(Tx.s("menu.records")); var a := area(); var t: Dictionary = SaveGame.data.totals; var pc := func(m: int, n: int) -> String: return "—" if n == 0 else "%d%%" % roundi(100.0 * m / n)
 	var v := [[Tx.s("rec.games"), t.games], [Tx.s("rec.wins"), t.wins], [Tx.s("rec.rate"), pc.call(t.wins, t.games)], [Tx.s("rec.streak"), t.best_streak], [Tx.s("rec.pts"), t.pts], [Tx.s("rec.best"), t.best_pts], [Tx.s("rec.fg"), pc.call(t.fgm, t.fga)], [Tx.s("rec.tp"), pc.call(t.tpm, t.tpa)], [Tx.s("rec.reb"), t.reb], [Tx.s("rec.ast"), t.ast], [Tx.s("rec.stl"), t.stl], [Tx.s("rec.blk"), t.blk], [Tx.s("rec.dunk"), t.dunk], [Tx.s("rec.perfect"), t.perfect], [Tx.s("rec.tov"), t.tov]]

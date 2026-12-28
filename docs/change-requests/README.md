@@ -224,3 +224,4 @@ R1 原文保存在 commit `736e7ed`。以下同樣全部 **PROPOSED**。
 | CR-211 | [你對這個對手幾勝幾負](CR-211-HEAD-TO-HEAD.md)（狀態：進行中） | 一對一頁和賽後頁顯示對主要對手的戰績 | 勝負的計算、難度、獎勵 | 無 | `tests/met.gd` M6 |
 | CR-212 | [大廈的球衣畫上一排大廈](CR-212-BAO-SKYLINE.md)（狀態：進行中） | 55 號籃球球衣的圖案 | 其他五人、足球球衣 | 無 | `tests/assets.py` |
 | CR-213 | [衫邊的滾邊不再斷開](CR-213-CLEAN-HEMS.md)（狀態：進行中） | 六人兩套球衣的滾邊升高約 3 毫米 | 貼圖、滾邊闊度、動作 | 無 | `tests/gear.py`、`tests/assets.py` |
+| CR-214 | [平板的賽後頁用足高度](CR-214-TABLET-RESULTS.md)（狀態：進行中） | 平板賽後頁的數據表和得獎行放大 | 手機、數據內容 | 無 | `tests/tall.gd` T5 |
