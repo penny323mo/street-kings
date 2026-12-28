@@ -1,9 +1,9 @@
-"""Accessories (CR-059): wristbands, a headband and a bandana that fit each of the six bodies, and where the painted sleeves lie. Usage: python wear.py   writes game/assets/chars/wear.bin
+"""Accessories (CR-059): wristbands, a headband and a bandana that fit each of the six bodies, and where the painted sleeves lie. Usage: python wear.py [six]   writes game/assets/chars/wear.bin, or with `six` wear_six.bin for those who came later (CR-225), who lie in a pack of their own
 A piece is a tube around a limb or the head. Where the tube lies is measured on the finished body: from the axis outwards to the last surface, plus the thickness of the cloth. Every point
 takes the bone weights of the place it lies on, so cloth and skin bend alike and the skin cannot come through."""
-import json, struct, zlib, numpy as np, skm
+import json, struct, sys, zlib, numpy as np, skm
 from pathlib import Path
-OUT = Path(__file__).resolve().parents[2] / 'game/assets/chars'; IDS = ['lok', 'mika', 'rocco', 'imani', 'chiu', 'bao']; SIDES = {'chiu': (10, 16, 0)}; FULL = (14, 24, 6)          # corners around the arm, the head and the knot; the body of chiu leaves room for 236 triangles below the 14,000 of docs/05
+OUT = Path(__file__).resolve().parents[2] / 'game/assets/chars'; IDS = ['lok', 'mika', 'rocco', 'imani', 'chiu', 'bao']; SIX = ['ning', 'nuno', 'hoi', 'teo', 'sena', 'lou']; SIDES = {'chiu': (10, 16, 0), 'sena': (10, 16, 0), 'hoi': (10, 16, 0)}; FULL = (14, 24, 6)          # corners around the arm, the head and the knot; the body of chiu leaves room for 236 triangles below the 14,000 of docs/05
 
 def body(c):
     b = skm.read(OUT / f'{c}.skm'); n = struct.unpack('<I', b[4:8])[0]; h = json.loads(b[8:8 + n]); o = 8 + n; vs = []; bs = []; ws = []; tr = []; uv = []; at = 0
@@ -125,13 +125,13 @@ def make(c):
     for sx in (-1, 1): st = np.linspace(0, 1, 5 if KN else 3); o['knot'].append((np.array([[back + [sx * (.010 + .050 * t) + w * (.010 + .008 * t), -.006 - .125 * t + w * sx * .006, -.012 - .020 * np.sin(2.4 * t)] for w in (-1, 1)] for t in st]), np.tile(hw, (len(st), 2, 1)), [0] * (len(st) - 2) + [1], False))
     return {k: pack(v) for k, v in o.items()}, zones(bd)
 
-def main():
+def main(ids=IDS, name='wear.bin'):
     head = {}; blob = b''
-    for c in IDS:
+    for c in ids:
         pieces, z = make(c); head[c] = {'zone': [len(blob), len(z)]}; blob += z.astype('<f4').tobytes()
         for k, (P, Nr, B, W, U, I) in pieces.items():
             w = np.round(W * 255).astype(int); w[:, 0] += 255 - w.sum(1); assert (w >= 0).all() and len(P) < 65536
             head[c][k] = [len(blob), len(P), len(I)]; blob += np.round(P * 8000).astype('<i2').tobytes() + np.round(Nr * 127).astype('i1').tobytes() + B.astype('u1').tobytes() + w.astype('u1').tobytes() + U.astype('u1').tobytes() + I.astype('<u2').tobytes()
             blob += b'\0' * (-len(blob) % 4)
-    h = json.dumps(head, separators=(',', ':')).encode(); h += b' ' * (-len(h) % 4); raw = struct.pack('<I', len(h)) + h + blob; z = zlib.compress(raw, 9); (OUT / 'wear.bin').write_bytes(b'WEA2' + struct.pack('<I', len(raw)) + z); print('wear.bin', 8 + len(z), 'bytes;', {c: [v[2] for k, v in head[c].items() if k != 'zone'] for c in head})
-if __name__ == '__main__': main()
+    h = json.dumps(head, separators=(',', ':')).encode(); h += b' ' * (-len(h) % 4); raw = struct.pack('<I', len(h)) + h + blob; z = zlib.compress(raw, 9); (OUT / name).write_bytes(b'WEA2' + struct.pack('<I', len(raw)) + z); print(name, 8 + len(z), 'bytes;', {c: [v[2] for k, v in head[c].items() if k != 'zone'] for c in head})
+if __name__ == '__main__': main(SIX, 'wear_six.bin') if sys.argv[1:] == ['six'] else main()
