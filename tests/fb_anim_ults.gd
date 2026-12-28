@@ -23,14 +23,14 @@ func _go() -> void:
 		for t in 200: run.tick(); v.draw(1.0 / 60.0); run.hold = 0
 		var base := _rim(v, i); p.ult = 180; run.happened.emit({"type": "ULT", "id": i, "tick": run.sim.tick, "kind": k}); var changed := false
 		while p.ult > 0:
-			run.tick(); v.draw(1.0 / 60.0); run.hold = 0; changed = changed or _rim(v, i).is_equal_approx(FbUlts.COL[k]); marks_ = maxi(marks_, v.marks.n)
+			run.tick(); v.draw(1.0 / 60.0); run.hold = 0; changed = changed or _rim(v, i).is_equal_approx(Fx.tint(FbUlts.COL[k], p.team == 0)); marks_ = maxi(marks_, v.marks.n)
 			if k == "phantom": most = maxi(most, _alive(v))
 			else: other = maxi(other, _alive(v))
 		drew[k] = changed
 		for t in 60: run.tick(); v.draw(1.0 / 60.0); run.hold = 0
 		if not _rim(v, i).is_equal_approx(base) or _alive(v) > 0: stays.append(k)
 		v.free(); run.free()
-	ok(drew.values().all(func(x: bool) -> bool: return x) and drew.size() == 6, "U2 his edges shine in its colour", str(drew))
+	ok(drew.values().all(func(x: bool) -> bool: return x) and drew.size() == 6, "U2 his edges shine in its colour, those of a rival in red (CR-197)", str(drew))
 	ok(stays.is_empty(), "U3 a second after the end nothing is left", str(stays))
 	ok(most >= 2 and most <= 6 and other == 0, "U4 images only behind the phantom, and few", "at most %d at a time, others %d" % [most, other])
 	ok(marks_ > 0 and marks_ < FbMarks.N, "U5 room for the rings on the floor", "%d of %d" % [marks_, FbMarks.N])

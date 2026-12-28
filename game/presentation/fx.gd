@@ -77,7 +77,7 @@ const CROWN_MOST := 0.062                    # and that share of the height of t
 var worn: Array = []                         # {id: who, c: its colour, t: for how long, big: of his sport, seen: 0..1, p: the piece once it has been drawn, at: where}
 var thumbs := Callable()                     # gives the buttons and the stick on the screen as [centre, radius], not valid while there are none
 func king(p: PlayerSim) -> void: if p: crown(p.id, p.team == 0)
-func crown(id: int, ours := true) -> void: if on and id >= 0: worn = worn.filter(func(w: Dictionary) -> bool: return w.id != id); worn.append({"id": id, "c": Kit.GOLD if ours else Kit.RED, "t": 0.0, "big": pop.big, "seen": 0.0, "p": []})
+func crown(id: int, own := true) -> void: if on and id >= 0: worn = worn.filter(func(w: Dictionary) -> bool: return w.id != id); worn.append({"id": id, "c": Kit.GOLD if own else Kit.RED, "t": 0.0, "big": pop.big, "seen": 0.0, "p": []})
 func wear(chars: Array, cam: Camera3D, dt: float) -> void:
 	if worn.is_empty(): return
 	if not on: worn.clear(); return
@@ -102,9 +102,14 @@ func _off(w: Dictionary) -> void:
 func paint(at: Vector3, c: Color, r: float, king := false, life := 1.9) -> void:
 	if not on: return
 	pop.add(Pop.K.SPLAT, Vector3(at.x, 0.018, at.z), r * 0.25, r, life, Color(c, 0.86), Vector3.ZERO, 0.0, true); if king: pop.add(Pop.K.CROWN, Vector3(at.x, 0.024, at.z), r * 0.10, r * 0.40, life, Color(1, 1, 1, 0.95), Vector3.ZERO, 0.0, true, PI, 0.05)
+## Whose light it is (CR-197): ours as it is written, theirs just as bright, but red, and never so pale that it is pink. White stays white. Set by the event that is drawn.
+var ours := true
+var hot_ours := true                         # whose shot the ball burns from
+static func tint(c: Color, own: bool) -> Color: return c if own or c.s < 0.25 else Color.from_hsv(Kit.RED.h, maxf(c.s, 0.68), c.v, c.a)
+func lit(c: Color) -> Color: return tint(c, ours)
 func confetti(at: Vector3, n := 30) -> void:
 	if not on: return
-	for i in n: pop.add(Pop.K.PAPER, at, 0.055, 0.055, randf_range(0.9, 1.6), [Kit.GOLD, Kit.TEAL, Kit.ORANGE, Kit.MIST][i % 4], Vector3(randfn(0.0, 2.2), randf_range(1.5, 5.0), randfn(0.0, 2.2)), 5.0)
+	for i in n: pop.add(Pop.K.PAPER, at, 0.055, 0.055, randf_range(0.9, 1.6), [lit(Kit.GOLD), lit(Kit.TEAL), lit(Kit.ORANGE), Kit.MIST][i % 4], Vector3(randfn(0.0, 2.2), randf_range(1.5, 5.0), randfn(0.0, 2.2)), 5.0)
 func flashes(spots: Array, n: int) -> void:                   # telephones in the crowd
 	if not on or spots.is_empty(): return
 	for i in n: var p: Vector3 = spots.pick_random() + Vector3(randf_range(-0.2, 0.2), 0.12, 0.0); var w := randf() * 1.3; pop.add(Pop.K.GLINT, p, 0.10, 0.46, 0.17, Color.WHITE, Vector3.ZERO, 0.0, false, 0.0, w); pop.add(Pop.K.GLOW, p, 0.55, 0.55, 0.20, Color(0.92, 0.96, 1.0, 0.8), Vector3.ZERO, 0.0, false, 0.0, w)
@@ -117,79 +122,80 @@ func ribbon(c: Color, w: float, n: int, secs: float) -> void: tr = {"c": c, "w":
 const NIGHT := Color(0.20, 0.22, 0.46)                     # what is left of the light when the place goes dark
 const HOME := Vector3(0, 0, 0.45)                           # the ground under the ring
 func swish_fx(three: bool, side := Color.WHITE) -> void:                          # nothing but net: needles straight down through the ring, light over the ring, a few drops
-	for i in 12: var a := TAU * i / 12.0; var r := randf_range(0.05, 0.24); line(RIM + Vector3(cos(a) * r, 0.42, sin(a) * r), Vector3(0, 0.38, 0), Vector3(0, -7.5, 0), 0.020, Color(1, 1, 1, 0.95) if i % 3 else Kit.GOLD, 0.28, i % 4 * 0.012)
-	ring(RIM, Color.WHITE, 1.0); ring(RIM + Vector3(0, -0.42, 0), Kit.GOLD, 0.62); burst(RIM + Vector3(0, -0.45, 0), Color.WHITE, 14, 3.0, 0.06, -0.6, 0.55); glow(RIM, 1.5, Color(1, 0.9, 0.6, 0.8), 0.40); beam(HOME, Color(side.lerp(Color.WHITE, 0.25), 0.90), 1.25, 6.0, 0.60); ring(HOME + Vector3(0, 0.03, 0), side, 2.6); floor_light(HOME, Color(side, 0.75), 3.0, 0.7)
+	for i in 12: var a := TAU * i / 12.0; var r := randf_range(0.05, 0.24); line(RIM + Vector3(cos(a) * r, 0.42, sin(a) * r), Vector3(0, 0.38, 0), Vector3(0, -7.5, 0), 0.020, Color(1, 1, 1, 0.95) if i % 3 else lit(Kit.GOLD), 0.28, i % 4 * 0.012)
+	ring(RIM, Color.WHITE, 1.0); ring(RIM + Vector3(0, -0.42, 0), lit(Kit.GOLD), 0.62); burst(RIM + Vector3(0, -0.45, 0), Color.WHITE, 14, 3.0, 0.06, -0.6, 0.55); glow(RIM, 1.5, lit(Color(1, 0.9, 0.6, 0.8)), 0.40); beam(HOME, Color(side.lerp(Color.WHITE, 0.25), 0.90), 1.25, 6.0, 0.60); ring(HOME + Vector3(0, 0.03, 0), side, 2.6); floor_light(HOME, Color(side, 0.75), 3.0, 0.7)
 	if three:
-		quiet(NIGHT, 0.62, 0.45); beam(HOME, Color(Kit.GOLD, 1.0), 2.0, 8.0, 0.90); halo(RIM, Kit.GOLD, 2.3, 0.42); bolts(RIM, 5, 2.0, Kit.GOLD, 0.34); ring(RIM, Kit.GOLD, 1.9); rays(RIM + Vector3(0, -0.1, 0), 22, 0.6, 0.55, 9.0, 0.045, [Kit.GOLD, Color.WHITE, side], 0.40); confetti(RIM, 44); paint(Vector3(0, 0, 1.9), side, 2.7, true, 2.4)
-		for i in 10: var a := TAU * i / 10.0; fire(RIM + Vector3(cos(a) * 0.34, 0.10, sin(a) * 0.34), Kit.ORANGE, 0.52, 0.60, Vector3(cos(a) * 0.5, 1.5, sin(a) * 0.5), 0.0, 0.06 * (i % 5))
-func rim_fx(side := Color.WHITE) -> void: burst(RIM, Kit.ORANGE, 14, 3.4, 0.07, 0.5, 0.45); ring(RIM, Kit.ORANGE, 0.9); halo(RIM, Color.WHITE, 1.0, 0.28); beam(HOME, Color(side.lerp(Color.WHITE, 0.25), 0.80), 1.05, 5.4, 0.50); ring(HOME + Vector3(0, 0.03, 0), side, 2.1)
+		quiet(NIGHT, 0.62, 0.45); beam(HOME, Color(lit(Kit.GOLD), 1.0), 2.0, 8.0, 0.90); halo(RIM, lit(Kit.GOLD), 2.3, 0.42); bolts(RIM, 5, 2.0, lit(Kit.GOLD), 0.34); ring(RIM, lit(Kit.GOLD), 1.9); rays(RIM + Vector3(0, -0.1, 0), 22, 0.6, 0.55, 9.0, 0.045, [lit(Kit.GOLD), Color.WHITE, side], 0.40); confetti(RIM, 44); paint(Vector3(0, 0, 1.9), side, 2.7, true, 2.4)
+		for i in 10: var a := TAU * i / 10.0; fire(RIM + Vector3(cos(a) * 0.34, 0.10, sin(a) * 0.34), lit(Kit.ORANGE), 0.52, 0.60, Vector3(cos(a) * 0.5, 1.5, sin(a) * 0.5), 0.0, 0.06 * (i % 5))
+func rim_fx(side := Color.WHITE) -> void: burst(RIM, lit(Kit.ORANGE), 14, 3.4, 0.07, 0.5, 0.45); ring(RIM, lit(Kit.ORANGE), 0.9); halo(RIM, Color.WHITE, 1.0, 0.28); beam(HOME, Color(side.lerp(Color.WHITE, 0.25), 0.80), 1.05, 5.4, 0.50); ring(HOME + Vector3(0, 0.03, 0), side, 2.1)
 func layup_fx(fancy: bool, side: Color) -> void:                          # soft: ribbons that turn round the ring with the ball and fall with it
-	var c := Kit.GOLD if fancy else side
+	var c := lit(Kit.GOLD) if fancy else side
 	for i in 30 if fancy else 20:
 		var a := TAU * i / 12.0; var q := Vector3(cos(a), 0, sin(a)); var tan_ := Vector3(-q.z, -0.22, q.x); line(RIM + q * (0.36 + 0.12 * (i % 2)) + Vector3(0, 0.16 - 0.022 * i, 0), tan_ * 0.27, tan_ * 2.6 + q * 1.0, 0.052, c if i % 2 else Color.WHITE, 0.46, i * 0.011)
 	ring(RIM, c, 1.15); halo(RIM + Vector3(0, 0.05, 0), Color(c, 0.9), 1.25, 0.34, 0.4); burst(RIM + Vector3(0, -0.3, 0), c, 14, 2.8, 0.075, 0.2, 0.55); glow(RIM, 1.3, Color(c, 0.75), 0.36); beam(HOME, Color(side.lerp(Color.WHITE, 0.25), 0.82), 1.10, 5.4, 0.52); ring(HOME + Vector3(0, 0.03, 0), side, 2.3); if fancy: quiet(NIGHT, 0.40, 0.25); paint(Vector3(0, 0, 1.6), side, 1.9)
 func dunk_fx(big: bool, side := Kit.GOLD) -> void:                             # everything at once: the place goes dark, impact, rays, ring, the ground breaks open in the colour of the side
 	quiet(NIGHT, 0.86 if big else 0.72, 0.62 if big else 0.42); var f := HOME + Vector3(0, 0.03, 0)
-	bang(RIM + Vector3(0, 0.05, 0.1), 2.3 if big else 1.75, Kit.GOLD, 0.36); rays(RIM, 34, 0.6, 1.0, 14.0, 0.062, [Color.WHITE, Kit.GOLD, Kit.ORANGE, side], 0.34); halo(RIM, Color.WHITE, 3.4, 0.38); ring(RIM, Kit.GOLD, 1.7); glow(RIM, 3.0, Color(1, 0.85, 0.5, 0.95), 0.36); bolts(RIM, 8 if big else 6, 3.6 if big else 2.7, Kit.GOLD, 0.40)
-	for i in 24 if big else 18: var a := TAU * i / 9.0; fire(RIM + Vector3(cos(a) * 0.26, 0.16, sin(a) * 0.26), Kit.ORANGE if i % 3 else Kit.RED, 0.86 if big else 0.70, 0.62, Vector3(cos(a) * 0.5, 2.0, sin(a) * 0.5), 0.0, 0.035 * i)          # the ring burns for a moment
+	bang(RIM + Vector3(0, 0.05, 0.1), 2.3 if big else 1.75, lit(Kit.GOLD), 0.36); rays(RIM, 34, 0.6, 1.0, 14.0, 0.062, [Color.WHITE, lit(Kit.GOLD), lit(Kit.ORANGE), side], 0.34); halo(RIM, Color.WHITE, 3.4, 0.38); ring(RIM, lit(Kit.GOLD), 1.7); glow(RIM, 3.0, lit(Color(1, 0.85, 0.5, 0.95)), 0.36); bolts(RIM, 8 if big else 6, 3.6 if big else 2.7, lit(Kit.GOLD), 0.40)
+	for i in 24 if big else 18: var a := TAU * i / 9.0; fire(RIM + Vector3(cos(a) * 0.26, 0.16, sin(a) * 0.26), lit(Kit.ORANGE) if i % 3 else Kit.RED, 0.86 if big else 0.70, 0.62, Vector3(cos(a) * 0.5, 2.0, sin(a) * 0.5), 0.0, 0.035 * i)          # the ring burns for a moment
 	ring(f, side, 4.6); ring(f, Color.WHITE, 3.0); floor_light(f, Color(side, 0.95), 4.6, 0.9); beam(HOME, Color(side.lerp(Color.WHITE, 0.2), 1.0), 2.3, 8.5, 0.85); paint(Vector3(0, 0, 1.9), side, 3.6 if big else 3.0, true, 2.6)
-	for i in 18: pop.add(Pop.K.GLINT, RIM + Vector3(randf_range(-0.2, 0.2), 0, randf_range(-0.2, 0.2)), 0.12, 0.03, randf_range(0.5, 0.9), Kit.GOLD if i % 2 else Color.WHITE, Vector3(randfn(0, 2.8), randf_range(0.5, 4.5), randfn(0, 2.8)), 9.8)
+	for i in 18: pop.add(Pop.K.GLINT, RIM + Vector3(randf_range(-0.2, 0.2), 0, randf_range(-0.2, 0.2)), 0.12, 0.03, randf_range(0.5, 0.9), lit(Kit.GOLD) if i % 2 else Color.WHITE, Vector3(randfn(0, 2.8), randf_range(0.5, 4.5), randfn(0, 2.8)), 9.8)
 	dust(Vector3(0, 0, 0.4), 14, 4.6, 0.46); lines_to(RIM, 0.85 if big else 0.65, 0.40 if big else 0.30, side.lerp(Color.WHITE, 0.6))
-	if big: rays(RIM, 24, 0.9, 1.4, 18.0, 0.085, [Kit.GOLD, Kit.RED], 0.46); confetti(RIM, 40)
+	if big: rays(RIM, 24, 0.9, 1.4, 18.0, 0.085, [lit(Kit.GOLD), lit(Kit.ORANGE)], 0.46); confetti(RIM, 40)
 var lens := 0.0                                             # where the close-up of a signature move is taken from: no light between it and the face
 func ult_fx(at: Vector3, kind: String) -> void:
-	var c: Color = ULT_COL[kind]; var f := Vector3(at.x, 0.03, at.z); quiet(c.lerp(Color(0.10, 0.10, 0.30), 0.72), 0.88, 0.95, 0.60)
+	var c := lit(ULT_COL[kind]); var f := Vector3(at.x, 0.03, at.z); quiet(c.lerp(Color(0.10, 0.10, 0.30), 0.72), 0.88, 0.95, 0.60)
 	for i in 40: var a := TAU * i / 40.0; var r := randf_range(0.35, 0.95); if sin(a + lens) < 0.25: line(f + Vector3(cos(a) * r, 0.2, sin(a) * r), Vector3(0, randf_range(0.35, 0.9), 0), Vector3(0, randf_range(4.5, 10.0), 0), 0.026, c if i % 3 else Color.WHITE, randf_range(0.40, 0.70), randf() * 0.16)
 	for i in 14: var a := TAU * i / 14.0; if sin(a + lens) < 0.25: fire(f + Vector3(cos(a) * 0.75, 0.35, sin(a) * 0.75), c, 0.62, 0.75, Vector3(cos(a) * 0.4, 1.8, sin(a) * 0.4), 0.0, 0.03 * (i % 5))
 	ring(f, c, Ult.QUAKE_R if kind == "quake" else 3.2); ring(f, Color.WHITE, 1.8); rays(f + Vector3(0, 1.1, 0), 30, 0.9, 1.0, 11.0, 0.046, [c, Color.WHITE], 0.55); floor_light(f, Color(c, 0.95), 4.2, 1.3); dust(f, 12, 4.0, 0.36); paint(f, c, 1.7, false, 2.0)
-	if kind == "quake": dust(f, 18, 6.0, 0.55); ring(f, Kit.ORANGE, 3.0)
+	if kind == "quake": dust(f, 18, 6.0, 0.55); ring(f, lit(Kit.ORANGE), 3.0)
 ## A skill goes off (CR-141): gold for one's own side, red for theirs. Smaller than a signature move, larger than an ordinary one.
 func art_fx(at: Vector3, a: String, own: bool, team: Color) -> void:
 	var c := Kit.GOLD if own else Kit.RED; var f := Vector3(at.x, 0.03, at.z); var mid := at + Vector3(0, 1.1, 0)
 	pop.add(Pop.K.SHOCK, f, 0.25, 2.3, 0.46, Color(c, 0.95), Vector3.ZERO, 0.0, true); floor_light(f, Color(c, 0.9), 2.2, 0.62); beam(f, Color(c, 0.85), 0.62, 3.8, 0.46); glow(mid, 1.5, Color(c, 0.8), 0.34)
 	rays(mid, 18, 0.65, 0.50, 7.0, 0.042, [c, Color.WHITE, team], 0.30); bolts(mid, 4, 1.25, c, 0.28)
-	if a in ["corner", "catch", "glass", "space", "cannon", "swerve", "onetouch", "calm"]: ribbon(Color(c, 0.85), 0.15, 30, 1.6); hot = maxf(hot, 0.7)
+	if a in ["corner", "catch", "glass", "space", "cannon", "swerve", "onetouch", "calm"]: ribbon(Color(c, 0.85), 0.15, 30, 1.6); hot = maxf(hot, 0.7); hot_ours = own
 	elif a in ["needle", "kick", "thread", "boards", "givego"]: ribbon(Color(c, 0.85), 0.13, 20, 0.7); lines_to(mid, 0.4, 0.24, c)
 	elif a in ["wall", "box", "anchor", "shutter"]: pop.add(Pop.K.SHOCK, f, 0.5, 3.2, 0.55, Color(c, 0.8), Vector3.ZERO, 0.0, true); dust(at, 10, 2.8, 0.30)
 	else: slash(mid, 1.4, c, false, 0.34); lines_to(mid, 0.5, 0.30, c)
 	if own: quiet(NIGHT, 0.40, 0.20, 0.34)
-func aura(at: Vector3, kind: String) -> void:                # a signature move is running: he burns in its colour
-	var a := randf() * TAU; var c: Color = ULT_COL[kind]; line(at + Vector3(cos(a) * 0.48, 0.15, sin(a) * 0.48), Vector3(0, 0.26, 0), Vector3(0, randf_range(1.6, 3.4), 0), 0.026, c, 0.55)
+func aura(at: Vector3, kind: String, own := true) -> void:                # a signature move is running: he burns in its colour
+	var a := randf() * TAU; var c := tint(ULT_COL[kind], own); line(at + Vector3(cos(a) * 0.48, 0.15, sin(a) * 0.48), Vector3(0, 0.26, 0), Vector3(0, randf_range(1.6, 3.4), 0), 0.026, c, 0.55)
 	var b := randf() * TAU; fire(at + Vector3(cos(b) * 0.34, randf_range(0.20, 0.55), sin(b) * 0.34 - 0.10), Color(c, 0.80), randf_range(0.30, 0.46), 0.42, Vector3(0, 1.7, 0)); if randf() < 0.18: floor_light(at, Color(c, 0.55), 1.5, 0.40)
 
-func flame(at: Vector3) -> void:                            # small flames that rise round the feet of a team on fire
-	var a := randf() * TAU; var r := randf_range(0.20, 0.44); var d := Vector3(cos(a), 0, sin(a)); var c: Color = [Kit.GOLD, Kit.ORANGE, Kit.ORANGE, Kit.RED].pick_random()
-	line(at + d * r + Vector3(0, 0.05, 0), Vector3(0, randf_range(0.10, 0.22), 0) - d * 0.05, Vector3(0, randf_range(0.5, 1.3), 0) - d * 0.35, randf_range(0.030, 0.055), c, randf_range(0.28, 0.46)); fire(at + d * r + Vector3(0, 0.16, 0), c, randf_range(0.18, 0.30), 0.40, Vector3(-d.x * 0.3, 1.1, -d.z * 0.3)); pop.add(Pop.K.GLINT, at + d * r * 0.8 + Vector3(0, 0.25, 0), 0.07, 0.02, 0.6, Kit.GOLD, Vector3(-d.x * 0.3, randf_range(1.2, 2.2), -d.z * 0.3), 0.0)
+func flame(at: Vector3, own := true) -> void:                            # small flames that rise round the feet of a team on fire
+	var a := randf() * TAU; var r := randf_range(0.20, 0.44); var d := Vector3(cos(a), 0, sin(a)); var c := tint([Kit.GOLD, Kit.ORANGE, Kit.ORANGE, Kit.RED].pick_random(), own)
+	line(at + d * r + Vector3(0, 0.05, 0), Vector3(0, randf_range(0.10, 0.22), 0) - d * 0.05, Vector3(0, randf_range(0.5, 1.3), 0) - d * 0.35, randf_range(0.030, 0.055), c, randf_range(0.28, 0.46)); fire(at + d * r + Vector3(0, 0.16, 0), c, randf_range(0.18, 0.30), 0.40, Vector3(-d.x * 0.3, 1.1, -d.z * 0.3)); pop.add(Pop.K.GLINT, at + d * r * 0.8 + Vector3(0, 0.25, 0), 0.07, 0.02, 0.6, tint(Kit.GOLD, own), Vector3(-d.x * 0.3, randf_range(1.2, 2.2), -d.z * 0.3), 0.0)
 
 # ---------------------------------------------------------------- what happens on the court
 func event(e: Dictionary, sim: MatchSim) -> void:
 	var b := sim.ball.pos; var who: PlayerSim = sim.players[e.who] if e.get("who", -1) >= 0 else null; var at := Vector3(who.pos.x, 0.03, who.pos.y) if who else Vector3.ZERO; var team: Color = Kit.TEAM[who.team] if who else Kit.MIST; var bv := sim.ball.vel
+	ours = who.team == 0 if who else int(e.get("team", 0)) == 0
 	if e.type in ["RIM", "CHECK"] or e.type == "GAIN": hot = 0.0; tr_left = minf(tr_left, 0.08)
 	if not on: return
 	match e.type:
 		"PASS":                                              # the ball leaves both hands: a cone of air and a ribbon in the colour of the team
 			var d := bv.normalized(); var s := d.cross(Vector3.UP).normalized(); halo(b, Color.WHITE, 0.46, 0.17); for i in 8: var a := TAU * i / 8.0; var o := (s * cos(a) + s.cross(d) * sin(a)); line(b + o * 0.13 - d * 0.1, d * 0.30 + o * 0.07, d * 5.0 + o * 1.2, 0.026, Color.WHITE if i % 2 else team, 0.22)
 			var st: String = e.get("st", "")
-			if st in ["behind", "nolook"]: slash(b, 0.50, Color(Kit.GOLD, 0.85), st == "behind", 0.28); pop.add(Pop.K.GLINT, b, 0.08, 0.34, 0.24, Kit.GOLD, Vector3.ZERO, 0.0, false, 0.0)          # a fancy one shows it
-			if st == "oop": ribbon(Color(Kit.GOLD, 0.78), 0.13, 30, 2.4); rays(b, 10, 0.16, 0.24, 3.2, 0.02, [Kit.GOLD, Color.WHITE], 0.26); return
+			if st in ["behind", "nolook"]: slash(b, 0.50, Color(lit(Kit.GOLD), 0.85), st == "behind", 0.28); pop.add(Pop.K.GLINT, b, 0.08, 0.34, 0.24, lit(Kit.GOLD), Vector3.ZERO, 0.0, false, 0.0)          # a fancy one shows it
+			if st == "oop": ribbon(Color(lit(Kit.GOLD), 0.78), 0.13, 30, 2.4); rays(b, 10, 0.16, 0.24, 3.2, 0.02, [lit(Kit.GOLD), Color.WHITE], 0.26); return
 			ribbon(Color(team.lerp(Color.WHITE, 0.45), 0.72), 0.15 if e.kind == 1 else 0.13, 22 if e.kind == 1 else 16, 2.0)
 		"CATCH":
-			if e.get("st", "") == "oop": pop.add(Pop.K.RING, b, 0.95, 0.18, 0.24, Kit.GOLD); bang(b, 0.44, Color.WHITE, 0.22); rays(b, 14, 0.22, 0.30, 4.6, 0.024, [Kit.GOLD, Color.WHITE, team], 0.28); glow(b, 0.9, Color(1.0, 0.84, 0.4, 0.8), 0.3); ribbon(Color(Kit.GOLD, 0.7), 0.10, 16, 0.5); return
-			var good: bool = e.get("feed", 0.0) > 0.55; var c := Kit.GOLD if good else Color.WHITE; tr_left = 0.0; pop.add(Pop.K.GLINT, b + Vector3(0.10, 0.15, 0.0), 0.06, 0.26 if good else 0.17, 0.20, c, Vector3.ZERO, 0.0, false, 0.0); halo(b, Color(c, 0.9), 0.62 if good else 0.36, 0.22, 0.5)          # on the edge of the ball: a big star in the middle hid the ball and his face just when he had to be seen (CR-147)
+			if e.get("st", "") == "oop": pop.add(Pop.K.RING, b, 0.95, 0.18, 0.24, lit(Kit.GOLD)); bang(b, 0.44, Color.WHITE, 0.22); rays(b, 14, 0.22, 0.30, 4.6, 0.024, [lit(Kit.GOLD), Color.WHITE, team], 0.28); glow(b, 0.9, lit(Color(1.0, 0.84, 0.4, 0.8)), 0.3); ribbon(Color(lit(Kit.GOLD), 0.7), 0.10, 16, 0.5); return
+			var good: bool = e.get("feed", 0.0) > 0.55; var c := lit(Kit.GOLD) if good else Color.WHITE; tr_left = 0.0; pop.add(Pop.K.GLINT, b + Vector3(0.10, 0.15, 0.0), 0.06, 0.26 if good else 0.17, 0.20, c, Vector3.ZERO, 0.0, false, 0.0); halo(b, Color(c, 0.9), 0.62 if good else 0.36, 0.22, 0.5)          # on the edge of the ball: a big star in the middle hid the ball and his face just when he had to be seen (CR-147)
 			var d := bv.normalized(); for i in 5: line(b - d * 0.25 + Vector3(randf_range(-0.12, 0.12), randf_range(-0.12, 0.12), 0), d * 0.16, -d * 1.2, 0.012, Color(c, 0.8), 0.18)
 		"SHOT":
-			hot = 1.0 if e.tc == 0 else 0.0; if e.kind == PlayerSim.Act.DUNK: return
-			halo(b, Kit.GOLD if hot > 0.0 else Color(1, 1, 1, 0.75), 0.42 if hot > 0.0 else 0.28, 0.24)
+			hot = 1.0 if e.tc == 0 else 0.0; hot_ours = ours; if e.kind == PlayerSim.Act.DUNK: return
+			halo(b, lit(Kit.GOLD) if hot > 0.0 else Color(1, 1, 1, 0.75), 0.42 if hot > 0.0 else 0.28, 0.24)
 			if e.kind == PlayerSim.Act.LAYUP: ribbon(Color(team.lerp(Color.WHITE, 0.4), 0.70), 0.12, 18, 1.5); return
-			ribbon(Color(1.0, 0.60, 0.16, 0.85) if hot > 0.0 else Color(team.lerp(Color.WHITE, 0.7), 0.50), 0.20 if hot > 0.0 else 0.085, 30 if hot > 0.0 else 20, 3.0)
-			for i in 6: line(b + Vector3(randf_range(-0.14, 0.14), -0.25, randf_range(-0.14, 0.14)), Vector3(0, 0.18, 0), Vector3(0, 2.6, 0), 0.012, Color(1, 1, 1, 0.8) if i % 2 or hot <= 0.0 else Kit.GOLD, 0.24)
-			if hot > 0.0: glow(b, 1.4, Color(1, 0.8, 0.35, 0.9), 0.36); pop.add(Pop.K.GLINT, b, 0.14, 0.55, 0.26, Kit.GOLD, Vector3.ZERO, 0.0, false, 0.0); halo(b, Kit.GOLD, 1.0, 0.30); rays(b, 14, 0.30, 0.42, 6.0, 0.036, [Kit.GOLD, Color.WHITE], 0.28); ring(at, Kit.GOLD, 1.7); floor_light(at, Color(Kit.GOLD, 0.8), 2.0, 0.6); beam(at, Color(Kit.GOLD, 0.75), 1.0, 4.4, 0.46); quiet(NIGHT, 0.34, 0.30, 0.5)
+			ribbon(lit(Color(1.0, 0.60, 0.16, 0.85)) if hot > 0.0 else Color(team.lerp(Color.WHITE, 0.7), 0.50), 0.20 if hot > 0.0 else 0.085, 30 if hot > 0.0 else 20, 3.0)
+			for i in 6: line(b + Vector3(randf_range(-0.14, 0.14), -0.25, randf_range(-0.14, 0.14)), Vector3(0, 0.18, 0), Vector3(0, 2.6, 0), 0.012, Color(1, 1, 1, 0.8) if i % 2 or hot <= 0.0 else lit(Kit.GOLD), 0.24)
+			if hot > 0.0: glow(b, 1.4, lit(Color(1, 0.8, 0.35, 0.9)), 0.36); pop.add(Pop.K.GLINT, b, 0.14, 0.55, 0.26, lit(Kit.GOLD), Vector3.ZERO, 0.0, false, 0.0); halo(b, lit(Kit.GOLD), 1.0, 0.30); rays(b, 14, 0.30, 0.42, 6.0, 0.036, [lit(Kit.GOLD), Color.WHITE], 0.28); ring(at, lit(Kit.GOLD), 1.7); floor_light(at, Color(lit(Kit.GOLD), 0.8), 2.0, 0.6); beam(at, Color(lit(Kit.GOLD), 0.75), 1.0, 4.4, 0.46); quiet(NIGHT, 0.34, 0.30, 0.5)
 		"BLOCK":                                             # the loudest thing a defender can do
 			var st: String = e.get("st", "swat")
 			if st == "pin":                                  # slammed against the glass
 				var g := Vector3(b.x, b.y, Court.BOARD_Z + 0.03); bang(g, 1.5, Color.WHITE, 0.38); halo(g, team, 2.4, 0.38); rays(g, 26, 0.45, 0.70, 10.0, 0.050, [Color.WHITE, team, Kit.MIST], 0.34); burst(g, Color.WHITE, 18, 5.6, 0.085); bolts(g, 7, 2.4, team, 0.34); glow(g, 2.2, Color(team, 0.9), 0.36); quiet(NIGHT, 0.60, 0.26); floor_light(at, Color(team, 0.8), 2.6, 0.6); tr_left = 0.0; lines_to(g, 0.55, 0.26); return
-			if st == "grab": pop.add(Pop.K.RING, b, 1.90, 0.20, 0.32, team); bang(b, 0.95, Kit.GOLD, 0.32); rays(b, 18, 1.1, 0.55, -5.4, 0.046, [Color.WHITE, team], 0.28); glow(b, 1.7, Color(team, 0.9), 0.34); quiet(NIGHT, 0.50, 0.22); floor_light(at, Color(team, 0.8), 2.4, 0.6); tr_left = 0.0; lines_to(b, 0.45, 0.22); return          # everything goes into the hands
-			bang(b, 1.35, team, 0.36); rays(b, 24, 0.45, 0.70, 11.0, 0.050, [Color.WHITE, team, Kit.GOLD], 0.32); halo(b, Color.WHITE, 2.2, 0.34); burst(b, Kit.GOLD, 14, 6.4, 0.085); bolts(b, 6, 2.2, team, 0.34); glow(b, 2.0, Color(team, 0.9), 0.34); ribbon(Color(team, 0.8), 0.20, 24, 0.9); lines_to(b, 0.60, 0.28); quiet(NIGHT, 0.60, 0.26); floor_light(at, Color(team, 0.8), 2.6, 0.6)
+			if st == "grab": pop.add(Pop.K.RING, b, 1.90, 0.20, 0.32, team); bang(b, 0.95, lit(Kit.GOLD), 0.32); rays(b, 18, 1.1, 0.55, -5.4, 0.046, [Color.WHITE, team], 0.28); glow(b, 1.7, Color(team, 0.9), 0.34); quiet(NIGHT, 0.50, 0.22); floor_light(at, Color(team, 0.8), 2.4, 0.6); tr_left = 0.0; lines_to(b, 0.45, 0.22); return          # everything goes into the hands
+			bang(b, 1.35, team, 0.36); rays(b, 24, 0.45, 0.70, 11.0, 0.050, [Color.WHITE, team, lit(Kit.GOLD)], 0.32); halo(b, Color.WHITE, 2.2, 0.34); burst(b, lit(Kit.GOLD), 14, 6.4, 0.085); bolts(b, 6, 2.2, team, 0.34); glow(b, 2.0, Color(team, 0.9), 0.34); ribbon(Color(team, 0.8), 0.20, 24, 0.9); lines_to(b, 0.60, 0.28); quiet(NIGHT, 0.60, 0.26); floor_light(at, Color(team, 0.8), 2.6, 0.6)
 		"STEAL":
 			slash(b, 1.15, team, false, 0.32); slash(b, 0.78, Color.WHITE, false, 0.26); burst(b, Kit.MIST, 12, 4.6, 0.075); dust(at, 5, 2.0, 0.24); bolts(b, 4, 1.05, team, 0.26); glow(b, 1.2, Color(team, 0.85), 0.30); ring(at, team, 1.7); ribbon(Color(team, 0.75), 0.13, 16, 0.6); quiet(NIGHT, 0.34, 0.14, 0.30)
 		"DEFLECT": halo(b, Color.WHITE, 0.62, 0.22); pop.add(Pop.K.GLINT, b, 0.16, 0.62, 0.22, Color.WHITE, Vector3.ZERO, 0.0, false, 0.0); burst(b, Kit.MIST, 7, 3.0, 0.05); tr_left = 0.0
@@ -204,11 +210,11 @@ func event(e: Dictionary, sim: MatchSim) -> void:
 			else:
 				var v: float = e.get("v", 1.0); if v > 1.2: pop.add(Pop.K.SHOCK, Vector3(b.x, 0.025, b.z), 0.10, clampf(0.16 + v * 0.055, 0.2, 0.62), 0.32, Color(1, 1, 1, clampf(v * 0.10, 0.2, 0.65)), Vector3.ZERO, 0.0, true); if v > 3.0: dust(b, 3, 1.2, 0.14)
 		"MOVE":
-			var k: int = e.get("chain", 1); var c: Color = [Color.WHITE, Kit.MIST, team, Kit.GOLD][clampi(k - 1, 0, 3)]; var hand := float(sim.db.get("hand", 1)); slash(at + Vector3(0, 0.02, 0), 0.95 + 0.16 * k, Color(team if k == 1 else c, 0.88), true, 0.40, who.face + PI * 0.5 * hand); slash(at + Vector3(0, 0.75, 0), 0.72 + 0.08 * k, Color(team.lerp(Color.WHITE, 0.35) if k == 1 else c, 0.85), false, 0.34); dust(at, 4 + k, 2.0, 0.22); ribbon(Color(c, 0.72), 0.13, 18, 0.46)
+			var k: int = e.get("chain", 1); var c: Color = [Color.WHITE, Kit.MIST, team, lit(Kit.GOLD)][clampi(k - 1, 0, 3)]; var hand := float(sim.db.get("hand", 1)); slash(at + Vector3(0, 0.02, 0), 0.95 + 0.16 * k, Color(team if k == 1 else c, 0.88), true, 0.40, who.face + PI * 0.5 * hand); slash(at + Vector3(0, 0.75, 0), 0.72 + 0.08 * k, Color(team.lerp(Color.WHITE, 0.35) if k == 1 else c, 0.85), false, 0.34); dust(at, 4 + k, 2.0, 0.22); ribbon(Color(c, 0.72), 0.13, 18, 0.46)
 			if k >= 2: ring(at, c, 0.80 + 0.30 * k); floor_light(at, Color(c, 0.60), 1.2 + 0.3 * k, 0.45)
 			if k >= 3: bolts(at + Vector3(0, 0.9, 0), 3 + k, 1.1, c, 0.26); for i in 6: var a := TAU * i / 6.0; fire(at + Vector3(cos(a) * 0.36, 0.22, sin(a) * 0.36), c, 0.34, 0.45, Vector3(0, 1.3, 0))
 			if e.get("sig", false): rays(at + Vector3(0, 1.0, 0), 18, 0.7, 0.5, 6.4, 0.040, [c, Color.WHITE], 0.32); glow(at + Vector3(0, 0.9, 0), 1.7, Color(c, 0.8), 0.36); quiet(NIGHT, 0.36, 0.16, 0.34)
-		"PUTBACK": halo(b, Kit.ORANGE, 1.0, 0.28); rays(b, 14, 0.3, 0.42, 6.0, 0.036, [Kit.ORANGE, Color.WHITE], 0.22); ribbon(Color(Kit.ORANGE, 0.6), 0.09, 12, 0.8)
+		"PUTBACK": halo(b, lit(Kit.ORANGE), 1.0, 0.28); rays(b, 14, 0.3, 0.42, 6.0, 0.036, [lit(Kit.ORANGE), Color.WHITE], 0.22); ribbon(Color(lit(Kit.ORANGE), 0.6), 0.09, 12, 0.8)
 		"TAKEOFF": dust(at, 9, 2.6, 0.30); pop.add(Pop.K.SHOCK, at, 0.15, 1.20, 0.36, Color(team.lerp(Color.WHITE, 0.4), 0.80), Vector3.ZERO, 0.0, true); ribbon(Color(team.lerp(Color.WHITE, 0.3), 0.70), 0.13, 20, 1.2); for i in 9: line(at + Vector3(randf_range(-0.34, 0.34), 0.4, randf_range(-0.34, 0.34)), Vector3(0, 0.50, 0), Vector3(0, 3.6, 0), 0.026, Color(team.lerp(Color.WHITE, 0.6), 0.75), 0.32, randf() * 0.10)
 		"DUNK": dunk_fx(who != null and who.ult > 0, team); king(who)
 		"RACK": tr_left = 0.0; pts.clear(); hot = 0.0          # another ball: the band behind the last one ends here
@@ -225,17 +231,17 @@ func event(e: Dictionary, sim: MatchSim) -> void:
 			var o: PlayerSim = sim.players[e.with if e.has("with") else e.on]; var v: float = e.get("v", 3.0); var m := Vector3((who.pos.x + o.pos.x) * 0.5, 1.10 + (who.y + o.y) * 0.5, (who.pos.y + o.pos.y) * 0.5); if v > 2.6: bang(m, clampf(0.12 + 0.05 * v, 0.2, 0.46), Color(1.0, 0.95, 0.84, 0.92), 0.22); burst(m, Kit.MIST, 5, 2.2, 0.05)
 			dust(Vector3(o.pos.x, 0, o.pos.y), 3, 1.4, 0.15)
 		"ANKLES":
-			var o: PlayerSim = sim.players[e.on]; var q := Vector3(o.pos.x, 0.03, o.pos.y); dust(q, 12, 3.2, 0.36); slash(q, 1.4, Kit.GOLD, true, 0.45); rays(q + Vector3(0, 1.0, 0), 18, 0.7, 0.5, 6.0, 0.042, [Kit.GOLD, Color.WHITE], 0.36); quiet(NIGHT, 0.58, 0.34); paint(q, team, 2.1); king(who); floor_light(at, Color(Kit.GOLD, 0.9), 2.4, 0.7); bolt(at + Vector3(0, 1.1, 0), q + Vector3(0, 0.9, 0), Kit.GOLD, 0.5, 0.34)
-			for i in 5: var a := TAU * i / 5.0; pop.add(Pop.K.GLINT, q + Vector3(cos(a) * 0.30, o.data.height + 0.05, sin(a) * 0.30), 0.09, 0.05, 0.8, Kit.GOLD, Vector3(-sin(a), 0.15, cos(a)) * 1.1, 0.0)
+			var o: PlayerSim = sim.players[e.on]; var q := Vector3(o.pos.x, 0.03, o.pos.y); dust(q, 12, 3.2, 0.36); slash(q, 1.4, lit(Kit.GOLD), true, 0.45); rays(q + Vector3(0, 1.0, 0), 18, 0.7, 0.5, 6.0, 0.042, [lit(Kit.GOLD), Color.WHITE], 0.36); quiet(NIGHT, 0.58, 0.34); paint(q, team, 2.1); king(who); floor_light(at, Color(lit(Kit.GOLD), 0.9), 2.4, 0.7); bolt(at + Vector3(0, 1.1, 0), q + Vector3(0, 0.9, 0), lit(Kit.GOLD), 0.5, 0.34)
+			for i in 5: var a := TAU * i / 5.0; pop.add(Pop.K.GLINT, q + Vector3(cos(a) * 0.30, o.data.height + 0.05, sin(a) * 0.30), 0.09, 0.05, 0.8, lit(Kit.GOLD), Vector3(-sin(a), 0.15, cos(a)) * 1.1, 0.0)
 		"FOOLED": var o: PlayerSim = sim.players[e.on]; dust(Vector3(o.pos.x, 0.03, o.pos.y), 6, 1.8, 0.2)
 		"FIRE":                                              # the whole team burns
-			for p in sim.players: if p.team == e.team: var q := Vector3(p.pos.x, 0.03, p.pos.y); ring(q, Kit.ORANGE, 2.4); rays(q + Vector3(0, 1.0, 0), 14, 0.6, 0.6, 7.0, 0.044, [Kit.GOLD, Kit.ORANGE, Color.WHITE], 0.40); beam(q, Color(Kit.ORANGE, 0.9), 0.8, 5.0, 0.8); floor_light(q, Color(Kit.ORANGE, 0.9), 2.6, 1.0); for i in 8: var a := TAU * i / 8.0; fire(q + Vector3(cos(a) * 0.45, 0.35, sin(a) * 0.45), Kit.ORANGE if i % 2 else Kit.RED, 0.62, 0.8, Vector3(0, 1.7, 0), 0.0, 0.04 * (i % 4))
-			quiet(Color(0.62, 0.24, 0.12), 0.74, 0.70, 0.6); confetti(RIM, 40); lines_to(at + Vector3(0, 1.2, 0), 0.7, 0.6, Kit.GOLD)
-		"STOP_POINT": halo(at + Vector3(0, 1.4, 0), Kit.GOLD, 1.5, 0.38); rays(at + Vector3(0, 1.4, 0), 14, 0.6, 0.42, 5.6, 0.036, [Kit.GOLD, Color.WHITE], 0.26)
+			for p in sim.players: if p.team == e.team: var q := Vector3(p.pos.x, 0.03, p.pos.y); ring(q, lit(Kit.ORANGE), 2.4); rays(q + Vector3(0, 1.0, 0), 14, 0.6, 0.6, 7.0, 0.044, [lit(Kit.GOLD), lit(Kit.ORANGE), Color.WHITE], 0.40); beam(q, Color(lit(Kit.ORANGE), 0.9), 0.8, 5.0, 0.8); floor_light(q, Color(lit(Kit.ORANGE), 0.9), 2.6, 1.0); for i in 8: var a := TAU * i / 8.0; fire(q + Vector3(cos(a) * 0.45, 0.35, sin(a) * 0.45), lit(Kit.ORANGE) if i % 2 else Kit.RED, 0.62, 0.8, Vector3(0, 1.7, 0), 0.0, 0.04 * (i % 4))
+			quiet(lit(Color(0.62, 0.24, 0.12)), 0.74, 0.70, 0.6); confetti(RIM, 40); lines_to(at + Vector3(0, 1.2, 0), 0.7, 0.6, lit(Kit.GOLD))
+		"STOP_POINT": halo(at + Vector3(0, 1.4, 0), lit(Kit.GOLD), 1.5, 0.38); rays(at + Vector3(0, 1.4, 0), 14, 0.6, 0.42, 5.6, 0.036, [lit(Kit.GOLD), Color.WHITE], 0.26)
 		"CLUTCH": slash(b, 1.0, team, false, 0.38); rays(b, 14, 0.3, 0.36, 5.0, 0.030, [team, Color.WHITE], 0.24)
 		"ART": art_fx(at, e.art, who != null and who.team == 0, team)
 		"EURO": dust(at, 8, 2.6, 0.28); slash(at, 1.2, Color(team.lerp(Color.WHITE, 0.4), 0.8), true, 0.36)
-		"ULT": ult_fx(at, e.kind); lines_to(at + Vector3(0, 1.2, 0), 0.7, 0.5, (ULT_COL[e.kind] as Color).lerp(Color.WHITE, 0.4))
+		"ULT": ult_fx(at, e.kind); lines_to(at + Vector3(0, 1.2, 0), 0.7, 0.5, lit(ULT_COL[e.kind]).lerp(Color.WHITE, 0.4))
 
 # ---------------------------------------------------------------- bodies: dust under quick feet, wind behind a sprint, a thud on landing
 var body := {}                                             # player -> [speed last time, was in the air, height of the fall, time to the next puff]
@@ -260,7 +266,7 @@ func step(b: Vector3, cam: Camera3D, dt: float) -> void:
 	if tr_left > 0.0: pts.append(b)
 	while pts.size() > int(tr.n) or tr_left <= 0.0 and not pts.is_empty(): pts.pop_front(); if tr_left <= 0.0: break
 	if hot > 0.0 and on:                                       # sparks and smoke fall out of a burning ball
-		ember += dt; if ember > 0.022: ember = 0.0; fire(b + Vector3(randfn(0, 0.03), 0.05, randfn(0, 0.03)), Kit.ORANGE if randf() < 0.7 else Kit.RED, randf_range(0.30, 0.42), 0.34, Vector3(0, 0.5, 0)); pop.add(Pop.K.GLINT, b, 0.085, 0.03, 0.55, Kit.GOLD if randf() < 0.6 else Kit.ORANGE, Vector3(randfn(0, 0.6), randf_range(-0.4, 0.6), randfn(0, 0.6)), 3.0); pop.add(Pop.K.PUFF, b, 0.13, 0.04, 0.30, Color(1.0, 0.52, 0.16, 0.55), Vector3.ZERO, -1.0)
+		ember += dt; if ember > 0.022: ember = 0.0; fire(b + Vector3(randfn(0, 0.03), 0.05, randfn(0, 0.03)), tint(Kit.ORANGE if randf() < 0.7 else Kit.RED, hot_ours), randf_range(0.30, 0.42), 0.34, Vector3(0, 0.5, 0)); pop.add(Pop.K.GLINT, b, 0.085, 0.03, 0.55, tint(Kit.GOLD if randf() < 0.6 else Kit.ORANGE, hot_ours), Vector3(randfn(0, 0.6), randf_range(-0.4, 0.6), randfn(0, 0.6)), 3.0); pop.add(Pop.K.PUFF, b, 0.13, 0.04, 0.30, tint(Color(1.0, 0.52, 0.16, 0.55), hot_ours), Vector3.ZERO, -1.0)
 	if pts.size() < 3 or not on: return
 	var c: Color = tr.c
 	for lay in 2:                                              # the colour, and a white heart in it: that is how light is drawn

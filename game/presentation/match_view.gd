@@ -143,10 +143,10 @@ func _event(e: Dictionary) -> void:
 	match e.type:
 		"RACK": racks.hand(e.gold); path.off = Vector3.ZERO; ball_off = Vector3.ZERO
 		"RIM", "BOARD": hoop.hit(e.get("v", 1.0), e.type == "BOARD")
-		"DUNK": _shine(e.who, Kit.GOLD, 0.9); hoop.pull(1.0); hoop.splash("dunk", Vector3(0, 0, 1)); shake = 0.24; lean_in(1.0); run.hold = maxi(run.hold, 4)
+		"DUNK": _shine(e.who, Fx.tint(Kit.GOLD, run.sim.players[e.who].team == 0), 0.9); hoop.pull(1.0); hoop.splash("dunk", Vector3(0, 0, 1)); shake = 0.24; lean_in(1.0); run.hold = maxi(run.hold, 4)
 		"ULT": focus = e.who; run.hold = 40 if run.human == e.who else 26; shake = 0.20 if e.kind == "quake" else 0.05; chars[e.who].expression(1)
 		"ART": _shine(e.who, Kit.GOLD if run.sim.players[e.who].team == 0 else Kit.RED, 0.55); run.hold = maxi(run.hold, 2)          # a skill goes off (CR-141)
-		"ANKLES": _shine(e.who, Kit.GOLD, 0.8); shake = maxf(shake, 0.05)
+		"ANKLES": _shine(e.who, Fx.tint(Kit.GOLD, run.sim.players[e.who].team == 0), 0.8); shake = maxf(shake, 0.05)
 		"BLOCK": _shine(e.who, Kit.TEAM[run.sim.players[e.who].team], 0.45); shake = maxf(shake, 0.18 if e.get("st", "") == "pin" else 0.12); run.hold = maxi(run.hold, 4)
 		"CATCH": if e.get("st", "") == "oop": lean_in(0.7); run.hold = maxi(run.hold, 3)          # a breath before the slam
 		"STEAL": _shine(e.who, Kit.TEAM[run.sim.players[e.who].team], 0.35); shake = maxf(shake, 0.04); run.hold = maxi(run.hold, 2)
@@ -171,8 +171,8 @@ func _lights(sim: MatchSim, dt: float) -> void:
 	for i in chars.size():
 		var p: PlayerSim = sim.players[i]; var c := Color.TRANSPARENT
 		if lit.has(i): lit[i][1] -= dt; c = lit[i][0]; if lit[i][1] <= 0.0: lit.erase(i); c = Color.TRANSPARENT
-		if p.ult > 0 and fx.on: c = Fx.ULT_COL[Ult.kind(p)]
-		elif sim.fire[p.team] > 0 and fx.on and c == Color.TRANSPARENT: c = Kit.ORANGE
+		if p.ult > 0 and fx.on: c = Fx.tint(Fx.ULT_COL[Ult.kind(p)], p.team == 0)
+		elif sim.fire[p.team] > 0 and fx.on and c == Color.TRANSPARENT: c = Fx.tint(Kit.ORANGE, p.team == 0)
 		if c == shines[i]: continue
 		shines[i] = c; var plain := c == Color.TRANSPARENT; chars[i].rim(Stage.COURTS[Stage.now].rim if plain else c, 0.75 if plain else 1.9)
 
@@ -238,8 +238,8 @@ func _process(dt: float) -> void:
 	if aura_t > 0.035:
 		aura_t = 0.0
 		for p in sim.players:
-			if p.ult > 0: fx.aura(chars[p.id].position, Ult.kind(p))
-			elif sim.fire[p.team] > 0 and fx.on: fx.flame(chars[p.id].position)
+			if p.ult > 0: fx.aura(chars[p.id].position, Ult.kind(p), p.team == 0)
+			elif sim.fire[p.team] > 0 and fx.on: fx.flame(chars[p.id].position, p.team == 0)
 		if run.human >= 0 and close_who < 0 and focus < 0:          # the edge of the picture burns for one's own side only
 			var h: PlayerSim = sim.players[run.human]
 			if h.ult > 0: fx.edge.burn(Fx.ULT_COL[Ult.kind(h)])

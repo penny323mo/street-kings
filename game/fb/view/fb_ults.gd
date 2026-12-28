@@ -20,6 +20,9 @@ var mine := -1                               # whom the player steers: the edge 
 var lit := {}                                # whose edges shine in the colour of his ult
 var shine := {}                              # who has just used a skill: player -> [colour, s left] (CR-142)
 var rim_ := Color.WHITE                      # the light of the place, for afterwards
+var ours := true                             # whose it is that is being drawn: what a rival does is red (CR-197)
+var shot_ours := true
+func ink(c: Color) -> Color: return Fx.tint(c, ours)
 static func kind(p: FbPlayer) -> String: return p.data.get("fb", {}).get("ult", "") if p.ult > 0 else ""
 
 func event(e: Dictionary, sim: FbSim, b: Vector3, chars: Array) -> void:
@@ -27,25 +30,25 @@ func event(e: Dictionary, sim: FbSim, b: Vector3, chars: Array) -> void:
 	var id: int = e.get("id", -1); if id < 0 or id >= sim.players.size():
 		if e.type in ["GOAL", "KICKOFF", "OUT", "NET"]: shot = ""
 		return
-	var p := sim.players[id]; var k := kind(p) if e.type != "ULT" else String(e.get("kind", p.data.get("fb", {}).get("ult", ""))); var at: Vector3 = (chars[id] as Node3D).position
+	var p := sim.players[id]; ours = p.team == 0; var k := kind(p) if e.type != "ULT" else String(e.get("kind", p.data.get("fb", {}).get("ult", ""))); var at: Vector3 = (chars[id] as Node3D).position
 	match e.type as String:
 		"ULT": if COL.has(k): start(at, k)
 		"ART": shine[id] = [Kit.GOLD if p.team == 0 else Kit.RED, 0.55]
 		"SHOT", "PASS":
-			shot = k; shot_t = 0.0; if k == "": return
-			var v := sim.ball.vel; var to := v.normalized() if v.length() > 0.5 else Vector3.RIGHT; var c: Color = COL[k]
+			shot = k; shot_t = 0.0; shot_ours = ours; if k == "": return
+			var v := sim.ball.vel; var to := v.normalized() if v.length() > 0.5 else Vector3.RIGHT; var c: Color = ink(COL[k])
 			match k:
 				"quake": if e.type == "SHOT": _cracks(b, 9, 1.9, to); fx.ring(Vector3(b.x, FLOOR, b.z), c, 1.8); fx.dust(b, 12, 3.4, 0.30); fx.ribbon(Color(c, 0.78), 0.15, 20, 1.6); fx.lines_to(b, 0.7, 0.30, c.lerp(Color.WHITE, 0.4))
 				"bend": fx.ribbon(Color(c, 0.80), 0.10, 34, 2.4); fx.slash(b, 0.55, c)
-				"tide": fx.ribbon(Color(c, 0.75), 0.12, 26, 2.0); for i in 3: fx.ring(Vector3(b.x, FLOOR, b.z), c if i % 2 == 0 else SECOND[k], 0.6 + 0.45 * i)
+				"tide": fx.ribbon(Color(c, 0.75), 0.12, 26, 2.0); for i in 3: fx.ring(Vector3(b.x, FLOOR, b.z), c if i % 2 == 0 else ink(SECOND[k]), 0.6 + 0.45 * i)
 				_: fx.ribbon(Color(c, 0.65), 0.085, 18, 1.4)
 		"TACKLE", "SLIDE", "BLOCK", "STEAL", "INTERCEPT":
-			shot = ""; if k == "iron" and e.get("ok", true): _sparks(b, 18, Vector3.UP); fx.bang(b, 0.62, COL.iron); fx.ring(Vector3(at.x, FLOOR, at.z), COL.iron, 1.5)
+			shot = ""; if k == "iron" and e.get("ok", true): _sparks(b, 18, Vector3.UP); fx.bang(b, 0.62, ink(COL.iron)); fx.ring(Vector3(at.x, FLOOR, at.z), ink(COL.iron), 1.5)
 		"TOUCH", "TRAP", "GOAL", "NET": shot = ""
 
 ## The moment it begins: the same shape for all (a column of light and two rings), and then its own sign.
 func start(at: Vector3, k: String) -> void:
-	var c: Color = COL[k]; var d: Color = SECOND[k]; var f := Vector3(at.x, FLOOR, at.z)
+	var c: Color = ink(COL[k]); var d: Color = ink(SECOND[k]); var f := Vector3(at.x, FLOOR, at.z)
 	fx.quiet(c.lerp(Color(0.10, 0.10, 0.30), 0.72), 0.82, 0.65, 0.60); fx.beam(f, Color(c, 0.95), 1.0, 7.0, 0.9); fx.floor_light(f, Color(c, 0.95), 4.2, 1.2); fx.paint(f, c, 1.8, false, 2.0); fx.rays(f + Vector3(0, 1.0, 0), 26, 0.8, 0.9, 10.0, 0.046, [c, Color.WHITE], 0.5)
 	for i in 12: var a := TAU * i / 12.0; fx.fire(f + Vector3(cos(a) * 0.70, 0.35, sin(a) * 0.70), c if i % 3 else d, 0.60, 0.75, Vector3(cos(a) * 0.4, 1.8, sin(a) * 0.4), 0.0, 0.03 * (i % 5))
 	for i in 30: var a := TAU * i / 30.0; var r := randf_range(0.40, 0.95); fx.line(f + Vector3(cos(a) * r, 0.2, sin(a) * r), Vector3(0, randf_range(0.35, 0.9), 0), Vector3(0, randf_range(4.5, 9.5), 0), 0.028, c if i % 3 else Color.WHITE, randf_range(0.35, 0.6), randf() * 0.12)
@@ -61,24 +64,25 @@ func _cracks(at: Vector3, n: int, len_: float, towards := Vector3.ZERO) -> void:
 	for i in n:
 		var a := TAU * (i + randf() * 0.6) / n if towards == Vector3.ZERO else atan2(towards.z, towards.x) + randf_range(-0.9, 0.9); var p := Vector2(at.x, at.z) + Vector2.from_angle(a) * 0.18; var l := len_ * randf_range(0.6, 1.0) / 4.0
 		for j in 4:
-			a += randf_range(-0.55, 0.55); var q := p + Vector2.from_angle(a) * l; var c := (p + q) * 0.5; var d := (q - p) * 0.55; fx.line(Vector3(c.x, FLOOR, c.y), Vector3(d.x, 0, d.y), Vector3.ZERO, 0.052 - 0.009 * j, COL.quake if j % 2 == 0 else SECOND.quake, 1.5, 0.03 * j); p = q
+			a += randf_range(-0.55, 0.55); var q := p + Vector2.from_angle(a) * l; var c := (p + q) * 0.5; var d := (q - p) * 0.55; fx.line(Vector3(c.x, FLOOR, c.y), Vector3(d.x, 0, d.y), Vector3.ZERO, 0.052 - 0.009 * j, ink(COL.quake) if j % 2 == 0 else ink(SECOND.quake), 1.5, 0.03 * j); p = q
 func _sparks(at: Vector3, n: int, up: Vector3) -> void:
-	for i in n: var a := randf() * TAU; var o := (Vector3(cos(a), 0, sin(a)) * randf_range(0.5, 1.0) + up * randf_range(0.2, 0.9)).normalized(); fx.line(at + o * 0.10, o * 0.12, o * randf_range(2.5, 5.0) + Vector3(0, 0.6, 0), 0.022, SECOND.iron if i % 3 else Color.WHITE, randf_range(0.18, 0.34))
+	for i in n: var a := randf() * TAU; var o := (Vector3(cos(a), 0, sin(a)) * randf_range(0.5, 1.0) + up * randf_range(0.2, 0.9)).normalized(); fx.line(at + o * 0.10, o * 0.12, o * randf_range(2.5, 5.0) + Vector3(0, 0.6, 0), 0.022, ink(SECOND.iron) if i % 3 else Color.WHITE, randf_range(0.18, 0.34))
 
 ## Once a frame. anims: where feet and head are drawn.
 ## shown: how long this picture is seen, also when the match stands still for a hit (dt 0). To be called after fx.step: a piece that is held for one picture is new in it, a frame later it had lost a third of its light and almost half its length.
 func step(sim: FbSim, chars: Array, anims: Array, b: Vector3, dt: float, shown: float) -> void:
 	ghosts.on = fx.on; ghosts.step(dt); if not fx.on or shown <= 0.0: return
 	t += dt; beat += dt; shot_t += dt; var tick := dt > 0.0 and beat > 0.045; if tick: beat = 0.0
+	ours = shot_ours
 	if shot != "": _ball(sim, b, tick)
 	for p: FbPlayer in sim.players:
-		var k := kind(p); var mark := k; var edge: Color = COL.get(k, rim_)
+		ours = p.team == 0; var k := kind(p); var mark := k; var edge: Color = ink(COL[k]) if COL.has(k) else rim_
 		if shine.has(p.id):
 			if k == "": mark = "art"; edge = shine[p.id][0]
 			shine[p.id][1] -= shown; if shine[p.id][1] <= 0.0: shine.erase(p.id)
 		if lit.get(p.id, "") != mark: lit[p.id] = mark; (chars[p.id] as CharModel).rim(edge, 1.9 if COL.has(k) or mark == "art" else 0.75)
 		if not COL.has(k): last.erase(p.id); foot.erase(p.id); continue
-		var c: CharModel = chars[p.id]; var an: FbAnimator = anims[p.id]; var at := c.position; var f := Vector3(sin(c.rotation.y), 0, cos(c.rotation.y)); var r := Vector3(-f.z, 0, f.x); var col: Color = COL[k]; var two: Color = SECOND[k]; var sp := p.vel.length(); var way := Vector3(p.vel.x, 0, p.vel.y) / maxf(sp, 0.01); var hs := c.height / 1.85
+		var c: CharModel = chars[p.id]; var an: FbAnimator = anims[p.id]; var at := c.position; var f := Vector3(sin(c.rotation.y), 0, cos(c.rotation.y)); var r := Vector3(-f.z, 0, f.x); var col: Color = ink(COL[k]); var two: Color = ink(SECOND[k]); var sp := p.vel.length(); var way := Vector3(p.vel.x, 0, p.vel.y) / maxf(sp, 0.01); var hs := c.height / 1.85
 		var was: Vector3 = last.get(p.id, at + Vector3(9, 0, 0)); var far := at.distance_to(was); var down := -1          # a foot that has just come down
 		if dt > 0.0: for q in 2: var y: float = an.gp[15 if q == 0 else 18].y - at.y; if y < c.ankle + 0.035 and foot.get(p.id, -1) != q and an.gp[18 if q == 0 else 15].y - at.y > y + 0.02: down = q
 		if down >= 0: foot[p.id] = down
@@ -112,7 +116,7 @@ func step(sim: FbSim, chars: Array, anims: Array, b: Vector3, dt: float, shown: 
 func _ball(sim: FbSim, b: Vector3, tick: bool) -> void:
 	var v := sim.ball.vel; if shot_t > 2.6 or sim.owner >= 0 and shot_t > 0.2 or v.length() < 2.0 and shot_t > 0.2: shot = ""; return
 	if not tick or shot == "": return
-	var to := v.normalized(); var a1 := to.cross(Vector3.UP).normalized() if absf(to.y) < 0.95 else Vector3.RIGHT; var a2 := a1.cross(to); var c: Color = COL[shot]; var d: Color = SECOND[shot]
+	var to := v.normalized(); var a1 := to.cross(Vector3.UP).normalized() if absf(to.y) < 0.95 else Vector3.RIGHT; var a2 := a1.cross(to); var c := ink(COL[shot]); var d := ink(SECOND[shot])
 	match shot:
 		"bend": for i in 2: var a := t * 20.0 + PI * i; var o := a1 * cos(a) + a2 * sin(a); fx.line(b + o * 0.24, (-a1 * sin(a) + a2 * cos(a)) * 0.15 - to * 0.10, Vector3.ZERO, 0.032, c if i else d, 0.42)          # a screw round its path
 		"quake": for i in 3: var a := randf() * TAU; var o := a1 * cos(a) + a2 * sin(a); fx.line(b + o * 0.13, -to * 0.24, -to * 1.5 + o * 0.8, 0.045, c if i else d, 0.28)

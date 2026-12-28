@@ -42,6 +42,7 @@ part dial "$G" --headless --path game -s ../tests/dial.gd
 part clipplate "$G" --headless --path game -s ../tests/clip_plate.gd
 part whodidit "$G" --headless --path game -s ../tests/who_did_it.gd
 part fxbig "$G" --headless --path game -s ../tests/fx_big.gd
+part whoselight "$G" --headless --path game -s ../tests/whose_light.gd
 part bestone "$G" --headless --path game -s ../tests/best_one.gd
 part tops "$G" --headless --path game -s ../tests/tops.gd
 part skills "$G" --headless --path game -s ../tests/skills.gd
