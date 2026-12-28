@@ -372,9 +372,10 @@ static func _sounds(m: MatchSim) -> void:
 			if m.bstate == B.LOOSE and not m.shot.get("rim", false): m.shot = {}
 	m.ball.hit_rim = false; m.ball.hit_board = false; m.ball.hit_floor = false; m.ball.hit_speed = 0.0
 
+static func cords(b: BallSolver) -> void: b.vel.x *= 0.5; b.vel.z *= 0.5; b.vel.y *= 0.55; b.netted = true          # the net takes hold of it
+
 static func _basket(m: MatchSim) -> void:
-	m.ball.gate.scored = false
-	m.ball.vel.x *= 0.5; m.ball.vel.z *= 0.5; m.ball.vel.y *= 0.55; m.ball.netted = true     # net
+	m.ball.gate.scored = false; cords(m.ball)
 	var s := m.shot
 	if m.contest: m.contest.basket(m, s); m.shot = {}; m.bstate = B.LOOSE; return
 	if not m.cleared: m.violation("CLEAR"); return          # knocked or thrown in before the ball was taken out: no points
@@ -391,7 +392,7 @@ static func _count(m: MatchSim, s: Dictionary) -> void:
 	if s.assist >= 0: m.stats[s.assist].ast += 1
 	if s.has("foul"): m.fouls[m.players[s.foul].team] += 1; m.emit("AND_ONE", by, {"by": s.foul})
 	var worth := Hype.points(m, s); Hype.basket(m, s)
-	var e := {"three": s.pts == 3, "style": m.house == "flash" and Hype.stylish(m, s), "swish": not s.rim, "kind": s.kind, "and1": int(s.has("foul")), "assist": s.assist, "d": s.d, "tc": s.tc, "c": s.c, "clutch": s.get("clutch", false), "st": s.get("st", ""), "oop": s.get("oop", false), "put": s.get("put", false)}; if s.has("art"): e["art"] = s.art
+	var e := {"three": s.pts == 3, "style": m.house == "flash" and Hype.stylish(m, s), "swish": not s.rim, "kind": s.kind, "and1": int(s.has("foul")), "assist": s.assist, "d": s.d, "tc": s.tc, "c": s.c, "clutch": s.get("clutch", false), "st": s.get("st", ""), "oop": s.get("oop", false), "put": s.get("put", false), "tend": s.has("tend")}; if s.has("art"): e["art"] = s.art
 	m.scored(worth + (1 if s.has("foul") else 0), by, e)
 
 ## A shooting foul waits for the result: a miss gives the ball back, a make adds one point.
@@ -422,7 +423,7 @@ static func _blocks(m: MatchSim, at: Vector3, v: Vector3) -> bool:
 		if d < near: near = d; best = o
 	if best == null: return false
 	if bad:
-		m.emit("GOALTEND", best.id, {"on": m.shot.by}); _count(m, m.shot)
+		m.emit("GOALTEND", best.id, {"on": m.shot.by}); m.shot["tend"] = true; _count(m, m.shot)
 	else: _do_block(m, best, m.shot.by)
 	return true
 

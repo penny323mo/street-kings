@@ -341,7 +341,7 @@ func _bring() -> void:
 func _fetch_walk(p: PlayerSim) -> void:
 	if owner == p.id: p.motor(_walk_to(p, check_spot(p), p.vmax * 0.6), Court.yaw(handler(next_offense if phase == Phase.DEAD else offense).pos - p.pos), 10.0); return
 	var at := Court.flat(ball.pos + ball.vel * 0.2); var gap := at - p.pos; var l := gap.length()
-	p.motor(gap / l * minf(p.vmax, maxf(l - 0.40, 0.0) * 6.0) if l > 0.45 else Vector2.ZERO, Court.yaw(gap) if l > 0.05 else p.face, 9.0)
+	p.motor(_walk_to(p, at, p.vmax).normalized() * minf(p.vmax, maxf(l - 0.40, 0.0) * 6.0) if l > 0.45 else Vector2.ZERO, Court.yaw(gap) if l > 0.05 else p.face, 9.0)          # round whoever stands there
 
 ## After their basket the one who has scored and the nearest friend come together, slap hands and run to their places (CR-201). Only while nothing is played, the ball is on its way to the man who starts; who fetches it or waits for it has no time for this.
 const MEET := [8, 76]                    # ticks after the basket: from here on, and no longer than this
@@ -352,15 +352,20 @@ const MEET_ARMS := 18                    # ticks after the basket: before this n
 const MEET_STAY := 25                    # ticks they stand like that
 const MEET_RUN := 5.0                    # m/s at which two who run towards each other come closer: what is too far for the time that is left is not begun
 static var meets := true                 # off: tests that compare
+const MEET_YIELD := 58                   # ticks after the basket: from here on they make way for the man who still has to fetch the ball, or nobody could throw it out
 const MEET_TURN := 0.38                   # rad: each with the right shoulder first; straight on, the arm would have to go across his own chest
 var friends: Array = []                  # [who has scored, his friend]
 var together := 0
 var meet_to := 0
 func _free_now(p: PlayerSim) -> bool: return (p.id != picker or tossed) and p != handler(next_offense) and not p.busy() and not p.air
+func _in_his_way() -> bool:
+	if picker < 0 or tossed or owner >= 0: return false
+	for i: int in friends: if Geometry2D.get_closest_point_to_segment(players[i].pos, players[picker].pos, Court.flat(ball.pos)).distance_to(players[i].pos) < 0.8: return true
+	return false
 func _meet() -> void:
 	var t := phase_t + (0 if phase == Phase.DEAD else DEAD_TICKS); if friends.is_empty() or t < MEET[0]: return
 	var p := players[friends[0]]; if meet_to == 0 and not p.busy() and not p.air: meet_to = maxi(MEET[1], t + MEET_LATE)
-	if meet_to > 0 and t > meet_to or p.id == picker: friends = []; return
+	if meet_to > 0 and t > meet_to or p.id == picker or t > MEET_YIELD and _in_his_way(): friends = []; return
 	if friends.size() == 1:
 		if not _free_now(p): return
 		var best := minf(MEET_FAR, MEET_AT + MEET_RUN * (meet_to - MEET_STAY - t) * Court.TICK); var who := -1
@@ -387,7 +392,10 @@ func _dead() -> void:
 	if phase == Phase.DEAD and phase_t >= DEAD_TICKS: _begin_check()
 
 func _loose_physics() -> void:
-	for _i in 4: ball.step(Court.TICK / 4); BallPlay.bodies(self)
+	for _i in 4:
+		var y := ball.pos.y; ball.step(Court.TICK / 4)
+		if bstate == B.SCORING and not ball.netted and y >= Court.HOOP_Y and ball.pos.y < Court.HOOP_Y and Vector2(ball.pos.x, ball.pos.z).length() < Court.RIM_C: BallPlay.cords(ball); emit("NET")          # counted while it was still in the air, and here it does go in (CR-203)
+		BallPlay.bodies(self)
 	ball.gate.scored = false; ball.hit_rim = false; ball.hit_board = false
 	if ball.hit_floor:
 		if ball.hit_speed > 0.8: emit("BOUNCE", -1, {"v": ball.hit_speed})
