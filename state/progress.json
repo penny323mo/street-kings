@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-28 15:54 UTC+8",
+ "updated": "2026-12-28 16:20 UTC+8",
  "phase": 7,
  "first_commit": "2026-12-22T07:13:01+08:00",
  "requirements": {
@@ -17,11 +17,11 @@
  "built_awaiting_people_or_device": 24,
  "partly_met": 22,
  "open": 1,
- "task": "alpha.74 已上線（教學和訓練指着要按的按鈕；不推桿射門向着龍門）",
+ "task": "alpha.75 已上線（足球控球練習沒有射門按鈕）",
  "next": "繼續試玩和看畫面，揀下一個要改善的細節",
  "blockers": "iPhone 真機；Xcode；真人測試",
- "reported": "2026-12-28 15:54",
- "next_report": "2026-12-28 16:24",
- "build": "v1.1.0-alpha.74",
- "commit": "2de9b2d"
+ "reported": "2026-12-28 16:20",
+ "next_report": "2026-12-28 16:50",
+ "build": "v1.1.0-alpha.75",
+ "commit": "9d0ac9b"
 }
