@@ -10,6 +10,7 @@ static var made := 0                       # goes up with every new picture
 static func key(id: String, them: bool) -> String: return "%s %s %d" % [id, them, hash([SaveGame.data.wear.get(id), MyPlayer.data() if id == MyPlayer.ID else null])]
 static func of(id: String, them := false) -> Texture2D:
 	var k := key(id, them); if pics.has(k): return pics[k]
+	if not Packs.here(Packs.of_people([id])): return null          # he has not come yet (CR-225); whoever draws asks again
 	if not busy.has(k) and not asked.any(func(q: Array) -> bool: return q[0] == k): asked.append([k, id, them])
 	return null
 ## Faces the next page will want. They are taken one by one while the first page stands there, so that no page opens with empty plates; an open page always goes first.
@@ -23,7 +24,7 @@ func _process(dt: float) -> void:
 	if asked.is_empty():
 		if later.is_empty() or not get_parent().get("current") in FIRST: rest = 1.0; return
 		rest -= dt; if rest > 0.0: return
-		rest = PAUSE; var n: Array = later.pop_front(); of(n[0], n[1])
+		rest = PAUSE; var n: Array = later.pop_front(); of(n[0], n[1]); if not Packs.here(Packs.of_people([n[0]])): later.append(n)          # his turn comes again
 	if asked.is_empty(): return
 	var q: Array = asked.pop_front(); if DisplayServer.get_name() == "headless": pics[q[0]] = PlaceholderTexture2D.new(); made += 1; return
 	_take(q[0], q[1], q[2])                 # one for each frame of the screen

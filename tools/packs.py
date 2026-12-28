@@ -3,9 +3,10 @@
 usage: tools/packs.py FULL.pck OUTDIR   writes OUTDIR/index.pck and OUTDIR/<court>.pck"""
 import hashlib, os, re, struct, sys
 HOME = ('app.webmanifest', 'icon-48.png', 'icon-180.png', 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png')          # CR-151: beside the front page, for the home screen of a phone
-LATER = ('music', 'fb_kit', 'pictures', 'fb_tapseac', 'fb_areia', 'street_tapseac', 'harbor', 'kuniam', 'rooftop', 'coloane', 'fb_southshore', 'fb_taipa')          # game/app/packs.gd has the same list; Tap Seac's basketball court ("macau") always comes with the game
+LATER = ('music', 'fb_kit', 'pictures', 'cast', 'cast_fb', 'fb_tapseac', 'fb_areia', 'street_tapseac', 'harbor', 'kuniam', 'rooftop', 'coloane', 'fb_southshore', 'fb_taipa')          # game/app/packs.gd has the same list; Tap Seac's basketball court ("macau") always comes with the game
 GROUND = {'deck': 'harbor', 'pavers': 'kuniam', 'tiles': 'rooftop', 'bricks': 'coloane'}          # the paving round a court, "ground" in stage.gd
 WALK = {'areia': 'fb_areia', 'southshore': 'fb_southshore', 'taipa': 'fb_taipa', 'kuniam': 'kuniam', 'coloane': 'coloane', 'saivan': 'harbor', 'guia': 'rooftop'}          # what one sees there on foot comes with the place, Packs.of_street
+CAST = 'ning|nuno|hoi|teo|sena|lou'          # the six who came later (CR-225), Packs.CAST: 'cast' is what they are and wear, 'cast_fb' their football clothes
 SHOPS = ('fb_taipa',)          # places whose street has a picture of its shops (tools/pipeline/world_arcade.py): two files more
 def on_foot(path):
     """the place one walks in whose file this is: what stands there, and what gives way in front of him"""
@@ -16,6 +17,8 @@ def owner(path):
     f = re.fullmatch(r'(?:assets/fb/|\.godot/imported/)(?:floor_|boards_|pano_|sun_)?(areia|southshore|taipa|tapseac)(?:_signs)?\.(?:stg|jpg\.import|jpg-[0-9a-f]{32}\.ctex)', path)
     if f: return 'fb_' + f[1]
     if path == 'assets/world/cover_tapseac.bin' or re.fullmatch(r'(?:assets/world/|\.godot/imported/)street_tapseac(?:_signs|_court)?\.(?:stg|bin|jpg\.import|jpg-[0-9a-f]{32}\.ctex)', path): return 'street_tapseac'
+    c = re.fullmatch(r'assets/chars/(?:' + CAST + r')(_fb)?\.skm|(?:assets/chars/|\.godot/imported/)(?:' + CAST + r')(_fb)?(?:_home|_away|_face)?\.(?:png\.import|png-[0-9a-f]{32}\.ctex)|fb/view/lod/(?:' + CAST + r')(_fb)?\.bin|assets/chars/wear_six\.bin', path)
+    if c: return 'cast_fb' if c[1] or c[2] or c[3] else 'cast'
     if re.fullmatch(r'assets/chars/[a-z]+_fb\.skm|(?:assets/chars/|\.godot/imported/)[a-z]+_fb(?:_home|_away)?\.(?:png\.import|png-[0-9a-f]{32}\.ctex)|fb/view/lod/[a-z]+_fb\.bin', path): return 'fb_kit'          # the football clothes of the six (CR-088)
     if re.fullmatch(r'(?:assets/audio/|\.godot/imported/)music_(?:game|football)\.ogg(?:\.import|-[0-9a-f]{32}\.oggvorbisstr)', path): return 'music'          # the songs of the two matches (CR-135)
     if re.fullmatch(r'(?:assets/ui/|\.godot/imported/)places_fine\.jpg(?:\.import|-[0-9a-f]{32}\.ctex)', path): return 'pictures'          # the sharp pictures of the places (CR-167); the small ones come with the game
@@ -42,7 +45,7 @@ def split(b):
     whole = read(b); out = {n: {} for n in ('index',) + LATER}
     for p, d in whole.items(): out[owner(p)][p] = d
     for n in LATER:
-        if len(out[n]) != (2 if n == 'pictures' else 4 if n == 'music' else 48 if n == 'fb_kit' else 11 if n.startswith('fb_') else 5 if n.startswith('street_') else 9) + 2 * list(WALK.values()).count(n) + 2 * (n in SHOPS): raise SystemExit(f'{n}: {sorted(out[n])}')          # the model, and floor, paving, signs and reflection with their notes
+        if len(out[n]) != (2 if n == 'pictures' else 4 if n == 'music' else 48 if n in ('fb_kit', 'cast_fb') else 61 if n == 'cast' else 11 if n.startswith('fb_') else 5 if n.startswith('street_') else 9) + 2 * list(WALK.values()).count(n) + 2 * (n in SHOPS): raise SystemExit(f'{n}: {sorted(out[n])}')          # the model, and floor, paving, signs and reflection with their notes
     packed = {n: write(f, b) for n, f in out.items()}; again = {}
     for x in packed.values(): again.update(read(x))
     if again != whole or sum(map(len, out.values())) != len(whole): raise SystemExit('the packs are not the whole')

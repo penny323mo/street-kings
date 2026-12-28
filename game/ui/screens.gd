@@ -43,6 +43,7 @@ func back() -> void:
 		"title", "none": pass
 		"results", "tutorial_done": main.to_menu()
 		"settings": go("pause" if main.paused else "menu")
+		"mates": go(ctx)
 		"menu": go("title")
 		"keys", "wipe": go("settings")
 		"finale": go("fb_league" if ctx.foot else "career")
@@ -156,10 +157,24 @@ func _s_setup() -> void:
 	var nw := 88.0 if Tx.en() else 62.0; if tall: nw = lw
 	var tx := rx if tall else x + 270.0; var ty := ry + 60.0 if tall else fy; var tw := rw if tall else 250.0; choose(Tx.s("tactic.off"), tx, ty, Tx.row("off.", range(3)), int(L.off), func(k: int) -> void: L.off = k, tw, nw)
 	if L.mode > 1:
-		var row := MateRow.of(others(L.me), L.mates, L.mode - 1, three or tall, func(k: Array) -> void: main.sound.play("ui_ok", 0.6); L.mates = k); add(row, Vector2(x, fy + 258) if tall else (Vector2(rx, ry + 62) if three else Vector2(x + 270, fy + 108))); row.size = Vector2(lx, 106) if tall else (Vector2(rw, 106) if three else Vector2(250, 50))
+		var row := MateRow.of(others(L.me), L.mates, L.mode - 1, three or tall, func(k: Array) -> void: main.sound.play("ui_ok", 0.6); L.mates = k); row.more = func() -> void: main.sound.play("ui_ok", 0.6); go("mates", "setup")
+		add(row, Vector2(x, fy + 258) if tall else (Vector2(rx, ry + 62) if three else Vector2(x + 270, fy + 108))); row.size = Vector2(lx, 106) if tall else (Vector2(rw, 106) if three else Vector2(250, 50))
 	choose(Tx.s("tactic.def"), tx, ty + (60.0 if tall else 54.0), Tx.row("def.", range(3)), int(L.def), func(k: int) -> void: L.def = k, tw, nw)
 	btn(Tx.s("setup.start"), Vector2(a.end.x - 300, a.end.y - 78), quick, Vector2(300, 76), "", Kit.TEAL).fsize = 32
 
+## All who may play along, with their names (CR-226). ctx: the page it was opened from.
+func _s_mates() -> void:
+	var foot: bool = ctx == "fb_setup"; var L: Dictionary = SaveGame.data.last; var a := area(); head(Tx.s("setup.mates")); var most := 2 if foot else maxi(int(L.mode) - 1, 1); var ids := others(L.me); var got: Array = (FbCareer.d().mates if foot else L.mates).filter(func(m: String) -> bool: return m in ids).slice(0, most)
+	var x := a.position.x + 20.0; var w := a.size.x - 40.0; var y := a.position.y + 84.0; lab(Tx.s("mates.pick", [most]), Vector2(x, y), 22, Kit.MIST, null, w - 320.0); y += 48.0; var from := box.get_child_count(); var h := minf((a.end.y - 100.0 - y) / 2.0 - 7.0, 230.0)
+	who_grid(ids, "", Vector2(x, y), w, 6, h, func(id: String) -> void:
+		if id in got: got.erase(id)
+		else:
+			got.append(id); if got.size() > most: got.pop_front()
+		if foot: FbCareer.d().mates = got.duplicate()
+		else: L.mates = got.duplicate()
+		for b: Node in box.get_children(): if b is FaceTile: b.on = b.face in got; b.queue_redraw(), true)
+	for b: Node in box.get_children().slice(from): if b is FaceTile: b.on = b.face in got; if first == null: first = b
+	btn(Tx.s("mates.done"), Vector2(a.end.x - 300, a.end.y - 78), back, Vector2(300, 76), "", Kit.TEAL).fsize = 32
 ## The place to play at, as a picture (CR-096). ids: all of them; shut: those that are not open yet; note: what opens the next one.
 func place_card(ids: Array, now: String, at: Vector2, sz: Vector2, cb: Callable, name_: Callable, note := "", shut: Array = [], pre := "") -> PlaceCard:
 	var open := ids.filter(func(c: String) -> bool: return not c in shut); var c := PlaceCard.new(); c.n = open.size(); c.all = ids.size(); c.note = note; c.fsize = 24; c.i = maxi(open.find(now), 0)

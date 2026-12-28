@@ -33,7 +33,8 @@ func _s_career() -> void:
 		mids.append(p + b.size * 0.5); if ok: keep = b; here = i
 	road.draw.connect(_road.bind(road, mids, here)); first = keep
 ## Who has seen the end may see it again (CR-195). after: what stands before it in the head line.
-func _end_again(foot: bool, after: String) -> void: _icon("crown", Tx.s("end.again"), area().position + Vector2(96.0 + Kit.width(after, 40, Kit.bold), 0.0), func() -> void: go("finale", {"foot": foot, "me": SaveGame.data.last.me}), Vector2(190, 52)).fsize = 20
+func _end_again(foot: bool, after: String) -> void: _icon("crown", Tx.s("end.again"), area().position + Vector2(96.0 + Kit.width(after, 40, Kit.bold), 0.0), _see_end.bind(foot, SaveGame.data.last.me), Vector2(190, 52)).fsize = 20
+func _see_end(foot: bool, me: String) -> void: if not main._wait(Packs.of_people([me], foot), Roster.title(me), _see_end.bind(foot, me)): go("finale", {"foot": foot, "me": me})
 ## The street from stage to stage: as far as one has come it is lit.
 func _road(c: Control, mids: PackedVector2Array, here: int) -> void:
 	var pts := PackedVector2Array(); var done := 0; var turn := 46.0
@@ -104,7 +105,7 @@ func _s_chars() -> void:
 		var b := _ability(AbilityButton.of(Tx.s("rate." + g), d[g], up, s.points, _train.bind(i, g)), p, Vector2(gw / 3.0 - 8.0, 54)); if i == sel: first = b; b.fresh = float(trained); trained = false
 	btn(Tx.s("chars.reset"), Vector2(x, y + 400), func() -> void: Career.reset(who); go("chars"), Vector2(180, 48)).fsize = 19
 	var ids_ := Roster.LIST.map(func(c: Dictionary) -> String: return c.id).filter(func(c: String) -> bool: return c != who); var bonds := BondRow.with(ids_, ids_.map(func(c: String) -> int: return Career.chem(who, c)), 46.0 if ids_.size() < 7 else 38.0); add(bonds, Vector2(x + 190, y + 399)); var bx := 200.0 + bonds.custom_minimum_size.x; if gw - bx > 180.0: lab(Tx.s("chars.chem"), Vector2(x + bx, y + 402), 17, Kit.MIST, null, gw - bx - 6.0)
-	 y += 14; var bw := (gw - 282.0) / 3.0
+	y += 14; var bw := (gw - 282.0) / 3.0
 	var balls: Array[BallButton] = []          # all five of them, not one name after the other (CR-171)
 	for i in Career.BALLS.size():
 		var id_: String = Career.BALLS[i].id; var b := BallButton.of(Career.BALLS[i], id_ == SaveGame.data.settings.ball, Career.stars(), func() -> void:
@@ -138,10 +139,10 @@ func _s_cheers() -> void:
 	head(Tx.s("cheer.title")); var a := area(); if who == "": who = SaveGame.data.last.me
 	var x := a.position.x + 390; var y := a.position.y + 78; var w := a.end.x - x; var v := FbCheerView.new(Vector2(370, 600)); v.football = _on_pitch(); v.style = Cheers.of(who); char_view = v; add(v, Vector2(a.position.x + 6, size.y - 612)); v.size = Vector2(370, 600); v.show_char(who)
 	who_row(who, Vector2(x, y), w, 50.0, func(id: String) -> void: who = id; go("cheers"))          # the whole width of the page (CR-175)
-	lab(Tx.s("cheer.about"), Vector2(x, y + 62), 19, Kit.MIST, null, w); y += 116; var row: Array[SlantButton] = []; var step := minf((a.end.y - y) / 3.0, 132.0)
+	lab(Tx.s("cheer.about"), Vector2(x, y + 62), 19, Kit.MIST, null, w); y += 116; var row: Array[SlantButton] = []; var step := minf((a.end.y - y) / 4.0, 132.0); var tw := w / 3.0          # twelve of them (CR-225)
 	for i in FbCheer.ALL.size():
 		var c: String = FbCheer.ALL[i]; var ok := Cheers.knows(who, c); var note := Tx.s("cheer.mine") if c == FbCheer.own(who) else (Tx.s("cheer.from", [Roster.title(c)]) if ok else Tx.s("cheer.beat", [Roster.title(c)]))
-		var b := btn(Tx.s("cheer." + c), Vector2(x + (i % 2) * w / 2.0, y + (i / 2) * step), func() -> void: _cheer(v, row, i), Vector2(w / 2.0 - 8, step - 10.0), note); b.face = c; b.them = not ok; b.fsize = 28; b.on = c == v.style; row.append(b)
+		var b := btn(Tx.s("cheer." + c), Vector2(x + (i % 3) * tw, y + (i / 3) * step), func() -> void: _cheer(v, row, i), Vector2(tw - 8, step - 10.0), note); b.face = c; b.them = not ok; b.fsize = 23 if tw > 300.0 else 20; b.on = c == v.style; row.append(b)
 func _cheer(v: FbCheerView, row: Array[SlantButton], i: int) -> void:
 	v.show_cheer(FbCheer.ALL[i]); if not Cheers.choose(who, FbCheer.ALL[i]): toast(row[i].sub); return
 	for o in row: o.on = o == row[i]; o.queue_redraw()
@@ -161,7 +162,8 @@ func _s_wear() -> void:
 func _dress(w: Dictionary, k: String, v: int) -> void:
 	w[k] = v; SaveGame.data.wear[who] = w
 	if Wear.bare(w) and w.col == 0: SaveGame.data.wear.erase(who)
-	Wear.put(char_view.model, w); SaveGame.store()
+	if char_view.model != null: Wear.put(char_view.model, w)
+	SaveGame.store()
 
 const CHAL_ICON := {"tpm": "shoot", "ast": "pass", "reb": "board", "blk": "block", "stl": "steal", "perfect": "rings", "dunk": "dunk", "pts": "ball", "clean": "guard", "lead": "bars", "level": "crown", "streak": "cup"}
 func _s_challenges() -> void:

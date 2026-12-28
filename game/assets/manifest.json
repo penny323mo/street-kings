@@ -389,6 +389,60 @@
   "source": "Blender Studio Human Base Meshes v1.4.1 body topology, reshaped, dressed and painted by tools/pipeline/build_chars.py",
   "licence": "CC0 1.0 (base); project-owned (the rest)"
  },
+ "chars/hoi.png": {
+  "size": 54373,
+  "sha256": "021854b204c05c97ca2309508745895d325c7fb740e60e106e47acf7475589a7",
+  "source": "Blender Studio Human Base Meshes v1.4.1 body topology, reshaped, dressed and painted by tools/pipeline/build_chars.py",
+  "licence": "CC0 1.0 (base); project-owned (the rest)"
+ },
+ "chars/hoi.skm": {
+  "size": 152725,
+  "sha256": "d315c752734ad01c0d2d72305454ce53164ca3e69bc7f71639390c045b3a1e62",
+  "source": "Blender Studio Human Base Meshes v1.4.1 body topology, reshaped, dressed and painted by tools/pipeline/build_chars.py",
+  "licence": "CC0 1.0 (base); project-owned (the rest)"
+ },
+ "chars/hoi_away.png": {
+  "size": 51778,
+  "sha256": "9714b882e8a216ca3ca6369d9f12bc9175dc01209e3eef04a6651aa19ab75381",
+  "source": "Blender Studio Human Base Meshes v1.4.1 body topology, reshaped, dressed and painted by tools/pipeline/build_chars.py",
+  "licence": "CC0 1.0 (base); project-owned (the rest)"
+ },
+ "chars/hoi_face.png": {
+  "size": 90329,
+  "sha256": "20abf5bf8f41801b74cf87ce65f60716510c31e2b6a9c37448b83f3fdb12648e",
+  "source": "Blender Studio Human Base Meshes v1.4.1 body topology, reshaped, dressed and painted by tools/pipeline/build_chars.py",
+  "licence": "CC0 1.0 (base); project-owned (the rest)"
+ },
+ "chars/hoi_fb.png": {
+  "size": 82769,
+  "sha256": "e2cf227f42814bf659d4930fc84022c474bcd4ec4a1e0f29e19ea0fab9246a2a",
+  "source": "Blender Studio Human Base Meshes v1.4.1 body topology, reshaped, dressed and painted by tools/pipeline/build_chars.py",
+  "licence": "CC0 1.0 (base); project-owned (the rest)"
+ },
+ "chars/hoi_fb.skm": {
+  "size": 112943,
+  "sha256": "bec1a3afedda27daf3e697aadd5d36cd36c5485ab2059d80b306902eaabd97ad",
+  "source": "Blender Studio Human Base Meshes v1.4.1 body topology, reshaped, dressed and painted by tools/pipeline/build_chars.py",
+  "licence": "CC0 1.0 (base); project-owned (the rest)"
+ },
+ "chars/hoi_fb_away.png": {
+  "size": 12086,
+  "sha256": "ce5cff8353d6533865acdee19ae1dae58619b46b75f3db5f3834fd26a09fa95f",
+  "source": "Blender Studio Human Base Meshes v1.4.1 body topology, reshaped, dressed and painted by tools/pipeline/build_chars.py",
+  "licence": "CC0 1.0 (base); project-owned (the rest)"
+ },
+ "chars/hoi_fb_home.png": {
+  "size": 13032,
+  "sha256": "00b2b32dea55ea5d6805148e7fe9fcaba744cfe989481167645ebb82ea5e42fd",
+  "source": "Blender Studio Human Base Meshes v1.4.1 body topology, reshaped, dressed and painted by tools/pipeline/build_chars.py",
+  "licence": "CC0 1.0 (base); project-owned (the rest)"
+ },
+ "chars/hoi_home.png": {
+  "size": 51701,
+  "sha256": "4ad0338bea9ed2ec8c9c9ef79d9140423d38aba6bf6ffc8108d21612800fb03a",
+  "source": "Blender Studio Human Base Meshes v1.4.1 body topology, reshaped, dressed and painted by tools/pipeline/build_chars.py",
+  "licence": "CC0 1.0 (base); project-owned (the rest)"
+ },
  "chars/imani.png": {
   "size": 45400,
   "sha256": "0acc41c61006f0d992a4d97bad5d6b4b8d0b455644b1644a449fb8f51abd9f45",
@@ -497,6 +551,60 @@
   "source": "Blender Studio Human Base Meshes v1.4.1 body topology, reshaped, dressed and painted by tools/pipeline/build_chars.py",
   "licence": "CC0 1.0 (base); project-owned (the rest)"
  },
+ "chars/lou.png": {
+  "size": 52592,
+  "sha256": "7a5048c9c0a3c690b9d1c1d92fb677316389cbac51a52216e26fd76186153205",
+  "source": "Blender Studio Human Base Meshes v1.4.1 body topology, reshaped, dressed and painted by tools/pipeline/build_chars.py",
+  "licence": "CC0 1.0 (base); project-owned (the rest)"
+ },
+ "chars/lou.skm": {
+  "size": 152848,
+  "sha256": "b31831b01bd963bf50ac5f0df2c2314042acbdd9475ed40e372dad2d0a55fc6e",
+  "source": "Blender Studio Human Base Meshes v1.4.1 body topology, reshaped, dressed and painted by tools/pipeline/build_chars.py",
+  "licence": "CC0 1.0 (base); project-owned (the rest)"
+ },
+ "chars/lou_away.png": {
+  "size": 43995,
+  "sha256": "c3d5729ae4546414d7c17d9f817cc69e3371d040677837f27ff61d806c156822",
+  "source": "Blender Studio Human Base Meshes v1.4.1 body topology, reshaped, dressed and painted by tools/pipeline/build_chars.py",
+  "licence": "CC0 1.0 (base); project-owned (the rest)"
+ },
+ "chars/lou_face.png": {
+  "size": 73641,
+  "sha256": "4e2d4ef7c7d89d5d5264aedd83f8dc91095d90a1efd13cdc399159db384de80d",
+  "source": "Blender Studio Human Base Meshes v1.4.1 body topology, reshaped, dressed and painted by tools/pipeline/build_chars.py",
+  "licence": "CC0 1.0 (base); project-owned (the rest)"
+ },
+ "chars/lou_fb.png": {
+  "size": 35509,
+  "sha256": "1a887e6549f7ff633fe931c2ad7f6ec07a6e3a927e3e4706a79aaaa1190bab9b",
+  "source": "Blender Studio Human Base Meshes v1.4.1 body topology, reshaped, dressed and painted by tools/pipeline/build_chars.py",
+  "licence": "CC0 1.0 (base); project-owned (the rest)"
+ },
+ "chars/lou_fb.skm": {
+  "size": 108472,
+  "sha256": "2940f981795f0b85fcb86c8cf65df0c66ab483c62af4b0feff80269a372076fa",
+  "source": "Blender Studio Human Base Meshes v1.4.1 body topology, reshaped, dressed and painted by tools/pipeline/build_chars.py",
+  "licence": "CC0 1.0 (base); project-owned (the rest)"
+ },
+ "chars/lou_fb_away.png": {
+  "size": 14774,
+  "sha256": "2a900ab19d9e469e16122648b76fa5bc8007eecaaf4055cbbc698fe1fa5879c6",
+  "source": "Blender Studio Human Base Meshes v1.4.1 body topology, reshaped, dressed and painted by tools/pipeline/build_chars.py",
+  "licence": "CC0 1.0 (base); project-owned (the rest)"
+ },
+ "chars/lou_fb_home.png": {
+  "size": 15906,
+  "sha256": "68459d5f29d13ece4ac03f4e3d321a852291474de48a9742c8c554c685c974ee",
+  "source": "Blender Studio Human Base Meshes v1.4.1 body topology, reshaped, dressed and painted by tools/pipeline/build_chars.py",
+  "licence": "CC0 1.0 (base); project-owned (the rest)"
+ },
+ "chars/lou_home.png": {
+  "size": 43341,
+  "sha256": "a56ace6ef26ab1cf999808bca050adc07188bc29d981a66371a11743aa3f661c",
+  "source": "Blender Studio Human Base Meshes v1.4.1 body topology, reshaped, dressed and painted by tools/pipeline/build_chars.py",
+  "licence": "CC0 1.0 (base); project-owned (the rest)"
+ },
  "chars/mika.png": {
   "size": 80846,
   "sha256": "2f937ab46c2ec43cf73d38b0beccd3ad1a161baa2f670b4318cf36b66c5c1467",
@@ -548,6 +656,114 @@
  "chars/mika_home.png": {
   "size": 81986,
   "sha256": "17951e32d454e6a122ea2f462c0448c74cda2a1398ce90b70e0efbc4d50d0591",
+  "source": "Blender Studio Human Base Meshes v1.4.1 body topology, reshaped, dressed and painted by tools/pipeline/build_chars.py",
+  "licence": "CC0 1.0 (base); project-owned (the rest)"
+ },
+ "chars/ning.png": {
+  "size": 17539,
+  "sha256": "53ad2377e766dbe7e8303e7518079222ad75422abf28a1927ce338e5d8cf1701",
+  "source": "Blender Studio Human Base Meshes v1.4.1 body topology, reshaped, dressed and painted by tools/pipeline/build_chars.py",
+  "licence": "CC0 1.0 (base); project-owned (the rest)"
+ },
+ "chars/ning.skm": {
+  "size": 144855,
+  "sha256": "bd6aea5e8696decb5bf4fab84ec61cde659e02c37a102066433eb50d400d391e",
+  "source": "Blender Studio Human Base Meshes v1.4.1 body topology, reshaped, dressed and painted by tools/pipeline/build_chars.py",
+  "licence": "CC0 1.0 (base); project-owned (the rest)"
+ },
+ "chars/ning_away.png": {
+  "size": 16319,
+  "sha256": "0e4a4ae64d8b1e04f4b5dc0175eb17a2996fb09e7ee9b88ef1a3df68a4fa389a",
+  "source": "Blender Studio Human Base Meshes v1.4.1 body topology, reshaped, dressed and painted by tools/pipeline/build_chars.py",
+  "licence": "CC0 1.0 (base); project-owned (the rest)"
+ },
+ "chars/ning_face.png": {
+  "size": 83428,
+  "sha256": "dca990e313c58033afca9118d50f6920490c002aa70151fec5734516b85862a5",
+  "source": "Blender Studio Human Base Meshes v1.4.1 body topology, reshaped, dressed and painted by tools/pipeline/build_chars.py",
+  "licence": "CC0 1.0 (base); project-owned (the rest)"
+ },
+ "chars/ning_fb.png": {
+  "size": 12921,
+  "sha256": "00bc329655eaeba381b5d38d4006ecdf1375a73da1d6888c44bce051e796ebd5",
+  "source": "Blender Studio Human Base Meshes v1.4.1 body topology, reshaped, dressed and painted by tools/pipeline/build_chars.py",
+  "licence": "CC0 1.0 (base); project-owned (the rest)"
+ },
+ "chars/ning_fb.skm": {
+  "size": 114218,
+  "sha256": "2efa98218f0d9d51d03fffcfb3a8fc050efbaa8c7c790edca0536ef0484ddf33",
+  "source": "Blender Studio Human Base Meshes v1.4.1 body topology, reshaped, dressed and painted by tools/pipeline/build_chars.py",
+  "licence": "CC0 1.0 (base); project-owned (the rest)"
+ },
+ "chars/ning_fb_away.png": {
+  "size": 13634,
+  "sha256": "aeafa09913315e99978005d0f270fe880413e5581cee757bc827a0fd8296d99d",
+  "source": "Blender Studio Human Base Meshes v1.4.1 body topology, reshaped, dressed and painted by tools/pipeline/build_chars.py",
+  "licence": "CC0 1.0 (base); project-owned (the rest)"
+ },
+ "chars/ning_fb_home.png": {
+  "size": 15135,
+  "sha256": "f48277a0639dfa4200baf6ecfed415cb769e8ed72f7cc5f64f667d10cd27d1ec",
+  "source": "Blender Studio Human Base Meshes v1.4.1 body topology, reshaped, dressed and painted by tools/pipeline/build_chars.py",
+  "licence": "CC0 1.0 (base); project-owned (the rest)"
+ },
+ "chars/ning_home.png": {
+  "size": 17075,
+  "sha256": "59d23097d086c9d7031f135fcd8625bc120ec47aee7774af4898cbed4f5a5ee2",
+  "source": "Blender Studio Human Base Meshes v1.4.1 body topology, reshaped, dressed and painted by tools/pipeline/build_chars.py",
+  "licence": "CC0 1.0 (base); project-owned (the rest)"
+ },
+ "chars/nuno.png": {
+  "size": 23641,
+  "sha256": "482a728f617150a1f632ead9109f0d84d380c269e9f00d44f8ae6cecb3a0bdb4",
+  "source": "Blender Studio Human Base Meshes v1.4.1 body topology, reshaped, dressed and painted by tools/pipeline/build_chars.py",
+  "licence": "CC0 1.0 (base); project-owned (the rest)"
+ },
+ "chars/nuno.skm": {
+  "size": 147888,
+  "sha256": "b06cf4e1f5da2a3de765837ef10c0e059f048c8be559cd2a3742f2baf5aebecc",
+  "source": "Blender Studio Human Base Meshes v1.4.1 body topology, reshaped, dressed and painted by tools/pipeline/build_chars.py",
+  "licence": "CC0 1.0 (base); project-owned (the rest)"
+ },
+ "chars/nuno_away.png": {
+  "size": 21656,
+  "sha256": "6b644ff8c6a1cc859b031f05d4b5e3ee78efeeb4bf9dab01f7d5f0ba259b5cfd",
+  "source": "Blender Studio Human Base Meshes v1.4.1 body topology, reshaped, dressed and painted by tools/pipeline/build_chars.py",
+  "licence": "CC0 1.0 (base); project-owned (the rest)"
+ },
+ "chars/nuno_face.png": {
+  "size": 111863,
+  "sha256": "7787ee7fbd29b5f24444424e1f99b4e64c5f6d7628054ca8f8ad75a54378c77d",
+  "source": "Blender Studio Human Base Meshes v1.4.1 body topology, reshaped, dressed and painted by tools/pipeline/build_chars.py",
+  "licence": "CC0 1.0 (base); project-owned (the rest)"
+ },
+ "chars/nuno_fb.png": {
+  "size": 14523,
+  "sha256": "a95ae0448aebb7cc7cb0bbc9e81b02adeda967b852fb85096ec3b786f85cf955",
+  "source": "Blender Studio Human Base Meshes v1.4.1 body topology, reshaped, dressed and painted by tools/pipeline/build_chars.py",
+  "licence": "CC0 1.0 (base); project-owned (the rest)"
+ },
+ "chars/nuno_fb.skm": {
+  "size": 113947,
+  "sha256": "99a818490a9f25f1ad190842ab23fa28e2165386573fae863147d86bb8a765d1",
+  "source": "Blender Studio Human Base Meshes v1.4.1 body topology, reshaped, dressed and painted by tools/pipeline/build_chars.py",
+  "licence": "CC0 1.0 (base); project-owned (the rest)"
+ },
+ "chars/nuno_fb_away.png": {
+  "size": 13386,
+  "sha256": "f6b0d15f1cf75b88a9b86b797cd0a63e8ad45b2278846243515e72d0426e2082",
+  "source": "Blender Studio Human Base Meshes v1.4.1 body topology, reshaped, dressed and painted by tools/pipeline/build_chars.py",
+  "licence": "CC0 1.0 (base); project-owned (the rest)"
+ },
+ "chars/nuno_fb_home.png": {
+  "size": 14491,
+  "sha256": "98149a646af097b3a5cad3746f0fa6fa4be6a32aa8d1c5c84713a64e19a8c4ee",
+  "source": "Blender Studio Human Base Meshes v1.4.1 body topology, reshaped, dressed and painted by tools/pipeline/build_chars.py",
+  "licence": "CC0 1.0 (base); project-owned (the rest)"
+ },
+ "chars/nuno_home.png": {
+  "size": 21801,
+  "sha256": "1afb75a313b52cdd978842af9d6b9b513ea3369f8bc6e3642ce50f8d1a868a10",
   "source": "Blender Studio Human Base Meshes v1.4.1 body topology, reshaped, dressed and painted by tools/pipeline/build_chars.py",
   "licence": "CC0 1.0 (base); project-owned (the rest)"
  },
@@ -605,10 +821,124 @@
   "source": "Blender Studio Human Base Meshes v1.4.1 body topology, reshaped, dressed and painted by tools/pipeline/build_chars.py",
   "licence": "CC0 1.0 (base); project-owned (the rest)"
  },
+ "chars/sena.png": {
+  "size": 30348,
+  "sha256": "7695afba5ae3fab2a159b92af9894b252eff5ef45c3fa48034f2b14ae067018e",
+  "source": "Blender Studio Human Base Meshes v1.4.1 body topology, reshaped, dressed and painted by tools/pipeline/build_chars.py",
+  "licence": "CC0 1.0 (base); project-owned (the rest)"
+ },
+ "chars/sena.skm": {
+  "size": 155748,
+  "sha256": "808dc66ffb5e91d5cb3807a73b6c7021f46b73e64b74a026365f236bd88b4e01",
+  "source": "Blender Studio Human Base Meshes v1.4.1 body topology, reshaped, dressed and painted by tools/pipeline/build_chars.py",
+  "licence": "CC0 1.0 (base); project-owned (the rest)"
+ },
+ "chars/sena_away.png": {
+  "size": 28992,
+  "sha256": "f192e21bb7036ff8277ee45fedb2af048ff078da9648baac50be2150995d97de",
+  "source": "Blender Studio Human Base Meshes v1.4.1 body topology, reshaped, dressed and painted by tools/pipeline/build_chars.py",
+  "licence": "CC0 1.0 (base); project-owned (the rest)"
+ },
+ "chars/sena_face.png": {
+  "size": 91388,
+  "sha256": "ca2825448bb51f85633889b8e786424ff4b51fdbf2fe492eea2903e69f7c32ac",
+  "source": "Blender Studio Human Base Meshes v1.4.1 body topology, reshaped, dressed and painted by tools/pipeline/build_chars.py",
+  "licence": "CC0 1.0 (base); project-owned (the rest)"
+ },
+ "chars/sena_fb.png": {
+  "size": 22718,
+  "sha256": "a5a9966a7c322aaac71fddf16050f2250918931a12f1911498a8132ce4ad8028",
+  "source": "Blender Studio Human Base Meshes v1.4.1 body topology, reshaped, dressed and painted by tools/pipeline/build_chars.py",
+  "licence": "CC0 1.0 (base); project-owned (the rest)"
+ },
+ "chars/sena_fb.skm": {
+  "size": 113421,
+  "sha256": "09ea4b7bd421995a67939a799971cf961696f06a97b75bd43e227425bab2f4de",
+  "source": "Blender Studio Human Base Meshes v1.4.1 body topology, reshaped, dressed and painted by tools/pipeline/build_chars.py",
+  "licence": "CC0 1.0 (base); project-owned (the rest)"
+ },
+ "chars/sena_fb_away.png": {
+  "size": 15030,
+  "sha256": "fc44ee2ecddc9bf5d851e9b37df8683b6737b76e91688b3214155d65c235e34c",
+  "source": "Blender Studio Human Base Meshes v1.4.1 body topology, reshaped, dressed and painted by tools/pipeline/build_chars.py",
+  "licence": "CC0 1.0 (base); project-owned (the rest)"
+ },
+ "chars/sena_fb_home.png": {
+  "size": 16685,
+  "sha256": "9c0ed683e7155cbcd6a082a2780db77cb0f4596ed51009a956a991ff69e400e0",
+  "source": "Blender Studio Human Base Meshes v1.4.1 body topology, reshaped, dressed and painted by tools/pipeline/build_chars.py",
+  "licence": "CC0 1.0 (base); project-owned (the rest)"
+ },
+ "chars/sena_home.png": {
+  "size": 29997,
+  "sha256": "5f28905ca81878e96ab41e87f4041784076b0c8d01b22a2aad29e6e5440bf7c6",
+  "source": "Blender Studio Human Base Meshes v1.4.1 body topology, reshaped, dressed and painted by tools/pipeline/build_chars.py",
+  "licence": "CC0 1.0 (base); project-owned (the rest)"
+ },
+ "chars/teo.png": {
+  "size": 19547,
+  "sha256": "3e2010eee7f3338e65a21120367cc3e00b9f9a994858ed035ba1ac9c4c92baf9",
+  "source": "Blender Studio Human Base Meshes v1.4.1 body topology, reshaped, dressed and painted by tools/pipeline/build_chars.py",
+  "licence": "CC0 1.0 (base); project-owned (the rest)"
+ },
+ "chars/teo.skm": {
+  "size": 144069,
+  "sha256": "86382ae6e7d31bdc70181c705ab2076b9d9b134f42c288604481fde404ba174c",
+  "source": "Blender Studio Human Base Meshes v1.4.1 body topology, reshaped, dressed and painted by tools/pipeline/build_chars.py",
+  "licence": "CC0 1.0 (base); project-owned (the rest)"
+ },
+ "chars/teo_away.png": {
+  "size": 18900,
+  "sha256": "4248ef167f343ff8a8a0a30dc34997bb83a5889608e177666ed3ca9631a85ec7",
+  "source": "Blender Studio Human Base Meshes v1.4.1 body topology, reshaped, dressed and painted by tools/pipeline/build_chars.py",
+  "licence": "CC0 1.0 (base); project-owned (the rest)"
+ },
+ "chars/teo_face.png": {
+  "size": 72779,
+  "sha256": "d779139c566a605ec76d783762a44504f8cf669b429297772f27a0b7cdb84592",
+  "source": "Blender Studio Human Base Meshes v1.4.1 body topology, reshaped, dressed and painted by tools/pipeline/build_chars.py",
+  "licence": "CC0 1.0 (base); project-owned (the rest)"
+ },
+ "chars/teo_fb.png": {
+  "size": 14526,
+  "sha256": "ad479f05bf3497692212da258f9d777e99d7cc99f62d4c806f7295c6572ffe81",
+  "source": "Blender Studio Human Base Meshes v1.4.1 body topology, reshaped, dressed and painted by tools/pipeline/build_chars.py",
+  "licence": "CC0 1.0 (base); project-owned (the rest)"
+ },
+ "chars/teo_fb.skm": {
+  "size": 118120,
+  "sha256": "7e715436b74fab08dbf78262b4de51482505281964c99cbf777ae2a7be69816d",
+  "source": "Blender Studio Human Base Meshes v1.4.1 body topology, reshaped, dressed and painted by tools/pipeline/build_chars.py",
+  "licence": "CC0 1.0 (base); project-owned (the rest)"
+ },
+ "chars/teo_fb_away.png": {
+  "size": 14248,
+  "sha256": "4c79f0f2628aefde539b61fb282e73ef0f702e97813ca2ed5cb9a8821fc9d863",
+  "source": "Blender Studio Human Base Meshes v1.4.1 body topology, reshaped, dressed and painted by tools/pipeline/build_chars.py",
+  "licence": "CC0 1.0 (base); project-owned (the rest)"
+ },
+ "chars/teo_fb_home.png": {
+  "size": 15582,
+  "sha256": "e957675cdd36c0bdc608e54bbfeed5a602fde50ce395a46cfa359328e3786939",
+  "source": "Blender Studio Human Base Meshes v1.4.1 body topology, reshaped, dressed and painted by tools/pipeline/build_chars.py",
+  "licence": "CC0 1.0 (base); project-owned (the rest)"
+ },
+ "chars/teo_home.png": {
+  "size": 19950,
+  "sha256": "7adeb5d1dac54de335081994824dab88f328edeb6ffda90c4a7daad7c6ce91e5",
+  "source": "Blender Studio Human Base Meshes v1.4.1 body topology, reshaped, dressed and painted by tools/pipeline/build_chars.py",
+  "licence": "CC0 1.0 (base); project-owned (the rest)"
+ },
  "chars/wear.bin": {
   "size": 99055,
   "sha256": "a1bcee62defa92fddcd46118ea2a6fbcf29412b5c4ba43d242b459cdf2bf9f6b",
-  "source": "tools/pipeline/wear.py: bands made around the six bodies, places along arm and leg",
+  "source": "tools/pipeline/wear.py: bands made around the bodies, places along arm and leg",
+  "licence": "Project-owned, generated by tools/pipeline"
+ },
+ "chars/wear_six.bin": {
+  "size": 100540,
+  "sha256": "009735a9b58a728a3d054e2d06f3fddbce687aaf9b18d2c254ce4a488038411b",
+  "source": "tools/pipeline/wear.py: bands made around the bodies, places along arm and leg",
   "licence": "Project-owned, generated by tools/pipeline"
  },
  "env/bricks.jpg": {

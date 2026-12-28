@@ -15,6 +15,7 @@ func _stand_off() -> void:
 	cam.position = Vector3(0, y, z)
 ## who: {id} of the team. them: the other side: dark, without colour. turn: which way they look, 1 to the right.
 func show_team(who: Array, them: bool, foot: bool, turn: float) -> void:
+	if not LateOne.here(self, who, foot, show_team.bind(who, them, foot, turn)): return
 	sim = MatchSim.new(); sim.setup(who.map(Roster.by_id), [], 1, {"practice": true}); sim.owner = -1; sim.bstate = MatchSim.B.DEAD; yaw = 0.42 * turn; football = foot; var tall := 0.0
 	for i in who.size():
 		var m := CharModel.new().build(who[i], true, foot); holder.add_child(m); models.append(m); var an := Poser.new(m); an.carries = i == 0 and not them; an.big = FbPitch.R if foot else Court.R; anims.append(an);          # the first one of his side has the ball (CR-188)
