@@ -150,6 +150,8 @@ part gossipphone "$G" --headless --path game -s ../tests/gossip.gd -- phone
 part gossiptab "$G" --headless --path game -s ../tests/gossip.gd -- tab
 # fives.gd (CR-201) comes back here together with the hand slap: it is not switched on in the game yet (MatchSim.meets), and the test does not pass yet
 part fbheads "$G" --headless --path game -s ../tests/fb_heads.gd
+part fbcross "$G" --headless --path game -s ../tests/fb_cross.gd
+part fbopening "$G" --headless --path game -s ../tests/fb_opening.gd
 part faces "$G" --headless --path game -s ../tests/faces.gd
 for n in 1 2 3 4 5; do part depth$n "$G" --headless --path game -s ../tests/play_depth.gd -- $n; done
 part accsim "$G" --headless --path game -s ../tests/accept_sim.gd -- only=core004,core008,phys005,phys008,phys009,phys010,input004,anim007,anim008,pad,pause,tov,lastfoul

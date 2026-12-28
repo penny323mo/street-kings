@@ -116,7 +116,7 @@ func draw(dt: float) -> void:
 		party.step(self, dt); for i in chars.size(): chars[i].visible = party.seen(self, i)
 	if party == null: Animator.make_room(anims, puppets, bt); if moments.s != FbMoments.S.REEL: moments.tape.take(FbMoments.time(sim, a), bp, sim, chars, anims)
 	ball.step(bp, sim.ball.spin, sim.ball.vel, 0.0 if still else dt); ball_at = bp
-	mark_dt = dt; _mark(sim, bp); fx.step(bp, cam, dt); if party == null: fx.runners(sim, chars, dt); ults.mine = run.human; ults.step(sim, chars, anims, bp, 0.0 if still else dt, dt)
+	mark_dt = dt; _mark(sim, bp); fx.step(bp, cam, dt); if party == null: fx.runners(sim, chars, dt); ults.mine = run.human; ults.step(sim, chars, anims, bp, 0.0 if still else dt, dt, moments.s == FbMoments.S.CHEER)
 	else: ults.ghosts.step(dt)
 	_camera(sim, bp, dt); fx.wear(chars if party == null else [], cam, dt)
 	if moments.step(self, sim, dt / maxf(Engine.time_scale, 0.05)): _finish(); draw(0.001); return

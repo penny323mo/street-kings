@@ -40,6 +40,7 @@ func _go() -> void:
 	Kit.side = 54.0; SaveGame.path = "user://test_fb_reel.json"; SaveGame.data = SaveGame.DEFAULTS.duplicate(true); SaveGame.data.flags.tutorial = true; Versus.off = true
 	main = Main.new(); root.add_child(main); await frames(6)
 	var seeds := [5, 34]; for x in OS.get_cmdline_user_args(): if x.begins_with("seed="): seeds = [int(x.trim_prefix("seed="))]
+	var many := 0
 	for seed_: int in seeds:
 		drawn.clear(); main.start_match({"sport": "football", "kind": "quick", "home": ["lok", "mika", "rocco"], "away": ["imani", "chiu", "bao"], "level": 3, "pitch": "areia", "time": 60.0, "target": 3, "seed": seed_}); await frames(4)
 		var fb := main.fb; var run := fb.run; var v := fb.view; run.human = -1; run.running = false; v.set_process(false); fb.set_process(false); var k := 0
@@ -74,13 +75,14 @@ func _go() -> void:
 		v.set_process(true); fb.set_process(true); fb.over_t = 4.1; await frames(6); ok(main.screens.current == "fb_results", "R6 the result", main.screens.current); await press(Tx.s("clips.title")); ok(main.screens.current == "fb_clip" and int(main.screens.ctx.i) == 0, "R6 the reel opens", main.screens.current)
 		ok(plate() != null and plate().c.score == l[0].score and plate().c.team == int(l[0].team), "R4 the plate says who and how it stood")
 		if l.size() > 1: await press(Tx.s("clip.next")); ok(main.screens.current == "fb_clip" and int(main.screens.ctx.i) == 1, "R6 the next one", str(main.screens.ctx.get("i")))
-		await press(Tx.s("back")); ok(main.screens.current == "fb_results" and m.s == FbMoments.S.NONE, "R6 back to the result", main.screens.current)
+		many += int(l.size() > 1); await press(Tx.s("back" if l.size() > 1 else "clip.skip")); ok(main.screens.current == "fb_results" and m.s == FbMoments.S.NONE, "R6 back to the result", main.screens.current)
 		await press(Tx.s("clips.title")); main.screens.back(); await frames(); ok(main.screens.current == "fb_results" and m.s == FbMoments.S.NONE, "R6 back by key or pad", main.screens.current)
 		if seed_ == 5:
 			await press(Tx.s("clips.title")); m.play(v, m.best(run.sim)[-1], main.screens._reel.bind(main.screens.ctx.r, 3)); m.now = m.till; m.stay = 9.0; await frames(8); ok(main.screens.current == "fb_results", "R6 after the last one the result comes by itself", main.screens.current)
 			for i in 20: m.kept = {"line": m.line_t}; var c := FbTape.new(); m.tape = own; m._keep(); m.kept = {}
 			ok(m.reel.size() <= FbMoments.GOALS, "R7 twelve at most", str(m.reel.size())); m.reel.clear(); main.screens.go("fb_results", main.screens.ctx); await frames(); ok(find(Tx.s("clips.title")) == null, "R1 without a goal there is no button")
 		main.to_menu(); await frames()
+	if seeds.size() > 1: ok(many > 0, "R6 at least one match had more than one goal to show", str(many))
 	print("fb_reel: ball at most %.3f m, joints %.3f m from where they were drawn" % most + "; those who were drawn a picture late %.3f m" % late); print("fb_reel: %d checks, %d failed" % [n, bad]); quit(1 if bad else 0)
 func plate() -> ClipPlate:
 	for c in main.screens.box.get_children(): if c is ClipPlate: return c
