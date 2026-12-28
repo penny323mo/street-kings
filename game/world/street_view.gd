@@ -15,7 +15,9 @@ class Walker extends Animator:             # a man in the street does not follow
 	# And each of them stands in his own way: leg, that carries him, 1 left, -1 right, 0 both by turns; ahead and out, where the other foot stands (m to the front, rad turned out); hands, what the left and the right one do: 0 hang, 1 on the hip.
 	# How far his hips go over that leg and how often he changes legs comes from what the matches know of him (Style): who sways when he walks leans further, who breathes slowly takes his time.
 	const HABIT := {"lok": {"leg": -1, "ahead": 0.13, "out": 0.42, "hands": [0, 0]}, "mika": {"leg": 1, "ahead": 0.07, "out": 0.34, "hands": [1, 0]}, "rocco": {"leg": 0, "ahead": 0.0, "out": 0.30, "hands": [1, 1]},
-		"imani": {"leg": -1, "ahead": 0.03, "out": 0.50, "hands": [0, 1]}, "chiu": {"leg": 1, "ahead": -0.07, "out": 0.60, "hands": [0, 0]}, "bao": {"leg": 0, "ahead": 0.0, "out": 0.46, "hands": [0, 0]}}
+		"imani": {"leg": -1, "ahead": 0.03, "out": 0.50, "hands": [0, 1]}, "chiu": {"leg": 1, "ahead": -0.07, "out": 0.60, "hands": [0, 0]}, "bao": {"leg": 0, "ahead": 0.0, "out": 0.46, "hands": [0, 0]},
+		"ning": {"leg": 1, "ahead": 0.11, "out": 0.16, "hands": [0, 0]}, "nuno": {"leg": -1, "ahead": 0.17, "out": 0.56, "hands": [0, 0], "stays": true}, "hoi": {"leg": 1, "ahead": 0.04, "out": 0.26, "hands": [0, 1]},
+		"teo": {"leg": 0, "ahead": 0.0, "out": 0.38, "hands": [1, 0]}, "sena": {"leg": -1, "ahead": 0.10, "out": 0.48, "hands": [1, 0]}, "lou": {"leg": 1, "ahead": -0.11, "out": 0.30, "hands": [0, 0], "stays": true}}          # Lou rests one leg behind him like the bird he is named after
 	const HIP := Vector3(0.205, 0.085, 0.0)          # m from the middle of the pelvis, for a man of 1.85 m: where the wrist lies
 	const ELBOW := Vector3(0.95, 0.0, -0.45)          # the way that elbow points: out and a little behind him
 	var rests := 0.0                       # s he has been standing
@@ -75,7 +77,8 @@ class Walker extends Animator:             # a man in the street does not follow
 			pole[k] = ELBOW; _ik(a, gp[0] + g[0] * (HIP * Vector3(side * wide(), 1.0, 1.0) * hs), e, Vector3.UP); arm_was[k] = [elbow[k], elbow_u[k], elbow_v[k]]
 			var f := (g[0] * Vector3(-side * 0.35, -0.45, 0.80)).normalized(); var n := g[0] * Vector3(-side, -0.15, 0.0); n = (n - f * n.dot(f)).normalized(); var x := f * side; var y := -n
 			g[a + 2] = g[a + 2].slerp(Basis(x, y, x.cross(y)).orthonormalized().get_rotation_quaternion(), e); curl[k] = lerpf(curl[k], 0.75, e)
-	func wide() -> float: return 1.18 if p_look == "rocco" else 1.0          # he is that much broader there
+	func wide() -> float: return WIDE.get(p_look, 1.0)
+	const WIDE := {"rocco": 1.18, "teo": 1.28}          # they are that much broader there
 const WALK := {"far": 4.5, "up": 0.20, "fov": 50.0, "head": 1.42, "side": 0.34}
 const RUN := 6.0                          # degrees the picture opens when he runs; it takes its time, both ways
 const BALL := {"far": 7.4, "up": 0.36, "fov": 46.0, "head": 1.30, "side": 0.0}

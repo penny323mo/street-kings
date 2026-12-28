@@ -305,7 +305,7 @@ func _fill(it: Intent) -> void:
 	if going and m.owner < 0 and it.move.length() < 0.2: var to := Court.flat(m.ball.pos + m.ball.vel * 0.2) - p.pos; it.move = to.normalized() * clampf(to.length() * 1.6, 0.25, 0.8)          # he asked for it, so he goes and gets it
 func _court() -> void:
 	var m := run.sim; var p := me(); run.tick(); input.has_ball = m.owner == 0; var hand := float(m.db.get("hand", 1)); input.side_hint = hand * (1.0 if p.right().x >= 0.0 else -1.0); input.ball_dir = p.right() * hand
-	touch.mode = Main.role(m); touch.energy = p.energy / Ult.FULL; touch.ult_left = p.ult / float(Ult.TICKS[Ult.kind(p)]); touch.finish = "shot"
+	touch.mode = Main.role(m); touch.energy = p.energy / Ult.FULL; touch.ult_left = p.ult / float(Ult.TICKS[Ult.kind(p)]); touch.ult_side = Ult.side(p); touch.finish = "shot"
 	if m.owner == 0: touch.finish = ("clutch" if p.air and not p.info.has("ct") else "dunk" if p.act == PlayerSim.Act.DUNK else "layup") if p.act in [PlayerSim.Act.LAYUP, PlayerSim.Act.DUNK] else "shot" if p.act == PlayerSim.Act.SHOT and not p.info.get("wait", false) else Moves.finish_kind(m, p, 0.12)
 	if m.owner == 0: going = false; away_t = 0
 	else: away_t += 1

@@ -27,7 +27,7 @@ func _go() -> void:
 				for many: int in [6, 2]: await _after(foot, many, "%s %s %s, %d of them" % [shape[0], lang, "football" if foot else "basketball", many])
 	print("tall: %d checks, %d failed" % [done, fails]); quit(1 if fails else 0)
 func _after(foot: bool, many: int, at: String) -> void:
-	var all := Roster.LIST.map(func(q: Dictionary) -> String: return q.id); var ids: Array = all if many == 6 else [all[0], all[5]]; var h := many / 2
+	var all := Roster.LIST.slice(0, 6).map(func(q: Dictionary) -> String: return q.id); var ids: Array = all if many == 6 else [all[0], all[5]]; var h := many / 2
 	var st := ids.map(func(_q: String) -> Dictionary: return {"pts": 21, "fgm": 10, "fga": 19, "tpm": 1, "tpa": 3, "reb": 12, "ast": 4, "stl": 1, "blk": 1, "tov": 1, "goals": 2, "assists": 1, "shots": 15, "on_target": 13, "passes": 32, "completed": 29, "tackles": 2, "dribbles": 3})
 	var cfg := {"kind": "football", "sport": "football", "home": ids.slice(0, h), "away": ids.slice(h), "level": 1, "pitch": "areia"} if foot else {"kind": "quick", "home": ids.slice(0, h), "away": ids.slice(h), "level": 1, "court": "macau"}
 	var lines := range(4).map(func(i: int) -> Array: return [Tx.s("line.chem"), Roster.title(all[i])]) + [[Tx.s("line.near"), Career.challenge_title(Career.CHALLENGES[3]), 1]]

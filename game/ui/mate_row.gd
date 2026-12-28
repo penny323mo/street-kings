@@ -7,6 +7,8 @@ var most := 2
 var named := false                          # room for names and a line above
 var cur := 0                                # keys and pads: the face they are at
 var cb: Callable
+var more: Callable                          # too many to stand in one row (CR-226): the places in the team are shown instead, and a press goes to the page with all of them
+const ROW := 7
 var at := Vector2.INF
 const HEAD := 28.0
 static func of(ids_: Array, taken_: Array, most_: int, named_: bool, cb_: Callable) -> MateRow:
@@ -23,15 +25,25 @@ func _gui_input(e: InputEvent) -> void:
 func top() -> float: return HEAD if named else 0.0
 func step() -> float: return size.x / ids.size()
 func _go() -> void:
+	if ids.size() > ROW: more.call(); return
 	if at != Vector2.INF: cur = clampi(int(at.x / step()), 0, ids.size() - 1); at = Vector2.INF
 	take(ids[cur])
 func take(id: String) -> void:
 	if id in taken: taken.erase(id)
 	else: taken.append(id); if taken.size() > most: taken.pop_front()
 	label = said(); accessibility_name = Tx.s("setup.mates") + " " + label; queue_redraw(); cb.call(taken.duplicate())
+func _places(h: float, hot: bool) -> void:
+	var arrow := 40.0; var w := (size.x - arrow) / most
+	for i in most:
+		var r := Rect2(i * w, top(), w - 6.0, h); var id: String = taken[i] if i < taken.size() else ""; Kit.panel(self, Rect2(r.position + Vector2(4, 4), r.size), Color(0, 0, 0, 0.28)); Kit.panel(self, r, Kit.TEAL if id != "" else Color(Kit.INK, 0.94)); var pw := minf(h * 0.95, r.size.x * 0.42) if id != "" else 0.0
+		if id != "" and not portrait(self, Rect2(r.position, Vector2(pw, h)), id, false): seen = false
+		Kit.text(self, Roster.title(id) if id != "" else Tx.s("setup.auto"), Vector2(r.position.x + pw + (r.size.x - pw) * 0.5 + (h * 0.05 if id != "" else 0.0), r.get_center().y), 21, Kit.MIST if id != "" else Kit.GREY, null, 1, 0, Kit.INK, r.size.x - pw - h * 0.4)
+	Kit.text(self, "▶", Vector2(size.x - arrow * 0.5, top() + h * 0.5), 22, Kit.GOLD, null, 1)
+	if hot: Kit.frame(self, Rect2(0, top(), size.x, h), Kit.ORANGE, 3.0)
 func _draw() -> void:
 	seen = true; var h := size.y - top(); var w := step() - 6.0; var hot := has_focus()
 	if named: var tw := Kit.text(self, Tx.s("setup.mates"), Vector2(4, 12), 20, Kit.MIST, Kit.body, 0); Kit.text(self, label, Vector2(tw + 18.0, 12), 19, Kit.GOLD, null, 0, 0, Kit.INK, size.x - tw - 24.0)
+	if ids.size() > ROW: _places(h, hot); return
 	for i in ids.size():
 		var on_: bool = ids[i] in taken; var r := Rect2(i * step(), top(), w, h); var pw := w - h * 0.22; var names := named and step() >= 84.0          # a narrow face has no room for a name; the line above says who is taken
 		Kit.panel(self, Rect2(r.position + Vector2(4, 4), r.size), Color(0, 0, 0, 0.28)); Kit.panel(self, r, Kit.TEAL if on_ else Color(Kit.INK, 0.94))

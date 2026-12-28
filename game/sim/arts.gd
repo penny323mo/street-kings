@@ -9,7 +9,9 @@ const ALL := {"corner": "shoot", "catch": "shoot", "glass": "shoot", "space": "s
 const DEFENCE := ["pick", "lane", "wall", "chase", "roof", "box"]
 ## Five for everybody; the first three are there from the first match.
 const OF := {"lok": ["first", "needle", "pick", "teardrop", "kick"], "mika": ["corner", "catch", "space", "pick", "teardrop"], "rocco": ["power", "wall", "lane", "bully", "pick"],
-	"imani": ["poster", "first", "chase", "box", "catch"], "chiu": ["glass", "needle", "box", "wall", "kick"], "bao": ["roof", "box", "bully", "poster", "power"]}
+	"imani": ["poster", "first", "chase", "box", "catch"], "chiu": ["glass", "needle", "box", "wall", "kick"], "bao": ["roof", "box", "bully", "poster", "power"],
+	"ning": ["wall", "pick", "first", "corner", "lane"], "nuno": ["space", "glass", "catch", "teardrop", "needle"], "hoi": ["lane", "chase", "corner", "catch", "pick"],
+	"teo": ["box", "wall", "power", "roof", "bully"], "sena": ["chase", "first", "kick", "poster", "space"], "lou": ["roof", "teardrop", "glass", "box", "chase"]}
 const SLOTS := 3
 const REST := [840, 720, 600]                # ticks until it can be used again, by stars
 const PAY := 5.0                             # energy for the signature move
@@ -180,6 +182,7 @@ static func arm(o: PlayerSim) -> float: return {"chase": 2.8, "roof": 1.35}.get(
 ## The body of somebody he goes through: aside and a step late.
 static func shove(m: MatchSim, p: PlayerSim, much: float) -> void:
 	var o := Finish._wall(m, p); if o == null or o.air or o.pos.distance_to(p.pos) > 1.9: return
+	if o.pos.distance_to(p.pos) < 1.0 and Guard.charged(m, p, o): Guard.charge(m, p, o); return
 	var k := clampf((p.data.strength - o.data.strength + 55) / 80.0, 0.15, 1.0) * much; o.vel += (o.pos - p.pos).normalized() * 2.6 * k; o.slow = maxi(o.slow, int(16.0 * k)); o.balance = maxf(0.0, o.balance - 0.35 * k); m.emit("SHOVE", p.id, {"on": o.id, "k": k})
 ## He gets in front of the men beside him before he goes up for the ball.
 static func hold_off(m: MatchSim, p: PlayerSim) -> void:

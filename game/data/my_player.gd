@@ -20,7 +20,7 @@ const NAME_N := 12                         # names in text.gd: name.0 to name.11
 static var NAMES: Array:
 	get: return Tx.row("name.", range(NAME_N))
 const KITS := [["plain", -1.0, 1.0, 1.0], ["sea", 0.58, 1.0, 1.0], ["forest", 0.36, 0.9, 0.9], ["violet", 0.76, 1.0, 1.0], ["cherry", 0.95, 1.0, 1.0], ["lemon", 0.13, 1.0, 1.1], ["mono", -1.0, 0.0, 0.95]]      # id, hue, saturation, value
-const HUE := {"lok": 0.49, "mika": 0.64, "rocco": 0.01, "imani": 0.06, "chiu": 0.59, "bao": 0.70}        # main hue of each printed kit
+const HUE := {"lok": 0.49, "mika": 0.64, "rocco": 0.01, "imani": 0.06, "chiu": 0.59, "bao": 0.70, "ning": 0.41, "nuno": 0.94, "hoi": 0.55, "teo": 0.20, "sena": 0.91, "lou": 0.11}        # main hue of each printed kit
 const DEFAULT := {"made": false, "body": "lok", "style": 0, "traits": [], "kit": 1, "name": 0}
 
 static func saved() -> Dictionary:                       # always a legal character, whatever the save file says

@@ -44,20 +44,23 @@ func _go() -> void:
 	await tap(opt.call(Tx.s("setup.target_n", [RuleSet.TARGETS[0]])), 0.05); ok(int(L.target) == RuleSet.TARGETS[0] and main.screens.current == "setup", "and the score", str(L.target))
 	# team-mates by their faces (CR-108)
 	var mr := func() -> MateRow: var l_ := main.screens.box.get_children().filter(func(n: Node) -> bool: return n is MateRow and not n.is_queued_for_deletion()); return l_[0] if l_ else null
-	L.me = "lok"; L.mode = 3; L.mates = []; main.screens.go("setup"); await frames(4); var t_: MateRow = mr.call(); ok(t_ != null and t_.ids.size() == 5 and not "lok" in t_.ids and t_.label == Tx.s("setup.auto"), "five who can play along, nobody chosen: automatic")
-	for i in [0, 3, 4]: await tap(t_, (i + 0.5) / 5.0)
-	ok(L.mates == [t_.ids[3], t_.ids[4]], "three presses for two places: who was taken first goes", str(L.mates)); var u := main.screens.lineup(); ok(u.home == ["lok"] + L.mates and u.away.size() == 3, "they play", str(u))
-	await tap(t_, 3.5 / 5.0); ok(L.mates == [t_.ids[4]], "pressed again he is let go"); var fair := true
-	for i in 30: u = main.screens.lineup(); fair = fair and u.home.size() == 3 and u.home[1] == t_.ids[4] and u.away.size() == 3 and six_of(u) == 6
+	# eleven are too many for a thumb in one row: the places in the team are shown, and a press opens a page with all of them (CR-226)
+	L.me = "lok"; L.mode = 3; L.mates = []; main.screens.go("setup"); await frames(4); var t_: MateRow = mr.call(); ok(t_ != null and t_.ids.size() == Roster.LIST.size() - 1 and not "lok" in t_.ids and t_.label == Tx.s("setup.auto"), "all the others can play along, nobody chosen: automatic")
+	await tap(t_, 0.5); ok(main.screens.current == "mates", "a press opens the page", main.screens.current); var on_page := func() -> Array: return main.screens.box.get_children().filter(func(n: Node) -> bool: return n is SlantButton and n.face != "" and not n.is_queued_for_deletion())
+	var all_: Array = on_page.call().map(func(b: SlantButton) -> String: return b.face); ok(all_.size() == Roster.LIST.size() - 1 and not "lok" in all_, "everybody but himself is there", str(all_))
+	for i in [0, 3, 4]: var id_: String = all_[i]; on_page.call().filter(func(b: SlantButton) -> bool: return b.face == id_)[0].pressed.emit(); await frames(3)
+	ok(L.mates == [all_[3], all_[4]], "three presses for two places: who was taken first goes", str(L.mates)); var u := main.screens.lineup(); ok(u.home == ["lok"] + L.mates and u.away.size() == 3, "they play", str(u))
+	on_page.call().filter(func(b: SlantButton) -> bool: return b.face == all_[3])[0].pressed.emit(); await frames(3); ok(L.mates == [all_[4]], "pressed again he is let go"); var fair := true
+	for i in 30: u = main.screens.lineup(); fair = fair and u.home.size() == 3 and u.home[1] == all_[4] and u.away.size() == 3 and six_of(u) == 6
 	ok(fair, "one is chosen, the other place is filled, nobody plays twice", str(u))
 	SaveGame.data.mine = {"made": true, "body": "bao", "style": 1, "traits": ["glue", "eyes", "lock", "deep"], "kit": 6, "name": 1}; L.me = "me"
 	for n_: int in [1, 2, 3]:
 		L.mode = n_; main.screens.go("setup"); await frames(4); t_ = mr.call(); ok((t_ == null) == (n_ == 1) and (t_ == null or t_.most == n_ - 1 and not "bao" in t_.ids), "with a player of one's own, %d against %d" % [n_, n_])
 		for w: Array in [[], ["mika"], ["mika", "rocco"], ["bao", "mika"]]: L.mates = w; u = main.screens.lineup(); ok(u.home.size() == n_ and u.away.size() == n_ and u.home[0] == "me" and six_of(u) == 2 * n_ and (w.is_empty() or not "bao" in u.home + u.away), "%d against %d with %s" % [n_, n_, w], str(u))
 	# and in football, kept apart from basketball
-	main.screens.go("fb_setup"); await frames(4); t_ = mr.call(); ok(t_ != null and t_.ids.size() == 5 and not "bao" in t_.ids and FbCareer.d().mates == [], "the football page has them too, nobody chosen yet"); L.mates = ["mika"]
-	await tap(t_, 1.5 / 5.0); ok(FbCareer.d().mates == [t_.ids[1]] and L.mates == ["mika"], "football keeps its own choice", "%s %s" % [FbCareer.d().mates, L.mates]); fair = true
-	for i in 30: u = main.screens.crew(); fair = fair and u.home.size() == 3 and u.home.slice(0, 2) == ["me", t_.ids[1]] and u.away.size() == 3 and six_of(u) == 6 and not "bao" in u.home + u.away
+	main.screens.go("fb_setup"); await frames(4); t_ = mr.call(); ok(t_ != null and t_.ids.size() == Roster.LIST.size() - 1 and not "bao" in t_.ids and FbCareer.d().mates == [], "the football page has them too, nobody chosen yet"); L.mates = ["mika"]
+	var pal: String = t_.ids[1]; await tap(t_, 0.5); on_page.call().filter(func(b: SlantButton) -> bool: return b.face == pal)[0].pressed.emit(); await frames(3); ok(FbCareer.d().mates == [pal] and L.mates == ["mika"], "football keeps its own choice", "%s %s" % [FbCareer.d().mates, L.mates]); fair = true
+	for i in 30: u = main.screens.crew(); fair = fair and u.home.size() == 3 and u.home.slice(0, 2) == ["me", pal] and u.away.size() == 3 and six_of(u) == 6 and not "bao" in u.home + u.away
 	ok(fair, "one is chosen, the third is anybody, nobody plays twice", str(u)); var old := FbCareer.d().duplicate(true); old.erase("mates"); ok(FbCareer.mend(old, ["lok"]).mates == [], "an older save has nobody chosen")
 	old.mates = ["zzz", 4, "mika", "mika", "bao", "lok"]; ok(FbCareer.mend(old, ["lok"]).mates == ["mika", "bao"], "a damaged choice is repaired", str(FbCareer.mend(old, ["lok"]).mates)); FbCareer.d().mates = []
 	SaveGame.data.mine = SaveGame.DEFAULTS.mine.duplicate(true); L.me = "lok"; L.mode = 3; L.mates = []

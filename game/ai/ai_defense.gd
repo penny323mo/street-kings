@@ -11,6 +11,17 @@ static func run(ai: AIDirector, m: MatchSim, q: AIDirector.Mind, p: PlayerSim, i
 	_assign(ai, m, q, p, h)
 	if q.man == h.id: _on_ball(ai, m, q, p, h, it)
 	else: _off_ball(ai, m, q, p, h, it)
+	if p.energy >= Ult.FULL and Ult.side(p) != "off" and not p.busy() and _ult(m, q, p, h): it.ult = not p.prev_ult
+
+## Is this the moment for a signature move of the defence?
+static func _ult(m: MatchSim, q: AIDirector.Mind, p: PlayerSim, h: PlayerSim) -> bool:
+	if not m.cleared or not Ult.ready(m, p) or m.shot_clock < 3.0: return false
+	match Ult.kind(p):
+		"shadow": return q.man == h.id and p.pos.distance_to(h.pos) < 2.6
+		"net": return m.n > 1 and h.pos.length() > 3.5 or q.man == h.id and h.pos.length() < 5.0
+		"gate": return h.pos.length() < 6.0 and p.pos.length() < h.pos.length()
+		"glide": return q.man == h.id and h.pos.length() < 7.5
+	return false
 
 static func _man_of(ai: AIDirector, m: MatchSim, id: int) -> PlayerSim:
 	for q in ai.minds: if q.man == id and m.players[q.id].team != m.players[id].team: return m.players[q.id]
@@ -120,7 +131,7 @@ static func _on_ball(ai: AIDirector, m: MatchSim, q: AIDirector.Mind, p: PlayerS
 			if ready and ai.rng.randf() < clampf(-0.06 + p.data.block * 0.0060 + 0.30 * float(p.data.ai.get("wall", 0.0)), 0.08, 0.75 if p.data.ai.has("wall") else 0.55) * (0.5 if near > 1.3 else 1.0) + (0.55 * float(q.L.help) if act == Act.SHOT and near > 1.1 else 0.0): it.shoot = true          # too far to touch it: he flies at him with a hand up
 			if ready: q.plan["jumped"] = m.possession
 	elif m.tick % 6 == p.id and near < 1.25 and p.act == Act.NONE:
-		var chance: float = 0.012 + 0.018 * (p.data.steal - 50) / 40.0 + 0.012 * p.data.ai.gamble
+		var chance: float = 0.018 + 0.028 * (p.data.steal - 50) / 40.0 + 0.014 * p.data.ai.gamble
 		if m.bstate == B.DRIBBLE and m.db.air: chance *= 2.4
 		if m.foul_limit > 0 and m.fouls[p.team] >= m.foul_limit - 1: chance *= 0.4
 		if ai.rng.randf() < chance: it.pass_ball = true

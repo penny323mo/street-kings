@@ -74,5 +74,34 @@ func step(sim: MatchSim, chars: Array[CharModel], ball: Vector3, dt: float) -> v
 					for m in sim.mates(p):
 						var o := chars[m.id].global_position; var u := fposmod(t * 1.6 + m.id * 0.3, 1.0); var way := o - at; var q := at.lerp(o, u); fx.line(Vector3(q.x, 0.05, q.z), way.normalized() * minf(0.7, way.length() * 0.25), way * 0.6, 0.11, col, 0.5)
 						if fposmod(t, 0.45) < 0.05: fx.ring(Vector3(o.x, 0.04, o.z), col, 0.85)
+			"shadow":                                   # she runs in his steps: a dark line on the floor from her to the man with the ball, and it does not break
+				if tick and sim.owner >= 0 and sim.players[sim.owner].team != p.team:
+					var o := chars[sim.owner].global_position; var way := o - at; var u := fposmod(t * 2.2, 1.0)
+					if way.length() < 5.0: for i in 3: var q := at.lerp(o, fposmod(u + i / 3.0, 1.0)); fx.line(Vector3(q.x, 0.04, q.z), way.normalized() * 0.30, Vector3.ZERO, 0.10, col if i else Color.WHITE, 0.30)
+				if tick and p.vel.length() > 1.5: fx.burst(Vector3(at.x, 0.08, at.z), Color(0.10, 0.12, 0.32, 0.55), 2, 0.8, 0.15, 0.1, 0.40)
+			"still":                                    # the face of a clock on the floor whose hand has all but stopped, and dust that hangs in the air
+				if tick:
+					for i in 12: var a := TAU * i / 12.0; var d := Vector3(cos(a), 0, sin(a)); fx.line(Vector3(at.x, 0.04, at.z) + d * 1.30, d * (0.26 if i % 3 == 0 else 0.13), Vector3.ZERO, 0.07, col if i % 3 else Color.WHITE, 0.09)
+					var h := t * 0.5; fx.line(Vector3(at.x, 0.05, at.z) + Vector3(cos(h), 0, sin(h)) * 0.55, Vector3(cos(h), 0, sin(h)) * 0.55, Vector3.ZERO, 0.06, Color.WHITE, 0.09)
+					var b := randf() * TAU; fx.line(at + Vector3(cos(b) * 1.1, randf_range(0.4, 2.2), sin(b) * 1.1), Vector3(0, 0.05, 0), Vector3(0, 0.04, 0), 0.05, col, 0.9)
+			"net":                                      # the meshes of a net round her, as wide as she reaches for a pass
+				if tick:
+					for i in 8: var a := TAU * i / 8.0 + 0.2; var d := Vector3(cos(a), 0, sin(a)); fx.line(Vector3(at.x, 0.04, at.z) + d * 0.72, d * 0.33, Vector3.ZERO, 0.05, col, 0.09)
+					for r1: float in [0.55, 0.82, 1.08]:
+						for i in 8: var a := TAU * (i + 0.5) / 8.0 + 0.2; var d := Vector3(cos(a), 0, sin(a)); fx.line(Vector3(at.x, 0.04, at.z) + d * r1 * 0.93, Vector3(-d.z, 0, d.x) * r1 * 0.37, Vector3.ZERO, 0.045, col if r1 < 1.0 else Color.WHITE, 0.09)
+			"gate":                                     # five bars and a beam in front of him: nobody runs through
+				for i in 5: fx.still(at + f * 0.52 + r * (i - 2) * 0.30 + Vector3(0, 1.0, 0), Vector3(0, 0.95, 0), 0.075, Color(col, 0.75) if i % 2 else Color(1, 1, 1, 0.65), maxf(dt * 1.5, 0.02))
+				for y: float in [0.35, 1.65]: fx.still(at + f * 0.52 + Vector3(0, y, 0), r * 0.68, 0.085, Color(col, 0.85), maxf(dt * 1.5, 0.02))
+				if tick and p.vel.length() > 1.5: fx.burst(Vector3(at.x, 0.06, at.z) + f * 0.4, Color(0.95, 0.90, 0.45, 0.8), 2, 2.2, 0.05, 0.6, 0.35)
+			"comet":                                    # a tail behind everybody of his side who runs
+				if tick:
+					for q in sim.players:
+						if q.team != p.team or q.vel.length() < 2.0 or close == q.id: continue
+						var o := chars[q.id].global_position; var v := Vector3(q.vel.x, 0, q.vel.y).normalized(); var s := Vector3(-v.z, 0, v.x)
+						for i in 4 if q == p else 2: fx.line(o - v * 0.35 + s * randf_range(-0.22, 0.22) + Vector3(0, randf_range(0.3, 1.5), 0), -v * randf_range(0.35, 0.75), -v * 0.8, 0.060, col if i % 2 else Color.WHITE, 0.34)
+			"glide":                                    # feathers come off him and sink; each long step leaves a ring as on water
+				if tick:
+					var b := randf() * TAU; fx.line(at + Vector3(cos(b) * 0.35, randf_range(1.0, 2.0), sin(b) * 0.35), Vector3(cos(b + 1.2) * 0.16, 0.05, sin(b + 1.2) * 0.16), Vector3(cos(b) * 0.5, -0.7, sin(b) * 0.5), 0.085, col if randf() < 0.6 else Color.WHITE, 0.95)
+					if p.vel.length() > 2.0 and fposmod(t, 0.28) < 0.05: fx.ring(Vector3(at.x, 0.03, at.z), col, 0.85)
 			"quake":
 				if tick and p.vel.length() > 1.5 and not p.air: fx.line(Vector3(at.x + randf_range(-0.4, 0.4), 0.03, at.z + randf_range(-0.4, 0.4)), Vector3(randf_range(-1, 1), 0, randf_range(-1, 1)).normalized() * 0.45, Vector3.ZERO, 0.07, col, 1.1); fx.burst(Vector3(at.x, 0.05, at.z), Color(0.62, 0.52, 0.42, 0.8), 2, 1.8, 0.09, 1.2, 0.5)

@@ -279,6 +279,11 @@ func foul(by: PlayerSim, on: PlayerSim, _shooting := false) -> void:
 		call_point()
 	dead("FOUL")
 
+## The attack ran a man over (CR-224): it counts as a team foul and the ball goes over. No bonus for it, as in the book.
+func charge(by: PlayerSim, on: PlayerSim) -> void:
+	fouls[by.team] += 1; stats[by.id].tov += 1; Hype.lost(self, by.team); shot = {}
+	emit("CHARGE", by.id, {"on": on.id, "count": fouls[by.team]}); next_offense = on.team; dead("CHARGE")
+
 ## Play has stopped: the nearest man goes for the ball, takes it out of the air or off the floor and throws it out to whoever starts the next attack. It never flies there by itself (CR-038).
 var picker := -1
 var tossed := false
@@ -294,7 +299,7 @@ func _fetch() -> void:
 			if p == h and at.distance_to(check_spot(h)) > OWN_FETCH or p.air or p.busy(): continue          # what rolls away behind the man who starts he fetches himself (CR-203)
 			var d := p.pos.distance_to(at) + at.distance_to(check_spot(p)) * 0.8 + (2.0 if matchup(p) == h else 0.0) + (0.0 if p == h else 1.5) - (1.5 if p.id == picker else 0.0) + (0.8 if friends.size() == 2 and p.id in friends else 0.0)          # near the ball, and with little to walk afterwards (before CR-203 that counted too little: one ran after it for ten metres and everybody waited); not the man who has to guard the start; and a throw takes time as well
 			if d < best: best = d; who = p.id
-		if who >= 0: picker = who
+		if who >= 0: picker = who if _in_time(players[who], at) else -1          # it flew into the far corner and nobody would be back in time: somebody at the fence throws it in
 	if picker < 0: return
 	if owner < 0 and not _at_it(players[picker]):          # it comes by somebody else: he takes it, he does not watch it roll away (CR-203)
 		var h := handler(next_offense if phase == Phase.DEAD else offense)
@@ -307,6 +312,10 @@ func _fetch() -> void:
 	elif _at_it(q):
 		owner = picker; last_touch = picker; bstate = B.DEAD; hold_blend = 6; ball.netted = false
 
+## There, throw it, and back near his own place before the check has lasted too long?
+func _in_time(p: PlayerSim, at: Vector2) -> bool:
+	var t := phase_t + (0 if phase == Phase.DEAD else DEAD_TICKS); var run := p.pos.distance_to(at) + maxf(at.distance_to(check_spot(p)) - 2.3, 0.0) * float(p != handler(next_offense if phase == Phase.DEAD else offense))
+	return players.size() < 3 or t + 45.0 + run / (p.vmax * 0.85) * 60.0 < DEAD_TICKS + CHECK_MAX - 10.0
 func _at_it(q: PlayerSim) -> bool: return not q.busy() and not q.air and q.pos.distance_to(Court.flat(ball.pos)) < 0.75 + ball.vel.length() * 0.03 and ball.pos.y > 0.15 and ball.pos.y < q.data.height + 0.25
 ## May he throw it out now? He looks at the man, the man looks his way, and nobody stands in the line (CR-046).
 func _facing(q: PlayerSim, h: PlayerSim) -> bool:
@@ -420,7 +429,7 @@ func _dead() -> void:
 		if p.id == picker and phase == Phase.DEAD and not tossed: _fetch_walk(p); continue
 		if friends.size() == 2 and p.id in friends: _to_friend(p); continue
 		var want := Vector2.ZERO
-		if phase == Phase.DEAD and phase_t > 6: want = _walk_to(p, check_spot(p), p.vmax)
+		if phase == Phase.DEAD and (phase_t > 6 or phase_t > 1 and p == handler(next_offense)): want = _walk_to(p, check_spot(p), p.vmax)
 		_await(p, handler(next_offense), want, Court.yaw(want) if want.length() > 0.5 else p.face, 8.0)
 	_separate()
 	if owner < 0 and not tossed: _loose_physics()
@@ -446,7 +455,7 @@ func _walk_to(p: PlayerSim, to: Vector2, speed: float) -> Vector2:
 	for o in players:                      # round whoever stands in the way, not into him
 		var r := o.pos - p.pos; var along := r.dot(u); var side := u.x * r.y - u.y * r.x
 		if o != p and along > 0.0 and along < minf(1.6, l) and absf(side) < 0.8: u = (u + Vector2(u.y, -u.x) * (1.0 if side >= 0.0 else -1.0) * 0.9 * (1.0 - along / 2.2)).normalized(); break
-	return u * minf(speed, l * 3.5)
+	return u * minf(speed, l * (4.4 if p == handler(next_offense if phase == Phase.DEAD else offense) else 3.5))          # the man everybody waits for brakes late
 
 func _begin_check() -> void:
 	phase = Phase.CHECK; phase_t = 0
@@ -502,8 +511,8 @@ func _separate() -> void:
 				if l >= need: continue
 				if a.act == PlayerSim.Act.DUNK and a.y > 0.25 and (Ult.on(a, "sky") or Arts.doing(a, "poster")) or b.act == PlayerSim.Act.DUNK and b.y > 0.25 and (Ult.on(b, "sky") or Arts.doing(b, "poster")): continue          # over everybody
 				var nrm := d / l if l > 1e-4 else Vector2.RIGHT
-				var wa: float = a.mass * (0.6 + a.data.strength / 125.0) * (1.6 if a.screening or a.stance else 1.0)
-				var wb: float = b.mass * (0.6 + b.data.strength / 125.0) * (1.6 if b.screening or b.stance else 1.0)
+				var wa: float = a.mass * (0.6 + a.data.strength / 125.0) * (1.6 if a.screening or a.stance else 1.0) * (2.5 if Ult.on(a, "gate") else 1.0)
+				var wb: float = b.mass * (0.6 + b.data.strength / 125.0) * (1.6 if b.screening or b.stance else 1.0) * (2.5 if Ult.on(b, "gate") else 1.0)
 				# each gives way by weight, but nobody is shoved along faster than PUSH: what is left over stops the one who runs in
 				if not own.has(i): own[i] = a.vel.length()
 				if not own.has(j): own[j] = b.vel.length()
@@ -512,7 +521,7 @@ func _separate() -> void:
 				elif owner == b.id and a.team != b.team: pa += _power(b, a); wb *= 1.0 + _power(b, a) * 0.5
 				var ra := maxf(0.0, pa * Court.TICK + (a.pos - a.was).dot(nrm)); var rb := maxf(0.0, pb * Court.TICK - (b.pos - b.was).dot(nrm))
 				var ba := Ult.on(a, "bull") and a.team != b.team; var bb := Ult.on(b, "bull") and a.team != b.team
-				if ba != bb:                        # the charging bull keeps his line, whoever is in it goes flying
+				if ba != bb and not Ult.on(b if ba else a, "gate"):                        # the charging bull keeps his line, whoever is in it goes flying
 					var o := b if ba else a; var c := a if ba else b; var out := nrm if ba else -nrm
 					var side := c.vel.normalized().orthogonal(); side *= 1.0 if out.dot(side) >= 0.0 else -1.0          # thrown out of his way to the side, and faster than he comes: pushed ahead of him he would be run through (KI-41)
 					var fly := (out * 0.6 + side * 0.8).normalized() if c.vel.length() > 1.0 else out; var fast := maxf(2.4, c.vel.dot(fly) + 0.8)
@@ -530,6 +539,8 @@ func _separate() -> void:
 					if it == 0: shoved[a.id] = maxf(shoved.get(a.id, PUSH), pa); shoved[b.id] = maxf(shoved.get(b.id, PUSH), pb)
 					if it == 0 and rel > 2.0:
 						emit("BUMP", a.id, {"with": b.id, "v": rel})
+						if a.team != b.team: if owner == a.id: Guard.stop(self, a, b, rel)
+						if a.team != b.team: if owner == b.id: Guard.stop(self, b, a, rel)
 						a.balance = maxf(0.0, a.balance - rel * 0.05); b.balance = maxf(0.0, b.balance - rel * 0.05)
 						if a.screening and b.team != a.team: b.slow = maxi(b.slow, 10)
 						elif b.screening and a.team != b.team: a.slow = maxi(a.slow, 10)

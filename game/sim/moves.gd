@@ -24,7 +24,7 @@ static func control(m: MatchSim, p: PlayerSim) -> void:
 		if shoot_down or skill: return
 	var attacking: bool = p.team == m.offense and m.bstate in [B.HELD, B.DRIBBLE, B.PASS]
 	p.stance = it.guard and not has and not attacking and p.act == Act.NONE
-	p.hands_up = p.stance and _near_shooter(m, p)
+	p.hands_up = p.stance and _near_shooter(m, p) or not has and not attacking and Guard.reaches(m, p); Guard.stand(p)
 	p.screening = it.guard and attacking and not has and p.act == Act.NONE and p.vel.length() < 0.5
 	p.screen_set = p.screen_set + 1 if p.screening else 0
 	var r := {}
@@ -43,16 +43,23 @@ static func control(m: MatchSim, p: PlayerSim) -> void:
 		elif pass_down: r = {"k": "steal"}
 	if not r.is_empty():
 		r["left"] = BUFFER; if p.data.has("arts"): r["wish"] = Arts.wish(m, p, r.k)
-		if has and p.info.get("wait", false): m.emit("REPLACED", p.id, {"what": p.info.k}); p.finish(); _begin(m, p, r)      # one queued action, the last press wins
+		if _bouncing(m, p) and r.k != "skill": p.buffer = r; m.emit("BUFFERED", p.id, {"what": r.k})          # the move is coming, as soon as the ball has been down once: what is pressed now is for after it (CR-221)
+		elif has and p.info.get("wait", false): m.emit("REPLACED", p.id, {"what": p.info.k}); p.finish(); _begin(m, p, r)      # one queued action, the last press wins
 		elif not _open(p, r):
 			if not p.buffer.is_empty(): m.emit("REPLACED", p.id, {"what": p.buffer.k})
 			p.buffer = r; m.emit("BUFFERED", p.id, {"what": r.k})
 		else: _begin(m, p, r)
 	elif not p.buffer.is_empty():
+		if _bouncing(m, p) or p.act in [Act.SPIN, Act.BULL] and not move_done(p) and p.info.get("bounced", false): p.buffer.left = BUFFER
 		p.buffer.left -= 1
 		if _open(p, p.buffer): var b := p.buffer; p.buffer = {}; _begin(m, p, b)
 		elif p.buffer.left <= 0: m.emit("EXPIRED", p.id, {"what": p.buffer.k}); p.buffer = {}
 
+## A spin or a shoulder out of standing waits for the first bounce.
+static func _bouncing(m: MatchSim, p: PlayerSim) -> bool:
+	var b: bool = m.owner == p.id and p.act in [Act.SPIN, Act.BULL] and p.info.get("wait", false) and m.bstate == B.DRIBBLE and m.db.get("first", false)
+	if b: p.info["bounced"] = true
+	return b
 ## SHOOT with the stick pulled away from the basket while he dribbles: a long step back, then the jumper (CR-026). Close to the hoop that is a fadeaway instead.
 static func step_shot(m: MatchSim, p: PlayerSim) -> bool:
 	return m.owner == p.id and m.cleared and m.bstate == B.DRIBBLE and not p.air and p.pos.length() > 4.0 and p.stamina > 16.0 and p.intent.move.length() > 0.4 and p.intent.move.normalized().dot(p.pos.normalized()) > 0.6 and (p.act == Act.NONE or move_done(p))
@@ -560,6 +567,7 @@ static func _punish(m: MatchSim, p: PlayerSim, fw: Vector2, side: Vector2) -> vo
 			if d.length() < 3.0 and d.normalized().dot(fw) > -0.4: _floor(m, p, o)
 			continue
 		if d.length() > 2.6 or d.normalized().dot(fw) < -0.1: continue
+		if Ult.on(o, "shadow"): o.ready = PlayerSim.READY_T; o.slow = 0; o.balance = 1.0; continue          # wherever he goes, she goes
 		var weight := o.right() * o.lean + o.vel * 0.13
 		var edge := clampf((p.data.handle - o.data.defense + 36) / 72.0, 0.0, 1.0)
 		var wrong := -weight.dot(side)
@@ -584,6 +592,7 @@ static func _bump(m: MatchSim, p: PlayerSim, fw: Vector2, much: float) -> void:
 	for o in m.opp_team(p.team):
 		var d := o.pos - p.pos
 		if d.length() > 1.25 or d.normalized().dot(fw) < 0.35 or o.air or o.busy(): continue
+		if p.act == Act.BULL and Guard.charged(m, p, o): Guard.charge(m, p, o); return
 		var k := clampf((p.data.strength - o.data.strength + 45) / 80.0, 0.0, 1.0) * much
 		o.vel = fw * 3.4 * k + o.vel * 0.3; o.balance = maxf(0.0, o.balance - 0.40 * k); o.slow = maxi(o.slow, int(14.0 * k)); p.vel *= 0.72 + 0.28 * k; m.emit("SHOVE", p.id, {"on": o.id, "k": k})
 
@@ -622,6 +631,7 @@ static func _steal(m: MatchSim, p: PlayerSim) -> void:
 	var ball_side := (Court.flat(m.ball.pos) - o.pos).dot(to_me)
 	if ball_side < 0.05: chance *= 0.35                    # the body shields the ball
 	if art: chance += 0.18
+	if Ult.on(p, "shadow"): chance += 0.20
 	if m.rng.randf() < clampf(chance, 0.03, 0.75):
 		m.stats[p.id].stl += 1; m.stats[o.id].tov += 1; Ult.gain(m, p, 22.0); Hype.lost(m, o.team); Hype.add(m, p, "steal"); Hype.stop(m, p)
 		m.emit("STEAL", p.id, {"on": o.id})

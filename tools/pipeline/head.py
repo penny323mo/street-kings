@@ -78,4 +78,5 @@ def hair(h, style, rng):
         for i, a in enumerate((-46, -35, -24, -12, 0, 12, 24, 35, 46)):                 # each lock leaves the hairline upward and falls to the back at its own height
             up = .055 + .035 * np.cos(np.radians(a * 1.6)) + (.018 if i % 2 else 0)
             H.append(L([(a, .765 + (.012 if i % 2 else 0), .004), (a * .96, .88, up), (a * .75 + (180 if a > 0 else -180) * .04, .965, up + .03), (180 - a * .9, .93, .06), (180 - a * .85, .80 - (.05 if i % 2 else 0), .035)], [.020, .050, .062, .055, .006], [.010, .026, .034, .028, .005], 12))
+    else: import hair_six; return hair_six.STYLES[style](h, rng)          # the six who came later (CR-225)
     return H, tail, ex

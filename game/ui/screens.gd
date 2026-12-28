@@ -43,6 +43,7 @@ func back() -> void:
 		"title", "none": pass
 		"results", "tutorial_done": main.to_menu()
 		"settings": go("pause" if main.paused else "menu")
+		"mates": go(ctx)
 		"menu": go("title")
 		"keys", "wipe": go("settings")
 		"finale": go("fb_league" if ctx.foot else "career")
@@ -106,14 +107,27 @@ func _input(e: InputEvent) -> void:
 func _s_title() -> void: title_t = 0.0
 ## A row with everybody in it may be wider than the rest of its page: seven need more than six.
 func row_w(x: float, w: float) -> float: return maxf(w, minf(area().end.x - x - 10.0, 137.0 * people().size()))
+## Everybody one can play as, in one row (CR-226). Is there no room for all the names, whoever is chosen has his and the others show their faces.
+func who_row(me: String, at: Vector2, w: float, high: float, cb: Callable) -> void:
+	var ppl := people(); var n := maxi(ppl.size(), 6); var x := at.x; var wide := w / n >= 130.0; var mine := w / n if wide else clampf(w * 0.15, 136.0, 176.0); var rest := w / n if wide else (w - mine) / (n - 1)
+	for c: Dictionary in ppl:
+		var on_: bool = c.id == me; var cw := mine if on_ else rest; var b := btn(Roster.title(c.id), Vector2(x, at.y), cb.bind(c.id), Vector2(cw - 6.0, high)) if wide or on_ else tile(c.id, Vector2(x, at.y), Vector2(cw - 5.0, high), cb.bind(c.id)); x += cw
+		b.face = c.id; b.fsize = 20; b.on = on_; if on_: first = b
+## The same in several rows of per: faces only, unless there is room for the names.
+func who_grid(ids: Array, me: String, at: Vector2, w: float, per: int, high: float, cb: Callable, named := false) -> float:
+	var cw := w / per
+	for i in ids.size(): var b := tile(ids[i], at + Vector2((i % per) * cw, (i / per) * (high + 7.0)), Vector2(cw - 7.0, high), cb.bind(ids[i])); b.named = named; b.on = ids[i] == me; if b.on: first = b
+	return ceilf(float(ids.size()) / per) * (high + 7.0)
+func tile(id: String, at: Vector2, sz: Vector2, cb: Callable) -> FaceTile:
+	var b := FaceTile.new(); b.face = id; b.label = Roster.title(id); b.named = false; b.custom_minimum_size = sz; b.pressed.connect(func() -> void: main.sound.play("ui_ok", 0.6); cb.call()); add(b, at); b.size = sz; b.focus_entered.connect(func() -> void: main.sound.play("ui", 0.25)); return b
+static func ids_of(l: Array) -> Array: return l.map(func(c: Dictionary) -> String: return c.id)
 func people() -> Array: return Roster.LIST + ([MyPlayer.data()] if MyPlayer.made() else [])      # everyone the player can control
 func mates_for(me: String, n: int) -> Dictionary:           # balanced default line-ups by size
 	var who_ := me; if me == MyPlayer.ID: me = MyPlayer.look()
-	var small := ["lok", "mika"]; var wing := ["rocco", "imani"]; var big := ["chiu", "bao"]; var home := [who_]; var away := []
+	var small := ["lok", "mika", "ning", "hoi"]; var wing := ["rocco", "imani", "nuno", "sena"]; var big := ["chiu", "bao", "teo", "lou"]; var home := [who_]; var away := []
 	for g: Array in [small, wing, big]:
-		var other: Array = g.duplicate()
-		if me in g: other.erase(me); away.append(other[0])
-		else: home.append(g[randi() % 2]); away.append(g[1 - g.find(home[-1])])
+		var other: Array = g.duplicate(); other.erase(me); other.shuffle(); if not me in g: home.append(other.pop_back())
+		away.append(other[0])
 	if n < 3: home = home.slice(0, n)
 	if n == 1: away = [away[[small, wing, big].find_custom(func(g: Array) -> bool: return me in g)]]
 	elif n == 2: away = [away[0], away[2]] if home[1] in big or me in big else [away[0], away[1]]
@@ -124,9 +138,7 @@ func _s_setup() -> void:
 	char_view = CharView.new(Vector2(360, 560)); add(char_view, Vector2(a.position.x + 6, size.y - 580)); char_view.size = Vector2(360, 560); char_view.show_char(L.me)
 	var x := a.position.x + 370
 	var rw := clampf(a.end.x - x - 540.0, 290.0, 620.0); var rx := a.end.x - rw          # the choices at the right; the faces have what is left
-	var ppl := people(); var cols := 3 if ppl.size() < 7 else 4; var cw := minf(rx - x - 8.0, 516.0 if cols == 3 else 688.0) / cols; var thin := cw < 162.0
-	for i in ppl.size():
-		var c: Dictionary = ppl[i]; var b := btn(Roster.title(c.id), Vector2(x + (i % cols) * cw, a.position.y + 74 + (i / cols) * 66), func() -> void: L.me = c.id; go("setup"), Vector2(cw - 8, 54) if thin else Vector2(cw - 6, 58), "" if thin else c.pos + " " + Tx.s("meters", ["%.2f" % c.height])); b.fsize = 21; b.face = c.id; b.on = c.id == L.me; if b.on: first = b
+	who_grid(ids_of(people()), L.me, Vector2(x, a.position.y + 72), minf(rx - x - 8.0, 760.0), 7 if MyPlayer.made() else 6, 64.0, func(id: String) -> void: L.me = id; go("setup"))
 	var y := a.position.y + 220; lab(Roster.title(d.id) + Tx.s("gap") + "#%d" % d.num, Vector2(x, y), 30, Kit.GOLD, Kit.bold); lab(Roster.tag(d.id), Vector2(x, y + 42), 19)
 	_bars(["speed", "handle", "passing", "mid", "three", "layup", "dunk", "defense", "block", "rebound"].map(func(k: String) -> Array: return [Tx.s("rate." + k), d[k]]), Vector2(x, y + 82))
 	var ry := a.position.y + 74; var three := rw > 460.0          # a telephone is wide enough to show every choice (CR-103)
@@ -145,10 +157,27 @@ func _s_setup() -> void:
 	var nw := 88.0 if Tx.en() else 62.0; if tall: nw = lw
 	var tx := rx if tall else x + 270.0; var ty := ry + 60.0 if tall else fy; var tw := rw if tall else 250.0; choose(Tx.s("tactic.off"), tx, ty, Tx.row("off.", range(3)), int(L.off), func(k: int) -> void: L.off = k, tw, nw)
 	if L.mode > 1:
-		var row := MateRow.of(others(L.me), L.mates, L.mode - 1, three or tall, func(k: Array) -> void: main.sound.play("ui_ok", 0.6); L.mates = k); add(row, Vector2(x, fy + 258) if tall else (Vector2(rx, ry + 62) if three else Vector2(x + 270, fy + 108))); row.size = Vector2(lx, 106) if tall else (Vector2(rw, 106) if three else Vector2(250, 50))
+		var row := MateRow.of(others(L.me), L.mates, L.mode - 1, three or tall, func(k: Array) -> void: main.sound.play("ui_ok", 0.6); L.mates = k); row.more = func() -> void: main.sound.play("ui_ok", 0.6); go("mates", "setup")
+		add(row, Vector2(x, fy + 258) if tall else (Vector2(rx, ry + 62) if three else Vector2(x + 270, fy + 108))); row.size = Vector2(lx, 106) if tall else (Vector2(rw, 106) if three else Vector2(250, 50))
 	choose(Tx.s("tactic.def"), tx, ty + (60.0 if tall else 54.0), Tx.row("def.", range(3)), int(L.def), func(k: int) -> void: L.def = k, tw, nw)
 	btn(Tx.s("setup.start"), Vector2(a.end.x - 300, a.end.y - 78), quick, Vector2(300, 76), "", Kit.TEAL).fsize = 32
 
+## All who may play along, with their names (CR-226). ctx: the page it was opened from.
+func _s_mates() -> void:
+	var foot: bool = ctx == "fb_setup"; var L: Dictionary = SaveGame.data.last; var a := area(); head(Tx.s("setup.mates")); var most := 2 if foot else maxi(int(L.mode) - 1, 1); var ids := others(L.me); var got: Array = (FbCareer.d().mates if foot else L.mates).filter(func(m: String) -> bool: return m in ids).slice(0, most)
+	var x := a.position.x + 20.0; var w := a.size.x - 40.0; var y := a.position.y + 84.0; lab(Tx.s("mates.pick", [most]), Vector2(x, y), 22, Kit.MIST, null, w - 320.0); y += 48.0; var from := box.get_child_count(); var h := minf((a.end.y - 100.0 - y) / 2.0 - 7.0, 230.0)
+	who_grid(ids, "", Vector2(x, y), w, 6, h, func(id: String) -> void:
+		if id in got: got.erase(id)
+		else:
+			got.append(id); if got.size() > most: got.pop_front()
+		if foot: FbCareer.d().mates = got.duplicate()
+		else: L.mates = got.duplicate()
+		for b: Node in box.get_children(): if b is FaceTile: b.on = b.face in got; b.queue_redraw(), true)
+	for b: Node in box.get_children().slice(from):
+		if b is FaceTile:
+			b.on = b.face in got
+			if first == null or b.on and not first.on: first = b
+	btn(Tx.s("mates.done"), Vector2(a.end.x - 300, a.end.y - 78), back, Vector2(300, 76), "", Kit.TEAL).fsize = 32
 ## The place to play at, as a picture (CR-096). ids: all of them; shut: those that are not open yet; note: what opens the next one.
 func place_card(ids: Array, now: String, at: Vector2, sz: Vector2, cb: Callable, name_: Callable, note := "", shut: Array = [], pre := "") -> PlaceCard:
 	var open := ids.filter(func(c: String) -> bool: return not c in shut); var c := PlaceCard.new(); c.n = open.size(); c.all = ids.size(); c.note = note; c.fsize = 24; c.i = maxi(open.find(now), 0)

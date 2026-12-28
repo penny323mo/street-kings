@@ -99,7 +99,7 @@ func _near(at: String) -> void:
 ## CR-176: the page after a match says which open goal was nearly reached: one line, the last, in another colour, whatever else there is to say.
 func _close(l: Array, x: Dictionary, v: int, at: String, foot := false) -> void:
 	var near := l.filter(func(q: Array) -> bool: return q.size() > 2); var name_ := FbText.s("feat." + x.id) if foot else Career.challenge_title(x); ok(near.size() == 1 and near[0][1].begins_with("%s %d/%d" % [name_, v, x.n]), "%s: nearly reached: %s" % [at, x.id], str(near)); if near.is_empty(): return
-	var ids := Roster.LIST.map(func(q: Dictionary) -> String: return q.id); var zero := ids.map(func(_q: String) -> Dictionary: return {"pts": 9, "fgm": 4, "fga": 9, "tpm": 1, "tpa": 3, "reb": 2, "ast": 4, "stl": 1, "blk": 1, "tov": 1, "goals": 2, "assists": 1, "shots": 5, "on_target": 3, "passes": 12, "completed": 9, "tackles": 2, "dribbles": 3})
+	var ids := Roster.LIST.slice(0, 6).map(func(q: Dictionary) -> String: return q.id); var zero := ids.map(func(_q: String) -> Dictionary: return {"pts": 9, "fgm": 4, "fga": 9, "tpm": 1, "tpa": 3, "reb": 2, "ast": 4, "stl": 1, "blk": 1, "tov": 1, "goals": 2, "assists": 1, "shots": 5, "on_target": 3, "passes": 12, "completed": 9, "tackles": 2, "dribbles": 3})
 	for more: int in [0, 5]:
 		var lines: Array = [near[0]] + range(more).map(func(i: int) -> Array: return [Tx.s("line.chem"), "%d" % i]); var r := {"cfg": {"kind": "football", "sport": "football", "home": ids.slice(0, 3), "away": ids.slice(3, 6), "level": 1, "pitch": "areia"} if foot else {"kind": "quick", "home": ids.slice(0, 3), "away": ids.slice(3, 6), "level": 1, "court": "macau"}, "won": true, "score": [5, 3], "stats": zero, "ids": ids, "teams": [0, 0, 0, 1, 1, 1], "mvp": 0, "why": "TARGET", "rec": null, "lines": lines, "tape": []}
 		Kit.spy = []; main.screens.go("fb_results" if foot else "results", r); await frames(3); var said_: Array = Kit.spy.filter(func(q: Dictionary) -> bool: return is_instance_valid(q.c) and q.c is Control); Kit.spy = null; var here := "%s: %s with %d other lines" % [at, x.id, more]
@@ -108,8 +108,8 @@ func _close(l: Array, x: Dictionary, v: int, at: String, foot := false) -> void:
 ## CR-173: the football quick match: everybody in one row, a big picture of the pitch, nothing on anything.
 func _setup(at: String) -> void:
 	for own: bool in [false, true]:
-		SaveGame.data.mine = {"made": true} if own else SaveGame.DEFAULTS.mine.duplicate(true); main.screens.go("fb_setup"); await frames(4); var here := "%s: quick football, %s" % [at, "seven" if own else "six"]; var page: Rect2 = main.screens.area().grow(2.0)
-		var who := of(SlantButton).filter(func(b: SlantButton) -> bool: return b.face != ""); ok(who.size() == (7 if own else 6) and who.all(func(b: SlantButton) -> bool: return is_equal_approx(b.position.y, who[0].position.y) and b.faced()), "%s in one row, with their faces" % here, str(who.size()))
+		SaveGame.data.mine = {"made": true} if own else SaveGame.DEFAULTS.mine.duplicate(true); main.screens.go("fb_setup"); await frames(4); var here := "%s: quick football, %s" % [at, "thirteen" if own else "twelve"]; var page: Rect2 = main.screens.area().grow(2.0)
+		var who := of(SlantButton).filter(func(b: SlantButton) -> bool: return b.face != ""); ok(who.size() == Roster.LIST.size() + int(own) and who.all(func(b: SlantButton) -> bool: return is_equal_approx(b.position.y, who[0].position.y) and b.faced()), "%s in one row, with their faces" % here, str(who.size()))
 		var all_ := (who + of(SetRow) + of(PlaceCard) + of(MateRow) + of(CharView) + [main.screens.first]).map(func(c: Control) -> Rect2: return Rect2(c.position, c.size)); var go_: SlantButton = of(SlantButton).filter(func(b: SlantButton) -> bool: return b.label == FbText.s("setup.start"))[0]; var g := Rect2(go_.position, go_.size)
 		var card: PlaceCard = of(PlaceCard)[0]; ok(card.size.x >= 410.0 and is_equal_approx(card.size.y / card.size.x, 0.5625), "%s: the pitch is big" % here, str(card.size))
 		var bad := []; for i in all_.size(): for k in i: if all_[i] != all_[k] and all_[i].grow(-2.0).intersects(all_[k]): bad.append([all_[i], all_[k]])
@@ -121,10 +121,10 @@ func _setup(at: String) -> void:
 func _quick(at: String) -> void:
 	var L: Dictionary = SaveGame.data.last; var was: int = L.mode; var tab: bool = main.screens.area().size.y > 800.0
 	for own: bool in [false, true]: for m: int in [3, 2, 1]:
-		SaveGame.data.mine = {"made": true} if own else SaveGame.DEFAULTS.mine.duplicate(true); L.mode = m; main.screens.go("setup"); await frames(4); var here := "%s: quick basketball, %s, %d" % [at, "seven" if own else "six", m]; var page: Rect2 = main.screens.area().grow(2.0)
+		SaveGame.data.mine = {"made": true} if own else SaveGame.DEFAULTS.mine.duplicate(true); L.mode = m; main.screens.go("setup"); await frames(4); var here := "%s: quick basketball, %s, %d" % [at, "thirteen" if own else "twelve", m]; var page: Rect2 = main.screens.area().grow(2.0)
 		var go_: SlantButton = of(SlantButton).filter(func(b: SlantButton) -> bool: return b.label == Tx.s("setup.start"))[0]; var who := of(SlantButton).filter(func(b: SlantButton) -> bool: return b.face != ""); var rows := of(MateRow)
 		var all_ := (who + of(SetRow) + of(PlaceCard) + rows + of(CharView) + [go_]).map(func(c: Control) -> Rect2: return Rect2(c.position, c.size)); var bad := []; for i in all_.size(): for k in i: if all_[i] != all_[k] and all_[i].grow(-2.0).intersects(all_[k]): bad.append([all_[i], all_[k]])
-		ok(who.size() == (7 if own else 6) and rows.size() == int(m > 1) and bad.is_empty() and all_.all(func(r: Rect2) -> bool: return page.encloses(r)), "%s: nothing lies on anything" % here, str(bad))
+		ok(who.size() == Roster.LIST.size() + int(own) and rows.size() == int(m > 1) and bad.is_empty() and all_.all(func(r: Rect2) -> bool: return page.encloses(r)), "%s: nothing lies on anything" % here, str(bad))
 		if not tab: continue
 		var card: PlaceCard = of(PlaceCard)[0]; ok(card.size.x >= 480.0 and card.size.y >= 240.0, "%s: the court is big" % here, str(card.size)); ok(rows.all(func(r: MateRow) -> bool: return r.named and r.size.x >= 480.0), "%s: the team-mates have names" % here)
 		for r: MateRow in rows: var w := await words(r); ok(w.all(func(d: Dictionary) -> bool: return d.size >= Kit.SMALL and (d.max <= 0.0 or d.r.size.x <= d.max + 0.5)), "%s: and the names fit" % here, str(w.map(func(d: Dictionary) -> Array: return [d.s, d.size])))
@@ -144,7 +144,7 @@ func _wide(at: String) -> void:
 	for own: bool in [false, true]:
 		SaveGame.data.mine = {"made": true} if own else SaveGame.DEFAULTS.mine.duplicate(true)
 		for id: String in ["chars", "fb_chars", "fb_train", "arts", "cheers", "wear", "world", "clutch"]:
-			main.screens.who = "lok"; main.screens.go(id); await frames(3); var here := "%s: %s, %d players" % [at, id, 7 if own else 6]; var page: Rect2 = main.screens.area().grow(2.0)
+			main.screens.who = "lok"; main.screens.go(id); await frames(3); var here := "%s: %s, %d players" % [at, id, Roster.LIST.size() + int(own)]; var page: Rect2 = main.screens.area().grow(2.0)
 			var l := of(SlantButton); var r := l.map(func(c: Control) -> Rect2: return Rect2(c.position, c.size)); var low: float = l.map(func(c: Control) -> float: return c.position.y).max()
 			var far: float = r.filter(func(q: Rect2) -> bool: return q.position.y > 140.0).map(func(q: Rect2) -> float: return q.end.x).max(); ok(far > page.end.x - 20.0 and low < page.end.y, "%s: as wide as the page" % here, "%.0f of %.0f" % [far, page.end.x])
 			var bad := []; for i in r.size(): for k in i: if r[i].grow(-2.0).intersects(r[k]): bad.append([l[i].get("label"), l[k].get("label")])
@@ -168,11 +168,11 @@ func _called(at: String) -> void:
 func _duel(at: String) -> void:
 	SaveGame.data.fb = FbCareer.FRESH.duplicate(true); SaveGame.data.last.me = "lok"; main.screens.rival = "bao"; FbCareer.d().duel = {"bao": 3}
 	for own: bool in [false, true]:
-		SaveGame.data.mine = {"made": true} if own else SaveGame.DEFAULTS.mine.duplicate(true); main.screens.go("fb_duel"); await frames(4); var here := "%s: %s" % [at, "seven to choose from" if own else "six"]; var men := of(CharView); var tiles := of(FaceTile); var sh: DuelSheet = of(DuelSheet)[0]; var page: Rect2 = main.screens.area().grow(2.0)
+		SaveGame.data.mine = {"made": true} if own else SaveGame.DEFAULTS.mine.duplicate(true); main.screens.go("fb_duel"); await frames(4); var here := "%s: %s" % [at, "thirteen to choose from" if own else "twelve"]; var men := of(CharView); var tiles := of(FaceTile); var sh: DuelSheet = of(DuelSheet)[0]; var page: Rect2 = main.screens.area().grow(2.0)
 		ok(men.size() == 2 and men[0].id == "lok" and not men[0].them and men[1].id == "bao" and men[1].them and men[0].yaw > 0.0 and men[1].yaw < 0.0 and men[0].size.is_equal_approx(men[1].size), "%s, the two of them face to face, on one scale" % here)
 		var a := Rect2(men[0].position, men[0].size); var b := Rect2(men[1].position, men[1].size); var mid := tiles.map(func(q: FaceTile) -> Rect2: return Rect2(q.position, q.size)) + [Rect2(sh.position, sh.size)] + of(SetRow).map(func(q: Control) -> Rect2: return Rect2(q.position, q.size)); var go_: Rect2 = Rect2(main.screens.first.position, main.screens.first.size)
 		ok(page.encloses(a) and page.encloses(b) and mid.all(func(r: Rect2) -> bool: return page.encloses(r) and r.position.x >= a.end.x and r.end.x <= b.position.x and not r.intersects(go_) and mid.filter(func(o: Rect2) -> bool: return o.intersects(r)).size() == 1) and b.end.y <= go_.position.y, "%s: nothing lies on anything" % here, "%s %s %s %s" % [a, b, go_, mid])
-		ok(tiles.size() == (12 if own else 11) and tiles.filter(func(q: FaceTile) -> bool: return q.star).map(func(q: FaceTile) -> String: return q.face) == ["bao"] and tiles.filter(func(q: FaceTile) -> bool: return q.on).map(func(q: FaceTile) -> String: return q.face) == ["lok", "bao"], "%s: who is chosen, and who was beaten" % here, str(tiles.size()))
+		ok(tiles.size() == 2 * Roster.LIST.size() - 1 + int(own) and tiles.filter(func(q: FaceTile) -> bool: return q.star).map(func(q: FaceTile) -> String: return q.face) == ["bao"] and tiles.filter(func(q: FaceTile) -> bool: return q.on).map(func(q: FaceTile) -> String: return q.face) == ["lok", "bao"], "%s: who is chosen, and who was beaten" % here, str(tiles.size()))
 		var w := await words(sh); var his: Dictionary = FbRoster.by_id("bao").fb; var mine: Dictionary = FbCareer.rated("lok").fb; ok(DuelSheet.WHAT.all(func(k: String) -> bool: return said(w, FbText.s("grow." + k)) and said(w, str(roundi(his[k]))) and said(w, str(roundi(mine[k])))) and w.any(func(d: Dictionary) -> bool: return d.s.contains(FbText.s("duel.beaten", [Tx.s("level.2")]))), "%s: the figures of the match itself" % here)
 		for q: FaceTile in tiles: w += await words(q)
 		ok(w.all(func(d: Dictionary) -> bool: return d.size >= Kit.SMALL and (d.max <= 0.0 or d.r.size.x <= d.max + 0.5)), "%s: all words fit" % here, str(w.filter(func(d: Dictionary) -> bool: return d.size < Kit.SMALL or d.max > 0.0 and d.r.size.x > d.max + 0.5).map(func(d: Dictionary) -> String: return d.s)))

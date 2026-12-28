@@ -15,6 +15,7 @@ var football := false                         # in the clothes of the pitch (CR-
 var them := false                             # an opponent: dark, without colour (CR-168)
 var bare := false                             # without the ball: there is something else to look at, his clothes or his face
 var held: MeshInstance3D                      # the ball at his hip (CR-188)
+var late: LateOne                             # he is not here yet (CR-225)
 ## The ball the player has chosen.
 static func basketball() -> MeshInstance3D:
 	var b := MeshInstance3D.new(); var s := SphereMesh.new(); s.radius = Court.R; s.height = Court.R * 2.0; b.mesh = s; var m := ShaderMaterial.new(); m.shader = preload("res://shaders/ball.gdshader"); b.material_override = m
@@ -31,7 +32,8 @@ func _init(sz := Vector2(420, 640)) -> void:
 	var s := DirectionalLight3D.new(); s.rotation_degrees = Vector3(-35, 40, 0); s.light_energy = 0.95; s.light_color = Color("fff0dc"); vp.add_child(s)
 	cam.fov = 24; cam.position = Vector3(0, 1.05, 5.6); vp.add_child(cam)
 func show_char(i: String, celebrate := false) -> void:
-	if id == i and cheer == celebrate: return
+	if id == i and cheer == celebrate and late == null: return
+	if not LateOne.here(self, [i], football, show_char.bind(i, celebrate)): forget(); return
 	id = i; cheer = celebrate; t = 0.0
 	if model: model.queue_free()
 	model = CharModel.new().build(i, true, football); holder.add_child(model); anim = _mover(celebrate); model.expression(1 if celebrate else 0)
@@ -41,6 +43,10 @@ func show_char(i: String, celebrate := false) -> void:
 	if held: held.queue_free(); held = null
 	if anim is Poser and ((anim as Poser).carries or (anim as Poser).treads): held = basketball() if (anim as Poser).carries else kicked(); holder.add_child(held)
 	if celebrate: p.start(PlayerSim.Act.CELEBRATE, {"len": 100000, "v": 0})
+## Nobody stands here.
+func forget() -> void:
+	id = ""; if model: model.queue_free(); model = null
+	if held: held.queue_free(); held = null
 func _process(dt: float) -> void:
 	if model == null: return
 	t += dt; var p := sim.players[0]; p.t = int(t * 60.0); model.rotation.y = yaw

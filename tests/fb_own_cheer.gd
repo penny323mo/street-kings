@@ -49,7 +49,7 @@ func _file() -> void:
 func _page() -> void:
 	fresh(); SaveGame.data.cheers.got["bao"] = 1; SaveGame.store(); main = Main.new(); root.add_child(main); await frames(); SaveGame.data.flags.tutorial = true; main.screens.who = "lok"; main.screens.go("fb_chars"); await frames()
 	ok(await press(Tx.s("cheer.title")) and main.screens.current == "cheers", "R2 it opens from his page", main.screens.current); var v: FbCheerView = main.screens.char_view
-	var tiles := buttons().filter(func(b: SlantButton) -> bool: return b.face in FbCheer.ALL and b.sub != ""); ok(tiles.size() == 6, "R2 all six are there", str(tiles.size()))
+	var tiles := buttons().filter(func(b: SlantButton) -> bool: return b.face in FbCheer.ALL and b.sub != ""); ok(tiles.size() == FbCheer.ALL.size(), "R2 all of them are there", str(tiles.size()))
 	for b: SlantButton in tiles: ok(b.on == (b.face == "lok") and b.them == not b.face in ["lok", "bao"], "R2 what is learnt is in colour, his own is on", b.label)
 	await press(Tx.s("cheer.imani")); ok(Cheers.of("lok") == "lok" and v.style == "imani" and v.foot.style == "imani", "R2 one that is not learnt is shown, not chosen", v.style)
 	await press(Tx.s("cheer.bao")); ok(Cheers.of("lok") == "bao" and v.style == "bao" and buttons().filter(func(b: SlantButton) -> bool: return b.on and b.sub != "").map(func(b: SlantButton) -> String: return b.face) == ["bao"], "R2 a learnt one is chosen", Cheers.of("lok"))

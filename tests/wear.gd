@@ -15,16 +15,16 @@ func _go() -> void:
 	print("wear: %d checks, %d failed" % [n, bad]); quit(int(bad > 0))
 func _pieces() -> void:
 	var most := 0; var wrong := 0; var tight := 0.0
-	for c: Dictionary in Roster.LIST:
-		var bones := CharModel._load(c.id).hd.bones.size() as int; var own := 0; var bm := CharModel._load(c.id).mesh as ArrayMesh
+	for id: String in FbCheer.ALL:          # everybody there is (CR-225)
+		var bones := CharModel._load(id).hd.bones.size() as int; var own := 0; var bm := CharModel._load(id).mesh as ArrayMesh
 		for s in bm.get_surface_count(): own += (bm.surface_get_arrays(s)[Mesh.ARRAY_INDEX] as PackedInt32Array).size() / 3
-		for w: Dictionary in full(c.id):
+		for w: Dictionary in full(id):
 			if w.head == 0 and w.arm != 1: most = maxi(most, own); continue          # painted on the skin, no triangle more
-			var a := Wear._mesh(c.id, w).surface_get_arrays(0); var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]; var b: PackedInt32Array = a[Mesh.ARRAY_BONES]; var we: PackedFloat32Array = a[Mesh.ARRAY_WEIGHTS]; var ix: PackedInt32Array = a[Mesh.ARRAY_INDEX]; most = maxi(most, own + ix.size() / 3)
+			var a := Wear._mesh(id, w).surface_get_arrays(0); var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]; var b: PackedInt32Array = a[Mesh.ARRAY_BONES]; var we: PackedFloat32Array = a[Mesh.ARRAY_WEIGHTS]; var ix: PackedInt32Array = a[Mesh.ARRAY_INDEX]; most = maxi(most, own + ix.size() / 3)
 			for i in v.size():
 				var s := we[i * 4] + we[i * 4 + 1] + we[i * 4 + 2] + we[i * 4 + 3]; tight = maxf(tight, absf(s - 1.0)); wrong += int(not v[i].is_finite() or v[i].y < 0.0 or v[i].y > 2.4 or b[i * 4] >= bones)
 			for i in ix: wrong += int(i >= v.size())
-	ok(wrong == 0 and tight < 0.001, "W1 six bodies, every combination, whole", "%d wrong, weights off by %.4f" % [wrong, tight]); ok(most <= 14000, "W1 body and everything on it within the 14,000 triangles of docs/05", "%d at most" % most)
+	ok(wrong == 0 and tight < 0.001, "W1 all bodies, every combination, whole", "%d wrong, weights off by %.4f" % [wrong, tight]); ok(most <= 14000, "W1 body and everything on it within the 14,000 triangles of docs/05", "%d at most" % most)
 ## Skinned places of a mesh on a skeleton.
 func skin(a: Array, m: CharModel, pick: PackedInt32Array) -> PackedVector3Array:
 	var t: Array[Transform3D] = []
