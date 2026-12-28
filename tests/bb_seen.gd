@@ -5,6 +5,7 @@ extends SceneTree
 ##   V2 in the picture: the own player from his shoes to his head always (99.9 %), the rim and the ball 99.5 %, the man with the ball from his shoes to his head 99.2 %, a team-mate 92 % of the time
 ##   V4 the ball is not under the stick on a phone: at most 1 % of the time, and 3 % while the own player only stands in the far corner (CR-107; before: 0.1 and 6.9 %)
 ##   V5 (CR-119) my own man, head or chest, is not under the buttons on a phone: at most 1 % of the time, and 3 % while he waits at the wing on that side
+##   V6 (CR-208) in defence the opponents are in the picture as my own side is in attack: 92 % of the time (before: 83 % on a phone, 80 % on a tablet)
 ##   V3 the camera is calm: P95 of its speed under 7 m/s
 ##   1.1.0-alpha.21, measured the same way: 20.9 % of the height on a phone, 16.0 % on a tablet; holder 99.2 / 100 %, team-mates 95.4 / 92.6 %, 4.5 / 5.0 m/s
 const STICK := Rect2(0.055, 0.655, 0.115, 0.235)          # what the left thumb and its ring cover on a phone, shares of the picture
@@ -22,7 +23,7 @@ func _go() -> void:
 	for case: Array in CASES:
 		if o.has("case") and case != CASES[o.case]: continue
 		var size: Vector2i = case[0]; var waits: Vector3 = case[1]; var corner := waits != Vector3.INF
-		var sv := SubViewport.new(); sv.size = size; root.add_child(sv); var n := 0; var seen := {"me": 0, "ball": 0, "holder": 0, "rim": 0, "mates": 0}; var att := []; var def_ := []; var pace := []; var above := []; var jolt := []; var hid := {"stick": 0, "buttons": 0, "me": 0}
+		var sv := SubViewport.new(); sv.size = size; root.add_child(sv); var n := 0; var seen := {"me": 0, "ball": 0, "holder": 0, "rim": 0, "mates": 0, "foes": 0, "def": 0}; var att := []; var def_ := []; var pace := []; var above := []; var jolt := []; var hid := {"stick": 0, "buttons": 0, "me": 0}
 		for s: int in o.matches:
 			var run := MatchRunner.new(); sv.add_child(run); run.set_physics_process(false); var l := Roster.LIST.duplicate(); l.sort_custom(func(x: Dictionary, y: Dictionary) -> bool: return hash([x.id, s]) < hash([y.id, s])); run.start(l.slice(0, 3), l.slice(3, 6), [3, 3, 3, 3, 3, 3], o.seed + s); run.fixed_alpha = 1.0
 			var view := MatchView.new(); sv.add_child(view); view.setup(run); view.set_process(false); view.thumb = 1.0; view.cam.current = true; var m := run.sim; var c0 := Vector3.INF; var v0 := Vector3.ZERO; var live := 0
@@ -40,6 +41,9 @@ func _go() -> void:
 				var bq := view.cam.unproject_position(m.ball.pos) / Vector2(size); hid.stick += int(STICK.has_point(bq)); var under := func(q: Vector2) -> bool: return (BUTTONS + [ULT]).any(func(b: Vector3) -> bool: return Vector2((q.x - b.x) * size.x, (q.y - b.y) * size.y).length() < b.z * size.y)
 				hid.buttons += int(under.call(bq)); hid.me += int([1.1, 1.65].any(func(h: float) -> bool: return under.call(view.cam.unproject_position(me + Vector3.UP * h) / Vector2(size))))          # CR-107
 				seen.holder += int(m.owner < 0 or in_.call(view.chars[m.owner].position + Vector3.UP * 0.2) and in_.call(view.chars[m.owner].position + Vector3.UP * 1.8)); for i in [1, 2]: seen.mates += 0.5 * float(in_.call(view.chars[i].position + Vector3.UP))
+				if m.owner >= 3:
+					seen.def += 1
+					for i in [3, 4, 5]: seen.foes += float(in_.call(view.chars[i].position + Vector3.UP)) / 3.0
 				var tall := absf(view.cam.unproject_position(me).y - view.cam.unproject_position(me + Vector3(0, 1.85, 0)).y) / size.y; if m.owner >= 0: (att if m.players[m.owner].team == 0 else def_).append(tall)
 				above.append(view.cam.unproject_position(Vector3(0, Court.BOARD_Y1, 0)).y / size.y)
 			run.free(); view.free()
@@ -54,5 +58,6 @@ func _go() -> void:
 		if corner: sv.free(); continue
 		ok(not phone or mid.call(att) >= 0.25, "V1 %d x %d" % [size.x, size.y], line)
 		ok(pc.call("me") >= 99.9 and pc.call("rim") >= 99.5 and pc.call("ball") >= 99.5 and pc.call("holder") >= 99.2 and pc.call("mates") >= 92.0, "V2 what he needs stays in the picture", "")
+		ok(100.0 * seen.foes / maxi(seen.def, 1) >= 92.0, "V6 whom I have to guard stays in the picture", "%.1f %%" % (100.0 * seen.foes / maxi(seen.def, 1)))
 		ok(mid.call(pace, 0.95) < 7.0, "V3 the camera is calm", ""); sv.free()
 	print("bb_seen: %d failed" % bad); quit(int(bad > 0))

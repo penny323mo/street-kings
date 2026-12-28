@@ -258,9 +258,9 @@ static func feet_back(z: float, want: Vector3, lk: Vector3) -> float:
 	for _i in 4: d = maxf(d, z + want.y / tan(minf(atan((want.y - lk.y) / maxf(want.z - lk.z + d * 0.45, 1.0)) + deg_to_rad(FOV * 0.5), 1.4)) - want.z)
 	return d
 ## The picture of a player (CR-087 FS-03): as near as it can be with everything he needs in it. Below: the shoes of whoever counts. Above: the top of the board, just under the score, and the ball in the air. What is left over goes to the floor, not to the houses.
-## Gives {where the camera stands in x and z, how far down it looks}. must: they never leave it. mates: they stay in it as long as that costs less than CAM_ROOM metres. The camera steps aside before it steps back.
+## Gives {where the camera stands in x and z, how far down it looks}. must: they never leave it. mates: they stay in it as long as that costs less than room_ metres. The camera steps aside before it steps back.
 const CAM_EYE := 3.6; const CAM_NEAR := 6.6; const CAM_ROOM := 3.2; const CAM_TOP := 0.135; const CAM_LOW := 0.965; const CAM_SIDE := 0.76; const CAM_PACE := 4.4
-static func frame(x: float, me: Vector3, must: Array[Vector3], mates: Array[Vector3], ball_: Vector3, asp: float, side := 0.0) -> Vector3:
+static func frame(x: float, me: Vector3, must: Array[Vector3], mates: Array[Vector3], ball_: Vector3, asp: float, side := 0.0, room_ := CAM_ROOM) -> Vector3:
 	var t := tan(deg_to_rad(FOV * 0.5)); var k := t * asp; var z := me.z + CAM_NEAR * clampf(1.9 / asp, 0.95, 1.2); var hard := Vector2(-INF, INF); var soft := hard
 	for q in must: hard = Vector2(maxf(hard.x, q.x + k * CAM_SIDE * q.z), minf(hard.y, q.x - k * CAM_SIDE * q.z))
 	soft = Vector2(hard.x, hard.y); for q in mates: soft = Vector2(maxf(soft.x, q.x + k * CAM_SIDE * (q.z + 0.5)), minf(soft.y, q.x - k * CAM_SIDE * (q.z + 0.5)))
@@ -275,7 +275,7 @@ static func frame(x: float, me: Vector3, must: Array[Vector3], mates: Array[Vect
 		z = b; fit = _tilt(z, must, ball_, t)
 	var far := maxf(z, (soft.x - soft.y) / (2.0 * k * CAM_SIDE)); var under := atan(0.93 * t)
 	for q in mates: far = maxf(far, q.z + (CAM_EYE - 1.0) / tan(maxf(fit.y + under, 0.3)))
-	if far > z: z = minf(far, z + CAM_ROOM); fit = _tilt(z, must, ball_, t)
+	if far > z: z = minf(far, z + room_); fit = _tilt(z, must, ball_, t)
 	var w := k * CAM_SIDE * z; x = clampf(x, minf(soft.x - w, soft.y + w), maxf(soft.x - w, soft.y + w)); x = clampf(x, hard.x - w, maxf(hard.x - w, hard.y + w))
 	if side != 0.0:          # the ball and the own man, as far as he is above the knees, beside the thumbs: aside so that none of them is covered (CR-029 C1, CR-107, CR-119), and back when they are at both sides
 		var from := z
@@ -338,8 +338,8 @@ func _camera(bp: Vector3, dt: float) -> void:
 			var next := sim.receiver() if sim.owner < 0 else -1; if next >= 0: seen.append(chars[next].position)          # a pass on its way: the picture is ready for him before he has it (CR-087)
 			if not racks:
 				var mates: Array[Vector3] = []
-				for i in chars.size(): if not sim.free and i != run.human and sim.players[i].team == sim.players[run.human].team: mates.append(chars[i].position)
-				var f := frame(want.x, me, seen, mates, bp, asp, thumb); lk = Vector3(f.x + (lk.x - want.x) * 0.5, CAM_EYE - sin(f.z) * 10.0, f.y - cos(f.z) * 10.0); want = Vector3(f.x, CAM_EYE, f.y)
+				for i in chars.size(): if not sim.free and i != run.human and sim.players[i].team == sim.offense: mates.append(chars[i].position)          # whom the ball can go to: my own side in attack, theirs when I defend (CR-208)
+				var f := frame(want.x, me, seen, mates, bp, asp, thumb, CAM_ROOM if sim.offense == sim.players[run.human].team else CAM_ROOM + 1.0); lk = Vector3(f.x + (lk.x - want.x) * 0.5, CAM_EYE - sin(f.z) * 10.0, f.y - cos(f.z) * 10.0); want = Vector3(f.x, CAM_EYE, f.y)
 			else:                                          # a shooting contest: he and his five balls, as before
 				for q in seen: want.z = maxf(want.z, q.z + absf(q.x - want.x) / (tan(deg_to_rad(FOV * 0.5)) * asp * 0.74))
 				var more := feet_back(maxf(me.z, maxf(seen[1].z, seen[-1].z)) + 0.75, want, lk); lk.z += more * 0.55; want.z += more
