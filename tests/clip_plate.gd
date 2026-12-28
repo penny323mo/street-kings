@@ -36,7 +36,7 @@ func _go() -> void:
 	# basketball: a real match, its best plays
 	var ids := Roster.LIST.map(func(c: Dictionary) -> String: return c.id); main.start_match({"kind": "quick", "home": ids.slice(0, 3), "away": ids.slice(3, 6), "level": 3, "court": "macau", "seed": 21, "first": 0, "rules": RuleSet.make("street")}); await frames()
 	ok(grey_of(main.view.chars[0]) == 0.0 and grey_of(main.view.chars[4]) == 1.0, "R5 in the match")
-	var run := main.run; run.human = -1; run.running = false; var t := 0; while t < 60 * 60 and run.sim.phase != MatchSim.Phase.OVER: run.tick(); t += 1
+	var run := main.run; run.human = -1; run.running = false; var t := 0; while t < 60 * 180 and (t < 60 * 60 or run.rec.marks.size() < 3) and run.sim.phase != MatchSim.Phase.OVER: run.tick(); t += 1          # a minute, and on until there are three plays: how many there are in the first minute changes with the opponents
 	var rec := run.rec; ok(rec.marks.size() >= 3, "plays to show", str(rec.marks.size())); main.screens.go("menu"); main.play_highlights(rec, {}, "macau", rec.best(), "menu"); await frames()
 	for i in main.show_list.size():
 		ok(main.show_i == i and main.screens.current == "clip", "R6 play %d" % i, "%d %s" % [main.show_i, main.screens.current]); var m: Dictionary = main.show_list[i]; var p := plate()
