@@ -230,12 +230,12 @@ R1 原文保存在 commit `736e7ed`。以下同樣全部 **PROPOSED**。
 | CR-217 | [頭幾場比賽，按鈕自己示範怎樣按](CR-217-SHOWN-IN-THE-MATCH.md)（狀態：已上線，1.1.0-alpha.74） | 比賽提示出現時的觸控示範圈 | 提示的文字和次數、比賽、鍵盤和手掣 | 無 | `tests/lesson.gd`、`tests/fb_lesson.gd` |
 | CR-218 | [自由探索第一次入場，推桿示範怎樣走](CR-218-SHOWN-HOW-TO-WALK.md)（狀態：已上線，1.1.0-alpha.74） | 自由探索的觸控提示 | 走路、鏡頭、鍵盤和手掣的提示 | 無 | `tests/world_street.gd` |
 | CR-219 | [控球練習沒有射門](CR-219-KEEP-BALL-HAS-NO-SHOT.md)（狀態：已上線，1.1.0-alpha.75） | 足球「控球」練習的按鈕 | 其他練習、比賽 | 無 | `tests/fb_lesson.gd` |
-| CR-220 | [等你郁第一下才開始計時](CR-220-THE-CLOCK-WAITS.md)（狀態：進行中） | 足球未取得星的練習 | 有星的練習、比賽 | 無 | `tests/fb_lesson.gd` |
-| CR-221 | [花式和技能不走步](CR-221-NO-TRAVELLING.md)（狀態：進行中） | 籃球持球起步的腳步 | 運球中的花式、收球後的步數 | 無 | `tests/hands_feet.gd`、`tests/move_feet.gd` |
-| CR-222 | [防守扇形：企啱位就有用](CR-222-THE-FAN-OF-DEFENCE.md)（狀態：進行中） | 籃球貼防、干擾、封阻、抄截、撞停 | 命中的基本算法、大招 | 無 | `tests/guard.gd`、`tests/unit.gd` |
-| CR-223 | [犯規之後有罰球和點球](CR-223-FREE-KICKS-AND-PENALTIES.md)（狀態：進行中） | 足球比賽的犯規、罰球、點球、龍門球，特效和規則頁 | 足球練習、籃球、舊存檔 | 比賽中取消離場 3 秒 | `tests/fb_restarts.gd` |
-| CR-224 | [進攻犯規，以及犯規、違例的特效](CR-224-FOULS-YOU-CAN-SEE.md)（狀態：進行中） | 籃球犯規、違例的規則和畫面 | 投籃犯規、罰球 | 無 | `tests/guard.gd`、`tests/rules.gd` |
-| CR-225 | [六名新角色的樣貌、球衣和動作](CR-225-SIX-NEW-LOOKS.md)（狀態：進行中） | 六個新身體、兩套球衣、慶祝、站姿、兩個後載的包；全部素材上限 25 → 28.5 MB | 原有六人的檔案、主選單前 19.5 MB 的上限 | 無 | `tests/packs.py`、`tests/assets.py`、`tests/wait_court.gd`、`tests/wear.gd`、`tests/lighter.gd` |
-| CR-226 | [角色由六個變十二個](CR-226-TWELVE-PLAYERS.md)（狀態：進行中） | 能力、技能、大招、頁面、對手編排 | 舊角色的能力、得分 | 無 | `tests/six.gd` |
-| CR-227 | [教玩家用防守扇形，電腦不再死撞企定的人](CR-227-FAN-TOLD.md)（狀態：進行中） | 提示一句，電腦持球人的判斷 | 扇形、撞停、犯規的條件 | 無 | `tests/bb_tips.gd`、`tests/guard.gd` |
-| CR-228 | [足球新手輔助](CR-228-A-HAND-FOR-BEGINNERS.md)（狀態：進行中） | 玩家的射門、搶截、盯防、衝刺，快速比賽隊友的等級 | 電腦的能力、強隊和球王級的手感 | 無 | `tests/fb_ease.gd` |
+| CR-220 | [等你郁第一下才開始計時](CR-220-THE-CLOCK-WAITS.md)（狀態：已上線，1.1.0-alpha.76） | 足球未取得星的練習 | 有星的練習、比賽 | 無 | `tests/fb_lesson.gd` |
+| CR-221 | [花式和技能不走步](CR-221-NO-TRAVELLING.md)（狀態：已上線，1.1.0-alpha.76） | 籃球持球起步的腳步 | 運球中的花式、收球後的步數 | 無 | `tests/hands_feet.gd`、`tests/move_feet.gd` |
+| CR-222 | [防守扇形：企啱位就有用](CR-222-THE-FAN-OF-DEFENCE.md)（狀態：已上線，1.1.0-alpha.76） | 籃球貼防、干擾、封阻、抄截、撞停 | 命中的基本算法、大招 | 無 | `tests/guard.gd`、`tests/unit.gd` |
+| CR-223 | [犯規之後有罰球和點球](CR-223-FREE-KICKS-AND-PENALTIES.md)（狀態：已上線，1.1.0-alpha.76） | 足球比賽的犯規、罰球、點球、龍門球，特效和規則頁 | 足球練習、籃球、舊存檔 | 比賽中取消離場 3 秒 | `tests/fb_restarts.gd` |
+| CR-224 | [進攻犯規，以及犯規、違例的特效](CR-224-FOULS-YOU-CAN-SEE.md)（狀態：已上線，1.1.0-alpha.76） | 籃球犯規、違例的規則和畫面 | 投籃犯規、罰球 | 無 | `tests/guard.gd`、`tests/rules.gd` |
+| CR-225 | [六名新角色的樣貌、球衣和動作](CR-225-SIX-NEW-LOOKS.md)（狀態：已上線，1.1.0-alpha.76） | 六個新身體、兩套球衣、慶祝、站姿、兩個後載的包；全部素材上限 25 → 28.5 MB | 原有六人的檔案、主選單前 19.5 MB 的上限 | 無 | `tests/packs.py`、`tests/assets.py`、`tests/wait_court.gd`、`tests/wear.gd`、`tests/lighter.gd` |
+| CR-226 | [角色由六個變十二個](CR-226-TWELVE-PLAYERS.md)（狀態：已上線，1.1.0-alpha.76） | 能力、技能、大招、頁面、對手編排 | 舊角色的能力、得分 | 無 | `tests/six.gd` |
+| CR-227 | [教玩家用防守扇形，電腦不再死撞企定的人](CR-227-FAN-TOLD.md)（狀態：已上線，1.1.0-alpha.76） | 提示一句，電腦持球人的判斷 | 扇形、撞停、犯規的條件 | 無 | `tests/bb_tips.gd`、`tests/guard.gd` |
+| CR-228 | [足球新手輔助](CR-228-A-HAND-FOR-BEGINNERS.md)（狀態：已上線，1.1.0-alpha.76） | 玩家的射門、搶截、盯防、衝刺，快速比賽隊友的等級 | 電腦的能力、強隊和球王級的手感 | 無 | `tests/fb_ease.gd` |

@@ -1,5 +1,15 @@
 # 工作交接
 
+## 2026-12-28 22:46 — 現在的情況
+- **已上線：`1.1.0-alpha.76`**，main `8f063f7`，build `495d904d04ee1ae1`。內容：足球易上手（CR-228：射門自動向龍門並先轉身、盯人自動追防、花式會過人、傳球一定找到隊友、三個較易難度有新手輔助、快速比賽隊友變強）；十二個角色（CR-225、226）；足球訓練等玩家（CR-220）；籃球中樞腳（CR-221）；防守扇形（CR-222、227）；足球罰球和點球（CR-223）；進攻犯規和特效（CR-224）。入波後擊掌（CR-201）仍然關閉。
+- **測試（上線的程式）：** `fb_ease`、`fb_lesson`、`fb_now`、`fb_drill`、`fb_arts`、`fb_flow`、`fb_restarts`、`fb_called`、`fb_ults`、`fb_match`、`fb_skill`、`fb_tips` 0 失敗，gdcheck PASS，`packs` 0 失敗。`fb_words`、`l10n`、`six`、`versus` 在前一個 commit `b18650e` 上 0 失敗，之後沒有改文字和角色。試裝觸控試玩（WebKit）四段共 151 張圖，0 錯誤，抽樣看過圖。三個網址的 version.json 都是新版。
+- **沒有跑：** 整套測試；`fb_load`（新六人的三角形）；十二人之間的平衡；CR-228 之後各難度的勝率。**未在 iPhone 上量度。Owner 未確認。**
+- **`fb_lesson` 的 F4 改了要求：** 原本「推去別處就不射向龍門」，因 Owner 要求射門自動向龍門而相反。
+- **下一個可執行動作：** 等 Owner 試玩足球的意見（花式會否太易過人、盯人夠不夠貼、難度）。2026-12-29 06:00 後補跑 `tests/fb_load.gd`、`world_weight`。
+- **餘下：** 跑動中接球後的起步仍有走步（CR-221）。
+- **Loop 沒有重開：** Owner 2026-12-28 19:01 指示停止 loop，之後只按 Owner 的新要求工作。
+- **自用腳本：** `/Volumes/Ext/agent-tmp/StreetKings/work/tools/`；上線腳本 `finalA76.sh`、`relA.sh` 今次執行成功。
+
 ## 2026-12-28 16:20 — 現在的情況
 - **已上線：`1.1.0-alpha.75`**，main `9d0ac9b`，build `769d20f5603a01a3`。內容：足球「控球」練習沒有射門按鈕（CR-219）。入波後擊掌（CR-201）仍然關閉。
 - **測試：** `fb_lesson`、`fb_now`、`fb_drill`、`fb_flow`、`fb_opening`、`fb_tips`、`fb_words` 全部 0 失敗。沒有上線前觸控試玩，沒有跑整套測試，沒有量度效能。

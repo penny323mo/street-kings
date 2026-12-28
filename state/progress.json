@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-28 19:05 UTC+8",
+ "updated": "2026-12-28 22:46 UTC+8",
  "phase": 7,
  "first_commit": "2026-12-22T07:13:01+08:00",
  "requirements": {
@@ -17,11 +17,11 @@
  "built_awaiting_people_or_device": 24,
  "partly_met": 22,
  "open": 1,
- "task": "CHECKPOINT：Owner 指示停止。十二個角色在 GitHub 分支 feat/six-football，未放入 main",
- "next": "修正 fb_now F4，重跑相關測試，然後上線 alpha.76",
+ "task": "alpha.76 已上線（足球易上手、十二個角色、防守扇形、罰球和點球）",
+ "next": "等 Owner 試玩足球的意見；補跑 fb_load",
  "blockers": "iPhone 真機；Xcode；真人測試",
- "reported": "2026-12-28 16:20",
- "next_report": "2026-12-28 16:50",
- "build": "v1.1.0-alpha.75",
- "commit": "7efbb63"
+ "reported": "2026-12-28 22:46",
+ "next_report": "",
+ "build": "v1.1.0-alpha.76",
+ "commit": "8f063f7"
 }
