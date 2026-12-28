@@ -99,6 +99,7 @@ static func play(s: Dictionary, mine: int, theirs: int, gold: bool) -> Dictionar
 ## Everything a finished match of the player brings. r: ids, stats, score, won, mvp, kept [ticks], gold. Returns lines for the results.
 static func settle(c: Dictionary, r: Dictionary) -> Array:
 	var out := []; var t: Dictionary = d().totals; var st: Dictionary = r.stats[0]; var id: String = c.home[0]
+	if c.get("kind", "") != "sit" and not c.get("away", []).is_empty(): Met.note(SaveGame.data.met, c.away, r.won, Versus.said(c))          # CR-198
 	if c.get("kind", "") == "duel":           # one against one keeps its own list: whom one has beaten, and at which level (CR-062)
 		var foe_: String = c.away[0]; var lv := int(c.level) + 1
 		out += _learn(c, r); if not r.won or lv <= int(d().duel.get(foe_, 0)): return out
