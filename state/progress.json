@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-28 08:27 UTC+8",
+ "updated": "2026-12-28 09:29 UTC+8",
  "phase": 7,
  "first_commit": "2026-12-22T07:13:01+08:00",
  "requirements": {
@@ -17,11 +17,11 @@
  "built_awaiting_people_or_device": 24,
  "partly_met": 22,
  "open": 1,
- "task": "alpha.68 已上線（對手的特效光是紅色）",
+ "task": "alpha.69 已上線（對手記得上一場，街坊會說起你的比賽）",
  "next": "繼續試玩和看畫面，揀下一個要改善的細節",
  "blockers": "iPhone 真機；Xcode；真人測試",
- "reported": "2026-12-28 08:27",
- "next_report": "2026-12-28 08:57",
- "build": "v1.1.0-alpha.68",
- "commit": "43b57d3"
+ "reported": "2026-12-28 09:29",
+ "next_report": "2026-12-28 09:59",
+ "build": "v1.1.0-alpha.69",
+ "commit": "3a295520e740"
 }
