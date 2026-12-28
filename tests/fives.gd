@@ -1,6 +1,6 @@
 extends SceneTree
 ## CR-201: after a basket two of the same side who come by each other slap hands. Whole matches, both sides played by the computer.
-##   godot --headless --path game -s ../tests/fives.gd [-- show]
+##   godot --headless --path game -s ../tests/fives.gd [-- show] [-- 11]
 ##   F1 it happens often enough to be seen, and once a basket at most     F2 the palms do meet, and the arms get there without a jump     F3 nobody lets go of a ball or a rebound for it, never while play is on
 ##   F4 no hand in the other's face or body     F5 whoever holds out his hand is hardly ever left standing     F6 play goes on as soon as without it
 const DT := 1.0 / 60.0
@@ -10,9 +10,11 @@ func ok(c: bool, t: String, s := "") -> void: n += 1; bad += int(not c); if not 
 func _initialize() -> void: _go.call_deferred()
 func _go() -> void:
 	SaveGame.path = "user://test_fives.json"; SaveGame.data = SaveGame.DEFAULTS.duplicate(true); SaveGame.data.flags.tutorial = true; Versus.off = true; var show := "show" in OS.get_cmdline_user_args()
+	MatchSim.meets = true          # not on in the game yet
 	var main := Main.new(); root.add_child(main); for i in 4: await process_frame
 	var ids := Roster.LIST.map(func(c: Dictionary) -> String: return c.id); var baskets := 0; var tries := 0; var claps := 0; var gaps := []; var bests := []; var fast := 0.0; var jump := 0.0; var close := INF; var wrong := 0; var twice := 0; var when := []; var friends := 0; var with := []; var without := []; var late := 0
-	for sd: int in SEEDS:
+	var only := Array(OS.get_cmdline_user_args()).filter(func(x: String) -> bool: return x.is_valid_int()).map(func(x: String) -> int: return int(x))          # fives.gd -- 11: one match only, to look closer
+	for sd: int in (only if only.size() else SEEDS):
 		main.start_match({"kind": "quick", "home": [ids[0], ids[3], ids[5]], "away": [ids[1], ids[2], ids[4]], "level": 2, "court": "macau", "seed": sd, "first": 0, "rules": RuleSet.make("street")}); for i in 3: await process_frame
 		var run := main.run; var v := main.view; run.running = false; v.set_process(false); run.fixed_alpha = 1.0; run.human_input = func(_it: Intent) -> void: run.ai.think(run.sim, run.intents, range(1, 6))
 		var fv := v.fives; var last := {}; var was := {}; var before_met := -1.0; var had: Array[int] = []; var since := 0; var before := 0; var c0 := fv.claps; var track := []; var seen := [0]
@@ -50,10 +52,12 @@ func _go() -> void:
 		baskets += seen[0]; claps += fv.claps - c0
 	bests.sort(); var worst: float = bests[-1] if bests.size() else INF; var apart := gaps.filter(func(x: float) -> bool: return x > 0.13).size(); print("fives: %d baskets, %d pairs, %d tries, %d claps; palms no nearer than %.3f m in the worst of them, %d of %d pictures more than 0.13 m apart; fastest hand that jumps %.1f m/s; %.2f m from the head of the other" % [baskets, friends, tries, claps, worst, apart, gaps.size(), fast, close])
 	if show: for w: Array in when: print("  ", w)
-	ok(baskets >= 20, "enough baskets to say anything", str(baskets)); ok(claps >= baskets * 0.25, "F1 often enough", "%d of %d" % [claps, baskets]); ok(twice == 0, "F1 once a basket"); ok(worst < 0.10, "F2 the palms meet", "%.3f" % worst); ok(apart <= gaps.size() * 0.1, "F2 and stay together", "%d of %d" % [apart, gaps.size()]);          # a third man may run into one of them at that very moment (seed 77)
+	ok(baskets >= 20 or only.size() > 0, "enough baskets to say anything", str(baskets)); ok(claps >= baskets * 0.25, "F1 often enough", "%d of %d" % [claps, baskets]); ok(twice == 0, "F1 once a basket"); ok(worst < 0.10, "F2 the palms meet", "%.3f" % worst); ok(apart <= gaps.size() * 0.1, "F2 and stay together", "%d of %d" % [apart, gaps.size()]);          # a third man may run into one of them at that very moment (seed 77)
 	ok(fast == 0.0, "F2 no jump", "%.1f m/s" % fast); ok(wrong == 0, "F3 only when he is free and play is dead", str(wrong)); ok(close > 0.16, "F4 not in his face", "%.2f" % close); ok(tries - claps <= maxi(2, roundi(tries * 0.2)), "F5 nobody is left standing", "%d of %d" % [tries - claps, tries])
 	var mean := func(L: Array) -> float: return L.reduce(func(x: float, y: float) -> float: return x + y, 0.0) / maxi(L.size(), 1)
-	print("  from the basket to play: %.0f ticks when two meet, %.0f when nobody does" % [mean.call(with), mean.call(without)]); ok(late == 0, "F6 whoever meets is done in time", str(late)); var on := _wait(ids, true); var off := _wait(ids, false)
+	print("  from the basket to play: %.0f ticks when two meet, %.0f when nobody does" % [mean.call(with), mean.call(without)]); ok(late == 0, "F6 whoever meets is done in time", str(late))
+	if only.size(): print("fives: %d checks, %d failed" % [n, bad]); quit(int(bad > 0)); return
+	var on := _wait(ids, true); var off := _wait(ids, false)
 	print("  whole matches: %.1f ticks from the basket to play with it, %.1f without" % [on, off]); ok(on < off + 8.0, "F6 nobody waits for it", "%.1f and %.1f" % [on, off])
 	print("fives: %d checks, %d failed" % [n, bad]); quit(int(bad > 0))
 ## Mean ticks from a basket to play, six matches without a picture.
