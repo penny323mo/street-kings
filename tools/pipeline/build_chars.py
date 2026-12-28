@@ -204,7 +204,7 @@ def export(id_, sp, base=None):
     if base: import wear; hd |= {'base': base, 'from': sp['from'], 'z': len(blob)}; blob += even(wear.along(hd['bones'], {n: binds[n][1] for n in BONES}, M.v, M.w), 4096).astype('<f4').tobytes()
     js = json.dumps(hd, separators=(',', ':')).encode(); js += b' ' * (-len(js) % 4); skm.write(OUT + id_ + '.skm', b'SKM1' + struct.pack('<I', len(js)) + js + bytes(blob))
     if base: save(atlas(sp, pal), OUT + id_ + '.png')
-    else: atlas(sp, pal).save(OUT + id_ + '.png'); F.atlas(sp['face']).save(OUT + id_ + '_face.png')
+    else: (save(atlas(sp, pal), OUT + id_ + '.png') if sp.get('flat') else atlas(sp, pal).save(OUT + id_ + '.png')); F.atlas(sp['face']).save(OUT + id_ + '_face.png')
     print(f"OK {id_:6} tris {len(whole.t) + len(FC.t):6} verts {len(whole.v) + len(FC.v):6} height {hd['height']} eye {hd['eye']} heads {hd['height'] / sp['head_h']:.2f} reach {J['uarmL'][1] + np.linalg.norm(rest['farmL']) + np.linalg.norm(rest['handL']) + .19 * sp['prop']['hand']:.2f}")
 
 if __name__ == '__main__':

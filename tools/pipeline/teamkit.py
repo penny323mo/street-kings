@@ -36,5 +36,5 @@ def atlas(who, team):
     return im.resize((S, S), Image.LANCZOS)
 if __name__ == '__main__':
     for who in sys.argv[1:] or SPECS:
-        for team in TEAMS: atlas(who, team).save(B.OUT + f'{who}_{team}.png', optimize=True)
+        for team in TEAMS: im = atlas(who, team); path = B.OUT + f'{who}_{team}.png'; B.save(im, path) if SPECS[who].get('flat') else im.save(path, optimize=True)
         print('OK', who)
