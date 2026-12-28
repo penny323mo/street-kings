@@ -232,3 +232,4 @@ R1 原文保存在 commit `736e7ed`。以下同樣全部 **PROPOSED**。
 | CR-219 | [控球練習沒有射門](CR-219-KEEP-BALL-HAS-NO-SHOT.md)（狀態：已上線，1.1.0-alpha.75） | 足球「控球」練習的按鈕 | 其他練習、比賽 | 無 | `tests/fb_lesson.gd` |
 | CR-220 | [等你郁第一下才開始計時](CR-220-THE-CLOCK-WAITS.md)（狀態：進行中） | 足球未取得星的練習 | 有星的練習、比賽 | 無 | `tests/fb_lesson.gd` |
 | CR-221 | [花式和技能不走步](CR-221-NO-TRAVELLING.md)（狀態：進行中） | 籃球持球起步的腳步 | 運球中的花式、收球後的步數 | 無 | `tests/hands_feet.gd`、`tests/move_feet.gd` |
+| CR-223 | [犯規之後有罰球和點球](CR-223-FREE-KICKS-AND-PENALTIES.md)（狀態：進行中） | 足球比賽的犯規、罰球、點球、龍門球，特效和規則頁 | 足球練習、籃球、舊存檔 | 比賽中取消離場 3 秒 | `tests/fb_restarts.gd` |

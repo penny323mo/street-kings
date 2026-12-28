@@ -184,7 +184,7 @@ func _play(p: FbPlayer) -> void:
 	if p.out > 0: p.out -= 1
 	if p.calling > 0: p.calling -= 1
 	if p.refuses > 0: p.refuses = p.refuses - 1 if p.act == A.NONE else 0
-	if p.ult > 0: p.ult -= 1
+	if p.ult > 0 and dead.is_empty(): p.ult -= 1          # a foul takes nothing of it away: it waits with the clock (CR-223)
 	if p.act != A.NONE:
 		p.t += 1
 		if p.t > p.act_len:

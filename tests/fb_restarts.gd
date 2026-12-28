@@ -22,7 +22,7 @@ func _free_kick() -> void:
 		var at := Vector2(rr.randf_range(-11.0, 7.5), rr.randf_range(-6.8, 6.8)); var x := fouled(3, i, at, {}, i % 3 != 0); var m: FbSim = x[0]; var ai: FbAI = x[1]; var e := first(m.events, "FOUL"); m.events.clear()
 		if e.get("kind", "") != "free" or m.dead.is_empty(): odd.append("no free kick %s" % at); continue
 		var spot: Vector2 = m.dead.at; if spot.distance_to(at) > 1.6 and at.distance_to(FbPitch.goal(1)) > 3.6 or absf(spot.x) > FbPitch.HALF_L - 0.8 or absf(spot.y) > FbPitch.HALF_W - 0.8 or minf(spot.distance_to(FbPitch.goal(0)), spot.distance_to(FbPitch.goal(1))) < 2.99: odd.append("the spot %s for %s" % [spot, at])
-		var k := 0; var set_ := -1; var c := m.clock; var least := 9.0; var by := -1; var stood := false
+		m.players[0].ult = 200; var k := 0; var set_ := -1; var c := m.clock; var least := 9.0; var by := -1; var stood := false
 		while not m.dead.is_empty() and k < 500:
 			var in_line := false; for p in m.players: in_line = in_line or p.team == 1 and Geometry2D.get_closest_point_to_segment(p.pos, spot, FbPitch.goal(0)).distance_to(p.pos) < 0.5
 			ai.think(m, its); m.step(its); k += 1
@@ -33,7 +33,8 @@ func _free_kick() -> void:
 			shots += int(has(m.events, "SHOT")); m.events.clear()
 		late.append(k); ready.append(set_); near.append(least); men[m.players[maxi(by, 0)].id] = men.get(m.players[maxi(by, 0)].id, 0) + 1; wall += int(stood); if m.clock < c - 0.02: odd.append("the clock ran")
 		if m.owner >= 0 or m.only >= 0: odd.append("not in play")
-	ok(odd.is_empty(), "R1 the ball lies where it was, inside the boards and 3 m from a goal; nobody is sent off, the clock stands", "%s" % [odd.slice(0, 5)])
+		if m.players[0].ult < 199: odd.append("his signature move ran out meanwhile")
+	ok(odd.is_empty(), "R1 the ball lies where it was, inside the boards and 3 m from a goal; nobody is sent off, the clock stands, and so does a signature move", "%s" % [odd.slice(0, 5)])
 	ok(late.max() <= 150, "R1 whistle to ball in play at most 2.5 s with the computer", "ready after %d (median, last %d), in play after %d, last %d ticks; %d of %d were shots" % [pct(ready, 0.5), ready.max(), pct(late, 0.5), late.max(), shots, n]); ok(near.min() >= FbPitch.CIRCLE - 0.12, "R1 the others are 3 m away", "%.2f m" % near.min())
 	ok(men.get(0, 0) >= n * 0.6 and men.keys().all(func(q: int) -> bool: return q < 3), "R1 the man who was fouled takes it, or a friend", str(men)); ok(wall >= n * 0.85, "R2 one man in the line to the goal", "%d of %d" % [wall, n])
 func _alone() -> void:
