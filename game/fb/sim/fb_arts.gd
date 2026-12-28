@@ -139,6 +139,7 @@ static func _nearly(m: FbSim, p: FbPlayer, loose := false) -> bool:
 ## In how many of the looks it is there: now, and in 8, 16 and 24 ticks. on: the button is gold already; then the limits are a little wider, so that it does not flicker at the edge of one.
 static func looks(m: FbSim, p: FbPlayer, a: String, on := false, one := {}) -> int:
 	if m.direct == p.id and a in SHOTS: return 0          # straight from the kick-off no goal counts
+	if not m.dead.is_empty() and (p.id != m.dead.by or m.dead.kicked >= 0 or not a in SHOTS and (not a in PASSES or m.dead.k == "pen")): return 0          # a dead ball: he may shoot or pass, the others wait (CR-223)
 	if a in ["cannon", "swerve"] and absf(p.fwd().angle_to(FbPitch.goal(p.team) - p.pos)) > (1.9 if on else 1.6): return 0          # with his back to the goal there is only the heel (FbKick.TURN)
 	if m.owner >= 0:          # who has the ball rules out most of them at once: this is asked in every tick
 		var c := m.players[m.owner]; var ours := c.team == p.team; var mine := m.owner == p.id

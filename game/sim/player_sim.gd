@@ -56,6 +56,7 @@ var screening := false
 var screen_set := 0
 var set_t := 0                      # ticks he has been standing in his stance (Guard)
 var stopped := -999                # tick he last stopped a drive
+var halted := -999                 # the tick he last ran into a man who was set (Guard.stop)
 var calling := 0                   # ticks left of a visible call for the ball
 var called := 0                    # the tick this call began: pressing again goes on with the same one (CR-146)
 var refuses := 0                   # ticks left of shaking his head: "there is a man in the way" (CR-146)

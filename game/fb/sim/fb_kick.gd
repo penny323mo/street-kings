@@ -23,7 +23,7 @@ static func buttons(m: FbSim, p: FbPlayer) -> void:
 		if p.charge > 0.0 and mine: p.kick = {"k": "shot", "power": p.charge if has else EARLY, "left": 46, "curl": p.it.curl, "chip": p.it.chip, "aim": wants(m, p, p.mark), "art": p.mark}
 		p.charge = 0.0
 	if p.charge > 0.0: FbArts.aims(m, p)
-	if p.it.aim == Vector2.ZERO and (p.mark if p.charge > 0.0 else str(p.kick.get("art", ""))) in FbArts.SHOTS or p.it.aim == Vector2.ZERO and p.it.move.length() <= 0.1 and (p.charge > 0.0 or p.kick.get("k", "") == "shot"): _round(m, p)          # nor does he need a skill to turn to the goal when the thumb leaves it to him (CR-216)
+	if not FbDead.pen(m, p) and (p.it.aim == Vector2.ZERO and (p.mark if p.charge > 0.0 else str(p.kick.get("art", ""))) in FbArts.SHOTS or p.it.aim == Vector2.ZERO and p.it.move.length() <= 0.1 and (p.charge > 0.0 or p.kick.get("k", "") == "shot")): _round(m, p)          # nor does he need a skill to turn to the goal when the thumb leaves it to him (CR-216)
 	if p.it.pass_ball and not p.prev_pass:
 		if mine: p.kick = {"k": "pass", "power": 0.0, "left": 40, "kind": p.it.pass_kind, "to": p.it.pass_to, "aim": p.it.way(), "art": FbArts.pick(m, p, FbArts.PASSES)}
 		elif m.owner < 0 or m.players[m.owner].team == p.team:
@@ -98,7 +98,7 @@ static func swing(m: FbSim, p: FbPlayer) -> void:
 			var b := m.ball_at(m.tick + i.hit - p.t); i.path = m.path_no; i.at = b; var rel := Vector2(b.x, b.z) - p.pos
 			if rel.length() < 1.2: p.spot.p = FbControl.place_for(b, p.spot.u, i.foot, 0.36, 0.14)
 		if i["pass"] and p.it.pass_ball: i.power = minf(i.power + 0.075, 1.0)
-		elif not i["pass"] and p.t < i.hit - 4 and p.it.way().length() > 0.5: i.aim = wants(m, p, i.get("wish", ""))          # the last word on the direction, until the leg comes through
+		elif not i["pass"] and p.t < i.hit - 4 and p.it.way().length() > 0.5 and not FbDead.pen(m, p): i.aim = wants(m, p, i.get("wish", ""))          # the last word on the direction, until the leg comes through
 		var left: int = i.hit - p.t + 1; p.pull = p.pull_to(p.spot.p, left); p.pulled = true; p.look = FbPitch.yaw(p.spot.u)
 		if i.jump > 0.03 and not p.air and left <= int(sqrt(2.0 * i.jump / G) * 60.0): p.vy = sqrt(2.0 * G * i.jump); p.air = true
 		if p.act == A.BICYCLE and p.t == i.hit - 14: p.vy = 2.3; p.air = true
@@ -228,7 +228,7 @@ static func bank(m: FbSim, p: FbPlayer, from: Vector2, to: Vector2, stick: Vecto
 ## The way he points. A stick that points near the goal is taken to the nearest place inside the posts, by 12 degrees at most: help for a thumb, not an aim of its own.
 const HELP := 0.21
 static func shot_dir(m: FbSim, p: FbPlayer, d: Vector2) -> Vector2:
-	var from := m.ball.flat(); var g := FbPitch.goal_x(p.team); var x := absf(g - from.x); d = d.normalized()
+	var from := m.ball.flat(); var g := FbPitch.goal_x(p.team); var x := absf(g - from.x); d = d.normalized(); if FbDead.pen(m, p): return d          # no help there: where he lets go is where it goes
 	if d.x * FbPitch.ahead(p.team) < 0.15 or x < 0.3: return d
 	var z := from.y + d.y / absf(d.x) * x; var in_ := clampf(z, -FbPitch.GOAL_W * 0.5 + 0.25, FbPitch.GOAL_W * 0.5 - 0.25)
 	var to := (Vector2(g, in_) - from).normalized(); return FbControl.turned(d, to, HELP * clampf((0.55 - absf(d.angle_to(to))) / 0.2, 0.0, 1.0))
@@ -236,6 +236,7 @@ static func shot_dir(m: FbSim, p: FbPlayer, d: Vector2) -> Vector2:
 ## Where a thumb wants the shot. A golden SHOOT is a promise (CR-142): with the stick anywhere towards the goal, or let go, it goes at the goal, at the side he points to. A stick that clearly points elsewhere is obeyed. The computer aims for itself.
 const GOLDEN := 3.2
 static func wants(m: FbSim, p: FbPlayer, art: String) -> Vector2:
+	if FbDead.pen(m, p): return FbDead.pen_way(m, p)
 	var w := p.it.way(); var from := m.ball.flat(); var goal := FbPitch.goal(p.team); if p.it.aim != Vector2.ZERO: return w
 	if art == "": return w if w.length() > 0.3 else (goal - from).normalized()          # SHOOT without the stick means the goal, not wherever he happens to look (CR-216)
 	var d := w if w.length() > 0.3 else p.fwd(); var half := FbPitch.GOAL_W * 0.5 - 0.25

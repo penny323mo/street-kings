@@ -70,7 +70,8 @@ func _saves() -> void:
 	ok(m.called == {"quick": 3, "gate": 1} and m.totals.games == 4 and m.drill == {"keep": 2}, "A5 only what is broken goes", str(m.called)); ok(FbCareer.mend({"totals": {}, "called": [1]}, ["lok"]).called == {}, "A5 and nothing of the wrong kind stays")
 
 ## What these numbers have to be was computed on code without CR-083, five matches of three against three: every place and the ball at every tick. Taken from alpha.20 first (1879394210, 3262958077, 4183141868, 4115169027, 3953109198; passed); since levels 2 and 3 are weaker on purpose (CR-072 part 4), from 4e7977e, which has those levels and nothing of CR-083. Played with FbAI.apart off: that team-mates make room for each other is a change on purpose (CR-086, 7).
-const BEFORE := [3989401344, 1411843570, 773941296, 2335277276, 2056149548]
+## Changed once more on 2026-12-28: 5c655fe (CR-204, CR-205: crosses are met in the air, no long shot from the kick-off) plays football differently on purpose. The commit before it still gave the old numbers (3989401344, 1411843570, 773941296, 2335277276, 2056149548), with everything about called-out matches in it, so nothing else had crept in; it gives these, and so does the code with free kicks (CR-223).
+const BEFORE := [767110327, 2404520463, 1013286569, 1690946752, 2461326648]
 func _as_before() -> void:
 	var L := Roster.LIST; var got := []
 	for k in 5:

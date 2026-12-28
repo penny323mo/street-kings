@@ -1266,14 +1266,14 @@
   "licence": "SIL OFL 1.1"
  },
  "fonts/ui.ttf": {
-  "size": 315960,
-  "sha256": "c87a0405f8ac4d8e451e41c7a84ce5643e6f67dbdfc3a1827dc235b9cccce629",
+  "size": 316368,
+  "sha256": "d1cf49b13210eebd0a993d6f0c5c5956a5036dae3d353354cf2284fc964dfffe",
   "source": "Noto Sans TC (Google Fonts), subset",
   "licence": "SIL OFL 1.1"
  },
  "fonts/ui_bold.ttf": {
-  "size": 315568,
-  "sha256": "d0855664ef2de2c93379ef5366a6e5bebb2acc99bd0ddce9ae4d919ae86afe1e",
+  "size": 315976,
+  "sha256": "a2d6ba3fce86b8437498e2be27a4da2ef07b9d6b9c45569ae8257bcbb40f8717",
   "source": "Noto Sans TC (Google Fonts), subset",
   "licence": "SIL OFL 1.1"
  },

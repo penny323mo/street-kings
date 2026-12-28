@@ -26,6 +26,7 @@ func drop() -> void: q.clear(); if touch: touch.let_go()
 ## Who has the ball, seen from my man: ball, mate, def, loose. A pass on its way is still my side's.
 static func role(s: FbSim, i: int) -> String:
 	var t := s.players[i].team
+	if not s.dead.is_empty(): return "ball" if s.dead.by == i else "mate" if s.dead.team == t else "def"          # a free kick or a penalty (CR-223)
 	if s.phase in [FbSim.Phase.GOAL, FbSim.Phase.KICKOFF] and not s.free: return "def" if s.starts != t else ("ball" if s._kicker().id == i else "mate")          # what comes next, not who scored (CR-111)
 	if s.owner == i: return "ball"
 	if s.owner >= 0: return "mate" if s.players[s.owner].team == t else "def"
@@ -34,6 +35,7 @@ static func role(s: FbSim, i: int) -> String:
 ## Which button is worth pressing now (CR-087 FS-05): lit, that is all. My side shoots at the goal at +x.
 static func best(s: FbSim, i: int, passes_ := false) -> String:
 	var p := s.players[i]; if not s.live() or p.out > 0 or p.act in [FbPlayer.Act.FALL, FbPlayer.Act.GETUP, FbPlayer.Act.STUMBLE]: return ""
+	if not s.dead.is_empty(): return "" if s.dead.by != i or s.dead.kicked >= 0 else "shoot" if s.dead.k != "goal" and p.pos.distance_to(FbPitch.goal(p.team)) < 11.0 or s.dead.k == "pen" else "pass"
 	var now := FbNow.best(s, p, passes_); if now != "": return now.trim_prefix("-")          # a signature move runs: the button that uses it or answers it (CR-127)
 	now = _usual(s, i); return now if FbNow.agrees(s, p, now, passes_) else ""
 static func _usual(s: FbSim, i: int) -> String:
@@ -67,7 +69,7 @@ func fill(it: FbIntent) -> void:
 	var mode := role(sim, me); var def := mode == "def"; var T := touch != null and touch.visible; var A := pad(JOY_BUTTON_A)
 	if T: touch.look.best = best(sim, me, passes) if drill == "" else FbDrill.best(drill, sim, me, passes)
 	if T: touch.mode = mode; if touch.steering() and touch.stick_v.length() > 0.10: m = touch.stick_v * minf(1.0, touch.stick_v.length() / 0.80) / touch.stick_v.length()
-	it.move = m.limit_length(1.0)
+	it.move = m.limit_length(1.0); if FbDead.pen(sim, sim.players[me]): var up := FbPitch.ahead(sim.players[me].team); it.move = Vector2(-it.move.y, it.move.x) * up          # the picture is from behind him: to the right is to the right (CR-223)
 	it.sprint = down("sprint") or Input.get_joy_axis(0, JOY_AXIS_TRIGGER_RIGHT) > 0.4 or T and touch.on("sprint")
 	it.shield = down("guard") or Input.get_joy_axis(0, JOY_AXIS_TRIGGER_LEFT) > 0.4 or T and (touch.on("shield") or def and touch.on("skill"))
 	it.ult = (down("ult") or pad(JOY_BUTTON_DPAD_UP) or T and (touch.on("ult") or touch.fresh.has("ult"))) and not (touch != null and touch.idle)

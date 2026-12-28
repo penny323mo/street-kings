@@ -71,6 +71,7 @@ part fbcareer  "$G" --headless --path game -s ../tests/fb_career.gd
 part fbwords   "$G" --headless --path game -s ../tests/fb_words.gd
 part fbphys    "$G" --headless --path game -s ../tests/fb_physics.gd
 part fbplay    "$G" --headless --path game -s ../tests/fb_play.gd
+part fbrestarts "$G" --headless --path game -s ../tests/fb_restarts.gd
 part fbmatch   "$G" --headless --path game -s ../tests/fb_match.gd
 for n in 1 2 3; do part fbhuman$n "$G" --headless --path game -s ../tests/fb_human.gd -- check=1 matches=4 part=$n; done
 part fbcam     "$G" --headless --path game -s ../tests/fb_cam.gd

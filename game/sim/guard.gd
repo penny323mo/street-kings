@@ -18,6 +18,8 @@ static func at(ball: Vector2, o: Vector2) -> float:
 	var d := o - ball; var l := d.length(); if l < 0.05: return 1.0
 	var a := absf(d.angle_to(Court.HOOP - ball))
 	return clampf(1.0 - (a - HALF) / SOFT_A, 0.0, 1.0) * clampf(1.0 - (l - FAR) / SOFT_R, 0.0, 1.0)
+## What standing in front adds against a shot. Nothing against a hook: the shoulder and the hip are between the man and the ball, that is what the shot is for (CR-227).
+static func front(p: PlayerSim, o: PlayerSim, st: String) -> float: return 0.0 if st == "hook" else fan(p, o)
 static func fit(o: PlayerSim) -> bool: return not o.act in [Act.STUMBLE, Act.FALL]
 ## The best of the others, 0..1.
 static func best(m: MatchSim, p: PlayerSim) -> float:
@@ -42,4 +44,4 @@ static func charge(m: MatchSim, p: PlayerSim, o: PlayerSim) -> void:
 static func stop(m: MatchSim, p: PlayerSim, o: PlayerSim, v: float) -> void:
 	var iron := Ult.on(o, "gate")          # nobody runs through the gate, not even the bull
 	if v < (STOP_V * 0.6 if iron else STOP_V) or m.owner != p.id or p.air or not iron and (Ult.wild(p) or p.act == Act.BULL or not o.stance) or fan(p, o) < 0.6 or m.tick - o.stopped < STOP_GAP: return
-	o.stopped = m.tick; p.slow = maxi(p.slow, 12); p.balance = maxf(0.0, p.balance - 0.25); Ult.gain(m, o, PAY); m.emit("STOPPED", o.id, {"on": p.id, "v": v})
+	o.stopped = m.tick; p.halted = m.tick; p.slow = maxi(p.slow, 12); p.balance = maxf(0.0, p.balance - 0.25); Ult.gain(m, o, PAY); m.emit("STOPPED", o.id, {"on": p.id, "v": v})
