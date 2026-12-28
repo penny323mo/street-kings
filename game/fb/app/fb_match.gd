@@ -24,6 +24,7 @@ func setup(c: Dictionary, snd: Sound) -> void:
 	for i: String in c.home: lv.append(int(c.get("mate_level", c.level)))
 	for i: String in c.away: lv.append(int(c.level))
 	var o := {"human": int(c.get("human", 0)), "time": float(c.get("time", 180.0)), "target": int(c.get("target", 5)), "free": c.get("kind", "") == "drill"}; o.merge(c.get("start", {}))          # a match taken over half way (CR-083)
+	if o.human >= 0 and c.get("kind", "") != "demo": o["ease"] = FbEase.of(int(c.level))          # a hand for the person at the easy levels (CR-228)
 	add_child(run); run.start(_with(c, 0), _with(c, 1), lv, int(c.get("seed", randi())), o)
 	stage.build(c.get("pitch", "areia")); add_child(stage); stage.party = S.fx; add_child(view); view.parties = not c.get("kind", "") in ["demo", "drill"]; view.setup(run); _cheers(); view.shake_scale = S.shake; view.fx.on = S.fx; view.moments.heard = _hear
 	var layer := CanvasLayer.new(); layer.layer = 0; add_child(layer); layer.add_child(hud); layer.add_child(touch); add_child(input)
@@ -45,7 +46,7 @@ func setup(c: Dictionary, snd: Sound) -> void:
 	if c.get("kind", "") == "drill":
 		input.drill = c.drill; drill = FbDrill.new(); drill.begin(run, c.drill, int(c.get("seed", randi()))); hud.follow(drill); hud.tip = FbText.s("dr_d." + c.drill)
 		if run.human >= 0 and FbDrill.fresh(c.drill):          # a book of its own: what he was told in a match counts for nothing here
-			tips = FbTips.new({}); tips.list = tips.list.filter(func(x: Dictionary) -> bool: return x.id in FbDrill.TEACH[c.drill]); tips.gap = 1.5; tips.rest = 0.4; hud.tips = tips; run.waiting = true
+			tips = FbTips.new({}); tips.list = tips.list.filter(func(x: Dictionary) -> bool: return x.id in FbDrill.TEACH[c.drill]); tips.gap = 0.5; tips.rest = 0.4; hud.tips = tips; run.waiting = true
 			run.human_input = func(it: FbIntent) -> void: input.fill(it); tips.held(it, FbInput.role(run.sim, run.human), run.sim.players[run.human].charge)
 
 func _on(e: Dictionary) -> void:
@@ -73,7 +74,7 @@ func _process(dt: float) -> void:
 	view.cam.strip = Vector2(hud.lesson.position.x, hud.lesson.end.x) / maxf(hud.size.x, 1.0) * 2.0 - Vector2.ONE if hud.lesson.size.x > 0.0 and (not hud.said.is_empty() or tips != null and not tips.now.is_empty()) else Vector2.ZERO
 	if run.human >= 0:
 		var p := run.sim.players[run.human]; touch.idle = drill != null and FbDrill.idle(drill.k.id, p.data.fb.ult); touch.passes = run.ai.only_passes; touch.only = FbDead.offers(run.sim, p); if not touch.idle: _bar(p.energy)
-		touch.energy = p.energy / 100.0; touch.ult_left = 1.0 if p.ult > 0 else 0.0; touch.charge = p.charge; touch.arts = FbArts.now(run.sim, p); touch.carry = p.data.arts.keys().map(func(a: String) -> Array: return [a, FbArts.rested(run.sim, p, a)]) if p.data.has("arts") else []; hud.arts = touch.arts; hud.carry = touch.carry; touch.see(view.cam, view.chars, view.ball_at, dt)
+		touch.ult_side = FbUlt.side(p); touch.energy = p.energy / 100.0; touch.ult_left = 1.0 if p.ult > 0 else 0.0; touch.charge = p.charge; touch.arts = FbArts.now(run.sim, p); touch.carry = p.data.arts.keys().map(func(a: String) -> Array: return [a, FbArts.rested(run.sim, p, a)]) if p.data.has("arts") else []; hud.arts = touch.arts; hud.carry = touch.carry; touch.see(view.cam, view.chars, view.ball_at, dt)
 	input.passes = run.ai.only_passes; if tips != null: _teach(dt)
 	if sound != null and not demo: sound.tense = run.sim.golden or run.sim.clock < 20.0 and absi(run.sim.score[0] - run.sim.score[1]) <= 1 or run.sim.score.max() == run.sim.target - 1
 	if slow > 0.0: slow -= dt / maxf(Engine.time_scale, 0.05); Engine.time_scale = 0.35 if slow > 0.0 else 1.0

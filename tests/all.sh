@@ -14,6 +14,7 @@ python3 tests/gate.py || exit 1
 tools/gdcheck.sh || exit 1
 part unit "$G" --headless --path game -s ../tests/unit.gd
 part guard "$G" --headless --path game -s ../tests/guard.gd
+part six "$G" --headless --fixed-fps 60 --path game -s ../tests/six.gd
 part accept "$G" --headless --path game -s ../tests/accept.gd
 part court "$G" --headless --path game -s ../tests/free_court.gd
 for n in body shots; do part real_$n "$G" --headless --path game -s ../tests/realism.gd -- $n; done
@@ -68,9 +69,11 @@ part fbladder  "$G" --headless --path game -s ../tests/fb_ladder.gd
 part fbflow    "$G" --headless --path game -s ../tests/fb_flow.gd
 part fbcareer  "$G" --headless --path game -s ../tests/fb_career.gd
 part fbwords   "$G" --headless --path game -s ../tests/fb_words.gd
+part fbease    "$G" --headless --path game -s ../tests/fb_ease.gd
 part fbphys    "$G" --headless --path game -s ../tests/fb_physics.gd
 part fbplay    "$G" --headless --path game -s ../tests/fb_play.gd
 part fbrestarts "$G" --headless --path game -s ../tests/fb_restarts.gd
+part fbsix     "$G" --headless --path game -s ../tests/fb_six.gd
 part fbmatch   "$G" --headless --path game -s ../tests/fb_match.gd
 for n in 1 2 3; do part fbhuman$n "$G" --headless --path game -s ../tests/fb_human.gd -- check=1 matches=4 part=$n; done
 part fbcam     "$G" --headless --path game -s ../tests/fb_cam.gd

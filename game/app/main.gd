@@ -81,6 +81,7 @@ func _build(home: Array, away: Array, levels: Array, seed_: int, opts: Dictionar
 ## The map of Macau: the character walks from court to court and starts his matches there.
 func open_map(who: String) -> void:
 	if on_foot != "": open_street(on_foot, who); return
+	if _wait(Packs.of_people([who]), Roster.title(who), open_map.bind(who)): return
 	paused = false; get_tree().paused = false; _clear(); demo = false; show_rec = null; cfg = {}; hud.visible = false; touch.visible = false
 	var W: Dictionary = SaveGame.data.world; W.me = who; SaveGame.data.last.me = who
 	world = Node3D.new(); add_child(world); move_child(world, 0); map = WorldMap.new(); world.add_child(map); map.setup(who, Journey.of(W, who))
@@ -88,7 +89,7 @@ func open_map(who: String) -> void:
 	map.explore.connect(open_street); sound.play_music("menu"); sound.ambience(false); screens.go("none")
 ## Free roam: he walks through the street, takes a ball, talks, and starts his matches with those who wait there. A match leads back to the same spot.
 func open_street(place: String, who: String) -> void:
-	if _wait(Packs.of_street(place), Places.title(place), open_street.bind(place, who)): return
+	if _wait(Journey.folk(Journey.mend(SaveGame.data.world.by.get(who, {}), who), place) + Packs.of_street(place), Places.title(place), open_street.bind(place, who)): return
 	paused = false; get_tree().paused = false; _clear(); demo = false; show_rec = null; cfg = {}; hud.visible = false; touch.visible = false; on_foot = place
 	var W: Dictionary = SaveGame.data.world; W.me = who; SaveGame.data.last.me = who; world = Node3D.new(); add_child(world); move_child(world, 0); street = Explore.new(); world.add_child(street); street.setup(who, place, "", Journey.of(W, who))
 	street.play.connect(func(c: Dictionary) -> void: SaveGame.store(); start_match(c)); street.map.connect(func() -> void: SaveGame.store(); on_foot = ""; open_map(who))
@@ -101,8 +102,8 @@ func _fb_demo(ids: Array) -> void:
 	fb.setup({"sport": "football", "kind": "demo", "human": -1, "home": ids.slice(0, 3), "away": ids.slice(3, 6), "level": 3, "mate_level": 3, "pitch": screens._pitch()}, null); fb.over.connect(func(_r: Dictionary) -> void: _demo())
 func _demo() -> void:
 	demo = true; show_rec = null; cfg = {}
-	var ids: Array = Roster.LIST.map(func(d: Dictionary) -> String: return d.id); ids.shuffle()
-	if demo_sport() == "football": _fb_demo(ids)
+	var ids: Array = Roster.LIST.map(func(d: Dictionary) -> String: return d.id); ids.shuffle(); var foot := demo_sport() == "football"; ids = ids.filter(func(i: String) -> bool: return Packs.here(Packs.of_people([i], foot)))          # nobody waits for somebody behind the menu
+	if foot: _fb_demo(ids)
 	else: ids = ids.map(Roster.by_id); _build(ids.slice(0, 3), ids.slice(3, 6), [3, 3, 3, 3, 3, 3], randi(), RuleSet.opts(RuleSet.make("demo")), Packs.or_home(SaveGame.data.last.court))
 	hud.visible = false; touch.visible = false; sound.play_music("menu"); sound.ambience(false)
 
@@ -111,9 +112,13 @@ func _wait(need: Array, title: String, then: Callable) -> bool:
 	if Packs.here(need): return false
 	screens.go("wait", {"need": need, "title": title, "then": then, "from": screens.current, "ctx": screens.ctx}); return true
 
+## What is waited for: the place, or when that is here those who are still on their way (CR-225).
+func _missing(c: Dictionary) -> String:
+	if Packs.here(Packs.of_ground(c)): return Tx.s("gap").join((c.home + c.away).filter(Packs.later_one).map(Roster.title))
+	return FbStage.title(c.get("pitch", "areia"), "en" if Tx.en() else "zh") if c.get("sport", "") == "football" else Tx.s("court." + c.get("court", "macau"))
 ## cfg: kind, home[ids] with the player first, away[ids], level, mate_level, rules (see RuleSet), court
 func start_match(c: Dictionary) -> void:
-	if _wait(Packs.of_match(c), FbStage.title(c.get("pitch", "areia"), "en" if Tx.en() else "zh") if c.get("sport", "") == "football" else Tx.s("court." + c.get("court", "macau")), start_match.bind(c)): return
+	if _wait(Packs.of_match(c), _missing(c), start_match.bind(c)): return
 	cfg = c; demo = false; show_rec = null; resume()          # a replay on the screen ends here
 	if c.get("sport", "") == "football": _football(c); return
 	var levels := []
@@ -176,7 +181,7 @@ func _physics_process(_d: float) -> void:
 	if run == null or demo: return
 	var s := run.sim; if not s.practice and (maxi(s.score[0], s.score[1]) * 2 >= s.target or s.clock < 60.0): run.rec.follow(3, (s.tick if over_at < 0 else over_at) - 140)          # ready for the replay of the last basket. When the match is over the copy waits there: past the place where the replay begins it would be of no use, and the whole match would be worked out again while the picture stands still (CR-160)
 	var rx := s.players[0].right().x; input.has_ball = s.owner == 0; input.coming = s.coming(0); input.side_hint = float(s.db.get("hand", 1)) * (1.0 if rx >= 0.0 else -1.0)
-	var me := s.players[0]; input.ball_dir = me.right() * float(s.db.get("hand", 1)); touch.energy = me.energy / Ult.FULL; touch.ult_left = me.ult / float(Ult.TICKS[Ult.kind(me)])
+	var me := s.players[0]; input.ball_dir = me.right() * float(s.db.get("hand", 1)); touch.energy = me.energy / Ult.FULL; touch.ult_left = me.ult / float(Ult.TICKS[Ult.kind(me)]); touch.ult_side = Ult.side(me)
 	touch.euro = s.owner == 0 and me.act in [PlayerSim.Act.LAYUP, PlayerSim.Act.DUNK] and not me.air and not me.info.has("euro")
 	view.thumb = 0.0 if not touch.visible else (-1.0 if touch.flip else 1.0); view.fx.thumbs = touch.taken if touch.visible else Callable()
 	hud.ult_key = "" if touch.visible else (OS.get_keycode_string(PlayerInput.binds.ult[0]) if input.device != "pad" else "↑"); run.held = input.reset_clock
@@ -194,8 +199,9 @@ func _physics_process(_d: float) -> void:
 func _teach(dt: float) -> void:
 	var s := run.sim; var me := s.players[0]; var b: String = touch.look.best; hud.device = "touch" if touch.visible else input.device; tips.held(me.intent, touch.mode, input.sliding)
 	if touch.mode == "ball" and s.cleared:
-		if me.energy >= Ult.FULL and me.ult == 0 and not tips.knows("ult"): b = "ult"
+		if Ult.ready(s, me) and not tips.knows("ult"): b = "ult"
 		elif b == "": b = "free"
+	if touch.mode == "def" and Ult.ready(s, me) and not tips.knows("ult_def"): b = "ult"
 	if not touch.arts.is_empty() and not tips.knows("art"): b = "art"
 	tips.step(dt, touch.mode, b, s.phase == MatchSim.Phase.LIVE and not touch.quiet and not UltNow.on(s, me) and UltNow.foe(s, me) == null)
 	touch.ask = tips.point(touch.mode, touch.look.best, touch.finish, Moves.ideal(me) / 60.0) if s.phase == MatchSim.Phase.LIVE and not touch.quiet and me.act == PlayerSim.Act.NONE else {}          # and on the button how it is done (CR-217)

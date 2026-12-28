@@ -17,6 +17,7 @@ var flip := false
 var mode := "ball"
 var energy := 0.0
 var ult_left := 0.0
+var ult_side := "any"                       # when it can be started: with the ball ("off"), without it ("def"), always (FbUlt.SIDE)
 var charge := 0.0
 var behind := {}
 var passes := false                          # an exercise in which nobody shoots: there is no such button (CR-219)
@@ -94,7 +95,7 @@ func _draw() -> void:
 		var t := label(k)
 		if t == "": continue
 		var c: Vector2 = s[k][0]; var r: float = s[k][1]; var p := on(k); var veil := _veil(k)
-		if k == "ult": TouchLook.ult(self, u, c, r, FbText.s("b.ult"), energy, ult_left, p, mode == "ball", alpha, veil); continue
+		if k == "ult": TouchLook.ult(self, u, c, r, FbText.s("b.ult"), energy, ult_left, p, mode == "ball" and ult_side != "def" or mode == "def" and ult_side == "def", alpha, veil); continue
 		var col := Kit.ORANGE if k == "shoot" else (Kit.TEAL if k == "pass" else TouchControls.LOW)
 		var q := look.gold(k)
 		if q[1] > 0.35: TouchLook.art(self, u, c, r, q[0], Tx.s("art." + q[0]), q[1], p, alpha, veil)

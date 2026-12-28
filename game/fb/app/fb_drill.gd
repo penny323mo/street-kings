@@ -25,8 +25,8 @@ var _held := [0, 0]
 var _shots := 0
 var _done := 0                               # passes of mine that had arrived when this exercise began
 
-## Exercises in which a signature move can do nothing (KI-100): alone before the goal there is nobody to tackle, who only defends does not shoot, and in keeping the ball nobody shoots.
-const IDLE := {"finish": ["iron"], "attack": [], "defend": ["bend", "quake", "tide"], "keep": ["bend", "quake"]}
+## Exercises in which a signature move can do nothing (KI-100): alone before the goal there is nobody to tackle, who has the ball all the time cannot start a move of the defence (CR-226), who only defends does not shoot, and in keeping the ball nobody shoots.
+const IDLE := {"finish": ["iron", "shadow", "net", "gate"], "attack": ["shadow", "net", "gate"], "defend": ["bend", "quake", "tide", "still", "comet"], "keep": ["bend", "quake", "still"]}
 static func idle(id: String, ult: String) -> bool: return ult in IDLE[id]
 ## What a beginner is shown in an exercise while he does it (CR-216): lessons of FbTips. Whoever has a star there knows it.
 const TEACH := {"finish": ["shoot"], "attack": ["skill", "shoot"], "defend": ["jockey", "tackle"], "keep": ["pass"]}
@@ -36,6 +36,8 @@ static func best(id: String, s: FbSim, i: int, passes_ := false) -> String:
 	var b := FbInput.best(s, i, passes_); if id == "keep" and b == "shoot" and FbInput.role(s, i) != "def": return "pass"          # nobody shoots there (CR-219)
 	if b != "" and b != "sprint" or not s.live(): return b
 	if id == "keep" and s.owner == i: return "pass"
+	if id == "attack" and b == "" and s.owner == i:          # not at his feet yet and near enough: SHOOT finds the goal by itself (CR-228)
+		var p := s.players[i]; var o := s.nearest(p, 1 - p.team); if p.pos.distance_to(FbPitch.goal(p.team)) < 9.0 and (o == null or o.pos.distance_to(p.pos) > 1.9): return "shoot"
 	return "skill" if id == "defend" and s.owner >= 0 and s.players[s.owner].team != s.players[i].team else b
 static func by_id(id: String) -> Dictionary:
 	for d: Dictionary in LIST: if d.id == id: return d

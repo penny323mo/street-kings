@@ -176,6 +176,7 @@ static func trap(m: FbSim, p: FbPlayer) -> void:
 	# what makes a ball hard to kill: its speed, its height, coming from the side or from behind, a man close by, his own run; it is easier for a man who has seen it come and waits for it
 	var hard := 0.055 * maxf(s - 3.0, 0.0) + 0.22 * h + 0.10 * maxf(round_ - 0.9, 0.0) + 0.18 * m.pressure(p) + 0.022 * p.vel.length() + 0.15 * p.tired() + (0.10 if foe else 0.0) - (0.14 if not m.passing.is_empty() and m.passing.to == p.id and m.tick - m.passing.tick > 30 and p.vel.length() < 2.0 else 0.0) - (0.25 if not m.passing.is_empty() and m.players[m.passing.by].team == p.team and FbUlt.on(m.players[m.passing.by], "tide") else 0.0)
 	var fail: float = 1.0 / (1.0 + exp((lerpf(0.30, 0.80, p.r.control) + 0.20 - hard) / 0.12)); var err: float = absf(m.rng.randfn()) * 0.30 * (1.0 - 0.75 * p.r.control) * (0.4 + hard)
+	if foe and FbUlt.on(p, "net"): fail *= 0.25; err *= 0.5
 	var bad := m.rng.randf() < fail; var was := m.ball.vel; m.took(p, not bad); m.touched(p, p.info.foot, "TRAP" if not bad else "")
 	if bad:                                                   # it comes off him
 		m.emit("TRAP", p.id, {"foot": p.info.foot, "ok": false}); m.owner = -1; m.loose(p, 10)

@@ -1,6 +1,6 @@
 extends SceneTree
 ## Makes the lighter triangle lists of the characters for a match (FB-CAM-01): the same vertices, fewer triangles. Run it again when a character has got a new body; tests/fb_load.gd says when that is due.
-## godot --headless --path game -s ../tests/fb_make_lods.gd        writes game/fb/view/lod/<id>.bin
+## godot --headless --path game -s ../tests/fb_make_lods.gd [-- ids=ning,lou]        writes game/fb/view/lod/<id>.bin
 const MAIN := 0.45                           # share of the triangles kept for the body at the distance of a match
 const SHADE := 0.16                          # and for the figure that only throws the shadow
 const HEAD := 4                              # bone
@@ -19,7 +19,9 @@ static func _near(l: Array[PackedInt32Array], aim: float) -> PackedInt32Array:
 	return best
 func _initialize() -> void:
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path("res://fb/view/lod")); var bad := 0
-	for d: Dictionary in Roster.LIST + Roster.LIST.map(func(x: Dictionary) -> Dictionary: return {"id": x.id, "fb": true}):          # in the clothes of both sports (CR-088)
+	var who := Roster.LIST.map(func(x: Dictionary) -> String: return x.id); for i: String in Packs.CAST: if not i in who: who.append(i)
+	for q: String in OS.get_cmdline_user_args(): if q.begins_with("ids="): who = Array(q.substr(4).split(","))          # only these; the files of the others stay as they are
+	for d: Dictionary in who.map(func(x: String) -> Dictionary: return {"id": x}) + who.map(func(x: String) -> Dictionary: return {"id": x, "fb": true}):          # in the clothes of both sports (CR-088)
 		var c := CharModel.new().build(d.id, true, d.has("fb")); var m: ArrayMesh = c.mesh.mesh; var out := {"id": c.body, "key": FbLod.key(m), "main": [], "shade": [], "main_v": [], "shade_v": []}; var n := [0, 0, 0]; var nv := [0, 0, 0]
 		for s in m.get_surface_count():
 			var a := m.surface_get_arrays(s); var full: PackedInt32Array = a[Mesh.ARRAY_INDEX]; 

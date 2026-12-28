@@ -10,7 +10,7 @@ SRC = [('fb/', 'Football pitches: tools/pipeline/fb_areia.py, fb_tapseac.py, fb_
        ('ui/places_fine.jpg', 'tools/pipeline/places.gd and places.py: the same pictures, larger', 'own work'),
        ('ui/places.jpg', 'tools/pipeline/places.gd and places.py: pictures of the courts taken in the game itself', 'own work'),
        ('anim/', 'CMU Graphics Lab Motion Capture Database, retargeted by tools/pipeline/bake_anim.py', 'CMU mocap terms: free use, no resale of the data itself; credit shown in the game'),
-       ('audio/fb_', 'Synthesised by tools/pipeline/fb_audio.py', OWN), ('audio/', 'Synthesised by tools/pipeline/audio.py', OWN), ('chars/wear.bin', 'tools/pipeline/wear.py: bands made around the six bodies, places along arm and leg', OWN), ('chars/', 'Blender Studio Human Base Meshes v1.4.1 body topology, reshaped, dressed and painted by tools/pipeline/build_chars.py', 'CC0 1.0 (base); project-owned (the rest)'),
+       ('audio/fb_', 'Synthesised by tools/pipeline/fb_audio.py', OWN), ('audio/', 'Synthesised by tools/pipeline/audio.py', OWN), ('chars/wear', 'tools/pipeline/wear.py: bands made around the bodies, places along arm and leg', OWN), ('chars/', 'Blender Studio Human Base Meshes v1.4.1 body topology, reshaped, dressed and painted by tools/pipeline/build_chars.py', 'CC0 1.0 (base); project-owned (the rest)'),
        ('env/', 'Built by tools/pipeline/env.py, env_themes.py and court_tex.py', OWN), ('fonts/num', 'Anton / Barlow Condensed (Google Fonts), subset', 'SIL OFL 1.1'), ('licences.txt', 'Written for this project; quotes the licences', 'As quoted'), ('fonts/', 'Noto Sans TC (Google Fonts), subset', 'SIL OFL 1.1')]
 bad = []
 def ok(c, m):
@@ -41,5 +41,5 @@ for f in files:
 c = json.load(open(A + '/anim/clips.json'))['clips']; q = open(A + '/anim/clips.bin', 'rb').read(); need = {'idle', 'ready', 'low', 'walk', 'jog', 'run', 'walk_b', 'walk_l', 'walk_r', 'slide_l', 'slide_r', 'shot', 'layup', 'jump', 'spin_l', 'spin_r', 'fake', 'jab', 'stumble', 'wave'}
 ok(need <= set(c), f'clips missing: {need - set(c)}')
 for k, m in c.items(): ok(m['off'] * 2 + m['frames'] * (6 + 19 * 8) <= len(q), f'clip {k} runs past the end of the file')
-ok(sum(x['size'] for x in now.values()) < 25e6, 'shipped assets over 25 MB')
+ok(sum(x['size'] for x in now.values()) < 28.5e6, 'shipped assets over 28.5 MB')          # 25 until CR-225: twelve characters, not six
 print('points below the armpit half on the arm:', *info); print(*bad, sep='\n'); print(f'assets: {len(files)} files, {tot} character triangles, {sum(x["size"] for x in now.values()) / 1e6:.1f} MB, {len(bad)} problems'); sys.exit(1 if bad else 0)

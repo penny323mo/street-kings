@@ -4,7 +4,8 @@ extends RefCounted
 enum Act { NONE, SHOT, LAYUP, DUNK, PASS, PUMP, CROSS, HESI, BEHIND, SPIN, STEPBACK, STEAL, BLOCK, REBOUND, CATCH, STUMBLE, LAND, FALL, CELEBRATE, LEGS, INOUT, HOP, SIDE, BULL, POST }
 const DRIBBLES := [Act.CROSS, Act.HESI, Act.BEHIND, Act.SPIN, Act.STEPBACK, Act.LEGS, Act.INOUT, Act.HOP, Act.SIDE, Act.BULL, Act.POST]
 ## A chain of four (CR-021): the first two moves are everybody's, the third and the fourth belong to the character.
-const SIGNATURE := {"lok": [Act.BEHIND, Act.HOP], "mika": [Act.INOUT, Act.STEPBACK], "rocco": [Act.INOUT, Act.BULL], "imani": [Act.BEHIND, Act.SIDE], "chiu": [Act.HESI, Act.SPIN], "bao": [Act.HESI, Act.POST]}
+const SIGNATURE := {"lok": [Act.BEHIND, Act.HOP], "mika": [Act.INOUT, Act.STEPBACK], "rocco": [Act.INOUT, Act.BULL], "imani": [Act.BEHIND, Act.SIDE], "chiu": [Act.HESI, Act.SPIN], "bao": [Act.HESI, Act.POST],
+	"ning": [Act.LEGS, Act.SIDE], "nuno": [Act.HESI, Act.STEPBACK], "hoi": [Act.INOUT, Act.HOP], "teo": [Act.HESI, Act.BULL], "sena": [Act.BEHIND, Act.SPIN], "lou": [Act.INOUT, Act.SPIN]}
 func signature() -> Array: return SIGNATURE.get(data.get("look", data.id), SIGNATURE.lok)
 
 ## [startup, active, recovery, stamina]
@@ -77,6 +78,7 @@ var chain_at := -9999
 var chain_last := -1
 var energy := 0.0                  # 0..100, fills the signature move (Ult)
 var ult := 0                       # ticks left of it
+var rush := 0                      # ticks left of a break the whole side runs (Ult comet)
 var mark := 0                      # ticks left of a shot made easier by a master pass
 var feed := 0.0                    # 0..1 how well the last pass set him up; worth something until feed_to
 var feed_to := -1
@@ -145,9 +147,10 @@ func hand_up() -> Vector3: var d := Court.dir(face + (arm if air else 0.0)); ret
 func top_speed(has_ball: bool) -> float:
 	var v := vmax * (carry if has_ball else 1.0) * (1.0 - 0.06 * tired())
 	if not intent.sprint: v *= 0.72
-	if stance: v = minf(v, vmax * shuffle)
+	var k: String = data.get("ult", "") if ult > 0 else ""
+	if stance: v = minf(v, vmax * (maxf(shuffle, 0.90) if k in ["shadow", "glide"] else shuffle))
 	if slow > 0: v *= 0.45
-	if ult > 0: v *= {"phantom": 1.20, "bull": 1.12, "sky": 1.06}.get(data.get("ult", ""), 1.0)
+	v *= {"phantom": 1.20, "bull": 1.12, "sky": 1.06, "shadow": 1.12, "glide": 1.11}.get(k, 1.0) * (1.12 if rush > 0 else 1.0)
 	return v
 
 ## CR-035: the legs push hardest from a standstill and have little left near the top speed (0-2-5-10 m take as long as with an even push); a body that turns has to start and stop turning;
@@ -180,7 +183,7 @@ func motor(want: Vector2, look: float, turn := 14.0, brake := 11.2) -> void:
 		if boost > 0: boost -= 1
 		if ready > 0: ready -= 1
 		if settle > 0: settle -= 1
-		var a := (brake * cut if braking else acc) * (READY_PUSH if ready > 0 else 1.35 if boost > 0 else 1.0) * (0.35 if slow > 0 else 1.0) * (1.0 - 0.15 * tired()) * (1.45 if ult > 0 and data.get("ult", "") == "phantom" else 1.0)
+		var a: float = (brake * cut if braking else acc) * (READY_PUSH if ready > 0 else 1.35 if boost > 0 else 1.0) * (0.35 if slow > 0 else 1.0) * (1.0 - 0.15 * tired()) * ({"phantom": 1.45, "shadow": 1.45, "glide": 1.35}.get(data.get("ult", ""), 1.0) if ult > 0 else 1.0) * (1.20 if rush > 0 else 1.0)
 		if not braking and acc < 12.0:                      # a man who cuts has to stop what he was doing first: no fresh start for him (open looks, CR-023)
 			var on := dv.normalized(); var along := maxf(vel.dot(on), 0.0); var other := clampf((vel - on * along).length() / 2.0, 0.0, 1.0)
 			a *= (1.0 if ready > 0 else lerpf(lerpf(PUSH_0, 1.0, other), PUSH_1, clampf(along / vmax, 0.0, 1.0))) * (0.6 if settle > 0 else 1.0)
@@ -202,6 +205,7 @@ func motor(want: Vector2, look: float, turn := 14.0, brake := 11.2) -> void:
 	aloft = air; chin = 1.0 if act == Act.REBOUND else maxf(chin - CHIN_DOWN * (0.5 if act == Act.LAND else 1.0), 0.0)
 	if slow > 0: slow -= 1
 	var s := vel.length()
-	if intent.sprint and s > vmax * 0.6: stamina = maxf(0.0, stamina - 8.0 * dt)
+	if rush > 0: pass          # nobody tires on the break
+	elif intent.sprint and s > vmax * 0.6: stamina = maxf(0.0, stamina - 8.0 * dt)
 	elif hands_up: stamina = maxf(0.0, stamina - 2.0 * dt)
 	else: stamina = minf(100.0, stamina + (10.0 if s < 0.5 else 6.0) * dt)

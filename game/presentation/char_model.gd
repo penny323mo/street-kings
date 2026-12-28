@@ -51,11 +51,13 @@ static func _head_on(a: Array, b: Array, v0: int, i0: int) -> void:
 	for i in ix.size(): ix[i] += at
 	a[Mesh.ARRAY_INDEX].append_array(ix)
 ## Are the football clothes here? On the web they come after the start (CR-064); until then he plays in what he has on.
-static func has_kit(id: String) -> bool: return Packs.has("fb_kit") and FileAccess.file_exists("res://assets/chars/%s_fb.skm" % id)
+static func has_kit(id: String) -> bool: return Packs.has("cast_fb" if id in Packs.CAST else "fb_kit") and FileAccess.file_exists("res://assets/chars/%s_fb.skm" % id)
 
+const STAND_IN := {"ning": "mika", "nuno": "lok", "hoi": "imani", "teo": "rocco", "sena": "imani", "lou": "chiu"}
 func build(id: String, outline := true, football := false) -> CharModel:
 	var kit := Vector3(0, 1, 1); var w := Wear.of(id)
 	if id == MyPlayer.ID: kit = MyPlayer.kit(); id = MyPlayer.look()
+	if id in Packs.CAST and not Packs.has("cast"): push_warning("%s is not here yet: whoever asks has to wait for Packs.of_people" % id); id = STAND_IN[id]          # no page and no match comes so far (CR-225); if one did, somebody of that build stands there, not nobody
 	body = id + ("_fb" if football and has_kit(id) else ""); var c := _load(body); head = c.hd
 	hip = head.hip; ankle = head.ankle; height = head.height
 	for i in head.bones.size():

@@ -3,7 +3,7 @@ extends Node3D
 ## After-images of a signature move (CR-026 R9): whole bodies left behind in the pose they had, not lines beside the player.
 ## A small pool of skeletons that share the mesh and the skin of the player; each is posed once and then only fades.
 const N := 9
-const LIFE := {"phantom": 0.85, "bull": 0.38, "sky": 0.60}
+const LIFE := {"phantom": 0.85, "bull": 0.38, "sky": 0.60, "shadow": 0.45, "comet": 0.40, "glide": 0.45}
 const MOVE_GAP := 0.52                     # m between two images of an ordinary move
 const MOVE_LIFE := 0.34
 var pool: Array = []                       # {n: Node3D, sk, mi, mat, t, life, a}

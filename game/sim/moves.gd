@@ -567,6 +567,7 @@ static func _punish(m: MatchSim, p: PlayerSim, fw: Vector2, side: Vector2) -> vo
 			if d.length() < 3.0 and d.normalized().dot(fw) > -0.4: _floor(m, p, o)
 			continue
 		if d.length() > 2.6 or d.normalized().dot(fw) < -0.1: continue
+		if Ult.on(o, "shadow"): o.ready = PlayerSim.READY_T; o.slow = 0; o.balance = 1.0; continue          # wherever he goes, she goes
 		var weight := o.right() * o.lean + o.vel * 0.13
 		var edge := clampf((p.data.handle - o.data.defense + 36) / 72.0, 0.0, 1.0)
 		var wrong := -weight.dot(side)
@@ -630,6 +631,7 @@ static func _steal(m: MatchSim, p: PlayerSim) -> void:
 	var ball_side := (Court.flat(m.ball.pos) - o.pos).dot(to_me)
 	if ball_side < 0.05: chance *= 0.35                    # the body shields the ball
 	if art: chance += 0.18
+	if Ult.on(p, "shadow"): chance += 0.20
 	if m.rng.randf() < clampf(chance, 0.03, 0.75):
 		m.stats[p.id].stl += 1; m.stats[o.id].tov += 1; Ult.gain(m, p, 22.0); Hype.lost(m, o.team); Hype.add(m, p, "steal"); Hype.stop(m, p)
 		m.emit("STEAL", p.id, {"on": o.id})

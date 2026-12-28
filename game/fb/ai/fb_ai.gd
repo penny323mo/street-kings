@@ -113,6 +113,12 @@ func _moment(m: FbSim, p: FbPlayer) -> bool:
 		"quake": return mine and b.distance_to(goal) < 19.0 and not m.opens()          # a cannon needs no way to the goal: from midfield on, through the man who stands there
 		"iron": return side == 1 - p.team and p.pos.distance_to(b) < 4.5
 		"sky": return side == p.team and not mine
+		"shadow": return side == 1 - p.team and m.owner >= 0 and p.pos.distance_to(b) < 3.5
+		"net": return side == 1 - p.team and m.owner >= 0 and p.pos.distance_to(b) < 9.0 and (p.pos.distance_to(b) > 2.5 or m.n < 2)          # beside him she would only follow him; alone against one she blocks
+		"gate": return side == 1 - p.team and m.owner >= 0 and p.pos.distance_to(b) < 4.0 and p.pos.distance_to(FbPitch.own(p.team)) < b.distance_to(FbPitch.own(p.team))
+		"still": return mine and b.distance_to(goal) < 13.0 and not m.opens()
+		"comet": return side == p.team and b.distance_to(goal) > 7.0 and not m.opens()
+		"glide": return side == p.team and not mine or side == 1 - p.team and p.pos.distance_to(b) > 4.0
 		"tide": return mine and (not FbUlt.alone(m, p) or minds[p.id].plan.get("k", "") == "shoot")          # alone it is for one shot: when he has made up his mind to shoot, not while he still has a man to beat
 	return false
 

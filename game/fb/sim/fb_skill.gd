@@ -62,6 +62,7 @@ static func pick(m: FbSim, p: FbPlayer, k: int) -> Array:
 		s = 1 if room > 0.0 or room == 0.0 and p.foot > 0 else -1
 	if k != K.AUTO: return [k, s]
 	var v := p.vel.length()
+	if FbEase.me(m, p) and absf(a) <= 0.7: return [FbEase.trick(p, o, d), s]
 	if absf(a) > 2.0 or o != null and p.it.move.length() < 0.3 and d < 1.5: return [K.DRAG_BACK, s]
 	if absf(a) > 0.7: return [K.CROQUETA if d < 1.7 else K.CUT, s]
 	if d < 1.30: return [K.ROULETTE if near > 1.5 or v > 2.5 else K.CROQUETA, s]
@@ -80,10 +81,10 @@ static func start(m: FbSim, p: FbPlayer, k: int, s: int) -> bool:
 		var there := FbControl.place_for(Vector3(at.x, 0, at.y), w, g, x.ahead); var a_ := (there - here - vel * sec) * 2.0 / (sec * sec); var most := p.legs(vel, a_, a_.dot(vel) < 0.0) * 0.88
 		if a_.length() > most: var can := here + vel * sec + a_.limit_length(most) * sec * sec * 0.5; at = FbPitch.clamp_in(at + can - there, FbPitch.R + 0.02); there = can          # further than his legs take him: he plays it to where they do
 		plan.append({"t": t, "foot": g, "at": Vector3(at.x, FbPitch.R, at.y), "u": w, "ahead": x.ahead, "p": there}); vel = (there - here) * 2.0 / sec - vel; here = there
-	var o := marker(m, p, u); var a := u.angle_to(p.it.move) * s if p.it.move.length() > 0.3 else float(M.exit)
-	var out := u.rotated(s * clampf(a, float(M.exit) - 0.45, float(M.exit) + 0.55))
+	var o := marker(m, p, u); var wide: float = maxf(M.exit, FbEase.WIDE) if FbEase.me(m, p) and o != null else float(M.exit); var a := u.angle_to(p.it.move) * s if p.it.move.length() > 0.3 else wide          # a person's move goes round the man (CR-228)
+	var out := u.rotated(s * clampf(a, wide - (0.45 if wide == float(M.exit) else 0.1), wide + 0.55))
 	p.start(A.SKILL, t + 5, {"skill": k, "side": s, "hit": f.t, "foot": f.foot, "at": f.at, "touches": plan.map(func(c: Dictionary) -> Array: return [c.t, c.foot, c.at]), "plan": plan, "n": 0, "tell": maxi(f.t + int(M.tell), 3), "open": M.open, "on": o.id if o != null else -1, "u": u, "exit": out, "pace": M.pace, "path": m.path_no, "spin": TAU * s if k == K.ROULETTE else 0.0, "kind": k, "power": 0.0})
-	p.spot = {"p": f.p, "u": f.u, "tick": m.tick + f.t}; p.skilled = m.tick; p.trick = k; p.stamina = maxf(p.stamina - float(M.cost), 0.0)
+	FbEase.freeze(m, p, o, k); p.spot = {"p": f.p, "u": f.u, "tick": m.tick + f.t}; p.skilled = m.tick; p.trick = k; p.stamina = maxf(p.stamina - float(M.cost), 0.0)
 	m.emit("SKILL", p.id, {"skill": k, "side": s, "on": p.info.on}); return true
 
 ## The first touch: the soonest tick from k0 on at which that foot gets to the ball.
@@ -126,6 +127,7 @@ static func contact(m: FbSim, p: FbPlayer) -> void:
 		d.at = m.ball_at(m.tick + d.t - c.t); d.p = FbControl.place_for(d.at, d.u, d.foot, d.ahead); i.touches[i.n][2] = d.at; p.spot = {"p": d.p, "u": d.u, "tick": m.tick + d.t - c.t}
 		return
 	p.boost = 24; p.spot = {}; if FbArts.doing(p, "burst"): p.boost = 48; p.zip = FbArts.ZIP
+	FbEase.moved(m, p)
 	if FbArts.doing(p, "nutmeg") and FbArts.through(m, p): return
 	var err := absf(m.rng.randfn()) * lerpf(0.26, 0.04, p.r.technique) * (0.7 + 0.6 * m.pressure(p))
 	FbControl.send_on(m, p, c.foot, err, (i.exit as Vector2) * p.vmax * float(i.pace) * (0.86 if p.tired() > 0.0 else (0.95 if p.zip <= 0 else 1.02)))
@@ -133,6 +135,7 @@ static func contact(m: FbSim, p: FbPlayer) -> void:
 ## 0..1: how likely that man is to fall for it.
 ## at, pace: if he were so near and so fast.
 static func odds(p: FbPlayer, o: FbPlayer, k: int, at := -1.0, pace := -1.0) -> float:
+	if FbUlt.on(o, "shadow"): return 0.0          # no move shakes her
 	var M: Dictionary = MOVES[k]; var d := o.pos - p.pos; var l := maxf(d.length(), 0.1); var v := p.vel.length() if pace < 0.0 else pace; var come := maxf(-o.vel.dot(d / l), 0.0); var fit := 0.0; if at >= 0.0: l = at
 	match k:
 		K.STEP_OVER, K.SCISSORS, K.STOP_GO: fit = 0.10 * clampf(come / 3.0, 0.0, 1.0) - 0.20 * clampf((v - 4.5) / 2.0, 0.0, 1.0) - 0.15 * float(l < 0.9)
@@ -151,9 +154,9 @@ static func _trick(m: FbSim, p: FbPlayer) -> void:
 		var d := o.pos - p.pos; var l := d.length()
 		if l > NEAR or absf(u.angle_to(d)) > 1.35 and l > 1.0 or absf(o.fwd().angle_to(-d)) > 1.3: continue          # who does not look at him sees nothing
 		if FbArts.holds(m, p, o): continue
-		var hit := m.rng.randf() < odds(p, o, k); var key := o.id * 100 + k; p.shown[key] = p.shown.get(key, 0) + 1
+		var hit := m.rng.randf() < minf(odds(p, o, k) + (FbEase.fools(m, p) if not FbUlt.on(o, "shadow") else 0.0), 0.92); var key := o.id * 100 + k; p.shown[key] = p.shown.get(key, 0) + 1
 		if not hit: continue
-		o.fooled = roundi(lerpf(15.0, 25.0, p.r.technique) * lerpf(1.15, 0.85, o.r.agility) * (1.5 if FbUlt.on(p, "phantom") else 1.0)); o.slow = o.fooled + 10; o.fool = -r
+		o.fooled = roundi(lerpf(15.0, 25.0, p.r.technique) * lerpf(1.15, 0.85, o.r.agility) * (1.5 if FbUlt.on(p, "phantom") else 1.0) * FbEase.daze(m, p)); o.slow = o.fooled + 10; o.fool = -r
 		if k in [K.DRAG_BACK, K.STOP_GO, K.CUT, K.FAKE_SHOT]: o.fool = (-d / maxf(l, 0.1) - r * (0.6 if k != K.STOP_GO else 0.3)).normalized()          # he runs on
 		if o.act == A.TACKLE and o.t < o.info.hit: o.info["at"] = o.info.at - FbPitch.up(r * 0.3)
 		FbUlt.gain(p, 6.0); m.emit("FOOLED", o.id, {"by": p.id, "skill": k})

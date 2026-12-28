@@ -10,6 +10,8 @@ const FOLLOW := {A.PASS: 9, A.SHOT: 16, A.CHIP: 13, A.VOLLEY: 18, A.HEADER: 12, 
 
 const EARLY := 0.3                           # what a tap is worth that comes before the ball has left his friend's foot
 ## Buttons. SHOOT fills the bar while it is held and kicks on release, PASS goes at once and gets its weight from how long it is held during the swing.
+## The bar in the next tick. With a hand it fills more slowly and stops when it is full: holding on costs nothing (CR-228).
+static func fill(c: float, e: float) -> float: return minf(c + 1.0 / (FULL * (1.0 + 0.4 * e)), 1.2 if e <= 0.0 else 1.0)
 static func buttons(m: FbSim, p: FbPlayer) -> void:
 	if not p.it.shoot and p.charge <= 0.0 and p.kick.is_empty() and (not p.it.pass_ball or p.prev_pass):          # nothing pressed, nothing waiting: most men in most ticks. Whether the ball comes to him need not be asked
 		p.off = false; p.charge = 0.0; return
@@ -17,13 +19,13 @@ static func buttons(m: FbSim, p: FbPlayer) -> void:
 	if p.charge > 0.0 and p.it.skill != FbIntent.Skill.NONE and (m.owner == p.id or m.owner < 0): p.charge = 0.0; p.off = true          # SKILL while the bar fills: he only shows the shot, or lets the ball run
 	elif not p.it.shoot: p.off = false
 	if p.off: pass
-	elif p.it.shoot and mine: p.charge = minf(p.charge + 1.0 / FULL, 1.2) if has else 0.001          # the bar waits until the ball is on its way: who holds on until it is there would send it over the bar
+	elif p.it.shoot and mine: p.charge = fill(p.charge, FbEase.on(m, p)) if has else 0.001          # the bar waits until the ball is on its way: who holds on until it is there would send it over the bar
 	elif p.it.shoot and p.charge > 0.0 and m.owner >= 0 and m.players[m.owner].team != p.team: p.charge = 0.0          # it was taken off him
 	elif not p.it.shoot:
 		if p.charge > 0.0 and mine: p.kick = {"k": "shot", "power": p.charge if has else EARLY, "left": 46, "curl": p.it.curl, "chip": p.it.chip, "aim": wants(m, p, p.mark), "art": p.mark}
 		p.charge = 0.0
 	if p.charge > 0.0: FbArts.aims(m, p)
-	if not FbDead.pen(m, p) and (p.it.aim == Vector2.ZERO and (p.mark if p.charge > 0.0 else str(p.kick.get("art", ""))) in FbArts.SHOTS or p.it.aim == Vector2.ZERO and p.it.move.length() <= 0.1 and (p.charge > 0.0 or p.kick.get("k", "") == "shot")): _round(m, p)          # nor does he need a skill to turn to the goal when the thumb leaves it to him (CR-216)
+	if not FbDead.pen(m, p) and (FbEase.me(m, p) and p.it.aim == Vector2.ZERO and m.owner == p.id and (p.charge > 0.0 or p.kick.get("k", "") == "shot") or p.it.aim == Vector2.ZERO and (p.mark if p.charge > 0.0 else str(p.kick.get("art", ""))) in FbArts.SHOTS or p.it.aim == Vector2.ZERO and p.it.move.length() <= 0.1 and (p.charge > 0.0 or p.kick.get("k", "") == "shot")): _round(m, p)          # nor does he need a skill to turn to the goal when the thumb leaves it to him (CR-216)
 	if p.it.pass_ball and not p.prev_pass:
 		if mine: p.kick = {"k": "pass", "power": 0.0, "left": 40, "kind": p.it.pass_kind, "to": p.it.pass_to, "aim": p.it.way(), "art": FbArts.pick(m, p, FbArts.PASSES)}
 		elif m.owner < 0 or m.players[m.owner].team == p.team:
@@ -32,14 +34,15 @@ static func buttons(m: FbSim, p: FbPlayer) -> void:
 	if p.kick.is_empty(): return
 	p.kick.left -= 1
 	if p.kick.left <= 0 or not mine: p.kick = {}; return
+	if FbEase.turns(m, p): return
 	if has and (p.act == A.NONE or (p.act == A.TRAP and p.t > p.info.hit)): begin(m, p)
 
 ## A thumb has pressed a golden SHOOT: he comes round to the goal while he draws back his leg. The stick still leads him, but not further than this from the line to the goal.
 const ROUND := 0.6
 static func _round(m: FbSim, p: FbPlayer) -> void:
 	var to := (FbPitch.goal(p.team) - p.pos).normalized(); var w := p.it.move; var l := w.length()
-	if l > 0.1: p.it.move = FbControl.turned(to, w, ROUND) * maxf(l, 0.5)
-	elif absf(p.fwd().angle_to(to)) > ROUND: p.it.move = to * 0.5
+	if l > 0.1: p.it.move = FbControl.turned(to, w, ROUND if not FbEase.me(m, p) else 0.25) * maxf(l, 0.5)
+	elif absf(p.fwd().angle_to(to)) > (ROUND if not FbEase.me(m, p) else 0.25): p.it.move = to * 0.5
 
 ## A free ball close by: whoever asks for it may strike it first time.
 static func _near(m: FbSim, p: FbPlayer) -> bool: var b := m.ball_at(m.tick + 14); return m.owner < 0 and p.out <= 0 and m.tick >= p.lock and m.passing.is_empty() and p.pos.distance_to(Vector2(b.x, b.z)) < 3.4
@@ -121,7 +124,7 @@ static func hit(m: FbSim, p: FbPlayer) -> void:
 ## What makes a kick stray, on top of his skill.
 static func _strain(m: FbSim, p: FbPlayer, dir: Vector2) -> float:
 	var i := p.info; var off := absf(p.fwd().angle_to(dir)) if not p.act in [A.BACKHEEL, A.BICYCLE] else absf((-p.fwd()).angle_to(dir)); var run := p.vel.length() / p.vmax
-	return (1.0 + 0.9 * (1.0 - p.r.weak_foot) * float(i.foot != p.foot and p.act != A.HEADER)) * (1.0 + 0.7 * m.pressure(p) * FbArts.nerve(p)) * (1.0 + 0.45 * run * run) * (1.0 + 0.9 * maxf(off - 0.5, 0.0)) * (1.0 + 0.035 * (m.ball.vel - FbPitch.up(p.vel)).length() * float(i.first)) * (1.0 + 0.4 * p.tired())
+	return (1.0 + 0.9 * (1.0 - p.r.weak_foot) * float(i.foot != p.foot and p.act != A.HEADER)) * (1.0 + 0.7 * m.pressure(p) * FbArts.nerve(p)) * (1.0 + 0.45 * run * run) * (1.0 + 0.9 * maxf(off - 0.5, 0.0) * (0.5 if FbEase.me(m, p) and p.act == A.SHOT else 1.0)) * (1.0 + 0.035 * (m.ball.vel - FbPitch.up(p.vel)).length() * float(i.first)) * (1.0 + 0.4 * p.tired())
 
 # ---- passes ----
 ## Who gets it: the way of the stick first, then how open the lane is and how free he stands.
@@ -134,8 +137,8 @@ static func choose(m: FbSim, p: FbPlayer, stick: Vector2, to: int, kind: int) ->
 		var d := q.pos - b; var l := d.length(); if l < 1.0: continue
 		var s := 0.0; var near := m.nearest(q, 1 - p.team)
 		if stick.length() > 0.3:
-			var a := absf(stick.angle_to(d)); s -= a * 2.6
-			if a > 1.25: continue
+			var a := absf(stick.angle_to(d)); s -= a * (2.6 if not FbEase.me(m, p) else 2.0)
+			if a > 1.25 and not FbEase.me(m, p): continue          # a pass of a person always finds a friend, the one he points at best (CR-228)
 		else: s -= absf(p.fwd().angle_to(d)) * 0.4 - 0.05 * d.x * FbPitch.ahead(p.team)
 		s += 0.9 * lane(m, p.team, b, q.pos, kind == FbIntent.PassKind.LOFTED) + (0.25 * clampf(near.pos.distance_to(q.pos), 0.0, 3.0) if near != null else 0.75)
 		s += (0.6 if q.calling > 0 else 0.0) - 0.03 * absf(l - 6.0)
@@ -151,7 +154,7 @@ static func lane(m: FbSim, team: int, a: Vector2, b: Vector2, over := false) -> 
 		for i in 3:
 			var t := lerpf(t0, end, i * 0.5); var way := t * v
 			if over and way > 1.8: continue          # over their heads; who is there when it comes down is another question (FbAttack.pass_odds)
-			var s := maxf(t - 0.15, 0.0); out = minf(out, ((o.pos + run * minf(t, 0.55)).distance_to(a + u * way) - 0.55 - minf(4.5 * s * s, 5.0 * s)) / 0.9 + 0.15)
+			var s := maxf(t - 0.15, 0.0); out = minf(out, ((o.pos + run * minf(t, 0.55)).distance_to(a + u * way) - (0.55 if not FbUlt.on(o, "net") else 1.0) - minf(4.5 * s * s, 5.0 * s)) / 0.9 + 0.15)
 	return clampf(out, 0.0, 1.0)
 ## Where to play it for a man who runs, and how long it is on its way.
 static func lead(m: FbSim, p: FbPlayer, q: FbPlayer, kind: int, weight: float) -> Dictionary:
@@ -191,7 +194,7 @@ static func _pass(m: FbSim, p: FbPlayer) -> void:
 	if q != null and not i.via.is_empty(): via = bank(m, p, from, to, i.aim); if via.is_empty(): via = i.via
 	var art := FbArts.passing(m, p, not via.is_empty()); var way: Vector2 = via.at if not via.is_empty() else to; if art == "boards": way = FbArts.off_boards(m, p, way, v)
 	var dir := (way - from).normalized(); var skill: float = p.r.passing
-	var wild := lerpf(5.2, 1.3, skill) * _strain(m, p, dir) * (1.35 if p.act == A.BACKHEEL else 1.0) * FbUlt.stray(p, A.PASS) * FbArts.stray(p); v *= FbUlt.force(p, A.PASS) * FbArts.force(p); var yaw := deg_to_rad(m.rng.randfn() * wild); var w := 1.0 + m.rng.randfn() * lerpf(0.09, 0.025, skill)
+	var wild := lerpf(5.2, 1.3, skill) * _strain(m, p, dir) * (1.35 if p.act == A.BACKHEEL else 1.0) * FbUlt.stray(p, A.PASS) * FbArts.stray(p) * FbEase.true_pass(m, p); v *= FbUlt.force(p, A.PASS) * FbArts.force(p); var yaw := deg_to_rad(m.rng.randfn() * wild); var w := 1.0 + m.rng.randfn() * lerpf(0.09, 0.025, skill)
 	m.ball.spin = Vector3.ZERO
 	if p.act == A.HEADER: m.ball.vel = FbPitch.up(dir.rotated(yaw) * minf(v * 0.8, 9.0) * w, 0.6)
 	elif kind == FbIntent.PassKind.LOFTED:
@@ -238,6 +241,7 @@ const GOLDEN := 3.2
 static func wants(m: FbSim, p: FbPlayer, art: String) -> Vector2:
 	if FbDead.pen(m, p): return FbDead.pen_way(m, p)
 	var w := p.it.way(); var from := m.ball.flat(); var goal := FbPitch.goal(p.team); if p.it.aim != Vector2.ZERO: return w
+	if FbEase.me(m, p): return FbEase.aim(m, p)
 	if art == "": return w if w.length() > 0.3 else (goal - from).normalized()          # SHOOT without the stick means the goal, not wherever he happens to look (CR-216)
 	var d := w if w.length() > 0.3 else p.fwd(); var half := FbPitch.GOAL_W * 0.5 - 0.25
 	if absf(d.angle_to(goal - from)) > GOLDEN: return w if w.length() > 0.3 else (goal - from).normalized()
@@ -259,7 +263,7 @@ static func _shot(m: FbSim, p: FbPlayer) -> void:
 		A.BACKHEEL: v = lerpf(7.5, 11.0, minf(power, 1.0)); wild *= 2.2; high = 0.2
 	if a in [A.VOLLEY, A.HEADER, A.BICYCLE]: wild *= 1.0 + AWRY * m.ball.flat_vel().length()          # a ball that comes fast from the side is hard to turn (CR-204)
 	v *= 1.0 - 0.10 * p.tired(); if i.foot != p.foot and a != A.HEADER: v *= lerpf(0.86, 0.98, p.r.weak_foot)
-	var lone := FbUlt.lone(m, p); wild *= _strain(m, p, d) * FbUlt.stray(p, a, lone) * FbArts.stray(p); v *= FbUlt.force(p, a) * FbArts.force(p)
+	var lone := FbUlt.lone(m, p); wild *= _strain(m, p, d) * FbUlt.stray(p, a, lone) * FbArts.stray(p) * (1.0 - 0.35 * FbEase.on(m, p)); v *= FbUlt.force(p, a) * FbArts.force(p)
 	if a in [A.SHOT, A.VOLLEY] and absf(i.curl) > 0.1: spin = Vector3(0, -i.curl * lerpf(30.0, 160.0, p.r.curve) * (1.5 if FbUlt.on(p, "bend") else FbArts.bend(p)), 0); v *= 0.92
 	else: spin = sq * -lerpf(0.0, 12.0, minf(power, 1.0))
 	var to := Vector3(from.x + d.x * far, high, from.z + d.y * far); var go := Vector3.ZERO
@@ -272,7 +276,7 @@ static func _shot(m: FbSim, p: FbPlayer) -> void:
 	var on := at_goal and m.would_score(p.team); if on: p.stats.on_target += 1; FbUlt.gain(p, 7.0)
 	m.shot = {"by": p.id, "tick": m.tick, "on": on, "from": Vector2(from.x, from.z), "dir": go}
 	if art != "": m.shot["art"] = art
-	if lone: FbUlt.spend(m, p)
+	if lone or FbUlt.on(p, "still") and not FbDead.pen(m, p): FbUlt.spend(m, p)
 	m.emit("SHOT", p.id, {"kind": a, "power": minf(power, 1.0), "foot": i.foot, "on": on, "v": go.length(), "curl": i.curl, "dir": go})
 
 static func _lift(from: Vector3, to: Vector3, far: float, deg: float) -> Vector3:

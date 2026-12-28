@@ -9,7 +9,9 @@ const ALL := {"onetouch": "shoot", "calm": "shoot", "swerve": "shoot", "cannon":
 const DEFENCE := ["hook", "recover", "sweep", "shutter", "anchor"]
 ## Five for everybody; the first three are there from the first match.
 const OF := {"lok": ["burst", "nutmeg", "chain", "spin", "givego"], "mika": ["swerve", "onetouch", "calm", "givego", "chain"], "rocco": ["hook", "anchor", "sweep", "shutter", "cannon"],
-	"imani": ["recover", "onetouch", "burst", "sweep", "calm"], "chiu": ["thread", "boards", "hook", "spin", "swerve"], "bao": ["cannon", "shutter", "anchor", "hook", "calm"]}
+	"imani": ["recover", "onetouch", "burst", "sweep", "calm"], "chiu": ["thread", "boards", "hook", "spin", "swerve"], "bao": ["cannon", "shutter", "anchor", "hook", "calm"],
+	"ning": ["hook", "burst", "recover", "givego", "anchor"], "nuno": ["swerve", "calm", "shutter", "boards", "thread"], "hoi": ["sweep", "thread", "recover", "onetouch", "boards"],
+	"teo": ["anchor", "shutter", "cannon", "sweep", "givego"], "sena": ["burst", "givego", "recover", "nutmeg", "boards"], "lou": ["onetouch", "shutter", "givego", "calm", "spin"]}
 const SLOTS := 3
 const REST := [840, 720, 600]                # ticks until it can be used again, by stars
 const PAY := 5.0                             # energy for the signature move

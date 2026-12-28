@@ -103,7 +103,7 @@ static func played(m: FbSim, p: FbPlayer) -> void:
 static func offers(m: FbSim, p: FbPlayer) -> Array:
 	if m.dead.is_empty() or m.phase == FbSim.Phase.GOAL or m.phase == FbSim.Phase.OVER: return []
 	if m.dead.k == "pen": return ["shoot"] if p.id == m.dead.by and m.dead.kicked < 0 else ["none"]
-	return ["shoot", "pass", "ult"] if p.id == m.dead.by else ["call", "sprint"]
+	return (["shoot", "pass", "ult"] if FbUlt.side(p) != "def" else ["shoot", "pass"]) if p.id == m.dead.by else ["call", "sprint"]
 
 # ---- the man at the ball ----
 ## Which way he means to kick.

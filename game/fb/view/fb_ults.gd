@@ -2,8 +2,10 @@ class_name FbUlts
 extends RefCounted
 ## What the signature moves look like while they run (FB-CAM-01). One picture for each, that says what it does, and the same person keeps his picture from the basketball side: Lok leaves images of himself, Imani has wings, the floor breaks under Bao.
 ## Reads only p.ult (ticks left), p.data.fb.ult and the event ULT; nothing here changes the match.
-const COL := {"phantom": Color("7de3ff"), "bend": Color("ff7ad9"), "iron": Color("8fbcf0"), "sky": Color("b79bff"), "tide": Color("3fb8ff"), "quake": Color("ffa52e")}
-const SECOND := {"phantom": Color("a06bff"), "bend": Color("ffd257"), "iron": Color("ffb040"), "sky": Color.WHITE, "tide": Color("bff4ff"), "quake": Color("d9541e")}
+const COL := {"phantom": Color("7de3ff"), "bend": Color("ff7ad9"), "iron": Color("8fbcf0"), "sky": Color("b79bff"), "tide": Color("3fb8ff"), "quake": Color("ffa52e"),
+	"shadow": Color("5b86ff"), "still": Color("e2ecff"), "net": Color("2fd3dc"), "gate": Color("c9d64a"), "comet": Color("ff74c4"), "glide": Color("f6e3b4")}          # the second line is CR-226, in the colours of basketball (Fx.ULT_COL)
+const SECOND := {"phantom": Color("a06bff"), "bend": Color("ffd257"), "iron": Color("ffb040"), "sky": Color.WHITE, "tide": Color("bff4ff"), "quake": Color("d9541e"),
+	"shadow": Color("2a3a9c"), "still": Color("8fb4ff"), "net": Color("d6fbff"), "gate": Color("7d8a2a"), "comet": Color("ffd257"), "glide": Color.WHITE}
 const FLOOR := 0.03
 const GHOST_GAP := 0.95                      # m between two images: apart enough to be seen as figures
 const GHOST_LIFE := 0.50
@@ -41,9 +43,13 @@ func event(e: Dictionary, sim: FbSim, b: Vector3, chars: Array) -> void:
 				"quake": if e.type == "SHOT": _cracks(b, 9, 1.9, to); fx.ring(Vector3(b.x, FLOOR, b.z), c, 1.8); fx.dust(b, 12, 3.4, 0.30); fx.ribbon(Color(c, 0.78), 0.15, 20, 1.6); fx.lines_to(b, 0.7, 0.30, c.lerp(Color.WHITE, 0.4))
 				"bend": fx.ribbon(Color(c, 0.80), 0.10, 34, 2.4); fx.slash(b, 0.55, c)
 				"tide": fx.ribbon(Color(c, 0.75), 0.12, 26, 2.0); for i in 3: fx.ring(Vector3(b.x, FLOOR, b.z), c if i % 2 == 0 else ink(SECOND[k]), 0.6 + 0.45 * i)
+				"still": if e.type == "SHOT": fx.ribbon(Color(c, 0.85), 0.07, 30, 2.2); _clock(Vector3(b.x, FLOOR, b.z), 0.9, c, 0.45); fx.slash(b, 0.5, Color.WHITE)
 				_: fx.ribbon(Color(c, 0.65), 0.085, 18, 1.4)
+		"STOPPED":
+			var o: Vector3 = (chars[int(e.on)] as Node3D).position; var q := (at + o) * 0.5 + Vector3(0, 0.9, 0); fx.bang(q, 0.62, ink(COL.gate)); fx.ring(Vector3(q.x, FLOOR, q.z), ink(COL.gate), 1.4); fx.dust(Vector3(q.x, FLOOR, q.z), 7, 2.2, 0.24)
 		"TACKLE", "SLIDE", "BLOCK", "STEAL", "INTERCEPT":
-			shot = ""; if k == "iron" and e.get("ok", true): _sparks(b, 18, Vector3.UP); fx.bang(b, 0.62, ink(COL.iron)); fx.ring(Vector3(at.x, FLOOR, at.z), ink(COL.iron), 1.5)
+			shot = ""; if k in ["shadow", "net", "gate"] and e.get("ok", true): fx.bang(b, 0.55, ink(COL[k])); fx.ring(Vector3(at.x, FLOOR, at.z), ink(COL[k]), 1.4)
+			if k == "iron" and e.get("ok", true): _sparks(b, 18, Vector3.UP); fx.bang(b, 0.62, ink(COL.iron)); fx.ring(Vector3(at.x, FLOOR, at.z), ink(COL.iron), 1.5)
 		"TOUCH", "TRAP", "GOAL", "NET": shot = ""
 
 ## The moment it begins: the same shape for all (a column of light and two rings), and then its own sign.
@@ -57,7 +63,20 @@ func start(at: Vector3, k: String) -> void:
 		"quake": _cracks(f, 11, 2.5); fx.dust(f, 14, 4.6, 0.40)
 		"iron": _sparks(f + Vector3(0, 0.2, 0), 26, Vector3.UP)
 		"tide": for i in 4: fx.ring(f, c if i % 2 else d, 1.2 + 0.7 * i)
+		"still": _clock(f, 3.2, c, 0.60)          # as far as they lag
+		"net": _mesh(f, 1.5, c, 0.60)
+		"gate": _sparks(f + Vector3(0, 0.2, 0), 18, Vector3.UP); fx.ring(f, c, 1.2)
+		"comet": for i in 5: var a := TAU * i / 5.0; fx.line(f + Vector3(cos(a) * 0.6, 0.6, sin(a) * 0.6), Vector3(cos(a), 0.3, sin(a)) * 0.45, Vector3(cos(a), 0.2, sin(a)) * 5.0, 0.07, c if i % 2 else d, 0.45)
 		"bend": for i in 3: fx.slash(f + Vector3(0, 0.45 + 0.40 * i, 0), 0.62, c if i % 2 == 0 else d, false, 0.34 + 0.06 * i)
+
+## The face of a clock on the floor whose hand has all but stopped.
+func _clock(at: Vector3, r: float, c: Color, life: float) -> void:
+	for i in 12: var a := TAU * i / 12.0; var o := Vector3(cos(a), 0, sin(a)); fx.line(Vector3(at.x, FLOOR + 0.01, at.z) + o * r, o * r * (0.18 if i % 3 == 0 else 0.10), Vector3.ZERO, 0.07, c if i % 3 else ink(Color.WHITE), life)
+	var h := t * 0.5; fx.line(Vector3(at.x, FLOOR + 0.02, at.z) + Vector3(cos(h), 0, sin(h)) * r * 0.42, Vector3(cos(h), 0, sin(h)) * r * 0.42, Vector3.ZERO, 0.06, ink(Color.WHITE), life)
+## The meshes of a net on the floor.
+func _mesh(at: Vector3, r: float, c: Color, life: float) -> void:
+	for i in 8: var a := TAU * i / 8.0 + 0.2; var o := Vector3(cos(a), 0, sin(a)); fx.line(Vector3(at.x, FLOOR + 0.01, at.z) + o * r * 0.66, o * r * 0.30, Vector3.ZERO, 0.05, c, life)
+	for q: float in [0.50, 0.76, 1.0]: for i in 8: var a := TAU * (i + 0.5) / 8.0 + 0.2; var o := Vector3(cos(a), 0, sin(a)); fx.line(Vector3(at.x, FLOOR + 0.01, at.z) + o * r * q * 0.93, Vector3(-o.z, 0, o.x) * r * q * 0.37, Vector3.ZERO, 0.045, c if q < 1.0 else ink(Color.WHITE), life)
 
 ## Jagged cracks run out over the floor and stay for a moment; towards: they go mostly that way.
 func _cracks(at: Vector3, n: int, len_: float, towards := Vector3.ZERO) -> void:
@@ -113,6 +132,28 @@ func step(sim: FbSim, chars: Array, anims: Array, b: Vector3, dt: float, shown: 
 				if tick: for m: FbPlayer in sim.players: if m.team == p.team and m.id != p.id: var o: Vector3 = (chars[m.id] as Node3D).position; var go := o - at; go.y = 0.0; var u := fposmod(t * 1.1 + m.id * 0.37, 1.0); var q := at + go * u; var ac := Vector3(-go.z, 0, go.x).normalized(); fx.line(Vector3(q.x, FLOOR, q.z) + ac * 0.10 * sin(t * 16.0), go.normalized() * minf(0.45, go.length() * 0.2), go * 0.35, 0.060, Color(col if m.id % 2 else two, 0.8), 0.42)
 			"quake":                               # the floor gives way under every step
 				if down >= 0 and sp > 1.0: _cracks(sole, 3, 0.75); fx.dust(sole, 3, 1.7, 0.20)
+			"shadow":                              # she runs in his steps: light runs over the floor from her to the man with the ball
+				if tick and sim.owner >= 0 and sim.players[sim.owner].team != p.team:
+					var go: Vector3 = (chars[sim.owner] as Node3D).position - at; go.y = 0.0
+					if go.length() < 6.0: for i in 3: var q := at + go * fposmod(t * 2.2 + i / 3.0, 1.0); fx.line(Vector3(q.x, FLOOR + 0.01, q.z), go.normalized() * 0.30, Vector3.ZERO, 0.10, col if i else ink(Color.WHITE), 0.30)
+				if far > GHOST_GAP * 0.8: ghosts.leave(c, two, 0.34, 0.7); last[p.id] = at          # and her own shadow is close behind her
+			"still":                               # the clock goes with him until the shot is off, and dust hangs in the air
+				if tick: _clock(at, 1.05, col, 0.09); var a := randf() * TAU; fx.line(at + Vector3(cos(a) * 1.1, randf_range(0.4, 2.0), sin(a) * 1.1), Vector3(0, 0.05, 0), Vector3(0, 0.04, 0), 0.05, col, 0.9)
+			"net":                                 # as wide as she reaches
+				if tick: _mesh(at, 1.15, col, 0.09)
+			"gate":                                # bars beside and before him where the ball stops, and a beam over them
+				for i in 5: fx.still(at + f * 0.30 + r * (i - 2) * 0.24 + Vector3(0, 0.52, 0), Vector3(0, 0.48, 0), 0.07, Color(col, 0.75) if i % 2 else Color(1, 1, 1, 0.65), frame)
+				for y: float in [0.12, 0.92]: fx.still(at + f * 0.30 + Vector3(0, y, 0), r * 0.56, 0.08, Color(col, 0.85), frame)
+				if down >= 0 and sp > 1.0: fx.dust(sole, 3, 1.4, 0.18)
+			"comet":                               # a tail behind everybody of his side who runs
+				if tick:
+					for q: FbPlayer in sim.players:
+						if q.team != p.team or q.vel.length() < 2.5: continue
+						var o: Vector3 = (chars[q.id] as Node3D).position; var u := Vector3(q.vel.x, 0, q.vel.y).normalized(); var s := Vector3(-u.z, 0, u.x)
+						for i in 4 if q == p else 2: fx.line(o - u * 0.35 + s * randf_range(-0.22, 0.22) + Vector3(0, randf_range(0.3, 1.5), 0), -u * randf_range(0.35, 0.75), -u * 0.8, 0.060, col if i % 2 else two, 0.34)
+			"glide":                               # feathers come off him and sink, each long step leaves a ring as on water
+				if tick: var a := randf() * TAU; fx.line(at + Vector3(cos(a) * 0.35, randf_range(0.9, 1.9), sin(a) * 0.35), Vector3(cos(a + 1.2) * 0.16, 0.05, sin(a + 1.2) * 0.16), Vector3(cos(a) * 0.5, -0.7, sin(a) * 0.5), 0.085, col if randf() < 0.6 else two, 0.95)
+				if down >= 0 and sp > 2.0: fx.ring(sole, col, 0.75)
 ## The ball while it flies with a mark.
 func _ball(sim: FbSim, b: Vector3, tick: bool) -> void:
 	var v := sim.ball.vel; if shot_t > 2.6 or sim.owner >= 0 and shot_t > 0.2 or v.length() < 2.0 and shot_t > 0.2: shot = ""; return

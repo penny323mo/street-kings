@@ -5,12 +5,12 @@ const STAGES := [
 	{"n": 2, "lv": 0, "court": "macau", "away": ["mika", "rocco"], "target": 9, "goal": ["ast", 2]},
 	{"n": 3, "lv": 1, "court": "macau", "away": ["mika", "imani", "chiu"], "target": 11, "goal": ["reb", 3]},
 	{"n": 3, "lv": 1, "court": "macau", "away": ["rocco", "imani", "bao"], "target": 21, "goal": ["stl", 1], "boss": true},
-	{"n": 3, "lv": 1, "court": "harbor", "away": ["mika", "rocco", "bao"], "target": 15, "goal": ["tpm", 1]},
-	{"n": 1, "lv": 2, "court": "harbor", "away": ["rocco"], "target": 9, "goal": ["perfect", 2]},
-	{"n": 3, "lv": 2, "court": "harbor", "away": ["lok", "imani", "chiu"], "target": 0, "time": 120, "goal": ["pts", 6]},
-	{"n": 3, "lv": 2, "court": "harbor", "away": ["rocco", "chiu", "bao"], "target": 21, "goal": ["ast", 3], "boss": true},
+	{"n": 3, "lv": 1, "court": "harbor", "away": ["hoi", "nuno", "lou"], "target": 15, "goal": ["tpm", 1]},
+	{"n": 1, "lv": 2, "court": "harbor", "away": ["teo"], "target": 9, "goal": ["perfect", 2]},
+	{"n": 3, "lv": 2, "court": "harbor", "away": ["ning", "sena", "imani"], "target": 0, "time": 120, "goal": ["pts", 6]},
+	{"n": 3, "lv": 2, "court": "harbor", "away": ["chiu", "hoi", "teo"], "target": 21, "goal": ["ast", 3], "boss": true},
 	{"n": 2, "lv": 3, "court": "rooftop", "away": ["imani", "bao"], "target": 11, "goal": ["blk", 1]},
-	{"n": 3, "lv": 3, "court": "rooftop", "away": ["lok", "mika", "chiu"], "target": 21, "goal": ["tpm", 2]},
+	{"n": 3, "lv": 3, "court": "rooftop", "away": ["mika", "nuno", "sena"], "target": 21, "goal": ["tpm", 2]},
 	{"n": 1, "lv": 4, "court": "rooftop", "away": ["imani"], "target": 11, "goal": ["tov", -1]},
 	{"n": 3, "lv": 4, "court": "rooftop", "away": ["rocco", "imani", "bao"], "target": 21, "goal": ["pts", 8], "boss": true}]
 const CHALLENGES := [
@@ -170,6 +170,10 @@ static func offer(r: Dictionary) -> Array:
 const SKILL_KIND := {"three": "outside", "mid": "outside", "speed": "drive", "handle": "drive", "layup": "drive", "dunk": "drive", "block": "block", "steal": "hands", "defense": "lock", "rebound": "glass", "passing": "pass"}
 static func scout(r: Dictionary) -> Dictionary:           # {away, level, id, key, value, average, kind}
 	if FbHold.is_run(r): return FbHold.scout(r)
+	var q := r.duplicate(); var last := []; var out := {}          # from the first team on: what the two before were known for is not said again (CR-226)
+	for st in int(r.streak) + 1: q.streak = st; out = _known(q, last); last = [out.kind] + last.slice(0, 1)
+	return out
+static func _known(r: Dictionary, last: Array) -> Dictionary:
 	var m := _run_match(r); var all := []
 	for id: String in m.away:
 		var c := boosted(Roster.by_id(id), m.boost)
@@ -177,7 +181,8 @@ static func scout(r: Dictionary) -> Dictionary:           # {away, level, id, ke
 	all.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.z > b.z or a.z == b.z and a.id + a.key < b.id + b.key)
 	var picks := []                         # strongest first: one per opponent, no kind twice
 	for x: Dictionary in all: if picks.all(func(p: Dictionary) -> bool: return p.id != x.id and p.kind != x.kind): picks.append(x)
-	var out: Dictionary = picks[int(r.streak) % picks.size()].duplicate(); out.away = m.away; out.level = m.level; return out
+	var fresh := picks.filter(func(p: Dictionary) -> bool: return not p.kind in last)
+	var out: Dictionary = (fresh if fresh else picks)[int(r.streak) % (fresh.size() if fresh else picks.size())].duplicate(); out.away = m.away; out.level = m.level; return out
 static func _spread(k: String) -> float:                  # standard deviation of a rating among the characters
 	var a := Roster.average(k); var v := 0.0
 	for d_ in Roster.LIST: v += pow(d_[k] - a, 2.0)

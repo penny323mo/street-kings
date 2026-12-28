@@ -8,10 +8,14 @@ const RUN := PI * 0.35                       # which way he runs; the camera sta
 var style := ""
 var at_tick := 0
 func _init(sz := Vector2(420, 640)) -> void: super(sz); fball.visible = false
-func show_char(i: String, celebrate := false) -> void: super(i, celebrate); cam.position *= Vector3(1.0, 1.06, 1.26)          # room for both arms and a leap
+func show_char(i: String, celebrate := false) -> void:
+	super(i, celebrate); if model == null: return
+	cam.position *= Vector3(1.0, 1.06, 1.26); var k := 2.0 * tan(deg_to_rad(cam.fov * 0.5)); var high := cam.position.z * k; var need := (model.height * 1.07 + 0.08) * size.y / maxf(size.x, 1.0)          # room for both arms and a leap, and for the wings of the tallest (CR-225): 2.21 m from hand to hand
+	if need > high: cam.position += Vector3(0.0, (need - high) * 0.40, (need - high) / k)
 ## From the start, with this one.
 func show_cheer(s: String) -> void:
-	style = s; foot.style = s; foot.plan.on = false; _rest(); at_tick = LONG + REST - 2
+	style = s; if game == null or model == null: return
+	foot.style = s; foot.plan.on = false; _rest(); at_tick = LONG + REST - 2
 func _rest() -> void: var p: FbPlayer = game.sim.players[0]; game.sim.phase = FbSim.Phase.LIVE; foot.cheer = 0; p.finish()
 func _play(i: String) -> void:
 	super(i); foot.style = style; at_tick = 0; var s := game.sim; s.owner = -1; s.ball.place(Vector2(1.5, 7.0)); s.players[0].pos = Vector2(-3.0, 0.0); s.players[0].face = RUN

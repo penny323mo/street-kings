@@ -1,26 +1,30 @@
 class_name UltNow
 ## What a signature move is good for, said while it runs: the picture of the button, one line, and the time that is left (CR-125).
 ## Not a lesson that is told three times: it is the state of the match, like the shot clock, so it is there every time.
-const SAY := {"phantom": ["skill", "skill", "B"], "rain": ["shoot", "shoot", "X"], "bull": ["sprint", "sprint", "RT"], "sky": ["dunk", "shoot", "X"], "gift": ["pass", "pass", "A"], "quake": ["dunk", "shoot", "X"], "alone": ["shoot", "shoot", "X"]}          # picture, key, button of a pad
+const SAY := {"phantom": ["skill", "skill", "B"], "rain": ["shoot", "shoot", "X"], "bull": ["sprint", "sprint", "RT"], "sky": ["dunk", "shoot", "X"], "gift": ["pass", "pass", "A"], "quake": ["dunk", "shoot", "X"], "alone": ["shoot", "shoot", "X"],
+	"still": ["shoot", "shoot", "X"], "comet": ["sprint", "sprint", "RT"], "glide": ["sprint", "sprint", "RT"], "shadow": ["steal", "pass", "A"], "net": ["block", "shoot", "X"], "gate": ["guard", "guard", "LT"]}          # picture, key, button of a pad
 ## The other half: an opponent's move runs. The picture of the button that answers it; every line is true in the rules (Ult, Moves._punish, BallPlay.strip_check, steal).
-const FOE := {"phantom": "guard", "rain": "block", "bull": "steal", "sky": "steal", "gift": "guard", "quake": "steal", "alone": "block"}
+const FOE := {"phantom": "guard", "rain": "block", "bull": "steal", "sky": "steal", "gift": "guard", "quake": "steal", "alone": "block", "still": "steal", "comet": "guard", "glide": "guard", "shadow": "pass", "net": "sprint", "gate": "shoot"}
 static func foe(m: MatchSim, me: PlayerSim) -> PlayerSim:
-	if m.phase != MatchSim.Phase.LIVE or m.offense == me.team or m.owner >= 0 and m.players[m.owner].team == me.team: return null
-	for o in m.opp_team(me.team): if o.ult > 0: return o
+	if m.phase != MatchSim.Phase.LIVE: return null
+	var ours := m.offense == me.team or m.owner >= 0 and m.players[m.owner].team == me.team
+	for o in m.opp_team(me.team): if o.ult > 0 and Ult.side(o) == ("def" if ours else "off") or o.ult > 0 and not ours and Ult.side(o) == "any": return o
 	return null
 static func words(kind: String, device: String) -> String:
 	var s: Array = SAY[kind]; return Tx.s("now." + kind, [Tx.s("touch." + s[0]) if device == "touch" else s[2] if device == "pad" else OS.get_keycode_string(PlayerInput.binds[s[1]][0])])
 ## Who plays alone keeps the gift for himself.
 static func what(m: MatchSim, p: PlayerSim) -> String: return "alone" if m.n < 2 and Ult.kind(p) == "gift" else Ult.kind(p)
-## While his own side has the ball.
+## While his own side has the ball; the moves of the defence while the others have it.
 static func on(m: MatchSim, p: PlayerSim) -> bool:
-	return p.ult > 0 and m.phase == MatchSim.Phase.LIVE and m.offense == p.team and (m.owner < 0 or m.players[m.owner].team == p.team)
+	if p.ult <= 0 or m.phase != MatchSim.Phase.LIVE: return false
+	var s := Ult.side(p); if s == "any": return true
+	return (m.offense == p.team and (m.owner < 0 or m.players[m.owner].team == p.team)) == (s == "off")
 ## The button that does it, for the light on the buttons; "" = no word on it.
 static func best(m: MatchSim, p: PlayerSim) -> String:
 	if not on(m, p) or m.owner != p.id or not m.cleared: return ""
 	match what(m, p):
 		"phantom": return "skill" if Advice.room(m, p) < 2.4 else ""
-		"rain", "alone": return "shoot"
+		"rain", "alone", "still": return "shoot"
 		"gift": return "pass"
 	return "sprint"
 ## Where it is drawn: b is 48 high, as a lesson is.
