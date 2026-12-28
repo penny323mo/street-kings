@@ -63,7 +63,10 @@ func _s_wait() -> void:
 		if here != box: return
 		if Packs.here(need): var then: Callable = ctx.then; _behind(PROCESS_MODE_INHERIT); go("none"); then.call(); return
 		var n := need.filter(func(p: String) -> bool: return not Packs.has(p)).size(); if n < left[0]: left[0] = n; Packs.want(need)          # the next of them to the front
-		var p := Packs.share(need); bar.queue_redraw(); var whom := "who_" if Packs.here(need.filter(func(q: String) -> bool: return not q.begins_with("cast"))) else ""; say.text = Tx.s("wait.%soff" % whom) if Packs.offline() else (Tx.s("wait.%sbad" % whom) if p < 0.0 else _coming(need, p))          # the place is here, somebody is not (CR-225)
+		var p := Packs.share(need); bar.queue_redraw(); var whom := Packs.here(need.filter(func(q: String) -> bool: return not q.begins_with("cast")))
+		if Packs.offline(): say.text = Tx.s("wait.who_off") if whom else Tx.s("wait.off")
+		elif p < 0.0: say.text = Tx.s("wait.who_bad") if whom else Tx.s("wait.bad")
+		else: say.text = _coming(need, p)          # the place is here, somebody is not (CR-225)
 	t.timeout.connect(look); look.call_deferred()
 func _coming(need: Array, p: float) -> String:
 	var m := Packs.amount(need); var how := Tx.s("wait.on", [floori(clampf(p, 0.0, 1.0) * 100.0)]); return how if m[1] <= 0.0 else how + Tx.s("gap") + Tx.s("wait.mb", ["%.1f" % m[0], "%.1f" % m[1]])

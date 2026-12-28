@@ -21,14 +21,14 @@ func _go() -> void:
 		for lang: String in Tx.LANGS:
 			Tx.set_lang(lang)
 			for c: Dictionary in Roster.LIST:
-				var k: String = c.ult; p.data = c; p.ult = int(Ult.TICKS[k] * 0.6); var away := Ult.SIDE.get(k, "off") == "def"; m.owner = 3 if away else 0; m.offense = int(away)          # what the defence uses is said in defence (CR-226)
+				var k: String = c.ult; p.data = c; p.ult = int(Ult.TICKS[k] * 0.6); var away: bool = Ult.SIDE.get(k, "off") == "def"; m.owner = 3 if away else 0; m.offense = int(away)          # what the defence uses is said in defence (CR-226)
 				for dev: String in ["touch", "keys", "pad"]:
 					h.device = dev; h.lesson = Rect2(); Kit.spy = []; h.queue_redraw(); await process_frame; await process_frame; var say := UltNow.words(k, dev); var r: Rect2 = h.lesson; var seen: Array = (Kit.spy as Array).filter(func(q: Variant) -> bool: return Tips.lines(say, r.size.x - 92.0)[0] in str(q)); Kit.spy = null
 					ok(not seen.is_empty() and r.size.x > 0.0 and Kit.safe(h).grow(1.0).encloses(r) and not r.intersects(h.pause_rect()) and r.end.x < h.size.x / 2.0, "U1 %s %s %s %s is not whole" % [sz, lang, dev, k], str(r))
 					ok(Tips.lines(say, r.size.x - 92.0).all(func(l: String) -> bool: return Kit.width(l, 22) <= r.size.x - 92.0) and not say.contains("{") and not say.contains("now.") and not say.contains("touch."), "U1 %s %s %s: %s" % [lang, dev, k, say])
 			p.ult = 0; m.owner = 3; m.offense = 1; var q := m.players[4]; var qd: Dictionary = q.data
 			for c: Dictionary in Roster.LIST:          # U5
-				var k: String = c.ult; q.data = c; q.ult = int(Ult.TICKS[k] * 0.6); var away := Ult.SIDE.get(k, "off") == "def"; m.owner = 0 if away else 3; m.offense = int(not away); h.lesson = Rect2(); h.queue_redraw(); await process_frame; await process_frame; var say := Tx.s("foe." + k, [Roster.title(c.id)]); var r: Rect2 = h.lesson; var ls := Tips.lines(say, r.size.x - 92.0)
+				var k: String = c.ult; q.data = c; q.ult = int(Ult.TICKS[k] * 0.6); var away: bool = Ult.SIDE.get(k, "off") == "def"; m.owner = 0 if away else 3; m.offense = int(not away); h.lesson = Rect2(); h.queue_redraw(); await process_frame; await process_frame; var say := Tx.s("foe." + k, [Roster.title(c.id)]); var r: Rect2 = h.lesson; var ls := Tips.lines(say, r.size.x - 92.0)
 				ok(r.size.x > 0.0 and Kit.safe(h).grow(1.0).encloses(r) and r.end.x < h.size.x / 2.0 and ls.size() <= 2 and ls.all(func(l: String) -> bool: return Kit.width(l, 22 if ls.size() == 1 else 17) <= r.size.x - 92.0) and not say.contains("foe."), "U5 %s %s %s is not whole" % [sz, lang, k], "%s %s" % [r, ls])
 			q.data = qd; q.ult = 60; m.owner = 0; m.offense = 0; ok(UltNow.foe(m, p) == null, "U5 said while we have the ball"); m.owner = 3; m.offense = 1; ok(UltNow.foe(m, p) == q, "U5 not said while they have it"); q.ult = 0; ok(UltNow.foe(m, p) == null, "U5 said after it has ended"); q.data = qd; m.owner = 0; m.offense = 0
 	Tx.set_lang("zh"); root.size = Vector2i(1558, 720); await frames(2); var least := 99; var drawn := 0          # U6

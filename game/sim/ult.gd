@@ -29,7 +29,10 @@ static func ready(m: MatchSim, p: PlayerSim) -> bool:
 	return m.owner >= 0 and not p.act in [Act.STUMBLE, Act.FALL] and (s == "any" or m.players[m.owner].team != p.team)
 static func fire(m: MatchSim, p: PlayerSim) -> void:
 	if p.energy < FULL: Moves.reject(m, p, "ENERGY"); return
-	if not ready(m, p): Moves.reject(m, p, "THEIR_BALL" if side(p) == "def" else "NO_BALL"); return
+	if not ready(m, p):
+		if side(p) == "def": Moves.reject(m, p, "THEIR_BALL")
+		else: Moves.reject(m, p, "NO_BALL")
+		return
 	var k := kind(p); p.energy = 0.0; p.ult = TICKS[k]; p.stamina = maxf(p.stamina, 60.0)
 	m.emit("ULT", p.id, {"kind": k})
 	if k == "gift" and m.n < 2: p.mark = TICKS[k]; m.emit("MARKED", p.id, {"by": p.id})          # nobody to give it to: he keeps it for his own next shot (KI-98)
