@@ -46,6 +46,11 @@ static func _catch(gap: Vector3, v: Vector3, step_: float) -> Vector3: var e := 
 func _init() -> void: fov = FOV; near = 0.2; far = 220.0
 func cut(ball: Vector3) -> void: push_t = 9.0; eased = 0.0; seat = Vector3.INF; goes = Vector3.INF; at = _keep(Vector3(ball.x, 0.6, ball.z), dist, 2.0); at_v = Vector3.ZERO; dist_v = 0.0; yaw = 0.0; pitch = PITCH - FAR_TILT * far_side(at.z)
 func push_in(where: Vector3, k: float, quick := 1.0) -> void: push = k; push_t = 0.0; push_at = where; push_s = quick
+## A penalty (CR-223): from behind him and to the side of the buttons, so that he stands on the left of the goal and not before it. It stands still, for he aims by what he sees.
+const PEN_FOV := 23.0; const PEN_BACK := 9.0; const PEN_UP := 1.8; const PEN_SIDE := 1.6          # degrees, m
+func penalty(up: float, dt: float) -> void:
+	shake *= exp(-dt * 6.0); var j := Vector3(0, randf_range(-1, 1), randf_range(-1, 1)) * shake * shake_scale * 0.20; fov = PEN_FOV
+	look_at_from_position(Vector3(-PEN_BACK * up, PEN_UP, PEN_SIDE * up * signf(buttons + 0.1)) + j, Vector3(FbPitch.HALF_L * up, 0.75, 0.0))
 static func basis_of(y: float, p := PITCH) -> Basis: return Basis(Vector3.UP, y) * Basis(Vector3.RIGHT, -p)
 ## The far touchline (CR-123). It is further away than the near one, and men who stand there are in the upper part of the picture: with one look for the whole pitch they were small, right under the scoreboard, over a lower half of empty ground.
 const FAR_Z := -6.4                          # m: so far out it looks; the touchline is at -7.5

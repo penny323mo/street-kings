@@ -69,6 +69,9 @@ func _event(e: Dictionary) -> void:
 			cam.shake = 0.26; cam.push_in(Vector3(b.x, 0.9, b.z * 0.6), 1.0); run.hold = maxi(run.hold, 5); goal_t = 0.0; goal_team = int(e.team); scorer = id if not e.get("own", false) else -1
 			for i in anims.size(): anims[i].cheer = 1 if i == scorer else 2 if sim.players[i].team == int(e.team) else 0
 			for i in chars.size(): chars[i].expression(1 if sim.players[i].team == int(e.team) else 2)
+		"FOUL":
+			if e.has("kind"): cam.shake = maxf(cam.shake, 0.07); run.hold = maxi(run.hold, 4); cam.push_in(Vector3(e.at.x, 0.9, e.at.y), 0.30, 1.7); ults.lit.erase(id); ults.shine[id] = [Kit.RED, 0.8]; anims[id].feels("oh")          # who did it shows it (CR-223)
+		"PEN_MISS": if id >= 0: anims[id].feels("oh")
 		"KICKOFF": scorer = -1; cam.follow = -1; for c in chars: c.expression(0)
 		"GAME_OVER": orbit_in = maxf(orbit_in, 1.2 if not parties else 0.5 if scorer >= 0 else 0.9); for i in chars.size(): chars[i].expression(1 if sim.players[i].team == int(e.get("winner", 0)) else 2)
 var won_by := -1                             # who has just taken the ball, and from whom; shown for as long as won_for is short (CR-086, 6)
@@ -168,6 +171,10 @@ func _mark(sim: FbSim, bp: Vector3) -> void:
 			if target >= 0 and target != me: marks.put(FbMarks.K.TARGET, chars[target].position, 0.60, Color(1, 1, 1, 0.90), 0.0, clock * 1.6)
 		var v := sim.ball.vel
 		if bp.y > 0.9 and v.length() > 1.0: var fall := (v.y + sqrt(maxf(v.y * v.y + 19.62 * (bp.y - FbPitch.R), 0.0))) / 9.81; var l := bp + v * fall; if absf(l.x) < FbPitch.HALF_L and absf(l.z) < FbPitch.HALF_W: marks.put(FbMarks.K.LAND, l, 0.42, Color(1, 1, 1, 0.75), 0.0, 0.0, clampf(fall / 1.2, 0.0, 1.0))
+		if FbDead.waits(sim):          # a dead ball: what is kept free round it, and how long he may still wait (CR-223)
+			var by: int = sim.dead.by; var live_ := sim.live(); var pen := FbDead.pen(sim, sim.players[by])
+			if not pen: marks.put(FbMarks.K.ZONE, FbPitch.up(sim.dead.at), FbPitch.CIRCLE, Color(FbMarks.TEAM_COL[sim.dead.team], 0.95), 0.0, clampf(sim.dead.left / float(FbDead.FOUR), 0.0, 1.0))
+			elif by == me and hint and live_: var z := FbDead.shown(sim, sim.players[by]); marks.put(FbMarks.K.AIM, Vector3(FbPitch.goal_x(sim.dead.team), 0.62, z), 0.34, Color(FbMarks.MINE if absf(z) < FbPitch.GOAL_W * 0.5 - 0.12 else FbMarks.TEAM_COL[1], 1.0))          # yellow: it would go in; red: past the post
 		if me >= 0 and hint: var h := anims[me].gp[4]; marks.put(FbMarks.K.ARROW, Vector3(h.x, h.y + 0.46 + 0.03 * sin(clock * 5.0), h.z), 0.15, Color(FbMarks.MINE, 1.0))
 	for i in chars.size(): var k := FbUlts.kind(sim.players[i]); if FbUlts.COL.has(k): marks.put(FbMarks.K.TARGET, chars[i].position, 0.84 + 0.04 * sin(clock * 6.0), Color(Fx.tint(FbUlts.COL[k], sim.players[i].team == 0), 0.95), 0.0, clock * 2.2)
 	marks.end()
@@ -182,7 +189,15 @@ func shadows(hips: Array[Vector3], bp: Vector3) -> void:
 		var q := hips[i]; var up := chars[i].position.y; marks.put(FbMarks.K.SHADOW, Vector3(lerpf(chars[i].position.x, q.x, 0.6), 0, lerpf(chars[i].position.z, q.z, 0.6)), 0.46 * clampf(1.0 - up * 0.30, 0.5, 1.0), Color(dark, 0.50 * clampf(1.0 - up * 0.45, 0.35, 1.0)))
 	if not gathered() or ball.visible: marks.put(FbMarks.K.SHADOW, bp, shade_of(cam.global_position.distance_to(bp) if cam.is_inside_tree() else 0.0) + clampf(bp.y - 0.11, 0.0, 3.0) * 0.05, Color(dark, 0.78 / (1.0 + maxf(bp.y - 0.11, 0.0) * 0.55)))
 
+## A penalty is seen from behind the man who takes it, from the moment they have all been put behind the ball until it is over: a cut there and a cut back (CR-223).
+var at_pen := false
+var pen_up := 1.0
+func _from_behind(sim: FbSim) -> bool:
+	if sim.dead.get("k", "") == "pen": pen_up = FbPitch.ahead(sim.dead.team); return sim.phase != FbSim.Phase.DEAD or sim.phase_t >= int(sim.dead.cut)
+	return at_pen and sim.phase == FbSim.Phase.GOAL and goal_t < 1.2 and not moments.away()
 func _camera(sim: FbSim, bp: Vector3, dt: float) -> void:
+	if orbit < 0.0 and party == null and _from_behind(sim): at_pen = true; cam.shake_scale = shake_scale; cam.buttons = thumb if thumb != 0.0 else 1.0; cam.penalty(pen_up, dt); return
+	if at_pen: at_pen = false; cam.fov = FbCamera.FOV; fresh = true
 	var s := size_ if size_ != Vector2.ZERO else get_viewport().get_visible_rect().size if is_inside_tree() else Vector2(1280, 720); var asp := s.x / maxf(s.y, 1.0); cam.shake_scale = shake_scale; cam.buttons = thumb if thumb != 0.0 else 1.0; cam.thumbs = 1.0 if thumb != 0.0 else 0.0
 	if orbit_in >= 0.0: orbit_in -= dt; if orbit_in < 0.0: orbit = 0.0
 	if gathered(): var e := party.eye(asp); cam.fov = MatchView.FOV; cam.look_at_from_position(e[0], e[1]); return

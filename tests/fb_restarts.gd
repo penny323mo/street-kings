@@ -2,7 +2,6 @@ extends "res://../tests/fb_play.gd"
 ## Free kicks and penalties (CR-223). R1 the free kick: where, who, how far the others are, how soon. R2 the man in the wall, none one against one. R3 four seconds. R4 which foul is a penalty. R5 the penalty: everybody behind the ball, one kick, the clock stands. R6 what may go in directly.
 ## R7 exercises keep their own rule. R8 matches of every size end, the same for the same seed. R9 a person's buttons. How many penalties an average computer scores is printed, not judged.
 ##   godot --headless --path game -s ../tests/fb_restarts.gd [-- show]
-const Dead := FbDead
 var show := false
 func _go() -> void:
 	show = OS.get_cmdline_user_args().has("show"); _free_kick(); _alone(); _four(); _which(); _penalty(); _direct(); _drill(); _matches(); _person(); print("fb_restarts: %d failed" % bad); quit(1 if bad else 0)
@@ -35,7 +34,7 @@ func _free_kick() -> void:
 		late.append(k); ready.append(set_); near.append(least); men[m.players[maxi(by, 0)].id] = men.get(m.players[maxi(by, 0)].id, 0) + 1; wall += int(stood); if m.clock < c - 0.02: odd.append("the clock ran")
 		if m.owner >= 0 or m.only >= 0: odd.append("not in play")
 	ok(odd.is_empty(), "R1 the ball lies where it was, inside the boards and 3 m from a goal; nobody is sent off, the clock stands", "%s" % [odd.slice(0, 5)])
-	ok(late.max() <= 150, "R1 whistle to ball in play at most 2.5 s with the computer", "ready after %d (median), in play after %d, last %d ticks; %d of %d were shots" % [pct(ready, 0.5), pct(late, 0.5), late.max(), shots, n]); ok(near.min() >= FbPitch.CIRCLE - 0.12, "R1 the others are 3 m away", "%.2f m" % near.min())
+	ok(late.max() <= 150, "R1 whistle to ball in play at most 2.5 s with the computer", "ready after %d (median, last %d), in play after %d, last %d ticks; %d of %d were shots" % [pct(ready, 0.5), ready.max(), pct(late, 0.5), late.max(), shots, n]); ok(near.min() >= FbPitch.CIRCLE - 0.12, "R1 the others are 3 m away", "%.2f m" % near.min())
 	ok(men.get(0, 0) >= n * 0.6 and men.keys().all(func(q: int) -> bool: return q < 3), "R1 the man who was fouled takes it, or a friend", str(men)); ok(wall >= n * 0.85, "R2 one man in the line to the goal", "%d of %d" % [wall, n])
 func _alone() -> void:
 	var odd := 0; var done := 0
@@ -92,9 +91,9 @@ func _drill() -> void:
 func _matches() -> void:
 	var line := []; var good := true
 	for z: Array in [[1, 1], [3, 3], [2, 3], [3, 3]]:
-		var sum := []
+		var sum := []; var seed_ := 90 + line.size()
 		for again in 2:
-			var all := FbRoster.all(); var m := FbSim.new(); var ai := FbAI.new(); m.setup(all.slice(0, z[0]), all.slice(3, 3 + z[1]), 90 + line.size(), {"time": 60.0, "target": 0}); ai.setup(m, [2, 2, 2, 2, 2, 2], 91); its = []; for p in m.players: its.append(FbIntent.new())
+			var all := FbRoster.all(); var m := FbSim.new(); var ai := FbAI.new(); m.setup(all.slice(0, z[0]), all.slice(3, 3 + z[1]), seed_, {"time": 60.0, "target": 0}); ai.setup(m, [2, 2, 2, 2, 2, 2], 91); its = []; for p in m.players: its.append(FbIntent.new())
 			var h := 0; var f := 0; var i := 0
 			while m.phase != FbSim.Phase.OVER and i < 14000:
 				i += 1; ai.think(m, its); m.step(its); if i % 700 == 300 and m.live() and m.owner >= 0 and m.dead.is_empty(): var on := m.players[m.owner]; FbDuel.foul(m, m.nearest(on, 1 - on.team), on)

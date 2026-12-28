@@ -1,7 +1,7 @@
 class_name FbMarks
 extends MultiMeshInstance3D
 ## Shadows and rings on the floor and the arrow over the player's man: one mesh, one draw call (FB-CAM-01). Written anew every frame.
-enum K { SHADOW, TEAM, MINE, TARGET, LAND, ARROW, POINT }
+enum K { SHADOW, TEAM, MINE, TARGET, LAND, ARROW, POINT, ZONE, AIM }          # ZONE: nobody of the others in here, and how much of the four seconds is left; AIM: where a penalty would go now (CR-223)
 const N := 24
 const HIGH := 0.016                          # over the floor, m
 const TEAM_COL := [Color(0.16, 0.86, 0.80), Color(1.0, 0.36, 0.30)]          # Kit.TEAL and Kit.RED, brighter: they lie on a floor in the shade
@@ -17,5 +17,5 @@ func begin() -> void: n = 0; kinds = 0
 func put(k: int, at: Vector3, r: float, c: Color, face := 0.0, t := 0.0, s := 0.0) -> void:
 	if n >= N: return
 	kinds |= 1 << k
-	multimesh.set_instance_transform(n, Transform3D(Basis(Vector3.UP, face).scaled(Vector3(r, 1.0, r)), at if k == K.ARROW else Vector3(at.x, HIGH + 0.0006 * n, at.z))); multimesh.set_instance_color(n, c); multimesh.set_instance_custom_data(n, Color(k, t, s, 0.0)); n += 1
+	multimesh.set_instance_transform(n, Transform3D(Basis(Vector3.UP, face).scaled(Vector3(r, 1.0, r)), at if k == K.ARROW or k == K.AIM else Vector3(at.x, HIGH + 0.0006 * n, at.z))); multimesh.set_instance_color(n, c); multimesh.set_instance_custom_data(n, Color(k, t, s, 0.0)); n += 1
 func end() -> void: multimesh.visible_instance_count = n

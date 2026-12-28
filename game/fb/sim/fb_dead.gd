@@ -35,8 +35,8 @@ static func spot(p: Vector2) -> Vector2:
 static func begin(m: FbSim, k: String, team: int, at: Vector2, off := -1, on := -1) -> void:
 	for p in m.players: p.charge = 0.0; p.kick = {}; p.next_touch = {}; p.spot = {}; p.ask.clear(); p.lit.clear(); p.mark = ""; p.calling = 0; p.fooled = 0
 	m.owner = -1; m.passing = {}; m.shot = {}; m.made = {}; m.facing.clear(); m.circle = -1; m.direct = -1; m.quiet = 0; m.idle = 0; m.only = team; m.phase = FbSim.Phase.DEAD; m.phase_t = 0
-	m.dead = {"k": k, "team": team, "by": -1, "off": off, "on": on, "at": at, "from": m.ball.pos, "left": FOUR, "kicked": -1, "cut": -1 if k == "free" else (CUT if k == "pen" else 1), "z0": m.rng.randf() * TAU if k == "pen" else 0.0, "missed": -1}
-	m.dead.by = _taker(m); m.last_touch = m.dead.by
+	m.dead = {"k": k, "team": team, "by": -1, "off": off, "on": on, "at": at, "from": m.ball.pos, "left": FOUR, "kicked": -1, "cut": -1 if k == "free" else (CUT if k == "pen" else 0), "z0": m.rng.randf() * TAU if k == "pen" else 0.0, "missed": -1}
+	m.dead.by = _taker(m); m.dead["wall"] = _in_wall(m); m.last_touch = m.dead.by; if k == "goal": _place(m)          # at once: the picture is at the other end anyway
 ## The man who was fouled, unless a friend is there well before he is on his feet again. A penalty is for the person, if there is one in that team.
 static func _taker(m: FbSim) -> int:
 	var d: Dictionary = m.dead; var best := INF; var who := -1
@@ -47,6 +47,15 @@ static func _taker(m: FbSim) -> int:
 		if d.k == "goal" and p.id == m.human_id: c += 200.0          # out of his own goal: the person runs, a friend plays it to him
 		if p.act in [A.FALL, A.GETUP, A.STUMBLE, A.SLIDE]: c += p.act_len - p.t + (24 if p.act == A.FALL else 0)
 		if c < best: best = c; who = p.id
+	return who
+
+static func in_line(m: FbSim) -> Vector2: return m.dead.at + (FbPitch.goal(m.dead.team) - m.dead.at).normalized() * WALL
+## One man of the others stands in the line to the goal, if he has a friend to stay behind him: one against one there is no wall. Chosen once, or two would change places all the time; never the person, who goes where he likes.
+static func _in_wall(m: FbSim) -> int:
+	var best := INF; var who := -1; if m.dead.k != "free" or m.players.filter(func(p: FbPlayer) -> bool: return p.team != m.dead.team).size() < 2: return -1
+	for p in m.players:
+		if p.team == m.dead.team or p.id == m.human_id: continue
+		var c := p.pos.distance_to(in_line(m)) + (4.0 if p.act in [A.FALL, A.GETUP, A.SLIDE, A.STUMBLE] else 0.0); if c < best: best = c; who = p.id
 	return who
 
 # ---- every tick ----
@@ -70,13 +79,14 @@ static func watch(m: FbSim) -> bool:
 	var d: Dictionary = m.dead; if d.is_empty(): return false
 	m.idle = 0; m.quiet = 0; var p := m.players[d.by]
 	if d.kicked < 0:
-		d.left -= 1; var busy := p.charge > 0.0 or not p.kick.is_empty() or p.act in FbKick.FOLLOW
+		d.left -= int(m.phase_t > 0); var busy := p.charge > 0.0 or not p.kick.is_empty() or p.act in FbKick.FOLLOW
 		if d.left > 0 or busy and d.left > -LAST: return true
 		if d.k == "pen": _missed(m); return true
 		m.dead = {}; m.only = -1; m.owner = -1; m.direct = -1; m.loose(p, 0); return false          # he has waited too long: it is anybody's
 	if d.missed >= 0:
 		if m.tick - d.missed < 45: return true
-		m.dead = {}; if m.clock <= 0.0 and not m.free: m._full_time() else: begin(m, "goal", 1 - d.team, FbPitch.own(1 - d.team) + Vector2(FbPitch.ahead(1 - d.team) * FROM_GOAL, 0.0))
+		m.dead = {}; if m.clock <= 0.0: m._full_time()
+		else: begin(m, "goal", 1 - d.team, FbPitch.own(1 - d.team) + Vector2(FbPitch.ahead(1 - d.team) * FROM_GOAL, 0.0))
 		return true
 	var gone: int = m.tick - d.kicked; var up := FbPitch.ahead(d.team)
 	if gone > 6 and (m.ball.vel.x * up < 0.3 or gone > 170): _missed(m)          # it is one kick: what comes back from a post or the boards is not for anybody
@@ -103,7 +113,9 @@ const SWAY := [2.1, 1.35]; const BEAT := 72.0          # m to either side, worst
 static func sway(m: FbSim, p: FbPlayer, tick: int) -> float: return lerpf(SWAY[0], SWAY[1], p.r.finishing * 0.6 + p.r.shooting * 0.4) * sin(TAU * tick / BEAT + float(m.dead.z0))
 const LEANS := 0.7                           # m: and as much the stick moves it
 static func aims_at(m: FbSim, p: FbPlayer) -> float: return sway(m, p, m.tick) + LEANS * (p.it.move.y if m.phase == FbSim.Phase.LIVE else 0.0)
-static func pen_way(m: FbSim, p: FbPlayer) -> Vector2: return (Vector2(FbPitch.goal_x(p.team), aims_at(m, p)) - m.ball.flat()).normalized()
+static func pen_way(m: FbSim, p: FbPlayer) -> Vector2: var z := aims_at(m, p); m.dead["aim"] = z; return (Vector2(FbPitch.goal_x(p.team), z) - m.ball.flat()).normalized()
+## The same for the picture: it stands still from the moment he has let go.
+static func shown(m: FbSim, p: FbPlayer) -> float: return float(m.dead.aim) if m.dead.has("aim") and (not p.kick.is_empty() or p.act in FbKick.FOLLOW) else aims_at(m, p)
 ## A penalty is a shot along the ground or a little over it, nothing else.
 static func only_shoots(p: FbPlayer) -> void: p.it.pass_ball = false; p.it.skill = FbIntent.Skill.NONE; p.it.chip = false; p.it.curl = 0.0; p.it.ult = false; p.it.aim = Vector2.ZERO
 
@@ -114,7 +126,7 @@ static func keep_off(m: FbSim, p: FbPlayer) -> void:
 	if d.k == "pen":
 		var up := FbPitch.ahead(d.team); var most := 0.9 if p.id == d.by else -0.9
 		if p.pos.x * up > most: p.pos.x = most * up; p.vel.x = minf(p.vel.x * up, 0.0) * up
-	elif d.kicked < 0 and p.team != d.team and m.phase == FbSim.Phase.LIVE:
+	elif d.kicked < 0 and p.team != d.team and (m.phase == FbSim.Phase.LIVE or m.phase_t > 24 and not p.act in [A.FALL, A.GETUP, A.SLIDE]):          # also while they take their places: nobody is still in there when it may be taken
 		var e: Vector2 = p.pos - d.at; var l := e.length(); if l < 0.01 or l >= FbPitch.CIRCLE: return
 		var n := e / l; p.pos += n * minf(FbPitch.CIRCLE - l, 0.07); p.vel -= n * minf(p.vel.dot(n), 0.0)
 static func _put(p: FbPlayer, at: Vector2, look: Vector2) -> void: p.finish(); p.pos = FbPitch.clamp_in(at); p.vel = Vector2.ZERO; p.y = 0.0; p.vy = 0.0; p.air = false; p.wv = 0.0; p.slow = 0; p.face = FbPitch.yaw(look); p.look = p.face
@@ -124,7 +136,7 @@ static func _place(m: FbSim) -> void:
 	for p in m.players:
 		if p.id == d.by: _put(p, d.at - Vector2(up, 0.0) * BEHIND, Vector2(up, 0.0)); continue
 		var ours: bool = p.team == d.team; var i: int = n[int(ours)]; n[int(ours)] += 1; var q := Vector2.ZERO
-		if d.k == "pen": q = Vector2(-1.3 - 0.35 * i, (3.6 + 1.1 * i) * (-1.0 if ours else 1.0))
+		if d.k == "pen": q = Vector2(-1.3 - 0.35 * i, (4.3 + 1.1 * i) * (-1.0 if ours else 1.0))
 		elif ours: q = Vector2(d.at.x * up + 5.0 + 2.5 * i, 3.6 if i == 0 else -3.2)
 		else: q = [Vector2(1.6, -0.4), Vector2(-1.8, 3.0), Vector2(-1.6, -2.8)][i % 3]
 		_put(p, Vector2(q.x * up, q.y * up if d.k != "pen" else q.y), Vector2(up, 0.0) if d.k == "pen" else d.at - Vector2(q.x * up, q.y * up))

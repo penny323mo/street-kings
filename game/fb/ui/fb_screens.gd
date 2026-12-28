@@ -179,7 +179,14 @@ func _s_fb_setup() -> void:
 	choose(FbText.s("setup.time"), x, y, TIMES.map(func(t: int) -> String: return Tx.s("minutes", [t / 60])), P.time, func(i: int) -> void: P.time = i, w); y += 64
 	choose(FbText.s("setup.goal"), x, y, GOALS.map(func(t: int) -> String: return FbText.s("setup.goals", [t]) if t > 0 else FbText.s("setup.free")), P.goal, func(i: int) -> void: P.goal = i, w); y += 82
 	var d := FbCareer.rated(L.me); lab(Tx.s("gap").join([Roster.title(L.me), FbText.s("role." + d.fb.role)]), Vector2(x, y), 25, Kit.GOLD, Kit.bold); _bars(FbCareer.GROW.map(func(g: String) -> Array: return [FbText.s("grow." + g), d.fb[g]]), Vector2(x, y + 44), 2, minf(258.0, (w + 16.0) / 2.0))
+	btn(FbText.s("rules"), Vector2(a.end.x - 300 - 226, a.end.y - 70), go.bind("fb_rules"), Vector2(214, 60)).fsize = 22
 	btn(FbText.s("setup.start"), Vector2(a.end.x - 300, a.end.y - 78), kick_off, Vector2(300, 76), "", Kit.TEAL).fsize = 32
+## The rules of the street game (CR-223): what a foul brings, and what there is not in a cage.
+const RULES := ["foul", "free", "pen", "aim", "cage", "start"]
+func _s_fb_rules() -> void:
+	head(FbText.s("rules")); var a := area(); var w := minf((a.size.x - 24.0) * 0.5, 620.0); var x := a.position.x + (a.size.x - w * 2.0 - 24.0) * 0.5; var h := minf((a.size.y - 100.0) / 3.0, 190.0)
+	for i in RULES.size():
+		var at := Vector2(x + (i % 2) * (w + 24.0), a.position.y + 88.0 + (i / 2) * h); lab(FbText.s("ru." + RULES[i]), at, 26, Kit.GOLD, Kit.bold); lab(FbText.s("ru_d." + RULES[i]), at + Vector2(0, 38), 20, Kit.MIST, Kit.body, w)
 ## The team of the quick match: who was chosen first, then anybody; the other three are against them.
 func crew() -> Dictionary:
 	var me: String = SaveGame.data.last.me; var rest := others(me); var got: Array = FbCareer.d().mates.filter(func(m: String) -> bool: return m in rest); rest.shuffle(); rest = got + rest.filter(func(m: String) -> bool: return not m in got)
@@ -226,6 +233,7 @@ func back() -> void:
 		"fb_clip": main.sound.play("ui_back", 0.6); _reel(ctx.r, 99)
 		"fb_league", "fb_setup", "fb_chars", "fb_feats", "fb_records", "fb_train", "fb_duel", "fb_called", "fb_hold": main.sound.play("ui_back", 0.6); SaveGame.store(); go("fb_hub")
 		"fb_hub": main.sound.play("ui_back", 0.6); go("title")
+		"fb_rules": main.sound.play("ui_back", 0.6); go("fb_setup")
 		"card" when FbHold.is_run(ctx): main.sound.play("ui_back", 0.6); main.to_menu(); go("fb_hub")
 		"arts" when from_fb: from_fb = false; main.sound.play("ui_back", 0.6); go(back_to)
 		"wear", "cheers" when from_fb: from_fb = false; main.sound.play("ui_back", 0.6); go("fb_chars")

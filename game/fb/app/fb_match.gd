@@ -146,4 +146,6 @@ func _hear(e: Dictionary, foe := false) -> void:
 		"SLIDE": sound.play("fb_slide", 0.55, randf_range(0.92, 1.08))
 		"MISS_KICK": sound.play("whoosh", 0.40, 1.1)
 		"FOUL", "KICKOFF", "TIME_UP", "NO_GOAL": sound.play("whistle", 0.45)
+		"SET": if e.k == "pen": sound.play("whistle", 0.35, 1.12)          # now he may (CR-223)
+		"PEN_MISS": sound.play("ooh", 0.7)
 		"GAME_OVER": sound.play("buzzer", 0.4); sound.joy(1.0, foe, 0.92)
