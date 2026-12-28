@@ -1,4 +1,4 @@
-"""Look of the six players (docs/01A §6). Prints are drawn on a 2048 canvas: shirt front/back in the upper half, shorts in the third quarter."""
+"""Look of the players (docs/01A §6): the first six; the others are in specs_six.py. Prints are drawn on a 2048 canvas: shirt front/back in the upper half, shorts in the third quarter."""
 import math, numpy as np
 from PIL import ImageFont, ImageDraw
 from mesh import tube, grid
@@ -129,3 +129,5 @@ SPECS = {
    pal=dict(tread='#33265f', mark='#33265f', trim='#f2b632', trim2='#f2b632', skin='#e8b48e', sole='#ece7dc', shoe2='#f2b632', shoe='#33265f', lace='#ece7dc', sock='#ece7dc', band='#f2b632', hair='#4a3a34', hair2='#4a3a34', metal='#d9c27a'),
    face=dict(skin='#e8b48e', eye='#6b4a3a', browc='#4a3a34', brow=.024, btilt=-.006, tilt=-.004, eh=.044, ew=.072, mw=.060, extra=['goatee'], iris=.044, by=.108)),
 }
+from specs_six import SIX          # the six who came later (CR-225); at the end, for it takes the brushes from here
+SPECS |= SIX

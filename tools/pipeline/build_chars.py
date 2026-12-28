@@ -1,4 +1,4 @@
-"""Build the six players: proportions, clothing, shoes, hair, textures -> game/assets/chars/<id>.skm + <id>.webp + <id>_face.webp"""
+"""Build the players: proportions, clothing, shoes, hair, textures -> game/assets/chars/<id>.skm + <id>.webp + <id>_face.webp"""
 import sys, os, json, struct, numpy as np
 sys.path.insert(0, os.path.dirname(__file__))
 import skm
@@ -161,7 +161,7 @@ def build(id_, sp):
     H, T, E = hair(h, sp['hair'], np.random.default_rng(7)); rest = rest.keep(~unseen(rest, [H[0]], .10, .09)); P.append(toW(rest).bind('head').colour(C('skin'))); P += [toW(q).bind('head').colour(C('hair')) for q in H]
     for q in T:                                      # swinging hair: two spring bones
         yy = q.v[:, 1]; y1 = sp['tail_y'][0]; t = np.clip((y1 - yy) / .22, 0, 1); u = np.clip((sp['tail_y'][1] - yy) / .25, 0, 1); toW(q); q.w[:] = 0; q.w[:, BI['head']] = 1 - t; q.w[:, BI['tail1']] = t * (1 - u); q.w[:, BI['tail2']] = t * u; P.append(q.colour(C('hair2')))
-    P += [toW(q).bind('head' if sp['hair'] != 'braids' else 'tail2').colour(C('band')) for _, q in E]
+    P += [toW(e[1]).bind(e[2] if len(e) > 2 else 'head' if sp['hair'] != 'braids' else 'tail2').colour(C(e[0])) for e in E]
     for fn in sp.get('headwear', []): P += [toW(q).bind('head').colour(C(c)) for c, q in fn(h)]
     zt = hc + hs * np.array([0, sp['tail_y'][0], -.62 if sp['hair'] == 'ponytail' else -.45]); JN['tail1'] = zt; JN['tail2'] = zt + [0, (sp['tail_y'][1] - sp['tail_y'][0]) * hs, 0]
     M = join(P); return M, face_, JN, pal, hc
