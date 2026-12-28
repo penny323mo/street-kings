@@ -146,7 +146,7 @@ static func send(ball: FbBall, to: Vector2, ticks: int) -> void:
 # ---- a ball that is nobody's, or on its way ----
 ## May he go for it now? Never through a man who has it at his feet.
 static func open(m: FbSim, p: FbPlayer) -> bool:
-	if m.tick < p.lock or m.tick < p.aware or p.out > 0 or p.fooled > 0 or (m.only >= 0 and m.only != p.team): return false
+	if m.tick < p.lock or m.tick < p.aware or p.out > 0 or p.fooled > 0 or (m.only >= 0 and m.only != p.team) or not m.dead.is_empty(): return false
 	if m.circle == p.team and p.it.move.length() < 0.2 and p.kick.is_empty(): return false          # a kick-off waits until he wants it
 	if m.owner < 0: return true
 	var o := m.players[m.owner]

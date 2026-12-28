@@ -58,6 +58,7 @@ func setup(m: FbSim, levels: Array, seed_: int) -> void:
 		var q := Mind.new(); q.id = p.id; q.level = clampi(levels[p.id] if p.id < levels.size() else 2, 0, LEVELS.size() - 1); q.L = LEVELS[q.level]; q.next = p.id * 3; q.goal = p.pos; minds.append(q)
 
 func think(m: FbSim, intents: Array, skip := []) -> void:
+	if not m.dead.is_empty() and m.phase != FbSim.Phase.OVER: FbSet.think(self, m, intents, skip); return          # a free kick or a penalty (CR-223)
 	if m.phase != FbSim.Phase.LIVE:
 		for q in minds: if not q.id in skip: intents[q.id].clear(); q.plan = {"k": "none"}; if m.phase == FbSim.Phase.GOAL: _after_goal(m, q, m.players[q.id], intents[q.id])
 		side = -1; return
