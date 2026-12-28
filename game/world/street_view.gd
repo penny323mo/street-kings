@@ -78,7 +78,7 @@ class Walker extends Animator:             # a man in the street does not follow
 			var f := (g[0] * Vector3(-side * 0.35, -0.45, 0.80)).normalized(); var n := g[0] * Vector3(-side, -0.15, 0.0); n = (n - f * n.dot(f)).normalized(); var x := f * side; var y := -n
 			g[a + 2] = g[a + 2].slerp(Basis(x, y, x.cross(y)).orthonormalized().get_rotation_quaternion(), e); curl[k] = lerpf(curl[k], 0.75, e)
 	func wide() -> float: return WIDE.get(p_look, 1.0)
-	const WIDE := {"rocco": 1.18, "teo": 1.45}          # they are that much broader there
+	const WIDE := {"rocco": 1.18, "teo": 1.28}          # they are that much broader there
 const WALK := {"far": 4.5, "up": 0.20, "fov": 50.0, "head": 1.42, "side": 0.34}
 const RUN := 6.0                          # degrees the picture opens when he runs; it takes its time, both ways
 const BALL := {"far": 7.4, "up": 0.36, "fov": 46.0, "head": 1.30, "side": 0.0}

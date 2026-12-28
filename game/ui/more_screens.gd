@@ -145,10 +145,10 @@ func _s_cheers() -> void:
 	for i in ppl.size(): var c: Dictionary = ppl[i]; var b := btn(Roster.title(c.id), Vector2(x + i * cw, y), func() -> void: who = c.id; go("cheers"), Vector2(cw - 6, 50)); b.face = c.id; b.fsize = 19; b.on = c.id == who; if b.on: first = b
 	lab(Tx.s("cheer.about"), Vector2(x, y + 62), 19, Kit.MIST, null, w); y += 116; var row: Array[SlantButton] = []; var step := minf((a.end.y - y) / 4.0, 132.0); var tw := w / 3.0          # twelve of them (CR-225)
 	for i in FbCheer.ALL.size():
-		var c: String = FbCheer.ALL[i]; var ok := Cheers.knows(who, c); var note := Tx.s("cheer.mine") if c == FbCheer.own(who) else (Tx.s("cheer.from", [Roster.title(c)]) if ok else Tx.s("cheer.beat", [Roster.title(c)]))
+		var c: String = FbCheer.ALL[i]; var ok := Cheers.knows(who, c); var note := Tx.s("cheer.mine") if c == FbCheer.own(who) else (Tx.s("cheer.from", [Roster.title(c)]) if ok else Tx.s("cheer.beat", [Roster.title(c)])) if tw > 300.0 or c == FbCheer.own(who) else Roster.title(c)          # on a square screen the name alone
 		var b := btn(Tx.s("cheer." + c), Vector2(x + (i % 3) * tw, y + (i / 3) * step), func() -> void: _cheer(v, row, i), Vector2(tw - 8, step - 10.0), note); b.face = c; b.them = not ok; b.fsize = 23 if tw > 300.0 else 20; b.on = c == v.style; row.append(b)
 func _cheer(v: FbCheerView, row: Array[SlantButton], i: int) -> void:
-	v.show_cheer(FbCheer.ALL[i]); if not Cheers.choose(who, FbCheer.ALL[i]): toast(row[i].sub); return
+	v.show_cheer(FbCheer.ALL[i]); if not Cheers.choose(who, FbCheer.ALL[i]): toast(Tx.s("cheer.beat", [Roster.title(FbCheer.ALL[i])])); return
 	for o in row: o.on = o == row[i]; o.queue_redraw()
 func _s_wear() -> void:
 	head(Tx.s("wear.title")); var a := area(); if who == "": who = SaveGame.data.last.me
