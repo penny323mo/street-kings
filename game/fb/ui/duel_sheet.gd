@@ -16,6 +16,7 @@ func _draw() -> void:
 	Kit.text(self, Tx.s("vs"), Vector2(c, 27), 46, Kit.GOLD, Kit.num, 1, 5)
 	Kit.text(self, Roster.title(me), Vector2(c - 50.0, 18), 30, Kit.MIST, null, 2, 4, Kit.INK, half - 6.0); Kit.text(self, FbText.s("role." + mine.role), Vector2(c - 50.0, 47), 18, Kit.TEAL.lightened(0.25), Kit.body, 2, 3, Kit.INK, half - 6.0)
 	Kit.text(self, Roster.title(foe), Vector2(c + 50.0, 18), 30, Kit.MIST, null, 0, 4, Kit.INK, half - 6.0); Kit.text(self, FbText.s("role." + his.role) + Tx.s("gap") + note, Vector2(c + 50.0, 47), 18, Kit.GOLD if beaten else Kit.RED.lightened(0.35), Kit.body, 0, 3, Kit.INK, half - 6.0)
+	var so_far := Met.tally(SaveGame.data.met, foe); if so_far != "": Kit.text(self, so_far, Vector2(c, 63), 19, Kit.GOLD, Kit.bold, 1, 3, Kit.INK, 150.0)          # in both sports together (CR-211)
 	var name_w := 116.0; var long := c - name_w * 0.5 - 48.0
 	for i in WHAT.size():
 		var y := HEAD + ROW * (i + 0.5); var a := float(mine[WHAT[i]]); var b := float(his[WHAT[i]]); Kit.text(self, FbText.s("grow." + WHAT[i]), Vector2(c, y), 19, Kit.MIST, Kit.body, 1, 0, Kit.INK, name_w)
