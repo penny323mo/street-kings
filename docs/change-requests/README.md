@@ -234,3 +234,4 @@ R1 原文保存在 commit `736e7ed`。以下同樣全部 **PROPOSED**。
 | CR-221 | [花式和技能不走步](CR-221-NO-TRAVELLING.md)（狀態：進行中） | 籃球持球起步的腳步 | 運球中的花式、收球後的步數 | 無 | `tests/hands_feet.gd`、`tests/move_feet.gd` |
 | CR-222 | [防守扇形：企啱位就有用](CR-222-THE-FAN-OF-DEFENCE.md)（狀態：進行中） | 籃球貼防、干擾、封阻、抄截、撞停 | 命中的基本算法、大招 | 無 | `tests/guard.gd`、`tests/unit.gd` |
 | CR-224 | [進攻犯規，以及犯規、違例的特效](CR-224-FOULS-YOU-CAN-SEE.md)（狀態：進行中） | 籃球犯規、違例的規則和畫面 | 投籃犯規、罰球 | 無 | `tests/guard.gd`、`tests/rules.gd` |
+| CR-227 | [教玩家用防守扇形，電腦不再死撞企定的人](CR-227-FAN-TOLD.md)（狀態：進行中） | 提示一句，電腦持球人的判斷 | 扇形、撞停、犯規的條件 | 無 | `tests/bb_tips.gd`、`tests/guard.gd` |
