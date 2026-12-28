@@ -17,6 +17,7 @@ var icon := ""
 var key := ""                              # the key that does it, only once keys are used
 var thumbs := false                        # draw stick and round button
 var small := false                         # with the ball: the match buttons are there, this one steps aside
+var ask := false                           # a thumb of gold on the stick: he has never walked here (CR-218)
 var pop := 0.0
 var flash := 0.0
 var alpha := 0.55
@@ -70,7 +71,7 @@ func _draw() -> void:
 	var u := unit(); Kit.hold()
 	if thumbs and not small:
 		var o := stick_o if steering() else Vector2(_side(Kit.safe(self).position.x + 17 * u), size.y - 22 * u); var a := alpha * (1.0 if steering() else 0.6); var fast := stick_v.length() > 1.3
-		Ink.disc(self, o, 9.5 * u, Color(Kit.INK, a * 0.5)); Ink.ring(self, o, 9.5 * u, (0.8 if fast else 0.4) * u, Color(Kit.GOLD if fast else Kit.MIST, a)); Ink.disc(self, o + stick_v.limit_length(1.3) * 6.0 * u, 4.6 * u, Color(Kit.MIST, a * 1.1))
+		Ink.disc(self, o, 9.5 * u, Color(Kit.INK, a * 0.5)); Ink.ring(self, o, 9.5 * u, (0.8 if fast else 0.4) * u, Color(Kit.GOLD if fast else Kit.MIST, a)); Ink.disc(self, o + stick_v.limit_length(1.3) * 6.0 * u, 4.6 * u, Color(Kit.MIST, a * 1.1)); if ask and not steering(): TouchLook.show_stick(self, u, o, Vector2.UP, Time.get_ticks_msec() * 0.001)
 	if word != "" and thumbs:
 		var s := spot(); var c: Vector2 = s[0]; var r: float = float(s[1]) * (1.0 + 0.18 * sin(pop * PI)); var ink := Color(Kit.MIST, 1.0)          # it is there only while there is something to do, so it is always lit
 		TouchLook.shell(self, u, c, r, Kit.TEAL if small else Kit.ORANGE, 0.0 if small else 1.0, hold_id != NONE, maxf(alpha, 0.55))

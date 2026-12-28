@@ -99,6 +99,11 @@ func _camera_runs() -> void:
 	for i in 150: go(DT, Vector2(0, -1)); fast = maxf(fast, absf(e.view.cam.fov - last)); last = e.view.cam.fov
 	ok(last - f0 > 4.5 and last - f0 < 7.5, "running opens it by %.1f degrees" % (last - f0)); ok(fast < 0.25, "it opens by %.2f degrees in one frame" % fast); go(4.0); ok(e.view.cam.fov - f0 < 0.8, "it stays open: %.1f" % (e.view.cam.fov - f0))
 ## The call: who has just come hears where to go, wherever he looks; one of them waves; somebody who knows the street hears it once, and nobody is called who is there already.
+## CR-218: a thumb is shown the way until he has walked and looked round once; then never again.
+func _shown() -> void:
+	SaveGame.data.told = {}; await make(Journey.fresh("lok")); e.device = "touch"; go(1.4); ok(e.pad.ask and e.hint_now() != "", "a beginner is not shown the stick"); go(0.4, Vector2(0, -1)); go(0.1); ok(e.pad.ask, "a touch is not a walk")
+	go(0.8, Vector2(0, -1)); go(0.1); ok(not e.pad.ask and e.hint_now() != "", "he walks and is still shown the stick, or nobody tells him about the camera"); e.pad.turned.emit(Vector2(0.5, 0.0)); ok(e.hint_now() == "", "he knows both and is still told")
+	await make(Journey.fresh("lok")); e.device = "touch"; go(1.4); ok(not e.pad.ask and e.hint_now() == "", "the next time it begins all over"); var d: Dictionary = SaveGame.DEFAULTS.duplicate(true); d.told = SaveGame.data.told.duplicate(); ok(SaveGame.legal(d).told == SaveGame.data.told, "the file forgets it"); SaveGame.data.told = {}
 func _call() -> void:
 	await make(Journey.fresh("lok")); e.device = "touch"; go(1.0); ok(e.caller.is_empty(), "they call before he has looked round"); go(1.4); ok(not e.caller.is_empty() and e.caller.sport == "basketball", "nobody calls him over"); if e.caller.is_empty(): return
 	var p: PlayerSim = e.caller.men[1].p; ok(p.act == PlayerSim.Act.CELEBRATE, "nobody waves"); go(0.3); ok(p.t > 10, "the arm stands still"); var a := Kit.safe(e.over); var sides := {}
@@ -180,7 +185,7 @@ func _all() -> void:
 		e.close_sheet()
 	ok(e.lods.size() == e.gangs.size() * 3 and e.view.lods.size() == 1, "light bodies: %d for who waits, %d for him" % [e.lods.size(), e.view.lods.size()])
 	ok(e.scene.court.parts == 7 and e.scene.blocks.count >= 12, "the court is not drawn in parts: %d of trees, traffic and benches, %d of houses" % [e.scene.court.parts, e.scene.blocks.count]); for l: Dictionary in e.scene.lod.list: for i in range(1, l.m.size()): ok(l.m[i].surface_get_array_index_len(0) <= l.m[i - 1].surface_get_array_index_len(0) and l.m[i].surface_get_array_index_len(0) > l.m[0].surface_get_array_index_len(0) * 0.08, "the lighter mesh %d of %s" % [i, l.node])
-	_blocks(); await _neighbours(); await _cage(); _camera_runs(); await _birds(); await _call(); await _toy()
+	_blocks(); await _neighbours(); await _cage(); _camera_runs(); await _birds(); await _call(); await _shown(); await _toy()
 	ok(asked > 12 and low == 0, "asked from %d spots, %d heads outside or behind the card" % [asked, low]); ok(hidden <= asked / 4, "%d pairs of heads lie on each other in %d questions" % [hidden, asked])
 	# the words on a phone
 	root.size = Vector2i(844, 390); Kit.side = 47.0

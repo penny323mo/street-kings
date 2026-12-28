@@ -10,6 +10,7 @@ signal map
 const BODY := 0.30                         # half his width against walls
 const EDGE := Rect2(-8.6, -2.4, 17.2, 13.4)          # where the free court holds a player (MatchSim._separate)
 const HINT := 7.0
+const WAYS := ["walk", "look"]             # what a thumb is shown until he has done it, kept with the lessons of the match (CR-218)
 const ARRIVE := 5.2                       # seconds the plate with the name of the place is there
 const NEAR := 5.4                          # so close the three are looked at
 const CALL := [2.0, 7.5, 18.0]             # seconds: he has come and nobody has spoken yet, how long they call, when they try again with somebody who has never played
@@ -404,11 +405,14 @@ func _draw_sheet() -> void:
 func _overlay() -> void:
 	add_child(ui); ui.layer = 1; over.mouse_filter = Control.MOUSE_FILTER_IGNORE; ui.add_child(over); ui.add_child(touch); touch.owner_input = input; touch.solo = true; touch.visible = false; ui.add_child(pad)
 	var S: Dictionary = SaveGame.data.settings; touch.size_k = S.touch_size; touch.alpha = S.touch_alpha; touch.flip = S.flip; pad.size_k = S.touch_size; pad.alpha = S.touch_alpha; pad.flip = S.flip
-	pad.pressed.connect(act); pad.turned.connect(view.turn); over.draw.connect(_draw_over); get_viewport().size_changed.connect(_fit); _fit()
+	pad.pressed.connect(act); pad.turned.connect(view.turn); pad.turned.connect(func(by: Vector2) -> void: if pad.look_id != WalkPad.MOUSE: _way("look", by.length() / 0.35)); over.draw.connect(_draw_over); get_viewport().size_changed.connect(_fit); _fit()
 func _fit() -> void:
 	over.size = get_viewport().get_visible_rect().size; for c in over.get_children(): c.queue_free()
 	var a := Kit.safe(over); var b := SlantButton.make(Wx.s("street.map"), to_map, Vector2(136, 60)); b.fsize = 22; b.position = a.position; b.size = b.custom_minimum_size; b.focus_mode = Control.FOCUS_NONE; over.add_child(b); snap = ModeButton.of("camera", "", func() -> void: Wx.ping("ui_ok", 0.5); photo.open(), Vector2(72, 60)); snap.focus_mode = Control.FOCUS_NONE; snap.position = a.position + Vector2(148, 0); snap.size = snap.custom_minimum_size; over.add_child(snap); photo.fit(); if sheet != null: var L: Array = sheet.get_meta("list"); sheet.free(); sheet = null; _sheet(L)
-func hint_now() -> String: return "" if device == "" or hint_t >= HINT or with_ball or sheet != null or view.beside != INF else Wx.s("street.hint_" + device)
+var _ways := {}                            # walk, look -> how much of it he has done
+func _way(k: String, by: float) -> void: _ways[k] = float(_ways.get(k, 0.0)) + by; if _ways[k] >= 1.0: SaveGame.data.told[k] = Tips.TIMES
+static func finds_way() -> bool: return WAYS.all(func(k: String) -> bool: return SaveGame.data.told.has(k))
+func hint_now() -> String: return "" if device == "" or device == "touch" and finds_way() or hint_t >= HINT or with_ball or sheet != null or view.beside != INF else Wx.s("street.hint_" + device)
 func _draw_over() -> void:
 	var a := Kit.safe(over); Kit.hold(); var k := minf(clampf((clock - 0.35) / 0.8, 0.0, 1.0), clampf((ARRIVE - clock) / 0.7, 0.0, 1.0)); var top := a.position.y + 78.0
 	k = minf(k, 1.0 - view.high)          # it does not hang over the tower he climbs
@@ -416,7 +420,7 @@ func _draw_over() -> void:
 	top += 66.0 * smoothstep(0.0, 1.0, clampf(ARRIVE + 0.4 - clock, 0.0, 1.0)); if sheet == null: _marks()
 	_draw_call(a)
 	var s := hint_now()
-	if s != "": var q := clampf(HINT - hint_t, 0.0, 1.0); var w := Kit.width(s, 18, Kit.body) + 44.0; var r := Rect2(over.size.x / 2 - w / 2, top, w, 36); Kit.panel(over, r, Color(Kit.INK, 0.66 * q)); Kit.text(over, s, r.get_center(), 18, Color(Kit.MIST, 0.95 * q), Kit.body)
+	if s != "": var q := clampf(HINT - hint_t, 0.0, 1.0); var w := Kit.width(s, 22, Kit.body) + 48.0; var r := Rect2(over.size.x / 2 - w / 2, top, w, 42); Kit.panel(over, r, Color(Kit.INK, 0.80 * q)); Kit.text(over, s, r.get_center(), 22, Color(Kit.MIST, q), Kit.body)
 	_icons(); Kit.flush(over)
 	if fade > 0.0: Ink.box(over, Rect2(Vector2.ZERO, over.size), Color(Kit.INK, fade))
 ## The icons are another picture than the plates under them, and every change of the picture is an order of its own: they wait and are drawn together, unless something is to lie over one of them.
@@ -444,7 +448,8 @@ func _process(dt: float) -> void:
 	if scene.birds != null: scene.birds.eye = view.cam.position
 	scene.step(dt, me().pos, me().vel.length(), street); for l: Array in lods: _light(l[0], l[1], l[2]); var p := view.chars[0].position; var ball := run.sim.ball.pos; view.walker().plays = with_ball; view.walker().eye = Vector3.INF if with_ball else _other_eyes() if talking != "" else Vector3(scene.locals[hail.k].p.x, scene.locals[hail.k].eye, scene.locals[hail.k].p.y) if not hail.is_empty() else ball if ball.distance_to(p) < 5.0 else _other_eyes() if _crew_far() < 5.0 else p + Vector3(sin(me().face), 0, cos(me().face)) * 6.0 + Vector3(0, 1.6, 0)
 	if photo.on: view.walker().eye = view.cam.position
-	var n := near(); pad.word = n.get("word", ""); pad.icon = n.get("icon", ""); pad.thumbs = device == "touch"; pad.key = ({"keys": "F" if with_ball else "Space", "pad": "↓" if with_ball else "A"} as Dictionary).get(device, ""); touch.visible = with_ball and device == "touch"; touch.fetch = going and run.sim.owner < 0
+	var n := near(); pad.word = n.get("word", ""); pad.icon = n.get("icon", ""); pad.thumbs = device == "touch"; pad.ask = pad.thumbs and not SaveGame.data.told.has("walk") and clock > 1.0; if pad.thumbs and pad.steering() and pad.stick_v.length() > 0.3: _way("walk", dt / 0.8)
+	pad.key = ({"keys": "F" if with_ball else "Space", "pad": "↓" if with_ball else "A"} as Dictionary).get(device, ""); touch.visible = with_ball and device == "touch"; touch.fetch = going and run.sim.owner < 0
 	var j := Vector2(Input.get_joy_axis(0, JOY_AXIS_RIGHT_X), Input.get_joy_axis(0, JOY_AXIS_RIGHT_Y)); var t := Vector2(float(_key(KEY_E)) - float(_key(KEY_Q)), 0.0); if j.length() > 0.2 and not with_ball: t += j * Vector2(1.0, 0.6)
 	if t != Vector2.ZERO and photo.on: photo.drag(t * dt * Vector2(1.1, 0.7))
 	elif t != Vector2.ZERO: view.turn(t * dt * 2.6)
