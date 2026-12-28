@@ -7,7 +7,7 @@ const S_REACH := 1.15                        # and lying on the ground
 
 static func buttons(m: FbSim, p: FbPlayer) -> void:
 	if p.busy() or m.owner == p.id or m.tick < p.lock or p.out > 0 or p.fooled > 0: return
-	var slide_ := p.it.slide or p.ask.has("slide"); var tackle_ := p.it.tackle or p.ask.has("tackle"); p.ask.erase("slide"); p.ask.erase("tackle")
+	var slide_ := p.it.slide or p.ask.has("slide"); var tackle_ := FbEase.tackles(m, p, p.it.tackle or p.ask.has("tackle")); p.ask.erase("slide"); p.ask.erase("tackle")
 	var art := FbArts.pick(m, p, ["shutter", "sweep"] if slide_ else ["hook", "recover"]) if slide_ or tackle_ else ""          # asked before the act begins: after that he is busy
 	if slide_:
 		var c := m.players[m.owner] if m.owner >= 0 else (m.players[m.shot.by] if not m.shot.is_empty() and m.tick - m.shot.tick < 20 else null)
@@ -33,7 +33,7 @@ static func tackle_hit(m: FbSim, p: FbPlayer) -> void:
 		return
 	if p.fooled > 0: _missed(m, p); return          # his leg went where the ball is not
 	var rel := m.ball.flat() - p.pos; var o: FbPlayer = m.players[m.owner] if m.owner >= 0 and m.players[m.owner].team != p.team else null
-	if rel.length() > T_REACH * FbArts.leg(p) or m.ball.pos.y > 0.5 or absf(p.fwd().angle_to(rel)) > 1.0 or (m.owner >= 0 and o == null) or (m.only >= 0 and m.only != p.team): return
+	if rel.length() > (T_REACH + 0.15 * FbEase.on(m, p)) * FbArts.leg(p) or m.ball.pos.y > 0.5 or absf(p.fwd().angle_to(rel)) > 1.0 or (m.owner >= 0 and o == null) or (m.only >= 0 and m.only != p.team): return
 	if not FbControl._clear(m, p, m.ball.flat()):
 		if o != null and p.t == p.info.hit + 2 and not FbArts.doing(p, "recover") and m.rng.randf() < 0.25 * (1.0 - o.r.balance): stumble(m, o); foul(m, p, o)          # through the man: he is brought down
 		return
@@ -43,8 +43,8 @@ static func tackle_hit(m: FbSim, p: FbPlayer) -> void:
 		win = 0.42 + 0.44 * (p.r.tackling - 0.60 * o.r.dribbling - 0.40 * o.r.balance) + 0.55 * clampf(gap - 0.48, -0.1, 0.5) + 0.012 * minf(late - 6.0, 14.0) + 0.08 * (p.r.strength - o.r.strength) + FbUlt.tackle(p, o) + FbArts.tackle(p)
 		if o.it.shield: win -= 0.16 + 0.18 * o.r.strength
 		if o.act == A.SKILL: win += o.info.get("open", -0.25) - (0.30 if FbArts.doing(o, "spin") else 0.0)
-		win = clampf(win - 0.12 * p.tired(), 0.08, 0.90)
-	if m.rng.randf() > win: m.emit("TACKLE", p.id, {"ok": false, "on": o.id}); p.act_len = p.t + 17; p.slow = 14; m.left_behind(p, o); return
+		win = clampf(win - 0.12 * p.tired() + 0.20 * FbEase.on(m, p) - 0.18 * FbEase.on(m, o), 0.08, 0.90)
+	if m.rng.randf() > win: m.emit("TACKLE", p.id, {"ok": false, "on": o.id}); var e := FbEase.on(m, p); p.act_len = p.t + roundi(17 - 9 * e); p.slow = roundi(14 - 9 * e); m.left_behind(p, o); return
 	m.emit("TACKLE", p.id, {"ok": true, "on": o.id if o != null else -1}); p.stats.tackles += int(o != null)
 	if o != null: FbUlt.gain(p, 9.0)
 	if o != null: _robbed(m, o, p)
@@ -53,7 +53,7 @@ static func tackle_hit(m: FbSim, p: FbPlayer) -> void:
 	else:                                                     # poked away
 		m.owner = -1; m.loose(p, 9); var d := p.fwd().rotated(m.rng.randf_range(-0.7, 0.7)); m.ball.vel = FbPitch.up(d * m.rng.randf_range(3.0, 6.0) + p.vel * 0.4, m.rng.randf_range(0.0, 0.8)); m.ball.spin = Vector3.ZERO; m.fresh(); p.act_len = p.t + 8
 static func _missed(m: FbSim, p: FbPlayer) -> void:
-	p.info.done = true; p.act_len = p.t + 15; p.slow = 10; m.emit("TACKLE", p.id, {"ok": false, "on": m.owner})
+	var e := FbEase.on(m, p); p.info.done = true; p.act_len = p.t + roundi(15 - 8 * e); p.slow = roundi(10 - 6 * e); m.emit("TACKLE", p.id, {"ok": false, "on": m.owner})
 static func _robbed(m: FbSim, o: FbPlayer, by: FbPlayer) -> void:
 	m.emit("STEAL", by.id, {"from": o.id}); m.owner = -1; o.slow = 12; o.lock = m.tick + 16; lost(o)
 ## The ball has been taken from him: nothing he had in mind with it happens any more. A leg that is swinging already is pulled back (his spot is empty, that is how the picture knows).

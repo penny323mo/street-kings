@@ -238,3 +238,4 @@ R1 原文保存在 commit `736e7ed`。以下同樣全部 **PROPOSED**。
 | CR-225 | [六名新角色的樣貌、球衣和動作](CR-225-SIX-NEW-LOOKS.md)（狀態：進行中） | 六個新身體、兩套球衣、慶祝、站姿、兩個後載的包；全部素材上限 25 → 28.5 MB | 原有六人的檔案、主選單前 19.5 MB 的上限 | 無 | `tests/packs.py`、`tests/assets.py`、`tests/wait_court.gd`、`tests/wear.gd`、`tests/lighter.gd` |
 | CR-226 | [角色由六個變十二個](CR-226-TWELVE-PLAYERS.md)（狀態：進行中） | 能力、技能、大招、頁面、對手編排 | 舊角色的能力、得分 | 無 | `tests/six.gd` |
 | CR-227 | [教玩家用防守扇形，電腦不再死撞企定的人](CR-227-FAN-TOLD.md)（狀態：進行中） | 提示一句，電腦持球人的判斷 | 扇形、撞停、犯規的條件 | 無 | `tests/bb_tips.gd`、`tests/guard.gd` |
+| CR-228 | [足球新手輔助](CR-228-A-HAND-FOR-BEGINNERS.md)（狀態：進行中） | 玩家的射門、搶截、盯防、衝刺，快速比賽隊友的等級 | 電腦的能力、強隊和球王級的手感 | 無 | `tests/fb_ease.gd` |

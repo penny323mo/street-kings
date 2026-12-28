@@ -69,6 +69,7 @@ part fbladder  "$G" --headless --path game -s ../tests/fb_ladder.gd
 part fbflow    "$G" --headless --path game -s ../tests/fb_flow.gd
 part fbcareer  "$G" --headless --path game -s ../tests/fb_career.gd
 part fbwords   "$G" --headless --path game -s ../tests/fb_words.gd
+part fbease    "$G" --headless --path game -s ../tests/fb_ease.gd
 part fbphys    "$G" --headless --path game -s ../tests/fb_physics.gd
 part fbplay    "$G" --headless --path game -s ../tests/fb_play.gd
 part fbrestarts "$G" --headless --path game -s ../tests/fb_restarts.gd

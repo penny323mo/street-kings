@@ -24,6 +24,7 @@ func setup(c: Dictionary, snd: Sound) -> void:
 	for i: String in c.home: lv.append(int(c.get("mate_level", c.level)))
 	for i: String in c.away: lv.append(int(c.level))
 	var o := {"human": int(c.get("human", 0)), "time": float(c.get("time", 180.0)), "target": int(c.get("target", 5)), "free": c.get("kind", "") == "drill"}; o.merge(c.get("start", {}))          # a match taken over half way (CR-083)
+	if o.human >= 0 and c.get("kind", "") != "demo": o["ease"] = FbEase.of(int(c.level))          # a hand for the person at the easy levels (CR-228)
 	add_child(run); run.start(_with(c, 0), _with(c, 1), lv, int(c.get("seed", randi())), o)
 	stage.build(c.get("pitch", "areia")); add_child(stage); stage.party = S.fx; add_child(view); view.parties = not c.get("kind", "") in ["demo", "drill"]; view.setup(run); _cheers(); view.shake_scale = S.shake; view.fx.on = S.fx; view.moments.heard = _hear
 	var layer := CanvasLayer.new(); layer.layer = 0; add_child(layer); layer.add_child(hud); layer.add_child(touch); add_child(input)

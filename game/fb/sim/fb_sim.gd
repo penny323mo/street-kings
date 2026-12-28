@@ -29,6 +29,7 @@ var last_touch := -1
 var events: Array[Dictionary] = []
 var rng := RandomNumberGenerator.new()
 var human_id := -1
+var ease := 0.0                              # how much of a hand he gets, 0..1 (FbEase, CR-228)
 var winner := -1
 var over_reason := ""                        # goals, golden, shots, possession, draw_lot
 var mvp := -1
@@ -57,7 +58,7 @@ func setup(home: Array, away: Array, seed_: int, opts := {}) -> void:
 	rng.seed = seed_; n = home.size(); players.clear()
 	for i in home.size() + away.size():
 		var p := FbPlayer.new(); p.setup(i, 0 if i < home.size() else 1, home[i] if i < home.size() else away[i - home.size()]); players.append(p)
-	clock = opts.get("time", 180.0); target = opts.get("target", 5); free = opts.get("free", false); human_id = opts.get("human", -1); score = (opts.get("score", [0, 0]) as Array).duplicate(); draw_to = opts.get("draw", -1); golden = opts.get("golden", false)
+	clock = opts.get("time", 180.0); target = opts.get("target", 5); free = opts.get("free", false); human_id = opts.get("human", -1); ease = opts.get("ease", 0.0); score = (opts.get("score", [0, 0]) as Array).duplicate(); draw_to = opts.get("draw", -1); golden = opts.get("golden", false)
 	starts = opts.get("first", rng.randi() % 2 if away.size() > 0 else 0); _line_up()
 
 func emit(type: String, id := -1, more := {}) -> void: var e := {"type": type, "id": id, "tick": tick}; e.merge(more); events.append(e)
@@ -142,7 +143,7 @@ func step(intents: Array) -> void:
 		if phase == Phase.OVER or i >= intents.size(): p.it.clear()
 		else: p.it.copy_from(intents[i]); p.it.move = p.it.move.limit_length(1.0)
 		if phase == Phase.KICKOFF: p.it.clear()
-		p.guard = false; _remember(p)
+		FbEase.hands(self, p); p.guard = false; _remember(p)
 	if phase == Phase.KICKOFF and phase_t >= WAIT: phase = Phase.LIVE; phase_t = 0; began = tick; emit("KICKOFF", _kicker().id, {"team": starts})
 	if phase == Phase.GOAL and phase_t < 60 and hero >= 0 and players[hero].act == A.NONE: players[hero].start(A.CELEBRATE, 150 - phase_t)          # who headed it in, volleyed it or used his heel comes down first, and then it is his moment too (CR-204)
 	if phase == Phase.GOAL and phase_t >= PARTY: _after_goal()

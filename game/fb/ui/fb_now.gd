@@ -69,6 +69,7 @@ static func best(m: FbSim, p: FbPlayer, passes := false) -> String:
 		"bend", "quake", "still": return "shoot" if d < 1.3 else "-"
 		"comet": return "skill" if d < 3.5 else ""
 		"sky": return "sprint" if d > 1.5 else ""
+		"glide": return "shoot" if d < 1.3 else "-"
 	return ""          # near enough it is the tackle anyway
 ## Whether the light that is usual here (FbInput._usual) goes with the line on the screen: the button of the line, or the shot he can take now, or the tackle at the feet of the one who is only quick. Any other would be a second opinion.
 static func agrees(m: FbSim, p: FbPlayer, lit: String, passes := false) -> bool:

@@ -43,7 +43,7 @@ static func _press(ai: FbAI, m: FbSim, q: FbAI.Mind, p: FbPlayer, it: FbIntent) 
 	if way.length() > 1.25: return
 	var away := maxf(then.distance_to(c.pos + c.vel * n), b.distance_to(c.pos)); var next: int = c.next_touch.get("tick", m.tick + 20) - m.tick
 	var good := (away > 0.60 or next > 12) and way.length() < 1.0 and absf(p.fwd().angle_to(then - p.pos)) < 1.2 and FbControl._clear(m, p, then) and (not c.guard or come >= 1.0 and ai.rng.randf() < 0.3)
-	if good and ai.rng.randf() < L.read * (1.0 + 0.5 * float(p.data.fb.ai.press)) * (1.5 if seen.distance_to(own) > 13.0 else 1.0) * (1.0 + 2.0 * come) or ai.rng.randf() < L.bite * FbPitch.TICK: it.tackle = true; q.tackled = m.tick
+	if good and ai.rng.randf() < L.read * (1.0 - 0.4 * FbEase.on(m, c)) * (1.0 + 0.5 * float(p.data.fb.ai.press)) * (1.5 if seen.distance_to(own) > 13.0 else 1.0) * (1.0 + 2.0 * come) or ai.rng.randf() < L.bite * FbPitch.TICK: it.tackle = true; q.tackled = m.tick
 
 ## One of his own skills is there for the taking (CR-142): he sees that sooner the better he is. beaten: the man is past him; only then he throws himself after the ball.
 static func _own(ai: FbAI, m: FbSim, q: FbAI.Mind, p: FbPlayer, it: FbIntent, c: FbPlayer, beaten: bool) -> bool:

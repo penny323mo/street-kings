@@ -56,7 +56,7 @@ const TABLE := {
 	"ult.def": ["對手有球時才可以用", "Only while they have the ball"], "ult.off": ["我方有球時才可以用", "Only while we have the ball"], "stopped": ["衝不過", "Stopped"],
 	"foe.phantom": ["{0}花式難防：按住「{1}」", "{0} fools a lunge: hold {1}"], "foe.bend": ["{0}射門會轉彎：按「{1}」", "{0}'s shots curve: {1}"], "foe.iron": ["{0}站着搶不動：按「{1}」", "{0} is hard to tackle: {1}"],
 	"foe.sky": ["{0}跑得更快：按「{1}」跟着", "{0} is quick now: {1}"], "foe.tide": ["{0}傳球很快：守着接球的人", "{0} passes quickly: mark the receiver"], "foe.lone": ["{0}射門更準：守在龍門前", "{0}'s next shot is true: block it"], "foe.quake": ["{0}射門撞得開人：先「{1}」", "{0}'s shots floor you: {1}"],
-	"tc.shoot": ["按住「{0}」蓄力，變紅前放手", "Hold {0}, let go before it turns red"], "tc.pass": ["推向隊友，按「{0}」", "Point at a mate and press {0}"], "tc.skill": ["對手貼身，按「{0}」過人", "A man on you: press {0} to beat him"],
+	"tc.shoot": ["按住「{0}」蓄力，放手就射", "Hold {0}, let go to shoot"], "tc.pass": ["推向隊友，按「{0}」", "Point at a mate and press {0}"], "tc.skill": ["對手貼身，按「{0}」過人", "A man on you: press {0} to beat him"],
 	"tc.tackle": ["貼近了，按「{0}」", "Close enough: press {0}"], "tc.jockey": ["按住「{0}」，擋在他前面", "Hold {0} to stay in front of him"], "tc.call": ["隊友有球，按「{0}」", "A mate has the ball: press {0}"],
 	"tch.fake": ["按住「{0}」時向下掃：假射", "Swipe down while you hold {0}: a fake"], "tcb.fake": ["蓄力時按「{0}」：假射", "Press {0} while you hold the shot: a fake"],
 	"tch.loft": ["按「{0}」時向上掃：高球", "Swipe up on {0}: a high ball"], "tcb.loft": ["按「{0}」：高球", "Press {0}: a high ball"], "tch.through": ["按「{0}」時向下掃：直線球", "Swipe down on {0}: a through ball"], "tcb.through": ["按「{0}」：直線球", "Press {0}: a through ball"],

@@ -194,7 +194,7 @@ func kick_off() -> void:
 	var L: Dictionary = SaveGame.data.last; if not people().any(func(c: Dictionary) -> bool: return c.id == L.me): L.me = "lok"
 	var P: Dictionary = FbCareer.d().setup; var keys := FbStage.PITCHES.keys()
 	var t := crew(); SaveGame.store(); var lv: int = SaveGame.data.settings.level
-	main.start_match({"sport": "football", "kind": "football", "home": t.home, "away": t.away, "level": lv, "mate_level": lv, "pitch": keys[mini(P.pitch, keys.size() - 1)], "time": TIMES[mini(P.time, TIMES.size() - 1)], "target": GOALS[mini(P.goal, GOALS.size() - 1)]})
+	main.start_match({"sport": "football", "kind": "football", "home": t.home, "away": t.away, "level": lv, "mate_level": AIDirector.mate(lv), "pitch": keys[mini(P.pitch, keys.size() - 1)], "time": TIMES[mini(P.time, TIMES.size() - 1)], "target": GOALS[mini(P.goal, GOALS.size() - 1)]})
 func _s_fb_results() -> void:
 	if ctx.cfg.get("kind", "") == "drill": _drill_done(ctx); return
 	var r: Dictionary = ctx; var c: Dictionary = r.cfg; var up: bool = c.get("kind", "") == "sit" and r.won and int(c.get("step", 0)) < 2; var small := [["home", FbText.s("menu.back"), main.to_menu]]

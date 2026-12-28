@@ -10,6 +10,8 @@ const FOLLOW := {A.PASS: 9, A.SHOT: 16, A.CHIP: 13, A.VOLLEY: 18, A.HEADER: 12, 
 
 const EARLY := 0.3                           # what a tap is worth that comes before the ball has left his friend's foot
 ## Buttons. SHOOT fills the bar while it is held and kicks on release, PASS goes at once and gets its weight from how long it is held during the swing.
+## The bar in the next tick. With a hand it fills more slowly and stops when it is full: holding on costs nothing (CR-228).
+static func fill(c: float, e: float) -> float: return minf(c + 1.0 / (FULL * (1.0 + 0.4 * e)), 1.2 if e <= 0.0 else 1.0)
 static func buttons(m: FbSim, p: FbPlayer) -> void:
 	if not p.it.shoot and p.charge <= 0.0 and p.kick.is_empty() and (not p.it.pass_ball or p.prev_pass):          # nothing pressed, nothing waiting: most men in most ticks. Whether the ball comes to him need not be asked
 		p.off = false; p.charge = 0.0; return
@@ -17,7 +19,7 @@ static func buttons(m: FbSim, p: FbPlayer) -> void:
 	if p.charge > 0.0 and p.it.skill != FbIntent.Skill.NONE and (m.owner == p.id or m.owner < 0): p.charge = 0.0; p.off = true          # SKILL while the bar fills: he only shows the shot, or lets the ball run
 	elif not p.it.shoot: p.off = false
 	if p.off: pass
-	elif p.it.shoot and mine: p.charge = minf(p.charge + 1.0 / FULL, 1.2) if has else 0.001          # the bar waits until the ball is on its way: who holds on until it is there would send it over the bar
+	elif p.it.shoot and mine: p.charge = fill(p.charge, FbEase.on(m, p)) if has else 0.001          # the bar waits until the ball is on its way: who holds on until it is there would send it over the bar
 	elif p.it.shoot and p.charge > 0.0 and m.owner >= 0 and m.players[m.owner].team != p.team: p.charge = 0.0          # it was taken off him
 	elif not p.it.shoot:
 		if p.charge > 0.0 and mine: p.kick = {"k": "shot", "power": p.charge if has else EARLY, "left": 46, "curl": p.it.curl, "chip": p.it.chip, "aim": wants(m, p, p.mark), "art": p.mark}
@@ -238,8 +240,8 @@ const GOLDEN := 3.2
 static func wants(m: FbSim, p: FbPlayer, art: String) -> Vector2:
 	if FbDead.pen(m, p): return FbDead.pen_way(m, p)
 	var w := p.it.way(); var from := m.ball.flat(); var goal := FbPitch.goal(p.team); if p.it.aim != Vector2.ZERO: return w
-	if art == "": return w if w.length() > 0.3 else (goal - from).normalized()          # SHOOT without the stick means the goal, not wherever he happens to look (CR-216)
-	var d := w if w.length() > 0.3 else p.fwd(); var half := FbPitch.GOAL_W * 0.5 - 0.25
+	if art == "" and (FbEase.on(m, p) <= 0.0 or w.length() > 0.3 and absf(w.angle_to(goal - from)) > 1.3): return w if w.length() > 0.3 else (goal - from).normalized()          # SHOOT without the stick means the goal, not wherever he happens to look (CR-216)
+	var d := w if w.length() > 0.3 else p.fwd(); var half := FbPitch.GOAL_W * 0.5 - 0.25 - (0.35 * FbEase.on(m, p) if art == "" else 0.0)          # with a hand further from the post
 	if absf(d.angle_to(goal - from)) > GOLDEN: return w if w.length() > 0.3 else (goal - from).normalized()
 	var z := signf(d.y) * half; if d.x * FbPitch.ahead(p.team) > 0.05: z = clampf(from.y + d.y / absf(d.x) * absf(goal.x - from.x), -half, half)
 	return (Vector2(goal.x, z) - from).normalized()
@@ -259,7 +261,7 @@ static func _shot(m: FbSim, p: FbPlayer) -> void:
 		A.BACKHEEL: v = lerpf(7.5, 11.0, minf(power, 1.0)); wild *= 2.2; high = 0.2
 	if a in [A.VOLLEY, A.HEADER, A.BICYCLE]: wild *= 1.0 + AWRY * m.ball.flat_vel().length()          # a ball that comes fast from the side is hard to turn (CR-204)
 	v *= 1.0 - 0.10 * p.tired(); if i.foot != p.foot and a != A.HEADER: v *= lerpf(0.86, 0.98, p.r.weak_foot)
-	var lone := FbUlt.lone(m, p); wild *= _strain(m, p, d) * FbUlt.stray(p, a, lone) * FbArts.stray(p); v *= FbUlt.force(p, a) * FbArts.force(p)
+	var lone := FbUlt.lone(m, p); wild *= _strain(m, p, d) * FbUlt.stray(p, a, lone) * FbArts.stray(p) * (1.0 - 0.35 * FbEase.on(m, p)); v *= FbUlt.force(p, a) * FbArts.force(p)
 	if a in [A.SHOT, A.VOLLEY] and absf(i.curl) > 0.1: spin = Vector3(0, -i.curl * lerpf(30.0, 160.0, p.r.curve) * (1.5 if FbUlt.on(p, "bend") else FbArts.bend(p)), 0); v *= 0.92
 	else: spin = sq * -lerpf(0.0, 12.0, minf(power, 1.0))
 	var to := Vector3(from.x + d.x * far, high, from.z + d.y * far); var go := Vector3.ZERO
