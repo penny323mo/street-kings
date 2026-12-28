@@ -73,10 +73,16 @@ static func _past(m: FbSim, p: FbPlayer) -> void:
 ## How much of the usual error a pass of his has.
 static func true_pass(m: FbSim, p: FbPlayer) -> float: return 0.75 - 0.35 * m.ease if me(m, p) else 1.0
 
+## SHOOT let go while he still faces another way: he takes the ball round to the goal first, a third of a second at most, less with a man on him.
+static func turns(m: FbSim, p: FbPlayer) -> bool:
+	if not me(m, p) or m.owner != p.id or p.kick.get("k", "") != "shot" or not m.dead.is_empty() or p.it.aim != Vector2.ZERO: return false
+	return p.kick.left > (46 - 24 if m.pressure(p) < 0.5 else 46 - 12) and absf(p.fwd().angle_to(p.kick.aim)) > 0.7
+
 ## SHOOT: always at the goal. The stick up or down chooses the corner, a stick let go the widest gap.
 static func aim(m: FbSim, p: FbPlayer) -> Vector2:
-	var from := m.ball.flat(); var goal := FbPitch.goal(p.team); var half := FbPitch.GOAL_W * 0.5 - 0.35 - 0.25 * m.ease; var w := p.it.move; var z := 0.0
-	if w.length() <= 0.3: z = clampf((FbAI.chance(m, p, p.pos).aim as Vector2).y, -half, half)
+	var from := m.ball.flat(); var goal := FbPitch.goal(p.team); var half := FbPitch.GOAL_W * 0.5 - 0.50 - 0.15 * m.ease; var w := p.it.move; var z := 0.0
+	if w.length() <= 0.3:          # nobody in the way: the middle
+		if m.players.any(func(o: FbPlayer) -> bool: return o.team != p.team and o.out <= 0 and Geometry2D.get_closest_point_to_segment(o.pos, from, goal).distance_to(o.pos) < 1.4): z = clampf((FbAI.chance(m, p, p.pos).aim as Vector2).y, -half, half)
 	else:
 		var x := w.normalized().x * FbPitch.ahead(p.team); z = signf(w.y) * half if absf(w.normalized().y) > 0.2 else 0.0
 		if x > 0.2: z = clampf(from.y + w.y / absf(w.x) * absf(goal.x - from.x), -half, half)

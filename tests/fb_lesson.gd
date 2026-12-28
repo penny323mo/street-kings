@@ -1,7 +1,7 @@
 extends SceneTree
 ## CR-216, CR-217, CR-219, CR-220: what a beginner is shown in the football exercises, and a shot without the stick.
 ##   F1 somebody who does only what the ring and the thumb of gold show learns everything an exercise teaches   F2 whoever has a star there is shown nothing
-##   F3 SHOOT without the stick goes at the goal, from every spot, with every character   F4 a stick that points elsewhere is obeyed   F5 what the exercise asks for hides nobody on the pitch
+##   F3 SHOOT without the stick goes at the goal, from every spot, with every character   F4 also with a stick that points elsewhere (CR-228; before that such a stick was obeyed)   F5 what the exercise asks for hides nobody on the pitch
 ##   F7 keep-ball cannot shoot (CR-219)   F8 the clock waits for a beginner (CR-220)
 ##   -- part=shot | learn | match: that part alone, so that the three can run at the same time; without it all of it
 ##   F6 in a match the button shows how the lesson on the screen is done, until all is known
@@ -81,7 +81,7 @@ func _learn(id: String, k: int) -> void:
 func _still() -> void:
 	for id: String in Roster.LIST.map(func(q: Dictionary) -> String: return q.id):
 		var n := shots(id, func(_p: FbPlayer) -> Vector2: return Vector2.ZERO, 14); ok(n >= 6, "F3 %s" % id, "%d of 8 go in" % n)
-	var away := shots("lok", func(p: FbPlayer) -> Vector2: return (Vector2(p.pos.x, FbPitch.HALF_W) - p.pos).normalized(), 14); ok(away == 0, "F4", "%d of 8 go in" % away)
+	var away := shots("lok", func(p: FbPlayer) -> Vector2: return (Vector2(p.pos.x, FbPitch.HALF_W) - p.pos).normalized(), 14); ok(away >= 6, "F4", "%d of 8 go in" % away)
 func shots(id: String, stick: Callable, hold: int) -> int:
 	var c := FbDrill.cfg("finish", id, "areia"); var r := FbRunner.new(); r.start(c.home.map(Roster.by_id), [], [2], 77, {"free": true, "target": 0, "time": 0.0, "human": 0}); var d := FbDrill.new(); d.begin(r, "finish", 77); var n := 0; var st := {"t": 0}
 	r.human_input = func(it: FbIntent) -> void:

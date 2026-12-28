@@ -34,14 +34,15 @@ static func buttons(m: FbSim, p: FbPlayer) -> void:
 	if p.kick.is_empty(): return
 	p.kick.left -= 1
 	if p.kick.left <= 0 or not mine: p.kick = {}; return
+	if FbEase.turns(m, p): return
 	if has and (p.act == A.NONE or (p.act == A.TRAP and p.t > p.info.hit)): begin(m, p)
 
 ## A thumb has pressed a golden SHOOT: he comes round to the goal while he draws back his leg. The stick still leads him, but not further than this from the line to the goal.
 const ROUND := 0.6
 static func _round(m: FbSim, p: FbPlayer) -> void:
 	var to := (FbPitch.goal(p.team) - p.pos).normalized(); var w := p.it.move; var l := w.length()
-	if l > 0.1: p.it.move = FbControl.turned(to, w, ROUND) * maxf(l, 0.5)
-	elif absf(p.fwd().angle_to(to)) > ROUND: p.it.move = to * 0.5
+	if l > 0.1: p.it.move = FbControl.turned(to, w, ROUND if not FbEase.me(m, p) else 0.25) * maxf(l, 0.5)
+	elif absf(p.fwd().angle_to(to)) > (ROUND if not FbEase.me(m, p) else 0.25): p.it.move = to * 0.5
 
 ## A free ball close by: whoever asks for it may strike it first time.
 static func _near(m: FbSim, p: FbPlayer) -> bool: var b := m.ball_at(m.tick + 14); return m.owner < 0 and p.out <= 0 and m.tick >= p.lock and m.passing.is_empty() and p.pos.distance_to(Vector2(b.x, b.z)) < 3.4
@@ -123,7 +124,7 @@ static func hit(m: FbSim, p: FbPlayer) -> void:
 ## What makes a kick stray, on top of his skill.
 static func _strain(m: FbSim, p: FbPlayer, dir: Vector2) -> float:
 	var i := p.info; var off := absf(p.fwd().angle_to(dir)) if not p.act in [A.BACKHEEL, A.BICYCLE] else absf((-p.fwd()).angle_to(dir)); var run := p.vel.length() / p.vmax
-	return (1.0 + 0.9 * (1.0 - p.r.weak_foot) * float(i.foot != p.foot and p.act != A.HEADER)) * (1.0 + 0.7 * m.pressure(p) * FbArts.nerve(p)) * (1.0 + 0.45 * run * run) * (1.0 + 0.9 * maxf(off - 0.5, 0.0)) * (1.0 + 0.035 * (m.ball.vel - FbPitch.up(p.vel)).length() * float(i.first)) * (1.0 + 0.4 * p.tired())
+	return (1.0 + 0.9 * (1.0 - p.r.weak_foot) * float(i.foot != p.foot and p.act != A.HEADER)) * (1.0 + 0.7 * m.pressure(p) * FbArts.nerve(p)) * (1.0 + 0.45 * run * run) * (1.0 + 0.9 * maxf(off - 0.5, 0.0) * (0.5 if FbEase.me(m, p) and p.act == A.SHOT else 1.0)) * (1.0 + 0.035 * (m.ball.vel - FbPitch.up(p.vel)).length() * float(i.first)) * (1.0 + 0.4 * p.tired())
 
 # ---- passes ----
 ## Who gets it: the way of the stick first, then how open the lane is and how free he stands.

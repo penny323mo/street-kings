@@ -46,7 +46,7 @@ func setup(c: Dictionary, snd: Sound) -> void:
 	if c.get("kind", "") == "drill":
 		input.drill = c.drill; drill = FbDrill.new(); drill.begin(run, c.drill, int(c.get("seed", randi()))); hud.follow(drill); hud.tip = FbText.s("dr_d." + c.drill)
 		if run.human >= 0 and FbDrill.fresh(c.drill):          # a book of its own: what he was told in a match counts for nothing here
-			tips = FbTips.new({}); tips.list = tips.list.filter(func(x: Dictionary) -> bool: return x.id in FbDrill.TEACH[c.drill]); tips.gap = 1.5; tips.rest = 0.4; hud.tips = tips; run.waiting = true
+			tips = FbTips.new({}); tips.list = tips.list.filter(func(x: Dictionary) -> bool: return x.id in FbDrill.TEACH[c.drill]); tips.gap = 0.5; tips.rest = 0.4; hud.tips = tips; run.waiting = true
 			run.human_input = func(it: FbIntent) -> void: input.fill(it); tips.held(it, FbInput.role(run.sim, run.human), run.sim.players[run.human].charge)
 
 func _on(e: Dictionary) -> void:
