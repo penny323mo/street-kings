@@ -75,7 +75,7 @@ func fill(it: FbIntent) -> void:
 	if def: it.tackle = q.has("shoot") or T and touch.fresh.has("shoot"); it.slide = q.has("call") or T and touch.fresh.has("pass")
 	else:
 		var sweep: bool = mode != "ball" and T and touch.fresh.has("pass") and FbArts.now(sim, sim.players[me]).get("pass", "") == "sweep"          # a loose ball: the golden button says sweep, so it sweeps and does not call for the ball (CR-142)
-		it.shoot = shoot; it.slide = q.has("call") and mode != "ball" or sweep
+		it.shoot = shoot and not passes; it.slide = q.has("call") and mode != "ball" or sweep
 		var pass_ := down("pass") or down("lob") or down("bounce") or A or q.has("pass") or q.has("lob") or q.has("bounce") or T and (touch.on("pass") or touch.fresh.has("pass")); if sweep: swept = true
 		if not (T and touch.on("pass")) and not sweep: swept = false
 		if swept: pass_ = false          # the same press is not a call as well

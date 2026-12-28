@@ -19,11 +19,12 @@ var energy := 0.0
 var ult_left := 0.0
 var charge := 0.0
 var behind := {}
+var passes := false                          # an exercise in which nobody shoots: there is no such button (CR-219)
 var idle := false                            # an exercise in which his signature move can do nothing: the button is not offered (KI-100)
 func _ready() -> void: mouse_filter = MOUSE_FILTER_IGNORE; _fit(); get_viewport().size_changed.connect(_fit)
 func _fit() -> void: size = get_viewport_rect().size
 func unit() -> float: var v := get_viewport_rect().size; return minf(v.y, v.x * 0.46) / 100.0 * size_k
-func label(k: String) -> String: return "" if idle and k == "ult" else LABEL[mode][NAMES.find(k)]
+func label(k: String) -> String: var w: String = LABEL[mode][NAMES.find(k)]; return "" if idle and k == "ult" or passes and w in ["shoot", "first"] else w
 func spots() -> Dictionary:
 	var u := unit(); var e := Kit.safe(self).end
 	var d := {"shoot": [Vector2(e.x - 11.5 * u, e.y - 16 * u), 10.5 * u], "pass": [Vector2(e.x - 29.6 * u, e.y - 11 * u), 8.0 * u], "skill": [Vector2(e.x - 27 * u, e.y - 30 * u), 8.0 * u], "sprint": [Vector2(e.x - 9.5 * u, e.y - 37 * u), 7.6 * u], "shield": [Vector2(e.x - 24 * u, e.y - 47 * u), 5.8 * u], "ult": [Vector2(e.x - 9.5 * u, e.y - 54 * u), 6.6 * u]}

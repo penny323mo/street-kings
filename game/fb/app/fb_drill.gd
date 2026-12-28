@@ -33,7 +33,8 @@ const TEACH := {"finish": ["shoot"], "attack": ["skill", "shoot"], "defend": ["j
 static func fresh(id: String) -> bool: return int(FbCareer.d().drill.get(id, 0)) == 0
 ## The button that is lit in an exercise: what it is about comes first, not when it is nearly too late.
 static func best(id: String, s: FbSim, i: int, passes_ := false) -> String:
-	var b := FbInput.best(s, i, passes_); if b != "" and b != "sprint" or not s.live(): return b
+	var b := FbInput.best(s, i, passes_); if id == "keep" and b == "shoot" and FbInput.role(s, i) != "def": return "pass"          # nobody shoots there (CR-219)
+	if b != "" and b != "sprint" or not s.live(): return b
 	if id == "keep" and s.owner == i: return "pass"
 	return "skill" if id == "defend" and s.owner >= 0 and s.players[s.owner].team != s.players[i].team else b
 static func by_id(id: String) -> Dictionary:
