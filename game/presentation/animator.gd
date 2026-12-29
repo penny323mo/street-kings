@@ -822,7 +822,8 @@ func _arms(m: MatchSim, p: PlayerSim, pos: Vector3, face: float, ball: Vector3, 
 		elif p.calling > 0 and m.offense == p.team and k == 1:
 			free = true; w = 1.0; f = (Vector3.UP + fw * 0.34 + rt * 0.10 * sg).normalized(); c = _above(a, f, hs); n = fw; fast = 11.0
 			var hand: Vector3 = (gp[a + 2] if ik_w[k] < 0.05 else ik_t[k] + pos) - gp[a]
-			if hand.y < 0.12 * hs and hand.dot(fw) < 0.30 * hs: c = gp[a] + (fw * 0.44 + rt * 0.10 * sg - Vector3.UP * 0.02) * hs; fast = 13.0          # forward first, as with both hands: straight up from behind, the elbow swept a third of a metre in one picture (CR-236)
+			var way := maxf(smoothstep(0.08, 0.27, hand.dot(fw) / hs), smoothstep(-0.10, 0.08, hand.y / hs)); fast = lerpf(13.0, 12.0, way)
+			c = (gp[a] + (fw * 0.44 + rt * 0.10 * sg - Vector3.UP * 0.02) * hs).lerp(c, way)          # forward first, as with both hands: straight up from behind, the elbow swept a third of a metre in one picture (CR-236). One path from one to the other: with a limit between them the hand of a big man hung at his shoulder
 		elif joy > 0.0 and m.phase != MatchSim.Phase.LIVE and p.act in [Act.NONE, Act.LAND] and k == 1:          # one arm: the other goes on swinging with his legs
 			var beat := sin((JOY - joy) * 13.0); w = smoothstep(0.0, 0.30, joy); fast = 14.0
 			if int(sty.cele) == 1: c = gp[a] + fw * (0.40 + 0.03 * beat) * hs - rt * 0.06 * hs + Vector3.UP * (0.02 + 0.07 * beat) * hs; n = -rt; f = (Vector3.UP + fw * 0.15).normalized(); cr = 1.5          # a fist before the chest
