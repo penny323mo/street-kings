@@ -40,6 +40,9 @@ static func _chase(p: FbPlayer, c: FbPlayer) -> void:
 	if stick.length() > 0.5 and absf(stick.angle_to(c.pos - p.pos)) > 2.3: return
 	var soon := clampf(gap / 7.0, 0.15, 0.8); var at := c.pos + c.vel * soon; var to := at + (own - at).normalized() * minf(OFF, at.distance_to(own) * 0.6) + stick * 0.5; var d := to - p.pos
 	if gap > CLOSE and d.length() > 0.8: p.it.shield = false; p.it.sprint = p.stamina > 0.08; p.it.move = d.normalized(); return
+	# He has been passed. Behind the man's back there is no way through him: beside him first, on the side where he is, then across, at a run (CR-234)
+	var u := (own - c.pos).normalized(); var off := p.pos - c.pos; var side := off.dot(u.orthogonal()); var ahead := off.dot(u)
+	if ahead < 0.35 and c.vel.dot(u) > 1.5: p.it.shield = false; p.it.sprint = p.stamina > 0.08; p.it.move = (c.pos + c.vel * 0.2 + u.orthogonal() * (0.75 if side >= 0.0 else -0.75) + u * (1.6 if absf(side) > 0.5 else 0.4) - p.pos).normalized(); return
 	var v := c.vel * 0.85 + d * 3.0; p.it.sprint = v.length() > p.vmax * 0.5 and p.stamina > 0.08; p.it.move = (v / (p.vmax * (0.8 if p.it.sprint else 0.56))).limit_length(1.0)
 
 ## SKILL without another wish: a move that carries the ball past the man, not one done on the spot; of those that suit the distance the one he has seen least.

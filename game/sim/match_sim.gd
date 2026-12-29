@@ -41,6 +41,7 @@ var over_from := [0, 0]                 # the score when overtime began
 var deuced := false
 const HURRY := 3.0
 const UNSEEN := 12.0                     # the last play after the horn is whistled by it, so it is as long as the usual one
+var ease := 0.0                         # how much of a hand he gets in defence, 0..1 (HoopEase, CR-234)
 var human_id := -1                      # receives the check ball
 # ball
 var ball := BallSolver.new()
@@ -80,7 +81,7 @@ func setup(home: Array, away: Array, seed_: int, opts := {}) -> void:
 		players.append(p)
 		stats.append({"pts": 0, "fgm": 0, "fga": 0, "tpm": 0, "tpa": 0, "reb": 0, "ast": 0, "stl": 0, "blk": 0, "tov": 0, "dunk": 0, "perfect": 0, "touch": 0})
 	clock = opts.get("time", 180.0); target = opts.get("target", 21); house = opts.get("house", "")
-	practice = opts.get("practice", false); free = practice and opts.get("free", false); human_id = opts.get("human", -1)
+	practice = opts.get("practice", false); free = practice and opts.get("free", false); human_id = opts.get("human", -1); ease = opts.get("ease", 0.0)
 	use_shot_clock = opts.get("shot_clock", true) and not practice; shot_len = opts.get("shot_seconds", 12.0) if use_shot_clock or practice else UNSEEN; shot_clock = shot_len
 	keep = opts.get("keep", false); margin = opts.get("margin", 0); over_kind = opts.get("overtime", "golden"); take_out = opts.get("clear", true); foul_limit = opts.get("fouls", 5)
 	offense = opts.get("first", rng.randi() % 2 if away.size() > 0 else 0)

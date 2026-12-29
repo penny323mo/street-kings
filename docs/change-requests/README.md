@@ -244,3 +244,4 @@ R1 原文保存在 commit `736e7ed`。以下同樣全部 **PROPOSED**。
 | CR-231 | [看得清、踢得像](CR-231-CLEAR-PICTURES.md)（狀態：已上線，1.1.0-alpha.79） | 足球鏡頭、守擂踢法、讓位、頭球、入球重播，籃球接球後的花式 | 能力值、存檔 | 無 | `tests/fb_seen.gd`、`tests/fb_hold.gd`、`tests/rules.gd` |
 | CR-232 | [手掣用得到選單](CR-232-CONTROLLER-MENUS.md)（狀態：已上線，1.1.0-alpha.80） | 選單的 A、B 按鈕 | 觸控、鍵盤、比賽 | 無 | `tests/pad_flow.gd`、`tests/hold_counters.gd` |
 | CR-233 | [籃球一對一](CR-233-ONE-ON-ONE.md)（狀態：已上線，1.1.0-alpha.80） | 籃球主頁、對決頁、結算、存檔 | 比賽規則、能力值、足球 | 存檔多一項 `duel`，舊存檔照用 | `tests/duel.gd`、`tests/pages.gd` |
+| CR-234 | [防守輔助](CR-234-DEFENCE-HELP.md)（狀態：已實作，未上線） | 玩家的防守、封阻、抄截；入門至好手三級的輔助；足球「盯人」被過後的跑法 | 電腦、兩個高難度的數值 | 舊重播和存檔照用 | `tests/hoop_ease.gd` |

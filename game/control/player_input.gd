@@ -56,6 +56,9 @@ var pad_flick := Vector2.ZERO
 var assist := false                        # one press shoots: the game lets go at a decent moment, never the perfect one
 var me: PlayerSim                          # the controlled player, read only
 var man: PlayerSim                         # the opponent the controlled player defends right now, null when he does not defend
+var sim: MatchSim                          # read only
+var chasing := false                       # he has been passed and runs back in front of his man (CR-234)
+var hunt := ""; var hunt_t := 0; var spent := false; var shoot_raw := false; var pass_raw := false
 var on_ball := false                       # that man has the ball
 var sliding := false                       # the body follows him by itself at this moment
 var seen: Array = []                       # his last positions and speeds, oldest first
@@ -125,25 +128,48 @@ func fill(it: Intent) -> void:
 	elif down("pass") or a: it.pass_ball = true
 	if touch != null and touch.visible: m = touch.fill(it, m, self)
 	_watch()
-	sliding = it.guard and m.length() < 0.15 and man != null
-	if sliding: m = _slide()
-	elif it.guard and man != null and me != null and not it.sprint and me.pos.distance_to(man.pos) < NEAR_MAN: m = m.lerp(_slide(), HELP_ * (0.5 + 0.5 * m.normalized().dot(_slide().normalized())))          # with him the slide helps, against him the thumb decides (CR-222)
+	sliding = it.guard and m.length() < 0.15 and man != null; var go := _slide() if it.guard and man != null and me != null else Vector2.ZERO
+	if sliding: m = go
+	elif go != Vector2.ZERO and not it.sprint and me.pos.distance_to(man.pos) < NEAR_MAN: m = m.lerp(go, (HELP_ + 0.25 * _ease()) * (0.5 + 0.5 * m.normalized().dot(go.normalized())))          # with him the slide helps, against him the thumb decides (CR-222)
+	if chasing and go != Vector2.ZERO and m.dot(go) > 0.0 and me.act == PlayerSim.Act.NONE: it.guard = false; it.sprint = me.stamina > 10.0          # nobody catches a man with short side steps (CR-234)
 	it.move = m.limit_length(1.0)
 	if skill_q: it.skill = skill_q; skill_q = 0
 	_keep(it)
 	_auto(it, here)
+	_hunt(it)
 
 # ---------------------------------------------------------------- GUARD held with the stick left alone (CR-029 A6)
 func _watch() -> void:
-	if man == null or me == null: seen.clear(); return
+	if man == null or me == null: seen.clear(); chasing = false; return
 	if not seen.is_empty() and seen[-1][2] != man.id: seen.clear()
 	seen.append([man.pos, man.vel, man.id])
 	while seen.size() > SEE: seen.pop_front()
 ## He slides with his man by himself, between him and the basket: at his own speed, without a sprint, and late by what a man needs to see. Any push of the stick takes over at once.
 func _slide() -> Vector2:
 	if seen.is_empty(): return Vector2.ZERO
-	var at: Vector2 = seen[0][0] + (seen[0][1] as Vector2) * 0.12; var far := at.length(); var gap := 1.15 if on_ball else clampf(far * 0.20, 0.9, 1.9)
-	var d := at * (1.0 - minf(gap / maxf(far, 0.1), 0.55)) - me.pos; return (d * 2.4).limit_length(1.0) if d.length() > 0.12 else Vector2.ZERO
+	var late: Array = seen[mini(roundi(5.0 * _ease()), seen.size() - 1)]          # and a little sooner with help
+	var at: Vector2 = late[0] + (late[1] as Vector2) * 0.14; var far := at.length(); var gap := clampf(far * 0.20, 0.9, 1.9)
+	if on_ball: gap = HoopEase.TIGHT if HoopEase.shoots(man) else HoopEase.gap(man, far)
+	var spot := at * (1.0 - minf(gap / maxf(far, 0.1), 0.55)); if on_ball: spot = HoopEase.wait_in(sim, at, spot)
+	chasing = HoopEase.run(at, late[1], me, spot, chasing)
+	if chasing and (not on_ball or sim == null or sim.cleared): spot = HoopEase.cut(at, late[1], me.pos, spot)
+	return HoopEase.push(me, spot, chasing and HoopEase.passed(at, me.pos))
+func _ease() -> float: return sim.ease if sim != null else 0.0
+## BLOCK and STEAL pressed a little early wait for the moment: a jump when he shoots, a hand when the ball is on its way to the floor. A press that finds no moment is not wasted on a jump at nothing (CR-234).
+func _hunt(it: Intent) -> void:
+	var shoot := it.shoot and not shoot_raw; var grab := it.pass_ball and not pass_raw; shoot_raw = it.shoot; pass_raw = it.pass_ball
+	if spent:
+		if shoot_raw or pass_raw: it.shoot = false; it.pass_ball = false; return          # the finger that is still down has done its work
+		spent = false
+	if _ease() <= 0.0 or man == null or me == null or not on_ball: hunt = ""; return
+	if (shoot or grab) and me.act == PlayerSim.Act.NONE and me.pos.distance_to(man.pos) < HoopEase.NEAR: hunt = "shoot" if shoot else "pass"; hunt_t = HoopEase.patience(_ease())
+	if hunt == "": return
+	it.shoot = false; it.pass_ball = false; hunt_t -= 1
+	if HoopEase.shoots(man) if hunt == "shoot" else HoopEase.loose(sim, me):
+		if hunt == "shoot": it.shoot = true
+		else: it.pass_ball = true
+		hunt = ""; spent = true
+	elif hunt_t <= 0: hunt = ""; spent = true
 
 # ---------------------------------------------------------------- presses that would otherwise be lost
 const KEEP := PlayerSim.DRIBBLES + [PlayerSim.Act.CATCH, PlayerSim.Act.PUMP]

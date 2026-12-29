@@ -125,7 +125,7 @@ func start_match(c: Dictionary) -> void:
 	var levels := []
 	for i in c.home.size(): levels.append(c.get("mate_level", c.level))
 	for i in c.away.size(): levels.append(c.level)
-	var opts := RuleSet.opts(RuleSet.of(c)); opts.human = 0
+	var opts := RuleSet.opts(RuleSet.of(c)); opts.human = 0; if c.kind != "practice": opts.ease = HoopEase.of(int(c.level))          # a hand in defence at the easy levels (CR-234)
 	if c.has("first"): opts.first = c.first
 	opts.merge(c.get("start", {}), true)          # the score, and who has the ball, of a match that is taken over near its end (CR-084)
 	var L: Dictionary = SaveGame.data.last; opts.tactic = [int(L.off), int(L.def)]; opts.chem = Career.team_chem(c.home)
@@ -138,7 +138,7 @@ func start_match(c: Dictionary) -> void:
 		if c.level > 0: away = away.map(func(x: Dictionary) -> Dictionary: var y := x.duplicate(); y["arts"] = Arts.plain(x); return y)
 	_build(home, away, levels, int(c.get("seed", randi())), opts, c.get("court", "macau"))
 	if AutoQuality.capped() and not cap_told: cap_told = true; screens.toast(Tx.s("fps.tip", [roundi(AutoQuality.cap())]), 6.0)
-	tape = Tape.new(); run.happened.connect(func(e: Dictionary) -> void: tape.note(e, run.sim)); input.me = run.sim.players[0]; input.drop(); input.reset_clock()
+	tape = Tape.new(); run.happened.connect(func(e: Dictionary) -> void: tape.note(e, run.sim)); input.me = run.sim.players[0]; input.sim = run.sim; input.drop(); input.reset_clock()
 	for p in run.sim.players: Faces.of(p.data.id, p.team == 1)          # taken before the tip-off, not when somebody scores (CR-130)
 	sound.bind(run); sound.play_music("game"); sound.ambience(true)
 	hud.bind(run, view); hud.visible = true; hud.training = c.kind in ["practice", "tutorial", "shootout"]; hud.names = team_names(c)

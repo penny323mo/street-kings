@@ -24,7 +24,7 @@ static func control(m: MatchSim, p: PlayerSim) -> void:
 		if shoot_down or skill: return
 	var attacking: bool = p.team == m.offense and m.bstate in [B.HELD, B.DRIBBLE, B.PASS]
 	p.stance = it.guard and not has and not attacking and p.act == Act.NONE
-	p.hands_up = p.stance and _near_shooter(m, p) or not has and not attacking and Guard.reaches(m, p); Guard.stand(p)
+	p.hands_up = p.stance and _near_shooter(m, p) or not has and not attacking and (Guard.reaches(m, p) or HoopEase.hand(m, p)); Guard.stand(p); p.rub = HoopEase.rub(m, p)
 	p.screening = it.guard and attacking and not has and p.act == Act.NONE and p.vel.length() < 0.5
 	p.screen_set = p.screen_set + 1 if p.screening else 0
 	var r := {}
@@ -309,7 +309,8 @@ static func _lane(m: MatchSim, p: PlayerSim, at: Vector2) -> float:
 	var lane := 9.0
 	for o in m.opp_team(p.team):
 		var k := clampf((o.pos - at).dot(-at) / maxf(at.length_squared(), 0.01), 0.0, 1.0)
-		if k > 0.15: lane = minf(lane, (at - at * k).distance_to(o.pos))
+		var wide := HoopEase.body(m, p, o)
+		if k > 0.15 or wide > 0.5: lane = minf(lane, (at - at * k).distance_to(o.pos) - wide)
 	return lane
 
 static func _choose_finish(m: MatchSim, p: PlayerSim) -> void:
@@ -637,6 +638,7 @@ static func _steal(m: MatchSim, p: PlayerSim) -> void:
 	var ball_side := (Court.flat(m.ball.pos) - o.pos).dot(to_me)
 	if ball_side < 0.05: chance *= 0.35                    # the body shields the ball
 	if art: chance += 0.18
+	chance += HoopEase.steal(m, p)
 	if Ult.on(p, "shadow"): chance += 0.20
 	if m.rng.randf() < clampf(chance, 0.03, 0.75):
 		m.stats[p.id].stl += 1; m.stats[o.id].tov += 1; Ult.gain(m, p, 22.0); Hype.lost(m, o.team); Hype.add(m, p, "steal"); Hype.stop(m, p)
@@ -645,4 +647,4 @@ static func _steal(m: MatchSim, p: PlayerSim) -> void:
 		else:
 			var v := p.fwd() * -1.2 + Vector2(m.rng.randf_range(-2.4, 2.4), m.rng.randf_range(-2.4, 2.4))
 			BallPlay.knock_loose(m, p, Vector3(v.x, 0.8, v.y))
-	elif m.rng.randf() < (0.34 if behind else 0.05 if art else 0.13): m.foul(p, o)
+	elif m.rng.randf() < (0.34 if behind else 0.05 if art else 0.13) * HoopEase.rough(m, p): m.foul(p, o)

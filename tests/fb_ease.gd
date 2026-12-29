@@ -43,6 +43,13 @@ func _go() -> void:
 		m = sim(e); give(m, [Vector2(-9.0, 5.0), Vector2(9.0, -5.0)], 1); its = [FbIntent.new(), FbIntent.new()]; its[0].move = Vector2.RIGHT
 		for t in 60: m.step(its)
 		ok((m.players[0].vel.length() > m.players[0].vmax * 0.8) == (e > 0.0), "E6 help %.0f: a stick pushed all the way runs" % e, "%.1f of %.1f m/s" % [m.players[0].vel.length(), m.players[0].vmax])
+	for q: Array in [[0.0, 0.0], [0.0, 0.7], [-0.5, 0.7]]:          # passed by a step: round him and level again, not behind his back all the way (CR-234)
+		var m := sim(q[1]); var u := FbPitch.own(0).normalized(); var at := -u * 5.0; give(m, [at - u * 0.9 + u.orthogonal() * float(q[0]), at], 1); var p := m.players[0]; var c := m.players[1]; p.vel = u * 3.0; c.vel = u * 4.0; var its := [FbIntent.new(), FbIntent.new()]; var most := -9.0
+		for i in 90:
+			for it: FbIntent in its: it.clear()
+			its[1].move = u; its[1].sprint = true; its[0].shield = true; m.step(its); most = maxf(most, (p.pos - c.pos).dot(u))
+			if m.owner == 0: most = 9.0; break
+		ok(most > 0.2, "E8b help %.1f: JOCKEY gets level again with a man who has gone past" % q[1], "%.2f m ahead of him at best" % most)
 	for e: float in [0.0, 1.0]:
 		var m := sim(e); give(m, [Vector2(6.0, -3.0), Vector2(-2.0, 2.0)], 1); var its := [FbIntent.new(), FbIntent.new()]; var p := m.players[0]; var c := m.players[1]; its[0].shield = true          # far behind him, the thumb still on the stick
 		for t in 200: its[1].move = Vector2(-0.4, 0.0); its[0].move = (c.pos - p.pos).normalized() * 0.6; m.step(its); if m.owner != 1: break

@@ -52,6 +52,7 @@ var act_len := 0
 var info := {}                     # action parameters
 var hands_up := false              # contest stance
 var stance := false
+var rub := 1.0                     # share of his top speed with a body at his hip (HoopEase)
 var screening := false
 var screen_set := 0
 var set_t := 0                      # ticks he has been standing in his stance (Guard)
@@ -150,6 +151,7 @@ func top_speed(has_ball: bool) -> float:
 	var k: String = data.get("ult", "") if ult > 0 else ""
 	if stance: v = minf(v, vmax * (maxf(shuffle, 0.90) if k in ["shadow", "glide"] else shuffle))
 	if slow > 0: v *= 0.45
+	v *= rub
 	v *= {"phantom": 1.20, "bull": 1.12, "sky": 1.06, "shadow": 1.12, "glide": 1.11}.get(k, 1.0) * (1.12 if rush > 0 else 1.0)
 	return v
 
