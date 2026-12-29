@@ -242,5 +242,5 @@ R1 原文保存在 commit `736e7ed`。以下同樣全部 **PROPOSED**。
 | CR-229 | [花式真的過人](CR-229-SKILL-BEATS-THE-MAN.md)（狀態：已上線，1.1.0-alpha.77） | 玩家的花式、對手中招的反應和特效 | 電腦的花式 | 無 | `tests/fb_ease.gd` |
 | CR-230 | [十二人齊整](CR-230-TWELVE-IN-ORDER.md)（狀態：已上線，1.1.0-alpha.78） | 教學、對白、球衣、鏡頭、守擂打法、足球讓位 | 能力值、大招在比賽的效果 | 無 | `tests/lesson.gd`、`tests/travel.gd` |
 | CR-231 | [看得清、踢得像](CR-231-CLEAR-PICTURES.md)（狀態：已上線，1.1.0-alpha.79） | 足球鏡頭、守擂踢法、讓位、頭球、入球重播，籃球接球後的花式 | 能力值、存檔 | 無 | `tests/fb_seen.gd`、`tests/fb_hold.gd`、`tests/rules.gd` |
-| CR-232 | [手掣用得到選單](CR-232-CONTROLLER-MENUS.md)（狀態：已實作，未上線） | 選單的 A、B 按鈕 | 觸控、鍵盤、比賽 | 無 | `tests/pad_flow.gd`、`tests/hold_counters.gd` |
-| CR-233 | [籃球一對一](CR-233-ONE-ON-ONE.md)（狀態：已實作，未上線） | 籃球主頁、對決頁、結算、存檔 | 比賽規則、能力值、足球 | 存檔多一項 `duel`，舊存檔照用 | `tests/duel.gd`、`tests/pages.gd` |
+| CR-232 | [手掣用得到選單](CR-232-CONTROLLER-MENUS.md)（狀態：已上線，1.1.0-alpha.80） | 選單的 A、B 按鈕 | 觸控、鍵盤、比賽 | 無 | `tests/pad_flow.gd`、`tests/hold_counters.gd` |
+| CR-233 | [籃球一對一](CR-233-ONE-ON-ONE.md)（狀態：已上線，1.1.0-alpha.80） | 籃球主頁、對決頁、結算、存檔 | 比賽規則、能力值、足球 | 存檔多一項 `duel`，舊存檔照用 | `tests/duel.gd`、`tests/pages.gd` |
