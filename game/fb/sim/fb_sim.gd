@@ -152,7 +152,7 @@ func step(intents: Array) -> void:
 	for p in players:
 		if p.fooled > 0:
 			p.fooled -= 1
-			if p.act in [A.NONE, A.TACKLE, A.BLOCK]: p.want = p.fool * p.vmax * 0.55; p.pulled = false          # the wrong way
+			if p.act in [A.NONE, A.TACKLE, A.BLOCK]: p.want = p.fool * p.vmax * 0.55 if p.fooled >= p.planted else Vector2.ZERO; p.pulled = false          # the wrong way
 		p.motor()
 	FbDuel.bodies(self)
 	if FbDead.waits(self): FbDead.rest(self); _done = tick

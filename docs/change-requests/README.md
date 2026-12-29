@@ -239,3 +239,4 @@ R1 原文保存在 commit `736e7ed`。以下同樣全部 **PROPOSED**。
 | CR-226 | [角色由六個變十二個](CR-226-TWELVE-PLAYERS.md)（狀態：已上線，1.1.0-alpha.76） | 能力、技能、大招、頁面、對手編排 | 舊角色的能力、得分 | 無 | `tests/six.gd` |
 | CR-227 | [教玩家用防守扇形，電腦不再死撞企定的人](CR-227-FAN-TOLD.md)（狀態：已上線，1.1.0-alpha.76） | 提示一句，電腦持球人的判斷 | 扇形、撞停、犯規的條件 | 無 | `tests/bb_tips.gd`、`tests/guard.gd` |
 | CR-228 | [足球新手輔助](CR-228-A-HAND-FOR-BEGINNERS.md)（狀態：已上線，1.1.0-alpha.76） | 玩家的射門、搶截、盯防、衝刺，快速比賽隊友的等級 | 電腦的能力、強隊和球王級的手感 | 無 | `tests/fb_ease.gd` |
+| CR-229 | [花式真的過人](CR-229-SKILL-BEATS-THE-MAN.md)（狀態：已實作，等上線（alpha.77）） | 玩家的花式、對手中招的反應和特效 | 電腦的花式 | 無 | `tests/fb_ease.gd` |

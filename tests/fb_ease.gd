@@ -60,6 +60,8 @@ func _go() -> void:
 			for t in 70: ai.think(m, its, [0]); its[0].clear(); its[0].move = Vector2.RIGHT; its[0].skill = FbIntent.Skill.AUTO if t == 2 else FbIntent.Skill.NONE; m.step(its); if m.owner == 1: break
 			past += int(m.owner == 0 and p.pos.x > m.players[1].pos.x + 0.2)
 		ok(past >= 10, "E10 help %.0f: SKILL takes him past the man" % e, "%d of 24" % past)
+	for w: bool in [true, false]:          # the same in play: the computer plays until a man stands in the way, then a person presses SKILL (CR-229)
+		var r := take_on(w); ok(r[0] >= 10 and r[1] * 100 >= r[0] * 50, "E12 in a match, stick %s: SKILL beats the man or shakes him off" % ("at the goal" if w else "let go"), "%d of %d, he reacts %d times" % [r[1], r[0], r[2]])
 	for e: float in [0.0, 1.0]:
 		var got := 0; var right := 0; var n := 0
 		for k in 24:          # PASS with the stick anywhere: to a friend, and to the one he points at
@@ -71,3 +73,22 @@ func _go() -> void:
 		ok(got == n and right == n, "E11 help %.0f: a pass finds a friend whichever way he points, the nearest to it" % e, "%d and %d of %d" % [got, right, n])
 	var x := sim(1.0); ok(FbEase.on(x, x.players[0]) == 1.0 and FbEase.on(x, x.players[1]) == 0.0, "E7 only the person gets it"); ok(FbEase.me(x, x.players[0]) and not FbEase.me(x, x.players[1]), "E7 and only his buttons do things by themselves")
 	print("fb_ease: %d failed" % bad); quit(1 if bad else 0)
+## [presses, past him or well clear of him with the ball, how often he fell for it]
+func take_on(stick: bool) -> Array:
+	var n := 0; var good := 0; var fool := 0; var gl := FbPitch.goal(0)
+	for g in 4:
+		var all := FbRoster.all(); var m := FbSim.new(); m.setup([all[g], all[g + 1], all[g + 2]], [all[(g + 3) % 6], all[(g + 4) % 6], all[(g + 5) % 6]], 900 + g, {"first": 0, "human": 0, "ease": 0.7, "time": 400.0, "target": 0})
+		var its := []; for i in 6: its.append(FbIntent.new())
+		var ai := FbAI.new(); ai.setup(m, [2, 1], g); var t := {}; var wait := 0
+		for j in 60 * 70:
+			ai.human = -1 if t.is_empty() else 0; ai.think(m, its, [] if t.is_empty() else [0]); var p := m.players[0]; var it: FbIntent = its[0]; wait -= 1
+			if not t.is_empty(): it.clear()
+			elif wait <= 0 and m.owner == 0 and m.live() and m.dead.is_empty() and p.act == 0 and p.charge <= 0.0 and p.kick.is_empty() and p.pos.x < 8.5 and m.tick - p.skilled > 60:
+				var o := FbSkill.marker(m, p, (gl - p.pos).normalized(), 2.6); if o != null: it.clear(); it.skill = FbIntent.Skill.AUTO; t = {"j": j, "o": o, "d": o.pos.distance_to(p.pos), "fool": 0, "ok": 0}
+			if not t.is_empty() and stick: it.move = (gl - p.pos).normalized()
+			m.step(its); if t.is_empty(): m.events.clear(); continue
+			for x in m.events: if x.type == "FOOLED" and x.by == 0: t.fool = 1
+			m.events.clear(); var d: float = p.pos.distance_to(t.o.pos)
+			if (m.owner == 0 or m.owner < 0 and m.last_touch == 0) and (p.pos.distance_to(gl) < t.o.pos.distance_to(gl) - 0.3 or t.fool > 0 and d > maxf(2.2, t.d + 0.4)): t.ok = 1
+			if j - t.j >= 75 or m.owner >= 3 or not m.dead.is_empty() or not m.live(): n += 1; good += t.ok; fool += t.fool; t = {}; wait = 30
+	return [n, good, fool]
