@@ -50,7 +50,7 @@ func _rules() -> void:
 	var b := Career.new_run("lok", ["bao", "mika"]); b.seed = 5; b.streak = 2; var bm := Career.run_match(b); ok(bm.kind == "htc" and not bm.has("sport") and bm.away.size() == 3 and Career.offer(b).all(func(c: Dictionary) -> bool: return StreetCard.LOOK.has(c.id)) and Career.again(b).streak == 0 and not Career.again(b).has("sport"), "H5 the hold of basketball is its own")
 func counts(st: String) -> Dictionary:
 	var c := {"shots": 0, "far": 0, "passes": 0, "skills": 0, "tackles": 0, "with": 0, "without": 0, "wants": 0.0, "k": 0}
-	for sd in 5:
+	for sd in 16:          # five matches have some twenty shots: too few to compare (CR-231)
 		var m := FbSim.new(); m.setup(["lok", "bao", "mika"].map(FbRoster.by_id), ["rocco", "imani", "chiu"].map(func(x: String) -> Dictionary: return FbHold.foe(x, {"style": st})), 100 + sd, {"time": 90.0, "target": 0}); var ai := FbAI.new(); ai.setup(m, [3, 3, 3, 3, 3, 3], 100 + sd); var its := []; var won := -1; var t := 0; var was := {}
 		for i in 6: its.append(FbIntent.new())
 		while m.phase != FbSim.Phase.OVER and t < 6600:

@@ -32,7 +32,7 @@ func _asked() -> void:
 
 func counts(kind: String) -> Dictionary:
 	var c := {"fga": 0, "tpa": 0, "rim": 0, "steals": 0, "passes": 0, "poss": 0, "gap": 0.0, "guarded": 0, "blocks": 0, "against": 0}
-	for sd in 6:
+	for sd in 16:          # blocks are rare: nine against eight said nothing (CR-231)
 		var run := MatchRunner.new(); var away: Array = AWAY.map(Roster.by_id); var opts := RuleSet.opts(RuleSet.make("hold"))
 		if kind != "": away = away.map(Career.styled.bind(kind)); opts.foe = Career.STYLES[kind].tactic
 		run.start(HOME.map(Roster.by_id), away, [2, 2, 2, 2, 2, 2], 300 + sd, opts); var m := run.sim; var was := {}; var had := -1; var t := 0

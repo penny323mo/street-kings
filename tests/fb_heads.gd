@@ -16,7 +16,7 @@ func _go() -> void:
 		var fb := main.fb; var run := fb.run; var s := run.sim; var v := fb.view; v.moments.on = false; run.fixed_alpha = 1.0; run.running = false; v.set_process(false); run.ai.human = 0; run.human = 0
 		while not s.live(): run.hold = 0; run.tick(); v._process(DT)
 		for pass_: bool in [true, false]:
-			for deg in range(0, 360, 30):
+			for deg: int in range(0, 360, 30) + ([140, 160, 170, 190, 200, 220] if pass_ else []):          # a shot goes to the goal by itself since CR-228: what goes on behind him is a pass (CR-231)
 				if not s.live(): break
 				var p := s.players[0]; p.start(FbPlayer.Act.NONE, 0); p.pos = Vector2(0, 0); p.y = 0.0; p.vy = 0.0; p.air = false; p.face = FbPitch.yaw(Vector2.RIGHT); p.look = p.face; p.vel = Vector2.ZERO; p.kick = {}; p.stamina = 1.0
 				var aim := Vector2.RIGHT.rotated(deg_to_rad(deg)); var js := [0]

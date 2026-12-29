@@ -234,6 +234,8 @@ func _shoots(sim: FbSim, team: int, bp: Vector3) -> bool:
 	if sim.phase == FbSim.Phase.GOAL: return goal_team == team and goal_t < 1.0
 	if sim.phase != FbSim.Phase.LIVE: near_goal = 0; return false
 	var by: int = sim.owner if sim.owner >= 0 else sim.last_touch; var ours := by >= 0 and sim.players[by].team == team
+	if sim.owner < 0 and not ours:          # a loose ball that one of us will have first: he may shoot at once (CR-231)
+		var first := INF; for p in sim.players: var d := p.pos.distance_to(FbPitch.flat(bp)) if p.out <= 0 else INF; if d < first: first = d; ours = p.team == team
 	var goal := FbPitch.goal_x(team)
 	var shot: bool = not sim.shot.is_empty() and sim.players[sim.shot.by].team == team and sim.last_touch == sim.shot.by and sim.owner < 0 and sim.tick - int(sim.shot.tick) < 60
 	if not shot and ours: for p in sim.players: shot = shot or p.team == team and _aims(p) and p.pos.distance_to(FbPitch.flat(bp)) < 2.5          # the ball will be quicker than the picture, so it does not wait for the kick

@@ -37,6 +37,7 @@ func of(l: Array, k := "id") -> Array: return l.map(func(x: Variant) -> String: 
 func made() -> Dictionary:
 	var ch := of(Roster.LIST); var steps := []
 	for s in Coach.STEPS: for d: String in ["touch", "keys", "pad"]: steps.append(s.id + "_" + d)
+	for d: String in ["touch", "keys", "pad"]: steps.append("ultd_" + d)          # the same step for a signature move of the defence (CR-230, coach.gd)
 	var goals := []; for s in Career.STAGES: if not s.goal[0] in goals: goals.append(s.goal[0])
 	var kinds := []; for k: String in Career.SKILL_KIND.values(): if not k in kinds: kinds.append(k)
 	var btns := []; for m: String in TouchControls.LABEL: for b: String in TouchControls.LABEL[m]: if b != "" and not b in btns: btns.append(b)

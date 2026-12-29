@@ -98,7 +98,7 @@ func _draw() -> void:
 			Kit.text(self, Tx.s("title.start"), Vector2(x, size.y * 0.80), 24, Color(Kit.MIST, 0.55 + 0.45 * sin(title_t * 3.0)), null, 0); Kit.text(self, version(), Vector2(x, a.end.y - 14), 17, Color(Kit.MIST, 0.6), null, 0)
 		"photo": pass
 		"clip", "fb_clip": draw_rect(Rect2(0, 0, size.x, 54), Kit.INK); var bar := size.y - Kit.safe(self).end.y + 46.0; draw_rect(Rect2(0, size.y - bar, size.x, bar), Kit.INK)
-		_: draw_rect(full, Color(Kit.INK, 0.80))
+		_: draw_rect(full, Color(Kit.INK, 0.80 if current in ["menu", "pause", "results", "fb_results"] else 0.89))          # signs of the court behind it stood between the words
 
 func _input(e: InputEvent) -> void:
 	if current == "title" and title_t > 0.4 and (e is InputEventKey and e.pressed or e is InputEventMouseButton and e.pressed or e is InputEventScreenTouch and e.pressed or e is InputEventJoypadButton and e.pressed):

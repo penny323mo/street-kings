@@ -72,7 +72,7 @@ var fits := true                             # ball and own man are both in the 
 var last := [Vector2i.ZERO, Vector2i.ZERO]   # the parts they were in, without and with the goal: it does not change its mind for nothing
 ## The goal he plays at (CR-086). It is at the end where the buttons are: who shoots has to see it, so near it both posts and the bar are kept clear of the thumbs as well, as long as ball and own man are.
 const SHOOTS := 14.0                         # m from the goal: from here on the picture gets ready for it
-const COUNTS := 9.5                          # and from here it matters more than his own man who is far behind
+const COUNTS := 12.0                          # and from here it matters more than his own man who is far behind, and the picture goes back as far as the goal needs: a shot from 11 m was over before it had (CR-231)
 const THEIRS := 9.0                          # and from here while the others have the ball: who wins it this near shoots at once, further out he would only be drawn smaller
 const MINE := 10.0                           # m from my own goal: from here on the others can shoot at it (CR-209)
 const ALONE := 12.0                          # m between ball and own man: about two seconds of running. Nearer than that he can still take part, and only a shot on a tablet leaves him out
@@ -193,9 +193,10 @@ func step(ball: Vector3, ball_v: Vector3, me: Vector3, me_v: Vector3, seen: Arra
 		var there := false; room_for = false
 		if mouth.is_empty(): without = false
 		else:
-			var all := both.duplicate(); all[0] = (both[0] as Array) + (mouth as Array); var wide := asp > 1.7; var wing := (counts or guard) and absf(ball.z) > WING; var far_off := own and Vector2(me.x - ball.x, me.z - ball.z).length() > ALONE
-			var g := _frame(want, far_, asp, all, GOAL_FAR if wide and not shot and not far_off and not wing else FARTHEST + (0.0 if wide or not wing else 3.0), 1) if fits else [want, far_, false]; room_for = g[2]
-			without = counts and own and (without or not g[2] and far_off or not wide and shot and (not g[2] or (g[1] as float) > dist + 2.0))          # he is far behind and all three do not fit from as far back as the camera goes. A tablet is narrower: there a shot is over before the picture has gone back
+			var all := both.duplicate(); all[0] = (both[0] as Array) + (mouth as Array); var wide := asp > 1.7; if own and not wide: all[1] = [me, me + Vector3.UP * TALL]          # a tablet has no room for where he will be as well
+			var wing := (counts or guard) and absf(ball.z) > WING; var far_off := own and Vector2(me.x - ball.x, me.z - ball.z).length() > ALONE
+			var g := _frame(want, far_, asp, all, GOAL_FAR if wide and not counts and not far_off and not wing else FARTHEST + (0.0 if wide else 3.0 if wing or guard else 1.5 if counts else 0.3), 1) if fits else [want, far_, false]; room_for = g[2]
+			without = own and (counts or guard and not wide) and (without or not g[2] and (far_off or not wide and Vector2(me.x - ball.x, me.z - ball.z).length() > 5.5) or not wide and shot and (not g[2] or (g[1] as float) > dist + 2.0))          # he is far behind and all three do not fit from as far back as the camera goes. A tablet is narrower: there a shot is over before the picture has gone back
 			if without:          # his own man is far behind and a team-mate shoots: then the ball and the goal, the overlay shows where his man is
 				var there_ := ball * 0.7 + (mouth[0] + mouth[1]) * 0.15; there_.y = want.y; g = _frame(want if wide else there_, far_ if wide else NEAR + 1.5, asp, [all[0]], FARTHEST, 1)          # on a phone it moves only as far as the goal needs: he is just outside, and soon back
 				if shot and not g[2]:          # from too far away for both: the ball, and as much of the way to the goal as goes with it, or the picture would turn back in the middle of the shot
@@ -206,6 +207,7 @@ func step(ball: Vector3, ball_v: Vector3, me: Vector3, me_v: Vector3, seen: Arra
 			there = g[2] and (counts or guard or outside(g[0], g[1], b, th) < BARE + 0.05); if there: over = (g[0] as Vector3) - (got[0] as Vector3); over_d = (g[1] as float) - (got[1] as float)
 		aimed = move_toward(aimed, 1.0 if there else 0.0, dt * ((15.0 if counts or guard else 4.0) if there else 15.0 if left else 1.6)); left = left and aimed > 0.0; var e := smoothstep(0.0, 1.0, aimed); want = got[0] + over * e; far_ = got[1] + over_d * e
 		var must: Array = [ball, ball + bv]; must.append_array(both[1] if own and fits and not without else []); must.append_array(mouth if there else []); var low := _under(want, far_, asp, men, must); want = low[0]; far_ = low[1]
+		if shot and asp <= 1.7: far_ = maxf(far_, minf(dist, FARTHEST))          # not nearer while the ball is on its way: that pushes the goal out of a narrow picture before it has moved over (CR-231)
 	else: aimed = 0.0; without = false
 	var kick := push * smoothstep(0.0, 0.50, push_t) * (1.0 - smoothstep(0.75, 1.65, push_t)) * clampf(shake_scale, 0.0, 1.0)
 	look = {"at": want, "dist": far_}

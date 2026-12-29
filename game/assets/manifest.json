@@ -564,8 +564,8 @@
   "licence": "CC0 1.0 (base); project-owned (the rest)"
  },
  "chars/lou_away.png": {
-  "size": 43995,
-  "sha256": "c3d5729ae4546414d7c17d9f817cc69e3371d040677837f27ff61d806c156822",
+  "size": 42573,
+  "sha256": "43f6c36a89c8a624b4315beccf292000de4b4dd6e407b1995f77affdc9decf65",
   "source": "Blender Studio Human Base Meshes v1.4.1 body topology, reshaped, dressed and painted by tools/pipeline/build_chars.py",
   "licence": "CC0 1.0 (base); project-owned (the rest)"
  },
@@ -762,8 +762,8 @@
   "licence": "CC0 1.0 (base); project-owned (the rest)"
  },
  "chars/nuno_home.png": {
-  "size": 21801,
-  "sha256": "1afb75a313b52cdd978842af9d6b9b513ea3369f8bc6e3642ce50f8d1a868a10",
+  "size": 20567,
+  "sha256": "a234fe2ca1b72fdbc979d2a83a622c2647aaa4d44ab03ebde006d9650cb54c6d",
   "source": "Blender Studio Human Base Meshes v1.4.1 body topology, reshaped, dressed and painted by tools/pipeline/build_chars.py",
   "licence": "CC0 1.0 (base); project-owned (the rest)"
  },
@@ -924,8 +924,8 @@
   "licence": "CC0 1.0 (base); project-owned (the rest)"
  },
  "chars/teo_home.png": {
-  "size": 19950,
-  "sha256": "7adeb5d1dac54de335081994824dab88f328edeb6ffda90c4a7daad7c6ce91e5",
+  "size": 19062,
+  "sha256": "d9cd600b7461420e4f7e4864e025f92baa36e9e767ecddcb816bf6ef88696622",
   "source": "Blender Studio Human Base Meshes v1.4.1 body topology, reshaped, dressed and painted by tools/pipeline/build_chars.py",
   "licence": "CC0 1.0 (base); project-owned (the rest)"
  },

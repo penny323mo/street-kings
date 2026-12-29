@@ -86,7 +86,9 @@ func think(m: FbSim, intents: Array, skip := []) -> void:
 ## Two of the same side without the ball do not run to the same spot (CR-086): the one further from the ball gives way with a step to the side. Never the man with the ball, never one the ball is coming to, never the person's player: for him the other one makes room. And never one who is stopping a shot.
 var apart := true                            # off until the camera kept the goal clear of the buttons with it as well: fb_seen.gd (CR-086, 7); false plays as before
 const ROOM := 1.2                            # m between two bodies at which it begins
+var shove: Array[Vector2] = []; const EASE_AWAY := 0.34          # of the way in a tick
 func _apart(m: FbSim, intents: Array, skip: Array, saves: Array) -> void:
+	var base: Array[Vector2] = []; for it: FbIntent in intents: base.append(it.move)
 	var b := m.ball.flat()
 	for i in m.players.size():
 		for j in range(i + 1, m.players.size()):
@@ -98,8 +100,14 @@ func _apart(m: FbSim, intents: Array, skip: Array, saves: Array) -> void:
 			var it: FbIntent = intents[p.id]; var away := d.normalized() if d.length() > 0.01 else Vector2.RIGHT; var side_ := away
 			if it.move.length() > 0.2: var n := it.move.normalized().orthogonal(); side_ = n * (1.0 if n.dot(away) > 0.0 or absf(n.dot(away)) < 0.02 and p.id % 2 == 0 else -1.0)
 			it.move = (it.move * lerpf(0.45, 1.0, smoothstep(0.0, 0.6, gap)) + (side_ * 0.6 + away * 0.6) * 1.3 * (1.0 - smoothstep(0.25, ROOM, gap))).limit_length(1.0)
-			if not o.id in skip and not o.id in saves and o.act == A.NONE and o.pos.distance_to(b) > 2.0 and not m.coming(o) and m.passing.get("to", -1) != o.id:          # far from the ball the other one helps
-				var io: FbIntent = intents[o.id]; io.move = (io.move - away * 0.5 * (1.0 - smoothstep(0.25, ROOM, gap))).limit_length(1.0)
+			if not o.id in skip and not o.id in saves and o.act == A.NONE and o.pos.distance_to(b) > 2.0 and not m.coming(o) and m.passing.get("to", -1) != o.id:          # far from the ball the other one helps, and does not run into his back
+				var io: FbIntent = intents[o.id]; io.move -= away * maxf(io.move.dot(away), 0.0) * (1.0 - smoothstep(0.1, 0.7, gap)); io.move = (io.move - away * 0.5 * (1.0 - smoothstep(0.25, ROOM, gap))).limit_length(1.0)
+	if shove.size() != intents.size(): shove.resize(intents.size()); shove.fill(Vector2.ZERO)
+	for i in intents.size():          # he leans away and back, not from one tick to the next: that made feet jump (CR-230)
+		if i in skip or i in saves or i == m.owner or i == int(m.passing.get("to", -1)): shove[i] = Vector2.ZERO; continue
+		var it: FbIntent = intents[i]; shove[i] = shove[i].lerp(it.move - base[i], EASE_AWAY)
+		if shove[i].length() > 0.02: it.move = (base[i] + shove[i]).limit_length(1.0)
+		else: it.move = base[i]
 
 ## 0..1: how much he leans towards a skill of his own, when its button would be gold for a person. It is a preference between things he could do anyway: he goes nowhere to make the situation. Without skills it is 0, and no chance is drawn.
 func leans(p: FbPlayer, which: Array) -> float:

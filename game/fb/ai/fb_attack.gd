@@ -59,13 +59,13 @@ static func decide(ai: FbAI, m: FbSim, q: FbAI.Mind, p: FbPlayer) -> void:
 	# shoot
 	var fresh := m.opens()
 	var gold := ai.leans(p, FbArts.SHOTS); var round_ := ai.leans(p, ["swerve"]); var far_ := ai.leans(p, ["cannon"])          # a shot that would be a skill of his
-	if m.direct < 0 and at.distance_to(goal) < (17.0 if FbUlt.on(p, "quake") else (13.0 if far_ <= 0.0 else 15.0)) and not ai.only_passes and at.distance_to(goal) <= ai.within:
+	if m.direct < 0 and at.distance_to(goal) < (17.0 if FbUlt.on(p, "quake") else maxf(13.0 if far_ <= 0.0 else 15.0, 13.0 + 3.0 * float(taste.get("far", 0.0)))) and not ai.only_passes and at.distance_to(goal) <= ai.within:
 		var full := clampf(0.18 + at.distance_to(goal) * 0.040, 0.26, 0.75); var foes_ := m.players.filter(func(o: FbPlayer) -> bool: return o.team != t and o.out <= 0 and not o.act in [A.FALL, A.GETUP])
 		for pw: float in [full, 0.25] if full > 0.34 and at.distance_to(goal) < 8.0 and near < 2.2 else [full]:          # with a proper swing, or near the goal quickly before the man is there
 			var hold := maxi(int(pw * FbKick.FULL), 6); var c := _strike(m, p, at, goal, pw, hold, q.err * 0.3); var rob := 0.0
 			for o: FbPlayer in foes_: rob = maxf(rob, _there(o, c.from, (hold + 11) * FbPitch.TICK) * 0.55)          # what he sees less well the weaker he is: q.err is in the chance above
 			var luck: float = maxf(c.p * (1.0 + 0.25 * gold), 0.36 * round_)          # round the man who stands in the way: about two of five go in (tests/fb_skills.gd)
-			var v: float = 0.05 * gold + luck * 0.80 * (1.0 - rob) - rob * 0.06 + 0.05 * taste.shoot - 0.03 + (0.05 if late else 0.0) + (0.09 * float(taste.get("far", 0.0)) if at.distance_to(goal) > 7.0 else 0.0)          # far: a team that shoots on sight (CR-206)
+			var v: float = 0.05 * gold + luck * 0.80 * (1.0 - rob) - rob * 0.06 + 0.05 * taste.shoot - 0.03 + (0.05 if late else 0.0) + (0.20 * float(taste.get("far", 0.0)) if at.distance_to(goal) > 7.0 else 0.0)          # far: a team that shoots on sight (CR-206)
 			if fresh and (c.p < 0.75 or at.distance_to(goal) > 6.0 or q.level < 3 and near < 2.5): v = -1.0          # nobody shoots straight from a kick-off unless the way is really open
 			opts.append([v, {"k": "shoot", "aim": c.aim + Vector2(0, rng_n(ai) * float(L.aim) * strays(at.distance_to(goal))), "go": m.tick + hold, "to_tick": m.tick + hold + 30, "curl": 0.0, "p": c.p if round_ <= 0.0 else 0.0, "run": at.distance_to(goal) > 3.5 and near > 0.9}])
 	# pass
@@ -88,7 +88,7 @@ static func decide(ai: FbAI, m: FbSim, q: FbAI.Mind, p: FbPlayer) -> void:
 			if kind == K.LOFTED and FbKick.crossing(t, at, to) and free > 0.7: v += CROSS * sure          # across to the man in front of the goal: he need not take it down (CR-204)
 			top = maxf(top, v)
 			if FbUlt.ready(o) and o.data.fb.ult in ["quake", "bend", "phantom", "still"] and to.x * FbPitch.ahead(t) > -5.0: v += 0.07 * sure          # everybody sees that his bar is full: give it to him
-			v += 0.03 * float(taste["pass"]) + 0.012 * brk * clampf((to.x - at.x) * FbPitch.ahead(t), -4.0, 8.0) + (0.05 if near < 1.5 else 0.0) + ((0.95 * minf(sure * 1.7, 1.0) * clampf(free, 0.3, 1.0) if o.calling > 0 else 0.04 * clampf(free - 1.0, 0.0, 2.0)) if o.id == ai.human else (0.02 if o.calling > 0 else 0.0)) - (0.05 if m.tick - ai.minds[o.id].gave < 50 and to.x * FbPitch.ahead(t) < at.x * FbPitch.ahead(t) else 0.0)
+			v += 0.03 * float(taste["pass"]) + 0.09 * float(taste.get("keep", 0.0)) + 0.012 * brk * clampf((to.x - at.x) * FbPitch.ahead(t), -4.0, 8.0) + (0.05 if near < 1.5 else 0.0) + ((0.95 * minf(sure * 1.7, 1.0) * clampf(free, 0.3, 1.0) if o.calling > 0 else 0.04 * clampf(free - 1.0, 0.0, 2.0)) if o.id == ai.human else (0.02 if o.calling > 0 else 0.0)) - (0.05 if m.tick - ai.minds[o.id].gave < 50 and to.x * FbPitch.ahead(t) < at.x * FbPitch.ahead(t) else 0.0)
 			if m.direct == p.id: v += 0.05 * float((to.x - at.x) * FbPitch.ahead(t) < -1.0)          # a kick-off goes back to somebody who has room
 			opts.append([v, {"k": "pass", "sure": sure, "to": o.id, "kind": kind, "dir": (to - at).normalized(), "go": m.tick + (3 if l < 6.0 or kind == K.THROUGH else 10), "to_tick": m.tick + 34}])
 	# run with it

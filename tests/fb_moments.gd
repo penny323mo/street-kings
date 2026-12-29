@@ -149,6 +149,7 @@ func _play(show: Show, T: int, kind: String) -> void:
 		show.frame(0); if own_stop < 0 and show.run.sim.tick > T + 8: own_stop = show.longest; show.longest = 0
 		var v := show.view; var c := v.cam.seat; if was != Vector3.INF: plays.fast = maxf(plays.fast, was.distance_to(c) * 60.0)
 		was = c; var man := v.chars[0].position; var pts := [show.on_screen(v.ball_at), show.on_screen(man), show.on_screen(man + Vector3.UP * FbCamera.TALL)]; plays.n += 1
+		if show.view.cam.without: pts = [pts[0]]          # a team-mate shoots and his own man is too far behind for one picture: there the ball and the goal are shown, and the overlay says where he is (FbCamera.without). The ball still has to be seen
 		plays.seen += int(pts.all(func(p: Vector2) -> bool: return absf(p.x) < 1.0 and absf(p.y) < 1.0)); plays.clear += int(pts.all(func(p: Vector2) -> bool: return FbCamera.clear(p, 1.0, 1.0)))
 	plays.slow = maxf(plays.slow, show.asked)
 	if own_stop < 0: own_stop = show.longest; show.longest = 0

@@ -604,7 +604,7 @@ func _planned(p: PlayerSim, pos: Vector3, dt: float) -> void:
 var met := Vector3.ZERO
 var comes := Vector3.ZERO                    # how the ball came to his head
 ## Which side of his head the ball meets: the one that has to push it, seen from how it comes and where it goes. One that he only sends on goes over the top (CR-202).
-func _brow() -> Vector3: return (c_d * 9.0 + Vector3.UP * 0.9 - comes).normalized()
+func _brow() -> Vector3: return (c_d * 9.0 + Vector3.UP * (0.9 + 1.6 * maxf(c_d.dot(comes.normalized()), 0.0)) - comes).normalized()          # the more it goes on the way it came, the higher on his head
 func _meet(k: int, x: float, pos: Vector3, dt: float) -> void:
 	var hs := model.height / 1.85; var c := c_at if x <= 0.0 else ball; var by := Vector3.ZERO; var near := smoothstep(-0.20, -0.02, x) * (1.0 - smoothstep(0.02, 0.18, x))
 	match plan.meets:

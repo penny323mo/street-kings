@@ -509,11 +509,15 @@ static func _launch_move(m: MatchSim, p: PlayerSim) -> void:
 	if a in [Act.HOP, Act.BULL]: var st: Vector2 = p.intent.move; p.info["f0"] = Court.yaw(st if st.length() > 0.4 else -p.pos)
 	var su: int = PlayerSim.TIMING[p.act][0]
 	d.hc = d.hc if d.t == 0 else m.ball.pos.y - p.y
+	if d.has("start"): var at := Court.flat(m.ball.pos) - p.pos; d["start"] = Vector2(at.dot(p.right()), at.dot(p.fwd()))          # still on its way from where it was caught: it goes on from where it is now, not from there once more
 	d.t = 0; d.T = su + (2 if a == Act.BEHIND and d.has("rise") else 0); d.vc = d.get("rise", 0.0); d.erase("rise"); d["inout"] = p.act == Act.INOUT
 	if p.act in [Act.CROSS, Act.BEHIND, Act.LEGS]: d.to = -hand; d["behind"] = p.act == Act.BEHIND; d["legs"] = p.act == Act.LEGS
 	d["swap"] = p.act == Act.SPIN
 	if p.act == Act.SIDE: d.to = int(p.info.side)
 	if p.act == Act.SPIN: d.T = su + 14; d.to = -hand
+	if d.has("start"):          # caught high and wide a moment ago: a few ticks more for the way down, or the ball jumps
+		var way := (d.start as Vector2).distance_to(BallPlay.hand_local(p, d.hand)); var drop := maxf(d.hc - 0.45, 0.0)
+		d.T = clampi(ceili(1.5 * sqrt(way * way + drop * drop) / 0.33), d.T, d.T + 3)
 	d.h0 = BallPlay.dribble_height(m, p); BallPlay._plan_release(m)
 	m.emit("MOVE", p.id, {"act": p.act, "chain": p.chain, "place": p.info.get("place", false), "sig": p.info.get("sig", false)})
 

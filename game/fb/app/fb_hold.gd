@@ -8,8 +8,8 @@ const CARDS := [
 	{"id": "tricks", "k": {"dribbling": 7, "technique": 7}}, {"id": "eye", "k": {"passing": 7, "vision": 7}}, {"id": "body", "k": {"strength": 8, "balance": 8}}, {"id": "touch", "k": {"control": 8, "weak_foot": 8}}]
 ## ai: added to what each of them likes anyway (FbRoster, -1 to 1), and two things only a whole team does: far, it shoots on sight; break, all of them run when they win the ball; keys: what makes a man of such a team dangerous.
 const STYLES := [
-	{"id": "press", "ai": {"press": 0.6, "run": 0.1}, "keys": ["tackling", "interception"]}, {"id": "shots", "ai": {"shoot": 0.6, "far": 1.0, "pass": -0.1}, "keys": ["shooting", "finishing"]},
-	{"id": "passes", "ai": {"pass": 0.6, "dribble": -0.3}, "keys": ["passing"]}, {"id": "tricks", "ai": {"dribble": 0.6, "pass": -0.2}, "keys": ["dribbling", "technique"]}, {"id": "rush", "ai": {"run": 0.6, "break": 1.0, "press": 0.1}, "keys": ["pace"]}]
+	{"id": "press", "ai": {"press": 0.6, "run": 0.1, "hunt": 1.0}, "keys": ["tackling", "interception"]}, {"id": "shots", "ai": {"shoot": 0.6, "far": 1.0, "pass": -0.1}, "keys": ["shooting", "finishing"]},
+	{"id": "passes", "ai": {"pass": 0.6, "dribble": -0.3, "keep": 1.0}, "keys": ["passing"]}, {"id": "tricks", "ai": {"dribble": 0.6, "pass": -0.2}, "keys": ["dribbling", "technique"]}, {"id": "rush", "ai": {"run": 0.6, "break": 1.0, "press": 0.1}, "keys": ["pace"]}]
 
 static func is_run(r: Dictionary) -> bool: return r.get("sport", "") == "football"
 static func is_card(id: String) -> bool: return CARDS.any(func(c: Dictionary) -> bool: return c.id == id)

@@ -19,6 +19,7 @@ static func _carrier(m: FbSim, p: FbPlayer) -> FbPlayer:
 
 ## To the man on the ball. Beaten: the shortest way to where he can still be cut off. In front of him: stay there at his pace, eyes on the ball, and go in when it is away from his feet.
 static func _press(ai: FbAI, m: FbSim, q: FbAI.Mind, p: FbPlayer, it: FbIntent) -> void:
+	var hunt := float(p.data.fb.ai.get("hunt", 0.0))          # a team that was announced as pressing: goes for the ball sooner and again (CR-231)
 	var c := _carrier(m, p); var b := m.ball.flat(); var own := FbPitch.own(p.team); var L := q.L
 	if c == null: ai._go(p, it, FbAI.keep_off(m, p, b), 0.3, true); return
 	var seen := c.pos + c.vel * 0.12 + q.err * 0.35; var u := (own - seen).normalized(); var rel := p.pos - seen; var on := rel.dot(u); var off := absf(rel.cross(u)); var gap := p.pos.distance_to(b)
@@ -38,12 +39,12 @@ static func _press(ai: FbAI, m: FbSim, q: FbAI.Mind, p: FbPlayer, it: FbIntent) 
 	if m.circle >= 0 or m.only >= 0 or p.act != A.NONE: return
 	if not p.lit.is_empty() and _own(ai, m, q, p, it, c, on < 0.5): return
 	if gap < 3.2 and _block(m, p, c) and ai.rng.randf() < 0.6 * L.read: it.slide = true; return
-	if m.tick - q.tackled < 42 or m.owner < 0: return
+	if m.tick - q.tackled < (42 if hunt <= 0.0 else 30) or m.owner < 0: return
 	var n := FbPitch.TICK * 8.0; var bb := m.ball_at(m.tick + 8); var then := Vector2(bb.x, bb.z); var way := then - p.pos - p.vel * n * 0.6
 	if way.length() > 1.25: return
 	var away := maxf(then.distance_to(c.pos + c.vel * n), b.distance_to(c.pos)); var next: int = c.next_touch.get("tick", m.tick + 20) - m.tick
 	var good := (away > 0.60 or next > 12) and way.length() < 1.0 and absf(p.fwd().angle_to(then - p.pos)) < 1.2 and FbControl._clear(m, p, then) and (not c.guard or come >= 1.0 and ai.rng.randf() < 0.3)
-	if good and ai.rng.randf() < L.read * (1.0 - 0.4 * FbEase.on(m, c)) * (1.0 + 0.5 * float(p.data.fb.ai.press)) * (1.5 if seen.distance_to(own) > 13.0 else 1.0) * (1.0 + 2.0 * come) or ai.rng.randf() < L.bite * FbPitch.TICK: it.tackle = true; q.tackled = m.tick
+	if good and ai.rng.randf() < L.read * (1.0 - 0.4 * FbEase.on(m, c)) * (1.0 + 0.5 * float(p.data.fb.ai.press) + 0.8 * hunt) * (1.5 if seen.distance_to(own) > 13.0 else 1.0) * (1.0 + 2.0 * come) or ai.rng.randf() < L.bite * (1.0 + 1.5 * hunt) * FbPitch.TICK: it.tackle = true; q.tackled = m.tick
 
 ## One of his own skills is there for the taking (CR-142): he sees that sooner the better he is. beaten: the man is past him; only then he throws himself after the ball.
 static func _own(ai: FbAI, m: FbSim, q: FbAI.Mind, p: FbPlayer, it: FbIntent, c: FbPlayer, beaten: bool) -> bool:

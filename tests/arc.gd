@@ -58,7 +58,7 @@ func _follow() -> void:
 ## With a person who presses at random: the replay is the same match, tick by tick, in everything a player is (CR-160). A team-mate's raised hand was not in the record, and a pass without a direction goes to a raised hand.
 func _pressed() -> void:
 	var L: Array = Roster.LIST; var passes := [0]; var hands := 0; var no := 0
-	for sd in [1001, 1003, 1007, 2002, 2006]:
+	for sd in [1001, 1003, 1007, 2002, 2006, 3001, 3004]:
 		var r := MatchRunner.new(); var g := RandomNumberGenerator.new(); g.seed = sd; r.start(L.slice(0, 3), L.slice(3, 6), [2, 2, 2, 1, 1, 1], sd, {"target": 7, "human": 0}); var st := {"mv": Vector2.ZERO, "till": 0, "shoot": 0, "pass": 0}
 		r.human_input = func(it: Intent) -> void:
 			var k := r.sim.tick
