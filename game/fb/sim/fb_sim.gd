@@ -175,6 +175,7 @@ func _remember(p: FbPlayer) -> void:
 	if p.it.tackle: p.ask["tackle"] = 12
 	if p.it.slide: p.ask["slide"] = 12
 	if p.it.skill != FbIntent.Skill.NONE: p.ask["skill"] = 12; p.ask_skill = p.it.skill
+func first_of(team: int) -> int: return 0 if team == 0 else n          # who will stand at the ball when they line up again
 func _kicker() -> FbPlayer:
 	var best: FbPlayer = players[0]; var d := INF
 	for p in players: if p.team == starts and p.pos.length() < d: d = p.pos.length(); best = p

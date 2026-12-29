@@ -35,8 +35,8 @@ func _go() -> void:
 			if t.look.shown != "" and t.label(t.look.shown) == "": gone.append(t.mode + " " + t.look.best)
 		sums.append(h); run.free(); t.free(); if not ask: continue
 		ok(gone.is_empty(), "G2 basketball: only a button that is there", str(gone.slice(0, 4))); var a := flips * 3600.0 / maxi(live, 1); ok(a <= 40.0 and lit.has("ball shoot") and lit.has("def skill"), "G3 basketball: calm", "%.0f changes a minute; %s" % [a, lit])
-	var r := FbRunner.new(); root.add_child(r); r.set_physics_process(false); r.start([L[0], L[3], L[5]], [L[1], L[2], L[4]], [3, 3, 3, 3, 3, 3], 5, {"time": 80.0}); var f := FbTouch.new(); var lit_ := {}; var gone_ := []; var flips_ := 0; var live_ := 0
-	for i in 60 * 80:
+	var r := FbRunner.new(); root.add_child(r); r.set_physics_process(false); r.start([L[0], L[3], L[5]], [L[1], L[2], L[4]], [3, 3, 3, 3, 3, 3], 5, {"time": 240.0}); var f := FbTouch.new(); var lit_ := {}; var gone_ := []; var flips_ := 0; var live_ := 0
+	for i in 60 * 240:          # in eighty seconds he may never stand where a shot is worth it
 		r.tick(); if not r.sim.live(): continue
 		f.mode = FbInput.role(r.sim, 0); f.look.best = FbInput.best(r.sim, 0); var was := f.look.shown; var of := f.look.of; f.look.step(1.0 / 60.0, FbTouch.NAMES, f.mode); live_ += 1; flips_ += int(was != f.look.shown and of == f.mode); lit_[f.mode + " " + f.look.shown] = lit_.get(f.mode + " " + f.look.shown, 0) + 1
 		if f.look.shown != "" and f.label(f.look.shown) == "": gone_.append(f.mode + " " + f.look.best)

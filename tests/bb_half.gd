@@ -27,6 +27,8 @@ func rate(S: Dictionary, o: Dictionary, n: Dictionary, who: String) -> void:
 		if why and by > TIE: print("  quick %s %s foot %d: %.1f over, v %.1f" % [S.name, who, k, by, v])
 	for k in 2: S.flash.append(n.foot[k].distance_to(o.foot[k]) * 60.0); S.flip.append(rad_to_deg(2.0 * acos(clampf(absf((o.shoe[k] as Quaternion).normalized().dot((n.shoe[k] as Quaternion).normalized())), 0.0, 1.0))))
 	for k in 4: S.arms.append((n.arm[k] as Vector3).distance_to(o.arm[k]) * 100.0)
+	for k in 4:
+		if why and S.arms[-4 + k] > 24.0: print("  arms %s %s bone %d: %.0f cm" % [S.name, who, [7, 8, 11, 12][k], S.arms[-4 + k]])
 	for b in TRUNK.size():
 		var a := rad_to_deg((o.q[b] as Quaternion).angle_to(n.q[b])); S.snap.append(a)
 		if why and a > 32.0: print("  snap %s %s bone %d: %.0f" % [S.name, who, TRUNK[b], a])

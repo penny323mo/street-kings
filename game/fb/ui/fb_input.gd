@@ -27,7 +27,7 @@ func drop() -> void: q.clear(); if touch: touch.let_go()
 static func role(s: FbSim, i: int) -> String:
 	var t := s.players[i].team
 	if not s.dead.is_empty(): return "ball" if s.dead.by == i else "mate" if s.dead.team == t else "def"          # a free kick or a penalty (CR-223)
-	if s.phase in [FbSim.Phase.GOAL, FbSim.Phase.KICKOFF] and not s.free: return "def" if s.starts != t else ("ball" if s._kicker().id == i else "mate")          # what comes next, not who scored (CR-111)
+	if s.phase in [FbSim.Phase.GOAL, FbSim.Phase.KICKOFF] and not s.free: return "def" if s.starts != t else ("ball" if (s._kicker().id if s.phase == FbSim.Phase.KICKOFF else s.first_of(t)) == i else "mate")          # what comes next, not who scored (CR-111)
 	if s.owner == i: return "ball"
 	if s.owner >= 0: return "mate" if s.players[s.owner].team == t else "def"
 	return "loose" if s.players[i].pos.distance_to(FbPitch.flat(s.ball.pos)) < 3.0 else ("mate" if s.last_touch >= 0 and s.players[s.last_touch].team == t else "def")

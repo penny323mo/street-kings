@@ -817,7 +817,10 @@ func _arms(m: MatchSim, p: PlayerSim, pos: Vector3, face: float, ball: Vector3, 
 			var lat := (ball - pos).dot(rt); var far_ := smoothstep(0.30, 0.46, absf(lat)) * meet if lat * sg < 0.0 else 0.0          # a wide one is reached for with the near hand only
 			w = (0.9 + 0.1 * meet) * (1.0 - 0.75 * far_); c = (pos + fw * 0.42 + rt * 0.13 * sg + Vector3.UP * p.data.height * 0.72).lerp(_front(ball, pos, face), meet); n = (fw * (1.0 - meet) - rt * sg * (0.4 + meet)).normalized(); f = (Vector3.UP + fw * meet).normalized(); fast = 12.0 + 22.0 * meet
 		elif scoop > 0.25 and not has: w = scoop; c = ball if ball.distance_to(gp[a]) < 1.3 else pos + fw * 0.6 + rt * 0.15 * sg + Vector3.UP * 0.35; n = (-rt * sg + Vector3.DOWN * 0.3).normalized(); f = (fw + Vector3.DOWN * 0.5).normalized(); fast = 14.0
-		elif p.calling > 0 and m.offense == p.team and k == 1: free = true; w = 1.0; f = (Vector3.UP + fw * 0.34 + rt * 0.10 * sg).normalized(); c = _above(a, f, hs); n = fw; fast = 11.0
+		elif p.calling > 0 and m.offense == p.team and k == 1:
+			free = true; w = 1.0; f = (Vector3.UP + fw * 0.34 + rt * 0.10 * sg).normalized(); c = _above(a, f, hs); n = fw; fast = 11.0
+			var hand: Vector3 = (gp[a + 2] if ik_w[k] < 0.05 else ik_t[k] + pos) - gp[a]
+			if hand.y < 0.12 * hs and hand.dot(fw) < 0.30 * hs: c = gp[a] + (fw * 0.44 + rt * 0.10 * sg - Vector3.UP * 0.02) * hs; fast = 13.0          # forward first, as with both hands: straight up from behind, the elbow swept a third of a metre in one picture (CR-236)
 		elif joy > 0.0 and m.phase != MatchSim.Phase.LIVE and p.act in [Act.NONE, Act.LAND] and k == 1:          # one arm: the other goes on swinging with his legs
 			var beat := sin((JOY - joy) * 13.0); w = smoothstep(0.0, 0.30, joy); fast = 14.0
 			if int(sty.cele) == 1: c = gp[a] + fw * (0.40 + 0.03 * beat) * hs - rt * 0.06 * hs + Vector3.UP * (0.02 + 0.07 * beat) * hs; n = -rt; f = (Vector3.UP + fw * 0.15).normalized(); cr = 1.5          # a fist before the chest

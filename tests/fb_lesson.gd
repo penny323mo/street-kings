@@ -47,12 +47,15 @@ func _no_shots() -> void:
 	for i in 60 * 20: await process_frame; if is_instance_valid(f) and t.mode != "def" and t.look.best == "shoot": lit += 1          # both as the button shows them: the same moment
 	ok(lit == 0 and f.run.sim.players[0].stats.shots == 0, "F7 the light", "%d frames" % lit); await _open(FbDrill.cfg("attack", "lok", "tapseac").merged({"seed": 5})); await frames(20); main.fb.touch.mode = "ball"; ok(main.fb.touch.label("shoot") == "shoot", "F7 it is there in the other exercises"); main.to_menu(); await frames()
 ## Frames with something shown, and how many of them were wrong.
+class After extends Node:          # what is drawn: a tick comes before the buttons are set, so a look at process_frame sees the match of now and the button of a picture ago (CR-236)
+	signal done
+	func _process(_dt: float) -> void: done.emit()
 func _watch(n: int) -> Array:
-	var some := 0; var bad := 0; var t := main.fb.touch
+	var some := 0; var bad := 0; var t := main.fb.touch; var after := After.new(); after.process_priority = 1000; root.add_child(after)
 	for i in n:
-		await process_frame; if t.ask.is_empty(): continue
+		await after.done; if t.ask.is_empty(): continue
 		var x: Dictionary = main.fb.tips.now; some += 1; bad += int(x.is_empty() or x.b != t.ask.get("b", "") or t.label(x.b) == "" or not main.fb.run.sim.live())
-	return [some, bad]
+	after.queue_free(); return [some, bad]
 func _open(c: Dictionary) -> void: main.start_match(c); await frames(); main.fb.touch.visible = true; main.fb.input.device = "touch"
 
 func _learn(id: String, k: int) -> void:

@@ -77,7 +77,7 @@ func _beside_him() -> void:
 			Tx.set_lang(lang); var f := FbMatch.new(); var run := Auto.new(); f.run = run; root.add_child(f); f.setup({"sport": "football", "kind": "football", "home": ["lok", "imani", "bao"], "away": ["mika", "rocco", "chiu"], "level": 3, "pitch": "tapseac", "time": 180.0, "target": 9, "seed": 11}, null); run.running = false
 			for n: Node in [f, f.view, f.hud, f.touch]: n.set_process(false)
 			f.touch.visible = true; f.hud.device = "touch"; f.hud.tip = ""; f.tips.now = FbTips.ALL[0]; f.tips.t = 1.0; var H := f.hud; var v := f.view; var n := 0; var out := 0; var far := 0; var most := 0.0; var on := {}; var lost := 0; var twice := 0
-			for k in 24:
+			for k in 48:          # of twenty-four, a single one was already 3 % (CR-236)
 				for t in 45: run.tick(); v.draw(1.0 / 60.0)
 				var type: String = ["STEAL", "BLOCK", "NUTMEG", "STEAL", "INTERCEPT", "FOUL", "STEAL", "BEAT"][k % 8]; var id: int = 0 if type in ["INTERCEPT", "BEAT"] or k % 8 == 3 else [4, 1, 5, 3, 2][k % 5]; if type == "STEAL" and id in [1, 2]: id += 2
 				var other: int = 3 + k % 3 if id < 3 else 0; H.pops.clear(); if "tags" in H: H.tags.clear()

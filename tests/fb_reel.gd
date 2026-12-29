@@ -39,9 +39,10 @@ static func joints(v: FbView) -> PackedVector3Array:
 func _go() -> void:
 	Kit.side = 54.0; SaveGame.path = "user://test_fb_reel.json"; SaveGame.data = SaveGame.DEFAULTS.duplicate(true); SaveGame.data.flags.tutorial = true; Versus.off = true
 	main = Main.new(); root.add_child(main); await frames(6)
-	var seeds := [5, 34]; for x in OS.get_cmdline_user_args(): if x.begins_with("seed="): seeds = [int(x.trim_prefix("seed="))]
+	var seeds := [5, 34] + range(35, 47); for x in OS.get_cmdline_user_args(): if x.begins_with("seed="): seeds = [int(x.trim_prefix("seed="))]
 	var many := 0
-	for seed_: int in seeds:
+	for seed_: int in seeds:          # two matches, and on until one of them had more than one goal
+		if seed_ > 34 and seeds.size() > 1 and many > 0: break
 		drawn.clear(); main.start_match({"sport": "football", "kind": "quick", "home": ["lok", "mika", "rocco"], "away": ["imani", "chiu", "bao"], "level": 3, "pitch": "areia", "time": 60.0, "target": 3, "seed": seed_}); await frames(4)
 		var fb := main.fb; var run := fb.run; var v := fb.view; run.human = -1; run.running = false; v.set_process(false); fb.set_process(false); var k := 0
 		while run.sim.phase != FbSim.Phase.OVER and k < 60 * 240: step(v, run); k += 1
