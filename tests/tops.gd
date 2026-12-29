@@ -47,6 +47,7 @@ func _plate() -> TopPlate:
 	for c: Node in main.screens.box.get_children(): if c is TopPlate and not c.is_queued_for_deletion(): return c
 	return null
 func _pages(L: Array) -> void:
+	L = L.slice(0, 6)          # those who play: the roster has twelve since CR-226
 	var st := L.map(func(_i: String) -> Dictionary: return {"pts": 48, "fgm": 20, "fga": 32, "tpm": 8, "tpa": 12, "reb": 21, "ast": 14, "stl": 6, "blk": 5, "tov": 3, "goals": 12, "assists": 6, "shots": 20, "on_target": 15, "passes": 40, "completed": 31, "tackles": 9, "dribbles": 11})
 	for sh: Array in SHAPES:
 		root.size = sh[0]; Kit.side = sh[1]

@@ -91,13 +91,15 @@ func _apart(m: FbSim, intents: Array, skip: Array, saves: Array) -> void:
 	for i in m.players.size():
 		for j in range(i + 1, m.players.size()):
 			var p := m.players[i]; var o := m.players[j]; if p.team != o.team or m.owner in [i, j] or p.out > 0 or o.out > 0: continue
-			var d := p.pos - o.pos; var gap := minf(d.length(), (d + (p.vel - o.vel) * 0.3).length()) - p.radius - o.radius; if gap >= ROOM: continue          # now, or in a moment
-			if p.pos.distance_squared_to(b) < o.pos.distance_squared_to(b): var x := p; p = o; o = x; d = -d
+			var d := p.pos - o.pos; var gap := minf(d.length(), (d + (p.vel - o.vel) * 0.45).length()) - p.radius - o.radius; if gap >= ROOM: continue          # now, or in a moment
+			var nearer := p.pos.distance_to(b) - o.pos.distance_to(b); if nearer < -0.4 or absf(nearer) <= 0.4 and p.id < o.id: var x := p; p = o; o = x; d = -d          # as good as level: always the same one, or they take turns and nobody gives way
 			var first := false; if p.id in skip: p = o; d = -d; first = true          # the nearer one has to: not while he is at the ball
 			if p.id in skip or p.id in saves or p.act != A.NONE or m.coming(p) or m.passing.get("to", -1) == p.id or first and p.pos.distance_to(b) < 1.5: continue
 			var it: FbIntent = intents[p.id]; var away := d.normalized() if d.length() > 0.01 else Vector2.RIGHT; var side_ := away
 			if it.move.length() > 0.2: var n := it.move.normalized().orthogonal(); side_ = n * (1.0 if n.dot(away) > 0.0 or absf(n.dot(away)) < 0.02 and p.id % 2 == 0 else -1.0)
-			it.move = (it.move + (side_ * 0.6 + away * 0.6) * 1.3 * (1.0 - smoothstep(0.25, ROOM, gap))).limit_length(1.0)
+			it.move = (it.move * lerpf(0.45, 1.0, smoothstep(0.0, 0.6, gap)) + (side_ * 0.6 + away * 0.6) * 1.3 * (1.0 - smoothstep(0.25, ROOM, gap))).limit_length(1.0)
+			if not o.id in skip and not o.id in saves and o.act == A.NONE and o.pos.distance_to(b) > 2.0 and not m.coming(o) and m.passing.get("to", -1) != o.id:          # far from the ball the other one helps
+				var io: FbIntent = intents[o.id]; io.move = (io.move - away * 0.5 * (1.0 - smoothstep(0.25, ROOM, gap))).limit_length(1.0)
 
 ## 0..1: how much he leans towards a skill of his own, when its button would be gold for a person. It is a preference between things he could do anyway: he goes nowhere to make the situation. Without skills it is 0, and no chance is drawn.
 func leans(p: FbPlayer, which: Array) -> float:
