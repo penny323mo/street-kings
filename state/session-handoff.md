@@ -1,5 +1,14 @@
 # 工作交接
 
+## 2026-12-29 22:35 — 現在的情況
+- **目標：** V1.0（`docs/governance/AMENDMENT-006-V1-GOAL.md`），未完成。只計 GitHub Pages（KI-104）。
+- **上線：`1.1.0-alpha.82`**（程式 `9b7a0387`）。內容：CR-235（球撞籃框 KI-16 關閉、第一下運球、盆骨、跌低的手、「死守」）。
+- **測試（同一份程式）：** `rules`、`unit`、`gold`、`arms`、`hands_feet`、`feet_turn`、`move_feet`、`ball_body`、`travel`、`hold_styles`、`last_seconds`、`pelvis`、`snapshot`、`anatomy.py`、`anim_contact`、`airborne`、`fb_heads`、`fb_anim`、`guard`、`hoop_ease`：0 失敗（部分在最後的手臂、「死守」改動之前跑）。`accept` 只在球的修正剛完成時跑過。試裝觸控試玩五段 209 張圖 0 錯誤，籃球、足球兩段看過。
+- **G3：** `docs/23` 沒有「未達」；16 項「部分」已寫原因。
+- **正在做（G4）：** 整套測試，在 `wt-fb-kits`（commit `9b7a0387`），`SK_BUILDS=/Volumes/Ext/agent-tmp/StreetKings/work/dry84`，結果在該處 `test-logs/`。未有結果。
+- **之後：** 修正不通過的；最終版在線上跑 `tests/full_match.cjs` 籃球和足球（G1、G2）；再出 V1.0。
+- **未在 iPhone 上量度。**
+
 ## 2026-12-29 21:25 — 現在的情況
 - **目標：** V1.0（`docs/governance/AMENDMENT-006-V1-GOAL.md`），未完成。只計 GitHub Pages（Vercel 停用至 2027-01-28，KI-104）。
 - **上線：`1.1.0-alpha.81`**（程式 `9692a00`）。內容：防守輔助（CR-234）。之前同日：alpha.80（一對一、手掣選單）、alpha.79（足球鏡頭等）。
