@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-29 17:25 UTC+8",
+ "updated": "2026-12-29 21:25 UTC+8",
  "phase": 7,
  "first_commit": "2026-12-22T07:13:01+08:00",
  "requirements": {
@@ -17,11 +17,11 @@
  "built_awaiting_people_or_device": 24,
  "partly_met": 22,
  "open": 1,
- "task": "alpha.78 已上線（只在 Pages）；V1.0 完成核對",
- "next": "整套測試在新版重跑；逐頁逐動作看圖",
+ "task": "alpha.81：防守輔助（CR-234）",
+ "next": "KI-16 球撞籃框；docs/23 餘下部分；整套測試",
  "blockers": "Vercel 免費流量超額（KI-104）；iPhone 真機；Xcode；真人測試",
  "reported": "2026-12-29 14:55",
  "next_report": "",
- "build": "v1.1.0-alpha.78",
- "commit": "221d267"
+ "build": "v1.1.0-alpha.81",
+ "commit": "9692a00"
 }
