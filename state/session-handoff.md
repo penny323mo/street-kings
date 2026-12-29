@@ -3,8 +3,9 @@
 ## 2026-12-29 17:25 — 現在的情況
 - **目標：** V1.0（`docs/governance/AMENDMENT-006-V1-GOAL.md`），未完成。
 - **已上線：`1.1.0-alpha.78`，只在 GitHub Pages**，main `221d267`，build `1d39608a4849451a`。內容：十二人齊整（CR-230）。
-- **Vercel 停用（KI-104）：** 帳戶（Hobby）在 2026-12-29 17:03 被停，原因 `FAIR_USE_LIMITS_EXCEEDED`，`fastDataTransfer`。兩個網址回覆 402，alpha.78 未能部署。Vercel 顯示 2027-01-28 17:03 解封。付費要 Owner 決定；不可用另開帳戶等方法繞過。解封後執行 `tools/preview.py --deploy` 和兩個 `vercel alias set`（見 `relA.sh`）。
+- **Vercel 停用（KI-104）：** 帳戶（Hobby）在 2026-12-29 17:03 被停，原因 `FAIR_USE_LIMITS_EXCEEDED`，`fastDataTransfer`。兩個網址回覆 402，alpha.78 未能部署。Vercel 顯示 2027-01-28 17:03 解封。Owner 已決定 V1.0 只計 GitHub Pages，不付費；不可用另開帳戶等方法繞過。解封後執行 `tools/preview.py --deploy` 和兩個 `vercel alias set`（見 `relA.sh`）。
 - **G1（籃球）：** `tests/full_match.cjs` 在線上 Pages 版，只用觸控由主選單打完整場、結算、再戰，0 錯誤（電腦上的 WebKit，不是 iPhone）。
+- **G2（足球）：** 同一方法，由主選單打完整場（3–5）、結算、再戰，0 錯誤。
 - **測試：** 整套測試在 alpha.77 跑過一次，有 27 項不通過；逐項修正後在新版重跑有關的測試。**整套未在 alpha.78 上重跑**，所以 G4 未完成。`web` 在上線程序中通過。
 - **自用腳本：** `finalA78.sh`、`mergeA78.txt`、`notesA78.md`。
 - **未在 iPhone 上量度。**
