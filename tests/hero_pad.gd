@@ -38,7 +38,12 @@ func _go() -> void:
 			var me: String = L.me; touch(mid, true); await frames(1)
 			for i in 20: drag(mid + Vector2(-i - 1.0, 0), Vector2(-1, 0)); await frames(1)
 			OS.delay_msec(280); touch(mid + Vector2(-20, 0), false); await frames(50); ok(L.me == me and absf(pads()[0].gone) < 0.6, "W2 " + tag + "a short one changes nothing", "%s %.1f" % [L.me, pads()[0].gone])
-			var v: HeroView = s.char_view; await frames(40); var was := v.turn; touch(mid, true); await frames(2); touch(mid, false); await frames(30); ok(v == s.char_view and v.turn > was and L.me == me and s.current == "menu", "W3 " + tag + "a tap: he shows something", "%d %d" % [was, v.turn])
+			var v: HeroView = s.char_view; await frames(40); var was := v.turn; var held := 999
+			for again in 5:          # a picture that takes 0.4 s on a busy computer makes a long press of it, and that is no tap
+				if held < 380: break
+				held = Time.get_ticks_msec(); touch(mid, true); await frames(2); touch(mid, false); await frames(1); held = Time.get_ticks_msec() - held
+			var from := v.t; while v.turn == was and v.t < from + 0.67: await frames(1)          # by his own clock, not in pictures: he first ends a trick that he has begun himself, 36 ticks at most
+			ok(held < 380 and v == s.char_view and v.turn > was and L.me == me and s.current == "menu", "W3 " + tag + "a tap: he shows something", "%d %d, held %d ms" % [was, v.turn, held])
 			for b: Node in s.box.get_children():
 				if not b is BaseButton or not b.visible or b.disabled: continue
 				var c: Vector2 = b.get_global_rect().get_center(); var top: Control = null
