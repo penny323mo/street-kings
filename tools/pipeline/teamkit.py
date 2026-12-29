@@ -11,14 +11,14 @@ ROLE = dict(
 CELL = dict(trim='S', trim2='A', sock='K', band='S', wrap='B', arm='S', vest='B', hb='S', cap='S', cap2='A', ring='A', pad='A', pad2='P', tie='A')      # the small plain cells of the atlas; what is not named here keeps its colour
 class Dye:
     """draws like ImageDraw, in the colours of a team"""
-    def __init__(s, d, who, team): s.d, s.who, s.t = d, who, TEAMS[team]
+    def __init__(s, d, who, team): s.d, s.who, s.team, s.t = d, who, team, TEAMS[team]
     def col(s, c, y, kind):
         if isinstance(c, tuple):                                      # chiu: the gradient of the shirt and its waves
             if kind == 'wave': return s.t['A'] if sum(c) > 500 else s.t['S']
             u = min(max((236 - c[0]) / 198, 0), 1); a, b = (tuple(int(s.t[k][i:i + 2], 16) for i in (1, 3, 5)) for k in ('B', 'B2')); return tuple(int(p + (q - p) * u) for p, q in zip(a, b))
         if 'role' in SPECS[s.who]:                                    # the six of CR-225 say themselves what is what, on the shirt and on the shorts
-            sp = SPECS[s.who]; r = sp['low' if y >= 1024 else 'role'].get(c); assert r, (s.who, c, y)
-            if kind in ('text', 'edge'): r = sp.get(kind, {}).get(c, r)
+            sp = SPECS[s.who]; r = {**sp['low' if y >= 1024 else 'role'], **(sp.get(s.team, {}) if y < 1024 else {})}.get(c); assert r, (s.who, c, y)          # home, away: what is different on the shirt of one team, or it would be too dark or too light (T3)
+            if kind in ('text', 'edge'): r = {**sp.get(kind, {}), **sp.get(s.team + '_' + kind, {})}.get(c, r)
             return s.t[r]
         r = ROLE[s.who].get(c, None); assert r, (s.who, c)
         if y >= 1024 and r == 'N': r = 'P'                           # on the shorts

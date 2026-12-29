@@ -239,7 +239,7 @@ func _walk(p: FbPlayer) -> void:
 	var to := ball.flat() - p.pos; p.stance = p.it.shield and owner != p.id
 	var d := p.it.move; p.want = d * p.top() * (p.aside(d.normalized()) if d.length() > 0.1 else 1.0)
 	p.look = FbPitch.yaw(d) if d.length() * p.top() > p.vmax * 0.52 and not p.stance else (FbPitch.yaw(to) if to.length() > 0.3 else p.face)
-	if p.act == A.CELEBRATE and d.length() * p.top() <= p.vmax * 0.52: var out_ := Vector2(FbPitch.goal_x(p.team) * 0.72, signf(p.pos.y + 0.01) * 6.6) - p.pos; p.look = FbPitch.yaw(out_) if out_.length() > 1.0 else p.face          # to the people on his side, not to the ball in the net
+	if p.act == A.CELEBRATE and not free and d.length() * p.top() <= p.vmax * 0.52: var out_ := Vector2(FbPitch.goal_x(p.team) * 0.72, signf(p.pos.y + 0.01) * 6.6) - p.pos; p.look = FbPitch.yaw(out_) if out_.length() > 1.0 else p.face          # to the people on his side, not to the ball in the net. After a match and for a photo (free) they look into the camera: there the ball is held before it
 ## Runs so that he is there when the ball is.
 func _meet(p: FbPlayer) -> void:
 	var i := p.info

@@ -15,7 +15,7 @@ func _go() -> void:
 	for foot: bool in [false, true]:
 		var k := "football" if foot else "basketball"
 		ok(Quip.key("lok", true, Quip.CLOSE[k], foot, 0.9) == "lok.g1", "%s: a near thing" % k); ok(Quip.key("lok", false, Quip.FAR[k], foot, 0.9) == "lok.s2", "%s: no question" % k); ok(Quip.key("lok", true, Quip.CLOSE[k] + 1, foot, 0.9) == "lok.g0", "%s: neither" % k); ok(Quip.key("lok", false, 0, foot, 0.0) == "lok.s0", "%s: what always fits" % k)
-	var ids: Array = Roster.LIST.map(func(q: Dictionary) -> String: return q.id)
+	var ids: Array = Roster.LIST.slice(0, 6).map(func(q: Dictionary) -> String: return q.id)
 	var z := ids.map(func(_q: String) -> Dictionary: return {"pts": 9, "fgm": 4, "fga": 9, "tpm": 1, "tpa": 3, "reb": 2, "ast": 4, "stl": 1, "blk": 1, "tov": 1, "goals": 2, "assists": 1, "shots": 5, "on_target": 3, "passes": 12, "completed": 9, "tackles": 2, "dribbles": 3})
 	# his side has won or lost, whoever the player is with
 	for m in 6: for won: bool in [true, false]:
