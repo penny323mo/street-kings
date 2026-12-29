@@ -29,12 +29,12 @@ func _match(men: int, winner: int, size: Vector2i, k: int, clock := false) -> vo
 		for t in 200: run.tick()
 		m.score = [20, 3] if winner == 0 else [3, 20]; if clock: m.score = [9, 3]; m.clock = 0.5
 		var guard := 0
-		while m.phase != MatchSim.Phase.OVER and guard < 9000: run.tick(); view._process(DT); guard += 1; if m.score[winner] < m.score[1 - winner]: m.score[1 - winner] = 3
+		while m.phase != MatchSim.Phase.OVER and guard < 9000: run.tick(); run.hold = maxi(run.hold - 1, 0); view._process(DT); guard += 1; if m.score[winner] < m.score[1 - winner]: m.score[1 - winner] = 3
 		ok(m.phase == MatchSim.Phase.OVER and m.winner == winner, "it ends " + what, "after %d" % guard)
 		run.human = 0; run.human_input = func(_it: Intent) -> void: pass
 		var cut := -1.0; var done := {}; var out := 0; var before := 0; var pics := 0; var who := {}
 		for f in int(TIME * 60.0):
-			run.tick(); view._process(DT)
+			run.tick(); run.hold = maxi(run.hold - 1, 0); view._process(DT)          # tick() leaves out the count of MatchRunner._physics_process: without it the face of a signature move would stay for ever
 			if view.party == null: continue
 			if cut < 0.0: cut = f * DT
 			var P := view.party; pics += 1
