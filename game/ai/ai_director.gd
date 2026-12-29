@@ -6,7 +6,7 @@ extends RefCounted
 static func mate(level: int) -> int: return clampi(level + 2, 3, LEVELS.size() - 1)
 const LEVELS := [
 	{"react": [600, 860], "think": 24, "pos_err": 1.3, "land_err": 1.5, "temp": 1.15, "time_ms": 114.0, "craft": 0.05, "help": 0.05, "bite": 0.95, "lapse": 0.79, "dawdle": 0.76, "worth": 1.25, "move": 0.9, "stay": 0.05},
-	{"react": [484, 696], "think": 19, "pos_err": 1.011, "land_err": 1.179, "temp": 0.695, "time_ms": 82.192, "craft": 0.153, "help": 0.222, "bite": 0.795, "lapse": 0.639, "dawdle": 0.495, "worth": 1.25, "move": 0.9, "stay": 0.155},
+	{"react": [575, 825], "think": 19, "pos_err": 1.13, "land_err": 1.179, "temp": 0.695, "time_ms": 82.192, "craft": 0.153, "help": 0.222, "bite": 0.795, "lapse": 0.639, "dawdle": 0.495, "worth": 1.25, "move": 0.9, "stay": 0.155},
 	{"react": [363, 529], "think": 13, "pos_err": 0.653, "land_err": 0.797, "temp": 0.381, "time_ms": 64.513, "craft": 0.257, "help": 0.477, "bite": 0.582, "lapse": 0.424, "dawdle": 0.2, "worth": 1.257, "move": 0.901, "stay": 0.337},
 	{"react": [274, 390], "think": 8, "pos_err": 0.351, "land_err": 0.47, "temp": 0.167, "time_ms": 48.008, "craft": 0.342, "help": 0.75, "bite": 0.372, "lapse": 0.203, "dawdle": 0.029, "worth": 1.313, "move": 0.908, "stay": 0.664},
 	{"react": [234, 305], "think": 6, "pos_err": 0.2, "land_err": 0.288, "temp": 0.091, "time_ms": 34.636, "craft": 0.538, "help": 0.897, "bite": 0.239, "lapse": 0.086, "dawdle": 0.01, "worth": 1.441, "move": 0.924, "stay": 0.904}]

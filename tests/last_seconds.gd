@@ -63,8 +63,8 @@ func _called() -> void:
 				r.tick()
 			got[i % 2] += int(sent[0]); r.free()
 		ok(got[1] >= 16 and got[1] > got[0], "A12 level %d, one ahead: who calls for the ball gets it" % lv, "%d of 20 (without a call %d)" % [got[1], got[0]])
-## Every place and the ball at every tick for as long as more than twelve seconds are left, taken from the version before (1.1.0-alpha.20).
-const BEFORE := [1877728407, 3295303832, 1857300719, 4164007936, 2189536957]
+## Every place and the ball at every tick for as long as more than twelve seconds are left, first taken from 1.1.0-alpha.20 and taken anew from 1.1.0-alpha.78, after the rules and the computer had changed on purpose (CR-221, 222, 227, 230). It says that the last seconds change nothing before them; it does not say that a match is what it was in alpha.20.
+const BEFORE := [198452100, 1679523222, 925553921, 3164282946, 3089229256]
 func _as_before() -> void:
 	var got := []; var last := []
 	for k in 5:
