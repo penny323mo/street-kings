@@ -149,10 +149,10 @@ static func run_match(r: Dictionary) -> Dictionary:
 	if FbHold.is_run(r): return FbHold.run_match(r)
 	var c := _run_match(r); c.style = scout(r).kind; return c
 ## How a team plays that is known for this (CR-207): what the page before the match says is what it does. ai: added to what each of them likes anyway, and one thing
-## nobody does otherwise: wall, he goes up against every shot he can reach; glass is in their ratings alone (two of three go for a rebound anyway, a third changed nothing);
+## nobody does otherwise: wall, he goes up against every shot he can reach, and close, he stands a quarter of a metre nearer to the man with the ball; glass is in their ratings alone (two of three go for a rebound anyway, a third changed nothing);
 ## tactic: [offence, defence] as in AIDirector.tactic.
 const STYLES := {"outside": {"ai": {"shoot": 0.8}, "tactic": [1, 0]}, "drive": {"ai": {"risk": 1.0}, "tactic": [2, 0]}, "block": {"ai": {"wall": 1.0}, "tactic": [0, 2]}, "hands": {"ai": {"gamble": 1.6}, "tactic": [0, 1]},
-	"lock": {"ai": {}, "tactic": [0, 1]}, "glass": {"ai": {}, "tactic": [0, 0]}, "pass": {"ai": {"pass": 1.2, "discipline": 0.8}, "tactic": [0, 0]}}
+	"lock": {"ai": {"close": 1.0}, "tactic": [0, 1]}, "glass": {"ai": {}, "tactic": [0, 0]}, "pass": {"ai": {"pass": 1.8, "discipline": 0.8}, "tactic": [0, 0]}}
 static func styled(d_: Dictionary, kind: String) -> Dictionary:
 	var r := d_.duplicate(true); var add: Dictionary = STYLES[kind].ai
 	for k: String in add: r.ai[k] = float(r.ai.get(k, 0.0)) + float(add[k])

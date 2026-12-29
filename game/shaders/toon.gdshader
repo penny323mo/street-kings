@@ -32,8 +32,8 @@ vec3 dye(vec3 c) {
 void fragment() {
 	vec3 c = texture(atlas, UV + cell).rgb;
 	if (kit != vec3(0.0, 1.0, 1.0) && UV.y < 0.75) c = dye(c);
-	if (tight != vec4(0.0) && UV.y > 0.75 && UV.x < 0.0625) {
-		if ((UV2.x < 0.0 ? tight.x : tight.y) > 0.5) c = sleeve(c, abs(UV2.x), vec2(0.52, 1.93), 0.06);
+	if (tight != vec4(0.0) && UV.y > 0.75) {          // on the skin; on a calf over his own long sock as well (CR-226)
+		if (UV.x < 0.0625 && (UV2.x < 0.0 ? tight.x : tight.y) > 0.5) c = sleeve(c, abs(UV2.x), vec2(0.52, 1.93), 0.06);
 		if ((UV2.y < 0.0 ? tight.z : tight.w) > 0.5) c = sleeve(c, abs(UV2.y), vec2(1.20, 1.72), 0.045);
 	}
 	if (!FRONT_FACING) { NORMAL = -NORMAL; c *= vec3(0.40, 0.36, 0.46); }          // the inside of a trouser leg or a sleeve is in the shade (CR-036)

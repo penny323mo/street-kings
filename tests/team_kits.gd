@@ -50,7 +50,7 @@ func _football(fv: FbView, bb: MatchView) -> void:
 			if best < 4.5: dim.append([id, snappedf(best, 0.1)])
 		var b := CharModel.new().build(id); var f := CharModel.new().build(id, true, true); var arm := bare(f, "uarmL", "farmL", 0.1, 0.35); var shin := [bare(b, "shinL", "footL", 0.2, 0.7), bare(f, "shinL", "footL", 0.2, 0.7)]          # a jersey has sleeves, a sock reaches the knee
 		if f.body != id + "_fb" or b.body != id or worn(f) != id + "_fb.png" or worn(b) != id + ".png": wrong.append([id, f.body, b.body, worn(f), worn(b)])
-		if arm > 0.05 or shin[1] > 0.12 or shin[0] < 0.9: wrong.append([id, "arm", arm, "shin", shin])          # what is left of the shin lies inside the sock
+		if arm > 0.05 or shin[1] > 0.12 or shin[0] < shin[1] + 0.2: wrong.append([id, "arm", arm, "shin", shin])          # what is left of the shin lies inside the sock. Some of the later six wear long socks in basketball as well, but never as long
 		if f.head.id != b.head.id: wrong.append([id, "another head"])
 		b.free(); f.free()
 	for i in 6:
@@ -60,7 +60,7 @@ func _football(fv: FbView, bb: MatchView) -> void:
 	ok(wrong.is_empty(), "T12 football has clothes of its own", str(wrong)); var low := 99.0; var lowb := 99.0
 	for x: Color in light:
 		for y: Color in dark: low = minf(low, ratio(x, y)); var p := blind(x); var q := blind(y); lowb = minf(lowb, (p.get_luminance() + 0.05) / (q.get_luminance() + 0.05))
-	ok(light.size() == 6 and low > 2.5 and lowb > 2.5 and dim.is_empty(), "T13 light against dark, numbers can be read", "worst pair %.1f:1, red-green colour blind %.1f:1 %s" % [low, lowb, dim])
+	ok(light.size() == Roster.LIST.size() and low > 2.5 and lowb > 2.5 and dim.is_empty(), "T13 light against dark, numbers can be read", "worst pair %.1f:1, red-green colour blind %.1f:1 %s" % [low, lowb, dim])
 func _initialize() -> void: _go.call_deferred()
 func _go() -> void:
 	SaveGame.path = "user://test_kits.json"; var none := []; var light := []; var dark := []; var weak := []; var dim := []; var changed := []
@@ -87,7 +87,7 @@ func _go() -> void:
 	var low := 99.0; var lowb := 99.0
 	for x: Color in light:
 		for y: Color in dark: low = minf(low, ratio(x, y)); var p := blind(x); var q := blind(y); lowb = minf(lowb, (p.get_luminance() + 0.05) / (q.get_luminance() + 0.05))
-	ok(light.size() == 6 and low > 2.5 and lowb > 2.5, "T3 light against dark", "worst pair %.1f:1, red-green colour blind %.1f:1" % [low, lowb]); ok(dim.is_empty(), "T4 numbers can be read", str(dim)); ok(changed.is_empty(), "T5 skin, hair and shoes are his own", str(changed))
+	ok(light.size() == Roster.LIST.size() and low > 2.5 and lowb > 2.5, "T3 light against dark", "worst pair %.1f:1, red-green colour blind %.1f:1" % [low, lowb]); ok(dim.is_empty(), "T4 numbers can be read", str(dim)); ok(changed.is_empty(), "T5 skin, hair and shoes are his own", str(changed))
 	SaveGame.data = SaveGame.DEFAULTS.duplicate(true); var v := view(Roster.LIST.slice(0, 3), Roster.LIST.slice(3, 6)); var wrong := []
 	for i in 6:
 		if worn(v.chars[i]) != "%s_%s.png" % [v.chars[i].head.id, "home" if v.run.sim.players[i].team == 0 else "away"]: wrong.append(worn(v.chars[i]))

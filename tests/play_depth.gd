@@ -201,7 +201,7 @@ func _ults() -> void:
 	var m := duel(0, 5, Vector2(0, 7.0), Vector2.ZERO, Vector2(-7, 10)); var its := [Intent.new(), Intent.new()]; var p := m.players[0]; p.energy = 99.0; its[0].ult = true; m.step(its); ok(p.ult == 0 and m.events.any(func(e: Dictionary) -> bool: return e.type == "REJECTED" and e.values().has("ENERGY")), "no signature move before the energy is full, and the reason is the energy", str(m.events))
 	its[0].ult = false; m.step(its); Ult.gain(m, p, 5.0); m.events.clear(); its[0].ult = true; m.step(its); ok(p.ult > 0 and p.energy == 0.0 and "ULT" in types(m), "full energy fires it and uses it up"); Ult.gain(m, p, 50.0); ok(p.energy == 0.0, "nothing fills while it runs")
 	var kinds := {}; for c: Dictionary in Roster.LIST: kinds[c.ult] = 1
-	ok(kinds.size() == 6, "every character has his own", str(kinds.keys()))
+	ok(kinds.size() == Roster.LIST.size(), "every character has his own", str(kinds.keys()))
 	# points and helpers fill it
 	m = duel(1, 5, Vector2(0, 7.0), Vector2.ZERO, Vector2(-7, 10)); m.scored(3, 0, {"kind": Act.SHOT, "assist": -1, "swish": true}); ok(m.players[0].energy == 38.0, "a three gives 38", str(m.players[0].energy))
 	# sky: from far, over a man in the lane

@@ -25,7 +25,7 @@ static func gain(m: MatchSim, p: PlayerSim, v: float) -> void:
 
 static func ready(m: MatchSim, p: PlayerSim) -> bool:
 	if p.energy < FULL or p.ult > 0 or m.phase != MatchSim.Phase.LIVE or p.air: return false
-	var s := side(p); if s == "off": return m.owner == p.id
+	var s := side(p); if s == "off" or m.practice and m.owner == p.id: return m.owner == p.id          # on the practice court nobody attacks: there a move for defence can be tried with the ball, or the training would never end (CR-226)
 	return m.owner >= 0 and not p.act in [Act.STUMBLE, Act.FALL] and (s == "any" or m.players[m.owner].team != p.team)
 static func fire(m: MatchSim, p: PlayerSim) -> void:
 	if p.energy < FULL: Moves.reject(m, p, "ENERGY"); return

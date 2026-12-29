@@ -400,8 +400,8 @@ static func _screen(ai: AIDirector, m: MatchSim, q: AIDirector.Mind, p: PlayerSi
 		return true
 	if pl.stage == 1:
 		it.guard = true
-		var go: int = pl.get("go", 0); var mine: bool = pl.get("asked", false)          # called by the player: he waits longer for the word, and leaves on it
-		if go > 0 and m.tick - pl.set > 5 or m.tick - pl.set > (80 if mine else 44) or not mine and h.pos.distance_to(p.pos) < 1.0 and m.tick - pl.set > 14: pl.stage = 2; pl["roll"] = m.tick
+		var go: int = pl.get("go", 0); var mine: bool = pl.get("asked", false)          # called by the player: he waits longer for the word, and leaves on it. Else he goes when the man with the ball comes by, not while that one still stands there (CR-230)
+		if go > 0 and m.tick - pl.set > 5 or m.tick - pl.set > (80 if mine else 44) or not mine and h.pos.distance_to(p.pos) < 1.0 and h.vel.length() > 1.2 and m.tick - pl.set > 14: pl.stage = 2; pl["roll"] = m.tick
 		return true
 	var pop: bool = p.data.three > 68 if pl.get("go", 0) == 0 else pl.go == 2
 	if pl.get("to_k", -1) != int(pop):                       # one place, chosen when he leaves: worked out anew every tick it ran away from him along the arc (CR-026)

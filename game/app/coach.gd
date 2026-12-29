@@ -10,7 +10,7 @@ var run_up := false                        # too near the rim for a dunk: out ag
 const STEPS := [{"id": "move", "n": 1}, {"id": "sprint", "n": 1}, {"id": "fake", "n": 1}, {"id": "shot", "n": 3}, {"id": "move2", "n": 2}, {"id": "layup", "n": 1}, {"id": "dunk", "n": 1}, {"id": "pass", "n": 1}, {"id": "ult", "n": 1}]      # words: step.<id>_<device> in text.gd
 func setup(m: Main) -> void: main = m; m.run.happened.connect(_on); _show()
 func _show() -> void:
-	var s: Dictionary = STEPS[i]; var t := Tx.s("step." + s.id + "_" + main.input.device)
+	var s: Dictionary = STEPS[i]; var t := Tx.s("step." + s.id + ("d" if s.id == "ult" and Ult.side(main.run.sim.players[0]) == "def" else "") + "_" + main.input.device)
 	if done_t < 0.0 and run_up and main.touch.mode == "ball": t = Tx.s("step.run_up")
 	elif done_t < 0.0 and main.input.device == "touch" and main.touch.mode == "mate" and not s.id in ["move", "sprint"]: t = Tx.s("step.call_touch")
 	main.hud.hint = Tx.s("coach.count", [i + 1, STEPS.size(), t, count, s.n]) if s.n > 1 else Tx.s("coach.line", [i + 1, STEPS.size(), t]); main.hud.hint_done = maxf(done_t, 0.0)

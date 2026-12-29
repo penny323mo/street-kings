@@ -21,6 +21,10 @@ func street() -> Explore: return main.get("street") as Explore
 func ask(sport: String) -> void:
 	var e := street(); e.device = "touch"; var g := e.gang(sport); ok(not g.is_empty(), "nobody waits for " + sport); if g.is_empty(): return
 	e._stand(e.street.push(Explore.middle(g.men) - Vector2(1.6, -0.6), Explore.BODY), 1.5, 1.5); await frames(20); ok(e.near().get("icon") == sport, "beside the three of " + sport, str(e.near())); e.act(); await frames(20); ok(e.sheet != null, "they ask for " + sport)
+## How high the wrist is when the arm hangs quite straight, as a share of the height of the hip. The arms come from the listed wingspan: who is broad with short legs has his wrists as high as his hips (Teo).
+static func _straight(c: CharModel) -> float:
+	var at := func(n: String) -> Vector3: var q: Array = c.head.bind[c.head.bones.find(n)]; return Vector3(q[9], q[10], q[11])
+	var a: Vector3 = at.call("uarmL"); var b: Vector3 = at.call("farmL"); return (a.y - a.distance_to(b) - b.distance_to(at.call("handL"))) / c.hip
 ## Out for a walk he stands at ease: hands beside the thighs, knees nearly straight, both feet down, and his shoulders rise when he breathes in. With the ball he is the man of the matches again.
 func at_ease() -> void:
 	for x: int in Roster.LIST.size() * 2:          # each of them twice: for five seconds, then the ball; and for fifteen, long enough to see what he does with himself
@@ -42,7 +46,7 @@ func at_ease() -> void:
 				feet[k] = at; var th: Vector3 = w.gp[14 if k == 0 else 17] - w.gp[13 if k == 0 else 16]; worst[2] = maxf(worst[2], th.angle_to(w.gp[15 if k == 0 else 18] - w.gp[14 if k == 0 else 17]))
 			carry = maxf(carry, absf(w.gp[0].x - (w.gp[15].x + w.gp[18].x) * 0.5))
 		var head: Vector3 = w.g[4] * Vector3.BACK; var toe := maxf(w.gp[15].y, w.gp[18].y) - c.ankle; if OS.has_environment("PART"): print("%s hand %.2f of hip, %.2f m before him, %.2f beside; knees %.2f; feet %.3f; breath %.4f; step %.4f; head %.2f" % [id, worst[0], worst[1], worst[3], worst[2], toe, hi - lo, most, atan2(head.x, head.z)])
-		ok(worst[0] < 1.0 and worst[1] < 0.12 and worst[3] > 0.16, id + ": his hands do not hang beside him", str(worst)); ok(worst[2] < 0.45 and toe < 0.01, id + ": he does not stand on both feet with straight knees", "%s %.3f" % [worst, toe]); ok(hi - lo > 0.008 and hi - lo < 0.04 and most < 0.02, id + ": his breath", "%.4f %.4f" % [hi - lo, most]); ok(absf(atan2(head.x, head.z) - PI / 4) < 0.25, id + ": he does not turn his head to who speaks", str(head))
+		ok(worst[0] < _straight(c) + 0.05 and worst[1] < 0.12 and worst[3] > 0.16, id + ": his hands do not hang beside him", str(worst)); ok(worst[2] < 0.45 and toe < 0.01, id + ": he does not stand on both feet with straight knees", "%s %.3f" % [worst, toe]); ok(hi - lo > 0.008 and hi - lo < 0.04 and most < 0.02, id + ": his breath", "%.4f %.4f" % [hi - lo, most]); ok(absf(atan2(head.x, head.z) - PI / 4) < 0.25, id + ": he does not turn his head to who speaks", str(head))
 		if OS.has_environment("PART"): print("  hips %.3f m to one side, a foot turned out %.2f, feet slide %.4f, hand on the hip %d %s" % [carry, out, slid, there, held])
 		# each in his own way: the weight on one leg or rocking on both, a foot turned out, a hand on the hip
 		if long: ok(carry > 0.03 and carry < 0.12 and out > 0.25 and out < 0.80 and slid < 0.004, id + ": he stands like a doll, or his feet slide", "%.3f %.2f %.4f" % [carry, out, slid]); if 1 in habit.hands: ok(there > 100 and held[0] > 1.0 and held[1] < 1.2 and held[2] > 0.08 and held[3] < 0.06, id + ": the hand is not on his hip", "%d %s" % [there, held])

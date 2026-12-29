@@ -3,7 +3,7 @@ extends RefCounted
 ## What the signature moves look like while they run (FB-CAM-01). One picture for each, that says what it does, and the same person keeps his picture from the basketball side: Lok leaves images of himself, Imani has wings, the floor breaks under Bao.
 ## Reads only p.ult (ticks left), p.data.fb.ult and the event ULT; nothing here changes the match.
 const COL := {"phantom": Color("7de3ff"), "bend": Color("ff7ad9"), "iron": Color("8fbcf0"), "sky": Color("b79bff"), "tide": Color("3fb8ff"), "quake": Color("ffa52e"),
-	"shadow": Color("5b86ff"), "still": Color("e2ecff"), "net": Color("2fd3dc"), "gate": Color("c9d64a"), "comet": Color("ff74c4"), "glide": Color("f6e3b4")}          # the second line is CR-226, in the colours of basketball (Fx.ULT_COL)
+	"shadow": Color("5b86ff"), "still": Color("a9c8ff"), "net": Color("2fd3dc"), "gate": Color("c9d64a"), "comet": Color("ff74c4"), "glide": Color("f6e3b4")}          # the second line is CR-226, in the colours of basketball (Fx.ULT_COL)
 const SECOND := {"phantom": Color("a06bff"), "bend": Color("ffd257"), "iron": Color("ffb040"), "sky": Color.WHITE, "tide": Color("bff4ff"), "quake": Color("d9541e"),
 	"shadow": Color("2a3a9c"), "still": Color("8fb4ff"), "net": Color("d6fbff"), "gate": Color("7d8a2a"), "comet": Color("ffd257"), "glide": Color.WHITE}
 const FLOOR := 0.03

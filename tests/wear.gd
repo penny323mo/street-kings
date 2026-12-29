@@ -87,13 +87,13 @@ func _paint() -> void:
 			for k in 2:
 				var at := absf(u[i][k]); if at < [0.52, 1.20][k] or at > [1.93, 1.72][k]: continue
 				var right := u[i][k] > 0.0; n4[k * 2 + int(right)] += 1; var joint: String = [["uarm", "farm", "hand"], ["thigh", "shin", "foot"]][k][mini(int(at), 1)] + ("R" if right else "L"); var next: String = [["uarm", "farm", "hand"], ["thigh", "shin", "foot"]][k][mini(int(at), 1) + 1] + ("R" if right else "L")
-				var b0: Array = hd.bind[hd.bones.find(joint)]; var b1: Array = hd.bind[hd.bones.find(next)]; var p0 := Vector3(b0[9], b0[10], b0[11]); var p1 := Vector3(b1[9], b1[10], b1[11]); off += int((p0.lerp(p1, at - mini(int(at), 1)) - v[i]).length() > 0.16)
+				var b0: Array = hd.bind[hd.bones.find(joint)]; var b1: Array = hd.bind[hd.bones.find(next)]; var p0 := Vector3(b0[9], b0[10], b0[11]); var p1 := Vector3(b1[9], b1[10], b1[11]); var q0 := p0.lerp(p1, at - mini(int(at), 1)); off += int((q0 - v[i]).length() > 0.18 or (q0 * Vector3(-1, 1, 1) - v[i]).length() < (q0 - v[i]).length())          # the back of Teo's calf is 0.164 m from the bone; and never nearer to the other limb
 		few = mini(few, n4.min())
-		var ix: PackedInt32Array = a[Mesh.ARRAY_INDEX]; var area := [Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO]          # on each limb: skin, cloth of his own
+		var ix: PackedInt32Array = a[Mesh.ARRAY_INDEX]; var area := [Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO]          # on each limb: what a sleeve is painted on (skin; on a calf his own sock as well), other cloth
 		for t in range(0, ix.size(), 3):
 			for k in 2:
 				var at := (u[ix[t]][k] + u[ix[t + 1]][k] + u[ix[t + 2]][k]) / 3.0; if absf(at) < [0.52, 1.20][k] or absf(at) > [1.93, 1.72][k]: continue
-				area[k * 2 + int(at > 0.0)][0 if uv[ix[t]].x < 0.0625 and uv[ix[t]].y > 0.75 else 1] += (v[ix[t + 1]] - v[ix[t]]).cross(v[ix[t + 2]] - v[ix[t]]).length()
+				area[k * 2 + int(at > 0.0)][0 if (uv[ix[t]].x < 0.0625 or k == 1) and uv[ix[t]].y > 0.75 else 1] += (v[ix[t + 1]] - v[ix[t]]).cross(v[ix[t + 2]] - v[ix[t]]).length()
 		for piece: String in ["sleeve", "calf"]: var on := Wear.tight(c.id, piece); for k in 4: if on[k] > 0.5 and area[k].y > area[k].x * 0.6: hid.append("%s %s" % [c.id, piece])
 	ok(few >= 40 and off == 0, "W2 the painted sleeves lie on the right limb of every body", "at least %d places on each limb, %d far from it" % [few, off]); ok(hid.is_empty(), "W2 a single sleeve is on the side where it is seen", str(hid))
 func _save() -> void:

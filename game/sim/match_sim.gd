@@ -484,8 +484,9 @@ func _check() -> void:
 		if p.pos.distance_to(to) > ((1.2 if Court.beyond_arc(p.pos) > 0.2 else 0.3) if p == h else (1.8 if matchup(p) == h else 2.4)): ready = false      # the handler is behind the line; the others come from the basket side and may still be on their last steps
 	_separate()
 	if owner < 0 and not tossed: _loose_physics()
-	if (ready or phase_t > CHECK_MAX) and owner == h.id:
-		if phase_t > CHECK_MAX: emit("CHECK_TIMEOUT")
+	var most := CHECK_MAX + (30 if players.size() == 2 else 0)          # one against one the defender fetches the ball himself, throws it and still has to run back: he gets half a second more
+	if (ready or phase_t > most) and owner == h.id:
+		if phase_t > most: emit("CHECK_TIMEOUT")
 		BallPlay.give(self, h)
 		phase = Phase.LIVE; phase_t = 0; friends = []; cleared = true; shot_clock = shot_len
 		emit("LIVE", h.id)

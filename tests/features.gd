@@ -17,7 +17,7 @@ func _mine() -> void:                                   # every legal character 
 		if MyPlayer.total(d) != MyPlayer.BUDGET: bad = "%s %d %s = %d" % [b.id, st, s, MyPlayer.total(d)]
 		for k: String in Roster.KEYS: lo = mini(lo, d[k]); hi = maxi(hi, d[k])
 		if d.height != b.height or d.id != "me": bad = "body"
-	ok(sets.size() == 386 and n == 11580 and bad == "", "every legal character is on budget", bad); ok(lo >= 25 and hi <= 99, "ratings in range", "%d..%d" % [lo, hi])
+	ok(sets.size() == 386 and n == 386 * MyPlayer.STYLES.size() * Roster.LIST.size() and bad == "", "every legal character is on budget", bad); ok(lo >= 25 and hi <= 99, "ratings in range", "%d..%d" % [lo, hi])
 	SaveGame.data.mine = {"made": true, "body": "nobody", "style": 99, "traits": ["deep", "gone", "deep", 5, "mid", "rim", "glue", "eyes"], "kit": "x", "name": -4}; var m := MyPlayer.saved()
 	ok(m.body == "lok" and m.style == MyPlayer.STYLES.size() - 1 and m.traits == ["deep", "mid", "rim", "glue"] and m.kit == 1 and m.name == 0, "odd or old saves become a legal character", str(m))
 	SaveGame.data.mine = {"made": "yes", "traits": 7}; ok(not MyPlayer.made() and MyPlayer.saved().traits == [], "wrong types are ignored")

@@ -4,8 +4,8 @@ extends SceneTree
 class Ear extends Sound:
 	var heard: Array = []
 	func play(n: String, vol := 1.0, pitch := 1.0) -> void: heard.append([n, vol, pitch])
-const BB := ["phantom", "rain", "bull", "sky", "gift", "quake"]
-const FB := ["phantom", "bend", "iron", "sky", "tide", "quake"]
+const BB := ["shadow", "still", "net", "gate", "comet", "glide", "phantom", "rain", "bull", "sky", "gift", "quake"]
+const FB := ["shadow", "still", "net", "gate", "comet", "glide", "phantom", "bend", "iron", "sky", "tide", "quake"]
 var checks := 0
 var bad := 0
 func ok(yes: bool, what: String) -> void:
