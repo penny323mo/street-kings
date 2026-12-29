@@ -48,6 +48,9 @@ func play(e: Dictionary, sim: FbSim, b: Vector3, chars: Array) -> void:
 		"SET":
 			if e.k == "pen": var c := side(sim, who); ring(Vector3(b.x, 0.03, b.z), c, 2.0); floor_light(b, Color(c, 0.7), 1.4, 0.6)
 		"STUMBLE": dust(man, 4, 1.4, 0.17)
+		"FOOLED":          # he went for it: his feet slide the wrong way, and the ground under him says so (CR-229)
+			var f_ := sim.players[who].fool; var way_ := Vector3(f_.x, 0, f_.y); var c := side(sim, e.by); ours = sim.players[e.by].team == 0; dust(man, 9, 2.2, 0.24, way_); ring(Vector3(man.x, 0.03, man.z), c, 1.35); floor_light(man, Color(c, 0.65), 1.3, 0.55)
+			for i in 6: line(man + Vector3(0, 0.10 + 0.25 * i, 0) - way_ * 0.2, way_ * 0.35, way_ * randf_range(2.6, 4.2), 0.020, Color(1, 1, 1, 0.85), 0.24, i % 3 * 0.03)
 		"GOAL": tr_left = 0.0; goal(b, int(e.get("team", 0)))
 	pop.big = 1.0
 func _kick(b: Vector3, to: Vector3, p: float) -> void:          # the crack of a foot on a ball: a star, and short lines the way it goes

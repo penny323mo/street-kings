@@ -93,8 +93,11 @@ var fooled := 0                              # ticks for which his weight is on 
 var fool := Vector2.ZERO                     # and where it takes him
 var tilt := 0                                # ticks for which a person has pushed the stick all the way, and ticks his press on TACKLE still waits (FbEase)
 var hunt := 0
+var planted := 0                             # of the ticks he is fooled, the last ones: he has caught himself and stands on the wrong leg
 var burst := 0                               # ticks in which he gets away after a skill move, and where to
 var burst_to := Vector2.ZERO
+var burst_on := -1                           # the man he goes by, and on which side
+var burst_side := 1
 var slow := 0                                # ticks of heavy legs
 var boost := 0                               # ticks of extra push (out of a skill move)
 var want := Vector2.ZERO                     # the run his legs work for in this tick
@@ -123,7 +126,7 @@ func legs(v: Vector2, dv: Vector2, braking: bool) -> float:
 	if not braking:
 		var on := dv.normalized(); var along := maxf(v.dot(on), 0.0); var other := clampf((v - on * along).length() / 2.0, 0.0, 1.0)
 		a = acc * lerpf(lerpf(PUSH_0, 1.0, other), PUSH_1, clampf(along / vmax, 0.0, 1.0))
-	return a * (1.0 - 0.15 * tired()) * (0.4 if slow > 0 and fooled <= 0 else 1.0) * (1.35 if boost > 0 else 1.0)
+	return a * (1.0 - 0.15 * tired()) * (0.4 if slow > 0 and fooled <= 0 else 1.0) * (1.9 if burst > 0 else (1.35 if boost > 0 else 1.0))
 func push(v: Vector2, to: Vector2) -> Vector2:
 	var dv := to - v; var l := dv.length()
 	if l < 0.0001: return Vector2.ZERO

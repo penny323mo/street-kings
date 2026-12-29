@@ -142,6 +142,7 @@ func _hear(e: Dictionary, foe := false) -> void:
 		"NET": sound.play("fb_net", clampf(v / 10.0, 0.3, 1.0), randf_range(0.95, 1.05))
 		"GOAL": sound.play("boom", 0.7, 0.8); sound.joy(1.0, foe); if not foe: sound.play("ooh", 0.5)
 		"NUTMEG", "BEAT": sound.play("ooh", 0.7)
+		"FOOLED": sound.play("fb_slide", 0.42, randf_range(1.20, 1.32)); if e.by == run.human: sound.play("ooh", 0.45)          # his shoes slip (CR-229)
 		"BLOCK": sound.play("fb_kick", 0.75, 0.76); sound.play("ooh", 0.35)
 		"STEAL", "INTERCEPT": sound.play("fb_kick", 0.50, 1.12)
 		"SLIDE": sound.play("fb_slide", 0.55, randf_range(0.92, 1.08))
