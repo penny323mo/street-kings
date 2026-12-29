@@ -24,6 +24,7 @@ static func best(s: MatchSim, me: PlayerSim, t: TouchControls) -> String:
 		"loose":
 			if t.put: return "shoot"
 			var b := s.ball.pos; var d := Court.flat(b).distance_to(me.pos)
+			if s.bstate == MatchSim.B.REBOUND and b.y > 1.6 and d < 4.5: return "shoot"          # it runs there and waits for the moment by itself (CR-237)
 			if b.y > 2.0 and s.ball.vel.y < 0.0 and d < 2.2: return "shoot"
 			return "sprint" if b.y < 1.6 and d > 1.0 else "skill"
 		"mate": return "pass" if room(s, me) > (1.4 if t.look.shown == "pass" else 2.0) else ""

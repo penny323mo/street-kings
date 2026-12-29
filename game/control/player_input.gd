@@ -58,6 +58,8 @@ var me: PlayerSim                          # the controlled player, read only
 var man: PlayerSim                         # the opponent the controlled player defends right now, null when he does not defend
 var sim: MatchSim                          # read only
 var chasing := false                       # he has been passed and runs back in front of his man (CR-234)
+var land := Vector2.ZERO                   # where a ball off the ring will come down, as everybody on the court guesses it
+var going := 0                             # ticks he still goes for the board by himself, after a press of BOARD (CR-237)
 var hunt := ""; var hunt_t := 0; var spent := false; var shoot_raw := false; var pass_raw := false
 var on_ball := false                       # that man has the ball
 var sliding := false                       # the body follows him by itself at this moment
@@ -131,7 +133,10 @@ func fill(it: Intent) -> void:
 	sliding = it.guard and m.length() < 0.15 and man != null; var go := _slide() if it.guard and man != null and me != null else Vector2.ZERO
 	if sliding: m = go
 	elif go != Vector2.ZERO and not it.sprint and me.pos.distance_to(man.pos) < NEAR_MAN: m = m.lerp(go, (HELP_ + 0.25 * _ease()) * (0.5 + 0.5 * m.normalized().dot(go.normalized())))          # with him the slide helps, against him the thumb decides (CR-222)
+	if hunt == "shoot" and man != null and me != null and not it.guard:          # BLOCK is waiting for its moment: meanwhile he closes in on the man, unless the thumb pulls him away (CR-237)
+		var close := _slide(); if m.length() < 0.15 or m.dot(close) > 0.0: m = close
 	if chasing and go != Vector2.ZERO and m.dot(go) > 0.0 and me.act == PlayerSim.Act.NONE: it.guard = false; it.sprint = me.stamina > 10.0          # nobody catches a man with short side steps (CR-234)
+	m = _board(it, m)
 	it.move = m.limit_length(1.0)
 	if skill_q: it.skill = skill_q; skill_q = 0
 	_keep(it)
@@ -154,6 +159,17 @@ func _slide() -> Vector2:
 	chasing = HoopEase.run(at, late[1], me, spot, chasing)
 	if chasing and (not on_ball or sim == null or sim.cleared): spot = HoopEase.cut(at, late[1], me.pos, spot)
 	return HoopEase.push(me, spot, chasing and HoopEase.passed(at, me.pos))
+## A ball off the ring (CR-237). BOARD pressed once: he runs to where it will fall and jumps when he can reach it, not at once. GUARD held: he goes there too and seals the nearest man off. The stick pushed more or less that way bends towards it; pushed away from it, it is the thumb that decides.
+const GO := 100; const BEND := 0.75
+func _board(it: Intent, m: Vector2) -> Vector2:
+	if sim == null or me == null or me.act == PlayerSim.Act.REBOUND or not HoopEase.missed(sim): going = 0; return m
+	var press := it.shoot and not shoot_raw; going = GO if press else maxi(going - 1, 0)
+	var at := HoopEase.board_at(sim, land); if it.guard and not press and going == 0: at = HoopEase.seal(sim, me, at)
+	var way := at - me.pos; var dir := way.normalized(); var along := m.normalized().dot(dir)
+	if m.length() > 0.5 and along < -0.35: going = 0; return m
+	if going > 0 or it.guard and m.length() < 0.15:
+		it.sprint = it.sprint or way.length() > 1.2 and me.stamina > 8.0; it.guard = it.guard and way.length() < 0.8 and not HoopEase.low(sim); return HoopEase.push(me, at, way.length() > 1.4)
+	return m if m.length() < 0.15 or along < 0.2 or way.length() < 0.15 else m.lerp(dir * minf(m.length(), HoopEase.push(me, at, way.length() > 1.0).length()), BEND)
 func _ease() -> float: return sim.ease if sim != null else 0.0
 ## BLOCK and STEAL pressed a little early wait for the moment: a jump when he shoots, a hand when the ball is on its way to the floor. A press that finds no moment is not wasted on a jump at nothing (CR-234).
 func _hunt(it: Intent) -> void:
@@ -161,6 +177,8 @@ func _hunt(it: Intent) -> void:
 	if spent:
 		if shoot_raw or pass_raw: it.shoot = false; it.pass_ball = false; return          # the finger that is still down has done its work
 		spent = false
+	if going > 0:          # the jump waits for the ball; the finger may stay down, that is a tip-in
+		it.shoot = HoopEase.leap(sim, me); going = 0 if it.shoot else going; hunt = ""; return
 	if _ease() <= 0.0 or man == null or me == null or not on_ball: hunt = ""; return
 	if (shoot or grab) and me.act == PlayerSim.Act.NONE and me.pos.distance_to(man.pos) < HoopEase.NEAR: hunt = "shoot" if shoot else "pass"; hunt_t = HoopEase.patience(_ease())
 	if hunt == "": return

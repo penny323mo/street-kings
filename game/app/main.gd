@@ -197,6 +197,7 @@ func _physics_process(_d: float) -> void:
 	touch.mode = role(s); touch.look.best = Advice.best(s, me, touch)
 	if touch.lesson and coach != null: touch.ask = coach.ask() if coach.is_processing() else {}; touch.look.best = touch.asked()
 	input.man = s.players[run.ai.minds[0].man] if touch.mode == "def" and s.phase == MatchSim.Phase.LIVE and not run.ai.minds.is_empty() else null; input.on_ball = input.man != null and s.owner == input.man.id
+	input.land = run.ai.land
 	if tips != null: _teach(_d / maxf(Engine.time_scale, 0.05))
 func _teach(dt: float) -> void:
 	var s := run.sim; var me := s.players[0]; var b: String = touch.look.best; hud.device = "touch" if touch.visible else input.device; tips.held(me.intent, touch.mode, input.sliding)

@@ -108,6 +108,14 @@ func _fan(sim: MatchSim, dt: float) -> void:
 	var q := sim.players[fan_of]; var own := q.team == sim.players[me].team; var at := chars[fan_of].position; var to := Court.HOOP - Vector2(at.x, at.z)
 	var now_: bool = not own and fan_s > 0.5 and q.act in [PlayerSim.Act.SHOT, PlayerSim.Act.PUMP, PlayerSim.Act.LAYUP]          # he brings the ball up: gold says that a jump would meet it, and a fake looks the same
 	marks.put(FbMarks.K.FAN, at, Guard.FAR, Color(Kit.RED if own else Kit.GOLD if now_ else FbMarks.TEAM_COL[0], fan_a * (fan_s if own else 1.0)), atan2(to.x, to.y), Guard.HALF, fan_s)
+## Where a ball off the ring comes down (CR-237): a ring that closes as it falls, gold when a jump from where he stands would meet it.
+var fall_a := 0.0; var fall_at := Vector2.ZERO
+func _falls(sim: MatchSim, dt: float) -> void:
+	var me := run.human; var show := me >= 0 and sim.phase == MatchSim.Phase.LIVE and sim.owner < 0 and sim.bstate == MatchSim.B.REBOUND and not HoopEase.low(sim) and not sim.practice and racks == null and party == null and cine.is_empty() and orbit < 0.0 and run.ai != null
+	if show: fall_at = run.ai.land if fall_a <= 0.0 else fall_at.lerp(run.ai.land, 1.0 - exp(-dt * 16.0))
+	fall_a = move_toward(fall_a, 1.0 if show else 0.0, dt * 8.0); if fall_a <= 0.0: return
+	var far := clampf((sim.ball.pos.y - 1.6) / 2.6, 0.0, 1.0); var now_ := show and sim.players[me].pos.distance_to(fall_at) < 1.15
+	marks.put(FbMarks.K.LAND, Vector3(fall_at.x, 0.0, fall_at.y), 0.62, Color(Kit.GOLD if now_ else Color.WHITE, 0.9 * fall_a), 0.0, 0.0, far)
 ## Who has a ring under him: the team-mates of the human player, while the match is seen from its own camera (CR-076).
 func ringed() -> Array[int]:
 	var r: Array[int] = []
@@ -237,7 +245,7 @@ func _process(dt: float) -> void:
 	if party == null: Animator.make_room(anims, sim.players, dt)
 	marks.begin()
 	for i in ringed(): marks.put(FbMarks.K.TEAM, chars[i].position, 0.48, Color(FbMarks.TEAM_COL[0], 0.85 * rings[i].scale.x), 0.0, 0.0, FbMarks.EDGE[0])
-	_fan(sim, dt)
+	_fan(sim, dt); _falls(sim, dt)
 	marks.end()
 	ball.position = bp
 	if party == null: ball_through.visible = warming > 0 or racks != null or _behind(bp)          # while the picture is still covered everything is drawn once

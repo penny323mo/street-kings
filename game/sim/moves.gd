@@ -190,7 +190,7 @@ static func update(m: MatchSim, p: PlayerSim) -> void:
 		Act.STEAL: _steal(m, p)
 		Act.BLOCK, Act.REBOUND:
 			var look := Court.yaw(Court.flat(m.ball.pos) - p.pos); p.swing(look)
-			if p.air: p.motor(p.vel, look)
+			if p.air: p.vel = HoopEase.drift(m, p); p.motor(p.vel, look)
 			else:
 				var go := _lunge(m, p); var keep := p.acc
 				if go.length() > 2.3: p.acc = 24.0
@@ -219,11 +219,12 @@ static func _lunge(m: MatchSim, p: PlayerSim) -> Vector2:
 				var goal: Vector2 = o.info.get("spot", o.pos.normalized() * 0.8); var there := goal + (p.pos - goal).normalized() * 0.40 - p.pos
 				var left := maxf(0.20, (int(o.info.get("slam", o.info.get("rel", o.t + 27))) - o.t) / 60.0)
 				return there.normalized() * minf(there.length() / left, clampf(p.ran.length() + 1.3, 5.0, 7.4))
-			if l < 3.0: at = p.pos + to / maxf(l, 0.01) * maxf(l - (o.radius + p.radius + 0.10), 0.0)
+			var far_ := HoopEase.reach(m, p); most = far_.y
+			if l < far_.x: at = p.pos + to / maxf(l, 0.01) * maxf(l - (o.radius + p.radius + 0.10), 0.0)
 	elif p.act == Act.REBOUND and m.bstate != B.PASS:
 		var b := m.ball; var top := p.grab + p.hop_h() * 0.8; var fall := 0.0
 		if b.pos.y > top: fall = (b.vel.y + sqrt(maxf(b.vel.y * b.vel.y + 2.0 * Court.G * (b.pos.y - top), 0.0))) / Court.G
-		var spot := Court.flat(b.pos + b.vel * fall); most = 2.6
+		var spot := Court.flat(b.pos + b.vel * fall); most = 2.6 + HoopEase.far_leap(m, p)
 		if spot.distance_to(p.pos) < 2.4: at = spot
 	if at == Vector2.INF: return free
 	var way := at - p.pos

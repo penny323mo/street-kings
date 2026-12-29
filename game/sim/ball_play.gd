@@ -544,7 +544,7 @@ static func _claims(m: MatchSim) -> void:
 	var best: PlayerSim = null; var bs := 1e9
 	for p in m.players:
 		if not can_reach(m, p): continue
-		var s: float = Court.flat(m.ball.pos).distance_to(p.pos) - 0.12 * (p.y + p.reach - 2.5) - 0.0035 * (p.data.rebound if m.ball.pos.y > 1.6 else p.data.steal) + m.rng.randf() * 0.12 - (0.24 if Arts.doing(p, "box") else 0.0) - (0.45 if Ult.on(p, "gate") else 0.0)
+		var s: float = Court.flat(m.ball.pos).distance_to(p.pos) - 0.12 * (p.y + p.reach - 2.5) - 0.0035 * (p.data.rebound if m.ball.pos.y > 1.6 else p.data.steal) + m.rng.randf() * 0.12 - (0.24 if Arts.doing(p, "box") else 0.0) - (0.45 if Ult.on(p, "gate") else 0.0) - HoopEase.hands(m, p)
 		if s < bs: bs = s; best = p
 	if best == null: return
 	if resolve_foul(m): return
