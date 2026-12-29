@@ -1,5 +1,14 @@
 # 工作交接
 
+## 2026-12-29 21:25 — 現在的情況
+- **目標：** V1.0（`docs/governance/AMENDMENT-006-V1-GOAL.md`），未完成。只計 GitHub Pages（Vercel 停用至 2027-01-28，KI-104）。
+- **上線：`1.1.0-alpha.81`**（程式 `9692a00`）。內容：防守輔助（CR-234）。之前同日：alpha.80（一對一、手掣選單）、alpha.79（足球鏡頭等）。
+- **測試（alpha.81 的程式）：** `hoop_ease`、`guard`、`unit`、`gold`、`rules`、`bb_tips`、`duel`、`lesson`、`last_seconds`、`fb_ease` 0 失敗；試裝觸控試玩五段 209 張圖 0 錯誤，抽樣看過。**沒有跑：** 整套測試、效能。
+- **Owner 意見：** 「非常難防守」（沒有說哪種運動），兩種都改了，等他試。
+- **正在做：** 球撞籃框在不同頻率結果一致（KI-16、PHYS-003），worktree `wt-fb-kits`，只改 `game/sim/ball_solver.gd`，未 commit。
+- **之後：** `docs/23` 餘下「部分」逐項處理或寫明原因（G3）；整套測試在 V1.0 候選版跑一次（G4）；兩種運動線上整場再跑一次。
+- **未在 iPhone 上量度。**
+
 ## 2026-12-29 17:25 — 現在的情況
 - **目標：** V1.0（`docs/governance/AMENDMENT-006-V1-GOAL.md`），未完成。
 - **已上線：`1.1.0-alpha.78`，只在 GitHub Pages**，main `221d267`，build `1d39608a4849451a`。內容：十二人齊整（CR-230）。
