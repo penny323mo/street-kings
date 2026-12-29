@@ -238,7 +238,9 @@ static func _locomotion(m: MatchSim, p: PlayerSim, has: bool) -> void:
 	var look := p.face
 	if has:
 		if m.bstate == B.HELD:
-			if want.length() > 0.8 and not m.dribble_used and m.hold_blend == 0 and p.act == Act.NONE: BallPlay.start_dribble(m, p)
+			if want.length() > 0.8 and not m.dribble_used and (m.hold_blend == 0 and p.act == Act.NONE or m.hold_blend <= 9 and p.act == Act.CATCH and not p.air and p.vel.length() > 2.0 and want.normalized().dot(p.vel.normalized()) > 0.3): 
+				if p.act == Act.CATCH: p.finish()          # who catches on the run puts it down at once, before his second step (CR-221)
+				BallPlay.start_dribble(m, p)
 			elif m.dribble_used: want = Vector2.ZERO
 			else: want *= 0.3
 		var sp := p.vel.length()

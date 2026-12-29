@@ -21,6 +21,7 @@ for n in body shots; do part real_$n "$G" --headless --path game -s ../tests/rea
 part physics "$G" --headless --path game -s ../tests/physics.gd
 part after_basket "$G" --headless --path game -s ../tests/after_basket.gd
 part feetturn "$G" --headless --path game -s ../tests/feet_turn.gd
+part travel "$G" --headless --path game -s ../tests/travel.gd
 part steps "$G" --headless --path game -s ../tests/steps.gd
 part move_feet "$G" --headless --path game -s ../tests/move_feet.gd
 part passes "$G" --headless --path game -s ../tests/passes.gd

@@ -254,7 +254,7 @@ func _cheers() -> void:
 				guard += 1; show.frame(); if show.view.moments.s == FbMoments.S.CHEER: _see(show, name_)
 			show.done()
 	_seen("staged goals", 24)
-## Everybody does the cheer of everybody else, 36 of them, one pitch after the other (CR-131).
+## Everybody does the cheer of everybody else, twelve cheers by the six who score here, one pitch after the other (CR-131).
 func _styles() -> void:
 	var S := load("res://../tests/fb_anim_goals.gd"); var P := FbStage.PITCHES.keys(); var i := 0
 	for c: String in FbCheer.ALL:
@@ -263,7 +263,7 @@ func _styles() -> void:
 			while guard < 500 and not (seen.has(name_) and show.view.moments.s == FbMoments.S.NONE):
 				guard += 1; show.frame(); if show.view.moments.s == FbMoments.S.CHEER: _see(show, name_)
 			show.done()
-	_seen("everybody's cheer done by everybody", 36)
+	_seen("everybody's cheer done by everybody", FbCheer.ALL.size() * 6)
 ## The share of his body, five points from the shins to the head, with somebody else before it.
 func _covered(v: FbView, i: int) -> float:
 	var out := 0.0; var a := v.anims[i]; var e := v.cam.position
