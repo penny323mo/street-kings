@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-28 22:46 UTC+8",
+ "updated": "2026-12-29 14:55 UTC+8",
  "phase": 7,
  "first_commit": "2026-12-22T07:13:01+08:00",
  "requirements": {
@@ -17,11 +17,11 @@
  "built_awaiting_people_or_device": 24,
  "partly_met": 22,
  "open": 1,
- "task": "alpha.76 已上線（足球易上手、十二個角色、防守扇形、罰球和點球）",
- "next": "等 Owner 試玩足球的意見；補跑 fb_load",
+ "task": "alpha.77 已上線（足球花式）；V1.0 完成核對",
+ "next": "整套測試；CR-221 餘下；線上版整場核對",
  "blockers": "iPhone 真機；Xcode；真人測試",
- "reported": "2026-12-28 22:46",
+ "reported": "2026-12-29 14:55",
  "next_report": "",
- "build": "v1.1.0-alpha.76",
- "commit": "8f063f7"
+ "build": "v1.1.0-alpha.77",
+ "commit": "a544eac"
 }

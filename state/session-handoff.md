@@ -1,5 +1,14 @@
 # 工作交接
 
+## 2026-12-29 14:55 — 現在的情況
+- **目標：** Owner 2026-12-29 以 `/goal` 要求持續開發至 V1.0 正式成品。原文和完成核對表：`docs/governance/AMENDMENT-006-V1-GOAL.md`。
+- **已上線：`1.1.0-alpha.77`**，main `a544eac`，build `95806bf53ecb257f`。內容：足球花式真的過人（CR-229）。
+- **測試（上線的程式）：** `fb_ease`、`fb_skills`、`fb_called`、`fb_skill`、`fb_drill`、`fb_now`、`fb_match`、`fb_ults`、`fb_tips`、`fb_words`、`fb_anim_moods`、`fb_flow`、`fb_lesson` 0 失敗，gdcheck PASS；試裝觸控試玩四段 153 張圖 0 錯誤，抽樣看過。三個網址都是新版。
+- **測試準則有改一項：** `fb_skills` S3「靠身轉」，原因見 CR-229。
+- **正在做：** 整套測試一次（核對表 G4）。
+- **之後：** 按結果修正；CR-221 餘下的走步；逐個動作看圖（G7）；整場由主選單打到結算再比賽，兩種運動，在線上版（G1、G2）。
+- **未在 iPhone 上量度。Owner 未確認新花式的手感。**
+
 ## 2026-12-28 22:46 — 現在的情況
 - **已上線：`1.1.0-alpha.76`**，main `8f063f7`，build `495d904d04ee1ae1`。內容：足球易上手（CR-228：射門自動向龍門並先轉身、盯人自動追防、花式會過人、傳球一定找到隊友、三個較易難度有新手輔助、快速比賽隊友變強）；十二個角色（CR-225、226）；足球訓練等玩家（CR-220）；籃球中樞腳（CR-221）；防守扇形（CR-222、227）；足球罰球和點球（CR-223）；進攻犯規和特效（CR-224）。入波後擊掌（CR-201）仍然關閉。
 - **測試（上線的程式）：** `fb_ease`、`fb_lesson`、`fb_now`、`fb_drill`、`fb_arts`、`fb_flow`、`fb_restarts`、`fb_called`、`fb_ults`、`fb_match`、`fb_skill`、`fb_tips` 0 失敗，gdcheck PASS，`packs` 0 失敗。`fb_words`、`l10n`、`six`、`versus` 在前一個 commit `b18650e` 上 0 失敗，之後沒有改文字和角色。試裝觸控試玩（WebKit）四段共 151 張圖，0 錯誤，抽樣看過圖。三個網址的 version.json 都是新版。
