@@ -18,6 +18,14 @@ func swipe(from: Vector2, by: Vector2, steps := 6) -> void:
 func pads() -> Array: return main.screens.box.get_children().filter(func(c: Node) -> bool: return c is HeroPad)
 func _go() -> void:
 	SaveGame.path = "user://test_pad.json"; SaveGame.data = SaveGame.DEFAULTS.duplicate(true); SaveGame.data.flags.tutorial = true; Versus.off = true; main = Main.new(); root.add_child(main); await frames(8); var L: Dictionary = SaveGame.data.last; var s := main.screens
+	for foot in 2:          # W6 whenever he is tapped he answers at once: he used to walk back first, up to three seconds (football, found on 2026-12-30)
+		var h: HeroView = FbHero.new() if foot else HeroView.new(); root.add_child(h); h.set_process(false); h.show_char("lok"); var most := 0; ok(h.model != null, "W6 he is there")
+		for j in 40:
+			for i in 37: h._process(1.0 / 60.0)
+			h.show_off(); var w := 0
+			while h.asked and w < 300: h._process(1.0 / 60.0); w += 1
+			most = maxi(most, w)
+		ok(most <= 24, "W6 %s: he answers a tap at once" % ["basketball", "football"][foot], "%d ticks" % most); h.queue_free()
 	for shape: Array in [[Vector2i(1558, 720), 54.0], [Vector2i(1280, 960), -1.0]]:
 		root.size = shape[0]; Kit.side = shape[1]
 		for sport: String in ["basketball", "football"]:
