@@ -76,8 +76,8 @@ func _go() -> void:
 ## [presses, past him or well clear of him with the ball, how often he fell for it]
 func take_on(stick: bool) -> Array:
 	var n := 0; var good := 0; var fool := 0; var gl := FbPitch.goal(0)
-	for g in 3:
-		var all := FbRoster.all(); var m := FbSim.new(); m.setup([all[g], all[g + 1], all[g + 2]], [all[g + 3], all[(g + 4) % 6], all[(g + 5) % 6]], 900 + g, {"first": 0, "human": 0, "ease": 0.7, "time": 400.0, "target": 0})
+	for g in 4:
+		var all := FbRoster.all(); var m := FbSim.new(); m.setup([all[g], all[g + 1], all[g + 2]], [all[(g + 3) % 6], all[(g + 4) % 6], all[(g + 5) % 6]], 900 + g, {"first": 0, "human": 0, "ease": 0.7, "time": 400.0, "target": 0})
 		var its := []; for i in 6: its.append(FbIntent.new())
 		var ai := FbAI.new(); ai.setup(m, [2, 1], g); var t := {}; var wait := 0
 		for j in 60 * 70:

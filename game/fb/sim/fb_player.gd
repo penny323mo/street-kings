@@ -98,6 +98,7 @@ var burst := 0                               # ticks in which he gets away after
 var burst_to := Vector2.ZERO
 var burst_on := -1                           # the man he goes by, and on which side
 var burst_side := 1
+var burst_push := 1.9                        # how much harder his legs push meanwhile
 var slow := 0                                # ticks of heavy legs
 var boost := 0                               # ticks of extra push (out of a skill move)
 var want := Vector2.ZERO                     # the run his legs work for in this tick
@@ -115,6 +116,7 @@ func top(with_ball := false) -> float:
 	var v := vmax * (1.0 - 0.08 * tired())
 	if with_ball: v *= lerpf(0.86, 0.95, r.dribbling) if zip <= 0 else 1.0
 	if not it.sprint: v *= 0.70
+	if burst > 0 and burst_push > 2.0: v *= 1.06          # the skill, not every move
 	if it.shield: v *= 0.55 if with_ball else 0.80
 	if slow > 0: v *= 0.45
 	return v * FbUlt.pace(self)
@@ -126,7 +128,7 @@ func legs(v: Vector2, dv: Vector2, braking: bool) -> float:
 	if not braking:
 		var on := dv.normalized(); var along := maxf(v.dot(on), 0.0); var other := clampf((v - on * along).length() / 2.0, 0.0, 1.0)
 		a = acc * lerpf(lerpf(PUSH_0, 1.0, other), PUSH_1, clampf(along / vmax, 0.0, 1.0))
-	return a * (1.0 - 0.15 * tired()) * (0.4 if slow > 0 and fooled <= 0 else 1.0) * (1.9 if burst > 0 else (1.35 if boost > 0 else 1.0))
+	return a * (1.0 - 0.15 * tired()) * (0.4 if slow > 0 and fooled <= 0 else 1.0) * (burst_push if burst > 0 else (1.35 if boost > 0 else 1.0))
 func push(v: Vector2, to: Vector2) -> Vector2:
 	var dv := to - v; var l := dv.length()
 	if l < 0.0001: return Vector2.ZERO

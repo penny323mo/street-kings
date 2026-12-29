@@ -127,7 +127,7 @@ func _one(a: String) -> void:
 		"givego", "burst": better = Z.run > X.run + 0.15
 		"nutmeg": better = Z.through > X.through + MANY * 0.1 and Z.through < MANY
 		"chain": better = Z.moves > X.moves and Z.fooled > X.fooled and Z.fooled < 2 * MANY
-		"spin": better = Z.lost < X.lost - MANY * 0.1
+		"spin": better = Z.lost < X.lost - MANY * 0.1 or maxi(X.lost, Z.lost) <= MANY * 0.1 and Z.fooled > X.fooled + MANY * 0.1          # since CR-229 an ordinary move of a person hardly loses the ball either: what the spin adds is that he falls for it
 		"hook", "recover": better = Z.got > X.got + MANY * 0.1 and Z.got < MANY
 		"sweep": better = Z.got > X.got and Z.up < X.up - 8.0
 		"shutter": better = Z.blocked > X.blocked + MANY * 0.1 and Z.blocked < MANY

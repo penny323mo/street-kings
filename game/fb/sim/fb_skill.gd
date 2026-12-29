@@ -88,7 +88,7 @@ static func start(m: FbSim, p: FbPlayer, k: int, s: int) -> bool:
 	var o := marker(m, p, u); var by := s; var a := u.angle_to(p.it.move) * s if p.it.move.length() > 0.3 else float(M.exit)
 	var out := u.rotated(s * clampf(a, float(M.exit) - 0.45, float(M.exit) + 0.55))
 	var q := FbEase.man(m, p); if q != null: o = q; var w: Array = FbEase.out(p, q, u, s); out = w[0]; by = w[1]          # a person's move goes round the man (CR-229)
-	p.start(A.SKILL, t + 5, {"skill": k, "side": s, "hit": f.t, "foot": f.foot, "at": f.at, "touches": plan.map(func(c: Dictionary) -> Array: return [c.t, c.foot, c.at]), "plan": plan, "n": 0, "tell": maxi(f.t + int(M.tell), 3), "open": M.open, "on": o.id if o != null else -1, "u": u, "exit": out, "pace": M.pace, "path": m.path_no, "by": by, "spin": TAU * s if k == K.ROULETTE else 0.0, "kind": k, "power": 0.0})
+	p.start(A.SKILL, t + 5, {"skill": k, "side": s, "hit": f.t, "foot": f.foot, "at": f.at, "touches": plan.map(func(c: Dictionary) -> Array: return [c.t, c.foot, c.at]), "plan": plan, "n": 0, "tell": maxi(f.t + int(M.tell), 3), "open": M.open, "on": o.id if o != null else -1, "u": u, "exit": out, "pace": M.pace, "path": m.path_no, "by": by, "him": q.id if q != null else -1, "spin": TAU * s if k == K.ROULETTE else 0.0, "kind": k, "power": 0.0})
 	FbEase.freeze(m, p, o, k); p.spot = {"p": f.p, "u": f.u, "tick": m.tick + f.t}; p.skilled = m.tick; p.trick = k; p.stamina = maxf(p.stamina - float(M.cost), 0.0)
 	m.emit("SKILL", p.id, {"skill": k, "side": s, "on": p.info.on}); return true
 

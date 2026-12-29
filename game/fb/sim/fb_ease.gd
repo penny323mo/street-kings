@@ -56,18 +56,19 @@ const BURST := 46                            # ticks after the last touch in whi
 ## How much more likely a man is to fall for it.
 ## The odds a person's move has at least against the man it is meant for. Against who has seen that same move it is less each time, down to a limit: another move is the answer (CR-229).
 static func least(m: FbSim, p: FbPlayer, o: FbPlayer, k: int) -> float:
-	if not me(m, p) or p.info.get("on", -1) != o.id or FbUlt.on(o, "shadow"): return 0.0
+	if not me(m, p) or p.info.get("him", -1) != o.id or FbUlt.on(o, "shadow"): return 0.0
 	return 0.78 + 0.20 * m.ease - 0.09 * minf(p.shown.get(o.id * 100 + k, 0), 2.0)
 const CATCH := 22                            # ticks he goes the wrong way; after that he stands until he has his legs again
 static func beaten(m: FbSim, p: FbPlayer, o: FbPlayer) -> void:
 	o.planted = 0
-	if me(m, p) and p.info.get("on", -1) == o.id:
+	if me(m, p) and p.info.get("him", -1) == o.id:
 		var d := (o.pos - p.pos).normalized(); o.fool = Vector2(d.y, -d.x) * float(p.info.get("by", p.info.side))
 		o.fooled = maxi(o.fooled, roundi(lerpf(44.0, 56.0, m.ease) * lerpf(1.08, 0.92, o.r.agility))); o.planted = o.fooled - CATCH
 ## The man a person wants to beat: who is in the way he points, or in the way to the goal. Where he happens to face does not matter, and he may be a step further off than an ordinary marker: the move runs at him.
 static func man(m: FbSim, p: FbPlayer) -> FbPlayer:
 	if not me(m, p): return null
-	return FbSkill.marker(m, p, p.it.move.normalized() if p.it.move.length() > 0.3 else (FbPitch.goal(p.team) - p.pos).normalized(), 3.4)
+	var to := p.it.move.normalized() if p.it.move.length() > 0.3 else (FbPitch.goal(p.team) - p.pos).normalized(); var o := FbSkill.marker(m, p, to, 3.4)
+	return o if o != null and absf(to.angle_to(o.pos - p.pos)) < 1.25 else null          # one who hangs on his side or his back is not in the way: shielding and the turn off him are for that
 const EARLY := 30                            # ticks a press waits for the man to be near enough
 static func early(m: FbSim, p: FbPlayer) -> bool:
 	if not me(m, p) or p.vel.length() < 2.5 or man(m, p) != null: return false
@@ -96,7 +97,7 @@ static func freeze(m: FbSim, p: FbPlayer, o: FbPlayer, k: int) -> void:
 	var seen: int = p.shown.get(o.id * 100 + k, 0); o.slow = maxi(o.slow, roundi((int(p.info.tell) + 14) * maxf(1.0 - 0.3 * seen, 0.1)))
 static func moved(m: FbSim, p: FbPlayer) -> void:
 	if not me(m, p): return
-	p.burst = BURST; p.burst_to = p.info.exit; p.burst_on = p.info.on; p.burst_side = p.info.get("by", p.info.side); p.boost = maxi(p.boost, BURST); p.zip = maxi(p.zip, BURST)
+	var art := FbArts.doing(p, "burst"); p.burst = BURST + 20 if art else BURST; p.burst_push = 2.7 if art else 1.9; p.burst_to = p.info.exit; p.burst_on = p.info.on; p.burst_side = p.info.get("by", p.info.side); p.boost = maxi(p.boost, BURST); p.zip = maxi(p.zip, BURST)
 ## He gets away close by the man on the side the move opened, and as soon as he is level with him it is the way to the goal. A stick that points elsewhere leads.
 static func _past(m: FbSim, p: FbPlayer) -> void:
 	p.burst -= 1; var goal := (FbPitch.goal(p.team) - p.pos).normalized(); var to: Vector2 = p.burst_to
