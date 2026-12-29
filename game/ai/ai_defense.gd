@@ -108,7 +108,7 @@ static func _on_ball(ai: AIDirector, m: MatchSim, q: AIDirector.Mind, p: PlayerS
 	var u := guess / maxf(d, 0.1)
 	var gap := clampf(0.95 + (d - 6.0) * 0.18, 0.80, 2.4) if d > 5.0 else clampf(0.85 - (5.0 - d) * 0.04, 0.68, 0.9)
 	gap += 0.35 * clampf((h.data.speed - p.data.speed) / 40.0, -0.3, 1.0) - 0.25 * clampf((h.data.three - 65) / 30.0, -0.5, 1.0) * (1.0 if d > 5.5 else 0.0)
-	gap += ai.shade(m, h.id, p.team, q.level) - 0.15 * Hype.lean(m)
+	gap += ai.shade(m, h.id, p.team, q.level) - 0.15 * Hype.lean(m) - 0.25 * float(p.data.ai.get("close", 0.0))          # close: a team known for staying near (CR-207)
 	if not m.cleared: gap = 1.0
 	if h.act in [Act.SHOT] and act == Act.SHOT: gap = 0.72
 	var spot := guess - u * maxf(gap, 0.7)

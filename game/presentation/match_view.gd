@@ -355,7 +355,7 @@ func _camera(bp: Vector3, dt: float) -> void:
 			if not racks:
 				var mates: Array[Vector3] = []
 				for i in chars.size(): if not sim.free and i != run.human and sim.players[i].team == sim.offense: mates.append(chars[i].position)          # whom the ball can go to: my own side in attack, theirs when I defend (CR-208)
-				var f := frame(want.x, me, seen, mates, bp, asp, thumb, CAM_ROOM if sim.offense == sim.players[run.human].team else CAM_ROOM + 1.0); lk = Vector3(f.x + (lk.x - want.x) * 0.5, CAM_EYE - sin(f.z) * 10.0, f.y - cos(f.z) * 10.0); want = Vector3(f.x, CAM_EYE, f.y)
+				var f := frame(want.x, me, seen, mates, bp, asp, thumb, CAM_ROOM if sim.offense == sim.players[run.human].team else CAM_ROOM + 1.0 + 1.2 * clampf((1.75 - asp) / 0.4, 0.0, 1.0)); lk = Vector3(f.x + (lk.x - want.x) * 0.5, CAM_EYE - sin(f.z) * 10.0, f.y - cos(f.z) * 10.0); want = Vector3(f.x, CAM_EYE, f.y)
 			else:                                          # a shooting contest: he and his five balls, as before
 				for q in seen: want.z = maxf(want.z, q.z + absf(q.x - want.x) / (tan(deg_to_rad(FOV * 0.5)) * asp * 0.74))
 				var more := feet_back(maxf(me.z, maxf(seen[1].z, seen[-1].z)) + 0.75, want, lk); lk.z += more * 0.55; want.z += more

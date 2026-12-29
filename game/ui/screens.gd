@@ -29,6 +29,7 @@ func go(n: String, c: Variant = null) -> void:
 	if n != current and toast_l.t > 0.1 and toast_l.len <= 3.2: toast_l.t = toast_l.len          # said about the page before
 	var seen := char_view.yaw if n == current and is_instance_valid(char_view) and not char_view is HeroView else NAN          # the same page again, after a choice: he still shows the side one was looking at
 	current = n; ctx = c; first = null; char_view = null; visible = true; queue_redraw()
+	if OS.has_feature("web"): JavaScriptBridge.eval("document.documentElement.dataset.page = %s" % JSON.stringify(n))          # which page is open: a whole match can be played by touch and checked from outside (UI-003)
 	if n == "none": return
 	size = get_viewport_rect().size; box = Control.new(); box.mouse_filter = MOUSE_FILTER_IGNORE; add_child(box); box.size = size
 	call("_s_" + n); _spread()

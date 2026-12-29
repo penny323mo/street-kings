@@ -795,7 +795,10 @@ func _arms(m: MatchSim, p: PlayerSim, pos: Vector3, face: float, ball: Vector3, 
 		elif p.act == Act.STEAL: w = 0.8; c = pos + fw * 0.34 + rt * 0.50 * sg + Vector3.UP * p.data.height * (0.60 if sg != poke else 0.48); n = (fw - rt * sg * 0.2).normalized(); f = (rt * sg * 0.7 + Vector3.UP * 0.7).normalized(); fast = 10.0          # the other one keeps guarding, and so does this one afterwards
 		elif claim > 0.1 and ball.y - pos.y > 0.9:            # both hands go up to a rebound
 			w = claim; c = _front(Vector3(ball.x, minf(ball.y, pos.y + p.reach + 0.05), ball.z), pos, face); n = (-rt * sg + fw * 0.25).normalized(); f = Vector3.UP; fast = 22.0
-		elif p.hands_up: free = true; w = 1.0; f = (Vector3.UP + fw * 0.38 + rt * 0.12 * sg).normalized(); c = _above(a, f, hs); n = fw; fast = 14.0
+		elif p.hands_up:
+			free = true; w = 1.0; f = (Vector3.UP + fw * 0.38 + rt * 0.12 * sg).normalized(); c = _above(a, f, hs); n = fw; fast = 14.0
+			var hand: Vector3 = (gp[a + 2] if ik_w[k] < 0.05 else ik_t[k] + pos) - gp[a]
+			if hand.y < 0.12 * hs and hand.dot(fw) < 0.22 * hs: c = gp[a] + (fw * 0.44 + rt * 0.10 * sg - Vector3.UP * 0.02) * hs; fast = 22.0          # on the run the arm has just swung back: it comes forward first and goes up from there, not up behind his shoulder
 		elif p.screening: w = 0.9; c = pos + fw * maxf(0.27, maxf((gp[2] - pos).dot(fw), (gp[a] - pos).dot(fw)) + 0.22 * hs) + rt * 0.05 * sg + Vector3.UP * minf(p.data.height * 0.58, gp[a].y - pos.y - 0.12 * hs); n = -fw; f = -rt * sg
 		elif p.stance: w = 0.65; c = pos + fw * 0.34 + rt * 0.52 * sg + Vector3.UP * p.data.height * (0.62 if k == 0 else 0.50); n = (fw - rt * sg * 0.2).normalized(); f = (rt * sg * 0.7 + Vector3.UP * 0.7).normalized(); fast = 10.0
 		elif m.passing.get("to", -1) == p.id and m.bstate == MatchSim.B.PASS:
@@ -953,19 +956,22 @@ func late(pos: Vector3, air: bool, dt: float, calm: bool, turn_: bool, work: Cal
 ## Brings him back to the present, in four pictures or as many as his legs need: then he has more than a picture's way to go in a picture, and no foot may pass the body quicker than a foot can (CR-048).
 var feet_to := [Vector3.ZERO, Vector3.ZERO]
 var foot_rel := [Vector3.INF, Vector3.INF]   # both ankles as they were drawn, seen from the body
+var arm_rel := []                            # elbows and wrists likewise
+const ARMS := [7, 8, 11, 12]; const ARM_STEP := 0.28          # m in a picture: an arm that has waited does not fly to its new place either (CR-230)
 func _catch_up(dt: float, gap: float) -> float:
 	var to := maxf(behind - 0.25, 0.0); if newer.is_empty() or foot_rel[0] == Vector3.INF: return to
 	var may := (FLICK + 1.6 * (worked_at - (newer[0] as Vector3)).length() / maxf(gap, 1e-5)) * dt
 	for n in 3:
 		var w := 1.0 - to * dt / maxf(gap, 1e-5); var most := 0.0
 		for k in 2: most = maxf(most, ((newer[4][k] as Vector3) - (newer[0] as Vector3)).lerp(gp[15 if k == 0 else 18] - worked_at, w).distance_to(foot_rel[k]))
-		if most <= may: return to
+		var arm := 0.0; if arm_rel.size() == 4: for k in 4: arm = maxf(arm, (newer[6][k] as Vector3).lerp(gp[ARMS[k]] - worked_at, w).distance_to(arm_rel[k]))
+		if most <= may and arm <= ARM_STEP: return to
 		to = lerpf(to, behind, 0.5)
 	return behind
 func _seen() -> Array:
 	var q: Array[Quaternion] = []; var sk := model.skel; for b in BONES: q.append(sk.get_bone_pose_rotation(b))
 	var low := [false, false]; for k in 2: var f := 15 if k == 0 else 18; low[k] = gp[f].y + (g[f] * Vector3(0, -model.ankle, Gait.BALL)).y - worked_at.y < 0.010 and not aloft
-	return [model.position, model.rotation.y, sk.get_bone_pose_position(0), q, [gp[15], gp[18]], low]
+	return [model.position, model.rotation.y, sk.get_bone_pose_position(0), q, [gp[15], gp[18]], low, ARMS.map(func(b: int) -> Vector3: return gp[b] - worked_at)]
 ## Between a picture in which a foot stands and one in which it is on its way it has not gone half of that way: a foot leaves the floor slowly and is slow again when it comes down. Half-way it would be drawn sliding over the floor.
 const EASE := 1.45                           # 1: half of the way at half-time, and he slides; 2: he is so late that the other half is quicker than a leg
 func _foot_between(k: int, a: Array, b: Array, w: float) -> void:
@@ -995,6 +1001,7 @@ func _put(a: Array, b: Array = [], w := 0.0, at := Vector3.INF) -> void:
 			var q: Array[Quaternion] = []; for i in BONES: q.append(sk.get_bone_pose_rotation(i))
 			drawn_for = [model.rotation.y, q, sk.get_bone_pose_position(0)]
 	if still_feet: for k in 2: foot_rel[k] = (a[4][k] as Vector3) - (a[0] as Vector3) if b.is_empty() else feet_to[k] - model.position
+	if still_feet: arm_rel = a[6] if b.is_empty() else range(4).map(func(k: int) -> Vector3: return (a[6][k] as Vector3).lerp(b[6][k], w))
 	late_by = model.position - worked_at
 ## A joint where it is drawn.
 func seen(b: int) -> Vector3: return gp[b] + late_by
