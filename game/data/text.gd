@@ -40,6 +40,7 @@ const TABLE := {
 	"menu.road_sub": ["十二關　已過 {0} 關", "12 stages, {0} cleared"],
 	"menu.hold": ["守擂", "Hold the Court"],
 	"menu.hold_sub": ["最高連勝 {0} 場", "Win streak, best {0}"],
+	"menu.duel": ["一對一", "One on one"], "menu.duel_sub": ["單挑一個對手", "Take on one rival"], "duel.rule": ["先到 {0} 分，或者 {1} 分鐘。自己入球後，球權交給對手。", "First to {0}, or {1} minutes. After a basket the other one has the ball."],
 	"menu.shoot": ["鬥射", "Shootout"],
 	"menu.shoot_sub": ["最高 {0} 分", "Best {0}"],
 	"menu.quick": ["快速比賽", "Quick Match"],

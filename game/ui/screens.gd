@@ -1,6 +1,7 @@
 class_name Screens
 extends Control
 ## Every menu outside play. go(name) rebuilds the screen; the match demo keeps running behind.
+var way_out: SlantButton                    # "back" of this page
 var main: Main
 var current := "none"
 var ctx: Variant = null
@@ -85,7 +86,7 @@ func lab(t: String, at: Vector2, sz := 22, col := Kit.MIST, f: Font = null, w :=
 ## A line, or several, centred on the screen.
 func mid(t: String, y: float, w: float, sz := 22, col := Kit.MIST, f: Font = null, x := size.x / 2) -> void: lab(t, Vector2(x - w / 2, y), sz, col, f, w).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 func head(t: String) -> void:
-	var a := area(); lab(t, a.position + Vector2(20, 2), 40, Kit.MIST, Kit.bold); var b := btn(Tx.s("back"), Vector2(a.end.x - 130, a.position.y + 4), back, Vector2(130, 48)); b.fsize = 20; first = null
+	var a := area(); lab(t, a.position + Vector2(20, 2), 40, Kit.MIST, Kit.bold); var b := btn(Tx.s("back"), Vector2(a.end.x - 130, a.position.y + 4), back, Vector2(130, 48)); b.fsize = 20; first = null; way_out = b
 
 func _draw() -> void:
 	if current == "none": return
@@ -101,6 +102,8 @@ func _draw() -> void:
 		_: draw_rect(full, Color(Kit.INK, 0.80 if current in ["menu", "pause", "results", "fb_results"] else 0.89))          # signs of the court behind it stood between the words
 
 func _input(e: InputEvent) -> void:
+	if current != "none" and is_instance_valid(way_out) and way_out.is_inside_tree() and get_viewport().gui_get_focus_owner() == null and ["ui_left", "ui_right", "ui_up", "ui_down"].any(func(d: String) -> bool: return e.is_action_pressed(d)):          # nothing is chosen on this page yet: the way out is (CR-232)
+		way_out.grab_focus(); get_viewport().set_input_as_handled(); return
 	if current == "title" and title_t > 0.4 and (e is InputEventKey and e.pressed or e is InputEventMouseButton and e.pressed or e is InputEventScreenTouch and e.pressed or e is InputEventJoypadButton and e.pressed):
 		get_viewport().set_input_as_handled(); main.sound.play("ui_ok"); go("menu")
 

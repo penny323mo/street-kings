@@ -59,7 +59,8 @@ func _modes() -> Array:                    # {picture, name, what it is, how far
 	var done := 0
 	for i in Career.STAGES.size(): done += int(int(SaveGame.data.career.get(str(i), 0)) > 0)
 	return [["road", Tx.s("menu.road"), Tx.s("menu.road_sub", [done]), "%d/%d" % [done, Career.STAGES.size()], go.bind("career")], ["map", Tx.s("menu.world"), Tx.s("menu.world_sub"), "", go.bind("world")], ["crown", Tx.s("menu.hold"), Tx.s("menu.hold_sub", [SaveGame.data.htc.best]), "", go.bind("htc")],
-		["clock", Tx.s("menu.clutch"), Tx.s("lobby.clutch"), "%d/%d" % [Clutch.total(), Clutch.SITS.size() * 3], go.bind("clutch")], ["rings", Tx.s("menu.shoot"), Tx.s("menu.shoot_sub", [SaveGame.data.shoot.best]), "", go.bind("shoot")]]
+		["clock", Tx.s("menu.clutch"), Tx.s("lobby.clutch"), "%d/%d" % [Clutch.total(), Clutch.SITS.size() * 3], go.bind("clutch")], ["rings", Tx.s("menu.shoot"), Tx.s("menu.shoot_sub", [SaveGame.data.shoot.best]), "", go.bind("shoot")],
+		["versus", Tx.s("menu.duel"), Tx.s("menu.duel_sub"), "%d/%d" % [SaveGame.data.duel.size(), Roster.LIST.size()], go.bind("duel")]]
 func _small() -> Array: return [["man", Tx.s("menu.chars"), go.bind("chars")], ["medal", Tx.s("menu.challenges"), go.bind("challenges")], ["hoop", Tx.s("menu.practice"), practice], ["book", Tx.s("menu.tutorial"), tutorial], ["bars", Tx.s("menu.records"), go.bind("records")], ["gear", Tx.s("menu.settings"), go.bind("settings")]]
 ## [button, what is set, its page, how a match starts, what the big button says below]
 func _setup() -> Array: var L: Dictionary = SaveGame.data.last; return [Tx.s("menu.quick"), Tx.s("versus", [L.mode]) + Tx.s("gap") + Tx.s("court." + (L.court if Career.court_open(L.court) else "macau")) + Tx.s("gap") + Tx.s("level." + str(SaveGame.data.settings.level)), go.bind("setup"), quick, Tx.s("lobby.now")]
@@ -85,3 +86,32 @@ func _draw() -> void:
 	Ink.plate(self, PackedVector2Array([Vector2(centre - 150 + d, 0), Vector2(centre + 190 + d, 0), Vector2(centre + 150 - d, h), Vector2(centre - 190 - d, h)]), Color(c, 0.92))          # the band behind the character, in the colour of the sport
 	for i in 3: var x := centre - 250.0 - i * 26.0; var w := 14.0 - i * 4.0; Ink.plate(self, PackedVector2Array([Vector2(x + 60 + d, 0), Vector2(x + 60 + w + d, 0), Vector2(x + w + 20 - d, h), Vector2(x + 20 - d, h)]), Color(c, 0.75 - i * 0.2))
 	Kit.text(self, str(Roster.by_id(SaveGame.data.last.me).num), Vector2(centre + 18, h * 0.36), 470 if size.x > 1400.0 else 380, Color(1, 1, 1, 0.16), Kit.num)
+
+# ---------------------------------------------------------------- one against one, the same page in both sports (CR-168, CR-233)
+var rival := "rocco"
+func _duel_pick(id: String, them: bool) -> void:
+	main.sound.play("ui_ok", 0.6)
+	if them: rival = id
+	else: SaveGame.data.last.me = id
+	go(current)
+func _s_duel() -> void: _duel_page(false, Tx.s("menu.duel"), SaveGame.data.duel, Tx.s("duel.rule", [RuleSet.DUEL.target, int(RuleSet.DUEL.time) / 60]), func() -> void:
+	var L: Dictionary = SaveGame.data.last; main.start_match({"kind": "duel", "home": [L.me], "away": [rival], "level": int(SaveGame.data.settings.level), "rules": RuleSet.make("street", RuleSet.DUEL), "court": L.court if Career.court_open(L.court) else "macau"}))
+## Two men face to face, and between them who it may be and what each of them is good at. done: whom one has beaten, and at which level (1 to 5).
+func _duel_page(foot: bool, title: String, done: Dictionary, rule: String, start: Callable) -> void:
+	var L: Dictionary = SaveGame.data.last; var a := area(); head(title); var twin: String = L.me if L.me != MyPlayer.ID else MyPlayer.look()
+	if rival == twin: rival = Roster.LIST.filter(func(c: Dictionary) -> bool: return c.id != twin)[0].id
+	var side := clampf(a.size.x * 0.235, 250.0, 340.0); var tall := minf(side * 1.7, a.size.y - 150.0); var feet := a.end.y - 84.0
+	for who_: Array in [[L.me, false, a.position.x], [rival, true, a.end.x - side]]:
+		var v := CharView.new(Vector2(side, tall)); v.football = foot; v.them = who_[1]; v.yaw = -0.45 if who_[1] else 0.45; add(v, Vector2(who_[2], feet - tall)); v.size = Vector2(side, tall); v.show_char(who_[0])
+		if not who_[1]: char_view = v
+	var x := a.position.x + side + 10.0; var w := a.size.x - side * 2.0 - 20.0; var y := a.position.y + 66.0; var gap := 8.0; y += maxf(0.0, (a.end.y - 100.0 - y - 316.0 - DuelSheet.high()) * 0.5)          # in the middle of a high screen
+	var foes := Roster.LIST.filter(func(c: Dictionary) -> bool: return c.id != twin).map(func(c: Dictionary) -> String: return c.id)
+	for row: Array in [[people().map(func(c: Dictionary) -> String: return c.id), false, "duel.me"], [foes, true, "duel.foe"]]:
+		lab(FbText.s(row[2]), Vector2(x, y), 20, Kit.GOLD, Kit.bold); y += 30.0; var ids: Array = row[0]; var cw := minf((w + gap) / ids.size(), 128.0); var x0 := x + (w + gap - cw * ids.size()) * 0.5
+		for i in ids.size():
+			var id: String = ids[i]; var b := FaceTile.new(); b.face = id; b.label = Roster.title(id); b.them = row[1]; b.on = id == (rival if row[1] else L.me); b.named = cw >= 84.0; b.star = row[1] and int(done.get(id, 0)) > 0; b.custom_minimum_size = Vector2(cw - gap, 88)
+			b.pressed.connect(_duel_pick.bind(id, b.them)); add(b, Vector2(x0 + i * cw, y)); b.size = Vector2(cw - gap, 88)
+		y += 96.0
+	var lv := int(done.get(rival, 0)); add(DuelSheet.of(foot, L.me, rival, FbText.s("duel.beaten", [Tx.s("level." + str(lv - 1))]) if lv > 0 else FbText.s("duel.new"), lv > 0, w), Vector2(x, y + 4.0)); y += DuelSheet.high() + 10.0
+	choose(Tx.s("level"), x, y, Tx.row("level.", range(LEVELS)), SaveGame.data.settings.level, func(v: int) -> void: SaveGame.data.settings.level = v, w); lab(rule, Vector2(a.position.x + 20.0, a.end.y - 50), 19, Kit.MIST, null, a.size.x - 360.0)
+	first = btn(FbText.s("setup.start"), Vector2(a.end.x - 300, a.end.y - 78), func() -> void: SaveGame.store(); start.call(), Vector2(300, 76), "", Kit.TEAL if foot else Kit.ORANGE); first.fsize = 32

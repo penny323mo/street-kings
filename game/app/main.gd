@@ -36,6 +36,7 @@ var hide_cb: JavaScriptObject               # must stay referenced, or the page 
 
 func _ready() -> void:
 	inst = self; process_mode = PROCESS_MODE_ALWAYS; WorldMap.walk = true
+	if not InputMap.action_get_events("ui_accept").any(func(e: InputEvent) -> bool: return e is InputEventJoypadButton): var a_ := InputEventJoypadButton.new(); a_.button_index = JOY_BUTTON_A; a_.device = -1; InputMap.action_add_event("ui_accept", a_)          # the engine binds no controller button to "choose" (CR-232)
 	SaveGame.load_all()
 	get_tree().auto_accept_quit = true; get_tree().quit_on_go_back = false
 	add_child(sound); add_child(input); add_child(layer)
@@ -167,6 +168,7 @@ static func team_names(c: Dictionary) -> Array:
 	match c.get("kind", ""):
 		"career": return [Tx.s("hud.us"), Tx.s("stage." + str(c.stage))]
 		"world": return [Tx.s("hud.us"), Places.area(c.place)]
+		"duel": return [Roster.title(c.home[0]), Roster.title(c.away[0])]
 		"htc": return [Tx.s("hold.champ"), Tx.s("hold.team", [c.run.streak + 1])]
 	return [Tx.s("hud.us"), Tx.s("hud.them")]
 
@@ -235,7 +237,7 @@ func _after(res: Dictionary) -> void:
 	if res.won and not last.is_empty(): play_highlights(run.rec, res, cfg.get("court", "macau"), [last[-1]])
 	else: screens.go("results", res)
 func _unhandled_input(e: InputEvent) -> void:
-	if e.is_action_pressed("ui_cancel") or e is InputEventJoypadButton and e.pressed and e.button_index == JOY_BUTTON_START:
+	if e.is_action_pressed("ui_cancel") or e is InputEventJoypadButton and e.pressed and (e.button_index == JOY_BUTTON_START or e.button_index == JOY_BUTTON_B and screens.current != "none"):          # B leads back from a page; in a match it is the skill button
 		if not demo and screens.current == "none": pause()
 		elif screens.current == "pause": resume()
 		else: screens.back()

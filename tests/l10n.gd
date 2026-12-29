@@ -250,7 +250,7 @@ func _screens() -> void:
 				SaveGame.data = SaveGame.DEFAULTS.duplicate(true); if full: rich()
 				SaveGame.data.settings.lang = lang; SaveGame.data.settings.text = 1.4; main.apply_settings(); main.screens.next_run = {}; main.screens.who = "me" if full else "lok"; main.screens.sel = 0; var at := " %s %s" % [shape[0], "full" if full else "new"]
 				main.screens.title_t = 1.0
-				for s: String in ["title", "menu", "career", "htc", "setup", "rules", "chars", "challenges", "records", "settings", "keys", "mine", "wear", "cheers", "wipe", "tutorial_done", "world", "shoot", "clutch"]: await open(s, null, s + at)
+				for s: String in ["title", "menu", "career", "htc", "duel", "setup", "rules", "chars", "challenges", "records", "settings", "keys", "mine", "wear", "cheers", "wipe", "tutorial_done", "world", "shoot", "clutch"]: await open(s, null, s + at)
 				for id: String in Arts.OF: main.screens.who = id; await open("arts", null, "arts " + id + at)
 				main.screens.who = "me" if full else "lok"
 				for x: Array in [[1, true], [4, false]]: await open("shoot_end", contest(x[0], x[1], full), "contest %s%s" % [x, at])

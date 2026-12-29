@@ -122,6 +122,12 @@ part weight "$G" --headless --path game -s ../tests/weight.gd
 part l10n "$G" --headless --path game -s ../tests/l10n.gd
 part wear "$G" --headless --path game -s ../tests/wear.gd
 part appdef "$G" --headless --path game -s ../tests/app_defects.gd
+part duel "$G" --headless --fixed-fps 60 --path game -s ../tests/duel.gd
+part padpages "$G" --headless --fixed-fps 60 --path game -s ../tests/pad_flow.gd -- part=pages
+part padbb "$G" --headless --fixed-fps 60 --path game -s ../tests/pad_flow.gd -- part=basketball
+part padfb "$G" --headless --fixed-fps 60 --path game -s ../tests/pad_flow.gd -- part=football
+part padstops "$G" --headless --fixed-fps 60 --path game -s ../tests/pad_flow.gd -- part=stops
+part holdcounters "$G" --headless --path game -s ../tests/hold_counters.gd
 part leak "$G" --headless --path game -s ../tests/leak.gd
 part quality "$G" --headless --path game -s ../tests/quality.gd
 part features "$G" --headless --path game -s ../tests/features.gd

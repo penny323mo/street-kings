@@ -11,6 +11,7 @@ const SETS := {
 	"court": {"time": 180.0, "target": 11, "shot_clock": false, "overtime": "golden", "practice": true, "free": true, "house": "", "shot_seconds": 12.0, "keep": false, "margin": 0, "clear": true, "fouls": 5, "contest": false},        # the free practice court: no whistle, the ball stays in play after a basket
 	"shootout": {"time": 180.0, "target": 11, "shot_clock": false, "overtime": "golden", "practice": true, "free": true, "house": "", "shot_seconds": 12.0, "keep": false, "margin": 0, "clear": true, "fouls": 5, "contest": true},    # the shooting contest: Shootout keeps its own time and points
 	"demo": {"time": 600.0, "target": 0, "shot_clock": true, "overtime": "golden", "practice": false, "free": false, "house": "", "shot_seconds": 12.0, "keep": false, "margin": 0, "clear": true, "fouls": 5, "contest": false}}         # the match behind the menus
+const DUEL := {"target": 11, "time": 180.0}          # one against one, on top of "street" (CR-233)
 const OVERTIME := ["golden", "four"]       # the kinds MatchSim can play: next basket wins, or the first four points
 const SHOT_SECONDS := 12.0                 # length of the shot clock in MatchSim
 const TIMES := [120, 180, 300]             # choices of the quick match

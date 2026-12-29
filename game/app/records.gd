@@ -14,6 +14,8 @@ static func finish(cfg: Dictionary, s: MatchSim, rec: Replay = null) -> Dictiona
 	if cfg.kind == "quick":                       # matches in a row on this level, for the advice on the result screen (CR-029 A7)
 		if t.row_level != cfg.level: t.row_level = cfg.level; t.row_won = 0; t.row_lost = 0
 		t.row_won = t.row_won + 1 if won else 0; t.row_lost = 0 if won else t.row_lost + 1
+	if cfg.kind == "duel" and won and int(cfg.level) + 1 > int(SaveGame.data.duel.get(cfg.away[0], 0)):          # whom one has beaten alone, and at which level (CR-233)
+		SaveGame.data.duel[cfg.away[0]] = int(cfg.level) + 1; r.lines.append([FbText.s("line.duel"), FbText.s("line.duel_d", [Roster.title(cfg.away[0]), Tx.s("level." + str(cfg.level))])])
 	if cfg.kind == "htc":
 		if won: cfg.run.streak += 1; SaveGame.data.htc.best = maxi(SaveGame.data.htc.best, cfg.run.streak)
 		else: cfg.run["over"] = true

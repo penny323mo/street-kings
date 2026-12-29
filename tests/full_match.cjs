@@ -20,7 +20,8 @@ const W = 844, H = 390; const TAPS = { basketball: [[0.86, 0.93]], football: [[0
   if (await page() !== 'menu') { say('page ' + await page()); } await shot('menu');
   for (const [x, y] of TAPS[SPORT]) { await p.touchscreen.tap(x * W, y * H); await p.waitForTimeout(2500); }
   await until(n => n === 'none', 30000, 'the match has begun'); await p.waitForTimeout(6000); await shot('begun');
-  let n = await play(Date.now() + MIN * 60000, 'play'); if (!n.includes('results')) throw new Error('no result page after ' + MIN + ' minutes, page is ' + n); say('settled: ' + n); await p.waitForTimeout(2500); await shot('results');
+  let n = await play(Date.now() + MIN * 60000, 'play'); if (n.includes('clip')) { say('the last basket once more'); n = await until(x => x.includes('results'), 60000, 'after it'); }          // a match won with its last basket shows it first (CR-029 B3): it has to end by itself
+  if (!n.includes('results')) throw new Error('no result page after ' + MIN + ' minutes, page is ' + n); say('settled: ' + n); await p.waitForTimeout(2500); await shot('results');
   const again = (process.env.AGAIN || '0.86,0.93').split(',').map(Number); await p.touchscreen.tap(again[0] * W, again[1] * H); await until(n => n === 'none', 20000, 'the rematch has begun'); await p.waitForTimeout(6000); await play(Date.now() + 8000, 'rematch'); await shot('rematch');
   await b.close(); say('errors ' + errs.length + ' ' + errs.slice(0, 3).join(' | ')); if (errs.length) process.exitCode = 1; else console.log('PASS full match ' + SPORT);
 })().catch(e => { console.log('FAIL', e.message.slice(0, 300)); process.exit(1); });

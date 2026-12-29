@@ -93,6 +93,7 @@ func _s_results() -> void:
 				var i := Goals.stage(); small.append(["road", Tx.s("menu.road"), func() -> void: main.to_menu(); go("career")])
 				if i >= 0: play = ["road", Tx.s("res.next"), func() -> void: main.to_menu(); go("stage", i), Tx.s("stage." + str(i))]
 		"htc": play = ["crown", Tx.s("res.card"), func() -> void: won = r; go("card", c.run)] if r.won else ["crown", Tx.s("res.hold"), func() -> void: main.to_menu(); go("htc")]
+		"duel": small.append(["versus", FbText.s("duel.back"), func() -> void: main.to_menu(); go("duel"), 150.0])
 		"clutch":
 			var id: String = c.clutch; var step: int = c.step; var up: bool = r.won and step < 2; play = ["clock", Tx.s("clutch.next") if up else Tx.s("clutch.again"), _clutch.bind(id, step + int(up))]
 			small.append(["clock", Tx.s("clutch.others"), func() -> void: main.to_menu(); clu = id; go("clutch"), 150.0])
