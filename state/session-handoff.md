@@ -1,5 +1,14 @@
 # 工作交接
 
+## 2026-12-30 00:20 — 現在的情況
+- **目標：** V1.0（`docs/governance/AMENDMENT-006-V1-GOAL.md`），未完成。只計 GitHub Pages（KI-104）。
+- **上線：`1.1.0-alpha.83`**（程式 `5fe1ad22`）。內容：CR-237 搶籃板、封阻（Owner：「搶籃板太分離 無向球導向 好難搶」「封阻都係…」「放大返封阻能力」）；CR-236 整套測試的修正。
+- **測試（alpha.83 的程式）：** `hoop_ease`、`guard`、`rules`、`unit`、`gold`、`bb_tips`、`last_seconds`、`advice`、`anim_contact`、`arms`、`duel`、`lesson`：0 失敗。`fb_lesson`、`fb_reel`、`fb_words`、`bb_half`、`pelvis`、`hands_feet` 在 CR-237 之前的程式上 0 失敗。試裝觸控試玩五段 0 錯誤，籃球、一對一、足球、地圖看過。
+- **整套測試（G4）：** 在 alpha.82 的程式跑過，207 項有結果，5 項不通過，已在 CR-236 修正並重跑通過；最後一項 `sim3`（大型模擬）為讓出資源而中途停止，沒有結果。**未在 alpha.83 上跑。**
+- **之後：** 等 Owner 試搶板和封阻；V1.0 候選版跑一次整套測試；最終版在線上跑 `tests/full_match.cjs` 籃球和足球（G1、G2）。
+- **首次下載：** 19.5 MB，貼住上限，再加東西前要先減。
+- **未在 iPhone 上量度。**
+
 ## 2026-12-29 22:35 — 現在的情況
 - **目標：** V1.0（`docs/governance/AMENDMENT-006-V1-GOAL.md`），未完成。只計 GitHub Pages（KI-104）。
 - **上線：`1.1.0-alpha.82`**（程式 `9b7a0387`）。內容：CR-235（球撞籃框 KI-16 關閉、第一下運球、盆骨、跌低的手、「死守」）。
