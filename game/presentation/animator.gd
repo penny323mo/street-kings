@@ -222,8 +222,9 @@ func update(m: MatchSim, p: PlayerSim, pos: Vector3, face: float, ball: Vector3,
 	face_now = face; _fk(pos, face)
 	fdt = dt; stretch *= exp(-dt * (2.0 if has and p.air else 9.0))
 	for i in NB: gp[i] += stretch
-	_feet(p, pos, dt); _apart(p, dt); _legs(p, pos)
+	_feet(p, pos, dt); _apart(p, dt); _legs(p, pos); _calm_hips(pos, dt)
 	hip_seen = gp[0].y - pos.y; _arms(m, p, pos, face, ball, dt, has)
+	hips_at = gp[0] - pos; hips_pos = pos
 	for i in 2: holds[i] = has and ik_w[i] > 0.85 and (m.bstate != MatchSim.B.DRIBBLE or gp[8 if i == 0 else 12].distance_to(ball) < 0.34)
 	for i in 2: joints.easy[i] = 0.0 if holds[i] else roll_w[i]
 	joints.turn_most = 1.22 if p.act == Act.STEAL else Joints.TURN
@@ -432,6 +433,16 @@ var under := Vector3.ZERO                    # how far the feet are brought unde
 func _mass() -> Vector2:
 	var com := gp[0] * 0.20 + gp[1] * 0.14 + gp[2] * 0.23 + gp[4] * 0.09 + (gp[6] + gp[10]) * 0.03 + (gp[8] + gp[12]) * 0.02 + (gp[13] + gp[16]) * 0.06 + (gp[14] + gp[17]) * 0.04 + (gp[15] + gp[18]) * 0.02
 	return Vector2(com.x, com.z) - Vector2(sin(face_now), cos(face_now)) * 0.05
+## Whatever moves the hips (a new action, the lean, the floor, another body), they do not leave the place they have over his feet by more than 4.8 cm from one tick to the next, and the reach for the ball may add a little: a body has weight (REQ-ANIM-005, 5 cm). The soles stay where they are.
+const HIPS := 0.048
+var hips_at := Vector3.INF                   # where they were, seen from the body
+var hips_pos := Vector3.ZERO
+func _calm_hips(pos: Vector3, dt: float) -> void:
+	var at := gp[0] - pos; var most := HIPS * maxf(dt * 60.0, 0.01); var d := at - hips_at
+	if hips_at != Vector3.INF and pos.distance_to(hips_pos) < 0.6 and d.length() > most and d.length() < 0.5:
+		var back := d.limit_length(most) - d; var sole := [gp[15], gp[18]]
+		for i in NB: gp[i] += back
+		for k in 2: _ik(L_LEG if k == 0 else R_LEG, sole[k], 1.0, Vector3.DOWN)
 var hip_seen := 0.9                          # height of the hips over the floor in the last frame
 var gather := 0.0                           # how high his hips were when he picked the ball up for a lay-up
 func _stop(v: float) -> float: return v * v / (2.0 * maxf(acc.length(), 2.0))          # how far he still goes when he brakes like this
@@ -847,7 +858,9 @@ func _arms(m: MatchSim, p: PlayerSim, pos: Vector3, face: float, ball: Vector3, 
 			if p.air and w >= 1.0 and (has or p.info.has("hang")):
 				var gap := goal - gp[a]; var over := gap.length() - len_ * 0.99
 				if over > 0.0 and stretch.length() < 0.6:
-					var sh_ := gap.normalized() * minf(over, dt * (2.8 if p.act == Act.LAYUP else 1.2)); stretch += sh_          # leans into it; never lifted to the ball in one frame (CR-025)
+					var sh_ := gap.normalized() * minf(over, dt * (2.8 if p.act == Act.LAYUP else 1.2)); var gone_ := gp[0] - pos - hips_at
+					if hips_at != Vector3.INF and gone_.length() < 0.5: sh_ = (gone_ + sh_).limit_length(maxf(0.048 * dt * 60.0, gone_.length())) - gone_
+					stretch += sh_          # leans into it; never lifted to the ball in one frame (CR-025)
 					for i in NB: gp[i] += sh_
 			var wrist := g[a + 1].inverse() * g[a + 2]; _ik(a, goal, ik_w[k], Vector3.UP); roll_w[k] = move_toward(roll_w[k], 1.0 if free else 0.0, dt * 14.0)
 			if free: g[a + 2] = g[a + 1] * wrist             # on its way up the hand follows the forearm
@@ -858,6 +871,8 @@ func _arms(m: MatchSim, p: PlayerSim, pos: Vector3, face: float, ball: Vector3, 
 			var x := fd * -sg; var y := -nd
 			var hq := Basis(x, y, x.cross(y)).orthonormalized().get_rotation_quaternion()
 			g[a + 2] = g[a + 2].slerp(hq, ik_w[k])
+			if p.act == Act.FALL:                             # a palm that looks for the floor turns no further than the forearm can take it; the rest comes when the arm is down
+				var tq := g[a].inverse() * g[a + 2]; var tt := wrapf(2.0 * atan2(tq.x, tq.w), -PI, PI); g[a + 2] = g[a + 2] * Quaternion(Vector3.RIGHT, clampf(tt, -1.66, 1.66) - tt)
 			if roll_w[k] > 0.0:                               # a raised palm is turned by the whole arm: most of the twist belongs to the forearm and the shoulder, not to the wrist
 				var q := g[a + 1].inverse() * g[a + 2]; var tw: float = roll[k] + wrapf(2.0 * atan2(q.x, q.w) - (roll[k] as float), -PI, PI); roll[k] = tw; var fa := (gp[a + 2] - gp[a + 1]).normalized() * -sg; var ua := (gp[a + 1] - gp[a]).normalized() * -sg
 				g[a + 1] = Quaternion(fa, tw * 0.75 * roll_w[k]) * g[a + 1]; g[a] = Quaternion(ua, tw * 0.35 * roll_w[k]) * g[a]

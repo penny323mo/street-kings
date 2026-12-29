@@ -144,6 +144,8 @@ part waitcourt "$G" --headless --path game -s ../tests/wait_court.gd
 part combo "$G" --headless --path game -s ../tests/combo.gd
 part basics "$G" --headless --path game -s ../tests/basics.gd
 part anim "$G" --headless --path game -s ../tests/anim_contact.gd
+part snapshot "$G" --headless --path game -s ../tests/snapshot.gd
+part pelvis "$G" --headless --path game -s ../tests/pelvis.gd
 part anatomy python3 tests/anatomy.py
 part spectacle "$G" --headless --path game -s ../tests/spectacle.gd
 part gear python3 tests/gear.py

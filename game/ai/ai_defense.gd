@@ -96,7 +96,7 @@ static func _cost(p: PlayerSim, a: PlayerSim, h: PlayerSim) -> float:
 static func _closing(q: AIDirector.Mind, left: float) -> bool: return left > 0.4 * float(q.plan.get("co", 0.0))
 
 static func _on_ball(ai: AIDirector, m: MatchSim, q: AIDirector.Mind, p: PlayerSim, h: PlayerSim, it: Intent) -> void:
-	var lag := int(q.react * 0.4)
+	var lag := int(q.react * 0.4 * (1.0 - 0.4 * float(p.data.ai.get("close", 0.0))))          # who is known for staying near keeps his eyes on him
 	var hp := ai.seen_pos(h.id, lag); var hv := ai.seen_vel(h.id, lag)
 	# a lapse of concentration: once per possession the first hard drive may catch the defender flat-footed
 	if h.vel.dot(-h.pos.normalized()) > 2.4 and q.plan.get("lapse_poss", -1) != m.possession:
@@ -108,10 +108,10 @@ static func _on_ball(ai: AIDirector, m: MatchSim, q: AIDirector.Mind, p: PlayerS
 	var u := guess / maxf(d, 0.1)
 	var gap := clampf(0.95 + (d - 6.0) * 0.18, 0.80, 2.4) if d > 5.0 else clampf(0.85 - (5.0 - d) * 0.04, 0.68, 0.9)
 	gap += 0.35 * clampf((h.data.speed - p.data.speed) / 40.0, -0.3, 1.0) - 0.25 * clampf((h.data.three - 65) / 30.0, -0.5, 1.0) * (1.0 if d > 5.5 else 0.0)
-	gap += ai.shade(m, h.id, p.team, q.level) - 0.15 * Hype.lean(m) - 0.25 * float(p.data.ai.get("close", 0.0))          # close: a team known for staying near (CR-207)
+	gap += ai.shade(m, h.id, p.team, q.level) - 0.15 * Hype.lean(m) - 0.50 * float(p.data.ai.get("close", 0.0))          # close: a team known for staying near (CR-207)
 	if not m.cleared: gap = 1.0
 	if h.act in [Act.SHOT] and act == Act.SHOT: gap = 0.72
-	var spot := guess - u * maxf(gap, 0.7)
+	var spot := guess - u * maxf(gap, 0.7 - 0.1 * float(p.data.ai.get("close", 0.0)))
 	if m.dribble_used and m.bstate == B.HELD: spot = guess - u * 0.75
 	var far := p.pos.distance_to(spot)
 	var beaten := p.pos.length() > d - 0.15 and d < 6.0

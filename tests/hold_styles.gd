@@ -17,8 +17,9 @@ func _initialize() -> void:
 	for k: String in Career.STYLES:
 		if not only.is_empty() and not k in only: continue
 		if not LEAST.has(k): ok(Career.STYLES[k].ai.is_empty() and Career.STYLES[k].tactic == [0, 0], "B1 %s promises no way of playing" % k); continue
-		if plain.is_empty(): plain = counts("")
-		_shows(k, plain, counts(k))
+		var many := 48 if k in ["block", "lock"] else 16          # blocks are rare and a step nearer is small: sixteen matches said 1.18 where forty-eight say 1.45 (CR-235)
+		if not plain.has(many): plain[many] = counts("", many)
+		_shows(k, plain[many], counts(k, many))
 	print("hold_styles: %d checks, %d failed" % [n, bad]); quit(1 if bad else 0)
 
 func _asked() -> void:
@@ -30,9 +31,9 @@ func _asked() -> void:
 	for k: String in Career.STYLES: ok(Tx.s("scout." + k) != "scout." + k, "B1 there are words for it", k)
 	var before := str(Roster.by_id("chiu")); var x := Career.styled(Roster.by_id("chiu"), "hands"); ok(x.ai.gamble > Roster.by_id("chiu").ai.gamble and str(Roster.by_id("chiu")) == before, "B1 nobody else is changed"); ok(x.three == Roster.by_id("chiu").three, "B1 no rating is changed")
 
-func counts(kind: String) -> Dictionary:
+func counts(kind: String, many: int) -> Dictionary:
 	var c := {"fga": 0, "tpa": 0, "rim": 0, "steals": 0, "passes": 0, "poss": 0, "gap": 0.0, "guarded": 0, "blocks": 0, "against": 0}
-	for sd in 16:          # blocks are rare: nine against eight said nothing (CR-231)
+	for sd in many:
 		var run := MatchRunner.new(); var away: Array = AWAY.map(Roster.by_id); var opts := RuleSet.opts(RuleSet.make("hold"))
 		if kind != "": away = away.map(Career.styled.bind(kind)); opts.foe = Career.STYLES[kind].tactic
 		run.start(HOME.map(Roster.by_id), away, [2, 2, 2, 2, 2, 2], 300 + sd, opts); var m := run.sim; var was := {}; var had := -1; var t := 0

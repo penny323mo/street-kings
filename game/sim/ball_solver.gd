@@ -50,51 +50,87 @@ func _rub(n: Vector3, blow: float, mu: float) -> void:
 	vel += n * blow
 	if l > 1e-4: var dv := -slip * minf(GRIP, mu * blow / l); vel += dv; rot -= n.cross(dv) * 1.5 / Court.R
 
+## The flight is reckoned from the last touch, not from the last step, and the moment of the next touch is solved to the end, both with 64-bit numbers (KI-16): so it is the same
+## touch at the same place whatever the length of the step, and a ball that dances on the ring falls to the same side at 60 and at 480 steps a second.
+var p0 := Vector3.INF; var v0 := Vector3.ZERO; var since := 0.0          # where it left from, how fast, and how long ago
+var p_end := Vector3.INF; var v_end := Vector3.ZERO                       # as the last step left it: somebody else has moved it if it is not there
+func _anchor() -> void: p0 = pos; v0 = vel; since = 0.0
+## One part of the hoop at a time (0 ring, 1 board, 2 bracket), so that a ball that lies against two of them feels both. The distance is reckoned at t on the way from a, in 64 bits.
+static func _gap(k: int, a: Vector3, v: Vector3, t: float) -> float:
+	var x := float(a.x) + float(v.x) * t; var y := float(a.y) + float(v.y) * t - 0.5 * Court.G * t * t; var z := float(a.z) + float(v.z) * t
+	if k == 0: var r := sqrt(x * x + z * z) - Court.RIM_C; return sqrt(r * r + (y - Court.HOOP_Y) * (y - Court.HOOP_Y)) - Court.TUBE - Court.R
+	var c := BC if k == 1 else KC; var h := BH if k == 1 else KH
+	var bx := maxf(absf(x - float(c.x)) - float(h.x), 0.0); var by := maxf(absf(y - float(c.y)) - float(h.y), 0.0); var bz := maxf(absf(z - float(c.z)) - float(h.z), 0.0)
+	return sqrt(bx * bx + by * by + bz * bz) - Court.R
+static func _out(k: int, p: Vector3) -> Vector3:                         # away from that part
+	if k == 0: return n_rim(p)
+	var b := _box(p, BC if k == 1 else KC, BH if k == 1 else KH); return b.normalized() if b.length() > 1e-6 else (Vector3(0, 0, 1) if k == 1 else Vector3.UP)
+## Positions are kept in 32 bits, which is 0.0000002 m up there: a ball that rolls round inside the ring could begin a hair inside it, and then there is no moment at which it touches. So it always begins a little further out than that.
+const HAIR := 1e-6
+func _free() -> void:
+	for k in 3: var d := _gap(k, pos, Vector3.ZERO, 0.0); if d < HAIR * 0.5: pos += _out(k, pos) * (HAIR - d)
+static func _at(a: Vector3, v: Vector3, t: float) -> Vector3: return Vector3(float(a.x) + float(v.x) * t, float(a.y) + float(v.y) * t - 0.5 * Court.G * t * t, float(a.z) + float(v.z) * t)
+
 const NET_END := 2.62; const CORDS := 11.0
 func step(dt: float) -> void:
 	if netted:
 		if pos.y < NET_END or pos.y > Court.HOOP_Y + 0.1 or Vector2(pos.x, pos.z).length() > 0.3: netted = false
 		else: var f := exp(-CORDS * dt); vel = Vector3(vel.x * f, -0.4 + (vel.y + 0.4) * f, vel.z * f)          # a slam is braked, a soft one slips through
+	if pos != p_end or vel != v_end: _anchor(); sliding = 0; quick = 0
 	var left := dt
-	var it := 0
 	while left > 1e-7:
-		it += 1
+		if sliding > 0:
+			var h := minf(SLIP - since, left); gate.seg(pos, v0, 0.0, h); since += h; left -= h; pos = Vector3(float(p0.x) + float(v0.x) * since, float(p0.y) + float(v0.y) * since, float(p0.z) + float(v0.z) * since); vel = v0
+			if since > SLIP - 1e-10:
+				_free()
+				sliding -= 1; if sliding > 0: _slip()
+				else: _anchor()
+			continue
 		var sp := vel.length() + Court.G * left
 		if not pos.is_finite() or sp > 40.0: invalid = true; return
 		var near := pos.distance_squared_to(Vector3(0, 3.3, -0.2)) < (1.35 + sp * left) * (1.35 + sp * left)
 		var t := left
-		var kind := 0                        # 1 hoop, 2 floor
-		var fall := pos.y - Court.R
-		var disc := vel.y * vel.y + 2.0 * Court.G * maxf(fall, 0.0)
-		var tf := (vel.y + sqrt(disc)) / Court.G
+		var part := 0; var kind := 0                        # 1 hoop, 2 floor
+		var up := float(v0.y); var tf := (up + sqrt(maxf(up * up + 2.0 * Court.G * (float(p0.y) - Court.R), 0.0))) / Court.G - since
 		if tf < t: t = maxf(tf, 0.0); kind = 2
 		if near:
 			var s := 0.0; var done := false
 			for _k in 48:
-				var q := pos + vel * s; q.y -= 0.5 * Court.G * s * s
-				var d := dist(q)
-				if d < 2e-5:
-					var w := vel; w.y -= Court.G * s
-					var close: float = -w.dot(_contact(q)[0])
-					if close > 0.0:
-						t = minf(s + maxf(d, 0.0) / maxf(close, 0.05), t); kind = 1; done = true
-						break
-					d = 4e-5
+				var d := 1e9; var w := v0; w.y -= Court.G * (since + s)
+				for k in 3:
+					var g_ := _gap(k, p0, v0, since + s)
+					if g_ < 2e-5:
+						var close: float = -w.dot(_out(k, _at(p0, v0, since + s)))
+						if close > 0.0:
+							var u := s
+							for _n in 24:          # Newton: the way in is convex, so it comes to the touch from one side, or finds that there is none
+								g_ = _gap(k, p0, v0, since + u); if absf(g_) < 1e-14: break
+								w = v0; w.y -= Court.G * (since + u); close = -w.dot(_out(k, _at(p0, v0, since + u))); if close < 1e-6: break
+								u += g_ / close
+							if absf(g_) < 1e-9 and absf(u - s) < 0.01:          # otherwise it passes by a hair and does not touch
+								if (u - s) * sp < 3e-5:
+									if u < t: t = maxf(u, 0.0); kind = 1; part = k
+									done = true; break          # if it touches only after this step, the next one finds the same moment
+								d = minf(d, (u - s) * sp); w = v0; w.y -= Court.G * (since + s); continue          # free until then, but it may meet another part first
+							w = v0; w.y -= Court.G * (since + s)
+						g_ = 4e-5
+					d = minf(d, g_)
+				if done: break
 				s += maxf(d, 2e-5) / maxf(sp, 1e-6)
 				if s >= t: done = true; break
 			if not done: t = s; kind = 0        # grazing: go on from here, never skip the rest of the step
 		gate.seg(pos, vel, Court.G, t)
-		pos += vel * t; pos.y -= 0.5 * Court.G * t * t; vel.y -= Court.G * t; left -= t
+		since += t; pos = _at(p0, v0, since); vel = v0; vel.y = float(v0.y) - Court.G * since; left -= t
 		if kind == 1:
-			var c := _contact(pos); var n: Vector3 = c[0]
+			var n := _out(part, pos)
 			var vn := vel.dot(n)
 			if vn < 0.0:
-				_rub(n, -vn * (1.0 + (c[1] if vn < -0.25 else 0.0)), MU_RIM if c[2] else MU_BOARD)
+				_rub(n, -vn * (1.0 + ((Court.E_BOARD if part == 1 else Court.E_RIM) if vn < -0.25 else 0.0)), MU_BOARD if part == 1 else MU_RIM)
 				hit_speed = maxf(hit_speed, -vn)
-				if c[2]: hit_rim = true
+				if part != 1: hit_rim = true
 				else: hit_board = true
-			if it > 24:                      # sustained contact: slide on the surface for the rest of the step
-				_slide(left); left = 0.0
+			quick = quick + 1 if since < 2e-4 else 0
+			if quick >= 24: quick = 0; sliding = SLIDES; _anchor(); _slip(); continue          # it lies on the ring: it slides on it for a while
 		elif kind == 2:
 			pos.y = Court.R
 			hit_floor = true; hit_speed = maxf(hit_speed, -vel.y)
@@ -106,23 +142,20 @@ func step(dt: float) -> void:
 				pos += Vector3(vel.x, 0, vel.z) * left; left = 0.0
 			else:
 				_rub(Vector3.UP, -vel.y * (1.0 + Court.E_FLOOR), MU_FLOOR)
-		var dd := dist(pos) if near else 1.0
-		if dd < 0.0: pos -= (_contact(pos)[0] as Vector3) * dd
+		if kind == 1: _free()
+		if kind > 0: _anchor()
+	p_end = pos; v_end = vel
 
-func _slide(left: float) -> void:
-	while left > 1e-7:
-		var h := minf(left, 0.002 / maxf(vel.length(), 1e-3))
-		vel.y -= Court.G * h
-		if dist(pos) < 5e-5:
-			var n: Vector3 = _contact(pos)[0]
-			var vn := vel.dot(n)
-			if vn < 0.0: vel -= n * vn
-		var o := pos
-		pos += vel * h
-		var d := dist(pos)
-		if d < 0.0: pos -= (_contact(pos)[0] as Vector3) * d
-		gate.seg(o, (pos - o) / h, 0.0, h)
-		left -= h
+## A ball that lies on the ring slides on it, a piece of SLIP seconds at a time and SLIDES of them, whatever the length of a step.
+const SLIP := 1.0 / 1920.0; const SLIDES := 8
+var sliding := 0
+var quick := 0                             # touches in a row with next to no time between them
+func _slip() -> void:
+	vel.y -= Court.G * SLIP
+	for _twice in 2:
+		for k in 3:
+			if _gap(k, pos, Vector3.ZERO, 0.0) < 5e-5: var n := _out(k, pos); var vn := vel.dot(n); if vn < 0.0: vel -= n * vn
+	_anchor()
 
 ## Where and when the ball next comes down through height y (coarse, for AI and camera). Returns Vector4(x, y, z, t).
 func predict(y: float, tmax := 3.0) -> Vector4:

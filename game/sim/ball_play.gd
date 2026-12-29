@@ -94,7 +94,8 @@ static func hand_local(p: PlayerSim, hand: int) -> Vector2:          # right, fo
 static func start_dribble(m: MatchSim, p: PlayerSim) -> void:
 	m.bstate = B.DRIBBLE; m.dribble_used = true
 	var hand := hand_for(m, p, int(m.db.get("hand", 1)))          # the first bounce already goes to the right side of him
-	m.db = {"first": true, "hand": hand, "to": hand, "air": false, "t": 0, "T": 6, "hc": m.ball.pos.y, "vc": 0.0, "h0": dribble_height(m, p)}
+	# from over his head (a rebound) it takes longer to bring it down than from the chest: no hand moves it at 25 m/s
+	m.db = {"first": true, "hand": hand, "to": hand, "air": false, "t": 0, "T": maxi(6, ceili((m.ball.pos.y - 1.2) * 9.0)), "hc": m.ball.pos.y, "vc": 0.0, "h0": dribble_height(m, p)}
 	var at := Court.flat(m.ball.pos) - p.pos; m.db["start"] = Vector2(at.dot(p.right()), at.dot(p.fwd()))      # the ball leaves from where it was held
 	_plan_release(m)
 
