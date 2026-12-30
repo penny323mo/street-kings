@@ -21,7 +21,7 @@ func _modes() -> Array:
 	if sport() != "football": return super()
 	var D := FbCareer.d(); var won_ := 0
 	for i in FbCareer.DISTRICTS.size(): won_ += int(D.league.get(str(i), 0))
-	return [["cup", FbText.s("hub.league"), FbText.s("aim.league"), "%d/%d" % [won_, FbCareer.DISTRICTS.size() * 3], go.bind("fb_league")], ["map", Tx.s("menu.world"), Tx.s("menu.world_sub"), "", go.bind("world")], ["crown", Tx.s("menu.hold"), Tx.s("menu.hold_sub", [FbHold.best()]), "", go.bind("fb_hold")], ["bolt", FbText.s("hub.called"), FbText.s("aim.called"), "%d/%d" % [FbCalled.total(), (FbCalled.CREWS.size() + FbCalled.sits().size()) * 3], go.bind("fb_called")],
+	return [["cup", FbText.s("hub.league"), FbText.s("aim.league"), "%d/%d" % [won_, FbCareer.DISTRICTS.size() * 3], go.bind("fb_league")], ["map", Tx.s("menu.world"), Tx.s("menu.world_sub"), "", go.bind("world")], ["crown", Tx.s("menu.hold"), Tx.s("menu.hold_sub", [FbHold.best()]), "", go.bind("fb_hold")], ["bolt", FbText.s("hub.called"), FbText.s("aim.called"), "%d/%d" % [FbCalled.total(), FbCalled.most()], go.bind("fb_called")],
 		["versus", FbText.s("hub.duel"), FbText.s("aim.duel"), "", go.bind("fb_duel")], ["cone", FbText.s("hub.train"), FbText.s("aim.train"), "", go.bind("fb_train")]]
 func _new_run(me: String, foot: bool) -> Dictionary: return FbHold.new_run(me, crew().home.slice(1), _pitch()) if foot else super(me, foot)
 func _s_fb_hold() -> void: _hold(true)
@@ -84,9 +84,10 @@ func _s_fb_called() -> void:
 	var L: Dictionary = SaveGame.data.last; var a := area(); head(FbText.s("hub.called")); _who_view(L.me, 300.0); char_view.yaw = 0.45; var x := a.position.x + 316.0; var y := a.position.y + 78; var crews := FbCalled.is_crew(call_id); var d: Dictionary = FbCalled.by_id(call_id)
 	_choose(L.me, Vector2(x, y), row_w(x, 0.0), func(id: String) -> void: L.me = id; go("fb_called")); y += 64
 	var w := clampf((a.end.x - x) * 0.42, 390.0, 470.0); var px := x + w + 14.0; var pw := a.end.x - px - 6.0
-	for k in 2: var t := btn(FbText.s(["ca.crews", "ca.sits"][k]), Vector2(x + k * w / 2.0, y), func() -> void: call_id = [FbCalled.CREWS, FbCalled.sits()][k][0].id; call_step = -1; go("fb_called"), Vector2(w / 2.0 - 8, 48)); t.on = crews == (k == 0); t.fsize = 23
+	var part := 0 if crews else 2 if FbCalled.is_game(call_id) else 1; var lists := [FbCalled.CREWS, FbCalled.sits(), FbCalled.GAMES]
+	for k in 3: var t := btn(FbText.s(["ca.crews", "ca.sits", "ca.games"][k]), Vector2(x + k * w / 3.0, y), func() -> void: call_id = lists[k][0].id; call_step = -1; go("fb_called"), Vector2(w / 3.0 - 8, 48)); t.on = k == part; t.fsize = 22
 	var ty := y + 58.0; var i := 0
-	for q: Dictionary in FbCalled.CREWS if crews else FbCalled.sits():
+	for q: Dictionary in lists[part]:
 		var ok := FbCalled.open(q.id); var b := MomentTile.of(FbText.s("ca." + q.id), (Tx.s("level." + str(q.lv)) if ok else FbText.s("ca.locked")) if crews else "", FbCalled.stars(q.id), func() -> void: main.sound.play("ui_ok", 0.6); call_id = q.id; call_step = -1; go("fb_called"))
 		if crews: b.who = FbCalled.crew(q.id, L.me)
 		else: var g: Array = q.start.get("score", [0, 0]); b.home = g[0]; b.away = g[1]; b.time = MomentTile.clock(q.time); b.first = int(q.start.get("first", -1))

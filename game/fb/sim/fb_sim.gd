@@ -6,6 +6,7 @@ extends RefCounted
 ## SKILL on: the man it is meant for or -1; FOOLED by skill: he has gone the wrong way;
 ## MISS_KICK foot (he swings and the ball is not there), NO_GOAL (straight from the kick-off), FREED (a ball that was stuck is put back),
 ## SET k at: a dead ball may be taken now, id takes it; PEN_MISS team (FbDead, CR-223),
+## BANK team add n of: a trick puts points by; LEAVES team left: he has scored and is out (FbStreet, CR-238); GOAL carries worth when it counts more than one,
 ## ART art on: a skill goes off (FbArts, CR-142); GOAL and BLOCK carry art when they come out of one
 enum Phase { KICKOFF, LIVE, GOAL, OVER, DEAD }          # DEAD: the whistle has gone for a foul and they take their places
 const A := FbPlayer.Act
@@ -30,6 +31,9 @@ var events: Array[Dictionary] = []
 var rng := RandomNumberGenerator.new()
 var human_id := -1
 var ease := 0.0                              # how much of a hand he gets, 0..1 (FbEase, CR-228)
+var house := ""                              # a street rule: bank, out, or none (FbStreet, CR-238)
+var bank := [0, 0]                           # points put by with tricks
+var leaving := -1                            # who goes when the goal has been celebrated
 var winner := -1
 var over_reason := ""                        # goals, golden, shots, possession, draw_lot
 var mvp := -1
@@ -58,10 +62,10 @@ func setup(home: Array, away: Array, seed_: int, opts := {}) -> void:
 	rng.seed = seed_; n = home.size(); players.clear()
 	for i in home.size() + away.size():
 		var p := FbPlayer.new(); p.setup(i, 0 if i < home.size() else 1, home[i] if i < home.size() else away[i - home.size()]); players.append(p)
-	clock = opts.get("time", 180.0); target = opts.get("target", 5); free = opts.get("free", false); human_id = opts.get("human", -1); ease = opts.get("ease", 0.0); score = (opts.get("score", [0, 0]) as Array).duplicate(); draw_to = opts.get("draw", -1); golden = opts.get("golden", false)
+	clock = opts.get("time", 180.0); target = opts.get("target", 5); free = opts.get("free", false); human_id = opts.get("human", -1); ease = opts.get("ease", 0.0); score = (opts.get("score", [0, 0]) as Array).duplicate(); draw_to = opts.get("draw", -1); golden = opts.get("golden", false); house = opts.get("house", "") if opts.get("house", "") in FbStreet.HOUSES else ""
 	starts = opts.get("first", rng.randi() % 2 if away.size() > 0 else 0); _line_up()
 
-func emit(type: String, id := -1, more := {}) -> void: var e := {"type": type, "id": id, "tick": tick}; e.merge(more); events.append(e)
+func emit(type: String, id := -1, more := {}) -> void: var e := {"type": type, "id": id, "tick": tick}; e.merge(more); events.append(e); if house != "": FbStreet.heard(self, type, id, more)
 func live() -> bool: return phase == Phase.LIVE
 
 # ---- the way of the ball ahead ----
@@ -148,8 +152,9 @@ func step(intents: Array) -> void:
 	if phase == Phase.GOAL and phase_t < 60 and hero >= 0 and players[hero].act == A.NONE: players[hero].start(A.CELEBRATE, 150 - phase_t)          # who headed it in, volleyed it or used his heel comes down first, and then it is his moment too (CR-204)
 	if phase == Phase.GOAL and phase_t >= PARTY: _after_goal()
 	if not dead.is_empty(): FbDead.step(self)
-	for p in players: _play(p)
+	for p in players: if not p.gone: _play(p)
 	for p in players:
+		if p.gone: continue
 		if p.fooled > 0:
 			p.fooled -= 1
 			if p.act in [A.NONE, A.TACKLE, A.BLOCK]: p.want = p.fool * p.vmax * 0.55 if p.fooled >= p.planted else Vector2.ZERO; p.pulled = false          # the wrong way
@@ -362,13 +367,16 @@ func _scored(team: int) -> void:
 	elif own: players[by].stats.own += 1
 	var more := {"team": team, "by": by, "assist": help, "own": own, "at": ball.pos}; if not own and shot.get("by", -1) == by and shot.has("art"): more["art"] = shot.art
 	if dead.get("k", "") == "pen": more["pen"] = true
-	dead = {}; score[team] += 1; emit("GOAL", by, more); starts = 1 - team; phase = Phase.GOAL; phase_t = 0; owner = -1; hero = -1 if own else by
+	var worth_ := FbStreet.goal(self, team); if worth_ > 1: more["worth"] = worth_
+	leaving = FbStreet.goes(self, team, -1 if own else by)
+	dead = {}; score[team] += worth_; emit("GOAL", by, more); starts = 1 - team; phase = Phase.GOAL; phase_t = 0; owner = -1; hero = -1 if own else by
 	for p in players:
 		p.charge = 0.0; p.kick = {}; p.next_touch = {}; p.spot = {}
 		if p.act in [A.NONE, A.TRAP, A.SHOT, A.PASS, A.CHIP] and p.team == team and p.id == by: p.start(A.CELEBRATE, 150)
 func _after_goal() -> void:
 	if golden: _over("golden"); return
 	if target > 0 and maxi(score[0], score[1]) >= target: _over("goals"); return
+	if leaving >= 0: var t := players[leaving].team; players[leaving].gone = true; emit("LEAVES", leaving, {"team": t, "left": FbStreet.left(self, t)}); leaving = -1
 	if clock <= 0.0 and not free: _full_time(); return
 	_restart()
 func _full_time() -> void:
@@ -387,6 +395,7 @@ func _line_up() -> void:
 		var i := p.id if p.team == 0 else p.id - n; var s := FbPitch.ahead(p.team); p.finish(); p.next_touch = {}; p.kick = {}; p.charge = 0.0; p.lock = 0; p.aware = 0; p.out = 0; p.slow = 0; p.fooled = 0; p.boost = 0; p.zip = 0; p.mark = ""; p.lit.clear(); p.ask.clear(); p.vel = Vector2.ZERO; p.y = 0.0; p.vy = 0.0; p.air = false; p.wv = 0.0; p.touched = -999; p.it.clear()
 		var spots: Array = [Vector2(-0.62, 0.10), Vector2(-3.2, 3.6), Vector2(-6.6, -0.9)] if p.team == starts else [Vector2(-3.5, 0.35), Vector2(-5.4, -2.7), Vector2(-7.4, 0.0)]
 		p.pos = Vector2(spots[i % 3].x * s, spots[i % 3].y * s); p.face = FbPitch.yaw(-p.pos); p.look = p.face
+	if house == "out": FbStreet.absent(self)
 	direct = _kicker().id
 
 ## Training (CR-062): everybody at a given place, the ball too, and it goes on at once, without a kick-off.

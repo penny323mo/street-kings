@@ -43,7 +43,7 @@ static func _taker(m: FbSim) -> int:
 	var d: Dictionary = m.dead; var best := INF; var who := -1
 	if d.k == "pen" and m.human_id >= 0 and m.players[m.human_id].team == d.team: return m.human_id
 	for p in m.players:
-		if p.team != d.team: continue
+		if p.team != d.team or p.gone: continue
 		var c := p.pos.distance_to(d.at if d.k != "pen" else p.pos) / (p.vmax * 0.75) * 60.0 - (45.0 if p.id == d.on else 0.0)
 		if d.k == "goal" and p.id == m.human_id: c += 200.0          # out of his own goal: the person runs, a friend plays it to him
 		if p.act in [A.FALL, A.GETUP, A.STUMBLE, A.SLIDE]: c += p.act_len - p.t + (24 if p.act == A.FALL else 0)
@@ -53,9 +53,9 @@ static func _taker(m: FbSim) -> int:
 static func in_line(m: FbSim) -> Vector2: return m.dead.at + (FbPitch.goal(m.dead.team) - m.dead.at).normalized() * WALL
 ## One man of the others stands in the line to the goal, if he has a friend to stay behind him: one against one there is no wall. Chosen once, or two would change places all the time; never the person, who goes where he likes.
 static func _in_wall(m: FbSim) -> int:
-	var best := INF; var who := -1; if m.dead.k != "free" or m.players.filter(func(p: FbPlayer) -> bool: return p.team != m.dead.team).size() < 2: return -1
+	var best := INF; var who := -1; if m.dead.k != "free" or m.players.filter(func(p: FbPlayer) -> bool: return p.team != m.dead.team and not p.gone).size() < 2: return -1
 	for p in m.players:
-		if p.team == m.dead.team or p.id == m.human_id: continue
+		if p.team == m.dead.team or p.id == m.human_id or p.gone: continue
 		var c := p.pos.distance_to(in_line(m)) + (4.0 if p.act in [A.FALL, A.GETUP, A.SLIDE, A.STUMBLE] else 0.0); if c < best: best = c; who = p.id
 	return who
 
@@ -141,6 +141,7 @@ static func _put(p: FbPlayer, at: Vector2, look: Vector2) -> void: p.finish(); p
 static func _place(m: FbSim) -> void:
 	var d: Dictionary = m.dead; var up := FbPitch.ahead(d.team); var n := [0, 0]; m.ball.place(d.at); m.fresh()
 	for p in m.players:
+		if p.gone: continue
 		if p.id == d.by: _put(p, d.at - Vector2(up, 0.0) * BEHIND, Vector2(up, 0.0)); continue
 		var ours: bool = p.team == d.team; var i: int = n[int(ours)]; n[int(ours)] += 1; var q := Vector2.ZERO
 		if d.k == "pen": q = Vector2(-1.3 - 0.35 * i, (4.3 + 1.1 * i) * (-1.0 if ours else 1.0))

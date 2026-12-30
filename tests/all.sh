@@ -67,6 +67,7 @@ part fbarts    "$G" --headless --path game -s ../tests/fb_arts.gd
 part fbtips    "$G" --headless --path game -s ../tests/fb_tips.gd
 part fbnow     "$G" --headless --path game -s ../tests/fb_now.gd
 part fbcalled  "$G" --headless --path game -s ../tests/fb_called.gd
+part fbstreet  "$G" --headless --path game -s ../tests/fb_street.gd
 part fbladder  "$G" --headless --path game -s ../tests/fb_ladder.gd
 part fbflow    "$G" --headless --path game -s ../tests/fb_flow.gd
 part fbcareer  "$G" --headless --path game -s ../tests/fb_career.gd

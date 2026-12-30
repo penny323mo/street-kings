@@ -71,6 +71,7 @@ func think(m: FbSim, intents: Array, skip := []) -> void:
 		var it: FbIntent = intents[q.id]; it.clear()
 		if q.sees != side and m.tick - side_at >= q.L.react: q.sees = side; q.next = mini(q.next, m.tick); q.goal_to = 0
 		if m.tick > q.err_to: q.err = Vector2(rng.randfn(), rng.randfn()) * q.L.err; q.err_to = m.tick + rng.randi_range(40, 90)
+		if p.gone: continue
 		if p.out > 0: _go(p, it, Vector2(clampf(p.pos.x, -9.0, 9.0), signf(p.pos.y + 0.01) * 6.9), 0.5, false); continue
 		if p.act in [A.FALL, A.GETUP, A.STUMBLE, A.SLIDE]: continue
 		if FbUlt.ready(p) and rng.randf() < 0.01 + 0.10 * q.L.trick and _moment(m, p): it.ult = true

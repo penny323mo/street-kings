@@ -15,14 +15,19 @@ const SITS := [                             # "waits": measured and not good eno
 	{"id": "thirty", "home": 3, "time": 30, "target": 1, "start": {"draw": 1, "first": 0}},
 	{"id": "short", "home": 2, "time": 120, "target": 2, "start": {"first": 0}},
 	{"id": "tie", "home": 3, "time": 60, "target": 4, "start": {"score": [2, 2], "first": 1}}]
+const GAMES := [                            # street rules (CR-238): a whole match with one rule that turns it round
+	{"id": "bank", "home": 3, "time": 180, "target": 10, "start": {"house": "bank"}},
+	{"id": "out", "home": 3, "time": 180, "target": 3, "start": {"house": "out"}}]
 const STEPS := [1, 2, 4]                     # the level of the first, second and third star of a situation
 const MATE := 2                             # my team-mates in a situation, at every step: good enough to play with, not good enough to do it for me
 const NEED := 4                              # crews beaten before the last one answers
 
 static func by_id(id: String) -> Dictionary:
-	for d: Dictionary in CREWS + SITS: if d.id == id: return d
+	for d: Dictionary in CREWS + SITS + GAMES: if d.id == id: return d
 	return {}
 static func sits() -> Array: return SITS.filter(func(d: Dictionary) -> bool: return not d.get("waits", false))
+static func is_game(id: String) -> bool: return GAMES.any(func(d: Dictionary) -> bool: return d.id == id)
+static func most() -> int: return (CREWS.size() + sits().size() + GAMES.size()) * 3
 static func is_crew(id: String) -> bool: return CREWS.any(func(d: Dictionary) -> bool: return d.id == id)
 static func stars(id: String) -> int: return int(FbCareer.d().called.get(id, 0))
 static func total() -> int:
@@ -30,7 +35,7 @@ static func total() -> int:
 	return n
 ## May it be played now? Of a situation: at step 0 to 2.
 static func open(id: String, step := 0) -> bool:
-	if not is_crew(id): return sits().any(func(d: Dictionary) -> bool: return d.id == id) and step >= 0 and step <= mini(stars(id), 2)
+	if not is_crew(id): return (sits() + GAMES).any(func(d: Dictionary) -> bool: return d.id == id) and step >= 0 and step <= mini(stars(id), 2)
 	return id != CREWS[-1].id or CREWS.slice(0, NEED).all(func(d: Dictionary) -> bool: return stars(d.id) > 0)
 
 ## Never the same man twice: whoever I am made from does not play. Who stands in for him comes from those who are left.

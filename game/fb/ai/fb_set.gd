@@ -10,7 +10,7 @@ static func think(ai: FbAI, m: FbSim, intents: Array, skip: Array) -> void:
 	var d: Dictionary = m.dead; ai.side = d.team; ai.side_at = m.tick; var wall: int = d.wall
 	for q in ai.minds:
 		q.sees = d.team; q.next = m.tick; q.goal_to = 0          # whose ball it is needs no noticing
-		if q.id in skip: continue
+		if q.id in skip or m.players[q.id].gone: continue
 		var it: FbIntent = intents[q.id]; it.clear(); var p := m.players[q.id]
 		if d.kicked >= 0 or p.act in [A.FALL, A.GETUP, A.STUMBLE, A.SLIDE] or d.cut >= 0 and m.phase == FbSim.Phase.DEAD: q.plan = {"k": "none"}
 		elif p.id == d.by: _takes(ai, m, q, p, it)
@@ -28,12 +28,12 @@ static func _round(m: FbSim, p: FbPlayer, to: Vector2) -> Vector2:
 	var q: Vector2 = way.call(signf(turn) if turn != 0.0 else 1.0); return q if FbPitch.clamp_in(q, 0.4).distance_to(q) < 0.4 else way.call(-signf(turn) if turn != 0.0 else -1.0)          # not where the boards are
 static func _place(ai: FbAI, m: FbSim, p: FbPlayer, wall: int) -> Vector2:
 	var d: Dictionary = m.dead; var at: Vector2 = d.at; var goal := FbPitch.goal(d.team); var u := (goal - at).normalized(); var side := 1.0 if at.y < 0.0 else -1.0          # where there is more room
-	var men := m.players.filter(func(o: FbPlayer) -> bool: return o.team == p.team and o.id != d.by and o.id != wall and o.id != ai.human); men.sort_custom(func(a: FbPlayer, b: FbPlayer) -> bool: return a.pos.distance_to(goal) < b.pos.distance_to(goal)); var i := men.find(p)
+	var men := m.players.filter(func(o: FbPlayer) -> bool: return o.team == p.team and not o.gone and o.id != d.by and o.id != wall and o.id != ai.human); men.sort_custom(func(a: FbPlayer, b: FbPlayer) -> bool: return a.pos.distance_to(goal) < b.pos.distance_to(goal)); var i := men.find(p)
 	if p.team == d.team:          # one up the pitch beside the wall, one behind the ball
 		return FbPitch.clamp_in(at + Vector2(u.x * clampf(absf(goal.x - at.x) - 3.0, 1.5, 6.0), side * 3.4), 1.0) if i == 0 else FbPitch.clamp_in(at + Vector2(-u.x * 3.2, side * 2.2), 1.0)
 	if p.id == wall: return FbDead.in_line(m)
 	if i == 0: return goal + ((at - goal).normalized() * 1.7).rotated(0.45 * side * signf(u.x)) if m.n > 1 else goal + (at - goal).normalized() * 2.2 + Vector2(0.0, side * 0.9)          # in front of the goal, on the side the wall leaves open
-	var o: FbPlayer = null; for x in m.players: if x.team == d.team and x.id != d.by and (o == null or x.pos.distance_to(goal) < o.pos.distance_to(goal)): o = x
+	var o: FbPlayer = null; for x in m.players: if x.team == d.team and not x.gone and x.id != d.by and (o == null or x.pos.distance_to(goal) < o.pos.distance_to(goal)): o = x
 	return FbAI.keep_off(m, p, o.pos + (goal - o.pos).normalized() * 1.2 if o != null else goal)
 
 # ---- the man who takes it ----

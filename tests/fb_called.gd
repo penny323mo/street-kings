@@ -19,7 +19,7 @@ func twin(id: String) -> String: return id if id != MyPlayer.ID else MyPlayer.lo
 
 func _who() -> void:
 	var wrong := []; var me: Array = Roster.LIST.map(func(c: Dictionary) -> String: return c.id) + [MyPlayer.ID]
-	for d: Dictionary in FbCalled.CREWS + FbCalled.SITS:
+	for d: Dictionary in FbCalled.CREWS + FbCalled.SITS + FbCalled.GAMES:
 		for m: String in me:
 			var c := FbCalled.cfg(d.id, m, 1); var all := {}; for i: String in c.home + c.away: all[twin(i)] = 1
 			if c.home[0] != m or all.size() != c.home.size() + c.away.size() or c.away.size() != 3 or c.home.size() != int(d.get("home", 3)): wrong.append([d.id, m, c.home, c.away])
@@ -98,7 +98,7 @@ func _pages() -> void:
 	main.screens.call_id = "crown"; main.screens.go("fb_called"); await frames(); shut = _find(main.screens, FbText.s("ca.crown")); var on := _find(main.screens, FbText.s("ca.quick")); ok(not shut.on and on.on and _label(FbText.s("ca_t.quick")) != null, "A9 one that is shut is neither marked nor described")
 	for l: String in Tx.LANGS:                                  # what is to be done and what the stars ask for do not run into each other, nor into the button
 		SaveGame.data.settings.lang = l; main.apply_settings(); FbCareer.d().called = {"quick": 1, "gate": 1, "guns": 1, "weave": 1}
-		for d: Dictionary in FbCalled.CREWS + FbCalled.sits():
+		for d: Dictionary in FbCalled.CREWS + FbCalled.sits() + FbCalled.GAMES:
 			main.screens.call_id = d.id; main.screens.go("fb_called"); await frames(); var t := _label(FbText.s("ca_t." + d.id)); var st := _label(FbText.s("ca_s." + str(d.get("third", "sit")))); var go := _find(main.screens, FbText.s("setup.start"))
 			ok(t != null and st != null and t.get_global_rect().end.y <= st.global_position.y and not st.get_global_rect().intersects(go.get_global_rect()), "A9 the lines of %s stand apart (%s)" % [d.id, l], "" if t == null or st == null else "%s %s" % [t.get_global_rect(), st.get_global_rect()])
 			var b := _find(main.screens, FbText.s("ca." + d.id)) as MomentTile; var g: Array = d.get("start", {}).get("score", [0, 0]); ok(b != null and b.fits() and b.stars == FbCalled.stars(d.id) and (b.who == FbCalled.crew(d.id, SaveGame.data.last.me) if FbCalled.is_crew(d.id) else [b.home, b.away] == g and b.time == MomentTile.clock(d.time) and b.first == int(d.start.get("first", -1))), "CR-105 the tile of %s shows who or what one meets (%s)" % [d.id, l])

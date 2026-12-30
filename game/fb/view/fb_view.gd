@@ -113,6 +113,7 @@ func draw(dt: float) -> void:
 	_who_waits(sim, bp, dt, still); if parties and party == null and orbit_in >= 0.0 and orbit_in < dt and sim.phase == FbSim.Phase.OVER: _gather(sim)
 	for i in chars.size():
 		if party and i in party.men: continue
+		if sim.players[i].gone == chars[i].visible and not gathered(): chars[i].visible = not sim.players[i].gone          # out for good (CR-238)
 		var p := sim.players[i]; var at: Vector3 = run.pos_of(i, a); var f: float = run.face_of(i, a); chars[i].position = at; chars[i].rotation.y = f; anims[i].picture(sim, p, at, f, bp, a, bt, calm[i], due[i])
 	if party: ball.visible = not (gathered() and no_ball); ball.through.visible = not gathered()
 	if gathered():

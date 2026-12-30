@@ -77,6 +77,7 @@ var refuses := 0                             # ticks left of shaking his head at
 var refuse_to := -1
 var kick := {}                               # a kick asked for that waits for the ball: kind, left (ticks)
 var lock := 0                                # tick until which he cannot play the ball
+var gone := false                            # out for the rest of the match (FbStreet, CR-238)
 var out := 0                                 # tick until which he sits out after a foul
 var foot_last := -1                          # foot and tick of his last touch
 var touched := -999

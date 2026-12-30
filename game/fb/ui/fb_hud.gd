@@ -9,6 +9,8 @@ var tags: Array = []                         # {t, d, text, sub, col, who}: a wo
 var touch: FbTouch = null                    # its buttons are kept clear of them
 var bump := [0.0, 0.0]
 var hurt := [0.0, 0.0]                       # the dot of the newest foul of a team stands out for a moment (CR-223)
+var put := [0.0, 0.0]                        # points have just gone into the bank of a team (CR-238)
+var gone_ := {}                              # who has left, said with the kick-off
 var was_goal_kick := false                   # the last dead ball was taken from in front of a goal
 var names := ["", ""]
 var tip := ""
@@ -52,8 +54,13 @@ func _on(e: Dictionary) -> void:
 	match e.type as String:
 		"GOAL":
 			bump[e.team] = 1.0; var own: bool = e.get("own", false); var a: int = e.get("assist", -1); pops.clear(); tags.clear()          # nothing else matters now
-			pop(FbText.s("goal.own") if own else (Tx.s("pop.art", [Tx.s("art." + e.art)]) if e.get("art", "") != "" else FbText.s("goal")), FbText.s("assist", [_who(id), _who(a)]) if a >= 0 and not own else _who(id), Kit.TEAM[e.team], true, 2.8); pops[-1]["goal"] = true; pops[-1]["id"] = id
-		"KICKOFF": was_goal_kick = false; pop(FbText.s("kickoff"), "", Kit.GOLD, false, 0.9)
+			pop(FbText.s("goal.own") if own else (Tx.s("pop.art", [Tx.s("art." + e.art)]) if e.get("art", "") != "" else FbText.s("goal")), FbText.s("assist", [_who(id), _who(a)]) if a >= 0 and not own else _who(id), Kit.TEAM[e.team], true, 2.8); if e.has("worth"): pops[-1].text = FbText.s("bank.goal", [e.worth])
+			pops[-1]["goal"] = true; pops[-1]["id"] = id
+		"BANK": tag(FbText.s("nutmeg" if e.of == "NUTMEG" else "beat") + " " + FbText.s("bank.n", [e.add]), Kit.GOLD if e.team == 0 else Kit.RED, id, 1.3); put[e.team] = 1.0          # what he did and what it is worth, one plate (CR-238)
+		"LEAVES": gone_ = {"text": FbText.s("out.goes", [_who(id)]), "sub": FbText.s("out.alone") if e.left == 1 else FbText.s("out.left", [e.left]), "col": Kit.TEAM[e.team]}
+		"KICKOFF":
+			was_goal_kick = false; if gone_.is_empty(): pop(FbText.s("kickoff"), "", Kit.GOLD, false, 0.9)
+			else: pop(gone_.text, gone_.sub, gone_.col, false, 2.0); gone_ = {}
 		"SET": was_goal_kick = e.k == "goal"
 		"ART": tag(Tx.s("art." + e.art), Kit.GOLD if run.sim.players[id].team == 0 else Kit.RED, id, 1.3); tags[-1]["art"] = e.art          # a skill goes off (CR-142)
 		"NUTMEG": tag(FbText.s("nutmeg"), Kit.GOLD if run.sim.players[id].team == 0 else Kit.RED, id, 1.3)
@@ -80,7 +87,7 @@ func _process(dt: float) -> void:
 	for p: Dictionary in tags: p.t += dt
 	if not said.is_empty(): said.t -= dt
 	tags = tags.filter(func(p: Dictionary) -> bool: return p.t < p.d and not bare)          # when a goal is shown again he stands somewhere else
-	pops = pops.filter(func(p: Dictionary) -> bool: return p.t < p.d); for i in 2: bump[i] = maxf(0.0, bump[i] - dt * 2.0); hurt[i] = maxf(0.0, hurt[i] - dt * 0.8)
+	pops = pops.filter(func(p: Dictionary) -> bool: return p.t < p.d); for i in 2: bump[i] = maxf(0.0, bump[i] - dt * 2.0); hurt[i] = maxf(0.0, hurt[i] - dt * 0.8); put[i] = maxf(0.0, put[i] - dt * 1.4)
 	queue_redraw()
 func pause_rect() -> Rect2: var s := Kit.safe(self); return Rect2(s.position, Vector2(52, 44))
 func _input(e: InputEvent) -> void:
@@ -97,7 +104,7 @@ func _draw() -> void:
 	strip = Rect2(); var now := _now(s)
 	if drill != null: _task(s)
 	elif tip != "" and tip_t < 7.0:
-		var a := clampf(tip_t * 4.0, 0.0, 1.0) * clampf((7.0 - tip_t) * 2.0, 0.0, 1.0); var w := minf(Kit.width(tip, 20) + 60.0, s.size.x); var b := Rect2(size.x / 2 - w / 2, s.position.y + 62, w, 42); strip = b
+		var a := clampf(tip_t * 4.0, 0.0, 1.0) * clampf((7.0 - tip_t) * 2.0, 0.0, 1.0); var w := minf(Kit.width(tip, 20) + 60.0, s.size.x); var b := Rect2(size.x / 2 - w / 2, s.position.y + (62 if run.sim.house == "" else 104), w, 42); strip = b
 		Kit.panel(self, b, Color(Kit.INK, 0.86 * a), 0.18); Kit.panel(self, Rect2(b.position, Vector2(12, 42)), Color(Kit.GOLD, a), 0.18); Kit.text(self, tip, b.get_center() + Vector2(4, 0), 20, Color(Kit.MIST, a), null, 1, 0, Kit.INK, w - 44.0)
 	if now or drill == null and strip.size.x > 0.0: pass          # in an exercise what to do and how to do it stand there together (CR-216)
 	elif tips != null and not tips.now.is_empty(): _lesson(s)
@@ -142,9 +149,19 @@ func _score() -> void:
 		if not m.free: Kit.panel(self, Rect2(r.get_center().x + sg * 30 - 38, r.end.y + 1, 76, 16), Color(Kit.INK, 0.88), 0.25)
 		if not m.free: for f in FbDead.LIMIT: var had: bool = f < m.fouls[t]; var all_: bool = m.fouls[t] >= FbDead.LIMIT - 1; Ink.disc(self, Vector2(r.get_center().x + sg * 30 + (f - (FbDead.LIMIT - 1) * 0.5) * 15.0, r.end.y + 9), (4.6 if had else 3.0) + 4.0 * hurt[t] * float(f == mini(m.fouls[t], FbDead.LIMIT) - 1), (Kit.RED if all_ else Kit.GOLD) if had else Color(Kit.MIST, 0.45))          # the fouls of a team: red when the next one is a penalty (CR-223)
 		Kit.text(self, str(m.score[t]), Vector2(r.get_center().x - sg * 60, r.get_center().y + 1), int(38 + 14 * bump[t]), Kit.GOLD if bump[t] > 0.0 else Color.WHITE, Kit.num)
+	if m.house != "": _street(c, y)
 	var rush: bool = m.clock <= 10.0 and m.phase != FbSim.Phase.OVER; var k := Rect2(c - 62, y - 4, 124, 58); Kit.panel(self, k, Kit.RED if rush or m.golden else Kit.MIST, 0.25); var on := Color.WHITE if rush or m.golden else Kit.INK
 	Kit.text(self, Hud.clock_text(maxf(m.clock, 0.0)), k.get_center() + Vector2(0, -8), 32, on, Kit.num)
-	Kit.text(self, FbText.s("golden") if m.golden else (FbText.s("first", [target]) if target > 0 else FbText.s("timed")), k.get_center() + Vector2(0, 17), 17, Color(on, 0.85), null, 1, 0, Kit.INK, 102.0)
+	Kit.text(self, FbText.s("golden") if m.golden else FbText.s("out.first") if m.house == "out" else FbText.s("bank.first", [target]) if m.house == "bank" else (FbText.s("first", [target]) if target > 0 else FbText.s("timed")), k.get_center() + Vector2(0, 17), 17, Color(on, 0.85), null, 1, 0, Kit.INK, 102.0)
+## Under the score of each side: what lies in its bank, or who is still there (CR-238).
+func _street(c: float, y: float) -> void:
+	var m := run.sim; var bank: bool = m.house == "bank"; var n: int = FbStreet.MOST if bank else m.n
+	for t in 2:
+		var mid := c + (-165.0 if t == 0 else 165.0); var wide := n * 21.0 + 30.0; var r := Rect2(mid - wide * 0.5, y + 70.0, wide, 28.0); Kit.panel(self, r, Color(Kit.INK, 0.92), 0.25)
+		for i in n:
+			var at := Vector2(mid + (i - (n - 1) * 0.5) * 21.0, r.get_center().y)
+			if bank: var full: bool = i < int(m.bank[t]); Ink.disc(self, at, (8.0 if full else 5.0) + 3.0 * put[t] * float(full), Kit.GOLD if full else Color(Kit.MIST, 0.35))
+			else: var there: bool = i < FbStreet.left(m, t); var col := Color(Kit.TEAM[t] if there else Color(Kit.MIST, 0.28)); Ink.disc(self, at + Vector2(0, -5), 4.6, col); Ink.box(self, Rect2(at + Vector2(-6, 1), Vector2(12, 8)), col)
 ## A bar over his head while SHOOT is held: gold is full power, red is too much.
 func _power() -> void:
 	if run.human < 0 or not show_power: return

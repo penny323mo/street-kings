@@ -116,6 +116,7 @@ static func bodies(m: FbSim) -> void:
 				if m.rng.randf() < s * 0.24: stumble(m, w)
 				elif s > 0.4: w.slow = maxi(w.slow, 8)
 	for p in m.players:
+		if p.gone: continue
 		if p.out <= 0 and m.only >= 0 and p.team != m.only or m.circle >= 0 and p.team != m.circle:          # room for the man who may take it
 			var d := p.pos - m.ball.flat(); if d.length() < FbPitch.CIRCLE and d.length() > 0.01: var o := d.normalized(); p.vel += o * maxf(1.6 - p.vel.dot(o), 0.0) * 0.2          # he walks back
 		FbDead.keep_off(m, p); var c := FbPitch.clamp_in(p.pos, p.radius)
