@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-30 07:10 UTC+8",
+ "updated": "2026-12-30 08:47 UTC+8",
  "phase": 7,
  "first_commit": "2026-12-22T07:13:01+08:00",
  "requirements": {
@@ -16,11 +16,11 @@
  "built_awaiting_people_or_device": 25,
  "partly_met": 16,
  "open": 0,
- "task": "V1.0（1.1.0）已上線，核對表 G1–G8 完成",
- "next": "按 Owner 試玩意見修正；2027-01-28 後補回 Vercel",
+ "task": "1.2.0 已上線：足球街頭規則（CR-238）",
+ "next": "籃球版儲花式；按 Owner 試玩意見修正",
  "blockers": "Vercel 免費流量超額（KI-104）；iPhone 真機；Xcode；真人測試",
- "reported": "2026-12-30 07:10",
+ "reported": "2026-12-30 08:47",
  "next_report": "",
- "build": "v1.1.0",
- "commit": "93cb94cd"
+ "build": "v1.2.0",
+ "commit": "68c40a89"
 }

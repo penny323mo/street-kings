@@ -248,4 +248,4 @@ R1 原文保存在 commit `736e7ed`。以下同樣全部 **PROPOSED**。
 | CR-235 | [球撞籃框、第一下運球、盆骨](CR-235-BALL-RING-HIPS.md)（狀態：已上線，1.1.0-alpha.82） | 籃球物理、運球起步、兩種運動的身體動畫 | 規則、能力值、介面 | 舊重播檔會走樣；存檔照用 | `tests/accept.gd`、`tests/pelvis.gd`、`tests/snapshot.gd` |
 | CR-236 | [整套測試找到的問題](CR-236-WHOLE-SUITE.md)（狀態：已上線，1.1.0-alpha.83） | 籃球叫波的手勢、足球開波前的按鈕 | 規則、能力值、物理 | 舊重播和存檔不受影響 | `tests/bb_half.gd`、`tests/advice.gd`、`tests/fb_reel.gd`、`tests/fb_words.gd` |
 | CR-237 | [搶籃板和封阻有導向](CR-237-BOARDS-AND-BLOCKS.md)（狀態：已上線，1.1.0-alpha.83） | 玩家的搶籃板、封阻、落點圈、封阻的手勢 | 電腦的能力、規則 | 舊重播會走樣；存檔照用 | `tests/hoop_ease.gd` |
-| CR-238 | [足球街頭規則：儲花式、入一個走一個](CR-238-STREET-RULES.md)（狀態：已實作，未上線） | 足球約戰、比分下的顯示、離場的球員 | 普通比賽的規則、籃球 | 舊存檔照用；不入足球紀錄 | `tests/fb_street.gd`、`tests/fb_called.gd` |
+| CR-238 | [足球街頭規則：儲花式、入一個走一個](CR-238-STREET-RULES.md)（狀態：已上線，1.2.0） | 足球約戰、比分下的顯示、離場的球員 | 普通比賽的規則、籃球 | 舊存檔照用；不入足球紀錄 | `tests/fb_street.gd`、`tests/fb_called.gd` |
