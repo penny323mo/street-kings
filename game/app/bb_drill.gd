@@ -34,6 +34,7 @@ var _jump := -1                              # when I jumped, when he faked, whe
 var _faked := -1
 var _shot := {}
 var _far := 0.0
+var _from := Vector2.ZERO                  # where I jumped
 var _pressed := false                        # I did go for it: somebody was quicker
 
 static func by_id(id: String) -> Dictionary:
@@ -66,6 +67,7 @@ func hear(e: Dictionary) -> void:
 		"FOUL": _judge(false, "foul") if e.who == 0 else _again()
 		"GAIN":
 			if k.id == "board" and _shot.is_empty(): return
+			if k.id == "board": _far = _from.distance_to(Court.flat(sim.ball.pos))          # from there to where the ball was taken
 			if e.who == 0: _judge(true, "board" if k.id == "board" else "won")
 			elif k.id == "board" and sim.players[e.who].team == 1: _judge(false, _missed_board())
 			elif k.id != "stop": _again()
@@ -86,7 +88,7 @@ func _missed_board() -> String:
 func _measured() -> String:
 	var s := PackedStringArray()
 	if _jump >= 0 and k.id == "block" and not _shot.is_empty(): var d := (_jump - int(_shot.tick)) / 60.0; s.append(Tx.s("tr.early", ["%.2f" % -d]) if d <= 0.0 else Tx.s("tr.late", ["%.2f" % d]))
-	if not _shot.is_empty() and (k.id != "board" or _jump >= 0): s.append(Tx.s("tr.far", ["%.1f" % _far]))
+	if not _shot.is_empty() and (k.id != "board" or _jump >= 0 and sim.tick - _jump < 60): s.append(Tx.s("tr.far", ["%.1f" % _far]))
 	return Tx.s("gap").join(s)
 func _judge(good: bool, why: String) -> void:
 	told = _measured(); marks.append(good); score += int(good); wait = GAP; _why = why; judged.emit(good, why)
@@ -104,7 +106,7 @@ func step() -> void:
 	t += 1; var me := sim.players[0]; if not _shot.is_empty() and sim.owner < 0 and (me.intent.shoot or me.intent.guard or me.intent.move.length() > 0.5): _pressed = true
 	if me.act != _was:
 		if me.act in [A.BLOCK, A.REBOUND]:
-			_jump = sim.tick; if k.id == "board": _far = me.pos.distance_to(HoopEase.board_at(sim, ai.land))
+			_jump = sim.tick; _from = me.pos
 		_was = me.act
 	if t > LONG: _again(); return
 	if k.id == "board" or _shot.is_empty(): return

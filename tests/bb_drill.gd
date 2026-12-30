@@ -19,6 +19,7 @@ func play(id: String, how: String, seed_: int, endless := false, most := 60 * 15
 		if e.type == "BASKET": out.in += 1
 		if e.type == "RIM" and f_[0] - rim[0] > 60: rim[0] = f_[0]
 		if e.type == "PUMP": out.pumps += 1)
+	d.judged.connect(func(_g: bool, _w: String) -> void: if id == "board" and d.told != "": ok(d._far < 5.0, "D2 the distance is of this jump", "%.1f m" % d._far))
 	d.judged.connect(func(_g: bool, w: String) -> void: out.why[w] = int(out.why.get(w, 0)) + 1; out.told.append(d.told))
 	r.human_input = func(it: Intent) -> void:
 		var h := m.players[f]; var me := m.players[0]
@@ -66,4 +67,5 @@ func _menus() -> void:
 		SaveGame.data.settings.lang = l; main.apply_settings(); main.screens.go("train"); await frames(); var tiles := main.screens.box.get_children().filter(func(c: Node) -> bool: return c is DrillTile and not c.is_queued_for_deletion()); ok(tiles.size() == 4 and tiles.all(func(b: DrillTile) -> bool: return b.fits()), "D5 four tiles, their words have room (%s)" % l, str(tiles.map(func(b: DrillTile) -> String: return "%s %s" % [b.plan, b.fits()])))
 	for on: bool in [true, false]:
 		main.start_match(BbDrill.cfg("block", "lok", "macau", on)); await frames(); ok(main.drill != null and main.drill.endless == on and main.hud.drill == main.drill and main.tape != null, "D5 it begins"); main.pause(); await frames(); ok(main.screens.current == "pause", "D5 it can be left"); main.resume(); await frames()
+	ok(main.hud.pops.is_empty(), "D5 the rules are not read out", str(main.hud.pops))
 	main.drill.score = 4; main.drill.over = true; await frames(6); ok(main.screens.current == "train_done" and SaveGame.data.drill.get("block", 0) == 4, "D5 the page at the end", "%s %s" % [main.screens.current, SaveGame.data.drill]); main.to_menu(); await frames(); ok(main.drill == null, "D5 and back")

@@ -33,9 +33,9 @@ var big_text := 1.0
 func _ready() -> void:
 	mouse_filter = MOUSE_FILTER_IGNORE; _fit(); get_viewport().size_changed.connect(_fit)
 func _fit() -> void: size = get_viewport_rect().size
-func bind(r: MatchRunner, v: MatchView) -> void:
+func bind(r: MatchRunner, v: MatchView, quiet := false) -> void:          # quiet: an exercise does not read out its rules
 	run = r; view = v; r.happened.connect(_on)
-	var odd := RuleSet.odd(r.sim.rules()) if r.human >= 0 else []; if odd.size() == 1 and r.sim.house != "": pop(Tx.s("house." + r.sim.house), Tx.s("house_d." + r.sim.house), Kit.GOLD, true, 5.0)
+	var odd := RuleSet.odd(r.sim.rules()) if r.human >= 0 and not quiet else []; if odd.size() == 1 and r.sim.house != "": pop(Tx.s("house." + r.sim.house), Tx.s("house_d." + r.sim.house), Kit.GOLD, true, 5.0)
 	elif odd.size() > 0: pop(Tx.s("rules.head"), RuleSet.words(odd), Kit.GOLD, true, 5.0)
 
 ## The best there is: gold when we have done it, red when they have (CR-159).
@@ -214,7 +214,7 @@ func _score() -> void:
 	if m.house != "": var hc := Rect2(c + 164, y + 54, 104, 24); Kit.panel(self, hc, Kit.GOLD, 0.25); Kit.text(self, Tx.s("house." + m.house), hc.get_center(), 16, Kit.INK, null, 1, 0, Kit.INK, 96.0)
 	dial = {}; if m.use_shot_clock and m.phase == MatchSim.Phase.LIVE: _dial(m, y)
 
-func follow(d: BbDrill) -> void: drill = d; pops.clear(); d.judged.connect(func(good: bool, why: String) -> void: pops.clear(); pop(Tx.s("tr_w." + why), Tx.s("gap").join([d.told] if good else [Tx.s("tr_h." + why)] + ([d.told] if d.told != "" else [])), Kit.TEAL if good else Kit.RED, false, 1.3 if good else 2.2))
+func follow(d: BbDrill) -> void: drill = d; d.judged.connect(func(good: bool, why: String) -> void: pops.clear(); pop(Tx.s("tr_w." + why), Tx.s("gap").join([d.told] if good else [Tx.s("tr_h." + why)] + ([d.told] if d.told != "" else [])), Kit.TEAL if good else Kit.RED, false, 1.3 if good else 2.2))
 ## The board of an exercise: its name, which try, how many good ones, the stars, and a mark for each.
 func _task(c: float, y: float) -> void:
 	var n: int = drill.k.tries; var got := BbDrill.stars(drill.k.id, drill.score)

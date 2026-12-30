@@ -142,7 +142,7 @@ func start_match(c: Dictionary) -> void:
 	tape = Tape.new(); run.happened.connect(func(e: Dictionary) -> void: tape.note(e, run.sim)); input.me = run.sim.players[0]; input.sim = run.sim; input.drop(); input.reset_clock()
 	for p in run.sim.players: Faces.of(p.data.id, p.team == 1)          # taken before the tip-off, not when somebody scores (CR-130)
 	sound.bind(run); sound.play_music("game"); sound.ambience(true)
-	hud.bind(run, view); hud.visible = true; hud.training = c.kind in ["practice", "tutorial", "shootout"]; hud.names = team_names(c)
+	hud.bind(run, view, c.kind == "train"); hud.visible = true; hud.training = c.kind in ["practice", "tutorial", "shootout"]; hud.names = team_names(c)
 	touch.visible = DisplayServer.is_touchscreen_available() or OS.has_feature("mobile"); touch.solo = run.sim.n < 2; touch.court = run.sim.free; touch.bare = run.sim.contest != null; touch.lesson = c.kind == "tutorial"; touch.ask = {}
 	if run.sim.contest: run.sim.contest.hold = not c.field.done(); hud.field = c.field
 	hud.tip = Tx.s("practice.tip." + input.device) if run.sim.free else Tx.s("clu_g." + c.clutch) if c.kind == "clutch" else ""; hud.tip_t = 0.0
