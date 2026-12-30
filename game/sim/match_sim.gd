@@ -42,6 +42,7 @@ var deuced := false
 const HURRY := 3.0
 const UNSEEN := 12.0                     # the last play after the horn is whistled by it, so it is as long as the usual one
 var ease := 0.0                         # how much of a hand he gets in defence, 0..1 (HoopEase, CR-234)
+var brick := Vector2.INF                # an exercise wants a miss: so far beside the middle of the ring, in the frame of the shooter (BbDrill, CR-239)
 var human_id := -1                      # receives the check ball
 # ball
 var ball := BallSolver.new()
@@ -94,6 +95,14 @@ func setup(home: Array, away: Array, seed_: int, opts := {}) -> void:
 	if contest: contest.begin(self); return
 	_begin_check()
 	if away.size() > 0: ball.pos = BallPlay.hold_point(matchup(handler(offense)))          # the man who guards the start checks the ball (CR-046)
+
+## An exercise begins (CR-239): everybody at his spot, standing, the ball in the hands of one of them.
+func arrange(spots: Array, who: int) -> void:
+	for p in players:
+		Moves.lost_ball(self, p); p.finish(); p.pos = spots[p.id]; p.was = p.pos; p.vel = Vector2.ZERO; p.y = 0.0; p.vy = 0.0; p.air = false; p.slow = 0; p.stamina = 100.0; p.stance = false; p.hands_up = false; p.screening = false
+		p.face = Court.yaw((spots[who] as Vector2) - p.pos) if p.id != who else Court.yaw(-p.pos)
+	fumble_lock.clear(); broke.clear(); faked.clear(); shot = {}; passing = {}; clock_pending = false; shot_pending = false; picker = -1; tossed = false; friends = []; offense = players[who].team; next_offense = offense; owner = -1; brick = Vector2.INF
+	ball.vel = Vector3.ZERO; ball.pos = BallPlay.hold_point(players[who]); BallPlay.give(self, players[who]); cleared = true; shot_clock = shot_len; phase = Phase.LIVE; phase_t = 0
 
 func rules() -> Dictionary: return {"shot_clock": use_shot_clock or practice, "shot_seconds": shot_len, "keep": keep, "margin": margin, "overtime": over_kind, "house": house}
 

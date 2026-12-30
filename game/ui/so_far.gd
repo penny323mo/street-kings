@@ -9,7 +9,7 @@ static func of(main: Main) -> SoFar:       # null when there is nothing to tell:
 	if foot and main.fb.drill == null:
 		var s := main.fb.run.sim; o.score = s.score.duplicate()
 		for i in s.players.size(): var p := s.players[i]; o.sides[p.team].append([p.data.id, p.stats.goals, Tx.s("gap").join(["%s %d" % [FbText.s("rec.assists"), p.stats.assists], "%s %d" % [FbText.s("rec.tackles"), p.stats.tackles]]), i == main.fb.run.human])
-	elif not foot and main.run != null:
+	elif not foot and main.run != null and main.drill == null:
 		var s := main.run.sim; o.score = s.score.duplicate()
 		for i in s.players.size(): var p := s.players[i]; var q: Dictionary = s.stats[i]; o.sides[p.team].append([p.data.id, q.pts, Tx.s("gap").join(["%s %d" % [Tx.s("col.reb"), q.reb], "%s %d" % [Tx.s("col.ast"), q.ast]]), i == main.run.human])
 	if o.sides[0].is_empty() or o.sides[1].is_empty(): o.free(); return null

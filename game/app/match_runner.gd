@@ -39,6 +39,7 @@ func start_bundle(r: Replay) -> void:
 	human_input = func(it: Intent) -> void: r.intents(sim.tick, src); it.copy_from(src[human])
 	before_tick = func() -> void: for c: Array in ch: if c[0] == sim.tick: ai.tactic[0] = c[1].duplicate()
 var before_tick: Callable
+var after_think: Callable                   # an exercise tells the others what to do (BbDrill, CR-239)
 func set_tactic(t: Array) -> void: ai.tactic[0] = t; rec.setup.tactics.append([sim.tick, t.duplicate()])
 
 func _snap() -> void:
@@ -66,6 +67,7 @@ func tick() -> void:
 	if human >= 0: skip = [human]
 	if sim.free: for p in sim.players: if p.id != human: skip.append(p.id)
 	ai.think(sim, intents, skip)
+	if after_think.is_valid(): after_think.call(intents)
 	if sim.free: for p in sim.players: if p.id != human: helper.fill(ai, sim, p, sim.players[maxi(human, 0)], intents[p.id])
 	if human >= 0:
 		var it: Intent = intents[human]

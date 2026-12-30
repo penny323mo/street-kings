@@ -11,6 +11,7 @@ var names := ["", ""]                      # set by Main in the current language
 var bump := [0.0, 0.0]
 var show_timing := true
 var training := false
+var drill: BbDrill = null                   # an exercise (CR-239): what it is, how far one is and why the last one went wrong
 var field: ShootField                       # who else shoots in a contest (CR-066)
 var hint := ""
 var tip := ""                              # the free court: how to get the ball back, until it has been read
@@ -197,6 +198,7 @@ func _score() -> void:
 		var ta := full * clampf(tip_t * 4.0, 0.0, 1.0) * clampf((5.0 - tip_t) * 2.0, 0.0, 1.0); var tr := corner_box(tip); var tw := tr.size.x; shade = tr
 		Kit.panel(self, tr, Color(Kit.INK, 0.90 * ta), 0.18); Kit.panel(self, Rect2(tr.position, Vector2(12, 40)), Color(Kit.GOLD, ta), 0.18); Kit.text(self, tip, tr.get_center() + Vector2(4, 0), 20, Color(Kit.MIST, ta), null, 1, 0, Kit.INK, tw - 36.0)
 	if lesson.has_area(): shade = lesson
+	if drill != null: _task(c, y); return
 	for t in 2:
 		var sg := -1.0 if t == 0 else 1.0; var r := Rect2(c + (-268.0 if t == 0 else 62.0), y, 206, 50)
 		Kit.panel(self, r, Color(Kit.INK, 0.95), 0.25 * -sg if false else 0.25); Kit.panel(self, Rect2(r.position + Vector2(0 if t == 0 else 196, 0), Vector2(22 if t == 0 else 10, 50)), Kit.TEAM[t], 0.25)
@@ -212,6 +214,17 @@ func _score() -> void:
 	if m.house != "": var hc := Rect2(c + 164, y + 54, 104, 24); Kit.panel(self, hc, Kit.GOLD, 0.25); Kit.text(self, Tx.s("house." + m.house), hc.get_center(), 16, Kit.INK, null, 1, 0, Kit.INK, 96.0)
 	dial = {}; if m.use_shot_clock and m.phase == MatchSim.Phase.LIVE: _dial(m, y)
 
+func follow(d: BbDrill) -> void: drill = d; pops.clear(); d.judged.connect(func(good: bool, why: String) -> void: pops.clear(); pop(Tx.s("tr_w." + why), Tx.s("gap").join([d.told] if good else [Tx.s("tr_h." + why)] + ([d.told] if d.told != "" else [])), Kit.TEAL if good else Kit.RED, false, 1.3 if good else 2.2))
+## The board of an exercise: its name, which try, how many good ones, the stars, and a mark for each.
+func _task(c: float, y: float) -> void:
+	var n: int = drill.k.tries; var got := BbDrill.stars(drill.k.id, drill.score)
+	Kit.panel(self, Rect2(c - 268, y, 206, 50), Color(Kit.INK, 0.95), 0.25); Kit.panel(self, Rect2(c - 268, y, 22, 50), Kit.ORANGE, 0.25); Kit.text(self, Tx.s("tr." + drill.k.id), Vector2(c - 154, y + 25), 22, Kit.MIST, null, 1, 0, Kit.INK, 168.0)
+	Kit.panel(self, Rect2(c - 62, y - 4, 124, 58), Kit.MIST, 0.25); Kit.text(self, str(drill.marks.size()) if drill.endless else "%d/%d" % [mini(drill.marks.size() + int(drill.wait == 0), n), n], Vector2(c, y + (16 if drill.endless else 25)), 32, Kit.INK, Kit.num)
+	Kit.panel(self, Rect2(c + 62, y, 206, 50), Color(Kit.INK, 0.95), 0.25); Kit.text(self, str(drill.score), Vector2(c + 112, y + 26), 38, Color.WHITE, Kit.num); Kit.text(self, "★".repeat(got) + "☆".repeat(3 - got) if not drill.endless else "%d%%" % roundi(100.0 * drill.score / maxi(drill.marks.size(), 1)), Vector2(c + 196, y + 25), 24, Kit.GOLD)
+	if drill.endless: Kit.text(self, Tx.s("tr.tries"), Vector2(c, y + 41), 16, Kit.INK, null, 1, 0, Kit.INK, 102.0)
+	var from := maxi(drill.marks.size() - n, 0)          # the last ones
+	Kit.panel(self, Rect2(c + 58, y + 54, n * 25.0 + 12.0, 24), Color(Kit.INK, 0.88), 0.25)
+	for i in n: Ink.disc(self, Vector2(c + 76 + i * 25.0, y + 66), 8.0, Color(Kit.GREY, 0.65) if i >= drill.marks.size() else (Kit.TEAL if drill.marks[from + i] else Kit.RED))
 ## How long those who attack may still take: a dial in their colour at their end of the board. A bare number beside the name of the opponents was read as points (CR-163).
 const DIAL := 27.0
 const LATE := 4.0                            # s: from here on it is red

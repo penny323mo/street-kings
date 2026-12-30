@@ -262,6 +262,7 @@ static func release_shot(m: MatchSim, p: PlayerSim, ms: float) -> void:
 		else: sg *= (1.0 + 0.5 * (1.0 - p.balance)) * minf(1.5, 1.0 + 0.07 * p.vel.length()) * (1.0 + 0.35 * p.tired())
 		sg = minf(sg, Shooting.sigma_cap(d))
 		target = Shooting.apply_error(from, target, Shooting.bias(ms, d, c) + sg * Shooting.trunc_gauss(m.rng), Shooting.side(sg, tc, c) * Shooting.trunc_gauss(m.rng))
+		if m.brick != Vector2.INF: var u := -Court.flat(from).normalized(); var w := u * -m.brick.y + u.orthogonal() * m.brick.x; target = Vector3(w.x, Court.HOOP_Y, w.y)
 		v = Shooting.bank(from, target, 0.44, 24, Shooting.BACK_SHOT) if Arts.doing(p, "glass") else Vector3.ZERO
 		if v == Vector3.ZERO: v = Shooting.launch(from, target, 4.0)
 	set_free(m, B.SHOT, v)

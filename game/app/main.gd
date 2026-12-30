@@ -16,6 +16,7 @@ var sound := Sound.new()
 var layer := CanvasLayer.new()
 var screens: Screens
 var coach: Coach
+var drill: BbDrill = null                   # skill training: an exercise instead of a match (CR-239)
 var cfg := {}
 var demo := true
 var over_t := -1.0
@@ -67,7 +68,7 @@ func _clear() -> void:
 	Engine.time_scale = 1.0; slow_t = 0.0
 	if versus: versus.queue_free(); versus = null; get_tree().paused = false
 	if world: Keep.world(world); world.process_mode = PROCESS_MODE_DISABLED; world.queue_free(); world = null          # stopped at once: it lives until the end of this frame, and what still happened in it would be told to a HUD without a match (CR-193)
-	run = null; view = null; coach = null; map = null; street = null; fb = null; studio = null; sound.run = null; tips = null; hud.tips = null; hud.run = null; hud.pops.clear(); hud.tags.clear(); hud.timing = {}; hud.hint = ""; over_t = -1.0; over_at = -1
+	run = null; view = null; coach = null; drill = null; hud.drill = null; map = null; street = null; fb = null; studio = null; sound.run = null; tips = null; hud.tips = null; hud.run = null; hud.pops.clear(); hud.tags.clear(); hud.timing = {}; hud.hint = ""; over_t = -1.0; over_at = -1
 
 func _build(home: Array, away: Array, levels: Array, seed_: int, opts: Dictionary, court: String) -> void:
 	_clear()
@@ -133,7 +134,7 @@ func start_match(c: Dictionary) -> void:
 	var home: Array = c.home.map(func(i: String) -> Dictionary: return Roster.by_id(i) if c.kind == "quick" and L.std else Career.rated(i, cards)); var away: Array = c.away.map(Roster.by_id)
 	if add > 0: away = away.map(Career.boosted.bind(add))
 	if c.has("style"): away = away.map(Career.styled.bind(c.style)); opts.foe = Career.STYLES[c.style].tactic.duplicate()          # CR-207
-	if not c.kind in ["tutorial", "shootout"]:          # skills (CR-141): one's own as they are chosen, the others with their first three, the easiest opponents with none
+	if not c.kind in ["tutorial", "shootout", "train"]:          # skills (CR-141): one's own as they are chosen, the others with their first three, the easiest opponents with none
 		home = home.map(func(x: Dictionary) -> Dictionary: var y := x.duplicate(); y["arts"] = SkillBook.give(x.id, c.kind == "quick" and L.std); return y)
 		if c.level > 0: away = away.map(func(x: Dictionary) -> Dictionary: var y := x.duplicate(); y["arts"] = Arts.plain(x); return y)
 	_build(home, away, levels, int(c.get("seed", randi())), opts, c.get("court", "macau"))
@@ -149,6 +150,8 @@ func start_match(c: Dictionary) -> void:
 		tips = BbTips.new(SaveGame.data.told); hud.tips = tips; if run.sim.n < 2: tips.skip = BbTips.ALONE
 		if SaveGame.data.flags.guard: tips.did("guard")          # he found it before there was a book
 		if hud.tip != "": tips.rest = 8.0
+	if c.kind == "train":
+		drill = BbDrill.new(); drill.endless = c.get("endless", false); drill.begin(run, c.drill, int(c.get("seed", randi()))); hud.follow(drill); hud.tip = Tx.s("tr_d." + c.drill); tips = BbTips.new({}); tips.list = tips.list.filter(func(x: Dictionary) -> bool: return x.id in drill.k.teach); hud.tips = tips; tips.rest = 5.0
 	if c.kind == "tutorial": coach = Coach.new(); coach.setup(self); world.add_child(coach)
 	screens.go("none"); _face(c, hud.names, Tx.s("court." + c.get("court", "macau")), Tx.s("first_to", [run.sim.target]) if run.sim.target > 0 else Tx.s("hud.timed"))
 
@@ -181,7 +184,7 @@ func _on(e: Dictionary) -> void:
 
 func _physics_process(_d: float) -> void:
 	if run == null or demo: return
-	var s := run.sim; if not s.practice and (maxi(s.score[0], s.score[1]) * 2 >= s.target or s.clock < 60.0): run.rec.follow(3, (s.tick if over_at < 0 else over_at) - 140)          # ready for the replay of the last basket. When the match is over the copy waits there: past the place where the replay begins it would be of no use, and the whole match would be worked out again while the picture stands still (CR-160)
+	var s := run.sim; if drill == null and not s.practice and (maxi(s.score[0], s.score[1]) * 2 >= s.target or s.clock < 60.0): run.rec.follow(3, (s.tick if over_at < 0 else over_at) - 140)          # ready for the replay of the last basket. When the match is over the copy waits there: past the place where the replay begins it would be of no use, and the whole match would be worked out again while the picture stands still (CR-160)
 	var rx := s.players[0].right().x; input.has_ball = s.owner == 0; input.coming = s.coming(0); input.side_hint = float(s.db.get("hand", 1)) * (1.0 if rx >= 0.0 else -1.0)
 	var me := s.players[0]; input.ball_dir = me.right() * float(s.db.get("hand", 1)); touch.energy = me.energy / Ult.FULL; touch.ult_left = me.ult / float(Ult.TICKS[Ult.kind(me)]); touch.ult_side = "any" if s.practice else Ult.side(me)
 	touch.euro = s.owner == 0 and me.act in [PlayerSim.Act.LAYUP, PlayerSim.Act.DUNK] and not me.air and not me.info.has("euro")
@@ -227,6 +230,8 @@ func _process(dt: float) -> void:
 	if run and not demo and touch.visible and not paused: touch.see(view.cam, view.chars, dt)
 	if run and view: touch.modulate.a = 0.0 if view.party else 1.0          # nothing to press while the winners are in the picture (CR-132)
 	if run and run.sim.contest and run.sim.contest.hold and cfg.has("field"): cfg.field.work(5.0 if run.sim.contest.t < Shootout.WAIT - 60 else 9.0); run.sim.contest.hold = not cfg.field.done()          # the others are not ready yet
+	if drill != null and drill.over and not paused and screens.current == "none":
+		var n := drill.score; var id: String = drill.k.id; hud.visible = false; touch.visible = false; run.running = false; screens.go("train_done", {"cfg": cfg, "n": n, "drill": BbDrill.settle(id, n, cfg.home[0])}); return
 	if over_t >= 0.0 and not paused:
 		over_t += dt
 		if over_t > 3.2 and run.sim.contest: over_t = -1.0; hud.visible = false; touch.visible = false; screens.go("shoot_end", Records.shootout(cfg, run.sim))

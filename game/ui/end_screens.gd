@@ -133,7 +133,7 @@ func _s_finale() -> void:
 const LEARNT := ["sprint", "fake", "shoot", "skill", "layup", "dunk", "pass", "ult"]
 const NEW := ["guard", "block", "steal"]
 func _s_tutorial_done() -> void:
-	var me: String = SaveGame.data.last.me; var dev: String = main.input.device; var q := _done(Tx.s("tut.done"), true, me, true, ["ball", Tx.s("tut.play"), quick], [["home", Tx.s("main_menu"), main.to_menu]]); var w := q.size.x; var sheet := Control.new(); sheet.mouse_filter = MOUSE_FILTER_IGNORE; add(sheet, q.position); sheet.size = q.size
+	var me: String = SaveGame.data.last.me; var dev: String = main.input.device; var q := _done(Tx.s("tut.done"), true, me, true, ["ball", Tx.s("tut.play"), quick], [["home", Tx.s("main_menu"), main.to_menu], ["cone", Tx.s("tr.more"), func() -> void: main.to_menu(); go("train"), 150.0]]); var w := q.size.x; var sheet := Control.new(); sheet.mouse_filter = MOUSE_FILTER_IGNORE; add(sheet, q.position); sheet.size = q.size
 	sheet.draw.connect(func() -> void:
 		Kit.text(sheet, Tx.s("tut.learnt"), Vector2(4, 112), 24, Kit.GOLD, null, 0); var cw := w / 4.0
 		for i in LEARNT.size():
@@ -143,6 +143,22 @@ func _s_tutorial_done() -> void:
 		for i in NEW.size() + 1:
 			var y := 326.0 + i * 54.0; var last := i == NEW.size(); var say := Tx.s("tut.clear") if last else BbTips.words(NEW[i], dev); var r := Rect2(0, y, w - 10.0, 46.0); Kit.panel(sheet, r, Color(Kit.INK, 0.9)); Kit.panel(sheet, Rect2(0, y, 64, 46), Color("35508f"))
 			Badge.mark(sheet, "ball" if last else NEW[i], Vector2(32, y + 23.0), 14.0, Color.WHITE, Color("35508f")); Kit.text(sheet, say, Vector2(78, y + 23.0), 21, Kit.MIST, Kit.body, 0, 0, Kit.INK, r.size.x - 96.0))
+## The training (CR-239): the nine steps, and three exercises for the defence. For the stars, or on and on at the level he plays at.
+var on_and_on := true
+func _s_train() -> void:
+	var L: Dictionary = SaveGame.data.last; var a := area(); head(Tx.s("menu.tutorial")); char_view = CharView.new(); add(char_view, Vector2(a.position.x, a.position.y + 70.0)); char_view.size = Vector2(370.0, a.size.y - 80.0); char_view.show_char(L.me); char_view.yaw = 0.45; var x := a.position.x + 390.0; var y := a.position.y + 78.0; var w := a.end.x - x
+	var court: String = L.court if Career.court_open(L.court) else "macau"; var h := minf((a.end.y - y - 58.0) / 2.0, 300.0)
+	for i in BbDrill.LIST.size() + 1:
+		var b: DrillTile
+		if i == 0: b = DrillTile.of("basic", Tx.s("tr.basic"), Tx.s("menu.tutorial_sub"), 0, [], Tx.s("tr.did") if SaveGame.data.flags.tutorial else "", tutorial)
+		else: var k: Dictionary = BbDrill.LIST[i - 1]; var n := BbDrill.best(k.id); b = DrillTile.of(k.id, Tx.s("tr." + k.id), Tx.s("tr_d." + k.id), BbDrill.stars(k.id, n), k.stars, Tx.s("tr.best", [n]), func() -> void: main.sound.play("ui_ok", 0.6); main.start_match(BbDrill.cfg(k.id, L.me, court, on_and_on)))
+		add(b, Vector2(x + (i % 2) * w / 2.0, y + (i / 2) * h)); b.size = Vector2(w / 2.0 - 8.0, h - 10.0); if i == int(SaveGame.data.flags.tutorial): first = b
+	var by := a.end.y - 46.0; for j in 2: var t := btn([Tx.s("tr.endless"), Tx.s("tr.stars")][j], Vector2(x + j * 190.0, by), func() -> void: on_and_on = j == 0; go("train"), Vector2(182.0, 44)); t.on = on_and_on == (j == 0); t.fsize = 21
+	lab(Tx.s("tr.free", [Tx.s("level." + str(int(SaveGame.data.settings.level)))]) if on_and_on else Tx.s("tr.about"), Vector2(x + 392.0, by), 17, Kit.MIST, null, w - 392.0)
+func _s_train_done() -> void:
+	var r: Dictionary = ctx; var d: Dictionary = r.drill; var id: String = r.cfg.drill; var me: String = r.cfg.home[0]; var word := Tx.s("tr." + id)
+	var q := _done(word, d.stars > 0, me, d.stars > 0, ["cone", Tx.s("tr.again"), func() -> void: main.start_match(BbDrill.cfg(id, me, r.cfg.court))], [["home", Tx.s("main_menu"), main.to_menu], ["cone", Tx.s("tr.back"), func() -> void: main.to_menu(); go("train"), 150.0]])
+	_beside(word, Tx.s("tr.times", [r.n]), Tx.s("tr.record") if d.record else "", q); add(DrillSheet.after(id, r.n, BbDrill.by_id(id).stars, Tx.s("tr.best", [d.best]), Tx.s("tr.point", [Roster.title(me), d.points]) if d.points > 0 else "", Vector2(q.size.x, 330.0)), q.position + Vector2(0, 108.0))
 ## The shooting contest is over: the place, the points, everybody's balls, and once more (CR-114).
 func _s_shoot_end() -> void:
 	var r: Dictionary = ctx; field = r.cfg.field; var won_: bool = r.rank == 1; var word := Tx.s("shoot.first") if won_ else Tx.s("shoot.place", [r.rank]); var q := _done(word, won_, r.cfg.home[0], won_, ["rings", Tx.s("shoot.again"), _begin], [["home", Tx.s("main_menu"), main.to_menu], ["man", Tx.s("shoot.others"), func() -> void: main.to_menu(); go("shoot"), 150.0]])

@@ -43,7 +43,7 @@ func back() -> void:
 	main.sound.play("ui_back", 0.6)
 	match current:
 		"title", "none": pass
-		"results", "tutorial_done": main.to_menu()
+		"results", "tutorial_done", "train_done": main.to_menu()
 		"settings": go("pause" if main.paused else "menu")
 		"mates": go(ctx)
 		"menu": go("title")

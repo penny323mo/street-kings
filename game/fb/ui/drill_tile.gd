@@ -6,6 +6,10 @@ const BOARD := 146.0
 const ME := Color("ffd54a")
 ## Places as shares of the board, the goal at the right. me, mates, foes: men; run: a way on foot; ball: ways of the ball, broken lines.
 const PLANS := {
+	"basic": {"hoop": true, "me": [0.22, 0.56], "run": [[0.28, 0.55], [0.46, 0.52]], "ball": [[[0.54, 0.51], [0.80, 0.50]]]},
+	"board": {"hoop": true, "me": [0.50, 0.76], "foes": [[0.26, 0.24], [0.62, 0.30]], "run": [[0.56, 0.71], [0.68, 0.58]], "ball": [[[0.32, 0.27], [0.82, 0.48]]], "at": [0.75, 0.52]},
+	"block": {"hoop": true, "me": [0.50, 0.51], "foes": [[0.26, 0.53]], "run": [[0.44, 0.51], [0.36, 0.52]], "at": [0.28, 0.40]},
+	"stop": {"hoop": true, "me": [0.52, 0.50], "foes": [[0.18, 0.48]], "run": [[0.24, 0.48], [0.42, 0.49]], "at": [0.24, 0.58], "wall": true},
 	"finish": {"me": [0.40, 0.52], "spots": [[0.34, 0.18], [0.30, 0.84], [0.56, 0.24]], "ball": [[[0.46, 0.52], [0.93, 0.44]]]},
 	"attack": {"me": [0.14, 0.58], "foes": [[0.44, 0.52]], "run": [[0.20, 0.60], [0.34, 0.80], [0.52, 0.82], [0.64, 0.64]], "ball": [[[0.68, 0.60], [0.93, 0.48]]]},
 	"defend": {"me": [0.62, 0.52], "foes": [[0.24, 0.44]], "run": [[0.31, 0.45], [0.50, 0.49]], "at": [0.31, 0.54], "wall": true},
@@ -48,8 +52,13 @@ func _draw() -> void:
 	for i in need.size(): Glyph.star(self, Vector2(gone + 9.0, y), 9.5, (Kit.MIST if hot else Kit.GOLD) if i < stars else Kit.INK.lerp(Kit.MIST, 0.32)); gone += 21.0 + Kit.text(self, str(need[i]), Vector2(gone + 21.0, y), sz + 1, Kit.MIST if i < stars or hot else Kit.GREY, Kit.num, 0) + 7.0
 	Kit.text(self, best, Vector2(size.x - 27.0, y), sz - 1, Kit.GOLD if best != "" and not hot else Kit.MIST, Kit.body, 2)
 func board(r: Rect2) -> void:
-	var p: Dictionary = PLANS[plan]; var line := Color(1, 1, 1, 0.5); Kit.panel(self, r, Color("2b6e4c"), SLOPE)
-	if p.get("whole", false): Ink.ring(self, _at(r, [0.5, 0.5]), r.size.y * 0.24, 2.0, line); _stroke(_at(r, [0.5, 0.03]), _at(r, [0.5, 0.97]), 2.0, line)
+	var p: Dictionary = PLANS[plan]; var line := Color(1, 1, 1, 0.5); Kit.panel(self, r, Color("2b6e4c") if not p.get("hoop", false) else Color("2f5f9e"), SLOPE)
+	if p.get("hoop", false):          # a basketball court: the arc, the lane, the board and the ring
+		var arc: Array = range(13).map(func(i: int) -> Vector2: var g := -PI * 0.5 + PI * i / 12.0; return _at(r, [0.86 - cos(g) * 0.55, 0.5 + sin(g) * 0.42]))
+		for i in 12: _stroke(arc[i], arc[i + 1], 2.0, line)
+		for y in [0.34, 0.66]: _stroke(_at(r, [0.58, y]), _at(r, [0.985, y]), 2.0, line)
+		_stroke(_at(r, [0.58, 0.34]), _at(r, [0.58, 0.66]), 2.0, line); _stroke(_at(r, [0.93, 0.40]), _at(r, [0.93, 0.60]), 4.0, Color.WHITE); Ink.ring(self, _at(r, [0.875, 0.5]), 6.0 * r.size.x / BOARD, 2.5, Kit.ORANGE)
+	elif p.get("whole", false): Ink.ring(self, _at(r, [0.5, 0.5]), r.size.y * 0.24, 2.0, line); _stroke(_at(r, [0.5, 0.03]), _at(r, [0.5, 0.97]), 2.0, line)
 	else:
 		_stroke(_at(r, [0.76, 0.16]), _at(r, [0.76, 0.84]), 2.0, line); for y in [0.16, 0.84]: _stroke(_at(r, [0.76, y]), _at(r, [0.985, y]), 2.0, line)
 		_stroke(_at(r, [0.965, 0.32]), _at(r, [0.965, 0.68]), 5.0, Color.WHITE)
