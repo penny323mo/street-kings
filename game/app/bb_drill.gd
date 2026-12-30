@@ -119,10 +119,9 @@ func _foe() -> int: return sim.n
 func lead(intents: Array) -> void:
 	if over or sim.phase != MatchSim.Phase.LIVE: return
 	if k.id == "board": intents[1].clear()
-	if k.id == "stop":
-		if wait > 0: intents[1].clear()
-	elif wait > 0:          # it is decided: nobody plays on
+	if wait > 0:          # it is decided: nobody plays on
 		for i in range(sim.n, intents.size()): intents[i].clear()
+	elif k.id == "stop": pass          # he plays as he likes
 	else:
 		var f := _foe(); var p := sim.players[f]; var it: Intent = intents[f]; var q := ai.minds[f]
 		if not _shot.is_empty() or sim.owner != f: it.clear(); return

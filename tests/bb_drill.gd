@@ -18,6 +18,7 @@ func play(id: String, how: String, seed_: int, endless := false, most := 60 * 15
 		if e.type == "SHOT" and e.who == f: out.shots += 1
 		if e.type == "BASKET": out.in += 1
 		if e.type == "RIM" and f_[0] - rim[0] > 60: rim[0] = f_[0]
+		if e.type == "SHOT" and e.who == f and d.wait > 0 and d.wait < BbDrill.GAP - 20: out.after = int(out.get("after", 0)) + 1
 		if e.type == "PUMP": out.pumps += 1)
 	d.judged.connect(func(_g: bool, _w: String) -> void: if id == "board" and d.told != "": ok(d._far < 5.0, "D2 the distance is of this jump", "%.1f m" % d._far))
 	d.judged.connect(func(_g: bool, w: String) -> void: out.why[w] = int(out.why.get(w, 0)) + 1; out.told.append(d.told))
@@ -34,6 +35,7 @@ func play(id: String, how: String, seed_: int, endless := false, most := 60 * 15
 	while not d.over and t < most:
 		r.tick(); t += 1
 		if d.t == 1: out.places = out.places and m.owner == f and m.phase == MatchSim.Phase.LIVE and m.players.all(func(p: PlayerSim) -> bool: return Court.in_bounds(p.pos) and not p.air)
+	ok(int(out.get("after", 0)) == 0, "D2 nobody plays on when it is decided", "%s %s %d" % [id, how, int(out.get("after", 0))])
 	press({}); inp.free(); out.d = d; out.t = t; r.before_tick = Callable(); r.after_think = Callable(); r.free(); return out
 func press(keys: Dictionary) -> void:
 	for w: String in ["guard", "shoot"]:
