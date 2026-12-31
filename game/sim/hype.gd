@@ -43,8 +43,9 @@ static func name_of(s: Dictionary) -> String:
 
 # ---------------------------------------------------------------- street rules
 ## bank: tricks put points by, a basket brings them in; when the others score first they are gone, and a block or a steal takes them over (CR-240).
+## share: everybody of a side who scores gets his light, and with the last one three points come on top (CR-241).
 ## "" is the ordinary game. flash: a stylish basket is worth one more. long: four points from outside the arc. paint: three points for a lay-up or a dunk. lock: a block or a steal is worth a point.
-const HOUSE := ["", "flash", "long", "paint", "lock", "bank"]
+const HOUSE := ["", "flash", "long", "paint", "lock", "bank", "share"]
 const PUTS := {"ankles": 2, "fooled": 1, "combo": 1, "pass": 1}          # what a trick puts by: also the second and third move of a combination, and a ball caught that came behind the back or without a look
 const TIMES := {"combo": 2, "pass": 1}       # so often in one attack: nobody gets rich by dancing on the spot
 const MOST := 5                             # that much can lie there: from then on only a basket is of use
@@ -59,7 +60,7 @@ static func base(m: MatchSim, three: bool, rim: bool) -> int:
 	if three: return 4 if m.house == "long" else 3
 	return 3 if rim and m.house == "paint" else 2
 ## What a player may expect of a basket: on style day about four of ten finishes at the rim are stylish ones.
-static func likely(m: MatchSim, three: bool, rim: bool) -> float: return base(m, three, rim) + (0.4 if rim and m.house == "flash" else 0.0)
+static func likely(m: MatchSim, three: bool, rim: bool, p: PlayerSim = null) -> float: return base(m, three, rim) + (0.4 if rim and m.house == "flash" else 0.0) + (pull(m, p) if p != null else 0.0)
 ## +1 when the rule pulls the play outside, -1 when it pulls it to the ring.
 static func lean(m: MatchSim) -> float: return 1.0 if m.house == "long" else -1.0 if m.house == "paint" else 0.0
 ## A bar that is told what a basket was. In the order of BallPlay._count.
@@ -74,6 +75,19 @@ static func _put(m: MatchSim, p: PlayerSim, n: int, of: String) -> void:
 	if n > 0: m.bank[p.team] += n; m.emit("BANK", p.id, {"team": p.team, "add": n, "n": m.bank[p.team], "of": of})
 ## A basket of this side: what lay by comes on top, and both start again from nothing.
 static func cash(m: MatchSim, team: int) -> int: var n: int = m.bank[team]; m.bank = [0, 0]; m.tricks = []; return n
+## Everybody has to score: is this one still without his light?
+static func dark(m: MatchSim, p: PlayerSim) -> bool: return m.house == "share" and m.n > 1 and not m.practice and not p.id in m.lit[p.team]
+## A basket of this one. The points that come on top when he was the last: one for each of the side. Then all begin again.
+static func light(m: MatchSim, p: PlayerSim) -> int:
+	if not dark(m, p): return 0
+	m.lit[p.team].append(p.id)
+	if m.lit[p.team].size() < m.n: return 0
+	m.lit[p.team] = []; return m.n
+## How much more a basket of his is worth to the side: most for the last one, nothing while all are the same. The next basket ends a golden overtime: then it is worth nothing.
+static func pull(m: MatchSim, p: PlayerSim) -> float:
+	if not dark(m, p) or m.lit[p.team].is_empty() or m.overtime and m.over_kind != "four": return 0.0
+	return 1.5 if last(m, p) else 0.6
+static func last(m: MatchSim, p: PlayerSim) -> bool: return dark(m, p) and m.lit[p.team].size() == m.n - 1
 ## A point for a stop on defence day; when it decides the match, `decided` ends it after everybody has moved.
 static func stop(m: MatchSim, p: PlayerSim) -> void:
 	if m.house == "bank" and not m.practice and m.phase == MatchSim.Phase.LIVE: var n := mini(int(m.bank[1 - p.team]), MOST - int(m.bank[p.team])); m.bank[1 - p.team] = 0; _put(m, p, n, "stop")

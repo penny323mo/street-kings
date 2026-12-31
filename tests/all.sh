@@ -68,6 +68,7 @@ part fbtips    "$G" --headless --path game -s ../tests/fb_tips.gd
 part fbnow     "$G" --headless --path game -s ../tests/fb_now.gd
 part fbcalled  "$G" --headless --path game -s ../tests/fb_called.gd
 part bbbank    "$G" --headless --path game -s ../tests/bb_bank.gd
+part bbshare   "$G" --headless --path game -s ../tests/bb_share.gd
 part bbdrill   "$G" --headless --path game -s ../tests/bb_drill.gd
 part fbstreet  "$G" --headless --path game -s ../tests/fb_street.gd
 part fbladder  "$G" --headless --path game -s ../tests/fb_ladder.gd

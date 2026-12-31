@@ -31,7 +31,7 @@ var carry: Array = []                       # [skill, how far it has rested]
 var big_text := 1.0
 var put := [0.0, 0.0]                        # points have just gone into the bank of a team (CR-240)
 var took := -1                               # tick of a steal that emptied theirs: it has its plate
-func low() -> float: return 52.0 if run != null and run.sim.house == "bank" else 0.0          # so much lower the advice lies, under what the sides have put by
+func low() -> float: return 0.0 if run == null else 52.0 if run.sim.house == "bank" else 68.0 if run.sim.house == "share" else 0.0          # so much lower the advice lies, under what the sides have put by
 
 func _ready() -> void:
 	mouse_filter = MOUSE_FILTER_IGNORE; _fit(); get_viewport().size_changed.connect(_fit)
@@ -69,11 +69,14 @@ func _on(e: Dictionary) -> void:
 			if e.has("contest"):
 				if e.gold: pop(Tx.s("shoot.gold"), "", Kit.GOLD, true, 1.1)
 				return
-			if e.has("loose"): pop(Tx.s("pop.basket"), "", Kit.TEAM[e.team]); return
+			var lit_: String = "" if not e.has("lit") else Tx.s("share.all", [e.share]) if e.share > 0 else Tx.s("share.n", [e.lit, s.n])          # CR-241
+			if lit_ != "": put[e.team] = 1.0
+			if e.has("loose"): pop(Tx.s("pop.basket"), lit_, Kit.TEAM[e.team]); return
 			close_pts = e.pts
 			if e.get("style", false): _tag(e.who, Tx.s("pop.style"), best(e.team))
 			var sub := Tx.s("pop.scorer", [_name(e.who), e.pts]) if e.assist < 0 else Tx.s("pop.assist", [_name(e.who), e.pts, _name(e.assist)])
 			if e.has("bank"): sub += Tx.s("gap") + Tx.s("bank.cash", [e.bank]); put[e.team] = 1.0
+			if lit_ != "": sub += Tx.s("gap") + lit_
 			if Replay.decisive(e, s): pops.clear(); pop(Tx.s("pop.killer") if s.score[e.team] - e.pts <= s.score[1 - e.team] + 1 else Tx.s("pop.winner"), sub, best(e.team), true, 3.0)
 			elif e.has("art"): pop(Tx.s("pop.art", [Tx.s("art." + e.art)]), sub, Kit.TEAM[e.team], true, 1.8)          # what everybody will talk about is the skill, not the kind of shot (CR-141)
 			elif e.get("oop", false): pop(Tx.s("pop.oop"), sub, best(e.team), true, 1.8)
@@ -226,6 +229,7 @@ func _score() -> void:
 	Kit.text(self, (Tx.s("hud.next") if m.over_kind == "golden" else Tx.s("rule.ot.four")) if m.overtime else Tx.s("first_to", [m.target]) if m.target > 0 else Tx.s("hud.timed"), k.get_center() + Vector2(0, 17), 17, Color(on, 0.85), null, 1, 0, Kit.INK, 102.0)          # 12 was 6.5 points on a phone (CR-174)
 	if m.house != "": var hc := Rect2(c + 164, y + 54, 104, 24); Kit.panel(self, hc, Kit.GOLD, 0.25); Kit.text(self, Tx.s("house." + m.house), hc.get_center(), 16, Kit.INK, null, 1, 0, Kit.INK, 96.0)
 	if m.house == "bank": _bank(c, y)
+	if m.house == "share" and m.n > 1: _lit(c, y)
 	dial = {}; if m.use_shot_clock and m.phase == MatchSim.Phase.LIVE: _dial(m, y)
 
 ## Under the score of each side: what lies in its bank (CR-240).
@@ -233,6 +237,16 @@ func _bank(c: float, y: float) -> void:
 	for t in 2:
 		var mid := c + (-165.0 if t == 0 else 165.0); var r := Rect2(mid - 67.5, y + 80.0, 135.0, 26.0); Kit.panel(self, r, Color(Kit.INK, 0.92), 0.25)
 		for i in Hype.MOST: var full: bool = i < int(run.sim.bank[t]); Ink.disc(self, Vector2(mid + (i - 2) * 21.0, r.get_center().y), (8.0 if full else 5.0) + 3.0 * put[t] * float(full), Kit.GOLD if full else Color(Kit.MIST, 0.35))
+
+## Under the score of each side: the faces of those who have scored in this round are bright, with a gold edge (CR-241).
+func _lit(c: float, y: float) -> void:
+	var m := run.sim
+	for t in 2:
+		var mid := c + (-165.0 if t == 0 else 165.0); var w := 44.0 * m.n + 8.0; Kit.panel(self, Rect2(mid - w * 0.5, y + 80.0, w, 44.0), Color(Kit.INK, 0.92), 0.15)
+		for i in m.n:
+			var p := m.players[t * m.n + i]; var has: bool = p.id in m.lit[t]; var r := Rect2(mid + (i - m.n * 0.5) * 44.0 + 3.0, y + 83.0, 38.0, 38.0)
+			SlantButton.portrait(self, r, p.data.id, t == 1, 1.0 if has else 0.38)
+			if has: Kit.frame(self, r.grow(1.0 + 2.0 * put[t]), Kit.GOLD, 3.0)
 
 func follow(d: BbDrill) -> void: drill = d; d.judged.connect(func(good: bool, why: String) -> void: pops.clear(); pop(Tx.s("tr_w." + why), Tx.s("gap").join([d.told] if good else [Tx.s("tr_h." + why)] + ([d.told] if d.told != "" else [])), Kit.TEAL if good else Kit.RED, false, 1.3 if good else 2.2))
 ## The board of an exercise: its name, which try, how many good ones, the stars, and a mark for each.
@@ -306,6 +320,7 @@ func ball_over() -> int: var o := run.sim.owner; return -1 if o < 0 or o == run.
 ## The mark itself: a diamond in place of the small mark. It was a drawn ball, and beside the real one it looked like a second (CR-179). top: just over the hair.
 static func ball_mark(top: Vector2, grow := 0.0) -> PackedVector2Array: var c := top + Vector2(0, -13); return PackedVector2Array([c + Vector2(0, -12 - grow), c + Vector2(10 + grow, 0), c + Vector2(0, 12 + grow), c + Vector2(-10 - grow, 0)])
 func _has_ball(top: Vector2, col: Color) -> void: Ink.plate(self, ball_mark(top, 2.5), Kit.INK); Ink.plate(self, ball_mark(top), col); Ink.plate(self, ball_mark(top, -6.5), Color.WHITE)
+func _star(top: Vector2, col: Color) -> void: Glyph.star(self, top + Vector2(0, -9), 12.5, Kit.INK); Glyph.star(self, top + Vector2(0, -9), 9.0, col)
 func _markers() -> void:
 	var m := run.sim; var cam := view.cam
 	if view.orbit >= 0.0 or view.focus >= 0 or cam.global_position.length() < 0.5: return          # no marks of the court float over a face
@@ -324,8 +339,10 @@ func _markers() -> void:
 				var w := aimed[i]; var s := 0.7 + 0.3 * w; var a_ := cam.unproject_position(ch + Vector3(0.42, 0.02, 0)).x - foot.x; var tip := top + Vector2(0, 1)
 				draw_set_transform(foot, 0, Vector2(1, 0.36)); Ink.ring(self, Vector2.ZERO, a_, 6.0, Color(Kit.INK, 0.5 * w)); Ink.ring(self, Vector2.ZERO, a_, 3.5, Color(Kit.TEAL, w)); draw_set_transform(Vector2.ZERO)
 				Ink.tri(self, tip + Vector2(-13, -19) * s, tip + Vector2(13, -19) * s, tip + Vector2(0, 1), Color(Kit.INK, w)); Ink.tri(self, tip + Vector2(-9.5, -16.5) * s, tip + Vector2(9.5, -16.5) * s, tip + Vector2(0, -3), Color(Kit.TEAL.lightened(0.25), w))
+			elif i != ball_over() and Hype.dark(m, p): _star(top, Kit.GOLD)
 			elif i != ball_over(): Ink.disc(self, top + Vector2(0, -5), 4.5, Kit.INK); Ink.disc(self, top + Vector2(0, -5), 3.2, col)
 			if p.calling > 0 and m.offense == p.team: Kit.text(self, "!", top + Vector2(0, -20), 24, Kit.GOLD, null, 1, 5)
+		elif i != ball_over() and Hype.last(m, p): _star(top, Kit.RED)          # the one to stop: with him they are complete
 		elif i != ball_over(): Ink.tri(self, top + Vector2(-6, -9), top + Vector2(6, -9), top + Vector2(0, -1), Kit.INK); Ink.tri(self, top + Vector2(-4, -8), top + Vector2(4, -8), top + Vector2(0, -3), col)
 		if i == ball_over(): _has_ball(top, col)
 	away.step(run, view, get_viewport_rect(), free_zone(), taken(), get_process_delta_time()); away.draw(self, m, aimed)

@@ -73,6 +73,7 @@ var faked := {}                         # attacker id -> tick of his last fake t
 var bank := [0, 0]                      # what the tricks of each side have put by (Hype, CR-240)
 var tricks := []                        # the tricks of this attack
 var tricks_of := -1
+var lit := [[], []]                     # who of each side has scored in this round (Hype, CR-241)
 var house := ""                         # rule of the day, Hype.HOUSE
 
 func setup(home: Array, away: Array, seed_: int, opts := {}) -> void:
@@ -260,6 +261,7 @@ func decided_by(t: int) -> String:
 func scored(pts: int, who: int, extra := {}) -> void:
 	var team: int = players[who].team if who >= 0 else offense
 	var three := pts == 3; var by := Hype.cash(self, team); pts += by; if by > 0: extra["bank"] = by
+	if who >= 0 and Hype.dark(self, players[who]): var all := Hype.light(self, players[who]); pts += all; extra["lit"] = n if all > 0 else lit[team].size(); extra["share"] = all
 	score[team] += pts
 	if who >= 0:
 		stats[who].pts += pts
