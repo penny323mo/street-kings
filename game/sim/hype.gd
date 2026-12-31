@@ -16,6 +16,7 @@ const COSTS := 12.0                         # a ball given away
 
 static func add(m: MatchSim, p: PlayerSim, k: String) -> void:
 	if m.practice or m.phase == MatchSim.Phase.OVER: return
+	if k in ["ankles", "fooled"]: trick(m, p, k)
 	var t := p.team; var again: int = m.recent[t].count(k); m.recent[t].append(k)
 	if m.recent[t].size() > LAST: m.recent[t].pop_front()
 	if m.fire[t] > 0: return
@@ -25,6 +26,7 @@ static func add(m: MatchSim, p: PlayerSim, k: String) -> void:
 static func is_three(e: Dictionary) -> bool: return e.get("three", e.get("pts", 2) >= 3)
 static func lost(m: MatchSim, team: int) -> void: m.hype[team] = maxf(0.0, m.hype[team] - COSTS)
 static func tick(m: MatchSim) -> void:
+	if m.tricks_of != m.offense: m.tricks_of = m.offense; m.tricks = []          # the others attack
 	for t in 2:
 		if m.fire[t] <= 0: continue
 		m.fire[t] -= 1
@@ -40,8 +42,12 @@ static func name_of(s: Dictionary) -> String:
 	return "three" if s.pts == 3 else "basket"
 
 # ---------------------------------------------------------------- street rules
+## bank: tricks put points by, a basket brings them in; when the others score first they are gone, and a block or a steal takes them over (CR-240).
 ## "" is the ordinary game. flash: a stylish basket is worth one more. long: four points from outside the arc. paint: three points for a lay-up or a dunk. lock: a block or a steal is worth a point.
-const HOUSE := ["", "flash", "long", "paint", "lock"]
+const HOUSE := ["", "flash", "long", "paint", "lock", "bank"]
+const PUTS := {"ankles": 2, "fooled": 1, "combo": 1, "pass": 1}          # what a trick puts by: also the second and third move of a combination, and a ball caught that came behind the back or without a look
+const TIMES := {"combo": 2, "pass": 1}       # so often in one attack: nobody gets rich by dancing on the spot
+const MOST := 5                             # that much can lie there: from then on only a basket is of use
 const STYLISH := ["oop", "putdunk", "bigdunk", "hook", "fancy"]
 const BROKEN := 150                         # so many ticks after the ankles of a defender went, a basket is still a stylish one
 
@@ -61,8 +67,16 @@ static func basket(m: MatchSim, s: Dictionary) -> void:
 	add(m, m.players[s.by], name_of(s))
 	if s.get("assist", -1) >= 0: var f := m.players[s.assist]; add(m, f, "feed" if f.last_pass in ["behind", "nolook"] else "assist")
 static func stylish(m: MatchSim, s: Dictionary) -> bool: return name_of(s) in STYLISH or m.tick - int(m.broke.get(s.by, -9999)) < BROKEN or s.get("assist", -1) >= 0 and m.players[s.assist].last_pass in ["behind", "nolook"]
+static func trick(m: MatchSim, p: PlayerSim, k: String) -> void:
+	if m.house != "bank" or m.practice or m.phase != MatchSim.Phase.LIVE or m.tricks.count(k) >= int(TIMES.get(k, 99)): return
+	m.tricks.append(k); _put(m, p, mini(PUTS[k], MOST - int(m.bank[p.team])), k)
+static func _put(m: MatchSim, p: PlayerSim, n: int, of: String) -> void:
+	if n > 0: m.bank[p.team] += n; m.emit("BANK", p.id, {"team": p.team, "add": n, "n": m.bank[p.team], "of": of})
+## A basket of this side: what lay by comes on top, and both start again from nothing.
+static func cash(m: MatchSim, team: int) -> int: var n: int = m.bank[team]; m.bank = [0, 0]; m.tricks = []; return n
 ## A point for a stop on defence day; when it decides the match, `decided` ends it after everybody has moved.
 static func stop(m: MatchSim, p: PlayerSim) -> void:
+	if m.house == "bank" and not m.practice and m.phase == MatchSim.Phase.LIVE: var n := mini(int(m.bank[1 - p.team]), MOST - int(m.bank[p.team])); m.bank[1 - p.team] = 0; _put(m, p, n, "stop")
 	if m.house != "lock" or m.practice or m.phase != MatchSim.Phase.LIVE: return
 	m.score[p.team] += 1; m.stats[p.id].pts += 1; m.emit("STOP_POINT", p.id, {"team": p.team}); m.call_point()
 static func decided(m: MatchSim) -> void:

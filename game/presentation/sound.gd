@@ -111,6 +111,7 @@ func _on(e: Dictionary) -> void:
 		"FOOLED": play("ooh", 0.45, 1.12)
 		"FIRE": joy(1.0, foe, 0.95); play("ooh", 0.8); play("boom", 0.8, 1.2)
 		"STOP_POINT": play("tick", 0.5, 1.6)
+		"BANK": play("tick", 0.45, 1.2 + 0.12 * e.n)          # higher the more there is
 		"BODY": play("catch", clampf(v / 12.0, 0.08, 0.4), 0.7)          # a loose ball against a body: dull
 		"BUMP": if v > 3.0: play("step", clampf(v / 9.0, 0.1, 0.6), 0.7)
 		"MOVE": play("squeak%d" % (randi() % 4), 0.34, randf_range(0.9, 1.1)); if e.get("chain", 1) >= 2: play("tick", 0.30, 1.0 + 0.18 * e.chain)

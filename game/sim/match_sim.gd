@@ -70,6 +70,9 @@ var fire := [0, 0]                      # ticks a team still is on fire
 var recent := [[], []]                  # the last plays of each team
 var broke := {}                         # attacker id -> tick at which he broke the ankles of a man
 var faked := {}                         # attacker id -> tick of his last fake that nobody has fallen for yet
+var bank := [0, 0]                      # what the tricks of each side have put by (Hype, CR-240)
+var tricks := []                        # the tricks of this attack
+var tricks_of := -1
 var house := ""                         # rule of the day, Hype.HOUSE
 
 func setup(home: Array, away: Array, seed_: int, opts := {}) -> void:
@@ -256,11 +259,12 @@ func decided_by(t: int) -> String:
 	return "TARGET" if target > 0 and score[t] >= target and score[t] - score[1 - t] >= margin else ""
 func scored(pts: int, who: int, extra := {}) -> void:
 	var team: int = players[who].team if who >= 0 else offense
+	var three := pts == 3; var by := Hype.cash(self, team); pts += by; if by > 0: extra["bank"] = by
 	score[team] += pts
 	if who >= 0:
 		stats[who].pts += pts
 	extra["pts"] = pts; extra["team"] = team
-	if who >= 0: Ult.gain(self, players[who], 35.0 if extra.get("kind", 0) == PlayerSim.Act.DUNK else (38.0 if extra.get("three", pts == 3) else 28.0))
+	if who >= 0: Ult.gain(self, players[who], 35.0 if extra.get("kind", 0) == PlayerSim.Act.DUNK else (38.0 if extra.get("three", three) else 28.0))
 	if extra.get("assist", -1) >= 0: Ult.gain(self, players[extra.assist], 30.0)
 	emit("BASKET", who, extra)
 	bstate = B.SCORING; owner = -1; passing = {}

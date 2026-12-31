@@ -48,7 +48,7 @@ func _bar() -> void:
 # ---------------------------------------------------------------- G2
 func _rules() -> void:
 	var shots := {"three": {"kind": Act.SHOT, "pts": 3}, "mid": {"kind": Act.SHOT, "pts": 2}, "lay-up": {"kind": Act.LAYUP, "pts": 2, "st": "overhand"}, "dunk": {"kind": Act.DUNK, "pts": 2, "st": "two"}, "windmill": {"kind": Act.DUNK, "pts": 2, "st": "windmill"}, "reverse": {"kind": Act.LAYUP, "pts": 2, "st": "reverse"}, "alley-oop": {"kind": Act.DUNK, "pts": 2, "oop": true}, "hook": {"kind": Act.LAYUP, "pts": 2, "st": "hook"}}
-	var want := {"": [3, 2, 2, 2, 2, 2, 2, 2], "flash": [3, 2, 2, 2, 3, 3, 3, 3], "long": [4, 2, 2, 2, 2, 2, 2, 2], "paint": [3, 2, 3, 3, 3, 3, 3, 3], "lock": [3, 2, 2, 2, 2, 2, 2, 2]}
+	var want := {"": [3, 2, 2, 2, 2, 2, 2, 2], "flash": [3, 2, 2, 2, 3, 3, 3, 3], "long": [4, 2, 2, 2, 2, 2, 2, 2], "paint": [3, 2, 3, 3, 3, 3, 3, 3], "lock": [3, 2, 2, 2, 2, 2, 2, 2], "bank": [3, 2, 2, 2, 2, 2, 2, 2]}
 	for h: String in Hype.HOUSE:
 		var m := fresh({"house": h}); var got := []; for k: String in shots: got.append(Hype.points(m, shots[k].merged({"by": 0, "assist": -1})))
 		ok(got == want[h], "G2 points on the day '%s'" % h, str(got))

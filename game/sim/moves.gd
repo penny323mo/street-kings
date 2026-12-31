@@ -522,6 +522,7 @@ static func _launch_move(m: MatchSim, p: PlayerSim) -> void:
 		d.T = clampi(ceili(1.5 * sqrt(way * way + drop * drop) / 0.33), d.T, d.T + 3)
 	d.h0 = BallPlay.dribble_height(m, p); BallPlay._plan_release(m)
 	m.emit("MOVE", p.id, {"act": p.act, "chain": p.chain, "place": p.info.get("place", false), "sig": p.info.get("sig", false)})
+	if p.chain >= 2: Hype.trick(m, p, "combo")
 
 static func _dribble_move(m: MatchSim, p: PlayerSim) -> void:
 	var tm: Array = PlayerSim.TIMING[p.act]

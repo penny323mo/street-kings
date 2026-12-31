@@ -29,6 +29,9 @@ var fps_on := false
 var arts := {}                              # button -> skill that a press would be now (CR-141)
 var carry: Array = []                       # [skill, how far it has rested]
 var big_text := 1.0
+var put := [0.0, 0.0]                        # points have just gone into the bank of a team (CR-240)
+var took := -1                               # tick of a steal that emptied theirs: it has its plate
+func low() -> float: return 52.0 if run != null and run.sim.house == "bank" else 0.0          # so much lower the advice lies, under what the sides have put by
 
 func _ready() -> void:
 	mouse_filter = MOUSE_FILTER_IGNORE; _fit(); get_viewport().size_changed.connect(_fit)
@@ -70,6 +73,7 @@ func _on(e: Dictionary) -> void:
 			close_pts = e.pts
 			if e.get("style", false): _tag(e.who, Tx.s("pop.style"), best(e.team))
 			var sub := Tx.s("pop.scorer", [_name(e.who), e.pts]) if e.assist < 0 else Tx.s("pop.assist", [_name(e.who), e.pts, _name(e.assist)])
+			if e.has("bank"): sub += Tx.s("gap") + Tx.s("bank.cash", [e.bank]); put[e.team] = 1.0
 			if Replay.decisive(e, s): pops.clear(); pop(Tx.s("pop.killer") if s.score[e.team] - e.pts <= s.score[1 - e.team] + 1 else Tx.s("pop.winner"), sub, best(e.team), true, 3.0)
 			elif e.has("art"): pop(Tx.s("pop.art", [Tx.s("art." + e.art)]), sub, Kit.TEAM[e.team], true, 1.8)          # what everybody will talk about is the skill, not the kind of shot (CR-141)
 			elif e.get("oop", false): pop(Tx.s("pop.oop"), sub, best(e.team), true, 1.8)
@@ -89,7 +93,16 @@ func _on(e: Dictionary) -> void:
 		"ENERGY_FULL": if e.who == me: _tag(me, Tx.s("tag_.full"), Kit.GOLD)
 		"MARKED": _tag(e.who, Tx.s("tag_.marked"), Fx.tint(Fx.ULT_COL.gift, s.players[e.who].team == 0))
 		"CATCH": if e.who == me and e.get("feed", 0.0) > 0.55 and s.players[me].pos.length() < 8.2 and s.cleared: _tag(me, Tx.s("tag_.fed"), Kit.TEAL)
-		"STEAL": if s.house != "lock": _tag(e.who, Tx.s("tag_.steal"), best(s.players[e.who].team))
+		"BANK":          # what he did and what it is worth, one plate (CR-126)
+			put[e.team] = 1.0
+			if e.of == "stop":
+				if pops.size() and pops[-1].t == 0.0 and pops[-1].big: pops[-1].sub += Tx.s("gap") + Tx.s("bank.take", [e.add])
+				else: _tag(e.who, Tx.s("tag_.steal") + Tx.s("gap") + Tx.s("bank.take", [e.add]), best(e.team), 1.4); took = s.tick
+			elif e.of == "ankles":
+				if pops.size(): pops[-1].sub += Tx.s("gap") + Tx.s("bank.n", [e.add])
+			elif e.of in ["combo", "pass"] and not (tags.size() and tags[-1].id == e.who and tags[-1].t < 0.15): _tag(e.who, (Tx.s("tag_.combo", [s.players[e.who].chain]) if e.of == "combo" else Tx.s("bank.pass")) + Tx.s("gap") + Tx.s("bank.n", [e.add]), best(e.team), 1.3)
+			elif tags.size() and not tags[-1].has("art"): tags[-1].text += Tx.s("gap") + Tx.s("bank.n", [e.add]); tags[-1].d = 1.3
+		"STEAL": if s.house != "lock" and took != s.tick: _tag(e.who, Tx.s("tag_.steal"), best(s.players[e.who].team))
 		"STOP_POINT": bump[e.team] = 1.0; _tag(e.who, Tx.s("pop.stop"), best(e.team))
 		"FIRE": pop(Tx.s("pop.fire"), Tx.s("pop.fire_d", [names[e.team]]), Kit.ORANGE, true, 2.2)
 		"MATCH_POINT": pop(Tx.s("pop.point"), Tx.s("pop.point_both") if e.both else Tx.s("pop.point_d", [names[e.team]]), Kit.TEAM[e.team] if not e.both else Kit.ORANGE, true, 2.2)
@@ -131,7 +144,7 @@ func _process(dt: float) -> void:
 	for t in tags: t.t += dt
 	tags = tags.filter(func(t: Dictionary) -> bool: return t.t < t.d)
 	dial_t += dt
-	for i in 2: bump[i] = maxf(0.0, bump[i] - dt * 2.0)
+	for i in 2: bump[i] = maxf(0.0, bump[i] - dt * 2.0); put[i] = maxf(0.0, put[i] - dt * 2.0)
 	if not cut.is_empty(): cut.t += dt; if cut.t >= cut.d: cut = {}
 	_stuck(dt)
 	if not timing.is_empty(): timing.t += dt; if timing.t > 1.1: timing = {}
@@ -154,7 +167,7 @@ func _input(e: InputEvent) -> void:
 	if (e is InputEventMouseButton or e is InputEventScreenTouch) and e.pressed and _gui_or_touch(e.position): pause_pressed.emit(); get_viewport().set_input_as_handled()
 
 ## A word of advice stands in the free corner under the pause button, over nobody and beside the basket.
-func corner_box(t: String) -> Rect2: var s := Kit.safe(self); return Rect2(s.position.x + 8, s.position.y + 52, minf(Kit.width(t, 20) + 50.0, size.x / 2 - 148.0 - s.position.x), 40)
+func corner_box(t: String) -> Rect2: var s := Kit.safe(self); return Rect2(s.position.x + 8, s.position.y + 52 + low(), minf(Kit.width(t, 20) + 50.0, size.x / 2 - 148.0 - s.position.x), 40)
 ## Where the word of the coach stands: in the row of the score, which a lesson does not have. Lower down it lay on the backboard (CR-157).
 func hint_box() -> Rect2: var s := Kit.safe(self); var w := clampf(Kit.width(hint, 22) + 64.0, 520.0, s.size.x - 2.0 * (pause_rect().size.x + 16.0)); return Rect2(size.x / 2 - w / 2, s.position.y, w, 50)
 static func clock_text(t: float) -> String: return "%d:%02d" % [int(ceilf(t)) / 60, int(ceilf(t)) % 60] if t >= 10.0 else "%.1f" % t
@@ -189,11 +202,11 @@ func _score() -> void:
 	var mine := m.players[0]; var full := lerpf(1.0, FAINT, aside)
 	if view != null and view.close_t < view.CLOSE_LEN and view.close_k != "warm": pass          # the small picture of the basket stands there: advice over it is read by nobody. The points stay (CR-164)
 	elif UltNow.on(m, mine):          # his signature move runs: what to do with it, and how long it lasts
-		var k0 := UltNow.what(m, mine); var say := UltNow.words(k0, device); var from := Kit.safe(self).position.x + 8.0; lesson = Rect2(from, y + 60, minf(Tips.wide(say), c - 40.0 - from), 48); UltNow.plate(self, lesson, say, k0, mine.ult / float(Ult.TICKS[Ult.kind(mine)]), false, false, full)
+		var k0 := UltNow.what(m, mine); var say := UltNow.words(k0, device); var from := Kit.safe(self).position.x + 8.0; lesson = Rect2(from, y + 60 + low(), minf(Tips.wide(say), c - 40.0 - from), 48); UltNow.plate(self, lesson, say, k0, mine.ult / float(Ult.TICKS[Ult.kind(mine)]), false, false, full)
 	elif UltNow.foe(m, mine) != null:          # an opponent's: how one defends against it
-		var o := UltNow.foe(m, mine); var k0 := UltNow.what(m, o); var say := Tx.s("foe." + k0, [Roster.title(o.data.id)]); var from := Kit.safe(self).position.x + 8.0; lesson = Rect2(from, y + 60, minf(Tips.wide(say), c - 40.0 - from), 48); UltNow.plate(self, lesson, say, k0, o.ult / float(Ult.TICKS[Ult.kind(o)]), false, true, full)
+		var o := UltNow.foe(m, mine); var k0 := UltNow.what(m, o); var say := Tx.s("foe." + k0, [Roster.title(o.data.id)]); var from := Kit.safe(self).position.x + 8.0; lesson = Rect2(from, y + 60 + low(), minf(Tips.wide(say), c - 40.0 - from), 48); UltNow.plate(self, lesson, say, k0, o.ult / float(Ult.TICKS[Ult.kind(o)]), false, true, full)
 	elif tips != null and not tips.now.is_empty():           # in the free corner, over nobody
-		var say := BbTips.words(tips.now.id, device); var from := Kit.safe(self).position.x + 8.0; lesson = Rect2(from, y + 60, minf(Tips.wide(say), c - 40.0 - from), 48); tips.plate(self, lesson, say, false, full)
+		var say := BbTips.words(tips.now.id, device); var from := Kit.safe(self).position.x + 8.0; lesson = Rect2(from, y + 60 + low(), minf(Tips.wide(say), c - 40.0 - from), 48); tips.plate(self, lesson, say, false, full)
 	elif tip != "" and tip_t < 5.0:                          # a word of advice in the free corner, over nobody
 		var ta := full * clampf(tip_t * 4.0, 0.0, 1.0) * clampf((5.0 - tip_t) * 2.0, 0.0, 1.0); var tr := corner_box(tip); var tw := tr.size.x; shade = tr
 		Kit.panel(self, tr, Color(Kit.INK, 0.90 * ta), 0.18); Kit.panel(self, Rect2(tr.position, Vector2(12, 40)), Color(Kit.GOLD, ta), 0.18); Kit.text(self, tip, tr.get_center() + Vector2(4, 0), 20, Color(Kit.MIST, ta), null, 1, 0, Kit.INK, tw - 36.0)
@@ -212,7 +225,14 @@ func _score() -> void:
 	Kit.text(self, Tx.s("hud.overtime") if m.overtime else clock_text(m.clock), k.get_center() + Vector2(0, -8), (int(36 + 8 * beat) if rush else 32) if not m.overtime else 24, on, Kit.num if not m.overtime else Kit.bold)
 	Kit.text(self, (Tx.s("hud.next") if m.over_kind == "golden" else Tx.s("rule.ot.four")) if m.overtime else Tx.s("first_to", [m.target]) if m.target > 0 else Tx.s("hud.timed"), k.get_center() + Vector2(0, 17), 17, Color(on, 0.85), null, 1, 0, Kit.INK, 102.0)          # 12 was 6.5 points on a phone (CR-174)
 	if m.house != "": var hc := Rect2(c + 164, y + 54, 104, 24); Kit.panel(self, hc, Kit.GOLD, 0.25); Kit.text(self, Tx.s("house." + m.house), hc.get_center(), 16, Kit.INK, null, 1, 0, Kit.INK, 96.0)
+	if m.house == "bank": _bank(c, y)
 	dial = {}; if m.use_shot_clock and m.phase == MatchSim.Phase.LIVE: _dial(m, y)
+
+## Under the score of each side: what lies in its bank (CR-240).
+func _bank(c: float, y: float) -> void:
+	for t in 2:
+		var mid := c + (-165.0 if t == 0 else 165.0); var r := Rect2(mid - 67.5, y + 80.0, 135.0, 26.0); Kit.panel(self, r, Color(Kit.INK, 0.92), 0.25)
+		for i in Hype.MOST: var full: bool = i < int(run.sim.bank[t]); Ink.disc(self, Vector2(mid + (i - 2) * 21.0, r.get_center().y), (8.0 if full else 5.0) + 3.0 * put[t] * float(full), Kit.GOLD if full else Color(Kit.MIST, 0.35))
 
 func follow(d: BbDrill) -> void: drill = d; d.judged.connect(func(good: bool, why: String) -> void: pops.clear(); pop(Tx.s("tr_w." + why), Tx.s("gap").join([d.told] if good else [Tx.s("tr_h." + why)] + ([d.told] if d.told != "" else [])), Kit.TEAL if good else Kit.RED, false, 1.3 if good else 2.2))
 ## The board of an exercise: its name, which try, how many good ones, the stars, and a mark for each.

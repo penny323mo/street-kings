@@ -514,6 +514,7 @@ static func _pass_flight(m: MatchSim, start: Vector3) -> void:
 		if q.get("sure", false): to.mark = 180; m.emit("MARKED", to.id, {"by": assist})
 		m.passing = {"last": assist, "to_": to.id, "at": m.tick}
 		m.emit("CATCH", to.id, {"from": assist, "feed": to.feed, "st": tk})
+		if q.get("st", "") in ["behind", "nolook"]: Hype.trick(m, m.players[assist], "pass")
 		return
 	if best != null:
 		if read: Arts.use(m, best, "lane", q.by)

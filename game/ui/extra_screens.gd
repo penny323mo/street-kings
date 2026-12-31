@@ -41,7 +41,7 @@ func _s_rules() -> void:
 	for k: String in ["shot", "keep", "margin", "ot", "house"]:
 		var vals: Array = RuleSet.CHOICES.get(k, Hype.HOUSE); var now := vals.find_custom(func(v: Variant) -> bool: return str(v) == str(int(L[k]) if L[k] is float else L[k])); var at := y + n * 98; n += 1
 		var word := func(v: Variant) -> String: return Tx.s("house." + _house(v)) if k == "house" else Tx.s("rule." + ("%s.%s" % [k, v]))
-		var why := func(v: Variant) -> String: return Tx.s("house_d." + _house(v)) if k == "house" else Tx.s("rule_d." + ("%s.%s" % [k, v]))
+		var why := func(v: Variant) -> String: return Tx.s("house_d." + _house(v)) + (" " + Tx.s("bank.how") if v == "bank" else "") if k == "house" else Tx.s("rule_d." + ("%s.%s" % [k, v]))
 		var say := lab(why.call(vals[maxi(now, 0)]), Vector2(rx + 4, at + 56), 17, Color(Kit.MIST, 0.8), Kit.body, w - 8.0)
 		lab(Tx.s("rules.bonus") if k == "house" else Tx.s("rules." + k), Vector2(rx + 4, at + 10), 20); var r := SetRow.of(SetRow.Kind.PICK, vals.map(word), maxi(now, 0), func(i: int) -> void: main.sound.play("ui_ok", 0.6); L[k] = vals[i]; say.text = why.call(vals[i]); SaveGame.store(); mark.call())          # every choice in sight (CR-101)
 		add(r, Vector2(rx + lw, at)); r.size = Vector2(minf(w - lw, 172.0 * vals.size() + 12.0), 50.0); r.focus_entered.connect(func() -> void: main.sound.play("ui", 0.25))
