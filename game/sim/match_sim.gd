@@ -85,7 +85,7 @@ func setup(home: Array, away: Array, seed_: int, opts := {}) -> void:
 		p.setup(i, 0 if i < home.size() else 1, home[i] if i < home.size() else away[i - home.size()])
 		players.append(p)
 		stats.append({"pts": 0, "fgm": 0, "fga": 0, "tpm": 0, "tpa": 0, "reb": 0, "ast": 0, "stl": 0, "blk": 0, "tov": 0, "dunk": 0, "perfect": 0, "touch": 0})
-	clock = opts.get("time", 180.0); target = opts.get("target", 21); house = opts.get("house", "")
+	clock = opts.get("time", 180.0); target = opts.get("target", 21); house = opts.get("house", ""); if n < 2 and house == "share": house = ""          # nobody to share with (CR-241)
 	practice = opts.get("practice", false); free = practice and opts.get("free", false); human_id = opts.get("human", -1); ease = opts.get("ease", 0.0)
 	use_shot_clock = opts.get("shot_clock", true) and not practice; shot_len = opts.get("shot_seconds", 12.0) if use_shot_clock or practice else UNSEEN; shot_clock = shot_len
 	keep = opts.get("keep", false); margin = opts.get("margin", 0); over_kind = opts.get("overtime", "golden"); take_out = opts.get("clear", true); foul_limit = opts.get("fouls", 5)

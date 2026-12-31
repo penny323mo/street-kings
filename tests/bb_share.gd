@@ -21,12 +21,13 @@ func _rules() -> void:
 	e = put(m, 2); ok(e.lit == 1 and m.score == [15, 2], "S2 the next round", str(m.score))
 	m = fresh({"target": 11}); m.score = [7, 9]; m.lit = [[0, 1], []]; put(m, 2); ok(m.phase == MatchSim.Phase.OVER and m.winner == 0, "S3 it can win the match", str(m.score))
 	m = fresh(); m.fouls = [0, 4]; m.lit = [[1, 2], []]; m.foul(m.players[3], m.players[0]); ok(m.score == [1, 0] and m.lit[0] == [1, 2], "S3 a bonus point is no basket", str(m.score))
-	m = fresh({}, 2); put(m, 0); e = put(m, 1); ok(e.share == 2 and m.score == [6, 0], "S3 two of them: two points", str(m.score))
-	m = fresh({}, 1); e = put(m, 0); ok(not e.has("lit") and m.score == [2, 0], "S3 alone there is nothing to share", str(m.score))
+	m = fresh({}, 2); put(m, 0); e = put(m, 1); ok(e.share == 3 and m.score == [7, 0], "S3 two of them: three points as well, as the page says", str(m.score))
+	m = fresh({}, 1); e = put(m, 0); ok(not e.has("lit") and m.score == [2, 0] and m.house == "" and m.rules().house == "", "S3 alone there is nothing to share, and nobody says so", str(m.score))
 	for h: String in Hype.HOUSE:
 		if h == "share": continue
 		m = fresh({"house": h}); for i in 3: put(m, i)
 		ok(m.lit == [[], []] and m.score[0] == 6 and Hype.pull(m, m.players[0]) == 0.0, "S4 no lights on the day '%s'" % h, str(m.score))
+	var L: Dictionary = SaveGame.DEFAULTS.last.duplicate(true); L.house = "share"; for k: int in [3, 2, 1]: L.mode = k; ok(RuleSet.agreed(L).house == ("share" if k > 1 else "") and RuleSet.odd(RuleSet.agreed(L)).is_empty() == (k == 1) and (RuleSet.name_of(L) == "std") == (k == 1), "S4 the page for %d a side says what will be played" % k)
 	m = fresh({"practice": true}); ok(not Hype.dark(m, m.players[0]), "S4 nor in practice"); ok(RuleSet.make("street", {"house": "share"}).house == "share", "S4 the rule can be asked for")
 	m = fresh(); ok(Hype.pull(m, m.players[0]) == 0.0, "S5 nobody first at the start"); m.lit = [[0], []]; ok(Hype.pull(m, m.players[0]) == 0.0 and Hype.pull(m, m.players[1]) > 0.0, "S5 then those without"); m.lit = [[0, 1], []]; ok(Hype.last(m, m.players[2]) and Hype.pull(m, m.players[2]) > 1.0 and not Hype.last(m, m.players[3]), "S5 most of all the last one")
 	m.overtime = true; m.over_kind = "golden"; ok(Hype.pull(m, m.players[2]) == 0.0, "S5 not when the next basket ends it")

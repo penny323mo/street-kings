@@ -26,7 +26,9 @@ const AGREED := [
 	{"id": "old", "shot": 0, "keep": true, "margin": 2, "ot": "golden", "house": ""},
 	{"id": "three", "shot": 12, "keep": false, "margin": 0, "ot": "four", "house": ""},
 	{"id": "fast", "shot": 8, "keep": false, "margin": 0, "ot": "golden", "house": ""}]
-static func agreed(l: Dictionary) -> Dictionary: return make("street", {"time": l.time, "target": l.target, "house": l.house, "shot_clock": int(l.shot) > 0, "shot_seconds": float(l.shot) if int(l.shot) > 0 else 12.0, "keep": l.keep, "margin": int(l.margin), "overtime": l.ot})
+## The rule that will be played: alone there is nobody to share with (CR-241).
+static func house_of(l: Dictionary) -> String: return "" if l.house == "share" and int(l.get("mode", 3)) == 1 else l.house
+static func agreed(l: Dictionary) -> Dictionary: return make("street", {"time": l.time, "target": l.target, "house": house_of(l), "shot_clock": int(l.shot) > 0, "shot_seconds": float(l.shot) if int(l.shot) > 0 else 12.0, "keep": l.keep, "margin": int(l.margin), "overtime": l.ot})
 ## Everything that is not the standard, as names for `words`, for the button of the quick match and the start of the game.
 static func odd(r: Dictionary) -> Array:
 	var o := []
@@ -40,7 +42,7 @@ static func odd(r: Dictionary) -> Array:
 static func words(o: Array) -> String: return Tx.s("list").join(o.map(func(k: String) -> String: return Tx.s("house." + k.trim_prefix("house.")) if k.begins_with("house.") else Tx.s("rule." + k)))
 ## Which of AGREED it is, "" when it is a mixture of one's own.
 static func name_of(l: Dictionary) -> String:
-	for a: Dictionary in AGREED: if ["shot", "keep", "margin", "ot", "house"].all(func(k: String) -> bool: return a[k] == l[k] if not a[k] is int else a[k] == int(l[k])): return a.id
+	for a: Dictionary in AGREED: if ["shot", "keep", "margin", "ot", "house"].all(func(k: String) -> bool: return a[k] == house_of(l) if k == "house" else a[k] == l[k] if not a[k] is int else a[k] == int(l[k])): return a.id
 	return ""
 
 ## A set with single values changed. Unknown names and values of the wrong kind are dropped, so a typing error can never start a broken match.

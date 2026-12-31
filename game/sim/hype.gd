@@ -48,6 +48,7 @@ static func name_of(s: Dictionary) -> String:
 const HOUSE := ["", "flash", "long", "paint", "lock", "bank", "share"]
 const PUTS := {"ankles": 2, "fooled": 1, "combo": 1, "pass": 1}          # what a trick puts by: also the second and third move of a combination, and a ball caught that came behind the back or without a look
 const TIMES := {"combo": 2, "pass": 1}       # so often in one attack: nobody gets rich by dancing on the spot
+const ALL := 3                              # share: what the last one of a side brings on top, with two of them or three
 const MOST := 5                             # that much can lie there: from then on only a basket is of use
 const STYLISH := ["oop", "putdunk", "bigdunk", "hook", "fancy"]
 const BROKEN := 150                         # so many ticks after the ankles of a defender went, a basket is still a stylish one
@@ -77,12 +78,12 @@ static func _put(m: MatchSim, p: PlayerSim, n: int, of: String) -> void:
 static func cash(m: MatchSim, team: int) -> int: var n: int = m.bank[team]; m.bank = [0, 0]; m.tricks = []; return n
 ## Everybody has to score: is this one still without his light?
 static func dark(m: MatchSim, p: PlayerSim) -> bool: return m.house == "share" and m.n > 1 and not m.practice and not p.id in m.lit[p.team]
-## A basket of this one. The points that come on top when he was the last: one for each of the side. Then all begin again.
+## A basket of this one. The points that come on top when he was the last. Then all begin again.
 static func light(m: MatchSim, p: PlayerSim) -> int:
 	if not dark(m, p): return 0
 	m.lit[p.team].append(p.id)
 	if m.lit[p.team].size() < m.n: return 0
-	m.lit[p.team] = []; return m.n
+	m.lit[p.team] = []; return ALL
 ## How much more a basket of his is worth to the side: most for the last one, nothing while all are the same. The next basket ends a golden overtime: then it is worth nothing.
 static func pull(m: MatchSim, p: PlayerSim) -> float:
 	if not dark(m, p) or m.lit[p.team].is_empty() or m.overtime and m.over_kind != "four": return 0.0

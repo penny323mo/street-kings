@@ -239,7 +239,7 @@ const TABLE := {
 	"house_d.bank": ["花式先儲分，入球一次過計。對手先入就清零。", "Tricks put points by, your basket cashes in. If they score first, gone."],
 	"house.share": ["人人有份", "All score"],
 	"house_d.share": ["隊友逐個入球就亮燈，全隊亮齊多 3 分，再重新開始。", "Each scorer lights up. All lit: 3 more points, then start again."],
-	"share.how": ["頭上有星的人未入過。傳給他，也要守住對手最後一個。", "A star over the head: has not scored yet. Feed him, and guard their last one."],
+	"share.how": ["頭上有星的人未入過。傳給他，也要守住對手最後一個。一對一不計。", "A star over the head: has not scored yet. Feed him, and guard their last one. Not in one on one."],
 	"share.n": ["亮燈 {0}/{1}", "Lit {0}/{1}"],
 	"share.all": ["人人有份 +{0}", "All scored +{0}"],
 	"bank.n": ["儲 +{0}", "Bank +{0}"],
