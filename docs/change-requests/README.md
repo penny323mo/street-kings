@@ -251,4 +251,4 @@ R1 原文保存在 commit `736e7ed`。以下同樣全部 **PROPOSED**。
 | CR-238 | [足球街頭規則：儲花式、入一個走一個](CR-238-STREET-RULES.md)（狀態：已上線，1.2.0） | 足球約戰、比分下的顯示、離場的球員 | 普通比賽的規則、籃球 | 舊存檔照用；不入足球紀錄 | `tests/fb_street.gd`、`tests/fb_called.gd` |
 | CR-239 | [籃球進階教學：搶籃板、封阻、防守](CR-239-DEFENCE-TRAINING.md)（狀態：已上線 `1.3.0`） | 主頁「教學」、三個練習、不停練 | 比賽規則、能力值、電腦 | 存檔多一項 `drill`，舊存檔照用 | `tests/bb_drill.gd` |
 | CR-240 | [籃球「儲花式」](CR-240-BASKETBALL-TRICK-BANK.md)（狀態：已上線 `1.4.0`） | 快速比賽「規則 → 加分」 | 其他規則、手感、能力值、電腦 | `last.house` 多一個值，舊存檔照用 | `tests/bb_bank.gd` |
-| CR-241 | [籃球「人人有份」](CR-241-EVERYBODY-SCORES.md)（狀態：開發中） | 快速比賽「規則 → 加分」、電腦在這條規則下的傳球和防守 | 其他規則、手感、能力值 | `last.house` 多一個值，舊存檔照用 | `tests/bb_share.gd` |
+| CR-241 | [籃球「人人有份」](CR-241-EVERYBODY-SCORES.md)（狀態：隨 `1.5.0` 上線） | 快速比賽「規則 → 加分」、電腦在這條規則下的傳球和防守 | 其他規則、手感、能力值 | `last.house` 多一個值，舊存檔照用 | `tests/bb_share.gd` |
